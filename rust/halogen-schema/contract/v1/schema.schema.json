@@ -2680,7 +2680,7 @@
         },
         "Color": {
             "title": "Color",
-            "description": "A color from the panel's palette, as Filament names them. The renderer maps each one to a theme\ncolor that works in light and dark mode.",
+            "description": "A color from the panel's palette, as Filament names them, or one that the panel registers, as\n`custom:<name>` with a kebab-case name. The renderer maps each one to a theme color that works in\nlight and dark mode.",
             "oneOf": [
                 {
                     "const": "primary",
@@ -2705,6 +2705,12 @@
                 {
                     "const": "info",
                     "description": "Blue, for what informs."
+                },
+                {
+                    "type": "string",
+                    "pattern": "^custom:[a-z0-9]+(-[a-z0-9]+)*$",
+                    "tsType": "`custom:${string}`",
+                    "description": "A color that the panel registers by its kebab-case name, whose tokens it derives as it derives the others'."
                 }
             ]
         },

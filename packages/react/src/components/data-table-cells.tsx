@@ -1,4 +1,4 @@
-import { COLOR_CLASSES, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
+import { isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
@@ -330,5 +330,5 @@ const RECORD_COLOR = '$color';
 /** The color that the table's `record_color` gives `record`, if any. */
 export function recordColor(record: ResourceRecord): Color | undefined {
     const color = record[RECORD_COLOR];
-    return typeof color === 'string' && Object.hasOwn(COLOR_CLASSES, color) ? (color as Color) : undefined;
+    return isColor(color) ? color : undefined;
 }

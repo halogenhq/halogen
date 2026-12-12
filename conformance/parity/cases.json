@@ -340,6 +340,10 @@
         {
             "declaration": "tables/reordering",
             "corpus": "v1/reordering.json"
+        },
+        {
+            "declaration": "tables/custom-colors",
+            "corpus": "v1/custom-colors.json"
         }
     ]
 }

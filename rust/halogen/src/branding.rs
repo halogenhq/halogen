@@ -9,12 +9,11 @@ use laravel::view::Html;
 use serde_json::{Value, json};
 
 use self::palette::{Palette, Rgb, Shades};
-use crate::Panel;
-use crate::PanelId;
 use crate::http::PanelUser;
 use crate::renderer::PanelRenderer;
 use crate::schema::ThemeMode;
 use crate::theme::Preset;
+use crate::{Color, Panel, PanelId};
 
 /// How a panel looks besides its name: its logos, icons, theme, colors, fonts, the host's theme and the theme
 /// presets.
@@ -305,11 +304,16 @@ fn style(css: &str) -> String {
 /// its hover; the subtle background of badges and callouts; and its text on a page, a card or the
 /// subtle. Each starts at the default theme's lightness and moves until its text reads at 4.5:1 and
 /// the primary color's focus ring and chart mark at 3:1 on the theme's surfaces. The primary color
-/// sets the focus ring and the first chart color too. A color that isn't set keeps the theme's.
+/// sets the focus ring and the first chart color too. A color that isn't set keeps the theme's, and
+/// [`register`](Self::register) derives further colors beside the six, which builders name with
+/// [`Color::custom`].
 #[derive(Debug, Clone, Default)]
 pub struct Colors {
-    palettes: Vec<(&'static str, Palette)>,
+    palettes: Vec<(Color, Palette)>,
 }
+
+/// The names of the six colors that every panel has, which no registered color takes.
+const BUILTIN: [&str; 6] = ["primary", "gray", "success", "warning", "danger", "info"];
 
 impl Colors {
     /// The default theme's colors, none of them replaced.
@@ -328,7 +332,7 @@ impl Colors {
     /// When `color` isn't a CSS color, or isn't opaque, so that a typo fails at boot.
     #[track_caller]
     pub fn primary(self, color: &str) -> Self {
-        self.color("primary", color)
+        self.color(Color::Primary, color)
     }
 
     /// The color of what went well, from `color`, a CSS color as [`primary`](Self::primary) takes it.
@@ -338,7 +342,7 @@ impl Colors {
     /// As [`primary`](Self::primary) does.
     #[track_caller]
     pub fn success(self, color: &str) -> Self {
-        self.color("success", color)
+        self.color(Color::Success, color)
     }
 
     /// The color of what needs care, from `color`, a CSS color as [`primary`](Self::primary) takes it.
@@ -348,7 +352,7 @@ impl Colors {
     /// As [`primary`](Self::primary) does.
     #[track_caller]
     pub fn warning(self, color: &str) -> Self {
-        self.color("warning", color)
+        self.color(Color::Warning, color)
     }
 
     /// The color of what informs, from `color`, a CSS color as [`primary`](Self::primary) takes it.
@@ -358,7 +362,7 @@ impl Colors {
     /// As [`primary`](Self::primary) does.
     #[track_caller]
     pub fn info(self, color: &str) -> Self {
-        self.color("info", color)
+        self.color(Color::Info, color)
     }
 
     /// The color of what failed or destroys, from `color`, a CSS color as [`primary`](Self::primary)
@@ -369,7 +373,7 @@ impl Colors {
     /// As [`primary`](Self::primary) does.
     #[track_caller]
     pub fn danger(self, color: &str) -> Self {
-        self.color("danger", color)
+        self.color(Color::Danger, color)
     }
 
     /// The neutral color of badges, switches and buttons that [`Color::Gray`](crate::Color::Gray)
@@ -381,11 +385,30 @@ impl Colors {
     /// As [`primary`](Self::primary) does.
     #[track_caller]
     pub fn gray(self, color: &str) -> Self {
-        self.color("gray", color)
+        self.color(Color::Gray, color)
+    }
+
+    /// A color beside the six, named `name`, from `color`, a CSS color as [`primary`](Self::primary)
+    /// takes it, which builders name with [`Color::custom`], as in `TextColumn::color(Color::custom("teal"))`.
+    /// Its tokens are `--custom-{name}` and the same five, so a name never replaces one of the theme's
+    /// tokens, and the panel refuses to boot when a schema names a color that it doesn't register.
+    ///
+    /// # Panics
+    ///
+    /// When `name` isn't kebab-case, as `teal` and `brand-accent` are, when it is one of the six, which
+    /// their own setters replace, or when `color` isn't an opaque CSS color.
+    #[track_caller]
+    pub fn register(self, name: &'static str, color: &str) -> Self {
+        let registered = Color::custom(name);
+        assert!(
+            !BUILTIN.contains(&name),
+            "`{name}` is one of the panel's own colors: replace it with `Colors::{name}(..)`"
+        );
+        self.color(registered, color)
     }
 
     #[track_caller]
-    fn color(mut self, name: &'static str, color: &str) -> Self {
+    fn color(mut self, name: Color, color: &str) -> Self {
         let Some(brand) = palette::parse(color) else {
             panic!(
                 "`{color}` isn't a brand color: give an opaque CSS color, such as `#1447e6`, `royalblue`, \
@@ -397,11 +420,20 @@ impl Colors {
         self
     }
 
+    /// The names of the colors that [`register`](Self::register) derives, which builders may name.
+    pub(crate) fn registered(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.palettes.iter().filter_map(|(color, _)| match color {
+            Color::Custom(name) => Some(*name),
+            _ => None,
+        })
+    }
+
     /// Each color's tokens and their values, in light mode, or in dark mode when `dark`.
     pub(crate) fn tokens(&self, dark: bool) -> Vec<(String, String)> {
         let mut tokens = Vec::new();
-        for (name, palette) in &self.palettes {
+        for (color, palette) in &self.palettes {
             let shades: &Shades = if dark { &palette.dark } else { &palette.light };
+            let name = token(*color);
             let mut token =
                 |suffix: &str, color: Rgb| tokens.push((format!("--{name}{suffix}"), format!("#{color:x}")));
             token("", shades.solid);
@@ -409,7 +441,7 @@ impl Colors {
             token("-hover", shades.hover);
             token("-subtle", shades.subtle);
             token("-text", shades.text);
-            if *name == "primary" {
+            if *color == Color::Primary {
                 tokens.extend([
                     ("--ring".to_owned(), format!("#{:x}", shades.ring)),
                     ("--chart-1".to_owned(), format!("#{:x}", shades.chart)),
@@ -420,7 +452,8 @@ impl Colors {
     }
 
     /// The rules that set the colors' tokens under `:root` and `.dark`, after `root`'s declarations,
-    /// or `None` without either.
+    /// and that bind each registered color's tokens to the `--tone` variables that the renderer's
+    /// classes for it read, under `.custom-color-{name}`, or `None` without either.
     fn rules(&self, mut root: Vec<String>) -> Option<String> {
         let declarations = |dark| {
             self.tokens(dark)
@@ -436,7 +469,29 @@ impl Colors {
                 format!("{selector}{{{}}}", declarations.join(";"))
             }
         };
-        (!root.is_empty()).then(|| format!("{}{}", rule(":root", root), rule(".dark", dark)))
+        let tones: String = self
+            .registered()
+            .map(|name| {
+                let tone = ["", "-foreground", "-hover", "-subtle", "-text"]
+                    .map(|suffix| format!("--tone{suffix}:var(--custom-{name}{suffix})"));
+                rule(&format!(".custom-color-{name}"), tone.to_vec())
+            })
+            .collect();
+        (!root.is_empty()).then(|| format!("{}{}{tones}", rule(":root", root), rule(".dark", dark)))
+    }
+}
+
+/// The name of `color`'s tokens, such as `primary` for `--primary` and `--primary-text`, and
+/// `custom-teal` for a registered `teal`.
+fn token(color: Color) -> String {
+    match color {
+        Color::Primary => "primary".to_owned(),
+        Color::Gray => "gray".to_owned(),
+        Color::Success => "success".to_owned(),
+        Color::Warning => "warning".to_owned(),
+        Color::Danger => "danger".to_owned(),
+        Color::Info => "info".to_owned(),
+        Color::Custom(name) => format!("custom-{name}"),
     }
 }
 
@@ -639,6 +694,48 @@ mod tests {
     fn a_color_set_twice_keeps_the_last() {
         let colors = Colors::new().danger("#dc2626").danger("#b91c1c");
         assert_eq!(colors.tokens(false).len(), 5);
+    }
+
+    #[test]
+    fn a_registered_color_sets_its_own_tokens_and_binds_them_to_the_tone() {
+        let colors = Colors::new().register("teal", "#0d9488").register("teal", "#0f766e");
+        assert_eq!(colors.registered().collect::<Vec<_>>(), ["teal"]);
+        let css = css(Branding {
+            colors,
+            ..Branding::default()
+        })
+        .unwrap();
+        let (root, rest) = css.split_once(".dark{").unwrap();
+        let (dark, tones) = rest.split_once('}').unwrap();
+        for token in ["", "-foreground", "-hover", "-subtle", "-text"] {
+            let token = format!("--custom-teal{token}:#");
+            assert!(root.contains(&token) && dark.contains(&token), "{css}");
+        }
+        assert!(!root.contains("--teal") && !root.contains("--ring"), "{css}");
+        assert_eq!(
+            tones,
+            ".custom-color-teal{--tone:var(--custom-teal);--tone-foreground:var(--custom-teal-foreground);\
+             --tone-hover:var(--custom-teal-hover);--tone-subtle:var(--custom-teal-subtle);\
+             --tone-text:var(--custom-teal-text)}"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "`primary` is one of the panel's own colors: replace it with `Colors::primary(..)`")]
+    fn a_registered_color_is_none_of_the_six() {
+        let _ = Colors::new().register("primary", "#0d9488");
+    }
+
+    #[test]
+    #[should_panic(expected = "a registered color's name is kebab-case")]
+    fn a_registered_colors_name_is_kebab_case() {
+        let _ = Colors::new().register("Brand accent", "#0d9488");
+    }
+
+    #[test]
+    #[should_panic(expected = "`teal-ish` isn't a brand color")]
+    fn a_registered_color_is_a_css_color() {
+        let _ = Colors::new().register("teal", "teal-ish");
     }
 
     #[test]

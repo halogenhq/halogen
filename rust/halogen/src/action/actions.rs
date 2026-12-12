@@ -33,7 +33,7 @@ impl<R: ModelResource> std::fmt::Debug for Actions<R> {
 
 pub(super) enum Entry<R: ModelResource> {
     Action(Box<RecordAction<R>>),
-    Group(ActionGroup<R>),
+    Group(Box<ActionGroup<R>>),
     RecordLess(Box<RecordLessAction<R::User>>),
 }
 
@@ -119,7 +119,7 @@ impl<R: ModelResource> Actions<R> {
         for action in group.actions() {
             assert_new("action", self.ids_in(None), action.id());
         }
-        self.entries.push((None, Entry::Group(group)));
+        self.entries.push((None, Entry::Group(Box::new(group))));
         self
     }
 

@@ -83,6 +83,8 @@ These are the base token values. Panel branding or a theme may override them. `-
 
 Semantic colors have solid, foreground, hover, subtle and text roles. Use `-foreground` on the solid color and `-text` on a surface or subtle tint. A warning's solid foreground is dark; white text isn't appropriate for every semantic solid.
 
+A color that the panel registers beside the six has the same five roles under its name: registering `teal` sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both appearances, so a registered name never replaces a theme token. The schema names that color `custom:teal`. The renderer draws it through the `--tone` variables, which the class `custom-color-teal` binds to its tokens, and a chart series in it uses `--custom-teal`.
+
 ## Layout and spacing
 
 | Token | Default | Use |

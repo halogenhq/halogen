@@ -322,8 +322,9 @@ const (
 	CardRoleMeta CardRole = "meta"
 )
 
-// Color is a color from the panel's palette, as Filament names them. The renderer maps each one to
-// a theme color that works in light and dark mode.
+// Color is a color from the panel's palette, as Filament names them, or one that the panel
+// registers, as "custom:<name>" with a kebab-case name. The renderer maps each one to a theme color
+// that works in light and dark mode.
 type Color string
 
 // The values of Color.

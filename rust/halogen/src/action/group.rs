@@ -109,7 +109,7 @@ impl<R: ModelResource> ActionGroup<R> {
         for action in section.actions() {
             assert_new("action", self.actions().into_iter().map(RecordAction::id), action.id());
         }
-        self.entries.push(Entry::Group(section));
+        self.entries.push(Entry::Group(Box::new(section)));
         self
     }
 

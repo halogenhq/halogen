@@ -126,7 +126,7 @@ impl<P: PanelPage> PageActions<P> {
         for action in group.actions() {
             assert_new(self.actions_in(None), action);
         }
-        self.entries.push((None, Entry::Group(group)));
+        self.entries.push((None, Entry::Group(Box::new(group))));
         self
     }
 
@@ -300,7 +300,7 @@ impl<P: PanelPage> PageActionGroup<P> {
         for action in section.actions() {
             assert_new(self.actions(), action);
         }
-        self.entries.push(Entry::Group(section));
+        self.entries.push(Entry::Group(Box::new(section)));
         self
     }
 
@@ -339,7 +339,7 @@ impl<P: PanelPage> Default for PageActionGroup<P> {
 /// An action of a page's header, or a menu of them.
 enum Entry<P: PanelPage> {
     Action(Box<RecordLessAction<P::User>>),
-    Group(PageActionGroup<P>),
+    Group(Box<PageActionGroup<P>>),
 }
 
 impl<P: PanelPage> Entry<P> {
