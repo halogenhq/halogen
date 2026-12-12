@@ -98,6 +98,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 	if member {
 		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
+		p.shareQueuedRuns(props, (*logged).AuthIdentifier(), panel.Path)
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path

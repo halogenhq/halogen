@@ -1,7 +1,11 @@
 package admin
 
 import (
+	"context"
 	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -147,8 +151,36 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 			).ResolveRecord(&s.Email).FillOnCreate(&s.Source, "import")
 		}).
 		// A sponsor's report holds the readers who opted into its edition,
-		// which the team selects and exports.
-		ToolbarActions(action.NewExportBulkAction(), action.NewDeleteBulkAction())
+		// which the team selects and exports, and a partner's closed list
+		// is unsubscribed whole.
+		ToolbarActions(action.NewExportBulkAction(), action.NewBulkAction(UnsubscribeSelected{}), action.NewDeleteBulkAction())
+}
+
+// UnsubscribeSelected stops sending the newsletter to the selected readers,
+// such as those who asked support to, or every reader of a list that a
+// partner closed. It runs on the queue, a chunk of readers at a time, each
+// of which the policy checks again, so the editor can select the whole list
+// and cancel it as it goes.
+type UnsubscribeSelected struct{}
+
+// Definition asks the editor to confirm, and offers the readers who still
+// get the newsletter.
+func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, struct{}]) *action.Definition[models.Subscriber, struct{}] {
+	return d.Label("Unsubscribe").
+		Icon("mail-x").
+		RequiresConfirmation().
+		VisibleFunc(func(s *models.Subscriber) bool { return s.Status != models.SubscriberStatusUnsubscribed }).
+		Queued()
+}
+
+// Authorize lets whoever may change a reader unsubscribe them.
+func (UnsubscribeSelected) Authorize(ctx context.Context, user *models.User, subscriber *models.Subscriber) error {
+	return policies.ManageSubscriber(subscriber)(ctx, user)
+}
+
+// Handle unsubscribes the reader.
+func (UnsubscribeSelected) Handle(ctx context.Context, subscriber *models.Subscriber, _ *models.User, _ struct{}) error {
+	return model.Update(ctx, subscriber, db.Values{"status": models.SubscriberStatusUnsubscribed})
 }
 
 // subscriberStatuses are the places of a reader in the double opt-in.

@@ -3,6 +3,7 @@
   "pages": [
     "request-lifecycle",
     "schema-and-renderers",
-    "type-safety"
+    "type-safety",
+    "writes"
   ]
 }

@@ -262,12 +262,12 @@ func dispatch(r *web.Request, e any) {
 }
 
 // accountRoutes registers the routes of the user's own account under the
-// panel's route: a member's password, with a profile, and notifications,
-// under the panel, or in a panel with tenants under each tenant, the path
-// that its pages reach them by, and the password outside any tenant too.
-// The router takes /{tenant}/database-notifications and
+// panel's route: a member's password, with a profile, notifications and
+// queued runs, under the panel, or in a panel with tenants under each
+// tenant, the path that its pages reach them by, and the password outside
+// any tenant too. The router takes /{tenant}/database-notifications and
 // /database-notifications/{id} as equally specific, so a panel with tenants
-// keeps its notifications under its tenants alone.
+// keeps its notifications and queued runs under its tenants alone.
 func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	p.userMenuRoute(member).Name("user-menu.actions")
 	if p.tenancy == nil {
@@ -282,11 +282,12 @@ func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	})
 }
 
-// ownRoutes registers the user's password and notifications, and the
-// authorization of the panel's channels, under route.
+// ownRoutes registers the user's password, notifications and queued runs,
+// and the authorization of the panel's channels, under route.
 func (p *Panel[U]) ownRoutes(route *routing.Router) {
 	p.passwordRoutes(route)
 	p.notificationRoutes(route)
+	p.queuedRunRoutes(route)
 	p.broadcastingRoutes(route)
 }
 

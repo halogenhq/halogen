@@ -50,7 +50,8 @@ type panelBroadcasting struct {
 // its saves and shows who else has the record open, and the navigation's
 // badges and the widgets that follow a resource's records reload. Each
 // notification that Notification.Broadcast sends a user shows as a toast in
-// each page of the panel that they have open.
+// each page of the panel that they have open, and their queued runs'
+// progress reloads as each job finishes.
 //
 // The panel's listeners broadcast a RecordsChanged once each write commits,
 // to every browser but the tab that wrote it, through the application's
@@ -61,7 +62,8 @@ type panelBroadcasting struct {
 // POST {path}/{tenant}/broadcasting/auth, behind its own middleware, and
 // adds the Reverb server's origin to its Content Security Policy's
 // connect-src. Without a Reverb connection, as with BROADCAST_CONNECTION=log,
-// the pages poll as their tables, widgets and bell set.
+// the pages poll as their tables, widgets and bell set, and their queued
+// runs while one goes on.
 func (p *Panel[U]) Broadcasting() *Panel[U] {
 	p.broadcasting.enabled = true
 

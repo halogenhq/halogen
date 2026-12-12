@@ -118,8 +118,8 @@ func AssertExportQueued(t testing.TB, fake *queuetest.Fake, slug string, ranges 
 
 // RunBatchThen runs the Then callbacks of batch on ctx, such as the
 // client's, as the queue runs them once each of its jobs succeeded. An
-// export's or an import's callback queues the job that finishes it, which
-// QueuedExportFinish or QueuedImportFinish returns.
+// export's callback queues the job that finishes it, which
+// QueuedExportFinish returns.
 func RunBatchThen(t testing.TB, ctx context.Context, batch queue.Batched) {
 	t.Helper()
 	for _, callback := range batch.Then {
@@ -134,9 +134,9 @@ func RunBatchThen(t testing.TB, ctx context.Context, batch queue.Batched) {
 }
 
 // RunBatchCatch runs the Catch callbacks of batch on ctx with err, as the
-// queue runs them once one of its jobs failed for good. An export's or an
-// import's callback queues the job that deletes what it wrote and tells the
-// user, which QueuedExportFinish or QueuedImportFinish returns.
+// queue runs them once one of its jobs failed for good. An export's
+// callback queues the job that deletes what it wrote and tells the user,
+// which QueuedExportFinish returns.
 func RunBatchCatch(t testing.TB, ctx context.Context, batch queue.Batched, err error) {
 	t.Helper()
 	if err == nil {
@@ -155,7 +155,7 @@ func RunBatchCatch(t testing.TB, ctx context.Context, batch queue.Batched, err e
 	}
 }
 
-// transferJob is a job of a queued export or import.
+// transferJob is a job of a queued export or of a queued action's run.
 type transferJob interface {
 	JobName() string
 	Resource() string

@@ -45,8 +45,8 @@ const filesDirectory = "halogen-files"
 // exports and imports, unless ExportsRetention sets another.
 const defaultExportsRetention = 7 * 24 * time.Hour
 
-// finishTries is how many times the job that finishes a queued export or
-// import runs before the user is told that it failed, finishBackoff apart.
+// finishTries is how many times the job that finishes a queued export or a
+// queued action's run runs, finishBackoff apart.
 const (
 	finishTries   = 3
 	finishBackoff = time.Minute
@@ -371,7 +371,7 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	switch {
 	case err != nil:
 		return web.Fail(err)
-	case !ok || pending.Origin != r.originAt(req, p):
+	case !ok || pending.Origin.withoutLocale() != r.originAt(req, p).withoutLocale():
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(req, key, exportStreamLifetime); err != nil {
@@ -474,8 +474,8 @@ func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 // the uploads that no save took within their day, and the files of queued
 // exports and imports last written more than its ExportsRetention ago, on
 // the panel's files disk and each disk that an export's or an import's
-// FileDisk names. The panel runs it every hour on the application's
-// schedule, and halogen:prune at once.
+// FileDisk names, with the record of those imports' rows. The panel runs it
+// every hour on the application's schedule, and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	deleted, err := files.Prune(ctx, p.files())
 	if err != nil {
@@ -497,6 +497,10 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 		if err != nil {
 			return deleted, err
 		}
+	}
+
+	if err := p.pruneImportedRows(ctx); err != nil {
+		return deleted, err
 	}
 
 	return deleted, p.pruneActivity(ctx)

@@ -3,6 +3,7 @@ package halogentest
 import (
 	"context"
 	"net/url"
+	"slices"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -29,14 +30,15 @@ func Import(browser *webtest.Client, resource, name string, file []byte, mapping
 	return browser.Upload(resource+"/imports", fields, webtest.File{Field: "file", Name: name, Content: file})
 }
 
-// AssertImportQueued fails the test unless fake recorded the batch of an
-// import into the resource whose slug is slug, with a job for each of
-// chunks chunks of its rows, and returns it: client.Attempt runs each of its
-// Jobs, RunBatchThen then queues the job that QueuedImportFinish returns,
-// which tells the user what was written.
+// AssertImportQueued fails the test unless fake recorded a batch of the
+// chunks of an import's rows into the resource whose slug is slug, with a
+// job for each of chunks chunks, and returns the last one: client.Attempt
+// runs each of its Jobs, and RunBatchFinally resumes the import's workflow,
+// which RunImportWorkflow runs. A batch holds ten chunks at most, and the
+// run queues the next once it has written the last.
 func AssertImportQueued(t testing.TB, fake *queuetest.Fake, slug string, chunks int) queue.Batched {
 	t.Helper()
-	for _, batch := range fake.Batches() {
+	for _, batch := range slices.Backward(fake.Batches()) {
 		if batch.Name != "halogen.import."+slug {
 			continue
 		}
@@ -48,17 +50,6 @@ func AssertImportQueued(t testing.TB, fake *queuetest.Fake, slug string, chunks 
 	t.Fatalf("halogentest: no import into %s was batched", slug)
 
 	return queue.Batched{}
-}
-
-// QueuedImportFinish returns the job that finishes the import into the
-// resource whose slug is slug, which fake recorded once RunBatchThen or
-// RunBatchCatch ran its batch's callback, and which client.Attempt runs: it
-// writes the failed rows' file and tells the user what was written, or,
-// after RunBatchCatch, tells them that the import stopped.
-func QueuedImportFinish(t testing.TB, fake *queuetest.Fake, slug string) any {
-	t.Helper()
-
-	return queuedTransfer(t, fake, "halogen.imports.finish:", slug, "no import into %s was finished: run its batch's callback with RunBatchThen or RunBatchCatch")
 }
 
 // ImportOutcome is what an import did with a row that ImportRow wrote:
