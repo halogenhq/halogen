@@ -39,6 +39,8 @@ var vi []byte
 // at all. Posts are scheduled to the minute, so its pickers leave out the
 // seconds.
 func Panel() *halogen.Panel[models.User] {
+	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
+		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
 	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
 
 	return halogen.NewPanel("admin", policies.ViewPanel()).
@@ -72,9 +74,9 @@ func Panel() *halogen.Panel[models.User] {
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
-		NavigationItems(sidebarItems()...).
+		NavigationItems(sidebarItems(posts)...).
 		UserMenuItems(userMenuLinks()...).
-		Resources(newsroom(meetups)...).
+		Resources(newsroom(posts, meetups)...).
 		Dashboards(dashboards(meetups)...)
 }
 
@@ -83,9 +85,7 @@ func Panel() *halogen.Panel[models.User] {
 // under their item, the tags, which lead the sidebar, the meetups and their
 // venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom(meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
-	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
-		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User]) []halogen.AnyResource {
 
 	return []halogen.AnyResource{
 		posts,

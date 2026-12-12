@@ -71,7 +71,7 @@ func (g *Group) Schema() schema.NavigationGroup {
 type Item[U any] struct {
 	label   string
 	url     string
-	urlFunc func(base string) string
+	urlFunc func(ctx context.Context, user *U) (string, error)
 	icon    schema.Icon
 	active  schema.Icon
 	group   string
@@ -94,12 +94,15 @@ func (i *Item[U]) URL(url string) *Item[U] {
 	return i
 }
 
-// URLFunc sets where the item leads from the panel's path under the
-// request's tenant, such as /admin/forge, which build receives:
+// URLFunc sets where the item leads for the user, from a typed target such
+// as a resource's page under the request's tenant, or from the user, as a
+// link to their own records:
 //
-//	item.URLFunc(func(base string) string { return base + "/posts/create" })
-func (i *Item[U]) URLFunc(build func(base string) string) *Item[U] {
-	i.urlFunc = build
+//	item.URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
+//		return posts.CreateURL(ctx)
+//	})
+func (i *Item[U]) URLFunc(url func(ctx context.Context, user *U) (string, error)) *Item[U] {
+	i.urlFunc = url
 
 	return i
 }
@@ -168,15 +171,17 @@ func (i *Item[U]) Problem() error {
 	return nil
 }
 
-// Resolve returns the item under base, the panel's path under the request's
-// tenant, and the label of its group, for the user on ctx, and false when
-// its VisibleFor hides it from them.
-func (i *Item[U]) Resolve(ctx context.Context, base string) (schema.NavigationItem, string, bool, error) {
+// Resolve returns the item and the label of its group for the user on ctx,
+// and false when its VisibleFor hides it from them.
+func (i *Item[U]) Resolve(ctx context.Context) (schema.NavigationItem, string, bool, error) {
 	visible, err := allows(ctx, i.visible)
 	if err != nil || !visible {
 		return schema.NavigationItem{}, "", false, err
 	}
-	url := i.urlOf(base)
+	url, err := leadsTo(ctx, i.url, i.urlFunc)
+	if err != nil {
+		return schema.NavigationItem{}, "", false, err
+	}
 
 	return schema.NavigationItem{
 		Label: i.label,
@@ -196,9 +201,9 @@ func (i *Item[U]) HasBadge() bool {
 	return i.badge != nil
 }
 
-// Badge returns the item's URL under base and its badge for user, or nil
-// when it shows none to them.
-func (i *Item[U]) Badge(ctx context.Context, base string, user *U) (string, *schema.NavigationBadge, error) {
+// Badge returns the item's URL and its badge for user, or nil when it shows
+// none to them.
+func (i *Item[U]) Badge(ctx context.Context, user *U) (string, *schema.NavigationBadge, error) {
 	if i.badge == nil {
 		return "", nil, nil
 	}
@@ -206,24 +211,20 @@ func (i *Item[U]) Badge(ctx context.Context, base string, user *U) (string, *sch
 	if err != nil || !visible {
 		return "", nil, err
 	}
+	url, err := leadsTo(ctx, i.url, i.urlFunc)
+	if err != nil {
+		return "", nil, err
+	}
 	badge, err := i.badge(ctx, user)
 
-	return i.urlOf(base), badge, err
-}
-
-func (i *Item[U]) urlOf(base string) string {
-	if i.urlFunc != nil {
-		return i.urlFunc(base)
-	}
-
-	return i.url
+	return url, badge, err
 }
 
 // MenuItem is a link of the user menu.
 type MenuItem[U any] struct {
 	label   string
 	url     string
-	urlFunc func(base string) string
+	urlFunc func(ctx context.Context, user *U) (string, error)
 	icon    schema.Icon
 	color   schema.Color
 	newTab  bool
@@ -243,10 +244,10 @@ func (m *MenuItem[U]) URL(url string) *MenuItem[U] {
 	return m
 }
 
-// URLFunc sets where the link leads from the panel's path under the
-// request's tenant, which build receives.
-func (m *MenuItem[U]) URLFunc(build func(base string) string) *MenuItem[U] {
-	m.urlFunc = build
+// URLFunc sets where the link leads for the user, as an item's URLFunc
+// does.
+func (m *MenuItem[U]) URLFunc(url func(ctx context.Context, user *U) (string, error)) *MenuItem[U] {
+	m.urlFunc = url
 
 	return m
 }
@@ -291,19 +292,33 @@ func (m *MenuItem[U]) Problem() error {
 	return nil
 }
 
-// Resolve returns the link under base for the user on ctx, and false when
-// its VisibleFor hides it from them.
-func (m *MenuItem[U]) Resolve(ctx context.Context, base string) (schema.MenuItem, bool, error) {
+// Resolve returns the link for the user on ctx, and false when its
+// VisibleFor hides it from them.
+func (m *MenuItem[U]) Resolve(ctx context.Context) (schema.MenuItem, bool, error) {
 	visible, err := allows(ctx, m.visible)
 	if err != nil || !visible {
 		return schema.MenuItem{}, false, err
 	}
-	url := m.url
-	if m.urlFunc != nil {
-		url = m.urlFunc(base)
+	url, err := leadsTo(ctx, m.url, m.urlFunc)
+	if err != nil {
+		return schema.MenuItem{}, false, err
 	}
 
 	return schema.MenuItem{Label: m.label, URL: &url, Icon: m.icon, Color: m.color, ShouldOpenURLInNewTab: flag(m.newTab)}, true, nil
+}
+
+// leadsTo returns url, or where urlFunc leads the user on ctx, whom a guest
+// has no URL of.
+func leadsTo[U any](ctx context.Context, url string, urlFunc func(context.Context, *U) (string, error)) (string, error) {
+	if urlFunc == nil {
+		return url, nil
+	}
+	user := auth.User[U](ctx)
+	if user == nil {
+		return "", nil
+	}
+
+	return urlFunc(ctx, user)
 }
 
 // allows reports whether ability, when set, allows the user on ctx.

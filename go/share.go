@@ -26,6 +26,15 @@ import (
 // user's data goes only to a user whom the panel lets in, since a denied
 // user's error page shares these props too.
 func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
+	// Inertia shares from the request it received, before rootView puts the
+	// panel on it and the tenant's route identifies the tenant, and a
+	// navigation item's URLFunc builds the panel's URLs, under the tenant
+	// that the path names, as the panel prop's own path is.
+	ctx := context.WithValue(r.Context(), panelKey{}, requestPanel(p))
+	if _, identified := tenantOf(ctx); !identified && p.tenancy != nil && r.PathValue("tenant") != "" {
+		ctx = context.WithValue(ctx, tenantKey{}, currentTenant{segment: r.PathValue("tenant")})
+	}
+	r = r.WithContext(ctx)
 	logged := auth.User[U](r)
 	var user *schema.PanelUser
 	member := false
@@ -139,7 +148,7 @@ type navigationEntry struct {
 // [panelShell.group] says, and whether any item has a badge.
 func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResource, panel *schema.Panel) error {
 	if deref(panel.WithoutNavigation) {
-		return s.userMenu(r, base, panel)
+		return s.userMenu(r, panel)
 	}
 	var entries []navigationEntry
 	badges := false
@@ -170,7 +179,7 @@ func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResou
 		}
 	}
 	for _, item := range s.items {
-		shown, group, ok, err := item.Resolve(r, base)
+		shown, group, ok, err := item.Resolve(r)
 		if err != nil {
 			return err
 		}
@@ -184,7 +193,7 @@ func (s *panelShell[U]) member(r *web.Request, base string, resources []AnyResou
 		panel.HasNavigationBadges = new(true)
 	}
 
-	return s.userMenu(r, base, panel)
+	return s.userMenu(r, panel)
 }
 
 // group returns entries in the sidebar's groups: the items without a group
@@ -255,12 +264,12 @@ func nest(entries []navigationEntry) []navigationEntry {
 }
 
 // userMenu gives panel the user menu's links that the member may see.
-func (s *panelShell[U]) userMenu(r *web.Request, base string, panel *schema.Panel) error {
+func (s *panelShell[U]) userMenu(r *web.Request, panel *schema.Panel) error {
 	var groups [][]schema.MenuItem
 	for _, declared := range s.menu {
 		var group []schema.MenuItem
 		for _, item := range declared {
-			shown, ok, err := item.Resolve(r, base)
+			shown, ok, err := item.Resolve(r)
 			if err != nil {
 				return err
 			}
@@ -305,7 +314,7 @@ func (s *panelShell[U]) badges(ctx context.Context, base string, resources []Any
 	}
 	user := auth.User[U](ctx)
 	for _, item := range s.items {
-		url, badge, err := item.Badge(ctx, base, user)
+		url, badge, err := item.Badge(ctx, user)
 		if err != nil {
 			return nil, err
 		}
