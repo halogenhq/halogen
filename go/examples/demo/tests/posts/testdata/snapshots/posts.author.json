@@ -1,4 +1,5 @@
 {
+  "autosave": 5000,
   "form": {
     "columns": {
       "default": 1,

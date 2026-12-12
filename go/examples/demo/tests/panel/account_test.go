@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
@@ -14,19 +13,11 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
-
-// withEmailVerification boots The Forge with its panel's email
-// verification.
-var withEmailVerification = laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-	options.Packages = []laravel.Package{react.New(), admin.Notifications, admin.Panel().EmailVerification()}
-})
 
 // invitee returns a new author at The Forge who hasn't verified their
 // address, and logs in with the password "password".
@@ -177,7 +168,7 @@ func TestAResetLinkGoesToNoOneThePanelKeepsOut(t *testing.T) {
 }
 
 func TestAnInviteeVerifiesTheirAddressAndGoesBackToThePageTheyAskedFor(t *testing.T) {
-	client := tests.New(t, withEmailVerification)
+	client := tests.New(t)
 	mail := mailtest.New(client)
 	uma := invitee(t, client)
 	browser := client.Client.NewBrowser().WithoutRedirects()
@@ -216,7 +207,7 @@ func TestAnInviteeVerifiesTheirAddressAndGoesBackToThePageTheyAskedFor(t *testin
 }
 
 func TestTheVerificationPromptSendsTwoLinksAMinute(t *testing.T) {
-	client := tests.New(t, withEmailVerification)
+	client := tests.New(t)
 	mail := mailtest.New(client)
 	uma := invitee(t, client)
 	as := halogentest.ActAsFirst[models.User](t, client.Context(), "email")

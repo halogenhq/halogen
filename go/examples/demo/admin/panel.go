@@ -8,6 +8,7 @@ package admin
 
 import (
 	_ "embed"
+	"net/http"
 	"time"
 
 	"go.laravel.com/web"
@@ -40,8 +41,9 @@ var vi []byte
 // at all. Posts are scheduled to the minute, so its pickers leave out the
 // seconds. The publication's settings are a page of the Administration
 // desk, and each staff member's profile leads the user menu. Staff reset a
-// forgotten password from the login page, by a link mailed to them. The
-// Calendar shows the month's posts and meetups at the Events desk.
+// forgotten password from the login page, by a link mailed to them, and
+// confirm their address before they enter. The Calendar shows the month's
+// posts and meetups at the Events desk.
 func Panel() *halogen.Panel[models.User] {
 	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
 		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
@@ -70,7 +72,10 @@ func Panel() *halogen.Panel[models.User] {
 		// logo, in the line of the panel's other icons.
 		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
+		// Staff reset their password, which is how an invitee sets theirs,
+		// and verify their email before they use the panel.
 		PasswordReset().
+		EmailVerification().
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
 		UserAvatarFunc(avatar).
@@ -100,6 +105,16 @@ func Panel() *halogen.Panel[models.User] {
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
 		UserMenuItems(userMenuLinks()...).
+		// Writers start their pitches over, apart from the links above.
+		UserMenuItems(userMenuActions()...).
+		// Writers attach photos straight from their cameras, which a save
+		// over the server's 16 MB refuses.
+		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Images must be under 16 MB: export a smaller one and try again.").
+		// The newsroom's log shows what the strict policy refused, as when a
+		// plugin's update injects a style.
+		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
+			return csp.ReportToPanel()
+		}).
 		DatabaseNotifications(Notifications).
 		Broadcasting().
 		Resources(newsroom(posts, meetups)...).

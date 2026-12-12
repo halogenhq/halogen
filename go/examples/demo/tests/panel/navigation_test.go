@@ -92,10 +92,11 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	client := tests.New(t)
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	// The profile leads every member's user menu.
+	// The profile leads every member's user menu, and a writer's ends with
+	// their drafts' action in a group of its own.
 	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
-	if len(links) != 1 || len(links[0]) != 2 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" {
+	if len(links) != 2 || len(links[0]) != 2 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
 		t.Errorf("the contributor's user menu holds %+v", links)
 	}
 

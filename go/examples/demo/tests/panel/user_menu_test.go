@@ -4,23 +4,15 @@ import (
 	"testing"
 	"time"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 
-	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
-
-// withMenuActions boots The Forge with its user menu's actions.
-var withMenuActions = laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-	options.Packages = []laravel.Package{react.New(), admin.Notifications, admin.Panel().UserMenuItems(admin.UserMenuActions()...)}
-})
 
 // writer returns a new writer of role at The Forge.
 func writer(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
@@ -58,7 +50,7 @@ func post(t *testing.T, client *laraveltest.Client, writer *models.User, title s
 }
 
 func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
-	client := tests.New(t, withMenuActions)
+	client := tests.New(t)
 	ctx := client.Context()
 	author := writer(t, client, models.RoleAuthor, "minh@example.com")
 	colleague := writer(t, client, models.RoleContributor, "lan@example.com")
@@ -89,7 +81,7 @@ func TestAWriterClearsTheirDraftsFromTheUserMenu(t *testing.T) {
 }
 
 func TestAnEditorKeepsNoDraftsToClear(t *testing.T) {
-	client := tests.New(t, withMenuActions)
+	client := tests.New(t)
 	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
 
 	menu := editor.Get("/admin/forge").AssertOK().Prop[schema.UserMenu]("panel.userMenu")
