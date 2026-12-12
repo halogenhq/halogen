@@ -63,18 +63,29 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 					ColumnSpanFull(),
 			).Columns(2)
 		}).
+		// The venues show as cards: their photos, then their name and city
+		// beside their seats from the smallest container up. The meetups'
+		// venues stay a few dozen, which an organiser sorts and searches in
+		// the browser while planning.
 		Table(func(v *models.Venue) *table.Table {
-			return table.New(
-				table.NewImageColumn(&v.Photos).
-					Decorative().
-					Disk("public").
-					Visibility(halogen.FileVisibilityPublic).
-					Stacked().
-					Limit(3),
-				table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
-				table.NewTextColumn(&v.City).Sortable().Searchable(),
-				table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
-			)
+			return table.New().
+				ColumnsLayout(
+					table.NewImageColumn(&v.Photos).
+						Decorative().
+						Disk("public").
+						Visibility(halogen.FileVisibilityPublic).
+						Stacked().
+						Limit(3),
+					table.NewSplit(
+						table.NewStack(
+							table.NewTextColumn(&v.Name).Weight(schema.FontWeightSemibold).Sortable().Searchable(),
+							table.NewTextColumn(&v.City).Sortable().Searchable(),
+						),
+						table.NewTextColumn(&v.Capacity).Numeric(0).Suffix(" seats").Sortable(),
+					).From(schema.ContainerSizeXS),
+				).
+				ResponsiveContentGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{schema.ContainerSize3XL: 2, schema.ContainerSize5XL: 3}}).
+				ClientSide()
 		}).
 		RecordActions(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction())
 }
