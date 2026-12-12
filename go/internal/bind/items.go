@@ -89,14 +89,14 @@ func ProbeValue[I any](probe *Probe) *I {
 	return probe.value.Interface().(*I)
 }
 
-// Content is what a rich editor's field holds beside its value: the rules
-// that its saves keep, with its custom blocks, the records its mentions
-// search, and where its attachments go.
+// Content is what an editor's field holds beside its value: how its column
+// holds the content, which its attachments are images of, the rules that a
+// rich editor's saves keep, with its custom blocks, and the records its
+// mentions search.
 type Content struct {
-	Rules     *richcontent.Rules
-	Mentions  *Mentions
-	Disk      string
-	Directory string
+	Format   richcontent.Format
+	Rules    *richcontent.Rules
+	Mentions *Mentions
 }
 
 // Mentions are the records that a rich editor's mentions search: the

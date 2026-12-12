@@ -2,6 +2,7 @@ package halogen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -121,6 +122,9 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			if seen[action.Schema.Name] {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action twice: show it once", what[place], action.Schema.Name))
 			}
+			if problem := uploadProblem(action); problem != "" {
+				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
+			}
 			seen[action.Schema.Name] = true
 		}
 	}
@@ -237,6 +241,32 @@ func keyBindingClashes(page string, actions []schema.Action, taken map[string]st
 	}
 
 	return problems
+}
+
+// uploadProblem says why action's modal can't upload files, or "" when it
+// can: a bulk run takes no uploads, only a record or header action's does.
+func uploadProblem(action *bind.Action) string {
+	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, takesUploads) {
+		return "whose modal uploads files: a bulk action takes no uploads, only a record or header action does"
+	}
+
+	return ""
+}
+
+// managedUploadProblems refuses the actions of a relation manager's
+// resource whose modal uploads files: the upload route takes files only for
+// a resource's own actions.
+func (r *Resource[M, U]) managedUploadProblems() error {
+	var problems []error
+	for place := range places {
+		for _, action := range bind.Actions(r.actions.bound[place]) {
+			if slices.ContainsFunc(action.Inputs, takesUploads) {
+				problems = append(problems, fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name))
+			}
+		}
+	}
+
+	return errors.Join(problems...)
 }
 
 // placeProblem says why place can't show action, or "" when it can.

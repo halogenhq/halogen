@@ -1,11 +1,13 @@
 package halogen_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -97,5 +99,51 @@ func TestAResourceRefusesAManagerAddedTwice(t *testing.T) {
 	err := shelves(bookshelf(), halogen.NewRelationGroup("Shelved", bookshelf())).Boot()
 	if err == nil || !strings.Contains(err.Error(), "the relation manager of books is added twice: add it once") {
 		t.Errorf("a manager added twice boots with %v", err)
+	}
+}
+
+// photo is the input of a modal that uploads a file, which only a resource's
+// own record and header actions take.
+type photo struct {
+	Path string `json:"path"`
+}
+
+type photograph struct{}
+
+func (photograph) Definition(d *action.Definition[book, photo]) *action.Definition[book, photo] {
+	return d.Schema(func(in *photo) []form.Component { return []form.Component{form.NewFileUpload(&in.Path)} })
+}
+
+func (photograph) Authorize(context.Context, *user, *book) error { return nil }
+
+func (photograph) Handle(context.Context, *book, *user, photo) (*action.Result, error) {
+	return nil, nil
+}
+
+type relabel struct{}
+
+func (relabel) Definition(d *action.Definition[shelf, photo]) *action.Definition[shelf, photo] {
+	return d.Schema(func(in *photo) []form.Component { return []form.Component{form.NewFileUpload(&in.Path)} })
+}
+
+func (relabel) Authorize(context.Context, *user, *shelf) error { return nil }
+
+func (relabel) Handle(context.Context, *shelf, *user, photo) error { return nil }
+
+func TestAResourceRefusesUploadsInABulkActionsModal(t *testing.T) {
+	err := shelves().ToolbarActions(action.NewBulkAction(relabel{})).Boot()
+	if want := "its toolbar actions hold the relabel action, whose modal uploads files: a bulk action takes no uploads, only a record or header action does"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a bulk action that uploads boots with %v", err)
+	}
+}
+
+func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
+		RecordActions(action.NewRecordAction(photograph{}))
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	if want := "the admin panel's shelves resource's books relation manager: its photograph action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

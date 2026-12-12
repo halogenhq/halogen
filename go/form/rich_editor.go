@@ -8,7 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
@@ -31,6 +33,12 @@ var attachedImageTypes = []string{"image/png", "image/jpeg", "image/gif", "image
 // attachedImageMaxSize is the largest image an editor attaches unless it
 // says otherwise, in kilobytes.
 const attachedImageMaxSize = 12_288
+
+// attachments returns the upload of an editor's attached images on storage:
+// images of the attached types, of up to 12 MB, at the disk's root.
+func attachments(storage files.Storage) files.Upload {
+	return files.Upload{Storage: storage, Rules: files.Rules{Image: true, AcceptedFileTypes: attachedImageTypes, MaxSize: attachedImageMaxSize}}
+}
 
 // RichEditorNode is a node that a floating toolbar shows beside, by TipTap's
 // name of the node the cursor is in.
@@ -109,6 +117,15 @@ func (t Tool) toolbarItem() schema.RichEditorToolbarItem {
 // attribute or a javascript: link is dropped, and so are the custom blocks,
 // mentions and merge tags that the editor doesn't declare. An empty editor
 // writes null, or an empty text to a column that doesn't take null.
+//
+// Images attach as a [FileUpload]'s files upload, and take its tamper
+// protection: each image's data-id must be a token that this session
+// uploaded for the field, or the path of an image that the record being
+// edited holds, or the save is a 422. The save stores each upload on the
+// attachments' disk, the default disk unless FileAttachmentsDisk names
+// another, and once it commits, deletes the images that the content no
+// longer holds. An image on a public disk keeps its URL in the content; a
+// private one shows through a signed URL that the edit page makes.
 type RichEditor struct {
 	field[*RichEditor]
 
@@ -124,10 +141,7 @@ type RichEditor struct {
 	blocks          []richcontent.Block
 	mentions        *bind.Mentions
 	mergeTags       []schema.MergeTag
-	acceptedTypes   []string
-	maxSize         int
-	disk            string
-	directory       string
+	upload          files.Upload
 	problems        []error
 }
 
@@ -138,7 +152,7 @@ type RichEditor struct {
 //
 //	form.NewRichEditor(&p.Content).ColumnSpanFull()
 func NewRichEditor[V any](field *V) *RichEditor {
-	e := &RichEditor{acceptedTypes: attachedImageTypes, maxSize: attachedImageMaxSize}
+	e := &RichEditor{upload: attachments(files.Storage{})}
 	e.field = newField(e, field)
 	for _, group := range defaultRichToolbar {
 		var items []schema.RichEditorToolbarItem
@@ -319,7 +333,7 @@ func (e *RichEditor) MergeTags(tags ...schema.MergeTag) *RichEditor {
 // FileAttachmentsAcceptedFileTypes takes only images of these MIME types,
 // which the upload checks by the file's content.
 func (e *RichEditor) FileAttachmentsAcceptedFileTypes(types ...string) *RichEditor {
-	e.acceptedTypes = types
+	e.upload.Rules.AcceptedFileTypes = types
 
 	return e
 }
@@ -327,14 +341,17 @@ func (e *RichEditor) FileAttachmentsAcceptedFileTypes(types ...string) *RichEdit
 // FileAttachmentsMaxSize takes images of at most kilobytes kilobytes of
 // 1,024 bytes.
 func (e *RichEditor) FileAttachmentsMaxSize(kilobytes int) *RichEditor {
-	e.maxSize = kilobytes
+	e.upload.Rules.MaxSize = int64(kilobytes)
 
 	return e
 }
 
 // FileAttachmentsDisk stores the attached images on the disk named disk.
+// The images of the disk named public have public URLs, which the content
+// keeps, and any other disk's show through signed URLs that expire, unless
+// FileAttachmentsVisibility says otherwise.
 func (e *RichEditor) FileAttachmentsDisk(disk string) *RichEditor {
-	e.disk = disk
+	e.upload.Storage.Disk = disk
 
 	return e
 }
@@ -342,7 +359,16 @@ func (e *RichEditor) FileAttachmentsDisk(disk string) *RichEditor {
 // FileAttachmentsDirectory stores the attached images in directory of the
 // disk, such as "attachments".
 func (e *RichEditor) FileAttachmentsDirectory(directory string) *RichEditor {
-	e.directory = strings.Trim(directory, "/")
+	e.upload.Directory = strings.Trim(directory, "/")
+
+	return e
+}
+
+// FileAttachmentsVisibility sets whether the content keeps the images'
+// public URLs, or the editor shows them through signed URLs that last 30
+// minutes.
+func (e *RichEditor) FileAttachmentsVisibility(visibility halogen.FileVisibility) *RichEditor {
+	e.upload.Storage.Visibility = string(visibility)
 
 	return e
 }
@@ -387,7 +413,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	column := resolved.field
 	editor := &schema.RichEditor{
 		FieldBase:                        resolved.base,
-		FileAttachmentsAcceptedFileTypes: e.acceptedTypes,
+		FileAttachmentsAcceptedFileTypes: e.upload.Rules.AcceptedFileTypes,
 		ToolbarButtons:                   e.toolbar,
 		FloatingToolbars:                 maps.Clone(e.floating),
 		LinkProtocols:                    e.linkProtocols,
@@ -399,8 +425,8 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		WithoutStickyToolbar:             flagOn(e.withoutSticky),
 		Nullable:                         flagOn(isNullable(column.Type)),
 	}
-	if e.maxSize > 0 {
-		editor.FileAttachmentsMaxSize = new(e.maxSize)
+	if e.upload.Rules.MaxSize > 0 {
+		editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 	}
 	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Mentions: e.mentions != nil}
 	for _, color := range e.colors() {
@@ -418,12 +444,15 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		editor.CustomBlocks = append(editor.CustomBlocks, schema.RichEditorBlock{ID: block.BlockID(), Label: block.BlockLabel(), Icon: block.BlockIcon()})
 	}
 	input := resolved.input
-	input.Content = &bind.Content{Rules: rules, Mentions: e.mentions, Disk: e.disk, Directory: e.directory}
+	upload := e.upload
+	input.Upload = &upload
+	input.Content = &bind.Content{Format: richcontent.FormatHTML, Rules: rules, Mentions: e.mentions}
 	switch inner, isJSON := jsonInner(valueType(column.Type)); {
 	case valueType(column.Type).Kind() == reflect.String:
 		input.Wire, input.Dehydrate = column.Type, sanitizedHTML(rules, isNullable(column.Type))
 	case isJSON && inner == reflect.TypeFor[map[string]any]():
 		editor.JSON = new(true)
+		input.Content.Format = richcontent.FormatDocument
 		wire, dehydrate := unwrapped(column.Type)
 		input.Wire, input.Dehydrate = wire, sanitizedDocument(rules, dehydrate)
 	default:

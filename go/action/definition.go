@@ -275,6 +275,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		}
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
+	action.Inputs = inputs
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {

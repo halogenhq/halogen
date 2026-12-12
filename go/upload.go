@@ -5,8 +5,12 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"net/http"
+	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -23,6 +27,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -96,19 +101,25 @@ type resourceUploads interface {
 	// when the user may not write it.
 	uploadField(ctx context.Context, path string, operation Operation) (bind.Input, error)
 	// fileURLs returns the URLs of the files that attributes, a record as
-	// the user sees it, holds in its file fields: a private file's only when
-	// canView.
+	// the user sees it, holds in its file fields and in those of its lists'
+	// items: a private file's only when canView.
 	fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error)
 }
 
 // upload answers POST {panel}/uploads with the token of the file that the
-// request uploads for a field of a resource's form, {"token"}: a create's,
-// which the user must be allowed to create, or with record, an edit's of a
-// record in their reach, which they must be allowed to update. The file
-// passes the field's rules, labelled with the field's label, and waits on
-// the panel's files disk for a day. A user uploads 60 files a minute, and
-// with MaxPendingUploadBytes, keeps no more bytes waiting. A page's form and
-// an action's modal take no uploads yet, and are a 404.
+// request uploads for a field, {"token"}: of a resource's form, on a create,
+// which the user must be allowed, or with record, on an edit of a record in
+// their reach, which they must be allowed to update; or with action, of the
+// modal of one of the resource's actions, which the record offers the user,
+// or without record, one that runs on no record and that they may run, as
+// its run asks. The field is a file field or an editor, of the form or of a
+// list's items, as speakers.headshot or sections.sponsor.logo, and the user
+// must be allowed to change it. The file passes the field's rules, labelled
+// with the field's label, and waits on the panel's files disk for a day,
+// for a save of the form, or a run of the action, in this session. A user
+// uploads 60 files a minute, and with MaxPendingUploadBytes, keeps no more
+// bytes waiting. A schema page's form takes no uploads, and is a 404, since
+// the panel has no schema pages.
 func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	owner := files.Owner(auth.ID(r))
 	if _, err := rate.Attempt(r, "halogen.uploads:"+owner, uploadLimit); err != nil {
@@ -119,27 +130,18 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	resource := p.resourceBySlug(sent.Resource)
-	if resource == nil || sent.Page != "" || sent.Action != "" || sent.Field == "" {
+	if resource == nil || sent.Page != "" || sent.Field == "" {
 		return web.Abort(http.StatusNotFound)
 	}
-	uploads, ok := resource.(resourceUploads)
-	if !ok {
-		return web.Abort(http.StatusNotFound)
+	slug := resource.Labels().Slug
+	var field bind.Input
+	target := files.ResourceTarget(slug)
+	if sent.Action != "" {
+		target = files.ResourceActionTarget(slug, sent.Action)
+		field, err = p.actionUploadField(r, resource, sent)
+	} else {
+		field, err = formUploadField(r, resource, sent)
 	}
-	operation := OperationCreate
-	if sent.Record != "" {
-		record, err := resource.Find(r, sent.Record)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if err := resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
-			return web.Fail(err)
-		}
-		operation = OperationEdit
-	} else if err := resource.AuthorizeCreate(r); err != nil {
-		return web.Fail(err)
-	}
-	field, err := uploads.uploadField(r, sent.Field, operation)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -148,7 +150,7 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
 		return web.Fail(err)
 	}
-	binding := files.ResourceTarget(resource.Labels().Slug).Binding(field.Field.Column)
+	binding := target.Binding(sent.Field)
 	var token string
 	keep := func(ctx context.Context) error {
 		if p.maxPendingUploadBytes > 0 {
@@ -177,6 +179,66 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	return web.JSON(map[string]string{"token": token})
 }
 
+// formUploadField returns the file field at sent's field of resource's
+// form: a create's, which the user must be allowed, or with sent's record,
+// an edit's of that record, in the user's reach, which they must be allowed
+// to update.
+func formUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (bind.Input, error) {
+	uploads, ok := resource.(resourceUploads)
+	if !ok {
+		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
+	}
+	operation := OperationCreate
+	if sent.Record != "" {
+		record, err := resource.Find(r, sent.Record)
+		if err != nil {
+			return bind.Input{}, err
+		}
+		if err := resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
+			return bind.Input{}, err
+		}
+		operation = OperationEdit
+	} else if err := resource.AuthorizeCreate(r); err != nil {
+		return bind.Input{}, err
+	}
+
+	return uploads.uploadField(r, sent.Field, operation)
+}
+
+// actionUploadField returns the file field at sent's field of the modal of
+// resource's action that sent names: with sent's record, an action that the
+// record, in the user's reach, offers them, or else one that runs on no
+// record and that they may run, as its run asks. The modal's fields upload
+// as a create's form does. An action that the resource offers nowhere, or
+// whose modal has no file field at the path, is a 404.
+func (p *Panel[U]) actionUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (bind.Input, error) {
+	pg := &resourcePages[U]{panel: p, resource: resource}
+	var action *bind.Action
+	var record any
+	if sent.Record != "" {
+		found, ok := pg.recordAction(sent.Action)
+		if !ok || found.Kind == bind.ActionURL {
+			return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		var err error
+		if record, err = resource.Find(r, sent.Record); err != nil {
+			return bind.Input{}, err
+		}
+		action = found
+	} else {
+		found, ok := pg.recordLessAction(sent.Action)
+		if !ok {
+			return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
+		}
+		action = found
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return bind.Input{}, err
+	}
+
+	return uploadFieldAt(r, action.Inputs, sent.Field, OperationCreate)
+}
+
 // resourceBySlug returns the panel's resource whose slug is slug, or nil.
 func (p *Panel[U]) resourceBySlug(slug string) AnyResource {
 	for _, resource := range p.resources {
@@ -189,46 +251,99 @@ func (p *Panel[U]) resourceBySlug(slug string) AnyResource {
 }
 
 func (r *Resource[M, U]) uploadField(ctx context.Context, path string, operation Operation) (bind.Input, error) {
-	field, ok := r.input(path, operation)
+	return uploadFieldAt(ctx, r.inputs, path, operation)
+}
+
+// uploadFieldAt returns the field at path among inputs, a form's or a
+// modal's, that takes uploads, such as cover, a repeater item's
+// speakers.headshot or a builder block's sections.sponsor.logo, which the
+// user on ctx may write on operation's page: a 404 when path names no such
+// field, and a 403 when the user may not change it, or the list that holds
+// it.
+func uploadFieldAt(ctx context.Context, inputs []bind.Input, path string, operation Operation) (bind.Input, error) {
+	owner, field, ok := locateField(inputs, path, operation)
 	if !ok || field.Upload == nil {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
 		return bind.Input{}, err
 	}
-	if access.IsLocked(path) || !field.Writes(operation) {
+	if access.IsLocked(owner.Field.Column) || !owner.Writes(operation) || !field.Writes(operation) {
 		return bind.Input{}, web.Errorf(http.StatusForbidden, "This action is unauthorized.")
 	}
 
 	return field, nil
 }
 
-func (r *Resource[M, U]) fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
-	urls := schema.FileURLs{}
-	for _, field := range r.inputs {
-		upload := field.Upload
-		if upload == nil || !upload.Storage.IsPublic() && !canView {
-			continue
+// locateField returns the field at path among inputs, through the items of
+// their lists: a field of the form's own, or one of a repeater's items,
+// list.field, or of a builder's blocks of one type, list.block.field, and
+// the form's own field that holds it.
+func locateField(inputs []bind.Input, path string, operation Operation) (owner, field bind.Input, found bool) {
+	head, rest, nested := strings.Cut(path, ".")
+	owner, found = inputAt(inputs, head, operation)
+	field = owner
+	for found && nested {
+		if field.Items == nil {
+			return owner, field, false
 		}
-		value, ok := attributes[field.Field.Column]
+		block := ""
+		if field.Items.Blocks {
+			if block, rest, nested = strings.Cut(rest, "."); !nested {
+				return owner, field, false
+			}
+		}
+		kind, ok := field.Items.Kind(block)
 		if !ok {
+			return owner, field, false
+		}
+		head, rest, nested = strings.Cut(rest, ".")
+		field, found = inputAt(kind.Inputs, head, operation)
+	}
+
+	return owner, field, found
+}
+
+// inputAt returns the field of inputs whose column is column, the one that
+// operation writes when two share it.
+func inputAt(inputs []bind.Input, column string, operation Operation) (bind.Input, bool) {
+	found, ok := bind.Input{}, false
+	for _, input := range inputs {
+		if input.Field.Column != column {
 			continue
 		}
-		paths, _ := pathsOf(value)
-		for _, path := range paths {
-			url, err := upload.Storage.URL(ctx, path)
-			if err != nil {
-				return nil, err
-			}
-			if urls[field.Field.Column] == nil {
-				urls[field.Field.Column] = map[string]string{}
-			}
-			urls[field.Field.Column][path] = url
+		if input.Writes(operation) {
+			return input, true
+		}
+		if !ok {
+			found, ok = input, true
 		}
 	}
 
-	return urls, nil
+	return found, ok
+}
+
+// takesUploads reports whether input takes uploads, or a field of its
+// items does.
+func takesUploads(input bind.Input) bool {
+	if input.Upload != nil {
+		return true
+	}
+	if input.Items == nil {
+		return false
+	}
+	for _, kind := range input.Items.Kinds {
+		if slices.ContainsFunc(kind.Inputs, takesUploads) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (r *Resource[M, U]) fileURLs(ctx context.Context, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
+	return fileURLsOf(ctx, r.inputs, attributes, canView)
 }
 
 // fileURLs returns the URLs of the files that record's file fields hold, as
@@ -242,25 +357,87 @@ func (pg *resourcePages[U]) fileURLs(ctx context.Context, attributes schema.Reso
 	return uploads.fileURLs(ctx, attributes, canView)
 }
 
+// fileURLsOf returns the URLs of the files that attributes holds in the
+// fields of inputs that take uploads, and in those of their lists' items,
+// by the path of their field, such as cover, speakers.headshot or
+// sections.sponsor.logo, and then by the file's path, which the edit and
+// View pages preview them with. A private file has a URL only when canView
+// says that the user may view the record: the edit page requires only that
+// they may update it.
+func fileURLsOf(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileURLs, error) {
+	values := map[string]any{}
+	var lists []bind.Input
+	held := map[string]*heldFiles{}
+	for _, input := range inputs {
+		raw, ok := attributes[input.Field.Column]
+		if !ok || !takesUploads(input) {
+			continue
+		}
+		value := decoded(raw)
+		if input.Upload == nil {
+			values[input.Field.Column] = value
+			lists = append(lists, input)
+			continue
+		}
+		if err := hold(ctx, held, input, input.Field.Column, value, nil); err != nil {
+			return nil, err
+		}
+	}
+	if err := holdItems(ctx, held, lists, values, ""); err != nil {
+		return nil, err
+	}
+	urls := schema.FileURLs{}
+	for path, files := range held {
+		if !canView && !files.upload.Storage.IsPublic() {
+			continue
+		}
+		for _, stored := range files.paths {
+			url, err := files.upload.Storage.URL(ctx, stored)
+			if err != nil {
+				return nil, err
+			}
+			if urls[path] == nil {
+				urls[path] = map[string]string{}
+			}
+			urls[path][stored] = url
+		}
+	}
+
+	return urls, nil
+}
+
+// decoded returns value, JSON, decoded, or nil when it is none.
+func decoded(value jsontext.Value) any {
+	var held any
+	if len(value) > 0 {
+		_ = json.Unmarshal(value, &held)
+	}
+
+	return held
+}
+
 // pathsOf returns the paths or tokens that a file field's JSON value holds:
 // none for null, one for a string, and each of a list's, or false for any
 // other value.
 func pathsOf(value jsontext.Value) ([]string, bool) {
-	var held any
-	if err := json.Unmarshal(value, &held); err != nil {
-		return nil, false
-	}
-	switch held := held.(type) {
+	return filePaths(decoded(value))
+}
+
+// filePaths returns the paths or tokens that value, a file field's decoded
+// JSON value, holds: none for null or an empty text, one for a text, and
+// each of a list's, or false for any other value.
+func filePaths(value any) ([]string, bool) {
+	switch value := value.(type) {
 	case nil:
 		return nil, true
 	case string:
-		if held == "" {
+		if value == "" {
 			return nil, true
 		}
-		return []string{held}, true
+		return []string{value}, true
 	case []any:
-		paths := make([]string, 0, len(held))
-		for _, item := range held {
+		paths := make([]string, 0, len(value))
+		for _, item := range value {
 			path, ok := item.(string)
 			if !ok {
 				return nil, false
@@ -273,15 +450,42 @@ func pathsOf(value jsontext.Value) ([]string, bool) {
 	return nil, false
 }
 
+// fileIDs returns the paths and tokens of the files that value, the decoded
+// JSON value of input, a field that takes uploads, holds: an editor's
+// attachments, whose Markdown holds a stored image by its URL under base, or
+// a file field's paths, or false when it holds something else.
+func fileIDs(input bind.Input, value any, base string) ([]string, bool) {
+	if input.Content != nil {
+		return richcontent.Attachments(input.Content.Format, value, base), true
+	}
+
+	return filePaths(value)
+}
+
+// attachmentBase returns the URL of the root of a Markdown editor's
+// attachments' disk, which the Markdown holds its stored images under, or
+// "" for any other field.
+func attachmentBase(ctx context.Context, input bind.Input) (string, error) {
+	if input.Content == nil || input.Content.Format != richcontent.FormatMarkdown {
+		return "", nil
+	}
+	url, err := input.Upload.Storage.URL(ctx, "_")
+	if err != nil {
+		return "", err
+	}
+
+	return strings.TrimSuffix(url, "_"), nil
+}
+
 // storedFile is a file on a disk.
 type storedFile struct {
 	storage files.Storage
 	path    string
 }
 
-// storedFiles is the files that a save stored: once the save commits, it
-// deletes the uploads it took and the files that the record no longer
-// holds; when the save fails, it deletes the copies it made, and the
+// storedFiles is the files that a save, or an action's run, stored: once it
+// commits, it deletes the uploads it took and the files that the record no
+// longer holds; when it fails, it deletes the copies it made, and the
 // uploads stay for the user to save again.
 type storedFiles struct {
 	uploads  []storedFile
@@ -317,20 +521,11 @@ func deleteAll(ctx context.Context, all []storedFile) {
 	}
 }
 
-// storeFiles stores the uploads that the request's file fields submit, and
-// puts the stored paths in written's values in place of their tokens. A
-// field's value is null, the paths that record, the stored record on an
-// edit, holds already, which stay, and the tokens of the uploads that this
-// session made for the field of the form within their day; anything else,
-// such as another record's path, is a 422. The upload that a token stands
-// for must still wait, and pass the field's rules, in case they changed. A
-// save copies each upload to the field's disk and directory, under a name
-// of its own. With StoreFileNamesIn, the names column holds the names that
-// the files had on the user's computer.
+// storeFiles stores the uploads that the request's file fields and editors
+// submit, and those of its lists' items, and puts the stored paths in
+// written's values in place of their tokens (see storeForm). record is the
+// stored record on an edit, whose files may stay.
 func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *M) (*storedFiles, error) {
-	if !slices.ContainsFunc(written.inputs, func(input bind.Input) bool { return input.Upload != nil }) {
-		return nil, nil
-	}
 	var stored schema.ResourceRecord
 	if record != nil {
 		var err error
@@ -338,166 +533,519 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 			return nil, err
 		}
 	}
-	target := files.ResourceTarget(r.labels.Slug)
+	names := func(column string) (bind.Input, bool) { return r.input(column, OperationEdit) }
+	settled, inputs, err := storeForm(req, files.ResourceTarget(r.labels.Slug), written.inputs, names, written.scratch, stored)
+	written.inputs = inputs
+
+	return settled, err
+}
+
+// storeModalFiles stores the uploads that the modal of action, one of the
+// resource's, submits in input, the run's validated input, and returns the
+// input with the stored paths in place of their tokens, and the files, which
+// the run settles: committed once it succeeds, and deleted when it fails.
+func (pg *resourcePages[U]) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *storedFiles, error) {
+	if !slices.ContainsFunc(action.Inputs, takesUploads) {
+		return input, nil, nil
+	}
+	value := reflect.New(reflect.TypeOf(input))
+	value.Elem().Set(reflect.ValueOf(input))
+	target := files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name)
+	names := func(column string) (bind.Input, bool) { return inputAt(action.Inputs, column, OperationCreate) }
+	settled, _, err := storeForm(r, target, action.Inputs, names, value, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return value.Elem().Interface(), settled, nil
+}
+
+// storeForm stores the uploads that written, the fields that a save or a
+// run writes, submit in the struct that scratch points to, the record's or
+// the input's, and those of their lists' items, for target, and puts the
+// stored paths in place of their tokens. stored holds the record being
+// edited by column, nil on a create.
+//
+// A field's value is null, the paths that the record holds for it already,
+// which stay, and the tokens of the uploads that this session made for the
+// field within their day; an editor's attachments are the images of its
+// content. Anything else, such as another record's path, is a 422 under the
+// field's path, an item's as speakers.1.headshot, before anything is stored.
+// The upload that a token stands for must still wait, and pass the field's
+// rules, in case they changed. The save copies each upload to the field's
+// disk and directory, under a name of its own, and the files that the
+// record no longer holds go once it commits. A token binds to the field's
+// path, so an item's field takes only the uploads made for that field of
+// that list, as speakers.headshot, and a builder's for its type of block, as
+// sections.sponsor.logo. With StoreFileNamesIn, the names column, a field
+// that names finds, holds the names that the files had on the user's
+// computer, from the record and the uploads, never from the input, and
+// written then holds it.
+func storeForm(req *web.Request, target files.Target, written []bind.Input, names func(column string) (bind.Input, bool), scratch reflect.Value, stored schema.ResourceRecord) (*storedFiles, []bind.Input, error) {
+	if !slices.ContainsFunc(written, takesUploads) {
+		return nil, written, nil
+	}
+	s := newSettling(req, target)
+	values := map[string]any{}
+	var lists []bind.Input
+	for _, input := range written {
+		if !takesUploads(input) {
+			continue
+		}
+		column := input.Field.Column
+		value, err := plain(scratch.Elem().FieldByIndex(input.Field.Index).Interface())
+		if err != nil {
+			return nil, written, err
+		}
+		values[column] = value
+		if input.Upload == nil {
+			lists = append(lists, input)
+			continue
+		}
+		base, err := attachmentBase(req, input)
+		if err != nil {
+			return nil, written, err
+		}
+		held, _ := fileIDs(input, decoded(stored[column]), base)
+		held = slices.Compact(slices.Sorted(slices.Values(held)))
+		kept := map[string]bool{}
+		settled, uploaded, err := s.field(input, column, column, value, held, kept)
+		if err != nil {
+			return nil, written, err
+		}
+		values[column] = settled
+		s.replace(input.Upload, held, kept)
+		if namesColumn := input.Upload.Names; namesColumn != "" {
+			retained := slices.DeleteFunc(slices.Clone(held), func(path string) bool { return !kept[path] })
+			values[namesColumn] = fileNames(settled, uploaded, storedNames(decoded(stored[namesColumn]), retained))
+		}
+	}
+	held := map[string]*heldFiles{}
+	if stored != nil {
+		storedValues := map[string]any{}
+		for _, list := range lists {
+			storedValues[list.Field.Column] = decoded(stored[list.Field.Column])
+		}
+		if err := holdItems(req, held, lists, storedValues, ""); err != nil {
+			return nil, written, err
+		}
+	}
+	kept := map[string]map[string]bool{}
+	if err := s.items(lists, values, "", "", held, kept); err != nil {
+		return nil, written, err
+	}
+	for path, files := range held {
+		s.replace(files.upload, files.paths, kept[path])
+	}
+	if len(s.invalid) > 0 {
+		return nil, written, &web.InputError{Fields: s.invalid}
+	}
+	settled, err := s.copy()
+	if err != nil {
+		return nil, written, err
+	}
+	for column, value := range values {
+		input, ok := inputAt(written, column, OperationCreate)
+		if !ok {
+			if input, ok = names(column); !ok {
+				deleteAll(req, settled.stored)
+				return nil, written, fmt.Errorf("halogen: the file names column %s has no field in its form", column)
+			}
+			written = append(written, input)
+		}
+		if err := setPlain(scratch.Elem().FieldByIndex(input.Field.Index), value); err != nil {
+			deleteAll(req, settled.stored)
+			return nil, written, err
+		}
+	}
+
+	return settled, written, nil
+}
+
+// plain returns value as its JSON decodes, which the settling of its files
+// reads and changes.
+func plain(value any) (any, error) {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+
+	return decoded(encoded), nil
+}
+
+// setPlain sets field to value, a decoded JSON value, as field's type reads
+// its JSON.
+func setPlain(field reflect.Value, value any) error {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	read := reflect.New(field.Type())
+	if err := json.Unmarshal(encoded, read.Interface()); err != nil {
+		return err
+	}
+	field.Set(read.Elem())
+
+	return nil
+}
+
+// settling is what the file fields of one save, or of one run of an
+// action's modal, settle: the uploads that it copies, the files that the
+// record no longer holds, and the errors of the values that it refuses.
+type settling struct {
+	req      *web.Request
+	target   files.Target
+	session  string
+	now      int64
+	invalid  validation.Errors
+	pending  []pendingCopy
+	replaced []storedFile
+}
+
+// pendingCopy is an upload that a save copies: where it waits, and where
+// the save stores it.
+type pendingCopy struct {
+	storage     files.Storage
+	token       files.Token
+	destination string
+}
+
+// newSettling returns the settling of a save of req for target, whose
+// uploads are those of req's session, by its CSRF token: none outside a
+// session.
+func newSettling(req *web.Request, target files.Target) *settling {
 	session := ""
 	if req.HasSession() {
 		session = req.Session().Token()
 	}
-	now := date.Now(req).Unix()
-	settled := &storedFiles{}
-	var invalid validation.Errors
-	for _, input := range written.inputs {
-		upload := input.Upload
-		if upload == nil {
+
+	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix()}
+}
+
+// field settles value, the decoded value of input, a field that takes
+// uploads, at path within the form, such as cover or speakers.headshot,
+// whose errors go under key. stored holds the paths that the record being
+// edited holds for the field, and kept gathers those that the save keeps.
+// It returns the value with the stored paths in place of their tokens, and
+// for a public editor, the files' URLs, with the names that the uploads had
+// on the user's computer, by stored path.
+func (s *settling) field(input bind.Input, path, key string, value any, stored []string, kept map[string]bool) (any, map[string]string, error) {
+	upload := input.Upload
+	attribute := input.AttributeIn(s.req)
+	base, err := attachmentBase(s.req, input)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids, ok := fileIDs(input, value, base)
+	if !ok {
+		s.invalid.Add(key, fmt.Sprintf("The selected %s is invalid.", attribute))
+		return value, nil, nil
+	}
+	binding := s.target.Binding(path)
+	settled := map[string]string{}
+	uploaded := map[string]string{}
+	for _, id := range ids {
+		if slices.Contains(stored, id) {
+			kept[id] = true
+			settled[id] = id
 			continue
 		}
-		column := input.Field.Column
-		value := written.scratch.Elem().FieldByIndex(input.Field.Index)
-		encoded, err := json.Marshal(value.Interface())
+		destination, problem, err := s.take(upload, binding, id, attribute, uploaded)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		items, ok := pathsOf(encoded)
-		held, _ := pathsOf(stored[column])
-		names := storedNames(stored[upload.Names])
-		rejected := fmt.Sprintf("The selected %s is invalid.", input.AttributeIn(req))
-		if !ok {
-			invalid.Add(column, rejected)
-			continue
+		if problem != "" {
+			s.invalid.Add(key, problem)
+			return value, nil, nil
 		}
-		paths := make([]string, len(items))
-		kept := map[string]string{}
-		for i, item := range items {
-			if slices.Contains(held, item) {
-				paths[i] = item
-				kept[item] = names[item]
+		settled[id] = destination
+	}
+	if input.Content != nil {
+		// Rich content holds its public files by their URLs, as Filament
+		// stores them.
+		urls := map[string]string{}
+		if upload.Storage.IsPublic() {
+			for _, path := range settled {
+				url, err := upload.Storage.URL(s.req, path)
+				if err != nil {
+					return nil, nil, err
+				}
+				urls[path] = url
+			}
+		}
+		attached := richcontent.Attach(input.Content.Format, value, input.Content.Rules, base, func(id string) (string, string, bool) {
+			path, ok := settled[id]
+			return path, urls[path], ok
+		})
+		return attached, uploaded, nil
+	}
+	switch held := value.(type) {
+	case string:
+		if held != "" {
+			return settled[held], uploaded, nil
+		}
+	case []any:
+		paths := make([]any, len(held))
+		for i, id := range held {
+			paths[i] = settled[id.(string)]
+		}
+		return paths, uploaded, nil
+	}
+
+	return nil, uploaded, nil
+}
+
+// take returns where the save stores the upload that id, a token, stands
+// for, once it is one that this session uploaded for binding within its day,
+// that still waits and still passes upload's rules, or else why it refuses
+// id, as a message that names the field attribute. A token that the save
+// takes twice is stored once. uploaded gathers the name that each stored
+// upload had on the user's computer.
+func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
+	rejected := fmt.Sprintf("The selected %s is invalid.", attribute)
+	token, ok := files.Read(s.req, id)
+	if !ok || token.Binding != binding || s.session == "" || token.Session != s.session || token.Expires < s.now {
+		return "", rejected, nil
+	}
+	for _, other := range s.pending {
+		if other.token.Disk == token.Disk && other.token.Path == token.Path {
+			return other.destination, "", nil
+		}
+	}
+	waiting := files.Storage{Disk: token.Disk}
+	exists, err := waiting.Use(s.req).Exists(s.req, token.Path)
+	if err != nil || !exists {
+		return "", rejected, err
+	}
+	problem, err := upload.Rules.Problem(s.req, waiting.Use(s.req), token.Path, attribute)
+	if err != nil || problem != "" {
+		return "", problem, err
+	}
+	destination := upload.Destination(token.Name, token.Path)
+	uploaded[destination] = token.Name
+	s.pending = append(s.pending, pendingCopy{storage: upload.Storage, token: token, destination: destination})
+
+	return destination, "", nil
+}
+
+// replace adds the files of held, which upload stored, that the save
+// doesn't keep to those that it replaces.
+func (s *settling) replace(upload *files.Upload, held []string, kept map[string]bool) {
+	for _, path := range held {
+		if !kept[path] {
+			s.replaced = append(s.replaced, storedFile{storage: upload.Storage, path: path})
+		}
+	}
+}
+
+// items settles the fields that take uploads of the items of lists, whose
+// values values holds by column, whose paths within the form start with
+// path and whose errors' keys start with key, and of the lists within those
+// items. held holds what the record's items held, and kept gathers what the
+// save keeps, both by the path of their field, such as speakers.headshot.
+func (s *settling) items(lists []bind.Input, values map[string]any, path, key string, held map[string]*heldFiles, kept map[string]map[string]bool) error {
+	for _, list := range lists {
+		entries, _ := values[list.Field.Column].([]any)
+		for index, entry := range entries {
+			kind, item, kindPath, itemKey, ok := itemOf(list, entry, path, key, index)
+			if !ok {
 				continue
 			}
-			token, ok := files.Read(req, item)
-			if !ok || token.Binding != target.Binding(column) || token.Session != session || session == "" || token.Expires < now {
-				invalid.Add(column, rejected)
-				break
+			var nested []bind.Input
+			for _, input := range kind.Inputs {
+				if input.Items != nil && takesUploads(input) {
+					nested = append(nested, input)
+				}
+				if input.Upload == nil {
+					continue
+				}
+				column := input.Field.Column
+				fieldPath := kindPath + column
+				var stored []string
+				previous := map[string]string{}
+				if files := held[fieldPath]; files != nil {
+					stored, previous = files.paths, files.names
+				}
+				if kept[fieldPath] == nil {
+					kept[fieldPath] = map[string]bool{}
+				}
+				settled, uploaded, err := s.field(input, fieldPath, itemKey+"."+column, item[column], stored, kept[fieldPath])
+				if err != nil {
+					return err
+				}
+				item[column] = settled
+				if names := input.Upload.Names; names != "" {
+					item[names] = fileNames(settled, uploaded, previous)
+				}
 			}
-			waiting := files.Storage{Disk: token.Disk}
-			exists, err := waiting.Use(req).Exists(req, token.Path)
-			if err != nil {
-				return nil, err
-			}
-			if !exists {
-				invalid.Add(column, rejected)
-				break
-			}
-			problem, err := upload.Rules.Problem(req, waiting.Use(req), token.Path, input.AttributeIn(req))
-			if err != nil {
-				return nil, err
-			}
-			if problem != "" {
-				invalid.Add(column, problem)
-				break
-			}
-			destination := upload.Destination(token.Name, token.Path)
-			if err := waiting.Use(req).CopyToDisk(req, token.Path, upload.Storage.Use(req), destination); err != nil {
-				deleteAll(req, settled.stored)
-				return nil, err
-			}
-			settled.uploads = append(settled.uploads, storedFile{storage: waiting, path: token.Path})
-			settled.stored = append(settled.stored, storedFile{storage: upload.Storage, path: destination})
-			paths[i] = destination
-			kept[destination] = token.Name
-		}
-		if len(invalid.Messages(column)) > 0 {
-			continue
-		}
-		for _, path := range held {
-			if !slices.Contains(paths, path) {
-				settled.replaced = append(settled.replaced, storedFile{storage: upload.Storage, path: path})
-			}
-		}
-		if err := setFiles(value.Addr().Interface(), paths, upload.Multiple); err != nil {
-			return nil, err
-		}
-		if upload.Names != "" {
-			if err := r.setFileNames(written, upload.Names, paths, kept, upload.Multiple); err != nil {
-				return nil, err
+			if err := s.items(nested, item, kindPath, itemKey+".", held, kept); err != nil {
+				return err
 			}
 		}
 	}
-	if len(invalid) > 0 {
-		deleteAll(req, settled.stored)
-		return nil, &web.InputError{Fields: invalid}
+
+	return nil
+}
+
+// copy copies each upload that the save takes to its field's disk, and
+// returns the files that it stored, or deletes them all when one copy
+// fails.
+func (s *settling) copy() (*storedFiles, error) {
+	settled := &storedFiles{replaced: s.replaced}
+	for _, pending := range s.pending {
+		waiting := files.Storage{Disk: pending.token.Disk}
+		if err := waiting.Use(s.req).CopyToDisk(s.req, pending.token.Path, pending.storage.Use(s.req), pending.destination); err != nil {
+			deleteAll(s.req, settled.stored)
+			return nil, err
+		}
+		settled.uploads = append(settled.uploads, storedFile{storage: waiting, path: pending.token.Path})
+		settled.stored = append(settled.stored, storedFile{storage: pending.storage, path: pending.destination})
 	}
 
 	return settled, nil
 }
 
-// setFiles sets the column at field to paths: a list's, or one file's path,
-// or null for none.
-func setFiles(field any, paths []string, multiple bool) error {
-	var value any = paths
-	if !multiple {
-		value = nil
-		if len(paths) > 0 {
-			value = paths[0]
-		}
+// itemOf returns the kind of entry, the item at index of list, whose values
+// it holds, the path within the form of its kind's fields, as speakers. or
+// sections.sponsor., and the key of its errors, as speakers.1 or
+// sections.2.data: false for an item that isn't an object, or a block of no
+// type that the list declares.
+func itemOf(list bind.Input, entry any, path, key string, index int) (*bind.ItemKind, map[string]any, string, string, bool) {
+	values, ok := entry.(map[string]any)
+	if !ok {
+		return nil, nil, "", "", false
 	}
-	encoded, err := json.Marshal(value)
+	itemKey := key + list.Field.Column + "." + strconv.Itoa(index)
+	kindPath := path + list.Field.Column + "."
+	block := ""
+	if list.Items.Blocks {
+		block, _ = values["type"].(string)
+		if values, ok = values["data"].(map[string]any); !ok {
+			return nil, nil, "", "", false
+		}
+		itemKey += ".data"
+		kindPath += block + "."
+	}
+	kind, ok := list.Items.Kind(block)
+
+	return kind, values, kindPath, itemKey, ok
+}
+
+// heldFiles is what a record holds for one field that takes uploads, of
+// the form's own or of its lists' items: the field's upload, every path that
+// it holds, and the name of each, from the field's names column.
+type heldFiles struct {
+	upload *files.Upload
+	paths  []string
+	names  map[string]string
+}
+
+// hold adds the files that value, the decoded value of input, a field that
+// takes uploads, holds at path, and names, its names column's value, to held.
+func hold(ctx context.Context, held map[string]*heldFiles, input bind.Input, path string, value, names any) error {
+	base, err := attachmentBase(ctx, input)
 	if err != nil {
 		return err
 	}
+	ids, _ := fileIDs(input, value, base)
+	files := held[path]
+	if files == nil {
+		files = &heldFiles{upload: input.Upload, names: map[string]string{}}
+		held[path] = files
+	}
+	for _, id := range ids {
+		if !slices.Contains(files.paths, id) {
+			files.paths = append(files.paths, id)
+		}
+	}
+	maps.Copy(files.names, storedNames(names, ids))
 
-	return json.Unmarshal(encoded, field)
+	return nil
 }
 
-// storedNames returns the names that a names column's JSON value holds, by
-// path: a list's object, or for one file, its name under "".
-func storedNames(value jsontext.Value) map[string]string {
+// holdItems adds the files that the items of lists hold, as values, a
+// stored record's by column, holds them, to held, by the path of their
+// field, which starts with path.
+func holdItems(ctx context.Context, held map[string]*heldFiles, lists []bind.Input, values map[string]any, path string) error {
+	for _, list := range lists {
+		entries, _ := values[list.Field.Column].([]any)
+		for index, entry := range entries {
+			kind, item, kindPath, _, ok := itemOf(list, entry, path, "", index)
+			if !ok {
+				continue
+			}
+			var nested []bind.Input
+			for _, input := range kind.Inputs {
+				if input.Items != nil {
+					nested = append(nested, input)
+				}
+				if input.Upload == nil {
+					continue
+				}
+				var names any
+				if input.Upload.Names != "" {
+					names = item[input.Upload.Names]
+				}
+				if err := hold(ctx, held, input, kindPath+input.Field.Column, item[input.Field.Column], names); err != nil {
+					return err
+				}
+			}
+			if err := holdItems(ctx, held, nested, item, kindPath); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// storedNames returns the names that a names column's decoded value holds,
+// by path: a list's object, or one file's name, which belongs to the one
+// path of retained, the stored paths that the save keeps.
+func storedNames(value any, retained []string) map[string]string {
 	names := map[string]string{}
-	if len(value) == 0 {
-		return names
+	switch value := value.(type) {
+	case map[string]any:
+		for path, name := range value {
+			if name, ok := name.(string); ok {
+				names[path] = name
+			}
+		}
+	case string:
+		if len(retained) == 1 {
+			names[retained[0]] = value
+		}
 	}
-	var name string
-	if json.Unmarshal(value, &name) == nil {
-		names[""] = name
-		return names
-	}
-	_ = json.Unmarshal(value, &names)
 
 	return names
 }
 
-// setFileNames writes the names of the files at paths to the names column,
-// which the save then writes with the form's other fields.
-func (r *Resource[M, U]) setFileNames(written *written, column string, paths []string, names map[string]string, multiple bool) error {
-	input, ok := r.input(column, OperationEdit)
-	if !ok {
-		return fmt.Errorf("halogen: the %s resource's file names column %s has no field", r.labels.Slug, column)
+// fileNames returns what the names column holds once a save settles value,
+// the field's paths: the name of each path that uploaded names or previous
+// held, as an object for a list, or one file's name.
+func fileNames(value any, uploaded, previous map[string]string) any {
+	name := func(path string) (string, bool) {
+		if name, ok := uploaded[path]; ok {
+			return name, true
+		}
+		name, ok := previous[path]
+		return name, ok
 	}
-	var value any
-	if !multiple {
-		value = nil
-		if len(paths) > 0 {
-			value = names[paths[0]]
-			if value == "" {
-				value = names[""]
+	switch value := value.(type) {
+	case []any:
+		names := map[string]any{}
+		for _, path := range value {
+			if path, ok := path.(string); ok {
+				if name, ok := name(path); ok {
+					names[path] = name
+				}
 			}
 		}
-	} else {
-		byPath := map[string]string{}
-		for _, path := range paths {
-			byPath[path] = names[path]
+		return names
+	case string:
+		if name, ok := name(value); ok {
+			return name
 		}
-		value = byPath
-	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	field := written.scratch.Elem().FieldByIndex(input.Field.Index)
-	if err := json.Unmarshal(encoded, field.Addr().Interface()); err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(written.inputs, func(written bind.Input) bool { return written.Field.Column == column }) {
-		written.inputs = append(written.inputs, input)
 	}
 
 	return nil

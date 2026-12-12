@@ -356,6 +356,10 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
 		return web.Fail(err)
 	}
+	input, stored, err := pg.storeModalFiles(r, action, input)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var result *bind.Result
 	err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
 		current, err := pg.current(r, action, record, r.URL.Query())
@@ -368,7 +372,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		}
 		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
 	})
-	if err != nil {
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -405,8 +409,12 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := action.Handle(r, nil, input)
+	input, stored, err := pg.storeModalFiles(r, action, input)
 	if err != nil {
+		return web.Fail(err)
+	}
+	result, err := action.Handle(r, nil, input)
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 

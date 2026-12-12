@@ -139,6 +139,9 @@ type Action struct {
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
 	Authorize func(ctx context.Context, record any) error
+	// Inputs are the fields of the action's modal, which Prepare validates
+	// and whose files a run stores.
+	Inputs []Input
 	// Prepare validates the input of the action's modal in the request's
 	// body, and returns it for Handle.
 	Prepare func(r *web.Request) (any, error)
