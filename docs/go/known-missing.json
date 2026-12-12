@@ -184,11 +184,6 @@
       "reason": "action inputs (T70.9), and OptionsFunc runs for an empty parent, where Rust skips it"
     },
     {
-      "page": "forms/drafts-and-autosave",
-      "phase": "P70",
-      "reason": "resources have no Autosave and halogentest no autosave helper (T70.25)"
-    },
-    {
       "page": "forms/extra-inputs",
       "phase": "P70",
       "reason": "a resource's form has no input beside its model's columns (T70.45)"
