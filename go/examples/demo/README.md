@@ -256,6 +256,9 @@ Each row names a feature, its place in the Go edition and the test that covers i
 | `NewImageColumn` stacked on a list, `Decorative`, `Limit(3)` | The venues' photos; `tests/events/venues_test.go` | An organiser recognises a venue by its first photos |
 | A copyable column with a prefix, an issue's number with `#`, and a limited subject | The tags' handle, the issues' number and subject | Editors copy the hashtag into a social post, and a long subject stays on one line |
 | `Toggleable` columns | The staff's email and average reading time | |
+| A column group over two columns (`ColumnGroup`, `NewColumnGroup`), a column manager in a modal of two columns (`ColumnManagerLayout`, `ColumnManagerColumns`) and a list whose rows select without a bulk action (`Selectable`) | The posts' Publishing group, over the published icon and the expiry date | An editor reads at a glance what is live and until when, and hides the expiry until a campaign needs it |
+| Cards: a split of a stack and a column from a container size, on a content grid by size (`ColumnsLayout`, `NewSplit`, `NewStack`, `From`, `ResponsiveContentGrid`) | The venues: their photos, then their name and city beside their seats; `tests/events/venues_test.go` | An organiser recognises a venue by its photos and picks one by its room |
+| A list sent whole that the browser sorts and searches, a count column included (`ClientSide`) | The sections and the venues; `tests/taxonomy/categories_test.go`, `tests/events/venues_test.go` | The magazine has a handful of sections and a few dozen venues, which an editor sorts and searches with no request |
 
 ### Filters
 
@@ -264,6 +267,9 @@ Each row names a feature, its place in the Go edition and the test that covers i
 | A ternary filter, a multiple select filter, and relationship select filters whose options keep to the related resource's scope, one preloaded with an option for no record (`NewRelationshipSelectFilter`, `Preload`, `EmptyOption`) | The posts' published, stage, author and section filters; the case `lists/filters`, `tests/posts/list_test.go` | Editors list the drafts, what is live, a writer's posts or a section's, and the posts that no section holds yet |
 | A ternary filter under its own name (`Name("verified")`) | The staff's "Email verified"; `tests/staff/columns_test.go` | An editor finds the colleagues who never confirmed their address |
 | Query filters: a toggle, a ternary over a relationship, and a form of their own with its chips, each chip clearing its field (`NewQueryFilter`, `Toggle`, `NewQueryTernaryFilter`, `Schema`, `QueryWithFunc`, `IndicatorsFunc`) | The posts' My posts, Has comments and Reading time; the case `lists/query-filters` | A writer finds their own posts, an editor the posts that readers answered, and a short read for the newsletter |
+| A relationship filter's options narrowed and labelled for the list (`QueryFunc`, `OptionLabelFunc`) | The posts' author filter, which offers the writers alone and marks the contributors "(freelance)"; `tests/posts/list_test.go` | An editor filters by who writes, and tells the staff writers from the freelancers |
+| The filters in a wide modal on a grid of their own (`FiltersLayout`, `FiltersFormWidth`, `FiltersFormSchema`, `NewResponsiveFiltersGrid`, `NewFiltersGrid`) | The posts' filters, six to a row and the reading time below | Editors combine several filters at once |
+| A query builder of typed constraints over text, select and date columns, with OR blocks, beside deferred filters above the list in a collapsible form of sections, with defaults (`NewQueryBuilder`, `DeferFilters`, `FiltersLayoutBeforeContentCollapsible`, `Default`) | The subscribers' Rules, status, confirmed and subscribed date; the case `lists/query-builder` | The audience desk segments the readers for a sponsor's edition without a query of its own |
 
 ### Tabs, sorting and grouping
 
@@ -273,6 +279,9 @@ Each row names a feature, its place in the Go edition and the test that covers i
 | A default sort of two levels (`DefaultSortBy`, `NewSort`) | The posts, by stage, then the latest published; the case `lists/sort-and-pages` | An editor reads the list in the workflow's stages, the latest first within each |
 | The records without a value last, whichever way the column sorts, on every engine | The posts by publication date; `tests/posts/list_test.go` | A draft has no date yet, and an editor sorting by date wants the dated posts first either way |
 | Text sorted without regard to case, the default collation | The posts by headline; `tests/posts/list_test.go` | A headline that starts with a lowercase brand name sorts among the others |
+| Groups by a column and by a relation, collapsible, named in the URL (`Groups`, `NewGroup`, `NewRelationshipGroup`, `Collapsible`) | The posts by stage or by section; the case `lists/group` | The editors plan the week by stage, and the desk plans the front pages by section |
+| Saved views, private or shared and one default per user, kept per title in their table, with the policy's ability to share (`Panel.SavedViews`, `savedviews.New`, `Policy.ShareViews`) | The posts' views, sharing for the editors and up; the case `lists/saved-view-of-another-owner`, `tests/posts/saved_views_test.go` | A writer keeps their own queue, and the desk shares the week's plan |
+| A list without its query kept in the session and without saved views, striped (`WithoutQueryPersistence`, `WithoutSavedViews`, `Striped`) | The subscribers | A segment is built for one send, and a long list of addresses reads row by row |
 
 ### Search
 
@@ -448,13 +457,13 @@ These are what the Rust edition's panel has and the Go edition doesn't place yet
 - **The post's collaborative content** (`RichEditor.Collaborative`, its shared draft and attachments) and **the discussions**, a post's review thread and the next issue's planning thread, whose rows the seed holds: `admin/posts.go` and `admin/issues.go`, T70.37.
 - **An infolist in an action's modal** (`action.Content`), the comment that Approve shows, and **a toast's action that runs a record action** (`NotificationAction.RunURL`): with the comments resource, T70.38.
 - **The comments resource**, with **a comment's body in Markdown and its attachments** (`MarkdownEditor`, `AttachFiles`, the comments directory on the public disk) and **Add comment** on a post: `admin/comments.go` and `admin/posts.go`, T70.38.
+- **The comments' queue**: its groups by day, the moderators' shared My spam sweep view, and Pending in the list's header with the queue's count (`ResourceURLAction`, which the Go edition doesn't build yet): `admin/comments.go`, with the comments resource, T70.38.
 - **The pending comments on the dashboards**: the overview's count, which reloads as comments change, and the Pending comments table on the home and audience dashboards, polled every 30 seconds where no Reverb server reaches the panel: `admin/dashboard.go` and `admin/widgets`, with table widgets (T70.17), live widgets (T70.31) and the comments resource (T70.38).
 - **Next meetup**, the dashboard's custom widget with its venue's map and a link to the Calendar's month, which the asset module already lists: `admin/dashboard.go`, with custom widgets, T70.25.
 - **The venue's map** (the `MapPicker` custom field, the location column in the list's collapsible panel and the location entry on its View page, which the asset module already lists), **Locate on map**, the form action under its Address that drops a pin from OpenStreetMap, and the map's tiles in the Content Security Policy: `admin/venues.go` and `admin/panel.go`, with custom fields, columns and entries, T70.25.
 - **The Redirects plugin**, with its resource, whose paths search exactly and sort by their bytes (`WithoutSearchFolding`, `SortCollation(table.CollationBinary)`), Check a link, its render hooks (the banner on a post's edit page and the notice at the end of the sidebar), its stylesheet and the download of the redirects that lead nowhere: a plugin of its own, T70.40.
 - **A live field that the server fills** (`AfterStateUpdated`, a meetup's capacity from its venue): `admin/meetups.go`, T70.42.
 - **The meetups' other actions and fields**: Add speakers, Add speakers to the selected meetups, Replicate in a group, the stream's key and URL, the programme's agenda items, the languages and audiences: `admin/meetups.go`, T70.9 and T70.42.
-- **The venues' card layout** (`Split` and `Stack`, the content grid, and a list sorted and searched in the browser): `admin/venues.go`, T70.27.
 - **Schedule a meetup**, the venue View page's action in steps: `admin/venues.go`, T70.9.
 - **The venue's Meetups relation manager**, loaded with the page: `admin/venues.go`, T70.11.
 - **The AI tables and Bao Le's forgotten access token** (`halogen_oauth_*`, `halogen_access_tokens`): P54 and P55, after 1.0.
