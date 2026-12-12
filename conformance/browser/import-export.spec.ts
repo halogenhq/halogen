@@ -35,7 +35,11 @@ test('a partner feed is imported as syndicated posts, filed under their original
         'href',
         /\/admin\/forge\/posts\/imports\/example$/,
     );
-    await dialog.getByLabel('File', { exact: true }).setInputFiles({
+    // The label names the drop zone's browse button (54f6a94fb), which opens the picker.
+    const choosing = page.waitForEvent('filechooser');
+    await dialog.getByLabel('File', { exact: true }).click();
+    const chooser = await choosing;
+    await chooser.setFiles({
         name: 'feed.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from(`Headline;Original URL;Section\r\n${title};${url};Opinion\r\n`),

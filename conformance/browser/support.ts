@@ -228,6 +228,14 @@ export const columnHeaders = (table: Locator) =>
 export const cards = (page: Page, name: string) =>
     page.getByRole('list', { name, exact: true }).getByRole('listitem');
 
+// The seed gives each of the first three published posts, post 1 among them, an old link: its own with `-first-look`.
+export const redirectsNotice = (page: Page, withOldLinks = true) =>
+    page.getByText(
+        withOldLinks
+            ? /^Renamed posts keep their old \/posts\/ links\. This post's old links lead here: \/posts\/[a-z0-9-]+-first-look\.$/
+            : /^Renamed posts keep their old \/posts\/ links\./,
+    );
+
 /** Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical. */
 export async function audit(page: Page, name: string) {
     await page.waitForLoadState('networkidle');
