@@ -8,8 +8,11 @@ import (
 	"html/template"
 	"io/fs"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
+	"weak"
 
 	"go.laravel.com"
 	"go.laravel.com/view"
@@ -146,6 +149,32 @@ func (p *Panel[U]) AssetModules(modules ...*AssetModule) *Panel[U] {
 // panel serves under its namespace.
 func (m *AssetModule) isEmbedded() bool {
 	return m.files != nil
+}
+
+// servedNamespaces holds, for each application, the namespaces that its
+// panels serve embedded modules under, with the plugin whose module took
+// each, or "" for the host's. Registrar.Assets takes a namespace once per
+// application, and panels that load one bundle serve it once.
+var servedNamespaces sync.Map
+
+type servedNamespace struct {
+	app       weak.Pointer[laravel.Registrar]
+	namespace string
+}
+
+// serve serves the embedded module's bundle under its namespace, unless a
+// module of the same owner, the host or the same plugin, serves it already
+// in the application. Another owner's is left to Registrar.Assets, which
+// refuses a namespace that is taken.
+func (m *AssetModule) serve(app *laravel.Registrar) {
+	key := servedNamespace{app: weak.Make(app), namespace: m.namespace}
+	owner, taken := servedNamespaces.LoadOrStore(key, m.plugin)
+	if !taken {
+		runtime.AddCleanup(app, func(key servedNamespace) { servedNamespaces.Delete(key) }, key)
+	}
+	if !taken || owner != m.plugin {
+		app.Assets(m.namespace, m.files)
+	}
 }
 
 // isCustomElements reports whether the module's components are custom
@@ -471,14 +500,12 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 		assets.theme = p.look.theme + "?id=" + hash
 		parts = append(parts, hash)
 	}
-	namespaces := map[string]bool{}
 	for _, module := range assets.modules {
 		if err := module.read(public); err != nil {
 			return fmt.Errorf("halogen: the %s panel: %w", p.id, err)
 		}
-		if module.isEmbedded() && !namespaces[module.namespace] {
-			namespaces[module.namespace] = true
-			app.Assets(module.namespace, module.files)
+		if module.isEmbedded() {
+			module.serve(app)
 		}
 		hashes := module.stylesheetHashes(public)
 		assets.stylesheetHashes = append(assets.stylesheetHashes, hashes)

@@ -132,6 +132,30 @@ func TestAPluginsCustomElementsStandInOnlyForARendererThatItHasNoModuleOf(t *tes
 	}
 }
 
+func TestPanelsThatLoadOnePluginsBundleServeItOnce(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	bundle := fstest.MapFS{"banner.js": {Data: []byte("export {};\n")}}
+	panel := func(id string) *halogen.Panel[user] {
+		module := halogen.NewEmbeddedAssetModule(renderer, "banner", bundle, "banner.js").Components("BannerNotice").Schema(schema.VersionNumber)
+		return halogen.NewPanel(id, everyone()).Renderer(renderer).Plugins(banner{[]*halogen.AssetModule{module}})
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel("admin"), panel("write"), renderer}})
+	for _, path := range []string{"/admin/login", "/write/login"} {
+		if body := client.Get(path).AssertOK().Body; !strings.Contains(body, "/vendor/banner/banner.js?id=") {
+			t.Errorf("%s doesn't load the plugin's module:\n%s", path, body)
+		}
+	}
+	client.Get("/vendor/banner/banner.js").AssertOK()
+
+	// Another owner's bundle can't take the namespace.
+	host := halogen.NewPanel("reports", everyone()).Renderer(renderer).
+		AssetModules(halogen.NewEmbeddedAssetModule(renderer, "banner", fstest.MapFS{"reports.js": {}}, "reports.js"))
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel("admin"), host, renderer}})
+	if err == nil || !strings.Contains(err.Error(), "the assets namespace banner is already taken by another package") {
+		t.Errorf("two owners serve one namespace: %v", err)
+	}
+}
+
 func TestAModuleOfThePublicDirectoryMustBeBuilt(t *testing.T) {
 	renderer := halogentest.NewFixtureRenderer()
 	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).AssetModules(halogen.NewAssetModule(renderer, "/build/missing.js"))
