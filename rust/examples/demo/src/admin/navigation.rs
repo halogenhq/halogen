@@ -12,10 +12,8 @@ pub enum Desk {
     Administration,
 }
 
-/// What keeps the magazine's website working: the publication's settings, under one item of the
-/// Administration desk and a sub-navigation, at `/admin/website`. The Redirects plugin's old links
-/// and its page that checks where a reader's link leads belong here too, but a plugin crate's
-/// resource and page can't join the host's cluster: the page sits beside it in the desk, and the
-/// resource, which can't take the host's group either, among the items that lead the sidebar.
+/// What keeps the magazine's website working, under one item of the Administration desk and a
+/// sub-navigation, at `/admin/website`: the publication's settings, and the Redirects plugin's old
+/// links and its page that checks where a reader's link leads, which the panel files here.
 #[halogen::cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
 pub struct WebsiteCluster;

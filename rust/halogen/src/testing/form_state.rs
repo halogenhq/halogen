@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use super::contract::{Wire, assert_contract};
 use super::{FormData, IntoInput};
 use crate::ModelColumn;
-use crate::form::FormValue;
+use crate::form::{Block, BlockList, FormValue, ItemList};
 use crate::schema::FormStatePatch;
 
 /// A change of a live field of a resource's form, which sends the form's state to the field's
@@ -26,20 +26,33 @@ use crate::schema::FormStatePatch;
 /// ```
 ///
 /// It starts from the create page's state, which [`record`](Self::record) turns into the edit
-/// page's. Awaiting it sends the request, which an error answers as any other, such as `403`:
-/// [`FormStateResponse`] reaches the framework's `TestResponse` assertions too.
+/// page's; a schema page's form has no record ([`TestPanel::page_form_state`](super::TestPanel::page_form_state)).
+/// A field in a list's items is changed by its path, with [`set_item`](Self::set_item) in a
+/// repeater's and [`set_block_item`](Self::set_block_item) in a builder's. Awaiting it sends the
+/// request, which an error answers as any other, such as `403`: [`FormStateResponse`] reaches the
+/// framework's `TestResponse` assertions too.
 pub struct TestFormState<M> {
     pub(super) request: TestRequest,
+    target: Target,
     key: Option<String>,
-    field: Option<&'static str>,
+    field: Option<String>,
     state: Map<String, Value>,
     model: PhantomData<fn() -> M>,
+}
+
+/// What a live change runs on: a resource's or a relation manager's create or edit form, or a schema
+/// page's form, which has no record.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Target {
+    Record,
+    Page,
 }
 
 impl<M> std::fmt::Debug for TestFormState<M> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("TestFormState")
+            .field("target", &self.target)
             .field("key", &self.key)
             .field("field", &self.field)
             .finish_non_exhaustive()
@@ -47,9 +60,10 @@ impl<M> std::fmt::Debug for TestFormState<M> {
 }
 
 impl<M> TestFormState<M> {
-    pub(super) fn new(request: TestRequest, input: FormData<M>) -> Self {
+    pub(super) fn new(request: TestRequest, input: FormData<M>, target: Target) -> Self {
         Self {
             request,
+            target,
             key: None,
             field: None,
             state: input.into_values(),
@@ -59,7 +73,16 @@ impl<M> TestFormState<M> {
 
     /// Sends the state of the edit page of the record whose route key is `key`, which the policy
     /// must let the user update.
+    ///
+    /// # Panics
+    ///
+    /// On a schema page's form, which has no record.
+    #[track_caller]
     pub fn record(mut self, key: impl std::fmt::Display) -> Self {
+        assert!(
+            matches!(self.target, Target::Record),
+            "a schema page's form has no record to edit"
+        );
         self.key = Some(key.to_string());
         self
     }
@@ -73,7 +96,86 @@ impl<M> TestFormState<M> {
     {
         let value = <C::Value as FormValue>::encode(value.into_input());
         self.state.insert(column.name().to_owned(), value);
-        self.field = Some(column.name());
+        self.field = Some(column.name().to_owned());
+        self
+    }
+
+    /// Changes the field of `column` in the item at `index` of the repeater on `list` to `value`, as
+    /// the user does, which the state already holds: `set_item(Meetup::speakers, 0, Speaker::role,
+    /// "Host")` changes `speakers.0.role`.
+    ///
+    /// # Panics
+    ///
+    /// When the state holds no item at `index` of `list`.
+    #[track_caller]
+    pub fn set_item<L, I, C>(
+        self,
+        list: L,
+        index: usize,
+        column: C,
+        value: impl IntoInput<<C::Value as FormValue>::Input>,
+    ) -> Self
+    where
+        L: ModelColumn<M>,
+        L::Value: ItemList<Item = I>,
+        C: ModelColumn<I>,
+        C::Value: FormValue,
+    {
+        let value = <C::Value as FormValue>::encode(value.into_input());
+        self.set_in(list.name(), index, None, column.name(), value)
+    }
+
+    /// Changes the field of `column` in the `block` at `index` of the builder on `list` to `value`, as
+    /// the user does, which the state already holds: `set_block_item(Issue::sections, 1,
+    /// IssueSection::story, StoryBlock::post_id, post.id)` changes `sections.1.data.post_id`.
+    ///
+    /// # Panics
+    ///
+    /// When the state holds no block at `index` of `list`.
+    #[track_caller]
+    pub fn set_block_item<L, E, B, C>(
+        self,
+        list: L,
+        index: usize,
+        block: Block<E, B>,
+        column: C,
+        value: impl IntoInput<<C::Value as FormValue>::Input>,
+    ) -> Self
+    where
+        L: ModelColumn<M>,
+        L::Value: BlockList<Block = E>,
+        C: ModelColumn<B>,
+        C::Value: FormValue,
+    {
+        let _ = block;
+        let value = <C::Value as FormValue>::encode(value.into_input());
+        self.set_in(list.name(), index, Some("data"), column.name(), value)
+    }
+
+    /// Sets `name` in the item at `index` of the list `list`, under its `within` member for a block,
+    /// and makes its path the changed field.
+    #[track_caller]
+    fn set_in(mut self, list: &str, index: usize, within: Option<&str>, name: &str, value: Value) -> Self {
+        let Some(item) = self
+            .state
+            .get_mut(list)
+            .and_then(Value::as_array_mut)
+            .and_then(|items| items.get_mut(index))
+        else {
+            panic!("the state holds no item {index} of `{list}`: set the list with its items first");
+        };
+        let item = match within {
+            Some(member) => &mut item[member],
+            None => item,
+        };
+        let Value::Object(fields) = item else {
+            panic!("the item {index} of `{list}` isn't an object");
+        };
+        fields.insert(name.to_owned(), value);
+        self.field = Some(match within {
+            Some(member) => format!("{list}.{index}.{member}.{name}"),
+            None => format!("{list}.{index}.{name}"),
+        });
         self
     }
 
@@ -92,13 +194,16 @@ impl<M: 'static> IntoFuture for TestFormState<M> {
         let Some(field) = self.field else {
             panic!("a form state request changes a live field: call `set` with its column");
         };
-        let action = if self.key.is_some() { "update" } else { "create" };
-        let request = self.request.json(json!({
-            "action": action,
-            "key": self.key,
-            "field": field,
-            "state": self.state,
-        }));
+        let body = match self.target {
+            Target::Page => json!({ "field": field, "state": self.state }),
+            Target::Record => json!({
+                "action": if self.key.is_some() { "update" } else { "create" },
+                "key": self.key,
+                "field": field,
+                "state": self.state,
+            }),
+        };
+        let request = self.request.json(body);
         Box::pin(async move { FormStateResponse::new(request.await) })
     }
 }

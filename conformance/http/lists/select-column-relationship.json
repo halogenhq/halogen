@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The posts list's section cell, a relationship select column, offers The Forge's sections that the typed search finds, a page at a time as laravel-rust's paginator, ordered by name. A section of The Anvil is no option, and a contributor, whose list shows no section cell, gets a `404`.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/columns/category_id/options",
+                "query": { "search": "Data" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": {
+                "status": 200,
+                "json": { "data": [{ "value": "$any", "label": "Databases" }], "total": 1, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/columns/category_id/options",
+                "query": { "search": "Firmware" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "data": [], "total": 0, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/columns/category_id/options",
+                "persona": "contributor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        }
+    ]
+}

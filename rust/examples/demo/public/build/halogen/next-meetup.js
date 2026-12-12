@@ -29,7 +29,7 @@ function c({ data: e }) {
 				value: e.venue ?? "Online"
 			}] }),
 			e.location && /* @__PURE__ */ o(a, {
-				value: e.location,
+				location: e.location,
 				zoom: 15
 			}),
 			e.calendarUrl && /* @__PURE__ */ o(i, {

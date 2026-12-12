@@ -66,14 +66,14 @@ func (c *choices) check(column string, t reflect.Type, keyed map[string]map[stri
 		}
 		seen[option.Value] = true
 		if !holds(t, option.Value) {
-			problems = append(problems, fmt.Errorf("the option %q of the %s field isn't a value of its column, a %s", option.Value, column, t))
+			problems = append(problems, fmt.Errorf("the option %q of the %s field isn't a value of its column, of type %s", option.Value, column, t))
 		}
 	}
 	values := c.values()
 	for _, what := range slices.Sorted(maps.Keys(keyed)) {
 		for _, value := range slices.Sorted(maps.Keys(keyed[what])) {
 			if !slices.Contains(values, value) {
-				problems = append(problems, fmt.Errorf("a %s of the %s field is for %q, which isn't one of its options", what, column, value))
+				problems = append(problems, fmt.Errorf("the %s field's %s for %q matches none of its options", column, what, value))
 			}
 		}
 	}

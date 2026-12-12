@@ -460,7 +460,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		wire, dehydrate := unwrapped(column.Type)
 		input.Wire, input.Dehydrate = wire, sanitizedDocument(rules, dehydrate)
 	default:
-		problems = append(problems, fmt.Errorf("the %s editor writes HTML or a JSON document, which its column, a %s, can't hold: use a string or a db.JSON[map[string]any]", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s editor writes HTML or a JSON document, which its column, of type %s, can't hold: use a string or a db.JSON[map[string]any]", column.Column, column.Type))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return schema.Component{}, nil, err

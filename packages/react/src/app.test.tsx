@@ -46,6 +46,7 @@ async function hostPage(name: string, headerActions: Action[], extra: object = {
         title: 'Calendar',
         maxContentWidth: 'full',
         headerActions,
+        actionStates: Object.fromEntries(headerActions.map((action) => [action.name, {}])),
         props: {},
         panel: { path: '/admin' },
         ...extra,

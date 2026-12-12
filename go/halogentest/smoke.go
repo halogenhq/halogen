@@ -355,6 +355,9 @@ func (s *smoke[M, U]) visit(browser *webtest.Client, path, component, step strin
 	for _, problem := range checkPage(p, false) {
 		s.t.Errorf("the %s smoke test at %s: %s", s.slug, step, problem)
 	}
+	if _, ok := p.Props["records"]; component == pageIndex && !ok {
+		LoadTable(s.t, response)
+	}
 	var resource struct {
 		Slug string `json:"slug"`
 	}

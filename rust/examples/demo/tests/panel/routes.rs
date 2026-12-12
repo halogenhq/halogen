@@ -178,7 +178,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
         .resource::<StaffResource>()
-        .equals("panel.navigation.1.items.0.url", "/admin/forge/posts")
+        .equals("panel.navigation.0.items.0.url", "/admin/forge/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", admin.id)

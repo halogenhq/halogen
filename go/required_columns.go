@@ -63,10 +63,14 @@ func leftOut(inputs []bind.Input, required []string) []string {
 }
 
 // requiredColumnsProblem returns the problem of a form that a create could
-// submit without a column of the model that takes no empty value, or nil.
+// submit without a column of the model that takes no empty value, or nil,
+// as for a resource that creates nothing.
 // The panel checks it as it registers the resource, so that Boot alone
 // still draws a form of a field or two, as a docs sample's.
 func (r *Resource[M, U]) requiredColumnsProblem() error {
+	if r.withoutCreate {
+		return nil
+	}
 	fields := leftOut(r.inputs, requiredColumns(reflect.TypeFor[M](), r.keyColumn))
 	if len(fields) == 0 {
 		return nil

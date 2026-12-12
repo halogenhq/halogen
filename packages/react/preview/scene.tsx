@@ -2,7 +2,9 @@ import {
     recordTitle,
     recordUrl,
     type ActionsEndpoint,
+    type ActionView,
     type BulkActionNames,
+    type EntryAction,
     type HalogenLayoutDetail,
     type RecordAbilities,
     type RecordActionStates,
@@ -26,6 +28,7 @@ import translations from '@halogenhq/core/lang/en.json';
 import { withLazyStates } from '@halogenhq/core/table';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { recordActionRun } from '@/components/actions/record-actions';
@@ -104,6 +107,20 @@ export function scenePage(scene: Scene): ScenePage {
     return page;
 }
 
+// Drawn as the View page draws an entry's or a section's action, with no server to run it on.
+function shownAction(view?: ActionView) {
+    return ({ action, state }: EntryAction) =>
+        state && (
+            <ActionTrigger
+                action={action}
+                state={state}
+                view={view ?? (action.icon ? 'iconButton' : 'link')}
+                running={false}
+                onRun={() => {}}
+            />
+        );
+}
+
 /** Draws `scene` on the page that `scenePage` gives it. */
 export function SceneView({ scene }: { scene: Scene }) {
     if ('toasts' in scene) return <Toasts scene={scene} />;
@@ -117,6 +134,8 @@ export function SceneView({ scene }: { scene: Scene }) {
                 infolist={scene.infolist}
                 record={scene.record}
                 entryUrls={scene.props?.entryUrls ?? {}}
+                renderSuffixAction={shownAction()}
+                renderHeaderAction={shownAction('button')}
             />
         );
     }

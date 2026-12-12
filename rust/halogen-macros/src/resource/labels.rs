@@ -45,10 +45,14 @@ pub(crate) fn resource_labels(declaration: &Declaration) -> syn::Result<TokenStr
     Ok(match &args.configuration {
         Some(_) => {
             let declared = labels(base, names, None);
-            in_cluster(
-                quote!(::halogen::macro_support::configured_labels(#declared, configuration)),
-                args.cluster.as_ref(),
-            )
+            // The configuration's cluster, or else the resource's own, puts the slug under its path.
+            let cluster = match &args.cluster {
+                Some(cluster) => quote_spanned!(cluster.span()=>
+                    ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>())
+                ),
+                None => quote!(::core::option::Option::None),
+            };
+            quote!(::halogen::macro_support::configured_labels(#declared, configuration, #cluster))
         }
         None => labels(base, names, args.cluster.as_ref()),
     })
@@ -192,12 +196,21 @@ mod tests {
         let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf, cluster = Desk);
         crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
             let code = resource_labels(declaration).unwrap().to_string();
-            let configured = code.find("configured_labels").expect("the configuration's labels");
-            let clustered = code
-                .find("< Desk as :: halogen :: Cluster > :: SLUG")
-                .expect("the cluster's slug");
-            assert!(configured < clustered, "{code}");
-            assert!(code.contains("Labels :: new (\"Post\") , configuration)"), "{code}");
+            assert!(
+                code.contains(
+                    "configured_labels (:: halogen :: macro_support :: Labels :: new (\"Post\") , configuration , :: \
+                     core :: option :: Option :: Some (:: halogen :: cluster :: ClusterInfo :: of :: < Desk > ()))"
+                ),
+                "{code}"
+            );
+        });
+        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
+        crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
+            let code = resource_labels(declaration).unwrap().to_string();
+            assert!(
+                code.contains("configuration , :: core :: option :: Option :: None)"),
+                "{code}"
+            );
         });
     }
 

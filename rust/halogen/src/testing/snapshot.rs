@@ -1,3 +1,4 @@
+use std::any::TypeId;
 use std::path::PathBuf;
 use std::str::FromStr;
 
@@ -13,7 +14,8 @@ use crate::{ModelResource, Resource};
 const REDACTED: &str = "[redacted]";
 
 /// Asserts that the schema of the resource `R`, as `user`, whose role is `role`, may see it, is the
-/// one in `tests/snapshots/<slug>.<role>.json` under the host crate, such as `posts.admin.json`. A
+/// one in `tests/snapshots/<slug>.<role>.json` under the host crate, such as `posts.admin.json`, a
+/// nested resource's under its own slug, such as `agenda-items.admin.json`. A
 /// missing or stale snapshot is rewritten and the assertion fails, so that a change to what a role may
 /// see shows in the diff of its own file, to review and commit.
 ///
@@ -48,7 +50,17 @@ where
 {
     let slug = R::default().identity().slug().to_owned();
     let panel = crate::panel::current::<R::User>().await?;
-    let resource = panel.find(&slug)?;
+    // A nested resource isn't at its slug alone, so it is found by its model under its parent's.
+    let resource = match panel.find(&slug) {
+        Ok(resource) => resource,
+        Err(_) => panel
+            .resources
+            .iter()
+            .find(|resource| {
+                resource.identity().slug() == slug && resource.identity().model() == TypeId::of::<R::Model>()
+            })
+            .ok_or_else(|| laravel::abort(404))?,
+    };
     let (schema, access) = visible_schema(&**resource, user).await?;
     let mut snapshot = serde_json::to_value(schema)?;
     redact_user_defaults(&mut snapshot["form"], &access.defaults());

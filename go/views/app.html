@@ -1,12 +1,17 @@
 {{- $shell := halogenShell .Component .Props -}}
 <!DOCTYPE html>
-<html lang="{{$shell.Locale}}" dir="{{$shell.Direction}}" class="h-full">
+<html lang="{{$shell.Locale}}" dir="{{$shell.Direction}}" class="{{.Data.class}}" data-appearance="{{.Data.appearance}}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta property="csp-nonce" nonce="{{cspNonce}}">
+        {{.Data.modules}}
         <link rel="stylesheet" href="{{vendorAsset .Data.assets "fonts.css"}}">
-        <link rel="stylesheet" href="{{vendorAsset .Data.assets "app.css"}}">
+        <link rel="stylesheet" href="{{.Data.stylesheet}}">
+        {{- range .Data.stylesheets}}
+        <link rel="stylesheet" href="{{.}}">
+        {{- end}}
+        {{.Data.branding}}
         {{- if $shell.Kind}}
         {{- /*
             The shell that the page paints before the renderer's bundle runs: the panel's layout, from the props that
@@ -42,7 +47,7 @@
             @media (prefers-reduced-motion: reduce) { [data-halogen-shell] .bar { animation: none; } }
         </style>
         {{- end}}
-        {{- range .Data.preloads}}
+        {{- range call .Data.preloads .Component}}
         <link rel="modulepreload" href="{{.}}" nonce="{{cspNonce}}">
         {{- end}}
         <script type="module" src="{{vendorAsset .Data.assets "app.js"}}" nonce="{{cspNonce}}"></script>

@@ -101,7 +101,7 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 		return relation, nil
 	}
 
-	return Relation{}, fmt.Errorf("a %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
+	return Relation{}, fmt.Errorf("a field of type %s isn't a relationship of %s: pass a pointer to one of its relationships' fields, such as &p.Author", target.Type().Elem(), p.Model())
 }
 
 // Count returns the attribute that holds the number of records that
@@ -171,6 +171,28 @@ func fieldName(column string) string {
 	}
 
 	return name.String()
+}
+
+// BelongsToKeys returns the columns of the model t that hold the key of a
+// belongs-to relationship, in the order of its fields.
+func BelongsToKeys(t reflect.Type) []string {
+	var keys []string
+	for _, field := range reflect.VisibleFields(t) {
+		tag, ok := field.Tag.Lookup("model")
+		kind, options, _ := strings.Cut(tag, ",")
+		if !ok || !field.IsExported() || kind != "belongs_to" {
+			continue
+		}
+		key := db.ColumnName(field.Name) + "_id"
+		for option := range strings.SplitSeq(options, ",") {
+			if name, value, _ := strings.Cut(option, "="); name == "foreign_key" {
+				key = value
+			}
+		}
+		keys = append(keys, key)
+	}
+
+	return keys
 }
 
 // KeyColumn returns the column of the key of the model t.

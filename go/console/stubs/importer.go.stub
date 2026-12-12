@@ -1,0 +1,16 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen/imports"
+
+	"{{.Module}}/models"
+)
+
+// {{.Function}} is the {{.Label}} resource's import: rows of a CSV file, each written
+// through the resource's form as its create page writes it. Give it to the
+// {{.Label}} resource with `.Import({{.Function}})`.
+func {{.Function}}(p *models.{{.Model}}) *imports.Importer {
+	return imports.New({{range .Columns}}
+		{{.}},{{end}}
+	)
+}

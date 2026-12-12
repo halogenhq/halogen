@@ -11,25 +11,30 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
+use super::form_state::Target;
 use super::saved_views::changes_body;
 use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FooterAction, FormAction, PageAction, ResourceAction,
     version_text,
 };
+use crate::cluster::ClusterInfo;
 use crate::form::relation_name;
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::origin::Origin;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
-use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
+use crate::relation_manager::{
+    LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name,
+};
 use crate::resource::key_segment;
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
 use crate::tenancy::{Identified, Tenant};
 use crate::{
-    Admin, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource, SavedViewChanges,
+    Admin, Cluster, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource,
+    SavedViewChanges,
 };
 
 /// Requests to a panel's resources, named after the resource's actions, such as
@@ -54,6 +59,9 @@ pub struct TestPanel<'a, U, T = ()> {
     /// The path of the parent record that a nested resource's pages are under, such as
     /// `/meetups/1`, or nothing.
     parent: String,
+    /// The cluster that the registrations of the resources and pages that declare none file them in,
+    /// which [`in_cluster`](Self::in_cluster) names.
+    cluster: Option<ClusterInfo>,
     /// The tenant that [`tenant`](Self::tenant) sends the requests under, as its requests identify it
     /// by the panel's slug attribute, which [`scope`](Self::scope) enters.
     tenant: Option<KeptTenant>,
@@ -68,6 +76,7 @@ impl<'a, U, T> std::fmt::Debug for TestPanel<'a, U, T> {
             .field("path", &self.path)
             .field("query", &self.query)
             .field("parent", &self.parent)
+            .field("cluster", &self.cluster)
             .finish_non_exhaustive()
     }
 }
@@ -84,6 +93,7 @@ impl<U, T> Clone for TestPanel<'_, U, T> {
             query: self.query.clone(),
             versions: self.versions.clone(),
             parent: self.parent.clone(),
+            cluster: self.cluster,
             tenant: self.tenant.clone(),
             types: PhantomData,
         }
@@ -122,6 +132,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
             query: String::new(),
             versions: BTreeMap::new(),
             parent: String::new(),
+            cluster: None,
             tenant: None,
             types: PhantomData,
         }
@@ -187,6 +198,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub(super) fn keep_tenant<M: Tenant>(mut self, tenant: &M) -> Self {
         let tenant = tenant.clone();
         self.tenant = Some(Arc::new(move |attribute| Identified::of(&tenant, attribute)));
+        self
+    }
+
+    /// Sends the requests of the resources and pages that declare no cluster to their pages under the
+    /// cluster `C`, where their registrations file them, as a plugin's application files the plugin's
+    /// resource with its configuration: `in_cluster::<WebsiteCluster>().index::<RedirectResource>()`
+    /// lists the redirects at `/admin/website/redirects`.
+    pub fn in_cluster<C: Cluster>(mut self) -> Self {
+        self.cluster = Some(ClusterInfo::of::<C>());
         self
     }
 
@@ -317,6 +337,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             query: self.query,
             versions: self.versions,
             parent: self.parent,
+            cluster: self.cluster,
             tenant: self.tenant,
             types: PhantomData,
         }
@@ -482,7 +503,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     where
         R: Resource<U> + ModelResource + Default,
     {
-        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input)
+        TestFormState::new(self.app.post(self.url::<R>("/form-state")), input, Target::Record)
     }
 
     /// Runs the form action `A` of the create form, whose state is `input`:
@@ -633,6 +654,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     pub fn filter_options<R: Resource<U> + Default>(&self, filter: &str) -> TestRequest {
         self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
+    }
+
+    /// Fetches a page of the related records that the relationship select column `column` offers,
+    /// filtered by the [`search`](Self::search), as its cell loads them.
+    #[track_caller]
+    pub fn column_options<R: Resource<U> + Default>(&self, column: &str) -> TestRequest {
+        self.app.get(self.url::<R>(&format!("/columns/{column}/options")))
     }
 
     /// Uploads `file` for the file field at `field` of the resource's create form, as the field does
@@ -955,7 +983,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
     /// home dashboard.
     pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
-        match (P::CLUSTER, P::SLUG) {
+        match (P::CLUSTER.or(self.cluster), P::SLUG) {
             (_, "") => self.path.clone(),
             (Some(cluster), slug) => format!("{}/{}", self.path, cluster.path(slug)),
             (None, slug) => format!("{}/{slug}", self.path),
@@ -984,6 +1012,15 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     #[track_caller]
     pub fn submit<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestRequest {
         self.app.patch(self.page_url::<P>()).json(input.into_values())
+    }
+
+    /// Changes a live field of the schema page `P`'s form, whose state before the change is `input`,
+    /// which runs the field's `after_state_updated`: `page_form_state::<SettingsPage>(FormData::new())`,
+    /// then [`set`](TestFormState::set) with the field's new value.
+    #[track_caller]
+    pub fn page_form_state<P: Page<User = U>>(&self, input: FormData<P::Data>) -> TestFormState<P::Data> {
+        let url = format!("{}/form-state", self.page_url::<P>());
+        TestFormState::new(self.app.post(url), input, Target::Page)
     }
 
     /// Runs the action `A` in the header of the page `P`, schema or custom, with the `input` its modal
@@ -1070,7 +1107,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// The whole slug of `R`'s pages, under the parent record that [`under`](Self::under) names:
     /// `posts`, or `meetups/1/agenda-items`.
     pub(super) fn slug<R: Resource<U> + Default>(&self) -> String {
-        let slug = R::default().identity().slug().to_owned();
+        let resource = R::default();
+        let slug = match (self.cluster, resource.identity().cluster()) {
+            (Some(cluster), None) => cluster.path(resource.identity().slug()),
+            _ => resource.identity().slug().to_owned(),
+        };
         match self.parent.strip_prefix('/') {
             Some(parent) => format!("{parent}/{slug}"),
             None => slug,
@@ -1268,6 +1309,14 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app.post(self.url("")).json(input.into_values())
     }
 
+    /// Changes a live field of the create modal's form, whose state before the change is `input`,
+    /// which runs the field's `after_state_updated`, as [`TestPanel::form_state`] does for a
+    /// resource's: [`record`](TestFormState::record) for the edit modal's.
+    #[track_caller]
+    pub fn form_state(&self, input: FormData<M::Model>) -> TestFormState<M::Model> {
+        TestFormState::new(self.app.post(self.url("/form-state")), input, Target::Record)
+    }
+
     /// Fetches the edit modal's record, whose route key is `key`.
     #[track_caller]
     pub fn edit(&self, key: impl Display) -> TestRequest {
@@ -1319,6 +1368,19 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app
             .post(self.url(&format!("/actions/{}", A::ACTION.name())))
             .json(json!({ "records": keys }))
+    }
+
+    /// Runs `AttachAction` on the records whose keys are `keys`, with `join_row`, the values of the
+    /// manager's `join_row_form`, for each join row it writes, as in
+    /// `attach([news.id], FormData::new().set(Beat::lead_editor, true))`.
+    #[track_caller]
+    pub fn attach<J>(&self, keys: impl IntoIterator<Item = impl Display>, join_row: FormData<J>) -> TestRequest {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        let mut input = join_row.into_values();
+        input.insert(LINKED.to_owned(), json!(keys));
+        self.app
+            .post(self.url(&format!("/actions/{}", ManagerAction::Attach.name())))
+            .json(Value::Object(input))
     }
 
     /// Fetches the records that the header action `A` may link, whose title contains `search`.

@@ -1,0 +1,43 @@
+// Package admin holds the reports dashboard that only the admins read, of
+// the Go edition's page "Build a dashboard" (docs/go/widgets/dashboards.md).
+package admin
+
+//#region widgets/dashboards/3
+import (
+	"context"
+
+	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
+	halogenwidgets "halogenhq.dev/halogen/widgets"
+
+	"shop/admin/widgets"
+	"shop/models"
+)
+
+// ReadReports lets the admins read the reports.
+func ReadReports() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role != models.RoleAdmin {
+			return auth.Deny("Only an admin reads the reports.")
+		}
+
+		return nil
+	}
+}
+
+// ReportsDashboard is the shop's results, for the admins who run it.
+func ReportsDashboard() *halogen.Dashboard[models.User, struct{}] {
+	return halogen.NewDashboard[models.User, struct{}]("reports").
+		Title("Reports").
+		NavigationIcon("chart-line").
+		NavigationGroup("Sales").
+		NavigationSort(3).
+		VisibleFor(ReadReports).
+		Widgets(
+			halogenwidgets.New(widgets.RevenuePerWeek{}),
+			halogenwidgets.New(widgets.OrdersByStatus{}),
+		)
+}
+
+//#endregion widgets/dashboards/3

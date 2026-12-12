@@ -112,6 +112,9 @@ pub struct TextColumn {
     /// Whether a click on the cell does nothing, rather than what a click on its row does.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_click: bool,
+    /// Whether the URL that a row carries for the cell opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub open_url_in_new_tab: bool,
     /// The summaries of the column that the table's footer and its group rows show, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summarizers: Vec<Summarizer>,

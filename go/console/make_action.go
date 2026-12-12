@@ -67,7 +67,7 @@ func (m *MakeAction) Run(ctx context.Context, c *console.Console) error {
 	if m.input {
 		inputType = name + "Input"
 	}
-	source, err := render("action.go.stub", map[string]any{
+	source, err := render(base, "action.go.stub", map[string]any{
 		"Package":   m.dir,
 		"Module":    module,
 		"Action":    name,

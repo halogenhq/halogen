@@ -29,7 +29,7 @@ Declare a persistent status filter and a separate shipment filter on the orders 
 `Table.Filters` takes any mix of filters, in the order the filter form shows them, and a second call adds to the first. The panel refuses at boot a filter over a field outside the table function's probe, two filters of one name, and a filter named `tab`, the key that holds the open tab. `laravel.New` returns, for Shop's orders table with a ternary filter over a customer's phone, and then with a ternary filter named `tab`:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: a *string isn't a column of Order: pass a pointer to one of its columns' fields, such as &p.Name
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: a field of type *string isn't a column of Order: pass a pointer to one of its columns' fields, such as &p.Name
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's orders resource: its table: the table has two filters named tab, or one named as the open tab's key: keep one
 ```
 

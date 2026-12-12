@@ -31,31 +31,31 @@ func init() {
 // article is a post as its View page shows it, with the media, the sources
 // and the credits that the forms' post leaves out.
 type article struct {
-	ID           int64                   `json:"id"`
-	Title        string                  `json:"title"`
-	Slug         string                  `json:"slug"`
-	Excerpt      *string                 `json:"excerpt"`
-	Content      *string                 `json:"content"`
-	Status       string                  `json:"status"`
-	Published    bool                    `json:"published"`
-	Featured     bool                    `json:"featured"`
-	PublishedAt  *time.Time              `json:"published_at"`
-	CreatedAt    time.Time               `json:"created_at"`
-	UpdatedAt    time.Time               `json:"updated_at"`
-	EmbargoOn    *date.Date              `json:"embargo_on"`
-	ReadingTime  *int32                  `json:"reading_time"`
-	Fee          *float64                `json:"fee"`
-	Tags         db.JSON[[]string]       `json:"tags"`
-	Channels     db.JSON[[]string]       `json:"channels"`
-	Keywords     *string                 `json:"keywords"`
-	Cover        *string                 `json:"cover"`
-	Gallery      db.JSON[[]string]       `json:"gallery"`
-	Sources      db.JSON[map[string]any] `json:"sources"`
-	Credits      db.JSON[[]credit]       `json:"credits"`
-	AccentColor  *string                 `json:"accent_color"`
-	SchemaMarkup db.JSON[map[string]any] `json:"schema_markup"`
-	AuthorID     int64                   `json:"author_id"`
-	Author       *staff                  `json:"author,omitzero" model:"belongs_to"`
+	ID           int64                      `json:"id"`
+	Title        string                     `json:"title"`
+	Slug         string                     `json:"slug"`
+	Excerpt      *string                    `json:"excerpt"`
+	Content      *string                    `json:"content"`
+	Status       string                     `json:"status"`
+	Published    bool                       `json:"published"`
+	Featured     bool                       `json:"featured"`
+	PublishedAt  *time.Time                 `json:"published_at"`
+	CreatedAt    time.Time                  `json:"created_at"`
+	UpdatedAt    time.Time                  `json:"updated_at"`
+	EmbargoOn    *date.Date                 `json:"embargo_on"`
+	ReadingTime  *int32                     `json:"reading_time"`
+	Fee          *float64                   `json:"fee"`
+	Tags         db.JSON[[]string]          `json:"tags"`
+	Channels     db.JSON[[]string]          `json:"channels"`
+	Keywords     *string                    `json:"keywords"`
+	Cover        *string                    `json:"cover"`
+	Gallery      db.JSON[[]string]          `json:"gallery"`
+	Sources      db.JSON[map[string]string] `json:"sources"`
+	Credits      db.JSON[[]credit]          `json:"credits"`
+	AccentColor  *string                    `json:"accent_color"`
+	SchemaMarkup db.JSON[map[string]any]    `json:"schema_markup"`
+	AuthorID     int64                      `json:"author_id"`
+	Author       *staff                     `json:"author,omitzero" model:"belongs_to"`
 }
 
 // event is a meetup of the community, with the talks of its agenda.

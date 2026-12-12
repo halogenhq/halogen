@@ -93,8 +93,15 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                     scope: Scope<'_>,
                 ) -> ::laravel::db::Builder<ResourceModel> {
-                    let _ = scope;
-                    narrow(ResourceModel::query(), user.into())
+                    scoped_query_of(ResourceModel::query(), user.into(), scope)
+                }
+
+                fn scoped_query_of(
+                    query: ::laravel::db::Builder<ResourceModel>,
+                    user: ::core::option::Option<&#user>,
+                    _: Scope<'_>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    narrow(query, user)
                 }
             },
             Some(configuration) => quote! {
@@ -115,7 +122,7 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                     scope: Scope<'_>,
                 ) -> ::laravel::db::Builder<ResourceModel> {
-                    narrow_in(ResourceModel::query(), user.into(), scope)
+                    scoped_query_of(ResourceModel::query(), user.into(), scope)
                 }
             },
         };
@@ -237,27 +244,29 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                 }
             }
 
-            /// `query`, narrowed to the records of `parent`.
-            fn under_parent(
-                query: ::laravel::db::Builder<ResourceModel>,
-                parent: &ParentModel,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                let key = <ParentModel as ::laravel::model::Model>::META.key;
-                query.filter(::laravel::model::Relation::exists_where(
-                    ResourceModel::#relation,
-                    key.eq(::core::clone::Clone::clone(key.get(parent))),
-                ))
-            }
-
             /// The records that the user, or a guest with `None`, may reach through the resource, under
             /// its parent record.
             fn scoped<'u>(
                 user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                 scope: Scope<'_>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                let query = narrow(ResourceModel::query(), user.into());
+                scoped_query_of(ResourceModel::query(), user.into(), scope)
+            }
+
+            fn scoped_query_of(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = narrow(query, user);
                 match scope.0 {
-                    ::core::option::Option::Some(parent) => under_parent(query, parent),
+                    ::core::option::Option::Some(parent) => {
+                        let key = <ParentModel as ::laravel::model::Model>::META.key;
+                        query.filter(::laravel::model::Relation::exists_where(
+                            ResourceModel::#relation,
+                            key.eq(::core::clone::Clone::clone(key.get(parent))),
+                        ))
+                    }
                     ::core::option::Option::None => reaches_nothing(query),
                 }
             }

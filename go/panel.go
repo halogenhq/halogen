@@ -8,14 +8,17 @@ import (
 	"html/template"
 	"io/fs"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -36,20 +39,43 @@ type Panel[U auth.Authenticatable] struct {
 	resources             []AnyResource
 	tenancy               tenancy[U]
 	encryptHistory        bool
+	readiness             bool
 	databaseTransactions  bool
 	createPageRedirect    RedirectPage
 	editPageRedirect      RedirectPage
 	languages             languages[U]
 	formDefaults          bind.FormDefaults
 	filesDisk             string
+	allowsPublicFilesDisk bool
 	maxPendingUploadBytes int64
+	exportsRetention      time.Duration
+	loginRateLimit        *rate.Limit
+	sessionLock           sessionLock
 	shell                 panelShell[U]
 	renderHooks           []*RenderHook[U]
+	dashboards            []DashboardPage[U]
+	widgets               []WidgetItem
+	boundWidgets          []bind.Widget
+	home                  *homeURL[U]
+	notifications         panelNotifications
+	savedViews            *savedviews.Views
+	pages                 []PanelPage[U]
+	profile               PanelPage[U]
+	passwordReset         bool
+	account               accountOptions
+	customPages           []*RegisteredPage[U]
+	csp                   ContentSecurityPolicy
+	errorNotifications    errorNotifications
+	checks                bootChecks
+	look                  panelLook[U]
 
 	// What Register sets up.
-	web      *laravel.Middleware
-	version  string
-	preloads []string
+	web     *laravel.Middleware
+	version string
+	assets  *panelAssets
+	// served is csp as the responses carry it, with the broadcast server
+	// that the browser connects to.
+	served *ContentSecurityPolicy
 }
 
 // NewPanel returns the panel id, served at /id, which lets in the users whom
@@ -60,7 +86,10 @@ type Panel[U auth.Authenticatable] struct {
 // A guest goes to the panel's login page, at /id/login, and a user whom
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
-	return &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
+	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
+	p.shell.clusterTarget = p.clusterTarget
+
+	return p
 }
 
 // Path serves the panel at path, such as /admin, in place of /id.
@@ -215,23 +244,19 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // fails when it starts rather than on a request. Laravel may call it more
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
-	problems := p.problems()
-	for _, problem := range p.languages.boot() {
-		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
+	if err := p.Check(); err != nil {
+		return err
 	}
-	if len(problems) > 0 {
-		return errors.Join(problems...)
+	if p.notifications.store != nil && !p.notifications.store.IsRegistered() {
+		return fmt.Errorf("halogen: the %s panel shows database notifications that the application doesn't keep: list their databasenotifications value among its packages before the panel, as Packages: []laravel.Package{notifications, panel}", p.id)
+	}
+	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
+		return err
 	}
 
-	version, err := bundleVersion(p.renderer)
-	if err != nil {
-		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
+	if err := p.registerAssets(app); err != nil {
+		return err
 	}
-	preloads, err := entryImports(p.renderer)
-	if err != nil {
-		return fmt.Errorf("halogen: the %s panel's renderer %s: %w", p.id, p.renderer.ID(), err)
-	}
-	p.version, p.preloads = version, preloads
 	if p.brandName == "" {
 		p.brandName = app.Config().App.Name
 	}
@@ -240,11 +265,17 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
+	p.notifications.register(app.Config())
+	p.served = p.csp.clone()
+	if p.notifications.connection != nil {
+		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.notifications.connection))
+	}
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
-	p.pruneUploads(app)
+	p.schedulePrune(app)
+	p.registerTransfers(app)
 
 	return nil
 }
@@ -273,33 +304,57 @@ func (p *Panel[U]) problems() []error {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
 		}
 	}
-	problems = append(problems, p.shell.problems(p.resources)...)
+	problems = append(problems, p.setterProblems()...)
+	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
+	problems = append(problems, p.dashboardProblems()...)
 	slugs := map[string]bool{}
+	var owned [][2]string
 	booted := map[AnyResource]bool{}
-	for _, resource := range p.resources {
+	for i, resource := range p.resources {
 		slug := resource.Labels().Slug
+		owner := p.owner(slug+" resource", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.resources }, i))
 		if err := resource.Boot(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: %w", p.id, slug, err))
+			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 			continue
 		}
 		booted[resource] = true
+		slug = resource.Labels().Slug
 		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
 			if err := checked.requiredColumnsProblem(); err != nil {
-				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: %w", p.id, slug, err))
+				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))
 			}
 		}
-		if slugs[slug] {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
+		if moves, ok := resource.(interface{ notifiedTransfers() []string }); ok && p.notifications.store == nil {
+			for _, transfer := range moves.notifiedTransfers() {
+				problems = append(problems, fmt.Errorf("halogen: %s: %s: add DatabaseNotifications to the panel", owner, transfer))
+			}
 		}
-		slugs[slug] = true
+		if parentOf(resource) != nil {
+			problems = append(problems, p.nestedProblems(resource, owner)...)
+		} else {
+			if slugs[slug] {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel has two resources with the slug %s: give one another with Slug", p.id, slug))
+			}
+			slugs[slug] = true
+			owned = append(owned, [2]string{slug, owner})
+		}
 		if p.tenancy == nil {
 			continue
 		}
 		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", p.id, slug))
+			problems = append(problems, fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner))
 		}
 	}
+	for i, page := range p.customPages {
+		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
+		for _, problem := range page.boot() {
+			problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, problem))
+		}
+	}
+	problems = append(problems, p.slugProblems(owned)...)
+	problems = append(problems, p.modalSelectProblems(booted)...)
+	problems = append(problems, p.clusterProblems()...)
 
 	return append(problems, p.managerProblems(booted)...)
 }
@@ -326,6 +381,12 @@ func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
 			}
 			if err := manager.boot(related); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %w", p.id, resource.Labels().Slug, manager.name(), err))
+				continue
+			}
+			if moves, ok := manager.unbound(related).(interface{ notifiedTransfers() []string }); ok && p.notifications.store == nil {
+				for _, transfer := range moves.notifiedTransfers() {
+					problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s relation manager: %s: add DatabaseNotifications to the panel", p.id, resource.Labels().Slug, manager.name(), transfer))
+				}
 			}
 		}
 	}
@@ -460,8 +521,8 @@ func (p *Panel[U]) NavigationItems(items ...*navigation.Item[U]) *Panel[U] {
 	return p
 }
 
-// UserMenuItems adds a group of links to the user menu, which a divider
-// parts from the next.
+// UserMenuItems adds a group of the user menu's links and actions, which a
+// divider parts from the next.
 func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 	p.shell.menu = append(p.shell.menu, items)
 

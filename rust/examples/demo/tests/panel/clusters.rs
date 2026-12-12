@@ -1,7 +1,7 @@
-//! The Website cluster (T50.3): the publication's settings live under one item of the Administration
-//! desk, the path `/admin/website`, its breadcrumb and a sub-navigation of the members that each role
-//! may open. The Redirects plugin's resource and Check a link page, which a plugin crate can't file
-//! under the magazine's cluster, live beside it.
+//! The Website cluster (T50.3): the publication's settings, and the Redirects plugin's resource and
+//! Check a link page, which the panel files there with the plugin's configuration (T65.25), live
+//! under one item of the Administration desk, the path `/admin/website`, its breadcrumb and a
+//! sub-navigation of the members that each role may open.
 
 use app::admin::pages::SettingsPage;
 use app::models::{Role, Setting};
@@ -38,24 +38,57 @@ async fn the_clusters_page_lives_under_its_path(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
+async fn the_plugins_resource_and_page_live_under_the_clusters_path(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+
+    app.get("/admin/forge/website/redirects")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Resources/Index")
+        .equals("resource.slug", "website/redirects")
+        .equals("resource.breadcrumbs.0", json!({ "title": "Website", "url": WEBSITE }));
+    app.get("/admin/forge/website/check-link")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .component("Halogen/Pages/Show")
+        .equals("page.slug", "website/check-link");
+    for path in ["/admin/forge/redirects", "/admin/forge/check-link"] {
+        app.get(path).acting_as_staff(&editor).await.assert_status(404);
+    }
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     Setting::factory().create().await?;
     let masthead = Masthead::hire().await?;
+    let settings =
+        json!({ "label": "Settings", "icon": "settings", "url": format!("{WEBSITE}/settings"), "isActive": true });
 
-    for user in [&masthead.editor, &masthead.author] {
+    // Editors keep the website's links, and writers have no need of them.
+    for (user, items) in [
+        (
+            &masthead.editor,
+            json!([
+                settings,
+                { "label": "Redirects", "icon": "arrow-right-left", "url": format!("{WEBSITE}/redirects") },
+                { "label": "Check a link", "icon": "search", "url": format!("{WEBSITE}/check-link") },
+            ]),
+        ),
+        (&masthead.author, json!([settings])),
+    ] {
         app.halogen()
             .tenant(&forge)
             .page::<SettingsPage>()
             .acting_as_staff(user)
             .await
             .assert_halogen()
-            .equals(
-                "subNavigation",
-                json!([
-                    { "label": "Settings", "icon": "settings", "url": format!("{WEBSITE}/settings"), "isActive": true },
-                ]),
-            );
+            .equals("subNavigation", items);
     }
     Ok(())
 }

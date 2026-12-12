@@ -1,0 +1,7 @@
+import type { CustomPageProps } from '@halogenhq/core';
+import type { {{ name }}Props } from '../{{ kebab }}.schema';
+
+/** The `{{ name }}` page, inside the panel's layout, which shows its title. */
+export default function {{ name }}({ props }: CustomPageProps<{{ name }}Props>) {
+    return <div className="rounded-lg border bg-card p-6">{JSON.stringify(props)}</div>;
+}

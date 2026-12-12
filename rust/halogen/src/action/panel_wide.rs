@@ -145,6 +145,8 @@ pub(crate) enum Placement {
     Header(ResourceAbility),
     /// Each row.
     Record(RecordAbility),
+    /// The header of the record's edit and View pages.
+    RecordHeader(RecordAbility),
     /// The table's toolbar, over the selected rows.
     Bulk(RecordAbility),
 }
@@ -210,6 +212,14 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
                 form,
                 action: PhantomData,
             }),
+        }
+    }
+
+    /// The record action `A` in the header of the record's edit and View pages.
+    pub(crate) fn record_header<A: PanelRecordAction<U>>() -> Self {
+        Self {
+            placement: Placement::RecordHeader(A::ABILITY),
+            ..Self::record::<A>()
         }
     }
 

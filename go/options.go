@@ -72,6 +72,12 @@ type scopedResource interface {
 	// holdsAll reports whether the user may reach each record of keys, which
 	// are distinct.
 	holdsAll(ctx context.Context, keys []any) (bool, error)
+	// keysByTitle returns the key column's value of the first record that
+	// the user may reach whose title column holds value.
+	keysByTitle(ctx context.Context, title, key, value string) ([]any, error)
+	// reached reports for each of records, which a relationship loaded,
+	// whether the user may reach it.
+	reached(ctx context.Context, records []any) ([]bool, error)
 }
 
 // modelType returns the resource's model.

@@ -1,0 +1,48 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A post's row writes a column through the post form's field: `PATCH {record}/columns/{column}` with `{ \"value\" }` saves that field alone and goes back to the list with the saved toast. The field's rules check the value, so a reading time of no minutes is a `422` on the field, which the cell rolls back to.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "inertia": true,
+                "from": "/admin/forge/posts",
+                "json": { "value": false }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "inertia": true },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "status": "success", "title": "Post saved", "$etc": true }] },
+                "props": { "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/5/columns/reading_time", "json": { "value": 0 } },
+            "response": {
+                "status": 422,
+                "json": {
+                    "message": "$any",
+                    "errors": { "reading_time": ["The reading time field must be at least 1."] }
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "comments_enabled": false, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

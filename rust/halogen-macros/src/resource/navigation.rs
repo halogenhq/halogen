@@ -23,13 +23,29 @@ pub(super) fn simple_and_cluster(args: &Args) -> TokenStream {
             }
         }
     });
-    let cluster = args.cluster.as_ref().map(|cluster| {
-        quote_spanned! {cluster.span()=>
-            fn cluster(&self) -> ::core::option::Option<::halogen::cluster::ClusterInfo> {
-                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>())
-            }
-        }
+    let declared = args.cluster.as_ref().map(|cluster| {
+        quote_spanned!(cluster.span()=>
+            ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>())
+        )
     });
+    // A registration's configuration may file it in a cluster of the application's, in place of the
+    // resource's own.
+    let cluster = match (&args.configuration, declared) {
+        (Some(_), declared) => {
+            let declared = declared.unwrap_or_else(|| quote!(::core::option::Option::None));
+            Some(quote! {
+                fn cluster(&self) -> ::core::option::Option<::halogen::cluster::ClusterInfo> {
+                    ::halogen::ResourceConfiguration::cluster(&self.configuration).or(#declared)
+                }
+            })
+        }
+        (None, Some(declared)) => Some(quote! {
+            fn cluster(&self) -> ::core::option::Option<::halogen::cluster::ClusterInfo> {
+                #declared
+            }
+        }),
+        (None, None) => None,
+    };
     quote!(#is_simple #cluster)
 }
 
@@ -112,10 +128,25 @@ impl Navigation {
                 ::core::option::Option::None
             }),
         };
+        let (declared_icon, declared_sort) = (icon(args.navigation_icon.as_ref()), sort(args.navigation_sort.as_ref()));
+        // A registration's configuration may set the item's group, icon and place, in place of the
+        // resource's own.
+        let (item_icon, group, item_sort) = match &args.configuration {
+            Some(_) => (
+                quote!(::halogen::ResourceConfiguration::navigation_icon(&self.configuration).or(#declared_icon)),
+                quote!(
+                    ::halogen::ResourceConfiguration::navigation_group(&self.configuration)
+                        .map(|group| group.text())
+                        .or_else(|| #group)
+                ),
+                quote!(::halogen::ResourceConfiguration::navigation_sort(&self.configuration).or(#declared_sort)),
+            ),
+            None => (declared_icon, group, declared_sort),
+        };
         Ok(Self {
-            icon: icon(args.navigation_icon.as_ref()),
+            icon: item_icon,
             group,
-            sort: sort(args.navigation_sort.as_ref()),
+            sort: item_sort,
             parent: parent(args.navigation_parent_item.as_ref()),
             active_icon: icon(args.navigation_active_icon.as_ref()),
             should_register: args.navigation,
@@ -287,6 +318,53 @@ mod tests {
                 .to_string()
                 .contains("milliseconds (Duration :: from_secs (2))")
         );
+    }
+
+    #[test]
+    fn a_configured_registration_takes_its_cluster_and_its_item_from_its_configuration() {
+        let args = Args::parse(quote!(
+            model = Redirect,
+            policy = RedirectPolicy,
+            configuration = Placement
+        ))
+        .unwrap();
+        let code = simple_and_cluster(&args).to_string();
+        assert!(
+            code.contains(
+                ":: halogen :: ResourceConfiguration :: cluster (& self . configuration) . or (:: core :: option :: \
+                 Option :: None)"
+            ),
+            "{code}"
+        );
+        let args = quote!(
+            model = Redirect,
+            policy = RedirectPolicy,
+            configuration = Placement,
+            navigation_icon = Icon::ArrowRightLeft
+        );
+        declared(args, quote!(impl RedirectResource {}), |declaration| {
+            let navigation = Navigation::of(declaration).unwrap();
+            let icon = navigation.icon.to_string();
+            assert!(
+                icon.starts_with(
+                    ":: halogen :: ResourceConfiguration :: navigation_icon (& self . configuration) . or"
+                ),
+                "{icon}"
+            );
+            assert!(icon.contains("Icon :: ArrowRightLeft"), "{icon}");
+            assert!(
+                navigation
+                    .group
+                    .to_string()
+                    .contains("navigation_group (& self . configuration) . map (| group | group . text ())"),
+            );
+            assert!(
+                navigation
+                    .sort
+                    .to_string()
+                    .contains("navigation_sort (& self . configuration)")
+            );
+        });
     }
 
     #[test]

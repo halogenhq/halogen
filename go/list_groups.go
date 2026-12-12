@@ -1,0 +1,86 @@
+package halogen
+
+import (
+	"context"
+	"net/http"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+// groupedReads is a resource whose list groups its records and expands its
+// rows.
+type groupedReads interface {
+	recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error)
+	expansion(ctx context.Context, key string) (schema.EntryStates, error)
+}
+
+// recordGroups returns the groups of rows, a page of the list that query
+// asks for, or null for a list that query doesn't group.
+func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
+	list, _, err := r.list.For(ctx)
+	if err != nil {
+		return schema.Nullable[[]schema.RecordGroup]{}, err
+	}
+	group, ok := list.OpenGroup(query)
+	if !ok {
+		return schema.Null[[]schema.RecordGroup](), nil
+	}
+	records := make([]schema.ResourceRecord, len(rows))
+	for i, row := range rows {
+		record, err := wireRecord(row)
+		if err != nil {
+			return schema.Nullable[[]schema.RecordGroup]{}, err
+		}
+		records[i] = record
+	}
+
+	groups := group.RecordGroups(ctx, records)
+	if !group.Date && len(groups) > 0 && len(list.Summaries) > 0 {
+		if err := r.summarizeGroups(ctx, list, query, group.Column, rows, groups); err != nil {
+			return schema.Nullable[[]schema.RecordGroup]{}, err
+		}
+	}
+	return schema.NewNullable(groups), nil
+}
+
+// expansion returns the states of the entries that the row of the record
+// whose route key is key expands to, as the user on ctx may see them, or a
+// 404 for a table whose rows don't expand.
+func (r *Resource[M, U]) expansion(ctx context.Context, key string) (schema.EntryStates, error) {
+	if r.list.Expansion == nil || key == "" {
+		return schema.EntryStates{}, web.Errorf(http.StatusNotFound, "")
+	}
+	record, err := r.Find(ctx, key)
+	if err != nil {
+		return schema.EntryStates{}, err
+	}
+	states, err := modalContent(ctx, r.list.Expansion, record)
+	if err != nil {
+		return schema.EntryStates{}, err
+	}
+
+	return *states, nil
+}
+
+// listProps adds the list's groups of its page's records, which read reads,
+// and the states of an expanding row's entries, an optional prop of the row
+// that ?expand= names, to lazy.
+func (pg *resourcePages[U]) listProps(r *web.Request, query schema.TableQuery, read func() (indexRows, error), lazy inertia.Props, lazyLoaded bool) {
+	reads, ok := pg.resource.(groupedReads)
+	if !ok {
+		return
+	}
+	lazy["groups"] = loadedAfterPage(lazyLoaded, func(ctx context.Context) (schema.Nullable[[]schema.RecordGroup], error) {
+		rows, err := read()
+		if err != nil {
+			return schema.Nullable[[]schema.RecordGroup]{}, err
+		}
+		return reads.recordGroups(ctx, query, rows.listing.Rows)
+	})
+	lazy["expansion"] = inertia.Optional(func(ctx context.Context) (schema.EntryStates, error) {
+		return reads.expansion(ctx, r.URL.Query().Get("expand"))
+	})
+}

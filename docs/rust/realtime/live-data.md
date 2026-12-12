@@ -12,7 +12,7 @@ prerequisites:
   - realtime
 ---
 
-Keep the team's order lists, counts and dashboards in step with the records they show. A panel that [broadcasts](set-up.md) tells every open list of a resource about each write that the panel makes to its records, and the list reloads under each viewer's own policy and query scope. Writes that happen elsewhere, such as the storefront's checkout, reach the panel through an event of your own or through polling.
+Keep the team's order lists, counts and dashboards in step with the records they show. A panel that [broadcasts](set-up.md) tells every open list of a resource about each write that the panel makes to its records, and the list reloads under each viewer's own policy and query scope. Writes that happen elsewhere, such as the storefront's checkout, reach the panel through an event of your own, and a panel without a Reverb server keeps its lists current by polling.
 
 ## Refresh a list at once
 
@@ -93,7 +93,7 @@ fn table(table: Table<Order>) -> Table<Order> {
 # fn main() {}
 ```
 
-The list takes the event as it takes the panel's own writes: behind the refresh pill, which counts each event as one change, or at once with `auto_refresh`. The resource's navigation badge and the widgets that follow its records reload on the event too. The list listens under the name that `#[derive(Event)]` gives the event, its `name` or else the struct's name, so an event that implements `broadcast_as` itself isn't heard. Call `live_on_channel` once for each event the list follows.
+The list takes the event as it takes the panel's own writes: behind the refresh pill, which counts each event as one change, since the event names no record the list could match, or at once with `auto_refresh`. The resource's navigation badge and the widgets that follow its records reload on the event too. The list listens under the name that `#[derive(Event)]` gives the event, its `name` or else the struct's name, so an event that implements `broadcast_as` itself isn't heard. Call `live_on_channel` once for each event the list follows.
 
 You don't authorize the channel yourself. The panel's broadcasting endpoint lets a user subscribe when the policy of a resource whose list follows the channel lets them `view_any`. Every subscriber receives the same payload, so give the event IDs alone: the list reloads its rows from the server, and the payload is never permission to read a record.
 
@@ -116,7 +116,7 @@ OrderResource's list follows the channel `orders.{tenant}.{tenant}`, which holds
 
 ## Poll data that changes outside the panel
 
-Polling reloads a list on a timer, for writes that broadcast nothing or for a panel without Reverb:
+Polling reloads a list on a timer, for a panel that no Reverb server reaches:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -135,7 +135,9 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-`polling_toggle` lets the user pause the updates, and the browser keeps the pause for them. Each poll costs a request and the list's query, so choose an interval that fits how fast the data changes and what its query costs. A list polls beside its broadcasts when both are set.
+`polling_toggle` lets the user pause the updates, and the browser keeps the pause for them. Each poll costs a request and the list's query, so choose an interval that fits how fast the data changes and what its query costs.
+
+A list keeps one way of staying current. In a panel that broadcasts to a configured Reverb server, the list reloads on its channels, and sends neither its interval nor its toggle, so it never polls as well. The same table polls in a panel without that connection, such as a deploy that runs no Reverb server. A write that broadcasts nothing, such as a script that updates the stock in the database, reaches a live list through [an event of your own](#follow-your-own-event).
 
 ## Follow a widget's sources
 
@@ -169,7 +171,7 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-`live::<Order>` reloads the widget on each write of an order, and on each event that the orders list follows. Halogen doesn't infer the models from the widget's query. A table widget follows its resource with no declaration. A live widget reloads on its channels rather than on its poll interval, which it keeps for a panel without a broadcast connection.
+`live::<Order>` reloads the widget on each write of an order, and on each event that the orders list follows. Halogen doesn't infer the models from the widget's query. A table widget follows its resource with no declaration. A live widget, as a live list does, reloads on its channels rather than on its poll interval, which it keeps for a panel without a broadcast connection.
 
 ## Keep navigation counts current
 
@@ -209,6 +211,8 @@ impl OrderResource {
 ```
 
 The badge reloads on the resource's channel and on the events its list follows. Count within the same boundary as the list it leads to: an unscoped count reveals how many records the user can't see.
+
+The badges of a sub-navigation reload the same way. On a record's pages, a [nested resource's](../resources/nested-resources.md) badge reloads as the nested resource's records under that record change, on the channel where their writes broadcast. On the pages of a [cluster](../panels/clusters.md), each member resource's badge reloads as its records change, for a user whom the resource lets `view_any`. Each badge loads after its page shows, so counting never holds up a visit.
 
 ## Keep open records current
 

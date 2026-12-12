@@ -17,8 +17,8 @@
             "columns": [
                 {
                     "component": "TextColumn",
-                    "name": "orders_sum_total",
-                    "label": "Spent",
+                    "name": "orders_avg_total",
+                    "label": "Average order",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,

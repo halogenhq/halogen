@@ -1,51 +1,41 @@
 import { jsx as e, jsxs as t } from "react/jsx-runtime";
 // resources/js/halogen/components/location.tsx
-function n(e) {
-	if (!e || typeof e != "object") return null;
-	let { lat: t, lng: n } = e;
-	return typeof t == "number" && typeof n == "number" ? {
-		lat: t,
-		lng: n
-	} : null;
-}
-function r({ column: r, value: i }) {
-	let a = n(i);
-	return a ? /* @__PURE__ */ t(o, {
-		point: a,
-		zoom: r.props.zoom,
+function n({ column: n, value: r }) {
+	return r ? /* @__PURE__ */ t(a, {
+		location: r,
+		zoom: n.props.zoom,
 		children: [
-			a.lat.toFixed(4),
+			r.lat.toFixed(4),
 			", ",
-			a.lng.toFixed(4)
+			r.lng.toFixed(4)
 		]
 	}) : /* @__PURE__ */ e("span", {
 		className: "text-muted-foreground",
 		children: "—"
 	});
 }
-function i({ component: t, value: n }) {
-	return /* @__PURE__ */ e(a, {
-		value: n,
+function r({ component: t, value: n }) {
+	return /* @__PURE__ */ e(i, {
+		location: n,
 		zoom: t.props.zoom
 	});
 }
-function a({ value: r, zoom: i }) {
-	let a = n(r);
-	return a ? /* @__PURE__ */ t(o, {
-		point: a,
-		zoom: i,
+function i({ location: n, zoom: r }) {
+	return n ? /* @__PURE__ */ t(a, {
+		location: n,
+		zoom: r,
 		children: [
 			"Open the map at ",
-			a.lat.toFixed(4),
+			n.lat.toFixed(4),
 			", ",
-			a.lng.toFixed(4)
+			n.lng.toFixed(4)
 		]
 	}) : /* @__PURE__ */ e("span", {
 		className: "text-muted-foreground",
 		children: "No location"
 	});
 }
-function o({ point: { lat: t, lng: n }, zoom: r, children: i }) {
+function a({ location: { lat: t, lng: n }, zoom: r, children: i }) {
 	return /* @__PURE__ */ e("a", {
 		href: `https://www.openstreetmap.org/?mlat=${t}&mlon=${n}#map=${r}/${t}/${n}`,
 		target: "_blank",
@@ -54,4 +44,4 @@ function o({ point: { lat: t, lng: n }, zoom: r, children: i }) {
 		children: i
 	});
 }
-export { r as LocationColumn, i as LocationEntry, a as PlaceLink };
+export { n as LocationColumn, r as LocationEntry, i as PlaceLink };

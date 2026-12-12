@@ -271,7 +271,7 @@ func TestAHiddenFieldFilledOnCreateIsNeverWrittenFromTheRequest(t *testing.T) {
 	_, err = bindForm(t, func(s *story) *form.Form {
 		return form.New(form.NewHidden(&s.AuthorID).FillOnCreateFunc(func(context.Context) (string, error) { return "3", nil }))
 	})
-	if err == nil || !strings.Contains(err.Error(), "with a string") {
+	if err == nil || !strings.Contains(err.Error(), "fills its column, of type int64, with a value of type string") {
 		t.Errorf("the error is %v", err)
 	}
 }

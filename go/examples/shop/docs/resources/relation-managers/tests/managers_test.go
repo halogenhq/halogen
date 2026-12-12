@@ -26,7 +26,7 @@ import (
 )
 
 func TestACustomersEditPageListsTheirOrders(t *testing.T) {
-	client := serve(t, managers.Customers(), shop.Orders(), shop.OrderItems())
+	client := serve(t, managers.Customers(), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	staff := client.Create(factories.User.State(factories.Staff))
 	customer, err := model.Query[models.Customer]().OrderBy("id").First(client.Context())
 	if err != nil {
@@ -40,12 +40,12 @@ func TestACustomersEditPageListsTheirOrders(t *testing.T) {
 }
 
 func TestTheSuppliersManagerBoots(t *testing.T) {
-	serve(t, managers.Suppliers(), shop.Products())
+	serve(t, managers.Suppliers(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
 func TestTheShippingAndCountingManagersBoot(t *testing.T) {
-	serve(t, customers(shipping.OrdersManager()), shop.Orders(), shop.OrderItems())
-	serve(t, customers(badge.OrdersManager()), shop.Orders(), shop.OrderItems())
+	serve(t, customers(shipping.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
+	serve(t, customers(badge.OrdersManager()), shop.Orders(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 }
 
 // serve returns a client of Shop whose panel holds resources alone.

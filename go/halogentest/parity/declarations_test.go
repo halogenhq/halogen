@@ -36,6 +36,7 @@ type staff struct {
 // post is a story of the magazine, which the forms' and the tables'
 // declarations build on.
 type post struct {
+	Position    int64             `json:"position"`
 	ID          int64             `json:"id"`
 	Title       string            `json:"title"`
 	Slug        string            `json:"slug"`

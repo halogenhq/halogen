@@ -1,0 +1,110 @@
+package halogen_test
+
+import (
+	"context"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/table"
+)
+
+// markAsShipped and the links page are fixtures: a record action of posts,
+// and a page that links to its modal on a post.
+
+type markAsShipped struct{}
+
+func (markAsShipped) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
+	return d
+}
+
+func (markAsShipped) Authorize(context.Context, *staffer, *post) error { return nil }
+
+func (markAsShipped) Handle(context.Context, *post, *staffer, struct{}) (*action.Result, error) {
+	return nil, nil
+}
+
+type links struct {
+	posts *halogen.Resource[post, staffer]
+	fresh func() *halogen.Resource[post, staffer]
+}
+
+func (links) Component() string                         { return "Links" }
+func (links) Slug() string                              { return "links" }
+func (links) Title(context.Context) string              { return "Links" }
+func (links) Authorize(context.Context, *staffer) error { return nil }
+
+func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]string, error) {
+	ship, err := l.posts.ActionURL[markAsShipped](ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
+	run, err := l.posts.RunURL[markAsShipped](ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
+	_, unplaced := l.posts.RunURL[archivePost](ctx, &post{ID: 12})
+	fresh, err := l.fresh().RunURL[markAsShipped](ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh}, nil
+}
+
+type archivePost struct{}
+
+func (archivePost) Authorize(context.Context, *staffer, *post) error { return nil }
+
+func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*post) auth.Ability[staffer] { return all() }
+	// A host's function builds the resource afresh, as Shop's Orders does.
+	build := func() *halogen.Resource[post, staffer] {
+		return halogen.NewResource[post, staffer]().
+			Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
+			RecordActions(action.NewRecordAction(markAsShipped{}))
+	}
+	posts := build()
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts, build})).
+		AssetModules(testModule(renderer).Pages("Links"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+
+	editor.Get("/admin/links").AssertOK().
+		AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12").
+		AssertProp("props.run", "http://example.com/admin/posts/12/actions/mark-as-shipped").
+		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
+		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/mark-as-shipped")
+}
+
+func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	each := func(*post) auth.Ability[staffer] { return all() }
+	posts := halogen.NewResource[post, staffer]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	// The shelf creates nothing, so its form may leave the title out.
+	archived := posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").WithoutCreatePage().
+		Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Disabled()) })
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts, archived)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+
+	if posts.Labels().Slug != "posts" || archived.Labels().Slug != "archived-posts" {
+		t.Errorf("the slugs are %q and %q", posts.Labels().Slug, archived.Labels().Slug)
+	}
+	editor.Get("/admin/posts/create").AssertOK()
+	editor.Get("/admin/archived-posts/create").AssertNotFound()
+	editor.PostJSON("/admin/archived-posts", map[string]any{"title": "Shelved"}).AssertNotFound()
+}

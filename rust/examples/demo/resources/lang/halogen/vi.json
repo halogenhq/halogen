@@ -34,7 +34,10 @@
     "network.retry": "Thử lại",
 
     "controls.pending": "Đang tải",
+    "controls.results.one": ":count kết quả",
     "controls.results.other": ":count kết quả",
+    "controls.no_results": "Không có kết quả",
+    "controls.removed": "Đã bỏ :label",
 
     "shortcuts.title": "Phím tắt",
     "shortcuts.description": "Phím tắt không có Ctrl, ⌘ hoặc Alt sẽ không chạy khi bạn đang gõ trong một trường.",

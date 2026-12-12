@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -384,9 +385,11 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
 }
 
 function SearchableSingle({ choice, value, onChange }: SingleProps) {
+    const announcement = useListAnnouncement();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     return (
         <Combobox
+            announcement={announcement}
             items={listData(choice, isDisabled)}
             itemToLabel={(key) => labelOf(choice.options, key)}
             name={choice.name}
@@ -405,10 +408,12 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const label = (key: string) => labelOf(choice.options, key);
+    const announcement = useListAnnouncement();
 
     return (
         <Combobox
             multiple
+            announcement={announcement}
             items={listData(choice, isDisabled)}
             itemToLabel={label}
             maxSelected={choice.maxItems ?? undefined}

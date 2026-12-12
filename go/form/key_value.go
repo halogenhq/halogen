@@ -105,7 +105,7 @@ func (k *KeyValue) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 		pairs = inner
 	}
 	if pairs != reflect.TypeFor[map[string]string]() {
-		problems = append(problems, fmt.Errorf("the %s field edits pairs of text, which its column, a %s, can't hold: use a db.JSON[map[string]string]", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s field edits pairs of text, which its column, of type %s, can't hold: use a db.JSON[map[string]string]", column.Column, column.Type))
 	} else {
 		k.defaultUnlessSet(map[string]string{})
 	}

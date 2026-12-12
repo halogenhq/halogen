@@ -126,7 +126,10 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
         ),
         (&json!("TextInputColumn"), &json!("number"), &json!("min"))
     );
-    assert_eq!(reading_time["visibleFrom"], "3xl");
+    assert_eq!(
+        (&reading_time["nullable"], &reading_time["visibleFrom"]),
+        (&json!(true), &json!("3xl"))
+    );
     assert_eq!(
         (&reading_time["toggleable"], &reading_time["toggledHiddenByDefault"]),
         (&json!(true), &json!(true))
@@ -171,10 +174,12 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
         .assert_halogen();
     index
         .equals("records.data.0.user__name", "Ann Editor")
-        .equals("records.data.0.category__name", "News")
+        .equals("records.data.0.category_id", news.id)
+        .equals("records.data.0.$cells.category_id.label", "News")
         .equals("records.data.0.comments_count", 2)
         .equals("records.data.1.comments_count", 0)
-        .equals("records.data.1.category__name", json!(null))
+        .equals("records.data.1.category_id", json!(null))
+        .missing("records.data.1.$cells.category_id")
         .missing("records.data.0.user")
         .missing("records.data.0.user_id");
     let author = column(&index, "user__name").expect("the author column");
@@ -182,8 +187,19 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
         (&author["label"], &author["sortable"], &author["searchable"]),
         (&json!("Author"), &json!(true), &json!(true))
     );
-    let category = column(&index, "category__name").expect("the category column");
-    assert_eq!(category["placeholder"], "Uncategorized");
+    let category = column(&index, "category_id").expect("the category column");
+    assert_eq!(
+        (
+            &category["component"],
+            &category["placeholder"],
+            &category["relationship"]
+        ),
+        (
+            &json!("SelectColumn"),
+            &json!("Uncategorized"),
+            &json!({ "titleAttribute": "name" })
+        )
+    );
     let comments = column(&index, "comments_count").expect("the comment count column");
     assert_eq!(
         (&comments["label"], &comments["sortable"], &comments["alignment"]),
@@ -294,16 +310,19 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
     let forge = forge().await?;
     let admin = User::factory().has(User::publications, &forge).admin().create().await?;
     // Eleven posts, the last of which goes on to the list's second page of ten.
-    let mut plan = vec![
+    for (title, stage, fee) in [
         ("A pitch", Stage::Pitch, 100),
         ("B pitch", Stage::Pitch, 200),
         ("C draft", Stage::Draft, 400),
         ("D draft", Stage::Draft, 800),
-        ("E ready", Stage::Ready, 1_600),
-    ];
-    plan.extend(["F ready", "G ready", "H ready", "I ready", "J ready"].map(|title| (title, Stage::Ready, 0)));
-    plan.push(("K ready", Stage::Ready, 3_200));
-    for (title, stage, fee) in plan {
+        ("E draft", Stage::Draft, 100),
+        ("F draft", Stage::Draft, 100),
+        ("G draft", Stage::Draft, 100),
+        ("H draft", Stage::Draft, 100),
+        ("I draft", Stage::Draft, 100),
+        ("J ready", Stage::Ready, 1_600),
+        ("K ready", Stage::Ready, 3_200),
+    ] {
         create!(Post::factory() { user: &admin, title: title, stage: stage, fee: fee })
             .recycle(&forge)
             .await?;
@@ -312,22 +331,22 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
     let page = app
         .halogen()
         .tenant(&forge)
-        .query([("group", "stage"), ("sort", "title")])
+        .query([("group", "stage"), ("sort", "title"), ("per_page", "10")])
         .index::<PostResource>()
         .acting_as_staff(&admin)
         .await
         .assert_halogen();
     page.equals(
         "summaries",
-        json!({ "page": { "fee": { "sum": 3_100 } }, "all": { "fee": { "sum": 6_300 } } }),
+        json!({ "page": { "fee": { "sum": 3_600 } }, "all": { "fee": { "sum": 6_800 } } }),
     );
     // The ready stage goes on to the next page, and its total counts each of its posts.
     page.equals(
         "groups",
         json!([
             { "key": "pitch", "title": "Pitch", "start": 0, "count": 2, "summaries": { "fee": { "sum": 300 } } },
-            { "key": "draft", "title": "Draft", "start": 2, "count": 2, "summaries": { "fee": { "sum": 1_200 } } },
-            { "key": "ready", "title": "Ready", "start": 4, "count": 6, "summaries": { "fee": { "sum": 4_800 } } },
+            { "key": "draft", "title": "Draft", "start": 2, "count": 7, "summaries": { "fee": { "sum": 1_700 } } },
+            { "key": "ready", "title": "Ready", "start": 9, "count": 1, "summaries": { "fee": { "sum": 4_800 } } },
         ]),
     );
     Ok(())

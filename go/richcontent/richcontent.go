@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
-	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,12 +15,9 @@ import (
 
 	"github.com/microcosm-cc/bluemonday"
 
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
-
-// schemes are the URL schemes that a link or an image takes beside a
-// relative URL, as the panel's own links do.
-var schemes = []string{"http", "https", "mailto", "tel"}
 
 // refusedSchemes are the schemes that run script or embed content, which no
 // editor's links take.
@@ -92,13 +88,12 @@ func (r *Rules) isMergeTag(name string) bool {
 // isLink reports whether link is relative, or has one of the schemes or the
 // rules' own, as a browser parses it.
 func (r *Rules) isLink(link string) bool {
-	parsed, err := url.Parse(strings.TrimSpace(link))
-	if err != nil || strings.ContainsAny(link, "\t\n\r") {
-		return false
+	if safeurl.IsSafe(link) {
+		return true
 	}
-	scheme := strings.ToLower(parsed.Scheme)
+	scheme, ok := safeurl.Scheme(link)
 
-	return scheme == "" || slices.Contains(schemes, scheme) || slices.Contains(r.Schemes, scheme)
+	return ok && slices.Contains(r.Schemes, scheme)
 }
 
 // CheckLinkProtocol returns the problem of a link protocol that an editor's

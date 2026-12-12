@@ -248,7 +248,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             #record_urls
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                delete_record(&#labels.slug, user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
+                delete_record(&::halogen::macro_support::bound_slug(&#labels.slug), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
 
             #trash_model_resource
@@ -459,12 +459,14 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
         #narrow_items
 
-        /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
+        /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan` on
+        /// `slug`, the resource's path, which a nested resource's names under its parent record,
         /// with what the action changed in the form's columns, keeping the version that the run left
         /// the record at for an undoable run's undo. The files that the run stored settle once the
         /// run's transaction commits, as a save's do.
         async fn run_record_action(
             resource: &#resource,
+            slug: &str,
             user: &#user,
             action: &::halogen::action::RecordAction<#resource>,
             record: &mut ResourceModel,
@@ -475,7 +477,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             // `DeleteAction::delete_with` deletes through the resource's path, with the action's write.
             let (result, files) = match action.replaced_delete() {
                 ::core::option::Option::Some(using) => {
-                    delete_record(&resource.labels.slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using)).await?;
+                    delete_record(slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using)).await?;
                     (
                         ::halogen::action::DeleteAction::deleted::<#resource>().await?,
                         ::halogen::form::StoredFiles::default(),
@@ -490,10 +492,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let ran = async {
                 let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 let key = key_value(record)?;
-                ::halogen::macro_support::keep_undo_version(&resource.labels.slug, &key, || current_version(resource, record))?;
+                ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
                 ::laravel::event::dispatch(::halogen::events::ActionRan {
                     panel,
-                    resource: resource.labels.slug.clone(),
+                    resource: ::std::string::String::from(slug),
                     key,
                     actor,
                     action: action.name().into(),
@@ -671,7 +673,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }
-                trace.write(run_record_action(self, user, action, &mut record, input, &relationships)).await
+                trace.write(run_record_action(self, ::halogen::ResourceIdentity::<#user>::slug(self), user, action, &mut record, input, &relationships)).await
             })
             .await
         },
@@ -778,52 +780,27 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
 /// `narrow`, which narrows a query to the records that the user, or a guest with `None`, may reach
 /// through the resource: the request's tenant's, when a tenant owns them, of its `query`, which
-/// `narrow_hook` calls. A configurable resource's `narrow_in` narrows it for the registration of a
-/// `Scope`, and its `narrow` for the configuration's `Default`. `scoped_query_of` narrows a query in
-/// a `Scope`, as a related resource's scope bounds the records that a write may choose and a widget on
-/// a nested resource's page counts its parent record's records alone.
+/// `narrow_hook` calls. A configurable resource uses its registration's configuration or its default.
 fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> TokenStream {
     match &args.configuration {
-        None => {
-            let scoped = match (&args.parent, &args.parent_relationship) {
-                (Some(_), Some(_)) => quote! {
-                    match scope.0 {
-                        ::core::option::Option::Some(parent) => under_parent(narrow(query, user), parent),
-                        ::core::option::Option::None => narrow(query, user),
-                    }
-                },
-                _ => quote! {
-                    let _ = scope;
-                    narrow(query, user)
-                },
-            };
-            quote! {
-                fn narrow(
-                    query: ::laravel::db::Builder<ResourceModel>,
-                    user: ::core::option::Option<&#user>,
-                ) -> ::laravel::db::Builder<ResourceModel> {
-                    let query = tenant_scope(query);
-                    #narrow_hook
-                }
-
-                fn scoped_query_of(
-                    query: ::laravel::db::Builder<ResourceModel>,
-                    user: ::core::option::Option<&#user>,
-                    scope: Scope<'_>,
-                ) -> ::laravel::db::Builder<ResourceModel> {
-                    #scoped
-                }
+        None => quote! {
+            fn narrow(
+                query: ::laravel::db::Builder<ResourceModel>,
+                user: ::core::option::Option<&#user>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = tenant_scope(query);
+                #narrow_hook
             }
-        }
+        },
         Some(configuration) => quote! {
             fn narrow(
                 query: ::laravel::db::Builder<ResourceModel>,
                 user: ::core::option::Option<&#user>,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                narrow_in(query, user, ::core::default::Default::default())
+                scoped_query_of(query, user, ::core::default::Default::default())
             }
 
-            fn narrow_in(
+            fn scoped_query_of(
                 query: ::laravel::db::Builder<ResourceModel>,
                 user: ::core::option::Option<&#user>,
                 scope: Scope<'_>,
@@ -833,14 +810,6 @@ fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> Tok
                 let configuration = scope.0.unwrap_or(&declared);
                 let _ = configuration;
                 #narrow_hook
-            }
-
-            fn scoped_query_of(
-                query: ::laravel::db::Builder<ResourceModel>,
-                user: ::core::option::Option<&#user>,
-                scope: Scope<'_>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                narrow_in(query, user, scope)
             }
         },
     }

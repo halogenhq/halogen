@@ -1,0 +1,37 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A moderator's list shows a post's Comments open checkbox, but the policy's `update` refuses them the post, so their write is a `403` and the post keeps its comments open; the Featured switch, which the post form shows editors alone, isn't in their table, so its write is a `404`.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/5/columns/comments_enabled", "json": { "value": true }, "from": "/admin/forge/posts" },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/comments_enabled",
+                "persona": "moderator",
+                "json": { "value": false }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5/columns/featured",
+                "persona": "moderator",
+                "json": { "value": true }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "comments_enabled": true, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}

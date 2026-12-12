@@ -4,6 +4,7 @@ use laravel::console::{Console, command};
 use laravel::str::Str;
 
 use super::edit;
+use super::make_resource::{Tables, read_tables};
 use super::model::{self, Crate};
 use super::project::{Flags, Note, Project, report};
 use super::stub::RelationManager;
@@ -20,20 +21,43 @@ pub(super) async fn make_relation_manager(
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    report(
-        console,
-        flags
-            .model_required(Some(&owner))
-            .and_then(|owner| make(&base, &owner, &relation, &flags)),
-    )
+    let owner = match flags.model_required(Some(&owner)) {
+        Ok(owner) => owner,
+        Err(error) => return report(console, Err(error)),
+    };
+    let related: Vec<String> = related_model(&base, &owner, &relation, flags.path.as_deref())
+        .into_iter()
+        .collect();
+    let (tables, mut notes) = read_tables(&base, &related, None, flags.generate).await;
+    let made = make(&base, &owner, &relation, &flags, Some(&tables)).map(|made| {
+        notes.extend(made);
+        notes
+    });
+    report(console, made)
 }
 
 /// The relations a manager manages: through a foreign key on the related records, or a join table.
 const MANAGED: [&str; 3] = ["has_many", "has_one", "belongs_to_many"];
 
+/// The model that `model`'s `relation` relates to, whose table `--generate` reads.
+pub(crate) fn related_model(base: &Path, model: &str, relation: &str, path: Option<&Path>) -> Option<String> {
+    let krate = Crate::read(base);
+    let found = model::find(base, &krate, &model.studly(), path).ok()?;
+    let relation = relation.snake();
+    let field = found.model.fields.iter().find(|field| field.name == relation)?;
+    field.relation.as_ref()?.related.clone()
+}
+
 /// Writes `src/admin/relation_managers/<relation>.rs` for `model`'s `relation` under the project at
-/// `base`, and adds it to the model's resource.
-pub(crate) fn make(base: &Path, model: &str, relation: &str, flags: &Flags) -> Result<Vec<Note>, String> {
+/// `base`, and adds it to the model's resource. `tables` holds the related model's table that
+/// [`read_tables`] read, which sizes and checks the generated fields.
+pub(crate) fn make(
+    base: &Path,
+    model: &str,
+    relation: &str,
+    flags: &Flags,
+    tables: Option<&Tables>,
+) -> Result<Vec<Note>, String> {
     let owner = model.studly();
     let relation = relation.snake();
     let project = Project { base };
@@ -86,6 +110,7 @@ pub(crate) fn make(base: &Path, model: &str, relation: &str, flags: &Flags) -> R
         foreign_key: foreign_key.as_deref(),
         generate: flags.generate,
         relations: &relations,
+        table: tables.and_then(|tables| tables.get(&related.model.name)),
     }
     .render(&project.stub("relation-manager.rs.stub"));
     project.write(&file, &code)?;
@@ -234,7 +259,7 @@ mod tests {
     fn generates_and_registers_a_manager_of_a_has_many_relation() {
         let project = Scratch::new("has-many");
 
-        let notes = make(&project.0, "User", "posts", &Flags::with(true, false)).unwrap();
+        let notes = make(&project.0, "User", "posts", &Flags::with(true, false), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/posts.rs");
         assert!(
@@ -267,7 +292,7 @@ mod tests {
         )));
 
         // Making it again leaves the resource as it is.
-        make(&project.0, "User", "posts", &Flags::with(true, true)).unwrap();
+        make(&project.0, "User", "posts", &Flags::with(true, true), None).unwrap();
         let again = project.read("src/admin/resources/users.rs");
         assert_eq!(again.matches("PostsRelationManager>()").count(), 1);
     }
@@ -276,7 +301,7 @@ mod tests {
     fn a_belongs_to_many_manager_attaches_and_detaches() {
         let project = Scratch::new("belongs-to-many");
 
-        make(&project.0, "Post", "tags", &Flags::with(true, false)).unwrap();
+        make(&project.0, "Post", "tags", &Flags::with(true, false), None).unwrap();
 
         let manager = project.read("src/admin/relation_managers/tags.rs");
         assert!(
@@ -293,16 +318,16 @@ mod tests {
     fn a_field_that_isnt_a_managed_relation_is_an_error() {
         let project = Scratch::new("errors");
         assert_eq!(
-            make(&project.0, "User", "name", &Flags::with(false, false)).unwrap_err(),
+            make(&project.0, "User", "name", &Flags::with(false, false), None).unwrap_err(),
             "`User::name` isn't a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation."
         );
         assert_eq!(
-            make(&project.0, "User", "comments", &Flags::with(false, false)).unwrap_err(),
+            make(&project.0, "User", "comments", &Flags::with(false, false), None).unwrap_err(),
             "`User` has no field `comments`."
         );
         project.write("src/admin/relation_managers/posts.rs", "// mine\n");
         assert_eq!(
-            make(&project.0, "User", "posts", &Flags::with(false, false)).unwrap_err(),
+            make(&project.0, "User", "posts", &Flags::with(false, false), None).unwrap_err(),
             "src/admin/relation_managers/posts.rs already exists. Pass --force to overwrite it."
         );
     }

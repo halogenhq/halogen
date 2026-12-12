@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{{ title }} · {{ publication }}</title>
+        {% if excerpt %}<meta name="description" content="{{ excerpt }}">{% endif %}
+    </head>
+    <body>
+        <article>
+            <header>
+                <p>{{ publication }}</p>
+                <h1>{{ title }}</h1>
+                {% if excerpt %}<p>{{ excerpt }}</p>{% endif %}
+                {% if author %}<p>By {{ author }}</p>{% endif %}
+            </header>
+            {{ content }}
+        </article>
+    </body>
+</html>

@@ -35,6 +35,7 @@ type ResourceNavigationBadge interface {
 // what it shows beside its label.
 type resourceNavigation struct {
 	icon   schema.Icon
+	active schema.Icon
 	group  string
 	sort   *int64
 	parent AnyResource
@@ -44,6 +45,15 @@ type resourceNavigation struct {
 // NavigationIcon sets the icon of the resource's item in the sidebar.
 func (r *Resource[M, U]) NavigationIcon(icon schema.Icon) *Resource[M, U] {
 	r.navigation.icon = icon
+
+	return r
+}
+
+// NavigationActiveIcon sets the icon of the resource's item in place of its
+// NavigationIcon while its pages are open, such as a filled shape of the
+// same picture.
+func (r *Resource[M, U]) NavigationActiveIcon(icon schema.Icon) *Resource[M, U] {
+	r.navigation.active = icon
 
 	return r
 }
@@ -99,6 +109,7 @@ func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          r.navigation.icon,
+		ActiveIcon:    r.navigation.active,
 		Sort:          r.navigation.sort,
 	}
 }

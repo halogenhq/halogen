@@ -33,6 +33,7 @@ type story struct {
 	EmbargoOn   *date.Date `json:"embargo_on"`
 	Fee         *float64   `json:"fee"`
 	Words       int        `json:"words"`
+	Palette     []string   `json:"palette"`
 	WriterID    *int64     `json:"writer_id"`
 	Writer      *writer    `json:"writer,omitzero" model:"belongs_to"`
 }
@@ -91,11 +92,11 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	}{
 		"a date of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Date()) },
-			"as a date",
+			"whose type is string, shows a date",
 		},
 		"yes or no of text": {
 			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.Status).Boolean()) },
-			"as yes or no",
+			"whose type is string, shows yes or no",
 		},
 		"an icon column without icons": {
 			func(s *story) *table.Table { return table.New(table.NewIconColumn(&s.Status)) },
@@ -131,11 +132,11 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 		},
 		"bullets of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).Bulleted()) },
-			"a list's, can't show",
+			"holds no list",
 		},
 		"Markdown of a number": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Words).Markdown()) },
-			"a text's, can't show",
+			"holds no text",
 		},
 		"a date style of text": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Title).DateTimeTooltip()) },
@@ -152,6 +153,16 @@ func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 				return table.New(table.NewTextColumn(&s.Title).TooltipFunc(func(*writer) string { return "" }))
 			},
 			"the title column's functions take a *writer, but the table lists story",
+		},
+		"a search of a list of colors": {
+			func(s *story) *table.Table { return table.New(table.NewColorColumn(&s.Palette).Searchable()) },
+			"the palette column holds a list, which the search, matching text with LIKE, can't look in",
+		},
+		"a sort by a list of icons": {
+			func(s *story) *table.Table {
+				return table.New(table.NewIconColumn(&s.Palette).Icons(table.ValueIcon("#000000", "circle")).Sortable())
+			},
+			"the palette column holds a list, which the table can't sort by",
 		},
 		"a locale that isn't one": {
 			func(s *story) *table.Table { return table.New(table.NewTextColumn(&s.Fee).Compact().Locale("vi_VN")) },
@@ -356,7 +367,7 @@ func TestAColumnShownToSomeUsersLeavesTheListOfTheOthers(t *testing.T) {
 	if !reflect.DeepEqual(withheld, []string{"fee"}) || slices.Contains(list.Sortable, "fee") || slices.Contains(list.Searchable, "fee") || len(list.Filters) != 0 {
 		t.Errorf("the editor's list withholds %v, sorts by %v, searches %v and filters by %v", withheld, list.Sortable, list.Searchable, list.Filters)
 	}
-	if declared := bind.Withhold(bound.Schema, withheld, list.Filters); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
+	if declared := list.Withhold(bound.Schema, withheld); len(declared.Columns) != 1 || len(declared.Filters) != 0 {
 		t.Errorf("the editor's table has %d columns and %d filters, not the title alone", len(declared.Columns), len(declared.Filters))
 	}
 	if list, withheld, err := bound.For(auth.WithUser(context.Background(), &member{ID: 1, Admin: true})); err != nil || withheld != nil || list != &bound {
@@ -374,3 +385,65 @@ type member struct {
 func (m member) AuthIdentifier() string    { return fmt.Sprint(m.ID) }
 func (m member) AuthPassword() string      { return "" }
 func (m member) AuthRememberToken() string { return "" }
+
+func TestQueryBuilderAndGroupsRespectColumnVisibility(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title),
+			table.NewTextColumn(&s.Status).Hidden(),
+			table.NewTextColumn(&s.Words).VisibleFor(func() auth.Ability[member] {
+				return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+			}),
+		).DefaultGroup(table.NewGroup(&s.Words)).Filters(table.NewQueryBuilder().Constraints(
+			table.NewTextConstraint(&s.Title), table.NewTextConstraint(&s.Status), table.NewNumberConstraint(&s.Words),
+		))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := "group=words&filter[builder][0][constraint]=words&filter[builder][0][operator]=equals&filter[builder][0][value]=100"
+	for _, admin := range []bool{false, true} {
+		ctx := auth.WithUser(t.Context(), &member{ID: 1, Admin: admin})
+		list, hidden, err := bound.For(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := list.Withhold(bound.Schema, hidden)
+		shown := string(declared.Filters[0].Props["constraints"])
+		if strings.Contains(shown, "status") || strings.Contains(shown, "words") != admin || !strings.Contains(shown, "title") {
+			t.Errorf("admin=%v sees constraints %s", admin, shown)
+		}
+		q := bind.ParseQuery(raw, list)
+		if (q.Group != nil) != admin || (declared.DefaultGroup != nil) != admin {
+			t.Errorf("admin=%v groups by %v", admin, q.Group)
+		}
+		constraints, err := list.Filters[0].Constrain(ctx, q.Filters["builder"])
+		if err != nil || (len(constraints) > 0) != admin {
+			t.Errorf("admin=%v filters by %v (%v)", admin, constraints, err)
+		}
+	}
+}
+
+func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Title),
+			table.NewTextColumn(&s.WriterID).VisibleFor(func() auth.Ability[member] {
+				return func(_ context.Context, user *member) error { return auth.Allow(user.Admin) }
+			}),
+		).DefaultGroup(table.NewRelationshipGroup(&s.Writer, "name"))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []bool{false, true} {
+		list, hidden, err := bound.For(auth.WithUser(t.Context(), &member{ID: 1, Admin: admin}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		declared := list.Withhold(bound.Schema, hidden)
+		if (len(declared.Groups) != 0) != admin || (declared.DefaultGroup != nil) != admin || (len(list.Groups) != 0) != admin {
+			t.Errorf("admin=%v sees groups %v with default %v and bindings %v", admin, declared.Groups, declared.DefaultGroup, list.Groups)
+		}
+	}
+}

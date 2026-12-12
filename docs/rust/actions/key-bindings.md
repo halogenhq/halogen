@@ -1,22 +1,22 @@
 ---
 title: Bind keys to actions
-description: Bind typed keyboard shortcuts to actions and resolve shared, reserved and Enter-only bindings that the boot check refuses.
+description: Give an action keyboard shortcuts with typed keys, and fix the shared, reserved and bare Enter bindings that the boot check refuses.
 type: how-to
 related:
   - panels/command-palette
   - shared/keyboard-shortcuts
-  - forms/field-basics
+  - actions/placing-actions
   - actions/reference
 prerequisites:
   - actions
 filament: Action
 ---
 
-Give a page or focused record an action shortcut. Start with [action placement](placing-actions.md); the placement determines which other bindings can conflict with it.
+A key binding runs an action from the keyboard wherever the page shows the action: in the page's header, or on the table row that has the focus. Where you [place the action](placing-actions.md) decides which other actions share its page, and so which bindings can clash with it.
 
 ## Bind a key
 
-Pass typed keys to `ActionDefinition::key_bindings`:
+Pass typed keys to `ActionDefinition::key_bindings` in the action's `definition`:
 
 ```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
 # use app::*;
@@ -50,29 +50,38 @@ fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order
 # fn main() {}
 ```
 
-`S` invokes the shipping action on the focused row. A shortcut follows the trigger's behavior, including opening confirmation or input. It doesn't bypass the action's access checks.
+On the orders list, `S` marks the focused order as shipped. The shortcut does what a press of the trigger does: it opens the action's confirmation or modal when it has one, and the server checks `authorize` as it does for every run. An action that the page hides from the user, or that the record refuses, offers no shortcut. The page's shortcut sheet, which `?` opens, lists the binding under the action's label, and the [command palette](../panels/command-palette.md) offers the header's actions with their keys.
 
 ## Write a binding
 
-| Declaration | Combination |
+| Declaration | Keys |
 |---|---|
-| `KeyBinding::new(Key::S)` | Single key |
-| `KeyBinding::primary(Key::P)` | `Cmd+P` or `Ctrl+P` |
-| `.alt()`, `.shift()` | Additional modifiers |
+| `KeyBinding::new(Key::S)` | `S` alone |
+| `KeyBinding::primary(Key::P)` | `Cmd+P` on macOS, `Ctrl+P` elsewhere |
+| `.alt()` | Adds `Alt` |
+| `.shift()` | Adds `Shift` |
 
-Bindings serialize with `mod`, `alt`, `shift` and the key in that order. For example, `mod+shift+p` identifies one combination. Multiple bindings can target the same action. Shift with Slash is `?`; adding Alt uses `alt+shift+/`.
+`key_bindings` takes any number of bindings, and each one runs the action. The schema writes them in UI SDK's shortcut syntax, the modifiers first in the order `mod`, `alt`, `shift`, then the key, as in `mod+shift+p`, and several apart by spaces, as in `p mod+shift+p`. Shift with `Key::Slash` is `?`, and with Alt it is `alt+shift+/`.
 
 ## Match keys across layouts [#how-the-browser-matches-keys]
 
-Matching uses physical keys, except `?`, which uses the typed character. Single-character shortcuts don't run while typing in fields. Users can disable those shortcuts in the shortcut sheet without disabling modified bindings. [Keyboard shortcuts](../../shared/keyboard-shortcuts.md) describes browser matching and the panel's built-in controls.
+The browser matches letters and digits by their physical key, so a binding works on any keyboard layout, and `?` by the character typed. A binding of one key alone doesn't run while the focus is in a field, and each user can turn those bindings off in the shortcut sheet, while the ones with a modifier keep running. [Keyboard shortcuts](../../shared/keyboard-shortcuts.md) describes the panel's own keys and how a renderer matches each binding.
 
 ## Keep the panel's shortcuts available [#keys-the-panel-keeps]
 
-The panel reserves `?` for the shortcut sheet, `Cmd+K` / `Ctrl+K` for the command palette and `Cmd+S` / `Ctrl+S` for saving forms. Choose another combination for application work.
+The panel keeps three bindings for itself:
+
+| Keys | Does |
+|---|---|
+| `?` | Opens the shortcut sheet |
+| `Cmd+K` / `Ctrl+K` | Opens the command palette |
+| `Cmd+S` / `Ctrl+S` | Saves the form on the create and edit pages |
+
+An action that takes one of them fails the boot check, so bind your actions to other keys.
 
 ## Resolve boot errors [#what-the-boot-check-refuses]
 
-The boot check compares the actions that can share a page, including row and header actions on a list.
+The boot check reads the actions that each page shows together: a list's row actions and header actions, and each create, edit and View page's header actions. The panel fails to boot with every problem it finds.
 
 ### Two actions share a binding
 
@@ -80,7 +89,7 @@ The boot check compares the actions that can share a page, including row and hea
 OrderResource's actions `mark-as-shipped` and `ship-now` both bind `s` on one page: give each its own
 ```
 
-Assign distinct bindings to the named actions.
+Two actions on one page bind the same keys. Give one of them another binding.
 
 ### An action takes a panel's shortcut
 
@@ -88,7 +97,7 @@ Assign distinct bindings to the named actions.
 OrderResource's edit page's action `mark-as-shipped` binds `mod+s`, which saves the form: give it another key
 ```
 
-Remove the reserved combination or choose an unreserved one.
+The binding is one that the panel keeps. Choose keys outside the [panel's shortcuts](#keys-the-panel-keeps).
 
 ### Enter without a modifier
 
@@ -96,7 +105,7 @@ Remove the reserved combination or choose an unreserved one.
 OrderResource's action `mark-as-shipped` binds `enter`, which also presses the focused button: hold `mod` or `alt` with it, as in `KeyBinding::primary(Key::Enter)`
 ```
 
-Use the primary modifier or Alt with Enter so it cannot also submit the focused control.
+Enter alone, or with Shift, would also press the button that has the focus. Hold the primary modifier or Alt with it.
 
 ### A bulk action with a binding
 
@@ -104,11 +113,12 @@ Use the primary modifier or Alt with Enter so it cannot also submit the focused 
 OrderResource's bulk action `mark-selected-as-shipped` has key bindings, which no shortcut runs: a bulk action runs on the selected records, so remove them
 ```
 
-Bulk actions run from the selection bar and reject shortcuts. Form-action definitions also reject bindings while the form is built.
+A bulk action runs from the selection bar on the selected records, and no shortcut runs it. Remove its bindings. A form action's definition refuses bindings the same way as the form is built.
 
 ## See also
 
 - How-to: [Configure the command palette](../panels/command-palette.md)
+- How-to: [Place actions on pages](placing-actions.md)
 - Reference: [Action definitions and results](reference.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
+- Shared: [Keyboard shortcuts](../../shared/keyboard-shortcuts.md)
 - Testing: [Test actions](../testing/actions.md)

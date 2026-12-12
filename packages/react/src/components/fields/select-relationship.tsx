@@ -8,6 +8,7 @@ import type { ListProps, SingleProps } from '@/components/fields/select';
 import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
 import { Button } from '@/components/ui/button';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 const OptionFormDialog = lazy(() =>
@@ -46,6 +47,7 @@ export function RelationshipSingle({
     );
     const related = useRelatedSearch(search, known);
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
 
     return (
@@ -59,6 +61,7 @@ export function RelationshipSingle({
         >
             <Combobox
                 {...related.props}
+                announcement={announcement}
                 itemToLabel={(key) => labelOf([...known, ...related.options], key)}
                 name={choice.name}
                 required={choice.required}
@@ -102,6 +105,7 @@ export function RelationshipMultiple({
     const [known, setKnown] = useState(labels);
     const related = useRelatedSearch(search, []);
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const label = (key: string) => labelOf([...known, ...related.options], key);
@@ -118,6 +122,7 @@ export function RelationshipMultiple({
             <Combobox
                 {...related.props}
                 multiple
+                announcement={announcement}
                 itemToLabel={label}
                 maxSelected={choice.maxItems ?? undefined}
                 name={choice.name}
@@ -154,12 +159,16 @@ export function RelationshipMultiple({
 
 /**
  * The options of a relationship's combobox, through UI SDK's async options: `initial` until it first opens, or with
- * `preload` until it shows, which loads the first records from its field-options endpoint, and then the records that
- * the typed search finds, each once no save is in flight (see `afterWrites`). The server filters them, so the combobox
- * keeps every one it gets. The endpoint sends them a page at a time with their total, and the next page loads as the
- * list reaches its last option; a page's own form, whose endpoint sends one list, loads no more.
+ * `preload` until it shows, which loads the first records from its options endpoint, a field's or a select column's,
+ * and then the records that the typed search finds, each once no save is in flight (see `afterWrites`). The server
+ * filters them, so the combobox keeps every one it gets. The endpoint sends them a page at a time with their total,
+ * and the next page loads as the list reaches its last option; a page's own form, whose endpoint sends one list, loads
+ * no more.
  */
-function useRelatedSearch({ url, preload, params, debounce }: Related, initial: SelectOption[]) {
+export function useRelatedSearch(
+    { url, preload, params, debounce }: Pick<Related, 'url' | 'preload' | 'params' | 'debounce'>,
+    initial: SelectOption[],
+) {
     const [opened, setOpened] = useState(preload);
     const [searched, setSearched] = useState(false);
     const [total, setTotal] = useState<number>();

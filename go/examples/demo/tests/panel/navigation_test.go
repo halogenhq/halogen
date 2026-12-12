@@ -1,7 +1,10 @@
 package panel
 
 import (
+	"encoding/json/v2"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/webtest"
@@ -52,24 +55,28 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 		t.Errorf("the Newsroom is %+v", newsroom)
 	}
 	// Writers start a post from the sidebar, beside the posts, which file
-	// their categories under them.
-	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "/admin/forge/posts/create"}) {
+	// their categories under them. The posts' create URL is the route's,
+	// with the application's host.
+	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "http://example.com/admin/forge/posts/create"}) {
 		t.Errorf("the Newsroom holds %v", got)
 	}
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
 		t.Errorf("the posts hold %v", got)
 	}
+	// The Website cluster, which holds the settings, follows the
+	// resources, and the panel's own items follow it.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "https://analytics.theforge.example"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.theforge.example"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
-	if analytics := administration.Items[1]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
+	if analytics := administration.Items[2]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
 		t.Errorf("the analytics are %+v", analytics)
 	}
-	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues"}) {
+	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups", "/admin/forge/venues", "/admin/forge/calendar"}) {
 		t.Errorf("Events holds %v", got)
 	}
-	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/subscribers", "/admin/forge/issues"}) {
+	// The desk's own dashboard leads it.
+	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/audience", "/admin/forge/subscribers", "/admin/forge/issues"}) {
 		t.Errorf("Audience holds %v", got)
 	}
 
@@ -88,13 +95,18 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	client := tests.New(t)
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
+	// The profile leads every member's user menu, and a writer's ends with
+	// their drafts' action in a group of its own.
 	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
-	if len(links) != 1 || len(links[0]) != 1 || links[0][0].Label != "Style guide" || *links[0][0].URL != "https://theforge.example/style-guide" {
+	if len(links) != 2 || len(links[0]) != 2 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
 		t.Errorf("the contributor's user menu holds %+v", links)
 	}
 
-	actAs(client.Client.NewBrowser(), "viewer").Get("/admin/forge/posts").AssertOK().AssertPropMissing("panel.userMenu")
+	links = actAs(client.Client.NewBrowser(), "viewer").Get("/admin/forge/posts").AssertOK().Prop[[][]schema.MenuItem]("panel.userMenu.groups")
+	if len(links) != 1 || len(links[0]) != 1 || links[0][0].Label != "Profile" {
+		t.Errorf("the viewer's user menu holds %+v", links)
+	}
 }
 
 func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
@@ -102,4 +114,64 @@ func TestThePanelAsksBeforeLeavingUnsavedChanges(t *testing.T) {
 	halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").
 		Get("/admin/forge/posts").
 		AssertProp("panel.unsavedChangesAlerts", true)
+}
+
+// pageScript is the script that holds a full visit's page.
+var pageScript = regexp.MustCompile(`(?s)<script data-page="app" type="application/json">(.*?)</script>`)
+
+// onceProps returns the version of a full visit's page and its once props'
+// keys by the prop that each keeps.
+func onceProps(t *testing.T, page *webtest.Response) (string, map[string]string) {
+	t.Helper()
+	match := pageScript.FindStringSubmatch(page.Body)
+	if match == nil {
+		t.Fatal("the response holds no page")
+	}
+	var read struct {
+		Version   string `json:"version"`
+		OnceProps map[string]struct {
+			Prop string `json:"prop"`
+		} `json:"onceProps"`
+	}
+	if err := json.Unmarshal([]byte(match[1]), &read); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]string{}
+	for key, once := range read.OnceProps {
+		keys[once.Prop] = key
+	}
+
+	return read.Version, keys
+}
+
+func TestTheBrowserKeepsTheSidebarFromPageToPage(t *testing.T) {
+	client := tests.New(t)
+	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+
+	editor := actAs(client.Client.NewBrowser(), "editor")
+	version, keys := onceProps(t, editor.Get("/admin/forge/posts").AssertOK())
+	for _, prop := range []string{"panel.navigation", "panel.userMenu", "panel.creatableResources"} {
+		if !strings.HasPrefix(keys[prop], "halogen.") {
+			t.Fatalf("the page keeps %s under %q", prop, keys[prop])
+		}
+	}
+	kept := strings.Join([]string{keys["panel.navigation"], keys["panel.userMenu"], keys["panel.creatableResources"]}, ",")
+
+	// A visit from a page that holds them computes none of them, and still
+	// shares the rest of the panel.
+	next := editor.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Except-Once-Props", kept).Get("/admin/forge/tags").AssertOK()
+	next.AssertPropMissing("panel.navigation").AssertPropMissing("panel.userMenu").AssertPropMissing("panel.creatableResources").
+		AssertProp("panel.path", "/admin/forge")
+
+	// Another member's sidebar is theirs, under a key of their own.
+	_, author := onceProps(t, actAs(client.Client.NewBrowser(), "author").Get("/admin/forge/posts").AssertOK())
+	if author["panel.navigation"] == keys["panel.navigation"] {
+		t.Errorf("the author keeps the editor's sidebar, %s", author["panel.navigation"])
+	}
+	// The Anvil's items lead under The Anvil.
+	_, anvil := onceProps(t, editor.Get("/admin/anvil/posts").AssertOK())
+	if anvil["panel.navigation"] == keys["panel.navigation"] {
+		t.Errorf("The Anvil keeps The Forge's sidebar, %s", anvil["panel.navigation"])
+	}
 }

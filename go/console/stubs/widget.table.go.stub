@@ -1,0 +1,25 @@
+package widgets
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen/widgets"
+
+	"{{.Module}}/models"
+)
+
+// {{.Widget}} is the {{.Plural}} that the user may list, in their resource's
+// own table, which the resource's policy lets them reach. Place it with
+// `widgets.New(widgets.{{.Widget}}{})` on a dashboard or a resource's page.
+type {{.Widget}} struct{}
+
+// Heading returns the table's heading.
+func ({{.Widget}}) Heading(*widgets.Context[models.User, struct{}]) string {
+	return "{{.Label}}"
+}
+
+// Content returns the table, which its setters narrow, sort and page, such
+// as Limit(5) for the first five records.
+func ({{.Widget}}) Content(context.Context, *widgets.Context[models.User, struct{}]) (*widgets.TableWidget[models.{{.Model}}], error) {
+	return widgets.NewTableWidget[models.{{.Model}}](), nil
+}

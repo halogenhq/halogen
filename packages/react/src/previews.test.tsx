@@ -5,12 +5,12 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { previewClient } from '../preview/http';
+import { previewClient, type PreviewScene } from '../preview/client';
 import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
 // The scenes of the docs' live previews, which `rust/examples/shop/tests/docs_previews.rs` writes from the pages' samples.
-const scenes = import.meta.glob<Scene>('../../../rust/examples/shop/previews/**/*.json', {
+const scenes = import.meta.glob<PreviewScene>('../../../rust/examples/shop/previews/**/*.json', {
     eager: true,
     import: 'default',
 });
@@ -64,9 +64,19 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size.
     if ('widgets' in scene) vi.stubGlobal('ResizeObserver', undefined);
     const { unmount } = await act(async () => render(<SceneView scene={scene} />));
-    // A component that loads its chunk, such as the wizard or an action's modal, draws once the chunk is in.
+    // Let lazy components finish importing before checking the content, especially the first chart.
+    await act(() => vi.dynamicImportSettled());
     await waitFor(() => expect(document.body.textContent).not.toBe(''));
     expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
+    if ('actions' in scene) {
+        for (const action of scene.actions) {
+            if ('group' in action || action.name !== scene.open || !action.extraFooterActions?.length) continue;
+            const modal = within(await screen.findByRole('dialog'));
+            for (const footer of action.extraFooterActions) {
+                expect(await modal.findByRole('button', { name: footer.label })).not.toBeNull();
+            }
+        }
+    }
     expect(errors).not.toHaveBeenCalled();
     act(unmount);
 });

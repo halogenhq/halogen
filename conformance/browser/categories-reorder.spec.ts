@@ -10,9 +10,9 @@ const order = (categories: Locator) =>
     categories
         .locator('[data-halogen-table-cell]')
         .evaluateAll((cells) =>
-            cells.flatMap((cell) =>
-                cell.getAttribute('data-halogen-table-cell') === 'name' ? [(cell as HTMLElement).innerText] : [],
-            ),
+            cells
+                .filter((cell) => cell.getAttribute('data-halogen-table-cell') === 'name')
+                .map((cell) => (cell as HTMLElement).innerText),
         );
 
 /** Moves the row of the section named `name` up by one, from the keyboard, and waits for the server to keep it. */

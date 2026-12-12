@@ -2,6 +2,8 @@ package entries
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -46,8 +48,21 @@ func (e *ColorEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	if err != nil && b.entry.Name == "" {
 		return schema.Component{}, nil, err
 	}
+	problems := []error{err}
+	if b.field != nil {
+		shown := valueOf(b.field)
+		list := shown.Kind() == reflect.Slice || shown.Kind() == reflect.Array
+		if list {
+			shown = shown.Elem()
+		}
+		if shown.Kind() != reflect.String {
+			problems = append(problems, fmt.Errorf("the %s entry shows CSS colors, which its column, whose type is %s, doesn't hold: use a string column, or a list of them", b.entry.Name, b.field))
+		} else if e.color.Wrap != nil && !list {
+			problems = append(problems, fmt.Errorf("the %s entry shows one color, which Wrap doesn't apply to", b.entry.Name))
+		}
+	}
 	color := e.color
 	color.EntryBase = b.base
 
-	return e.finish(probe, b, schema.BuiltinComponent{ColorEntry: &color}, err)
+	return e.finish(probe, b, schema.BuiltinComponent{ColorEntry: &color}, joinErrors(problems))
 }

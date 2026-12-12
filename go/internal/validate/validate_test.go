@@ -3,11 +3,13 @@ package validate_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/form"
@@ -102,5 +104,53 @@ func TestABulkRunsModalIsValidatedAsItsInputWithTheErrorsUnderItsFields(t *testi
 	}
 	if input.Tags != "go" || input.Reviewer == nil || *input.Reviewer != "Ana" || input.Fee != nil {
 		t.Errorf("the bulk modal passes on %+v", input)
+	}
+}
+
+type writer struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type handover struct {
+	WriterID int64   `json:"writer_id"`
+	Writer   *writer `json:"writer,omitzero" model:"belongs_to"`
+}
+
+// reachable is the rule of a select whose user reaches the record whose key
+// is its text alone.
+type reachable string
+
+func (k reachable) Validate(_ context.Context, field validation.Field) error {
+	if value, _ := field.Bound(); fmt.Sprint(value) != string(k) {
+		return &validation.Failure{Rule: "exists"}
+	}
+
+	return nil
+}
+
+func TestAModalsRelationshipSelectKeepsToTheRecordsThatItsContextLetsTheUserReach(t *testing.T) {
+	probe, h := bind.NewProbe[handover]()
+	bound, err := form.New(form.NewSelect(&h.WriterID).Relationship(&h.Writer, "name").Required()).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scoped := func(body string) *web.Request {
+		r := run(body)
+		return r.WithContext(validate.WithChosen(r.Context(), func(_ context.Context, field bind.Input) (validation.Rule, error) {
+			if field.Related == nil {
+				return field.Exists, nil
+			}
+			return reachable("3"), nil
+		}))
+	}
+
+	_, err = validate.Input[handover](scoped(`{"writer_id":9}`), "", bound.Inputs)
+	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields) != 1 || invalid.Fields[0].Field != "writer_id" {
+		t.Fatalf("a writer out of the user's reach answers %v", err)
+	}
+	input, err := validate.Input[handover](scoped(`{"writer_id":3}`), "", bound.Inputs)
+	if err != nil || input.WriterID != 3 {
+		t.Fatalf("a writer within the user's reach passes on %+v, %v", input, err)
 	}
 }

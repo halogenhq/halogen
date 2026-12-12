@@ -1,0 +1,57 @@
+package tests
+
+import (
+	"testing"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/widgets"
+
+	"shop/database/factories"
+	"shop/models"
+	"shop/tests"
+)
+
+// The stats page states that orders of 10.00 and 10.25 average 10.12: a
+// decimal's average is divided exactly and rounded half to even at the
+// totals' scale, in a stat, in a trend's bucket and in a partition's group.
+func TestAnAverageOfTotalsRoundsHalfToEvenAtTheirScale(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	customer := client.Create(factories.Customer)
+	var ids []int64
+	for _, total := range []string{"10.00", "10.25"} {
+		order := client.Create(factories.Order, func(o *models.Order) {
+			o.CustomerID, o.Total, o.PlacedAt = customer.ID, numeric.MustParse(total), date.Now(ctx).UTC().Add(-time.Minute)
+		})
+		ids = append(ids, order.ID)
+	}
+	orders := func() *model.Builder[models.Order] { return model.Query[models.Order]().WhereIn("id", ids) }
+	total := func(o *models.Order) *numeric.Decimal { return &o.Total }
+
+	stat, err := widgets.Avg(orders(), total).Stat(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(widgets.NewStatsOverview(stat).Schema().Stats[0].Value); got != `"10.12"` {
+		t.Errorf("the orders average %s, not \"10.12\"", got)
+	}
+	days, err := widgets.Avg(orders(), total).Trend(func(o *models.Order) *time.Time { return &o.PlacedAt }).Per(schema.IntervalDay).Last(1).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 || days[0].Aggregate != 10.12 {
+		t.Errorf("today's orders average %v, not 10.12", days)
+	}
+	groups, err := widgets.Avg(orders(), total).Partition(ctx, func(o *models.Order) **models.Customer { return &o.Customer }, "name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || groups[0].Aggregate != 10.12 {
+		t.Errorf("the customer's orders average %v, not 10.12", groups)
+	}
+}

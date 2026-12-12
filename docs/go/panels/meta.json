@@ -2,6 +2,11 @@
   "title": "Panels",
   "pages": [
     "---Guides---",
-    "time-zones"
+    "branding",
+    "errors",
+    "time-zones",
+    "---Reference---",
+    "colors",
+    "icons"
   ]
 }

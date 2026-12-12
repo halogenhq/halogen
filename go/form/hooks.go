@@ -122,7 +122,7 @@ func (f *field[F]) hook(input *bind.Input) []error {
 	column := input.Field
 	for _, hook := range append(f.hooks.hydrated, f.hooks.mutate...) {
 		if hook.takes != column.Type {
-			problems = append(problems, fmt.Errorf("the %s field's %s takes a %s, which isn't its column's type, a %s", column.Column, hook.setter, hook.takes, column.Type))
+			problems = append(problems, fmt.Errorf("the %s field's %s takes the type %s, which isn't its column's type, %s", column.Column, hook.setter, hook.takes, column.Type))
 		}
 	}
 	if len(problems) > 0 {

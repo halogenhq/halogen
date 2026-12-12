@@ -2,6 +2,7 @@
 //! latest, no writer takes a link that leads elsewhere, the editors keep the website's links, and
 //! the staff check where a reader's link leads.
 
+use app::admin::navigation::WebsiteCluster;
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, User};
 use halogen::Status;
@@ -168,13 +169,14 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         let list = app
             .halogen()
             .tenant(&forge)
+            .in_cluster::<WebsiteCluster>()
             .index::<RedirectResource>()
             .acting_as_staff(user)
             .await;
         match role {
             Role::Admin | Role::Editor | Role::Viewer => {
                 list.assert_halogen()
-                    .resource::<RedirectResource>()
+                    .resource_at::<RedirectResource>("website/redirects")
                     .assert_table_column_exists(Redirect::from_path)
                     .assert_can_see_table_records([old_feed.id]);
             }
@@ -186,6 +188,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
 
     app.halogen()
         .tenant(&forge)
+        .in_cluster::<WebsiteCluster>()
         .store::<RedirectResource>(
             FormData::new()
                 .set(Redirect::from_path, "https://theforge.example/about-us/?ref=footer")
@@ -206,6 +209,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     // An old link is kept as Check a link reads one, by its path, and one path leads one way.
     app.halogen()
         .tenant(&forge)
+        .in_cluster::<WebsiteCluster>()
         .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput {
             link: "/about-us/".to_owned(),
         })
@@ -218,6 +222,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         let refused = app
             .halogen()
             .tenant(&forge)
+            .in_cluster::<WebsiteCluster>()
             .store::<RedirectResource>(
                 FormData::new()
                     .set(Redirect::from_path, from)
@@ -231,13 +236,14 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     }
     app.halogen()
         .tenant(&forge)
+        .in_cluster::<WebsiteCluster>()
         .store::<RedirectResource>(
             FormData::new()
                 .set(Redirect::from_path, "/sponsors")
                 .set(Redirect::to_path, "/about"),
         )
         .acting_as_staff(&masthead.viewer)
-        .from("/admin/forge/redirects")
+        .from("/admin/forge/website/redirects")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -255,6 +261,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     let check = |link: &str, user| {
         app.halogen()
             .tenant(&forge)
+            .in_cluster::<WebsiteCluster>()
             .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput { link: link.to_owned() })
             .acting_as_staff(user)
     };
@@ -281,6 +288,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
 
     app.halogen()
         .tenant(&forge)
+        .in_cluster::<WebsiteCluster>()
         .page::<CheckLinkPage>()
         .acting_as_staff(&masthead.editor)
         .await
@@ -290,6 +298,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     for user in [&masthead.author, &masthead.moderator] {
         app.halogen()
             .tenant(&forge)
+            .in_cluster::<WebsiteCluster>()
             .page::<CheckLinkPage>()
             .acting_as_staff(user)
             .await
@@ -309,6 +318,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
     let found = |search: &'static str| {
         app.halogen()
             .tenant(&forge)
+            .in_cluster::<WebsiteCluster>()
             .search(search)
             .index::<RedirectResource>()
             .acting_as_staff(&editor)
@@ -340,6 +350,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
     let sorted = app
         .halogen()
         .tenant(&forge)
+        .in_cluster::<WebsiteCluster>()
         .sort(Redirect::from_path, SortDirection::Asc)
         .index::<RedirectResource>()
         .acting_as_staff(&editor)

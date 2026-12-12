@@ -364,6 +364,7 @@ impl MeetupResource {
                     .icon(Icon::MapPin)
                     .sortable()
                     .searchable(),
+                // An organiser checks a streamed meetup's stream from the list, beside the open page.
                 IconColumn::new(Meetup::online)
                     .label("Where")
                     .true_icon(Icon::Video)
@@ -371,7 +372,9 @@ impl MeetupResource {
                     .true_color(Color::Info)
                     .false_color(Color::Gray)
                     .labels([(true, "Streamed"), (false, "In the room only")])
-                    .icon_only(),
+                    .icon_only()
+                    .url_with(|meetup: &Meetup| meetup.stream_url.clone().filter(|_| meetup.online))
+                    .open_url_in_new_tab(),
                 TextColumn::new(Meetup::starts_at)
                     .date_time()
                     .date_style(DateStyle::Full)

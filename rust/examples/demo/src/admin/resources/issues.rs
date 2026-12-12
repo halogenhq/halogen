@@ -11,6 +11,7 @@ use laravel::time::{Timestamp, Weekday};
 
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
+use crate::http::handlers::posts;
 use crate::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Publication, SponsorBlock, StoryBlock,
     SubscriberTag, User,
@@ -27,25 +28,32 @@ fn next_monday_morning() -> Option<Timestamp> {
     Some(monday.at(8, 0, 0, 0).to_zoned_datetime(zone).ok()?.timestamp())
 }
 
-/// A story that is one of the magazine's posts starts from the post's title, its excerpt, and the
-/// address where a syndicated post first ran, which the editor then rewrites for the newsletter.
-/// Only a post of the issue's own title fills it.
+/// A story that is one of the magazine's posts starts from the post's title, its excerpt, and its
+/// address: its page on the website once it's public, or else where a syndicated post first ran,
+/// which the editor then rewrites for the newsletter. Only a post of the issue's own title fills it.
 async fn fill_story(state: &mut FormState<StoryBlock>, _user: &User) -> laravel::Result<()> {
     let Some(post) = state.get(StoryBlock::post_id).flatten() else {
         return Ok(());
     };
-    let publication = halogen::tenancy::key::<Publication>()?;
+    let Some(publication) = Publication::find(halogen::tenancy::key::<Publication>()?).await? else {
+        return Ok(());
+    };
     let post = Post::query()
         .filter(Post::id.eq(post))
-        .filter(Post::publication_id.eq(publication))
+        .filter(Post::publication_id.eq(publication.id))
         .first()
         .await?;
     if let Some(post) = post {
+        let url = if post.is_public() {
+            Some(posts::url(&publication, &post)?)
+        } else {
+            post.canonical_url.clone()
+        };
+        if let Some(url) = url {
+            state.set(StoryBlock::url, url);
+        }
         if let Some(excerpt) = post.excerpt {
             state.set(StoryBlock::summary, excerpt);
-        }
-        if let Some(url) = post.canonical_url {
-            state.set(StoryBlock::url, url);
         }
         state.set(StoryBlock::title, post.title);
     }

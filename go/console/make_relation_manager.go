@@ -70,7 +70,7 @@ func (m *MakeRelationManager) Run(ctx context.Context, c *console.Console) error
 		return err
 	}
 	data["Package"], data["Module"] = m.dir, module
-	source, err := render("relation_manager.go.stub", data)
+	source, err := render(base, "relation_manager.go.stub", data)
 	if err != nil {
 		return err
 	}

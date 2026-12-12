@@ -14,10 +14,12 @@ import (
 )
 
 // Panel returns the admin panel at /{{.Package}}, which {{.RendererName}} draws.
-// List it in Packages in bootstrap/app.go, after {{.RendererName}}.New().
+// List it in Packages in bootstrap/app.go, after {{.RendererName}}.New(){{if .Notifications}} and
+// Notifications{{end}}.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("{{.Package}}", viewPanel()).
-		Renderer({{.RendererName}}.New())
+		Renderer({{.RendererName}}.New()){{if .Notifications}}.
+		DatabaseNotifications(Notifications){{end}}
 }
 
 // viewPanel lets signed-in users in while the application runs locally or

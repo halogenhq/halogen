@@ -1,9 +1,10 @@
-//! The Stock alerts plugin conforms to the panel's plugin contract, which the panel's boot checks, and
-//! its list of the products that run low downloads for the admins alone.
+//! The Stock alerts plugin conforms to the panel's plugin contract, which the panel's boot checks, its
+//! notice's props are what their schema describes, and its list of the products that run low downloads
+//! for the admins alone.
 
 use app::admin::plugins::StockAlerts;
 use app::models::{Product, User};
-use halogen::testing::assert_plugin_conforms;
+use halogen::testing::prelude::*;
 use halogen_react::React;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -31,5 +32,26 @@ async fn admins_download_the_products_that_run_low(app: Application) -> laravel:
     download.assert_ok();
     assert_eq!(download.header("content-type"), Some("text/csv; charset=utf-8"));
     assert_eq!(download.text(), format!("sku,name,stock\n{},{},3\n", low.sku, low.name));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_notice_counts_the_products_that_run_low(app: Application) -> laravel::Result<()> {
+    create!(Product::factory() { stock: 3 }).await?;
+    create!(Product::factory() { stock: 40 }).await?;
+    let admin = User::factory().create().await?;
+
+    let props = app
+        .get("/admin")
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .assert_render_hook_props(
+            "StockAlertsNotice",
+            include_str!("../resources/js/halogen/stock-alerts-notice.schema.json"),
+        )
+        .await;
+    assert_eq!(props["count"], 1);
+    assert_eq!(props["threshold"], 10);
     Ok(())
 }

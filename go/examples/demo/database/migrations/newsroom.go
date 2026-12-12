@@ -15,15 +15,18 @@ func createCategoriesTable(ctx context.Context) error {
 		table.String("name")
 		table.String("slug")
 		table.String("color").Length(7).Nullable()
+		// The section's place in the website's menu, from 1.
+		table.Integer("position").Default(0)
 		table.Timestamps()
 
 		// Each title files its posts under sections of its own, found by
 		// their slugs.
 		table.Unique("publication_id", "slug")
-		// A section's subsections, and a title's sections in the order of the
-		// Categories list.
+		// A section's subsections, and a title's sections in the order of
+		// the menu, which the Categories list keeps.
 		table.Index("parent_id")
 		table.Index("publication_id", "name")
+		table.Index("publication_id", "position")
 	})
 }
 

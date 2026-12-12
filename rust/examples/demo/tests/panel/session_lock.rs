@@ -9,6 +9,7 @@ use halogen::testing::prelude::*;
 use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::Value;
 
 use crate::support::{draft, forge, log_in, staff};
@@ -93,8 +94,8 @@ async fn a_logout_while_the_bell_polls_stays_logged_out(app: Application) -> lar
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin/login");
-    // An app's code passes once, so the next login answers the next period's.
-    app.travel(1.minutes());
+    // A code can only be used once per period.
+    app.travel(30.seconds());
     log_in(&app, &editor).await.assert_redirect_to("/admin");
     Ok(())
 }

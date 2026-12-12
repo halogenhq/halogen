@@ -782,19 +782,20 @@ impl FormInput {
         user: &U,
         only: &[String],
     ) -> laravel::Result<Option<FormStatePatch>> {
-        let fields: Vec<&Field> = form.fields().collect();
-        let access = form.access(user).await?;
-        let reach = Reach::new(&fields, &access, operation);
-        let Some(hook) = form
-            .steps()
-            .find(|step| step.is_validated_by(&reach, only))
-            .and_then(|step| step.after_validation_hook())
-        else {
-            return Ok(None);
-        };
-        let mut state = reach.state(self.values.clone());
-        hook.run(&mut state, user).await?;
-        Ok(Some(reach.patch(state)))
+        step_patch(form, operation, user, only, &self.values).await
+    }
+
+    /// Stops a Precognition request once the input of a form that saves nothing of its own, a
+    /// page's, is valid, after the `after_validation` of the wizard step that the request
+    /// validates, as [`stop_precognition`](Self::stop_precognition) does for a save. Any other
+    /// request goes on.
+    pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 'static>(
+        &self,
+        form: &Form<M>,
+        operation: Operation,
+        user: &U,
+    ) -> laravel::Result<()> {
+        stop_precognition_after_step(form, operation, user, &self.values).await
     }
 
     /// Stores the uploads that the input's file fields submit for the resource `resource`, and puts
@@ -1005,6 +1006,50 @@ fn mutate_dehydrated<M: 'static>(
     Ok(())
 }
 
+/// Stops a Precognition request once `values`, the valid input of `form` on `operation`'s page, are
+/// checked: the `after_validation` of the wizard step that the request validates runs on them first,
+/// with `user`, and the answer carries what it changed. An action's modal and a page's form stop
+/// this way. Any other request goes on.
+pub(crate) async fn stop_precognition_after_step<M: 'static, U: Send + Sync + 'static>(
+    form: &Form<M>,
+    operation: Operation,
+    user: &U,
+    values: &Map<String, Value>,
+) -> laravel::Result<()> {
+    let Some(precognition) = Precognition::current() else {
+        return Ok(());
+    };
+    let patch = match precognition.only() {
+        Some(only) => step_patch(form, operation, user, only, values).await?,
+        None => None,
+    };
+    Precognition::stop_with(patch)
+}
+
+/// Runs the `after_validation` of the step of `form` whose fields on `operation`'s page, as `user`
+/// sees them, are those that `only` names, when it has one, on `values`, and gives what it changed
+/// that `user` may see.
+async fn step_patch<M: 'static, U: Send + Sync + 'static>(
+    form: &Form<M>,
+    operation: Operation,
+    user: &U,
+    only: &[String],
+    values: &Map<String, Value>,
+) -> laravel::Result<Option<FormStatePatch>> {
+    let fields: Vec<&Field> = form.fields().collect();
+    let access = form.access(user).await?;
+    let reach = Reach::new(&fields, &access, operation);
+    let Some(hook) = form
+        .steps()
+        .find(|step| step.is_validated_by(&reach, only))
+        .and_then(|step| step.after_validation_hook())
+    else {
+        return Ok(None);
+    };
+    let mut state = reach.state(values.clone());
+    hook.run(&mut state, user).await?;
+    Ok(Some(reach.patch(state)))
+}
 #[cfg(test)]
 mod tests {
     use std::pin::pin;

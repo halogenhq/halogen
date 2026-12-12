@@ -49,13 +49,13 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Register `dashboard::<ShopDashboard>()` on the panel. The empty `SLUG` places it at `/admin`, or the current tenant's panel path. The logo, **Dashboard** item and home links lead there. `TITLE` overrides the translated home heading. Replace the installer dashboard's registration when registering your own.
+Register `dashboard::<ShopDashboard>()` on the panel. The empty `SLUG` places it at `/admin`, or at the current tenant's panel path. The logo, the **Dashboard** item and the home links lead there. `TITLE` replaces the translated home heading. Replace the installer's dashboard registration when you register your own.
 
-`add` uses default loading; `add_with` configures each registration. A repeated widget registration panics while building the panel.
+`add` registers a widget with its default loading, and `add_with` configures its registration. Registering one widget twice panics while the panel is built.
 
 ## Arrange the grid
 
-The default fits two columns when each has at least 14 rem available. Stats overviews and tables span the grid; charts and custom widgets occupy one column. Override `columns` for explicit responsive counts:
+The default fits two columns when each has at least 14 rem. A stats overview and a table span the grid; a chart and a custom widget take one column. Override `columns` for explicit responsive counts:
 
 ```rust,standalone_crate
 # use app::*;
@@ -69,11 +69,11 @@ fn columns() -> Columns {
 # fn main() {}
 ```
 
-Each widget's registration can set `column_span`, `column_span_full` or `visible_from`. Container widths, rather than the browser width alone, determine the layout.
+Each widget's registration can set `column_span`, `column_span_full` or `visible_from`. The width of the dashboard's container, rather than the browser's alone, decides the layout.
 
 ## Add an authorized reports page
 
-A nonempty slug and title produce an additional dashboard:
+A slug and a title make an additional dashboard:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -116,13 +116,15 @@ impl Dashboard for ReportsDashboard {
 # fn main() {}
 ```
 
-Register it beside the home dashboard. **Reports** opens at `/admin/reports`. Navigation constants choose its label, icon, group and sort order; `SHOULD_REGISTER_NAVIGATION = false` retains the routes without an item. Dashboards don't belong to clusters.
+Register it beside the home dashboard. **Reports** opens at `/admin/reports`. The navigation constants choose its label, icon, group and sort order, and `SHOULD_REGISTER_NAVIGATION = false` keeps its routes without an item.
 
-The default authorization admits panel users. An explicit denial hides navigation and palette entries and returns `403` on a direct visit. Header-action requests repeat dashboard authorization.
+A dashboard with a slug may join a [cluster](../panels/clusters.md) with the `CLUSTER` constant of its `PanelPage`, beside its `SLUG`, as `const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<InsightsCluster>())`. It then opens at `/admin/insights/reports`, its item moves from the sidebar to the cluster's sub-navigation, and its page starts its breadcrumbs with the cluster's. The cluster's item holds the navigation group, so a dashboard in a cluster leaves `NAVIGATION_GROUP` unset. The home dashboard lives at the panel's own path and joins no cluster.
+
+Without `authorize`, every panel user may open the dashboard. A denial hides its item and its entry in the command palette, and a direct visit answers `403`. A header action's request checks the dashboard's authorization again.
 
 ## Filter the widgets
 
-Declare shared filter values as a serializable input struct:
+Declare the shared filter values as a serializable input struct:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -223,7 +225,7 @@ impl Dashboard for ReportsDashboard {
 # fn main() {}
 ```
 
-Each widget on this dashboard uses that same filters type and reads validated values through `context.filters()`:
+Each widget on this dashboard takes the same filters type and reads the validated values through `context.filters()`:
 
 ```rust,standalone_crate {title="src/admin/widgets/daily_revenue.rs"}
 # use app::*;
@@ -271,15 +273,15 @@ impl Widget for DailyRevenue {
 # fn main() {}
 ```
 
-Filters travel as `filters[from]=2026-11-01`. Invalid values produce form errors and give widgets default values. Relationship options use the related resource's policy and scope through this dashboard's field-option routes.
+The filters travel in the query string as `filters[from]=2026-11-01`. An invalid value shows its error in the form, and the widgets take the default values. A relationship's options follow the related resource's policy and scope, through this dashboard's own option routes.
 
-Boot rejects unsupported filter behaviour: `unique`, live server callbacks, server form actions, cyclic dependencies and unresolved relationship resources. Use `Filters = ()` for a dashboard without shared filters.
+The boot refuses what the filters can't do: `unique`, live server callbacks, server form actions, conditions that read one another in a cycle and a relationship whose resource the panel lacks. Use `Filters = ()` for a dashboard without shared filters.
 
-Set `SHOULD_PERSIST_FILTERS = true` to remember filters per user and tenant. URL filters take precedence; clearing filters or logging out clears remembered values. `HAS_FILTERS_IN_MODAL = true` moves the form into a modal opened with **Filters** and an active count.
+Set `SHOULD_PERSIST_FILTERS = true` to remember the filters for each user and tenant. Filters in the URL take precedence, and clearing the filters or logging out forgets them. `HAS_FILTERS_IN_MODAL = true` moves the form into a modal that **Filters** opens, with a count of the active filters.
 
 ## Add header actions
 
-Implement a page action for the dashboard. This action cancels pending orders older than seven days:
+Implement a page action for the dashboard. This action cancels the pending orders older than seven days:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
 # use app::*;
@@ -380,11 +382,11 @@ fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
 # fn main() {}
 ```
 
-Requests to `/admin/reports/actions/{action}` require both dashboard access and the action's authorization. Empty labels and conflicting key bindings fail boot.
+A request to `/admin/reports/actions/{action}` needs both the dashboard's authorization and the action's. An empty label and two actions on one key binding fail the boot.
 
 ## Choose another home destination
 
-To open the orders list, omit the empty-slug dashboard and set a home URL:
+To open the orders list, leave out the dashboard with the empty slug and set a home URL:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -401,7 +403,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`home_url_with` receives the acting user. Typed resource URLs follow the request's tenant. Use `home_url` for a fixed destination. Without a home dashboard or URL, the panel offers links to accessible pages.
+`home_url_with` receives the acting user, and a typed resource URL follows the request's tenant. Use `home_url` for a fixed destination. Without a home dashboard or a home URL, the panel's home offers links to the pages the user may open.
 
 ## Troubleshooting
 
@@ -412,7 +414,7 @@ the panel at `/admin` can't boot:
 - ReportsDashboard is at `reports` and has no title, which its page and sidebar item show: give it a `TITLE`
 ```
 
-Set `TITLE` for every dashboard with a nonempty slug.
+Set `TITLE` on every dashboard with a slug.
 
 ### Conflicting home destinations
 
@@ -420,7 +422,15 @@ Set `TITLE` for every dashboard with a nonempty slug.
 - it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard a slug, or drop the `home_url`
 ```
 
-Choose the home dashboard or a home URL. Give an additional dashboard a slug.
+Choose the home dashboard or a home URL, and give an additional dashboard a slug.
+
+### The home dashboard in a cluster
+
+```text
+- ShopDashboard is the home dashboard and joins the cluster `Insights`, but the home dashboard lives at the panel's own path: give it a slug or leave the cluster
+```
+
+Give the dashboard a slug to keep it in the cluster, or remove its `CLUSTER`.
 
 ### Resource placement on a dashboard
 
@@ -428,13 +438,13 @@ Choose the home dashboard or a home URL. Give an additional dashboard a slug.
 - ReportsDashboard's widget `daily-revenue` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
 ```
 
-Remove `on` from dashboard widget options. It selects resource page kinds; dashboards display every registered widget.
+Remove `on` from the dashboard's widget registrations. It chooses among a resource's pages, and a dashboard shows every widget it registers.
 
-A filters type mismatch is a compilation error. Match each widget's `Filters` to the dashboard, including widgets that don't read the filters.
-
+A widget whose `Filters` differs from the dashboard's fails to compile. Give each widget the dashboard's filters type, the widgets that don't read the filters included.
 
 ## See also
 
+- How-to: [Group resources in a cluster](../panels/clusters.md)
 - How-to: [Add widgets to resource pages](../resources/widgets.md)
 - How-to: [Build a page from fields, tables and widgets](../pages/schema-pages.md)
 - Testing: [Test pages, dashboards and widgets](../testing/pages-and-widgets.md)

@@ -1,0 +1,25 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An export is a POST to `exports` under its resource, which the policy's export ability allows: an editor, who opens the readers' list to help the community team, is refused the export of the mailing list before anything is read or queued.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/exports",
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "json": {}
+            },
+            "response": {
+                "status": 403,
+                "component": "Halogen/Error",
+                "props": { "error": { "status": 403, "message": "$any" }, "$etc": true }
+            }
+        }
+    ]
+}

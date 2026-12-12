@@ -19,6 +19,7 @@ import {
     useComboboxAnchor,
 } from '@/components/ui/combobox';
 import { Field, FieldError } from '@/components/ui/field';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 /** Why the list closes when the person moves on from the input, which keeps the text they typed. */
@@ -42,6 +43,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     const { name, placeholder, separator, suggestions, readOnly, tagPrefix, tagSuffix, splitKeys, maxItems } =
         component;
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const anchor = useComboboxAnchor();
     const tags = Array.isArray(value) ? value.map(String) : [];
     const [query, setQuery] = useState('');
@@ -71,6 +73,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
             <Combobox
                 multiple
                 allowCustomValue
+                announcement={announcement}
                 name={name}
                 value={tags}
                 onValueChange={(next) => {

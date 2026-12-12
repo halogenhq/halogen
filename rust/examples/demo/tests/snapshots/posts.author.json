@@ -809,12 +809,17 @@
         "card": "meta"
       },
       {
-        "component": "TextColumn",
-        "name": "category__name",
+        "component": "SelectColumn",
+        "name": "category_id",
         "label": "Category",
         "sortable": false,
         "searchable": false,
         "toggleable": false,
+        "relationship": {
+          "titleAttribute": "name"
+        },
+        "searchableOptions": true,
+        "nullable": true,
         "placeholder": "Uncategorized"
       },
       {
@@ -1242,7 +1247,7 @@
           "isSelected": true
         },
         {
-          "name": "category__name",
+          "name": "category_id",
           "label": "Category",
           "isSelected": true
         },

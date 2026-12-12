@@ -6,9 +6,9 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("redirects", move |table| {
             table.id();
-            // The key of a post of the application, whose table the plugin doesn't name: the plugin forgets a post's
-            // old links when the panel deletes it.
-            table.big_integer("post_id").nullable();
+            // The key of a post of the application, whose table the plugin doesn't know: the application's own
+            // migration constrains it, so that the database removes a deleted post's kept links.
+            table.foreign_id("post_id").nullable();
             // A post's path is its slug, of up to 255 characters, after the deploy's prefix.
             let from = table.string("from_path").length(512).unique();
             if let Some(collation) = exact {

@@ -573,7 +573,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		case f.hasDefault:
 			problems = append(problems, fmt.Errorf("the %s field has a Default and a DefaultFunc: keep one", column.Column))
 		case !f.defaultType.AssignableTo(takes) && !f.defaultType.AssignableTo(valueType(takes)):
-			problems = append(problems, fmt.Errorf("the default of the %s field is a %s, which isn't a value of its column, a %s", column.Column, f.defaultType, takes))
+			problems = append(problems, fmt.Errorf("the default of the %s field is of type %s, which isn't a value of its column, of type %s", column.Column, f.defaultType, takes))
 		}
 		defaultFunc = func(ctx context.Context) (jsontext.Value, error) {
 			value, err := f.defaultFunc(ctx)
@@ -677,7 +677,7 @@ func defaultOf(column bind.Field, wire reflect.Type, value any) (jsontext.Value,
 		err = json.Unmarshal(data, reflect.New(takes).Interface())
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the default of the %s field, %v, isn't a value of its column, a %s", column.Column, value, takes)
+		return nil, fmt.Errorf("the default of the %s field, %v, isn't a value of its column, of type %s", column.Column, value, takes)
 	}
 
 	return data, nil

@@ -1,10 +1,30 @@
+use halogen::cluster::ClusterInfo;
 use halogen::form::{Form, Select, TextInput};
+use halogen::i18n::Label;
 use halogen::table::{Collation, SortDirection, Table, TextColumn};
-use halogen::{Color, HasOptions, Icon};
+use halogen::{Color, HasLabel, HasOptions, Icon, ResourceConfiguration};
 use serde_json::Value;
 
 use crate::page::path_of;
 use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
+
+/// Where the application files the redirects in its panel: the cluster, or else the sidebar group,
+/// that it gives the plugin, which the resource's own declaration can't name.
+#[derive(Default)]
+pub struct Placement {
+    pub(crate) cluster: Option<ClusterInfo>,
+    pub(crate) group: Option<&'static (dyn HasLabel + Sync)>,
+}
+
+impl ResourceConfiguration for Placement {
+    fn cluster(&self) -> Option<ClusterInfo> {
+        self.cluster
+    }
+
+    fn navigation_group(&self) -> Option<Label> {
+        self.group.map(|group| group.label().into())
+    }
+}
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
 /// and those that the editors add, such as the old feed's.
@@ -13,7 +33,8 @@ use crate::{Redirect, RedirectPolicy, RedirectStatus, RedirectsUser};
     policy = RedirectPolicy,
     without_tenant_scope,
     navigation_icon = Icon::ArrowRightLeft,
-    record_title_attribute = Redirect::from_path
+    record_title_attribute = Redirect::from_path,
+    configuration = Placement
 )]
 impl<U: RedirectsUser> RedirectResource<U> {
     fn form(form: Form<Redirect>) -> Form<Redirect> {
@@ -46,8 +67,8 @@ impl<U: RedirectsUser> RedirectResource<U> {
     }
 
     /// Newest first, which puts the links of the posts renamed last on top. A path tells case and
-    /// accents apart, so the links are searched and sorted as written. The plugin's model can't name
-    /// the application's posts, so a kept link shows its post's key.
+    /// accents apart, so the links are searched and sorted as written. A kept link shows its post's
+    /// key, since a column can't read the title of another resource's record.
     fn table(table: Table<Redirect>) -> Table<Redirect> {
         table
             .columns((

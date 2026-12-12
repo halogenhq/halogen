@@ -11,7 +11,7 @@ use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::{event, notification};
+use laravel::{event, notification, task};
 
 use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
@@ -292,5 +292,27 @@ async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Applic
         .await;
     assert_eq!(refused.map_err(|error| error.status().as_u16()), Err(403));
     assert!(syndicated("https://partner.example/leaked").await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_imports_of_one_partner_feed_at_once_file_its_article_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let url = "https://partner.example/async-closures";
+    let row = || [("Headline", "Async closures land"), ("Original URL", url)];
+    let mapping = || ImportMapping::new().column(Post::title, "Headline");
+    let (one, other) = (app.halogen().tenant(&forge), app.halogen().tenant(&forge));
+
+    // Each row resolves the post by its original URL under the record's lock, so the second waits for
+    // the first's post and updates it rather than filing a second copy.
+    let (first, second) = task::join!(
+        one.import_row::<PostResource>(&editor, row(), mapping()),
+        other.import_row::<PostResource>(&editor, row(), mapping()),
+    );
+
+    assert_eq!(first?, ImportOutcome::Imported);
+    assert_eq!(second?, ImportOutcome::Imported);
+    assert_eq!(syndicated(url).await?.len(), 1);
     Ok(())
 }

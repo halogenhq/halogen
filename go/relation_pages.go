@@ -118,11 +118,11 @@ func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page r
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	manager := pg.registeredManagers()[at].manager
-	related, err := pg.relatedOf(r, manager)
+	owner, err := pg.owner(r, r.PathValue("record"), page)
 	if err != nil {
 		return nil, err
 	}
-	owner, err := pg.owner(r, r.PathValue("record"), page)
+	related, err := pg.relatedOf(r, manager)
 	if err != nil {
 		return nil, err
 	}
@@ -247,9 +247,18 @@ func addTab(tabs []schema.RelationManagerTab, entry registeredManager) []schema.
 // as the table's own: a manager's posts[page]=2&posts[filter][stage][]=draft
 // is page=2&filter[stage][]=draft under posts. Every other key is left out.
 func namespaced(r *web.Request, namespace string) *web.Request {
+	inner := r.Clone(r.Context())
+	inner.URL.RawQuery = namespacedQuery(r.URL.RawQuery, namespace)
+
+	return r.WithHTTP(inner)
+}
+
+// namespacedQuery returns the query string of the table under namespace in
+// query, as namespaced does a request's.
+func namespacedQuery(query, namespace string) string {
 	prefix := namespace + "["
 	scoped := url.Values{}
-	for _, pair := range strings.Split(r.URL.RawQuery, "&") {
+	for _, pair := range strings.Split(query, "&") {
 		key, value, _ := strings.Cut(pair, "=")
 		key, err := url.QueryUnescape(key)
 		if err != nil {
@@ -269,10 +278,8 @@ func namespaced(r *web.Request, namespace string) *web.Request {
 		}
 		scoped.Add(name+tail, value)
 	}
-	inner := r.Clone(r.Context())
-	inner.URL.RawQuery = scoped.Encode()
 
-	return r.WithHTTP(inner)
+	return scoped.Encode()
 }
 
 // table returns the manager's table, as its tab receives it: the manager's
@@ -306,6 +313,11 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		RecordActions: schema.RecordActionStates{},
 		BulkActions:   schema.BulkActionNames{},
 		Query:         query,
+	}
+	if summarizing, ok := resource.(summarizing); ok {
+		if table.Summaries, err = summarizing.summaries(r, query, listing); err != nil {
+			return schema.RelationManagerTable{}, err
+		}
 	}
 	for _, row := range listing.Rows {
 		key, err := resource.RouteKey(row)
@@ -371,13 +383,25 @@ func viewOnly(items []schema.ActionItem) []schema.ActionItem {
 }
 
 // header returns the manager's header actions that the user may run: Create
-// for a user whom the related policy lets create a record, and Attach and
-// Associate, which link the records that the user may update.
+// for a user whom the related policy lets create a record, Export and
+// Import for one whom it lets export and import, and Attach and Associate,
+// which link the records that the user may update.
 func (mp *managed[U]) header(r *web.Request) ([]bind.ActionItem, error) {
 	var offered []bind.ActionItem
 	for _, item := range mp.manager.headerActions() {
-		if item.Action.Builtin == bind.BuiltinCreate {
+		switch item.Action.Builtin {
+		case bind.BuiltinCreate:
 			allowed, err := mp.canCreate(r)
+			if err != nil {
+				return nil, err
+			}
+			if !allowed {
+				continue
+			}
+		case bind.BuiltinExport, bind.BuiltinImport:
+			allowed, err := isAllowed(mp.resource.(interface {
+				authorizeTransfer(ctx context.Context, builtin bind.Builtin) error
+			}).authorizeTransfer(r, item.Action.Builtin))
 			if err != nil {
 				return nil, err
 			}
@@ -586,8 +610,8 @@ func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error
 	if hooks, ok := mp.resource.(savingHooks); ok {
 		toast, ok, err := hooks.savedToast(r, record, created)
 		if ok || err != nil {
-			if toast != nil {
-				toast.Send(r)
+			if toast != nil && err == nil {
+				err = toast.Send(r)
 			}
 			return err
 		}
@@ -596,7 +620,7 @@ func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error
 	if created {
 		message = "resources.created"
 	}
-	NewNotification(mp.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+	NewNotification(mp.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
 
 	return nil
 }
@@ -672,7 +696,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
 
 	return web.Back()
 }
@@ -703,7 +727,7 @@ func (mp *managed[U]) runBuiltin(r *web.Request, action *bind.Action, key string
 // runAction runs a host's action on a manager's related record, as a
 // record's own action runs.
 func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string, record any) *web.Response {
-	input, err := action.Prepare(r)
+	input, err := mp.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {
 		return prepared(r, err)
 	}
@@ -730,7 +754,7 @@ func (mp *managed[U]) runAction(r *web.Request, action *bind.Action, key string,
 		return mp.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return mp.panel.respond(r, result)
 }
 
 // relationBulkAction runs a toolbar action on the manager's selected
@@ -804,7 +828,7 @@ func (pg *resourcePages[U]) relationLink(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	}
 	message := map[bind.Builtin]string{bind.BuiltinAttach: "relation_managers.attached", bind.BuiltinAssociate: "relation_managers.associated"}[action.Builtin]
-	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).Send(r)
+	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
 
 	return web.Back()
 }

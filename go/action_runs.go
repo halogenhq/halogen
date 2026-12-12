@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -9,21 +10,27 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/rate"
+	"go.laravel.com/str"
 	"go.laravel.com/urls"
+	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -114,7 +121,8 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 // a page's header or the table's toolbar.
 func (pg *resourcePages[U]) recordLessAction(name string) (*bind.Action, bool) {
 	for _, place := range []actionPlace{placeIndexHeader, placeCreateHeader, placeEditHeader, placeViewHeader, placeToolbar} {
-		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage {
+		// Export and Import open their dialogs, which post to their own routes.
+		if action, ok := findAction(pg.placed(place), name); ok && action.Kind == bind.ActionPage && action.Builtin != bind.BuiltinExport && action.Builtin != bind.BuiltinImport {
 			return action, true
 		}
 	}
@@ -191,7 +199,7 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 			}
 		}
 		location, err := action.URL(r, record)
-		if err != nil || location == "" || !isSafeURL(location) {
+		if err != nil || location == "" || !safeurl.IsSafe(location) {
 			return nil, err
 		}
 		return &schema.RecordActionState{URL: &location}, nil
@@ -247,6 +255,11 @@ func (pg *resourcePages[U]) actionStates(r *web.Request, items []bind.ActionItem
 				state.Version = &version
 			}
 		}
+		if action.Optimistic != nil && (state.Disabled == nil || !*state.Disabled) {
+			if state.Optimistic, err = action.Optimistic(r, record); err != nil {
+				return nil, err
+			}
+		}
 		states[action.Schema.Name] = *state
 	}
 
@@ -295,7 +308,7 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 		verb = "edit"
 	}
 
-	location, err := urls.Route(r, pg.panel.routeName(pg.resource.Labels().Slug, verb), routeParams(r, "record", key)...)
+	location, err := pageURL(r, pg.resource, verb, key)
 	if err != nil {
 		return "", err
 	}
@@ -326,15 +339,16 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	key := r.PathValue("record")
-	record, err := pg.resource.Find(r, key)
+	trace := newTrace(pg.resource, action.Schema.Name)
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.offers(r, action, record); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.offers(r, action, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if _, ok := precognitionOf(r); ok {
-		_, err := action.Prepare(r)
+		_, err := pg.prepare(r, action)
 		return prepared(r, err)
 	}
 	switch action.Builtin {
@@ -345,39 +359,195 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		}
 		return web.Redirect(location)
 	case bind.BuiltinDelete:
-		return pg.delete(r, record)
+		return pg.delete(r, trace, record)
 	}
-	input, err := action.Prepare(r)
+	input, err := pg.prepare(r, action)
 	if err != nil {
 		return web.Fail(err)
 	}
+	if action.Downloads {
+		return pg.pendDownload(r, action, key)
+	}
+	running, span := trace.start(r, "write")
+	result, failed := pg.run(running, action, key, record, input)
+	span.End()
+	if failed != nil {
+		return failed
+	}
+
+	return pg.panel.respond(r, result)
+}
+
+// run runs action on record with input, once the user may: it counts the
+// run against the action's rate limit, stores the modal's uploads and runs
+// the action in a transaction, or for an action that requires the
+// version on the record read again and locked in one. A download's run
+// holds no transaction, since its file streams once the run has returned,
+// and checks the version in one of its own. It returns the response of a
+// run that failed.
+func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string, record, input any) (*bind.Result, *web.Response) {
 	slug := pg.resource.Labels().Slug
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name+"|"+key); err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	input, stored, err := pg.storeModalFiles(r, action, input)
 	if err != nil {
-		return web.Fail(err)
+		return nil, web.Fail(err)
 	}
 	var result *bind.Result
-	err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-		current, err := pg.current(r, action, record, r.URL.Query())
-		if err != nil {
-			return err
-		}
+	handle := func(r *web.Request, current any) error {
 		// The action may write the stored files before it fails.
 		stored.hold(r)
-		result, err = action.Handle(r, current, input)
-		if err != nil {
+		var err error
+		if result, err = action.Handle(r, current, input); err != nil {
 			return err
 		}
 		return event.Dispatch(r, ActionRan{Panel: panelOf(r), Resource: slug, Key: key, Action: action.Schema.Name, Actor: auth.ID(r)})
-	})
+	}
+	if action.Downloads {
+		current := record
+		if requiresVersion(action) {
+			err = inWriteTransaction(r, func(ctx context.Context) error {
+				var err error
+				current, err = pg.current(r.WithContext(ctx), action, record, r.URL.Query())
+				return err
+			})
+		}
+		if err == nil {
+			err = handle(r, current)
+		}
+	} else {
+		err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+			current, err := pg.current(r, action, record, r.URL.Query())
+			if err != nil {
+				return err
+			}
+			return handle(r, current)
+		})
+	}
 	if err = stored.settle(r, err); err != nil {
-		return pg.actionFailed(r, err)
+		return nil, pg.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return result, nil
+}
+
+// pendingDownload is a download action's run that a user checked and
+// hasn't downloaded yet, which its one-time link names.
+type pendingDownload struct {
+	Owner    string         `json:"owner"`
+	Resource string         `json:"resource"`
+	Key      string         `json:"key"`
+	Action   string         `json:"action"`
+	Input    jsontext.Value `json:"input"`
+	Version  string         `json:"version,omitzero"`
+}
+
+// downloadLifetime is how long a download action's link works.
+const downloadLifetime = 5 * time.Minute
+
+func downloadKey(token string) string {
+	return "halogen.actions.download:" + token
+}
+
+// claimOnce claims the one-time link whose pending entry is key, kept for
+// lifetime, or fails with a 404 when a visit claimed it before: the cache
+// adds the claim atomically, so of visits at the same time only one goes on.
+func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
+	claimed, err := cache.Add(ctx, key+":claimed", true, lifetime)
+	switch {
+	case err != nil:
+		return err
+	case !claimed:
+		return web.Errorf(http.StatusNotFound, "Not Found")
+	}
+
+	return cache.Forget(ctx, key)
+}
+
+// pendDownload answers a download action's run, whose input is valid, with
+// a full page load of a one-time link for the user, where the action runs
+// and streams its file while the page stays.
+func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
+	body, err := r.Bind[map[string]jsontext.Value]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := json.Marshal(body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	token := str.Random(40)
+	slug := pg.resource.Labels().Slug
+	pending := pendingDownload{Owner: auth.ID(r), Resource: slug, Key: key, Action: action.Schema.Name, Input: input, Version: r.URL.Query().Get("version")}
+	if err := cache.Put(r, downloadKey(token), pending, downloadLifetime); err != nil {
+		return web.Fail(err)
+	}
+	location, err := urls.TemporarySignedRoute(r, pg.routeName("action-downloads"), downloadLifetime, pg.routeParams(r, "record", key, "downloads", "action-downloads", "token", token)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Location(location)
+}
+
+// actionDownload runs a download action that action checked, and streams
+// its file: GET {record}/action-downloads/{token}, behind a valid
+// signature. The link works once, for the user who ran the action: a
+// second visit, another user's or one through another resource's or
+// record's URL is a 404. The
+// record is read again, and the action authorized, throttled and run as
+// action runs one, before the first byte. An action that answers without
+// a file is a 500.
+func (pg *resourcePages[U]) actionDownload(r *web.Request) *web.Response {
+	if !r.HasValidSignature() {
+		return web.Abort(http.StatusForbidden)
+	}
+	key := downloadKey(r.PathValue("token"))
+	pending, ok, err := cache.Get[pendingDownload](r, key)
+	switch {
+	case err != nil:
+		return web.Fail(err)
+	case !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.resource.Labels().Slug || pending.Key != r.PathValue("record"):
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := claimOnce(r, key, downloadLifetime); err != nil {
+		return web.Fail(err)
+	}
+	action, ok := pg.recordAction(pending.Action)
+	if !ok || !action.Downloads {
+		return web.Abort(http.StatusNotFound)
+	}
+	record, err := pg.resource.Find(r, pending.Key)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.offers(r, action, record); err != nil {
+		return web.Fail(err)
+	}
+	target := "/"
+	if pending.Version != "" {
+		target += "?" + url.Values{"version": {pending.Version}}.Encode()
+	}
+	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, target, bytes.NewReader(pending.Input))
+	if err != nil {
+		return web.Fail(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	run := builtRequest(request)
+	input, err := pg.prepare(run, action)
+	if err != nil {
+		return web.Fail(err)
+	}
+	result, failed := pg.run(run, action, pending.Key, record, input)
+	switch {
+	case failed != nil:
+		return failed
+	case result == nil || result.Download == nil:
+		return web.Fail(errors.New("a download action answered without a file: return action.Download"))
+	}
+
+	return result.Download
 }
 
 // resourceAction runs an action that runs on no record, POST
@@ -400,13 +570,13 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if _, ok := precognitionOf(r); ok {
-		_, err := action.Prepare(r)
+		_, err := pg.prepare(r, action)
 		return prepared(r, err)
 	}
 	if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
 	}
-	input, err := action.Prepare(r)
+	input, err := pg.prepare(r, action)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -421,22 +591,29 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 		return pg.actionFailed(r, err)
 	}
 
-	return respond(r, result)
+	return pg.panel.respond(r, result)
 }
 
 // delete deletes record, which the built-in Delete runs, and goes to the
 // list with a toast that says so.
-func (pg *resourcePages[U]) delete(r *web.Request, record any) *web.Response {
-	writes, err := pg.writes(r, record, schema.RecordAbilityDelete)
+func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web.Response {
+	var writes ResourceWrites
+	err := trace.authorize(r, func(r *web.Request) (err error) {
+		writes, err = pg.writes(r, record, schema.RecordAbilityDelete)
+		return err
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) })
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Send(r)
+	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess).send(r)
 
-	return web.RedirectRoute(pg.panel.routeName(pg.resource.Labels().Slug, "index"), routeParams(r)...)
+	return pg.redirect(r, "index", "")
 }
 
 // offers checks that record offers action to the user: a 403 for one that
@@ -494,39 +671,107 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).Send(r)
+	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
 
 	return web.Back()
 }
 
-// respond sends result's toast and goes where it leads, or back.
-func respond(r *web.Request, result *bind.Result) *web.Response {
+// respond sends result's toast in the panel's words and goes where it
+// leads, or back: with an Inertia visit, a full page load, or a new tab that
+// the page opens while it stays. A URL that isn't relative, nor over the
+// web, mail or the phone, data that doesn't encode and a file, which only
+// a download action's link answers with, fail the run with a 500.
+func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 	if result == nil {
 		return web.Back()
 	}
-	if result.Send != nil {
-		result.Send(r)
+	if result.Download != nil {
+		return web.Fail(errors.New("the action answered with a download: set Downloads in its definition"))
 	}
-	if result.Redirect != "" {
-		return web.Redirect(result.Redirect)
+	if result.DataErr != nil {
+		return web.Fail(fmt.Errorf("the action's data doesn't encode: %w", result.DataErr))
+	}
+	if result.Leads != bind.LeadsVisit && !safeurl.IsSafe(result.Redirect) {
+		return web.Fail(fmt.Errorf("an action can't lead to %q: only to a relative URL, or one whose scheme is http, https, mailto or tel", result.Redirect))
+	}
+	if toast := p.toastOf(r, result); toast != nil {
+		if err := toast.Send(r); err != nil {
+			return web.Fail(err)
+		}
+	} else if result.Send != nil {
+		if err := result.Send(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+	switch {
+	case result.Redirect == "":
+		return web.Back()
+	case result.Leads == bind.LeadsExternal:
+		return inertia.Location(result.Redirect)
+	case result.Leads == bind.LeadsNewTab:
+		inertia.Flash(r, "openUrl", result.Redirect)
+		return web.Back()
 	}
 
-	return web.Back()
+	return web.Redirect(result.Redirect)
+}
+
+// toastOf returns the toast of a run that did part of its work: a warning
+// whose body lists the steps that finished and those that didn't, after
+// the run's own body, titled by the run's toast or else the panel. It is
+// nil for any other run, whose own toast shows.
+func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notification {
+	if result.Partial == nil {
+		return nil
+	}
+	list := func(steps []bind.Step) string {
+		texts := make([]string, len(steps))
+		for i, step := range steps {
+			texts[i] = step.Label
+			if step.Reason != "" {
+				texts[i] = p.trans(ctx, "actions.partial.step_because", map[string]string{"label": step.Label, "reason": step.Reason})
+			}
+		}
+		return strings.Join(texts, ", ")
+	}
+	toast := &Notification{toast: schema.Notification{Title: p.trans(ctx, "actions.partial.title", nil)}}
+	var lines []string
+	if result.Notification != nil {
+		toast.toast = *result.Notification
+		if body := result.Notification.Body; body != nil {
+			lines = append(lines, *body)
+		}
+	}
+	if len(result.Partial.Completed) > 0 {
+		lines = append(lines, p.trans(ctx, "actions.partial.completed", map[string]string{"steps": list(result.Partial.Completed)}))
+	}
+	if len(result.Partial.Incomplete) > 0 {
+		lines = append(lines, p.trans(ctx, "actions.partial.incomplete", map[string]string{"steps": list(result.Partial.Incomplete)}))
+	}
+
+	return toast.Body(strings.Join(lines, " ")).Status(StatusWarning)
 }
 
 // throttle counts a run against limit under scope, for the user: a run over
-// it sends a toast that tells when to try again, and is a 429.
-func (pg *resourcePages[U]) throttle(r *web.Request, limit *rate.Limit, scope string) error {
+// it sends the action's toast, or one that tells when to try again, and is a
+// 429.
+func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
 	if limit == nil {
 		return nil
 	}
-	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), *limit)
+	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), limit.Limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		if limit.Notification != nil {
+			if sent := limit.Notification(r, tooMany.RetryAfter); sent != nil {
+				return sent
+			}
+			return err
+		}
 		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
 			Status(StatusDanger).
-			Send(r)
+			send(r)
 	}
 
 	return err
@@ -557,10 +802,10 @@ type bulkRun struct {
 // versions, which only the rows on the page carry.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
-	if !ok || action.Kind != bind.ActionBulk {
+	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	input, err := action.Prepare(r)
+	input, err := pg.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {
 		return prepared(r, err)
 	}
@@ -572,7 +817,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if run.All && requiresVersion(action) {
-		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).Send(r)
+		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).send(r)
 		return web.Back()
 	}
 	keys, err := pg.selected(r, run)
@@ -587,16 +832,79 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
+	trace := newTrace(pg.resource, action.Schema.Name)
+	if action.Atomic {
+		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
+	}
 	for _, key := range keys {
-		err := pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-			return pg.runOn(r, action, key, run.Versions, input)
+		if action.Atomic {
+			break
+		}
+		err := trace.write(r, func(r *web.Request) error {
+			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+				return pg.runOn(r, action, key, run.Versions, input)
+			})
 		})
 		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
 	}
 	inertia.Flash(r, "bulkOutcome", outcome)
-	pg.bulkSummary(r, action, outcome).Send(r)
+	pg.bulkSummary(r, action, outcome).send(r)
 
 	return web.Back()
+}
+
+// runAtomic runs an atomic bulk action on the records of keys in one
+// transaction, each in a savepoint of it, so that a record that the run
+// rejects or skips keeps its values alone, and any other error rolls back
+// the whole run: the record it came from failed, and the others that the
+// run didn't reject weren't attempted.
+func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+	outcomes := make([]schema.RecordOutcome, 0, len(keys))
+	failed := ""
+	err := trace.write(r, func(r *web.Request) error {
+		return inWriteTransaction(r, func(ctx context.Context) error {
+			run := r.WithContext(ctx)
+			for _, key := range keys {
+				err := inWriteTransaction(run, func(ctx context.Context) error {
+					return pg.runOn(run.WithContext(ctx), action, key, versions, input)
+				})
+				outcome := pg.outcomeOf(run, key, err)
+				if outcome.Outcome == schema.OutcomeFailed {
+					failed = key
+					outcomes = append(outcomes, outcome)
+					return err
+				}
+				outcomes = append(outcomes, outcome)
+			}
+			return nil
+		})
+	})
+	if err == nil {
+		return outcomes
+	}
+	if failed == "" {
+		r.Report(err)
+	}
+	byKey := map[string]schema.RecordOutcome{}
+	for _, outcome := range outcomes {
+		byKey[outcome.Key] = outcome
+	}
+	// The records that the run rolled back weren't attempted, for the
+	// failure's reason.
+	reason := byKey[failed].Reason
+	rolled := make([]schema.RecordOutcome, 0, len(keys))
+	for _, key := range keys {
+		outcome, ok := byKey[key]
+		switch {
+		case key == failed:
+		case ok && outcome.Outcome == schema.OutcomeRejected:
+		default:
+			outcome = schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: reason}
+		}
+		rolled = append(rolled, outcome)
+	}
+
+	return rolled
 }
 
 // selected returns the route keys that run selects, in its order, each
@@ -630,7 +938,7 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun) ([]string, err
 	if !fits {
 		NewNotification(pg.panel.trans(r, "bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})).
 			Status(StatusDanger).
-			Send(r)
+			send(r)
 		return nil, nil
 	}
 
@@ -872,7 +1180,7 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := runFormAction(r, action, reach, state)
+	result, err := pg.panel.runFormAction(r, action, reach, state)
 	if err != nil {
 		// The browser reads the answer itself, and shows a failure's message as a toast.
 		return web.Fail(err)
@@ -884,7 +1192,7 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 // runFormAction runs action on state, the values of the fields that the
 // user may see, and keeps of what it changed the values of the fields that
 // they may change and how the page shows those that they may see.
-func runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
 	values := maps.Clone(state)
 	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
 	if values == nil {
@@ -897,8 +1205,17 @@ func runFormAction(r *web.Request, action bind.FormAction, reach reach, state ma
 	maps.DeleteFunc(patch.State, func(name string, _ jsontext.Value) bool { return !reach.isWritable(name) })
 	maps.DeleteFunc(patch.Fields, func(name string, _ schema.FieldPatch) bool { return !reach.isShown(name) })
 	answer := schema.FormActionResult{FormStatePatch: patch}
+	if result != nil && (result.Download != nil || result.Leads != bind.LeadsVisit) {
+		return answer, errors.New("this action can only visit a page: a full page load, a new tab or a download needs a page's action")
+	}
+	if result != nil && result.DataErr != nil {
+		return answer, fmt.Errorf("the action's data doesn't encode: %w", result.DataErr)
+	}
 	if result != nil {
 		answer.Notification = result.Notification
+		if toast := p.toastOf(r, result); toast != nil {
+			answer.Notification = &toast.toast
+		}
 		if result.Redirect != "" {
 			answer.Redirect = &result.Redirect
 		}
@@ -1023,13 +1340,300 @@ func denialMessage(denial *auth.Denial) (string, bool) {
 	return denial.Message, true
 }
 
-// isSafeURL reports whether a URL action may open location: a relative URL,
-// or one over the web, mail or the phone.
-func isSafeURL(location string) bool {
-	parsed, err := url.Parse(location)
+// prepare validates the input of action's modal in the request's body, and
+// checks that each relationship select of the modal chooses a record that
+// the resource's form's select on its column may choose.
+func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, error) {
+	input, err := action.Prepare(r)
 	if err != nil {
-		return false
+		return nil, err
 	}
 
-	return parsed.Scheme == "" || slices.Contains([]string{"http", "https", "mailto", "tel"}, strings.ToLower(parsed.Scheme))
+	return input, checkChosen(r, pg.resource, action.Inputs, input)
+}
+
+// checkChosen checks that each relationship select of a modal's inputs
+// chooses, in input, the modal's validated input, records that resource's
+// form's select of the same column may choose: of the related model's
+// resource in the panel, within its scope, for a user whom it lets list
+// them, that the form's select keeps. Any other is a 422 under the field
+// with the exists rule's message, as is a select that no form's select
+// stands for, which the panel refuses at boot.
+func checkChosen(r *web.Request, resource AnyResource, inputs []bind.Input, input any) error {
+	values := reflect.ValueOf(input)
+	for values.Kind() == reflect.Pointer && !values.IsNil() {
+		values = values.Elem()
+	}
+	var fields []reflect.StructField
+	var chosen []reflect.Value
+	var selects []bind.Input
+	for _, field := range inputs {
+		if field.Related == nil || field.Exists == nil || values.Kind() != reflect.Struct {
+			continue
+		}
+		value := values.FieldByIndex(field.Field.Index)
+		if value.Kind() == reflect.Pointer {
+			if value.IsNil() {
+				continue
+			}
+			value = value.Elem()
+		}
+		if value.IsZero() {
+			continue
+		}
+		fields = append(fields, reflect.StructField{Name: "F" + strconv.Itoa(len(fields)), Type: value.Type(), Tag: reflect.StructTag(`json:"` + field.Field.Column + `"`)})
+		chosen, selects = append(chosen, value), append(selects, field)
+	}
+	if len(selects) == 0 {
+		return nil
+	}
+	var form []bind.Input
+	if formed, ok := resource.(interface{ formInputs() []bind.Input }); ok {
+		form = formed.formInputs()
+	}
+	panel, _ := r.Context().Value(panelKey{}).(requestPanel)
+	scratch := reflect.New(reflect.StructOf(fields))
+	rules := make([]validation.FieldRules, len(selects))
+	for i, field := range selects {
+		scratch.Elem().Field(i).Set(chosen[i])
+		choice := choiceRule{keys: keysOf(chosen[i])}
+		if offered, ok := formSelect(form, field); ok && panel != nil {
+			choice.related, choice.offered = panel.resourceOf(field.Related)
+			choice.holds = offered.Holds
+		}
+		rules[i] = validate.Field{Ptr: scratch.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages([]validation.Rule{choice}, field.Messages), Label: field.AttributeIn(r)}
+	}
+	failed, err := validation.Validator{}.Validate(r.Context(), validation.Input{Target: scratch.Interface(), Fields: rules})
+	switch {
+	case err != nil:
+		return err
+	case len(failed) > 0:
+		return &web.InputError{Fields: failed}
+	}
+
+	return nil
+}
+
+// keysOf returns the keys that a select's value chooses: the value, or each
+// item of a list.
+func keysOf(value reflect.Value) []any {
+	if value.Kind() != reflect.Slice {
+		return []any{value.Interface()}
+	}
+	var keys []any
+	for i := range value.Len() {
+		if key := value.Index(i).Interface(); !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+
+	return keys
+}
+
+// formSelect returns the relationship select of form that stands for
+// field, a modal's: the one of its column, over the same model.
+func formSelect(form []bind.Input, field bind.Input) (bind.Input, bool) {
+	for _, input := range form {
+		if input.Field.Column == field.Field.Column && input.Related == field.Related && input.Exists != nil && input.Link == nil {
+			return input, true
+		}
+	}
+
+	return bind.Input{}, false
+}
+
+// choiceRule is a modal's relationship select's rule: its keys are records
+// of related's scope, for a user whom it lets list them, that holds keeps,
+// when offered, a form's select stands for the modal's in a panel with the
+// related model's resource.
+type choiceRule struct {
+	keys    []any
+	related scopedResource
+	holds   func(ctx context.Context, base any, keys []any) (bool, error)
+	offered bool
+}
+
+// Validate fails with the exists rule's message on a record that the user
+// may not choose.
+func (c choiceRule) Validate(ctx context.Context, _ validation.Field) error {
+	allowed := c.offered
+	if allowed {
+		var err error
+		if allowed, err = reaches(ctx, c.related, c.holds, c.keys); err != nil {
+			return err
+		}
+	}
+	if !allowed {
+		return &validation.Failure{Rule: "exists"}
+	}
+
+	return nil
+}
+
+// Implicit runs the rule whatever the value: its keys are the modal's own.
+func (choiceRule) Implicit() bool {
+	return true
+}
+
+// modalLabels returns the labels of the records that the relationship
+// selects of action's modal choose in fill, by field, as the resource's
+// form's select words them, which the modal shows before any search: a
+// text for one record, and the options of a list's. A record that the user
+// may not choose has none.
+func (pg *resourcePages[U]) modalLabels(r *web.Request, action *bind.Action, fill map[string]jsontext.Value) (map[string]jsontext.Value, error) {
+	formed, ok := pg.resource.(interface{ formInputs() []bind.Input })
+	panel, inPanel := r.Context().Value(panelKey{}).(requestPanel)
+	if !ok || !inPanel {
+		return nil, nil
+	}
+	labels := map[string]jsontext.Value{}
+	for _, field := range action.Inputs {
+		filled, ok := fill[field.Field.Column]
+		if field.Related == nil || !ok || string(filled) == "null" {
+			continue
+		}
+		offered, ok := formSelect(formed.formInputs(), field)
+		related, has := panel.resourceOf(field.Related)
+		if !ok || !has || offered.OptionLabels == nil {
+			continue
+		}
+		many := filled.Kind() == '['
+		var items []jsontext.Value
+		if !many {
+			items = []jsontext.Value{filled}
+		} else if err := json.Unmarshal(filled, &items); err != nil {
+			continue
+		}
+		var options []schema.SelectOption
+		for _, item := range items {
+			key := reflect.New(field.WireType())
+			if err := json.Unmarshal(item, key.Interface()); err != nil {
+				continue
+			}
+			reached, err := reaches(r, related, offered.Holds, keysOf(key.Elem()))
+			if err != nil {
+				return nil, err
+			}
+			if !reached {
+				continue
+			}
+			found, err := offered.OptionLabels(r, []string{fmt.Sprint(key.Elem().Interface())})
+			if err != nil {
+				return nil, err
+			}
+			options = append(options, found...)
+		}
+		var label any = options
+		if !many {
+			if len(options) == 0 {
+				continue
+			}
+			label = options[0].Label
+		}
+		encoded, err := json.Marshal(label)
+		if err != nil {
+			return nil, err
+		}
+		labels[field.Field.Column] = encoded
+	}
+
+	return labels, nil
+}
+
+// modalSelect is a relationship select of the modal of a resource's
+// action: whether a select of the resource's form stands for it, and the
+// model it chooses among.
+type modalSelect struct {
+	action, column string
+	related        reflect.Type
+	inForm         bool
+}
+
+// modalSelects returns the relationship selects of the modals of the
+// resource's actions, their footer actions' included. A form's select of
+// the same column, model and title column stands for one: the modal's
+// chooses among the records that the form's does.
+func (r *Resource[M, U]) modalSelects() []modalSelect {
+	titles := relationshipTitles(r.declared.Form.Components)
+	var selects []modalSelect
+	var collect func(action *bind.Action)
+	collect = func(action *bind.Action) {
+		modal := relationshipTitles(action.Schema.Schema)
+		for _, input := range action.Inputs {
+			if input.Related == nil || input.Exists == nil {
+				continue
+			}
+			_, offered := formSelect(r.inputs, input)
+			title, ok := titles[input.Field.Column]
+			selects = append(selects, modalSelect{
+				action:  action.Schema.Name,
+				column:  input.Field.Column,
+				related: input.Related,
+				inForm:  offered && ok && title == modal[input.Field.Column],
+			})
+		}
+		for _, footer := range action.Footers {
+			collect(footer)
+		}
+	}
+	for place := range places {
+		for _, action := range bind.Actions(r.actions.bound[place]) {
+			collect(action)
+		}
+	}
+
+	return selects
+}
+
+// relationshipTitles returns the title column of each relationship select
+// among components, inside layouts or not, by its column.
+func relationshipTitles(components []schema.Component) map[string]string {
+	titles := map[string]string{}
+	for _, component := range components {
+		var props struct {
+			Name         string               `json:"name"`
+			Relationship *schema.Relationship `json:"relationship"`
+			Children     []schema.Component   `json:"children"`
+		}
+		encoded, err := json.Marshal(component.Props)
+		if err != nil || json.Unmarshal(encoded, &props) != nil {
+			continue
+		}
+		if component.Component == "Select" && props.Relationship != nil {
+			titles[props.Name] = props.Relationship.TitleAttribute
+		}
+		maps.Copy(titles, relationshipTitles(props.Children))
+	}
+
+	return titles
+}
+
+// modalSelectProblems refuses the relationship selects of the modals of
+// each resource that booted that choose among records that no select of the
+// resource's form offers, of the same column and title, or of a model that
+// the panel has no resource of, whose policy and scope bound the records
+// that a select chooses.
+func (p *Panel[U]) modalSelectProblems(booted map[AnyResource]bool) []error {
+	var problems []error
+	for _, resource := range p.resources {
+		selected, ok := resource.(interface{ modalSelects() []modalSelect })
+		if !ok || !booted[resource] {
+			continue
+		}
+		var unrelated []string
+		for _, s := range selected.modalSelects() {
+			if !s.inForm {
+				unrelated = append(unrelated, fmt.Sprintf("the %s action's %s", s.action, s.column))
+				continue
+			}
+			if _, ok := p.resourceOf(s.related); !ok {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource's %s action's %s select: the panel has no resource of %s, whose policy and scope bound the records it chooses: register one", p.id, resource.Labels().Slug, s.action, s.column, s.related.Name()))
+			}
+		}
+		if len(unrelated) > 0 {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's %s resource: its form has no relationship select of the same column and title as %s: an action's relationship select chooses among the records that the form's does", p.id, resource.Labels().Slug, strings.Join(unrelated, ", ")))
+		}
+	}
+
+	return problems
 }

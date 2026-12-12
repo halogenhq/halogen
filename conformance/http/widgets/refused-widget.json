@@ -1,0 +1,20 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A widget's ability is checked on every reload, not only when its page lists it: a contributor's dashboard leaves out the writers' fees and the new subscribers, and a partial reload that asks for their props anyway gets neither, with no error.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge" },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge",
+                "inertia": true,
+                "partial": { "component": "Halogen/Dashboard", "only": ["widget:writer-fees", "widget:new-subscribers"] }
+            },
+            "response": { "status": 200, "component": "Halogen/Dashboard", "props": {} }
+        }
+    ]
+}

@@ -125,7 +125,13 @@ async fn an_address_signs_up_once(app: Application) -> laravel::Result<()> {
         .json(lan())
         .await
         .assert_redirect_to("/write/verify-email");
-    app.post("/write/register").json(lan()).await.assert_invalid(&["email"]);
+    // The address in another case is the same address. A third try would meet the sign-up's limit.
+    let mut shouted = lan();
+    shouted["email"] = json!("LAN@EXAMPLE.COM");
+    app.post("/write/register")
+        .json(shouted)
+        .await
+        .assert_invalid(&["email"]);
     Ok(())
 }
 

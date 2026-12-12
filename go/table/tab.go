@@ -14,6 +14,10 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
+// TabKey is the open tab's name among a table's filters, as a table
+// widget's Filter opens a tab: Filter(table.TabKey, "pending").
+const TabKey = bind.TabKey
+
 // Tab is a tab above a table, which ?tab= chooses, and which keeps the list
 // to the records that its filters keep.
 type Tab struct {

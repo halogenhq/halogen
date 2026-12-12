@@ -24,20 +24,7 @@ import (
 //	halogentest.AssertCustomProps(t, "forge-map-picker", schema, page.Prop[any]("resource"), page.Prop[any]("panel"))
 func AssertCustomProps(t testing.TB, component string, schema []byte, props ...any) {
 	t.Helper()
-	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
-	if err != nil {
-		t.Fatalf("the schema of %s's props isn't JSON: %v", component, err)
-	}
-	compiler := jsonschema.NewCompiler()
-	compiler.DefaultDraft(jsonschema.Draft2020)
-	if err := compiler.AddResource("props.schema.json", document); err != nil {
-		t.Fatalf("the schema of %s's props isn't a JSON Schema: %v", component, err)
-	}
-	compiled, err := compiler.Compile("props.schema.json")
-	if err != nil {
-		t.Fatalf("the schema of %s's props isn't a JSON Schema: %v", component, err)
-	}
-
+	compiled := compileProps(t, component, schema)
 	owners := 0
 	var problems []string
 	var walk func(value any, at string)
@@ -74,6 +61,26 @@ func AssertCustomProps(t testing.TB, component string, schema []byte, props ...a
 	if len(problems) > 0 {
 		t.Fatalf("the props of %s aren't what its schema describes:\n%s", component, strings.Join(problems, "\n"))
 	}
+}
+
+// compileProps compiles schema, the <name>.schema.json of component's props.
+func compileProps(t testing.TB, component string, schema []byte) *jsonschema.Schema {
+	t.Helper()
+	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
+	if err != nil {
+		t.Fatalf("the schema of %s's props isn't JSON: %v", component, err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.DefaultDraft(jsonschema.Draft2020)
+	if err := compiler.AddResource("props.schema.json", document); err != nil {
+		t.Fatalf("the schema of %s's props isn't a JSON Schema: %v", component, err)
+	}
+	compiled, err := compiler.Compile("props.schema.json")
+	if err != nil {
+		t.Fatalf("the schema of %s's props isn't a JSON Schema: %v", component, err)
+	}
+
+	return compiled
 }
 
 // violations returns what compiled refuses of the props of the component at

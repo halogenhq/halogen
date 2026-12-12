@@ -1,9 +1,12 @@
 package audience
 
 import (
+	"net/url"
 	"strconv"
 	"testing"
+	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
@@ -46,4 +49,65 @@ func TestAReaderAddedByTheTeamIsLowercasedAndTheCreateReturnsToTheList(t *testin
 
 	// Readers' addresses are private to the community team.
 	actAs(client.Client.NewBrowser(), "author").Get("/admin/forge/subscribers").AssertForbidden()
+}
+
+func TestAReadersVietnameseNameIsFoundWithOrWithoutAccents(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	if db.From(ctx).Dialect() == db.SQLite {
+		t.Skip("SQLite's like folds the case of ASCII letters only, until Laravel for Go folds the others (LG9)")
+	}
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Confirmed readers, whom the list shows by default.
+	confirmed := time.Now()
+	reader := func(first, last, email string) models.Subscriber {
+		subscriber := models.Subscriber{
+			PublicationID: forge.ID, FirstName: first, LastName: &last, Email: email, Interests: db.JSON[[]string]{V: []string{}},
+			Status: models.SubscriberStatusSubscribed, ConfirmedAt: &confirmed,
+		}
+		if err := model.Create(ctx, &subscriber); err != nil {
+			t.Fatal(err)
+		}
+		return subscriber
+	}
+	// The seed's readers have names without accents, none of which these
+	// searches find.
+	thuy := reader("Thùy", "Đoàn", "reader1@example.org")
+	duc := reader("Đức", "Lưu", "reader2@example.org")
+	reader("Thu", "Hà", "reader3@example.org")
+	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+
+	for search, found := range map[string]models.Subscriber{
+		"thuy doan": thuy,
+		"THÙY":      thuy,
+		"Đoàn":      thuy,
+		"duc luu":   duc,
+		"ĐỨC":       duc,
+	} {
+		list := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?search="+url.QueryEscape(search)).AssertOK())
+		halogentest.AssertCountTableRecords(t, list, 1)
+		halogentest.AssertCanSeeTableRecords(t, list, found.ID)
+	}
+}
+
+func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
+	client := tests.New(t)
+	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+
+	// The list's first response holds its frame and widgets, and defers its
+	// readers and what goes with them, which the page asks for at once.
+	list := moderator.Get("/admin/forge/subscribers").AssertOK().
+		AssertProp("resource.table.isLazyLoaded", true).
+		AssertPropMissing("records").
+		AssertPropMissing("query").
+		AssertDeferredIn("default", "records", "can", "recordActions", "bulkActions", "recordVersions", "filterIndicators", "query")
+	loaded := halogentest.LoadTable(t, list)
+	// Of each twenty readers, fifteen subscribed and confirmed.
+	halogentest.AssertCountTableRecords(t, loaded, 375)
+	all := halogentest.LoadTable(t, moderator.Get("/admin/forge/subscribers?filter[]=").AssertOK())
+	halogentest.AssertCountTableRecords(t, all, 500)
+	loaded.AssertProp("query.page", 1)
 }

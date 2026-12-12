@@ -176,5 +176,5 @@ func kindOf(column string, t reflect.Type, kind reflect.Kind, why string) error 
 		return nil
 	}
 
-	return fmt.Errorf("the %s field's column is a %s, but %s", column, t, why)
+	return fmt.Errorf("the %s field's column is of type %s, but %s", column, t, why)
 }

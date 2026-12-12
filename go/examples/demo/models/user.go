@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
+	"go.laravel.com/mail"
 	"go.laravel.com/model"
 )
 
@@ -144,7 +145,7 @@ type User struct {
 	Publications []Publication `json:"publications,omitzero" model:"belongs_to_many"`
 }
 
-var _ auth.Authenticatable = User{}
+var _ auth.MustVerifyEmail = User{}
 
 // AuthIdentifier returns the staff member's ID, which the session keeps.
 func (u User) AuthIdentifier() string {
@@ -164,6 +165,25 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
+}
+
+// HasVerifiedEmail reports whether the staff member opened the link that
+// verifies their email address, which the panel asks of them before it
+// lets them in.
+func (u User) HasVerifiedEmail() bool {
+	return u.EmailVerifiedAt != nil
+}
+
+// EmailForVerification returns the address that the verification link
+// goes to.
+func (u User) EmailForVerification() string {
+	return u.Email
+}
+
+// MailAddress is where the panel mails the staff member, such as their
+// password reset and verification links.
+func (u *User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
 }
 
 // IsAdmin reports whether the staff member is an admin.

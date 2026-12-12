@@ -1,0 +1,133 @@
+package action
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+
+	"halogenhq.dev/halogen/internal/bind"
+)
+
+// RowPatch is the values that a row shows at once while an optimistic run
+// goes to the server, by the fields of its record:
+//
+//	action.NewRowPatch().Set(&p.Status, models.CommentApproved)
+type RowPatch struct {
+	fields []any
+	values []any
+}
+
+// NewRowPatch returns a patch that changes nothing.
+func NewRowPatch() *RowPatch {
+	return &RowPatch{}
+}
+
+// Set shows value in the column of field, a pointer to a field of the
+// record that the patch's function receives.
+func (p *RowPatch) Set[V any](field *V, value V) *RowPatch {
+	p.fields, p.values = append(p.fields, field), append(p.values, value)
+
+	return p
+}
+
+// columns returns the patch's values by column name, over probe, the
+// record whose fields the patch points into.
+func (p *RowPatch) columns(probe *bind.Probe) (map[string]jsontext.Value, error) {
+	if p == nil || len(p.fields) == 0 {
+		return nil, errors.New("the patch sets no value: Set at least one")
+	}
+	values := make(map[string]jsontext.Value, len(p.fields))
+	for i, ptr := range p.fields {
+		field, err := probe.Resolve(ptr)
+		if err != nil {
+			return nil, err
+		}
+		if values[field.Column], err = json.Marshal(p.values[i]); err != nil {
+			return nil, fmt.Errorf("the %s column's value: %w", field.Column, err)
+		}
+	}
+
+	return values, nil
+}
+
+// Optimistic shows the run's outcome at once, before the server answers, in
+// the row of each record that it runs on: patch's values, the same on every
+// record, which is what the action writes, such as an approved comment's
+// status:
+//
+//	d.Optimistic(func(c *models.Comment) *action.RowPatch {
+//		return action.NewRowPatch().Set(&c.Status, models.CommentApproved)
+//	})
+//
+// A record action's row and every selected row of a bulk action show it,
+// and a modal closes as the run starts. A run that the server refuses puts
+// the rows back and shows the refusal's toast; a run that goes through shows
+// each record as saved. The patch doesn't read the record, so the run
+// carries no version unless RequiresVersion asks for one. Only an action
+// without input shows its outcome at once.
+func (d *Definition[M, I]) Optimistic(patch func(p *M) *RowPatch) *Definition[M, I] {
+	d.optimistic, d.optimisticFunc = patch, nil
+
+	return d
+}
+
+// OptimisticFunc shows the run's outcome in the record's row at once,
+// before the server answers, as patch gives it from the record as its row
+// showed it, such as a flag that the action turns over:
+//
+//	d.OptimisticFunc(func(post *models.Post) *action.RowPatch {
+//		return action.NewRowPatch().Set(&post.Featured, !post.Featured)
+//	})
+//
+// The run carries the row's version, as RequiresVersion has it, so a patch
+// never stands for a record that someone else changed. Only a record action
+// without input has one row to read it from.
+func (d *Definition[M, I]) OptimisticFunc(patch func(record *M) *RowPatch) *Definition[M, I] {
+	d.optimisticFunc, d.optimistic = patch, nil
+	d.requiresVersion = true
+
+	return d
+}
+
+// Atomic runs the bulk action on every selected record or on none: the
+// records run in one transaction, and a record whose Handle fails, with a
+// Fail or any other error, rolls them all back. A Skip still skips its
+// record alone.
+func (d *Definition[M, I]) Atomic() *Definition[M, I] {
+	d.atomic = true
+
+	return d
+}
+
+// bindOptimistic sets action's patch, or the function that gives each
+// record's.
+func (d *Definition[M, I]) bindOptimistic(action *bind.Action) error {
+	if d.optimistic == nil && d.optimisticFunc == nil {
+		return nil
+	}
+	if d.schema != nil {
+		return fmt.Errorf("the %s action has fields, whose errors keep its modal open, so it can't show its outcome at once: drop its Optimistic", action.Schema.Name)
+	}
+	if d.optimistic != nil {
+		probe, p := bind.NewProbe[M]()
+		values, err := d.optimistic(p).columns(probe)
+		if err != nil {
+			return fmt.Errorf("the %s action's optimistic patch: %w", action.Schema.Name, err)
+		}
+		action.Schema.Optimistic = values
+		return nil
+	}
+	patch, name := d.optimisticFunc, action.Schema.Name
+	action.Optimistic = func(_ context.Context, record any) (map[string]jsontext.Value, error) {
+		typed := record.(*M)
+		values, err := patch(typed).columns(bind.ProbeOf(typed))
+		if err != nil {
+			return nil, fmt.Errorf("halogen: the %s action's optimistic patch: %w", name, err)
+		}
+		return values, nil
+	}
+
+	return nil
+}

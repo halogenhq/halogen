@@ -124,6 +124,7 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 		problems = append(problems, fmt.Errorf("the expressions that hide or disable %s read one another in a cycle (%s → %s), so the form could never settle which fields it submits: a field's VisibleWhen, HiddenWhen and DisabledWhen can't read the field itself, nor a field whose own expressions read it",
 			strings.Join(cycle, ", "), strings.Join(cycle, " → "), cycle[0]))
 	}
+	problems = append(problems, namesProblems(inputs, "the form")...)
 	for i, input := range inputs {
 		for _, other := range inputs[:i] {
 			if other.Field.Column == input.Field.Column && slices.ContainsFunc(saves, func(operation schema.Operation) bool {

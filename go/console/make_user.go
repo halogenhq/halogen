@@ -133,7 +133,7 @@ func set(field reflect.Value, value any) error {
 		return nil
 	}
 	if !v.Type().AssignableTo(field.Type()) {
-		return fmt.Errorf("it is a %s, which a %s can't fill", field.Type(), v.Type())
+		return fmt.Errorf("it is of type %s, which a value of type %s can't fill", field.Type(), v.Type())
 	}
 	field.Set(v)
 

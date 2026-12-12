@@ -11,8 +11,8 @@ help: the trait `ModelColumn<support::User>` is not implemented for `laravel::mo
       but trait `ModelColumn<Post>` is implemented for it
  --> $WORKSPACE/halogen/src/model_column.rs
   |
-  | impl<M: Model, T: 'static> ModelColumn<M> for Column<M, T> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | impl<M: 'static, T: 'static> ModelColumn<M> for Column<M, T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   = help: for that trait implementation, expected `Post`, found `support::User`
   = note: there are multiple different versions of crate `laravel` in the dependency graph
   = help: you can use `cargo tree` to explore your dependency tree

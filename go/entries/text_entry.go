@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/markdown"
 	"halogenhq.dev/halogen/schema"
@@ -111,16 +112,18 @@ func (e *TextEntry) Color(color schema.Color) *TextEntry {
 	return e
 }
 
-// Colors sets the colors of the values, which win over Color.
+// Colors sets the colors of the values, which win over Color. A later color
+// of a value replaces the earlier one.
 func (e *TextEntry) Colors(colors ...schema.ValueColor) *TextEntry {
-	e.text.Colors = append(e.text.Colors, colors...)
+	e.text.Colors = bind.AddColors(e.text.Colors, colors)
 
 	return e
 }
 
-// Labels sets the text shown for each value, in place of the value.
+// Labels sets the text shown for each value, in place of the value. A later
+// label of a value replaces the earlier one.
 func (e *TextEntry) Labels(labels ...schema.ValueLabel) *TextEntry {
-	e.text.Labels = append(e.text.Labels, labels...)
+	e.text.Labels = bind.AddLabels(e.text.Labels, labels)
 
 	return e
 }
@@ -229,6 +232,22 @@ func (e *TextEntry) Money(currency string) *TextEntry {
 		e.text.Numeric = &schema.NumberFormat{}
 	}
 	e.text.Numeric.Currency = &currency
+
+	return e
+}
+
+// Locale writes the number in the BCP 47 locale locale, such as vi-VN,
+// rather than in the page's, as for an amount that its readers know in one
+// country's form. The panel fails to boot when locale isn't a BCP 47
+// language tag.
+func (e *TextEntry) Locale(locale string) *TextEntry {
+	if err := i18n.CheckTag(locale); err != nil {
+		e.problems = append(e.problems, fmt.Errorf("the entry's locale: %w", err))
+	}
+	if e.text.Numeric == nil {
+		e.text.Numeric = &schema.NumberFormat{}
+	}
+	e.text.Numeric.Locale = &locale
 
 	return e
 }
@@ -356,7 +375,7 @@ func (e *TextEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	text.EntryBase = b.base
 	problems := append([]error{err}, e.problems...)
 	if text.Format != "" && b.field != nil && !isMoment(b.field) {
-		problems = append(problems, fmt.Errorf("the %s entry shows a %s as a date, which only a time.Time or a date.Date column holds", b.entry.Name, b.field))
+		problems = append(problems, fmt.Errorf("the %s entry shows a value of type %s as a date, which only a time.Time or a date.Date column holds", b.entry.Name, b.field))
 	}
 	if e.rendering != renderingNone {
 		state, rendering := b.entry.State, e.rendering

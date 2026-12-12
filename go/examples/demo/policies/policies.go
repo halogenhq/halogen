@@ -34,6 +34,23 @@ func ViewStyleGuide() auth.Ability[models.User] {
 	}
 }
 
+// ViewSettings lets the editors, and the viewers and authors who read them,
+// open the publication's settings.
+func ViewSettings() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role.CanEdit() || user.Role == models.RoleViewer || user.Role == models.RoleAuthor {
+			return nil
+		}
+
+		return auth.Deny("The editors keep the publication's settings.")
+	}
+}
+
+// UpdateSettings lets only the editors save the publication's settings.
+func UpdateSettings() auth.Ability[models.User] {
+	return editors("Only editors change the settings.")
+}
+
 // allow lets in every staff member whom the panel lets in.
 func allow(context.Context, *models.User) error {
 	return nil

@@ -1,5 +1,6 @@
 // Package factories makes the models that Shop's tests write: a member of
-// the team, a customer and an order, as Laravel for Go's factories make them.
+// the team, a customer, an order, a category and a product, as Laravel for
+// Go's factories make them.
 package factories
 
 import (

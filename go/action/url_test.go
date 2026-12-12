@@ -27,7 +27,7 @@ func TestAURLActionShowsToTheUsersWhomItsAbilityAllows(t *testing.T) {
 		return func(_ context.Context, user *editor) error { return auth.Allow(user.canEdit) }
 	}
 	item, err := NewURLAction[clip]("Open clip").
-		URLFunc(func(c *clip) string { return c.URL }).
+		URLFunc(func(_ context.Context, c *clip) (string, error) { return c.URL, nil }).
 		VisibleFor(edits).
 		BindAction(bind.ActionTarget{Model: reflect.TypeFor[clip]()})
 	if err != nil {

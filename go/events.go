@@ -1,7 +1,9 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/jsontext"
+	"log/slog"
 )
 
 // A panel dispatches an event for each write of its resources and for each
@@ -9,8 +11,10 @@ import (
 // application's listeners receive, such as an audit log's. A write's event
 // is dispatched inside the write's database transaction when it has one, so
 // that its listeners run once the write commits and never for a write that
-// rolled back. halogentest's AssertWriteEvent and AssertSecurityEvent assert
-// them on Laravel's event fake.
+// rolled back. A security event is logged too, at the level of its kind,
+// with the panel, the user's key or the login typed, and the address, but
+// never a password or a record's values. halogentest's AssertWriteEvent and
+// AssertSecurityEvent assert them on Laravel's event fake.
 
 // masked is the value of a change that the panel keeps from the events: a
 // column that the model doesn't write to JSON, such as a password's hash.
@@ -103,4 +107,80 @@ type LoggedIn struct {
 type LoggedOut struct {
 	Panel string
 	Actor string
+}
+
+// AuthorizationDenied is a logged-in user's request that the panel denied:
+// a 403 from its access ability, a policy or a field they may not change,
+// or a write that its policy denies, which goes back to its page with the
+// denial as a toast.
+type AuthorizationDenied struct {
+	Panel  string
+	Actor  string
+	Method string
+	// Path is the request's path, such as /admin/posts/42, without its
+	// query string.
+	Path string
+}
+
+// ExportDownloaded is a user's download of an export: the file of a
+// streamed one, or of a queued one.
+type ExportDownloaded struct {
+	Panel string
+	// Resource is the resource's slug.
+	Resource string
+	Actor    string
+	// File is the name of a queued export's file, such as
+	// 01K7XRWX0E4CMFRGZ8F5T0XFJN.csv, and empty for a streamed export,
+	// which has no file.
+	File string
+}
+
+// ImportStarted is an import that a user started, which the panel queued.
+type ImportStarted struct {
+	Panel    string
+	Resource string
+	Actor    string
+	// Rows is how many rows the file holds.
+	Rows int
+}
+
+// securityEvent is an event that the panel logs as it dispatches it.
+type securityEvent interface {
+	log(ctx context.Context)
+}
+
+func (e LoginFailed) log(ctx context.Context) {
+	slog.WarnContext(ctx, "Panel login failed", "panel", e.Panel, "login", e.Login, "ip", e.IP)
+}
+
+func (e Lockout) log(ctx context.Context) {
+	slog.WarnContext(ctx, "Panel login locked out", "panel", e.Panel, "login", e.Login, "ip", e.IP)
+}
+
+func (e LoggedIn) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel login", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
+func (e LoggedOut) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel logout", "panel", e.Panel, "actor", e.Actor)
+}
+
+func (e PasswordResetRequested) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel password reset requested", "panel", e.Panel, "login", e.Login, "ip", e.IP)
+}
+
+func (e PasswordReset) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel password reset", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
+func (e AuthorizationDenied) log(ctx context.Context) {
+	slog.WarnContext(ctx, "Panel authorization denied", "panel", e.Panel, "actor", e.Actor, "method", e.Method, "path", e.Path)
+}
+
+func (e ExportDownloaded) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel export downloaded", "panel", e.Panel, "resource", e.Resource, "actor", e.Actor, "file", e.File)
+}
+
+func (e ImportStarted) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel import started", "panel", e.Panel, "resource", e.Resource, "actor", e.Actor, "rows", e.Rows)
 }

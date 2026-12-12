@@ -5,9 +5,11 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -71,5 +73,37 @@ func TestAWriteThatFailsAfterTheDatabaseTookItsFilesKeepsThem(t *testing.T) {
 		if waiting, _ := disk.Use(ctx).Exists(ctx, "halogen-tmp/"+name); waiting == test.keepsCopy {
 			t.Errorf("%s: the upload waits %v", name, waiting)
 		}
+	}
+}
+
+func TestAPublicFilesDiskStopsTheBootWithoutItsOptIn(t *testing.T) {
+	filesystems := config.Filesystems{Default: "local", Disks: map[string]config.Disk{
+		"local":     config.LocalDisk{Root: "storage/app/private"},
+		"public":    config.LocalDisk{Root: "storage/app/public", Public: true},
+		"bucket":    config.CloudDisk{Bucket: "forge", URL: "https://files.example.com"},
+		"moving":    config.ReadThroughDisk{Primary: "local", Fallback: "public"},
+		"s3":        config.S3Disk{Bucket: "forge", URL: "https://cdn.example.com"},
+		"itself":    config.ReadThroughDisk{Primary: "itself", Fallback: "itself"},
+		"privately": config.CloudDisk{Bucket: "forge"},
+	}}
+	for disk, public := range map[string]bool{"local": false, "public": true, "bucket": true, "moving": true, "s3": false, "itself": false, "privately": false} {
+		if isPublicDisk(filesystems, disk, 0) != public {
+			t.Errorf("the %s disk is public: %t, want %t", disk, !public, public)
+		}
+	}
+
+	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
+	if problems := panel.filesDiskProblems(filesystems); len(problems) != 0 {
+		t.Errorf("the default local disk fails the boot: %v", problems)
+	}
+	panel.FilesDisk("public")
+	if problems := panel.filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "the panel's files disk is public, a public disk") {
+		t.Errorf("the problems are %v", problems)
+	}
+	if problems := panel.AllowPublicFilesDisk().filesDiskProblems(filesystems); len(problems) != 0 {
+		t.Errorf("the opt-in leaves %v", problems)
+	}
+	if problems := panel.FilesDisk("archive").filesDiskProblems(filesystems); len(problems) != 1 || !strings.Contains(problems[0].Error(), "archive, which the configuration's Filesystems.Disks doesn't have") {
+		t.Errorf("the problems are %v", problems)
 	}
 }

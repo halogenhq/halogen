@@ -1,13 +1,14 @@
 //! A custom page's typed header actions, with the fixture renderer: the page's props carry the
 //! actions that the user may see, with what each is for them, and each runs at the page's URL under
 //! the page's policy and its own `authorize`, with its modal's input, whether a custom element or a
-//! renderer's component draws the page's content.
+//! renderer's component draws the page's content. A wizard in a modal runs a step's
+//! `after_validation` on the Precognition request of its "Next".
 use std::future::Future;
 use std::sync::Mutex;
 
 use halogen::action::{PageAction, PageActions};
 use halogen::custom::CustomPage;
-use halogen::form::TextInput;
+use halogen::form::{FormState, Step, TextInput, Wizard};
 use halogen::testing::prelude::*;
 use halogen::{
     Action, ActionDefinition, ActionResult, AssetModule, Badge, CustomElements, Input, Panel, PanelPage, Renderer,
@@ -142,7 +143,51 @@ impl CustomPage for ReportsPage {
 
 /// The same actions on either page.
 fn header<P: PanelPage<User = User>>(actions: PageActions<P>) -> PageActions<P> {
-    actions.add::<Share>().add::<Archive>().add::<Retired>().add::<Locked>()
+    actions
+        .add::<Share>()
+        .add::<Archive>()
+        .add::<Retired>()
+        .add::<Locked>()
+        .add::<Relocate>()
+}
+
+#[derive(Input, Serialize, Deserialize)]
+struct RelocateInput {
+    city: String,
+    office: String,
+}
+
+/// Fills the office from the city that the first step names, as the step's "Next" passes it.
+async fn name_the_office(state: &mut FormState<RelocateInput>, _user: &User) -> laravel::Result<()> {
+    let city = state.get(RelocateInput::city).unwrap_or_default();
+    state.set(RelocateInput::office, format!("{city} office"));
+    Ok(())
+}
+
+/// An action whose modal is a wizard: where to, then the office there.
+#[derive(Action)]
+struct Relocate;
+
+impl<P: PanelPage<User = User>> PageAction<P> for Relocate {
+    type Input = RelocateInput;
+
+    fn definition(definition: ActionDefinition<(), RelocateInput>) -> ActionDefinition<(), RelocateInput> {
+        definition.label("Relocate").schema((Wizard::new()
+            .step(
+                Step::new("Where")
+                    .schema((TextInput::new(RelocateInput::city).required(),))
+                    .after_validation(name_the_office),
+            )
+            .step(Step::new("Office").schema((TextInput::new(RelocateInput::office).required(),))),))
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_user: &User, _input: RelocateInput) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Relocated."))
+    }
 }
 
 /// An action that every user may run, without a modal, with a count of the user's own.
@@ -392,6 +437,22 @@ async fn an_allowed_action_runs_with_its_modals_input(app: Application) {
         .await
         .assert_no_content();
     assert!(!ARCHIVED.lock().unwrap().contains(&"precognitive".to_owned()));
+
+    // The wizard's "Next" validates the step's fields, whose `after_validation` fills the next step.
+    let next = panel
+        .call_page_action::<BoardPage, Relocate>(RelocateInput {
+            city: "Da Nang".into(),
+            office: String::new(),
+        })
+        .header("precognition", "true")
+        .header("precognition-validate-only", "city")
+        .acting_as(&EDITOR)
+        .await;
+    next.assert_no_content();
+    let header = next.header("halogen-form-state").expect("the step's changes");
+    let state: serde_json::Value =
+        serde_json::from_str(&percent_encoding::percent_decode_str(header).decode_utf8().unwrap()).unwrap();
+    assert_eq!(state["state"], json!({ "office": "Da Nang office" }));
     panel
         .call_page_action::<BoardPage, Share>(())
         .acting_as(&VIEWER)

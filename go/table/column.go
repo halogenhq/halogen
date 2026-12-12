@@ -39,6 +39,8 @@ type column[C any] struct {
 	labelKey               *i18n.Label
 	sortable               bool
 	searchable             bool
+	individually           bool
+	withoutGlobalSearch    bool
 	toggleable             bool
 	toggledHiddenByDefault bool
 	width                  string
@@ -52,6 +54,8 @@ type column[C any] struct {
 	verticalAlignment      schema.VerticalAlignment
 	grow                   bool
 	nulls                  Nulls
+	exact                  bool
+	collation              Collation
 	problems               []error
 }
 
@@ -232,15 +236,18 @@ func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schem
 
 // options returns what the column's setters set beside its schema.
 func (c *column[C]) options() columnOptions {
-	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, visibleFor: c.visibleFor}
+	return columnOptions{hidden: c.hidden, nullsFirst: c.nulls == NullsFirst, exact: c.exact, collation: c.collation, visibleFor: c.visibleFor}
 }
 
 // columnOptions is what a column's setters set beside its schema: whether
-// Hidden leaves it out, whether its sorts put nulls first, and the users
-// whom VisibleFor shows it to.
+// Hidden leaves it out, whether its sorts put nulls first, whether its
+// search matches the exact text, its sorts' collation, and the users whom
+// VisibleFor shows it to.
 type columnOptions struct {
 	hidden     bool
 	nullsFirst bool
+	exact      bool
+	collation  Collation
 	visibleFor func(ctx context.Context) (bool, error)
 }
 
@@ -345,10 +352,13 @@ func (c *column[C]) resolve(probe *bind.Probe) (source, schema.ColumnBase, error
 		Name:        shown.field.Column,
 		Label:       label,
 		Sortable:    c.sortable,
-		Searchable:  c.searchable,
+		Searchable:  c.searchable && !c.withoutGlobalSearch,
 		Toggleable:  c.toggleable,
 		VisibleFrom: c.visibleFrom,
 		Alignment:   c.alignment,
+	}
+	if c.searchable && c.individually {
+		base.SearchableIndividually = new(true)
 	}
 	if c.toggledHiddenByDefault {
 		base.ToggledHiddenByDefault = new(true)
@@ -444,7 +454,7 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 	}
 	name := relation.Name + "__" + c.relatedColumn
 	if (c.sortable || c.searchable) && relation.Kind != "belongs_to" {
-		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, a %s, which the list sorts and searches by through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
+		return source{}, fmt.Errorf("the %s column shows a record of the %s relationship, whose kind is %s, but the list sorts and searches through a belongs_to alone: leave Sortable and Searchable off", name, relation.Name, relation.Kind)
 	}
 
 	return source{
@@ -456,6 +466,7 @@ func (c *column[C]) relatedSource(probe *bind.Probe, relation bind.Relation) (so
 			Owner:      probe.Table(),
 			ForeignKey: relation.ForeignKey,
 			Column:     c.relatedColumn,
+			Text:       isText(related.Type),
 		},
 	}, nil
 }
@@ -520,6 +531,9 @@ type bound struct {
 	label   *i18n.Label
 	source  source
 	builtin schema.BuiltinColumn
+	// custom is the column that a component of the host's asset module
+	// draws, in place of a built-in one.
+	custom *schema.CustomColumn
 	// image is whether the column shows images, which the card leaves off
 	// its meta.
 	image bool
@@ -533,6 +547,10 @@ type bound struct {
 	// action is the record action that a click on the cell runs, which the
 	// resource checks it offers.
 	action string
+	// editable, when set, is what a write of the column's cell checks.
+	editable *bind.Editable
+	// summaries is what the list computes of the column's values.
+	summaries []bind.Summary
 }
 
 // ValueColor returns the color of the cells whose value is value.

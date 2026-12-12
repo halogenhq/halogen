@@ -8,7 +8,7 @@ use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
 use app::models::{
     HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, Role, StoryBlock, Subscriber, SubscriberStatus,
-    User,
+    User, Visibility,
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -21,7 +21,7 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::{Timestamp, ToSpan, civil};
 use laravel::{notification, queue};
 use serde_json::{Map, Value, json};
 
@@ -485,11 +485,22 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     Ok(())
 }
 
-/// A live change of the story block's post in an issue's create form, whose sections are `sections`.
-fn pick_post(app: &Application, editor: &User, sections: Value, field: &str) -> TestRequest {
-    app.post("/admin/forge/issues/form-state")
-        .json(json!({ "action": "create", "field": field, "state": { "number": 16, "sections": sections } }))
-        .acting_as_staff(editor)
+/// An issue's create form whose sections open on a heading and a story of the post `post_id`.
+fn draft_issue(post_id: i64) -> FormData<Issue> {
+    FormData::new().set(Issue::number, 16).set(
+        Issue::sections,
+        Json(vec![
+            IssueSection::Heading(HeadingBlock {
+                content: "This week".to_owned(),
+            }),
+            IssueSection::Story(StoryBlock {
+                post_id: Some(post_id),
+                title: String::new(),
+                summary: String::new(),
+                url: String::new(),
+            }),
+        ]),
+    )
 }
 
 #[laravel::test]
@@ -504,14 +515,21 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
     })
     .recycle(&forge)
     .await?;
-    let sections = |post_id: i64| {
-        json!([
-            { "type": "heading", "data": { "content": "This week" } },
-            { "type": "story", "data": { "post_id": post_id, "title": "", "summary": "", "url": "" } },
-        ])
+    let issues = || app.halogen::<User>().tenant(&forge);
+    let pick_post = |post_id: i64, index: usize| {
+        issues()
+            .form_state::<IssueResource>(draft_issue(post_id))
+            .set_block_item(
+                Issue::sections,
+                index,
+                IssueSection::story,
+                StoryBlock::post_id,
+                Some(post_id),
+            )
+            .acting_as_staff(&editor)
     };
 
-    pick_post(&app, &editor, sections(post.id), "sections.1.data.post_id")
+    pick_post(post.id, 1)
         .await
         .assert_ok()
         .assert_exact_json(json!({ "state": {
@@ -525,16 +543,111 @@ async fn a_story_fills_in_from_the_post_it_picks(app: Application) -> laravel::R
     let theirs = create!(Post::factory() { user: &editor, title: "The Anvil's lead" })
         .recycle(&anvil().await?)
         .await?;
-    pick_post(&app, &editor, sections(theirs.id), "sections.1.data.post_id")
+    pick_post(theirs.id, 1).await.assert_ok().assert_exact_json(json!({}));
+    pick_post(post.id, 0).await.assert_not_found();
+    issues()
+        .form_state::<IssueResource>(draft_issue(post.id))
+        .set_block_item(Issue::sections, 1, IssueSection::story, StoryBlock::title, "Async Rust")
+        .acting_as_staff(&editor)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_public_storys_address_is_its_page_on_the_website(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = create!(Post::factory().published() {
+        publication: &forge,
+        user: &editor,
+        title: "Async Rust in production",
+        canonical_url: Some("https://partners.example/async-rust".to_owned()),
+    })
+    .await?;
+    let filled = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .form_state::<IssueResource>(draft_issue(post.id))
+        .set_block_item(
+            Issue::sections,
+            1,
+            IssueSection::story,
+            StoryBlock::post_id,
+            Some(post.id),
+        )
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
-        .assert_exact_json(json!({}));
-    pick_post(&app, &editor, sections(post.id), "sections.0.data.post_id")
+        .json();
+    let url = filled["state"]["sections.1.data.url"]
+        .as_str()
+        .expect("the story's address")
+        .to_owned();
+    let path = format!("/{}/posts/{}", forge.slug, post.slug);
+    assert!(
+        url.ends_with(&path),
+        "the story links to the post's page, not where it first ran: {url}"
+    );
+
+    // Anyone reads the page; a draft, a members' post and another title's address are not found.
+    let page = app.get(path.as_str()).await;
+    page.assert_ok();
+    assert!(
+        page.text().contains("<h1>Async Rust in production</h1>"),
+        "{}",
+        page.text()
+    );
+    let draft = create!(Post::factory() { publication: &forge, user: &editor, title: "Unfinished" }).await?;
+    let members = create!(Post::factory().published() {
+        publication: &forge,
+        user: &editor,
+        title: "For members",
+        visibility: Visibility::Members,
+    })
+    .await?;
+    let anvil = anvil().await?;
+    for hidden in [
+        format!("/{}/posts/{}", forge.slug, draft.slug),
+        format!("/{}/posts/{}", forge.slug, members.slug),
+        format!("/{}/posts/{}", anvil.slug, post.slug),
+    ] {
+        app.get(hidden.as_str()).await.assert_not_found();
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_is_on_the_website_from_its_publication_time_through_its_last_day(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    app.travel_to("2026-12-10T09:00:00Z".parse::<Timestamp>().expect("an instant"));
+    let post = async |title: &str, published_at: &str, expires_on: &str| {
+        create!(Post::factory().published() {
+            publication: &forge,
+            user: &editor,
+            title,
+            published_at: published_at.parse::<Timestamp>().expect("an instant"),
+            expires_on: expires_on.parse::<civil::Date>().expect("a date"),
+        })
         .await
-        .assert_not_found();
-    pick_post(&app, &editor, sections(post.id), "sections.1.data.title")
-        .await
-        .assert_not_found();
+    };
+    let scheduled = post("Rust 2027 preview", "2026-12-11T01:00:00Z", "2027-01-31").await?;
+    let running = post("Ticket offer", "2026-12-01T01:00:00Z", "2026-12-10").await?;
+    let expired = post("Early bird offer", "2026-11-01T01:00:00Z", "2026-12-09").await?;
+    let page = |post: &Post| format!("/{}/posts/{}", forge.slug, post.slug);
+
+    // A post shows on its last day, and not before its publication time or after its last day.
+    app.get(page(&running).as_str()).await.assert_ok();
+    app.get(page(&scheduled).as_str()).await.assert_not_found();
+    app.get(page(&expired).as_str()).await.assert_not_found();
+
+    // Once its time has come, the scheduled post shows; the next day, the offer that ended is gone.
+    app.travel_to("2026-12-11T01:00:00Z".parse::<Timestamp>().expect("an instant"));
+    app.get(page(&scheduled).as_str()).await.assert_ok();
+    app.get(page(&running).as_str()).await.assert_not_found();
     Ok(())
 }
 

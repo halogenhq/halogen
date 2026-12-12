@@ -36,7 +36,7 @@ pub(super) fn hook_call(takes_guests: bool, builder: TokenStream, call: TokenStr
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-pub(crate) const HOOKS: [&str; 47] = [
+pub(crate) const HOOKS: [&str; 48] = [
     "form",
     "table",
     "infolist",
@@ -51,6 +51,7 @@ pub(crate) const HOOKS: [&str; 47] = [
     "edit_header_actions",
     "view_header_actions",
     "header_actions",
+    "join_row_form",
     "relation_managers",
     "record_sub_navigation",
     "header_widgets",

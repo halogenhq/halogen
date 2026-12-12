@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use crate::error_names;
 use crate::support::{ActingAsStaff, forge};
-use crate::support::{Queries, names, staff};
+use crate::support::{Queries, staff};
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
 fn venue_input(name: &str, fields: Value) -> Value {
@@ -481,8 +481,9 @@ async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Appl
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
     create!(Meetup::factory() { title: "Go night", venue: &loft }).await?;
-    // laravel-rust counts a relation of the records it finds in one query, grouped by the venue.
-    let counted = Queries::matching(|sql| names(sql, "meetups") && sql.contains("count(") && sql.contains("group by"));
+    let counted = Queries::matching(|sql| {
+        sql.contains("from meetups") && sql.contains("count(") && sql.contains("group by meetups.venue_id")
+    });
 
     app.halogen()
         .tenant(&forge)
@@ -493,11 +494,7 @@ async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Appl
         .equals("resource.infolist.components.7.name", "meetups_count")
         .equals("resource.infolist.components.7.label", "Meetups booked")
         .equals("record.meetups_count", 2);
-    assert_eq!(
-        counted.count(),
-        1,
-        "one query counts the venue's meetups with the record"
-    );
+    assert_eq!(counted.count(), 1, "one grouped query counts the bookings by venue");
     Ok(())
 }
 

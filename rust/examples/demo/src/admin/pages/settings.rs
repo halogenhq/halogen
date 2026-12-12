@@ -33,6 +33,7 @@ pub struct Settings {
 #[halogen::page(
     policy = AdminPolicy::view_settings,
     navigation_icon = Icon::Settings,
+    navigation_sort = 1,
     cluster = WebsiteCluster
 )]
 impl SettingsPage {

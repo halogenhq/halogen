@@ -30,12 +30,18 @@ type ResourceFormState interface {
 
 // UpdateState runs the AfterStateUpdated of the form's field under field.
 func (r *Resource[M, U]) UpdateState(ctx context.Context, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
-	access, err := bind.ResolveAccess(ctx, r.inputs)
+	return updateState(ctx, r.inputs, operation, field, state)
+}
+
+// updateState runs the AfterStateUpdated of the field under field of a
+// form of inputs, as UpdateState does.
+func updateState(ctx context.Context, inputs []bind.Input, operation schema.Operation, field string, state map[string]jsontext.Value) (schema.FormStatePatch, error) {
+	access, err := bind.ResolveAccess(ctx, inputs)
 	if err != nil {
 		return schema.FormStatePatch{}, err
 	}
-	reach := reach{inputs: r.inputs, access: access, operation: operation}
-	hooked := slices.IndexFunc(r.inputs, func(input bind.Input) bool {
+	reach := reach{inputs: inputs, access: access, operation: operation}
+	hooked := slices.IndexFunc(inputs, func(input bind.Input) bool {
 		return input.Field.Column == field && input.StateUpdated != nil
 	})
 	if hooked < 0 || !reach.isShown(field) {
@@ -49,7 +55,7 @@ func (r *Resource[M, U]) UpdateState(ctx context.Context, operation schema.Opera
 	if values == nil {
 		values = map[string]jsontext.Value{}
 	}
-	patch, err := r.inputs[hooked].StateUpdated(ctx, operation, values)
+	patch, err := inputs[hooked].StateUpdated(ctx, operation, values)
 	if err != nil {
 		return schema.FormStatePatch{}, err
 	}

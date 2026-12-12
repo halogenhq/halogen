@@ -1,0 +1,193 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A list's query builder keeps the readers that every rule matches, and an Or block those that any of its groups matches: an address that ends with a text and a language, a language and a status or a source, no last name through an inverse, a year in the panel's time zone, and a part of a name whatever its case. A tree with a constraint that the builder doesn't offer filters nothing, past the filters' defaults too.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "email",
+                    "filter[builder][0][operator]": "ends_with",
+                    "filter[builder][0][value]": "tran@example.net",
+                    "filter[builder][1][constraint]": "locale",
+                    "filter[builder][1][operator]": "is",
+                    "filter[builder][1][value]": "en"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 7,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "locale",
+                    "filter[builder][0][operator]": "is",
+                    "filter[builder][0][value]": "vi",
+                    "filter[builder][1][or][0][0][constraint]": "status",
+                    "filter[builder][1][or][0][0][operator]": "is",
+                    "filter[builder][1][or][0][0][value]": "bounced",
+                    "filter[builder][1][or][1][0][constraint]": "source",
+                    "filter[builder][1][or][1][0][operator]": "is",
+                    "filter[builder][1][or][1][0][value]": "import"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 62,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "last_name",
+                    "filter[builder][0][operator]": "is_filled.inverse"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 30,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "created_at",
+                    "filter[builder][0][operator]": "is_year",
+                    "filter[builder][0][value]": "2025"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 28,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "first_name",
+                    "filter[builder][0][operator]": "contains",
+                    "filter[builder][0][value]": "ANH"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 50,
+                        "$etc": true
+                    }
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/subscribers",
+                "query": {
+                    "filter[builder][0][constraint]": "first_name",
+                    "filter[builder][0][operator]": "contains",
+                    "filter[builder][0][value]": "ANH",
+                    "filter[builder][1][constraint]": "phone",
+                    "filter[builder][1][operator]": "equals",
+                    "filter[builder][1][value]": "0900"
+                },
+                "partial": {
+                    "component": "Halogen/Resources/Index",
+                    "only": [
+                        "records"
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": {
+                        "total": 500,
+                        "$etc": true
+                    }
+                }
+            }
+        }
+    ]
+}

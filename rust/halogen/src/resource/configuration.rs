@@ -2,7 +2,9 @@
 //! and query scope of its own.
 
 use super::{Labels, Resource};
+use crate::cluster::ClusterInfo;
 use crate::i18n::Label;
+use crate::schema::Icon;
 
 /// A value that configures one registration of a resource, which `#[halogen::resource(configuration =
 /// Shelf)]` declares and `PostResource::with_configuration(Shelf::Archived)` builds the resource
@@ -14,6 +16,10 @@ use crate::i18n::Label;
 /// when it returns none. The resource's `query` hook takes the configuration as a third argument, as
 /// `fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post>`, to narrow the
 /// registration's records.
+///
+/// A plugin's resource takes its place in the application's panel this way: the plugin's
+/// configuration carries the cluster or the navigation group that the application gives the plugin,
+/// which the resource's own arguments can't name.
 ///
 /// ```ignore
 /// #[derive(Default)]
@@ -55,6 +61,29 @@ pub trait ResourceConfiguration: Default + Send + Sync + 'static {
         None
     }
 
+    /// The cluster that the registration joins, in place of the resource's: its pages live under the
+    /// cluster's path and its item in the cluster's sub-navigation, such as
+    /// `Some(ClusterInfo::of::<WebsiteCluster>())`.
+    fn cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
+    /// The navigation group of the registration's item, in place of the resource's, such as
+    /// `Some(Desk::Administration.to_label())`. A registration in a cluster takes none.
+    fn navigation_group(&self) -> Option<Label> {
+        None
+    }
+
+    /// The icon of the registration's navigation item, in place of the resource's.
+    fn navigation_icon(&self) -> Option<Icon> {
+        None
+    }
+
+    /// The place of the registration's navigation item among its group's, in place of the resource's.
+    fn navigation_sort(&self) -> Option<i32> {
+        None
+    }
+
     /// Whether the registration creates records: its create page, or a simple resource's create
     /// modal. Without one, its list offers no create, and its create page and its store answer a
     /// `404`.
@@ -63,8 +92,13 @@ pub trait ResourceConfiguration: Default + Send + Sync + 'static {
     }
 }
 
-/// `labels`, a resource's labels as it declares them, with what `configuration` changes of them.
-pub fn configured_labels(labels: Labels, configuration: &impl ResourceConfiguration) -> Labels {
+/// `labels`, a resource's labels as it declares them, with what `configuration` changes of them, under
+/// the slug of the cluster that the configuration names, or else of `cluster`, the resource's own.
+pub fn configured_labels(
+    labels: Labels,
+    configuration: &impl ResourceConfiguration,
+    cluster: Option<ClusterInfo>,
+) -> Labels {
     let labels = match configuration.model_label() {
         Some(label) => labels.model_label(label),
         None => labels,
@@ -77,8 +111,16 @@ pub fn configured_labels(labels: Labels, configuration: &impl ResourceConfigurat
         Some(label) => labels.navigation_label(label),
         None => labels,
     };
-    match configuration.slug() {
+    let labels = match configuration.slug() {
         Some(slug) => labels.slug(slug),
+        None => labels,
+    };
+    // A member of a cluster lives under the cluster's path, which its slug is the whole of.
+    match configuration.cluster().or(cluster) {
+        Some(cluster) => {
+            let slug = cluster.path(&labels.slug);
+            labels.slug(&slug)
+        }
         None => labels,
     }
 }
@@ -138,14 +180,54 @@ mod tests {
     #[test]
     fn a_configuration_changes_the_labels_that_it_sets() {
         let declared = || Labels::new("Post");
-        let all = configured_labels(declared(), &Shelf::All);
+        let all = configured_labels(declared(), &Shelf::All, None);
         assert_eq!(all.slug, "posts");
         assert_eq!(all.navigation_label.text(), "Posts");
 
-        let archived = configured_labels(declared(), &Shelf::Archived);
+        let archived = configured_labels(declared(), &Shelf::Archived, None);
         assert_eq!(archived.slug, "archived-posts");
         assert_eq!(archived.model_label.text(), "post");
         assert_eq!(archived.plural_model_label.text(), "archived posts");
         assert_eq!(archived.navigation_label.text(), "Archived Posts");
+    }
+
+    struct WebsiteCluster;
+
+    impl crate::Cluster for WebsiteCluster {
+        const SLUG: &'static str = "website";
+        const TITLE: &'static str = "Website";
+    }
+
+    struct NewsroomCluster;
+
+    impl crate::Cluster for NewsroomCluster {
+        const SLUG: &'static str = "newsroom";
+        const TITLE: &'static str = "Newsroom";
+    }
+
+    /// Where a plugin's application files the plugin's resource.
+    #[derive(Default)]
+    struct Placement(Option<ClusterInfo>);
+
+    impl ResourceConfiguration for Placement {
+        fn cluster(&self) -> Option<ClusterInfo> {
+            self.0
+        }
+    }
+
+    #[test]
+    fn a_configured_cluster_puts_the_registration_under_its_path_in_place_of_the_resources() {
+        let declared = || Labels::new("Redirect");
+        let placed = Placement(Some(ClusterInfo::of::<WebsiteCluster>()));
+        assert_eq!(configured_labels(declared(), &placed, None).slug, "website/redirects");
+        assert_eq!(
+            configured_labels(declared(), &placed, Some(ClusterInfo::of::<NewsroomCluster>())).slug,
+            "website/redirects"
+        );
+        assert_eq!(
+            configured_labels(declared(), &Placement(None), Some(ClusterInfo::of::<NewsroomCluster>())).slug,
+            "newsroom/redirects"
+        );
+        assert_eq!(configured_labels(declared(), &Placement(None), None).slug, "redirects");
     }
 }

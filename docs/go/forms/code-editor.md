@@ -30,7 +30,7 @@ filament: CodeEditor
 `laravel.New` returns, for Shop with a code editor over a product's stock:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 1: the stock code editor edits text, which its column, a int, isn't: use a string, or a db.JSON column for JSON
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 1: the stock code editor edits text, which its column, of type int, isn't: use a string, or a db.JSON column for JSON
 ```
 
 </details>

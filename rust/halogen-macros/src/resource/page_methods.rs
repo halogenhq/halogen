@@ -71,6 +71,8 @@ pub(super) fn record_titles(declaration: &Declaration) -> syn::Result<TokenStrea
 /// The `page_heading` and `has_record_headings` of a resource with a `page_heading` hook, which takes
 /// the page, with the record of the edit and View pages, and the user, and the registration's
 /// configuration third when the resource has one. The hook may be `async`, to query the database.
+/// A hook that takes a `RecordLessPage` words the list and the create page alone, so the edit and
+/// View pages keep their default heading and load no record for it.
 fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
     let Declaration {
         args,
@@ -111,6 +113,26 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
         None => call,
     };
     let user = declaration.user;
+    if takes_record_less_page(hook) {
+        return Ok(quote! {
+            fn page_heading<'a>(
+                &'a self,
+                user: &'a #user,
+                page: ::halogen::HeadingPage<'a>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
+                ::std::boxed::Box::pin(async move {
+                    let page = match page {
+                        ::halogen::HeadingPage::Index => ::halogen::RecordLessPage::Index,
+                        ::halogen::HeadingPage::Create => ::halogen::RecordLessPage::Create,
+                        ::halogen::HeadingPage::Edit(_) | ::halogen::HeadingPage::View(_) => {
+                            return ::core::result::Result::Ok(::core::default::Default::default());
+                        }
+                    };
+                    #call
+                })
+            }
+        });
+    }
     Ok(quote! {
         fn page_heading<'a>(
             &'a self,
@@ -135,6 +157,21 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
             true
         }
     })
+}
+
+/// Whether `hook`'s first argument is a `RecordLessPage`, the list or the create page alone.
+fn takes_record_less_page(hook: &syn::ImplItemFn) -> bool {
+    let Some(syn::FnArg::Typed(page)) = hook.sig.inputs.first() else {
+        return false;
+    };
+    match &*page.ty {
+        syn::Type::Path(path) => path
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "RecordLessPage"),
+        _ => false,
+    }
 }
 
 /// The `Resource` methods of the pages' parts, with `title_column` the column of the record's title.
@@ -383,6 +420,38 @@ mod tests {
                 error.starts_with("`record_title` names the record from what it holds"),
                 "{error}"
             );
+        });
+    }
+
+    #[test]
+    fn a_page_heading_over_the_list_and_the_create_page_loads_no_record() {
+        let hook = quote!(
+            impl PostResource {
+                fn page_heading(page: RecordLessPage, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+                    Ok(PageHeading::default())
+                }
+            }
+        );
+        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
+        declared(args, hook, |declaration| {
+            let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
+            assert!(
+                code.contains(":: halogen :: HeadingPage :: Index => :: halogen :: RecordLessPage :: Index"),
+                "{code}"
+            );
+            assert!(
+                code.contains(
+                    ":: halogen :: HeadingPage :: Edit (_) | :: halogen :: HeadingPage :: View (_) => { return :: \
+                     core :: result :: Result :: Ok (:: core :: default :: Default :: default ()) ; }"
+                ),
+                "{code}"
+            );
+            assert!(
+                code.contains("PostResource :: page_heading (page , user , & self . configuration)"),
+                "{code}"
+            );
+            assert!(!code.contains("downcast"), "{code}");
+            assert!(!code.contains("has_record_headings"), "{code}");
         });
     }
 

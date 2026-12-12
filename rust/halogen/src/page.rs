@@ -566,6 +566,8 @@ pub(crate) type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<
 /// [`Panel::custom_page_with`]: crate::Panel::custom_page_with
 pub struct PageOptions<U> {
     slug: Option<String>,
+    /// The cluster in place of the page's.
+    cluster: Option<ClusterInfo>,
     title: Option<Label>,
     label: Option<Label>,
     /// The group in place of the page's, `Some(None)` for none.
@@ -589,6 +591,7 @@ impl<U> PageOptions<U> {
     pub(crate) fn new() -> Self {
         Self {
             slug: None,
+            cluster: None,
             title: None,
             label: None,
             group: None,
@@ -600,6 +603,16 @@ impl<U> PageOptions<U> {
     /// The page's path segment in this panel, under its cluster's when it joins one.
     pub fn slug(mut self, slug: impl Into<String>) -> Self {
         self.slug = Some(slug.into());
+        self
+    }
+
+    /// Files the page in `cluster` in this panel, in place of its own, such as
+    /// `ClusterInfo::of::<WebsiteCluster>()`: its path goes under the cluster's, as
+    /// `/admin/website/check-link`, and its item into the cluster's sub-navigation. A plugin's page
+    /// joins a cluster of the application's this way, which its own declaration can't name. A page in
+    /// a cluster takes no navigation group, since the cluster's item has one.
+    pub fn cluster(mut self, cluster: ClusterInfo) -> Self {
+        self.cluster = Some(cluster);
         self
     }
 
@@ -649,10 +662,32 @@ impl<U> PageOptions<U> {
         self
     }
 
-    /// The page's path under the panel: the options' slug or else `slug`, under `cluster`'s path.
+    /// The page's path under the panel: the options' slug or else `slug`, under the path of the
+    /// options' cluster, or else of `cluster`, the page's own.
     pub(crate) fn path(&self, slug: &str, cluster: Option<ClusterInfo>) -> String {
         let slug = self.slug.as_deref().unwrap_or(slug);
-        cluster.map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
+        self.cluster_or(cluster)
+            .map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
+    }
+
+    /// The options' cluster, or else `cluster`, the page's own.
+    pub(crate) fn cluster_or(&self, cluster: Option<ClusterInfo>) -> Option<ClusterInfo> {
+        self.cluster.or(cluster)
+    }
+
+    /// What keeps the page `name` from booting in this panel: a cluster and a navigation group both
+    /// set, since a member of a cluster shows in the cluster's sub-navigation.
+    pub(crate) fn problem(&self, name: &str) -> Option<String> {
+        let (Some(cluster), Some(Some(group))) = (self.cluster, self.group) else {
+            return None;
+        };
+        Some(format!(
+            "the page `{name}` joins the cluster `{}` and the navigation group `{}` in this panel: a member of a \
+             cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give the \
+             group to the cluster instead",
+            cluster.name(),
+            group.label()
+        ))
     }
 
     /// The options' title, or else the page's `title`.
@@ -745,8 +780,11 @@ impl<P: Page> Registered<P> {
         }
         if !P::HAS_SUBMIT {
             problems.extend(live_fields_problem(&self.form, &format!("{name}'s read-only form")));
+            problems.extend(after_validation_problem(
+                &self.form,
+                &format!("{name}'s read-only form"),
+            ));
         }
-        problems.extend(after_validation_problem(&self.form, &format!("{name}'s form")));
         problems.extend(form_action::problems::<P::User>(
             &format!("{name}'s form"),
             &self.form.actions().collect::<Vec<_>>(),
@@ -835,7 +873,9 @@ impl<P: Page> Registered<P> {
         validated
             .check_relationships(&self.form, user, &related, mounted.as_ref(), None)
             .await?;
-        Precognition::stop()?;
+        validated
+            .stop_precognition_after_step(&self.form, operation, user)
+            .await?;
         let mut values = validated.into_values();
         let stored = mounted.clone().map(Value::Object);
         let files = store_files(
@@ -950,7 +990,7 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
-        P::CLUSTER
+        self.options.cluster_or(P::CLUSTER)
     }
 
     fn routes(&self, route: &mut Router) {
@@ -1396,8 +1436,10 @@ fn field_problems<M: 'static>(name: &str, form: &Form<M>) -> Vec<String> {
 }
 
 /// The `unique` rules of `form`'s fields, which their `unique_in` name, ignoring `record`, the
-/// record that the form edits, when it is a record of the column's model.
-fn unique_in<'a, M: 'static>(
+/// record that the form edits, when it is a record of the column's model. A form without a table of
+/// its own, a page's, an action modal's or an auth page's, refuses a `unique` field without
+/// `unique_in` before it validates.
+pub(crate) fn unique_in<'a, M: 'static>(
     form: &'a Form<M>,
     record: Option<&'a (dyn Any + Send + Sync)>,
 ) -> impl FnMut(&'static str) -> laravel::validation::Rule + 'a {
@@ -1405,7 +1447,7 @@ fn unique_in<'a, M: 'static>(
         form.fields()
             .find(|field| field.name() == name)
             .and_then(|field| field.unique_in_rule(record))
-            .expect("a page refuses a `unique` field without `unique_in`")
+            .expect("a form without a table refuses a `unique` field without `unique_in`")
     }
 }
 
@@ -1734,15 +1776,17 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 /// The badges of `resource`'s sub-navigation on the record whose route key is `key`, by the items'
 /// URLs, as the deferred `subNavigationBadges`, which the page loads after it shows, so that counting
 /// doesn't hold up the visit: the `navigation_badge` of each resource nested under the record that
-/// has one, bound to the record, for a user who may list its records. None when no item has a badge.
-pub(crate) fn sub_navigation_badges<U: PanelUser>(
+/// has one, bound to the record, for a user who may list its records. In a panel that broadcasts, a
+/// write of those records reloads them, as it reloads the navigation's badges. None when no item
+/// has a badge.
+pub(crate) async fn sub_navigation_badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
-) -> Option<inertia::Prop> {
+) -> laravel::Result<Option<inertia::Prop>> {
     // A nested resource that has a badge offers one before a parent record binds it, which counts nothing.
-    let badged: Vec<String> = resource
+    let nested: Vec<&Arc<dyn Resource<U>>> = resource
         .navigation()
         .sub_navigation()
         .iter()
@@ -1751,13 +1795,32 @@ pub(crate) fn sub_navigation_badges<U: PanelUser>(
             _ => None,
         })
         .filter(|nested| nested.navigation().navigation_badge(user).is_some())
+        .collect();
+    if nested.is_empty() {
+        return Ok(None);
+    }
+    let mut listeners = Vec::new();
+    if crate::broadcast::is_connected(panel) {
+        let tenant = crate::tenancy::current_segment();
+        for nested in &nested {
+            // The bound resource's channel is the one that its writes under this record are heard on.
+            let path = record_page_path(resource.identity().slug(), key, nested.identity().slug());
+            let bound = panel.resource_at(user, &path).await?;
+            if bound.authorization().can_view_any(Some(user)).await? {
+                listeners.extend(crate::broadcast::resource_listeners(
+                    &panel.channel_path(),
+                    tenant.as_deref(),
+                    &*bound,
+                )?);
+            }
+        }
+    }
+    let badged: Vec<String> = nested
+        .iter()
         .map(|nested| nested.identity().slug().to_owned())
         .collect();
-    if badged.is_empty() {
-        return None;
-    }
     let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
-    Some(inertia::defer(async move || {
+    let badges = inertia::defer(async move || {
         let mut badges = std::collections::BTreeMap::new();
         for slug in badged {
             let path = record_page_path(resource.identity().slug(), &key, &slug);
@@ -1773,6 +1836,10 @@ pub(crate) fn sub_navigation_badges<U: PanelUser>(
             }
         }
         Ok::<_, laravel::Error>(badges)
+    });
+    Ok(Some(match listeners.is_empty() {
+        true => badges,
+        false => crate::broadcast::live(badges, &listeners),
     }))
 }
 
@@ -1830,6 +1897,42 @@ mod tests {
             active_icon: None,
         };
         options.navigation(navigation).group.map(HasLabel::label)
+    }
+
+    struct Website;
+
+    impl crate::Cluster for Website {
+        const SLUG: &'static str = "website";
+        const TITLE: &'static str = "Website";
+    }
+
+    #[test]
+    fn a_registrations_cluster_takes_the_page_under_its_path_in_place_of_the_pages_own() {
+        let website = ClusterInfo::of::<Website>();
+        let filed = PageOptions::<()>::new().cluster(website);
+        assert_eq!(filed.path("check-link", None), "website/check-link");
+        assert_eq!(filed.slug("links").path("check-link", None), "website/links");
+        assert_eq!(PageOptions::<()>::new().path("check-link", None), "check-link");
+        assert_eq!(
+            PageOptions::<()>::new().path("check-link", Some(website)),
+            "website/check-link"
+        );
+        assert!(
+            PageOptions::<()>::new()
+                .cluster(website)
+                .problem("CheckLinkPage")
+                .is_none()
+        );
+        let grouped = PageOptions::<()>::new().cluster(website).navigation_group(&EVENTS);
+        assert_eq!(
+            grouped
+                .problem("CheckLinkPage")
+                .as_deref()
+                .map(|problem| problem.split(':').next()),
+            Some(Some(
+                "the page `CheckLinkPage` joins the cluster `Website` and the navigation group `Events` in this panel"
+            ))
+        );
     }
 
     #[test]

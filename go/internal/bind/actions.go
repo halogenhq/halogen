@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -82,6 +83,9 @@ const (
 	BuiltinDetach     Builtin = "detach"
 	BuiltinAssociate  Builtin = "associate"
 	BuiltinDissociate Builtin = "dissociate"
+	// The built-ins that open the dialogs of a list's export and import.
+	BuiltinExport Builtin = "export"
+	BuiltinImport Builtin = "import"
 )
 
 // NewBuiltinAction returns the built-in action as Halogen declares it, of
@@ -111,6 +115,13 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.Schema.Icon = "plus"
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = "link"
+	case BuiltinExport, BuiltinImport:
+		action.LabelKey = "table." + string(builtin)
+		if kind == ActionBulk {
+			action.Schema.Icon = "download"
+		} else {
+			action.Schema.IsResourceAction = new(true)
+		}
 	}
 	if kind == ActionBulk {
 		action.Schema.DeselectRecordsAfterCompletion = new(true)
@@ -132,6 +143,9 @@ func (a *Action) LabelCreate(model string) {
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {
 	Schema schema.Action
+	// Type is the action's own type, which an entry's suffix action names,
+	// nil for a built-in.
+	Type reflect.Type
 	// Adjustments are what the components of the action's modal change for
 	// each request, as a form's do.
 	Adjustments []Adjustment
@@ -148,6 +162,12 @@ type Action struct {
 	Disabled func(ctx context.Context, record any) bool
 	// URL is where a URL action leads on record.
 	URL func(ctx context.Context, record any) (string, error)
+	// Optimistic, when set, returns the values that record's row shows at
+	// once as the action runs on it.
+	Optimistic func(ctx context.Context, record any) (map[string]jsontext.Value, error)
+	// Atomic is whether a bulk run runs on every selected record or on
+	// none, in one transaction.
+	Atomic bool
 	// Authorize says whether the user on ctx may run the action on record,
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
@@ -164,8 +184,23 @@ type Action struct {
 	// Modal, when set, returns what the action's modal shows of record for
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
+	// Content is the infolist that the action's modal shows of its record,
+	// above its fields, nil for none.
+	Content *Infolist
+	// Footers are the actions beside the modal's submit button, which run
+	// at the action's endpoint as {action}.{footer}.
+	Footers []*Action
+	// Parent is the action whose modal offers this one as a footer action,
+	// nil for another action.
+	Parent *Action
+	// FooterModal returns what a footer action's modal shows of record for
+	// the user on ctx, filled from parent, its parent's validated input.
+	FooterModal func(ctx context.Context, record any, parent any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
-	RateLimit *rate.Limit
+	RateLimit *RateLimit
+	// Downloads is a record action whose run answers with a file, which a
+	// one-time link runs once the request has checked the input.
+	Downloads bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
 	// Create is a relation manager's Create's write in place of the insert,
@@ -208,11 +243,44 @@ const (
 )
 
 // Result is what a run leads to: its toast, which Send sends on the
-// request, its toast as the page reads it, and where it goes.
+// request, its toast as the page reads it, and where it goes, as Leads
+// says.
 type Result struct {
-	Send         func(ctx context.Context)
+	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string
+	Leads        Leads
+	// Data is the run's application data as JSON, which no page shows, or
+	// DataErr why it doesn't encode.
+	Data    jsontext.Value
+	DataErr error
+	// Download is the file that a download action's run answers with.
+	Download *web.Response
+	// Partial is the steps of a run that did part of its work.
+	Partial *Partial
+}
+
+// Leads is how a run goes to its Redirect.
+type Leads int
+
+// The ways a run goes to its Redirect.
+const (
+	// LeadsVisit visits the page, as an Inertia visit.
+	LeadsVisit Leads = iota
+	// LeadsExternal loads the page whole, as another site's page needs.
+	LeadsExternal
+	// LeadsNewTab opens the page in a new tab, while the run's page stays.
+	LeadsNewTab
+)
+
+// Partial is the steps of a run that finished and those that didn't.
+type Partial struct {
+	Completed, Incomplete []Step
+}
+
+// Step is a step of a run, with why it didn't finish when it says.
+type Step struct {
+	Label, Reason string
 }
 
 // Skip is the error of a bulk action's run on one record that it skips,
@@ -257,7 +325,7 @@ type FormAction struct {
 	// the user on ctx, which the page loads as its actionModal prop.
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
-	RateLimit *rate.Limit
+	RateLimit *RateLimit
 	// Denied is how the page shows the action to a user whom its Authorize
 	// denies.
 	Denied Denied
@@ -274,8 +342,8 @@ func (a *FormAction) IsServer() bool {
 
 // FormActionsProblem says why nothing runs the form actions among actions
 // that the server runs, owner's, such as "the publish action's modal":
-// only a resource's create and edit forms run them. It is nil when there
-// are none.
+// only a resource's create and edit forms and the form of a schema page
+// that submits run them. It is nil when there are none.
 func FormActionsProblem(actions []FormAction, owner string) error {
 	var names []string
 	for _, action := range actions {
@@ -287,7 +355,7 @@ func FormActionsProblem(actions []FormAction, owner string) error {
 		return nil
 	}
 
-	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms run them", owner, strings.Join(names, ", "))
+	return fmt.Errorf("%s can't run the form actions %s: only a resource's create and edit forms and the form of a schema page that submits run them", owner, strings.Join(names, ", "))
 }
 
 // AddFormAction keeps action, a form action of a component that the probe
@@ -303,4 +371,13 @@ func (p *Probe) TakeFormActions() []FormAction {
 	p.formActions = nil
 
 	return actions
+}
+
+// RateLimit is how often one user may run an action, and the toast of a run
+// over it.
+type RateLimit struct {
+	Limit rate.Limit
+	// Notification, when set, sends the toast of a run over the limit, from
+	// how long the user waits, in place of the panel's.
+	Notification func(ctx context.Context, wait time.Duration) error
 }

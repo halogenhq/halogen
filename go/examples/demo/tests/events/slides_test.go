@@ -140,3 +140,20 @@ func TestTheFormOffersEachDeckUnderItsName(t *testing.T) {
 		t.Errorf("the decks' names are %v", names)
 	}
 }
+
+func TestASpeakersDeckUploadsUpToTheSlidesMaxSizeAndNoFurther(t *testing.T) {
+	client := tests.New(t)
+	organiser := moderator(t, client).WithHeader("Accept", "application/json")
+	sized := func(megabytes int) webtest.File {
+		file := deck("talk.pdf")
+		file.Content = append(file.Content, make([]byte, megabytes<<20)...)
+		return file
+	}
+	fields := url.Values{"resource": {"meetups"}, "field": {"slides"}}
+
+	// A deck over Laravel for Go's 16 MiB for a request with files, within
+	// the slides' 20 MiB.
+	token(organiser.Upload("/admin/forge/uploads", fields, sized(18)))
+
+	organiser.Upload("/admin/forge/uploads", fields, sized(21)).AssertStatus(413)
+}

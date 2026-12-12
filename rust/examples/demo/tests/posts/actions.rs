@@ -596,23 +596,18 @@ async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Applic
         .await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let events = event::fake();
+    // A missing author isn't a `ChangeAuthorInput`, so the run's body is written out.
     let precognition = |input: Value| {
         app.post(format!("/admin/forge/posts/{}/actions/change-author", post.id))
             .json(input)
             .acting_as_staff(&editor)
-            .header("accept", "application/json")
-            .header("precognition", "true")
-            .header("precognition-validate-only", "user_id")
+            .precognitive_only([ChangeAuthorInput::user_id])
     };
 
     precognition(json!({ "user_id": author.id }))
         .await
-        .assert_no_content()
-        .assert_header("precognition-success", "true");
-    precognition(json!({}))
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["user_id"]);
+        .assert_precognition_valid();
+    precognition(json!({})).await.assert_precognition_invalid(&["user_id"]);
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
     events.assert_not_dispatched::<ActionRan>();
     Ok(())

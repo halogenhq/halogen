@@ -3,6 +3,7 @@ use std::path::Path;
 use laravel::console::{Console, command};
 use laravel::prelude::Inject;
 use laravel::str::Str;
+use laravel::time::Timestamp;
 
 use super::edit;
 use super::make_component::{ModuleBuild, imported_packages, vite_config};
@@ -18,7 +19,8 @@ const ELEMENT_CASES_PACKAGES: &str =
 
 /// Create a plugin of the panel, with its asset module, for the panel's renderer or with `--element`
 /// as custom elements: in the application, with the test that it conforms with the panel's renderer,
-/// or with `--crate`, as a crate of its own under `packages/` that publishes as it is.
+/// or with `--crate`, as a crate of its own under `packages/` that publishes as it is, and with
+/// `--migration`, its table on every engine.
 #[command("make:halogen-plugin")]
 pub(super) async fn make_plugin(
     renderer: Inject<PanelRenderer>,
@@ -35,6 +37,10 @@ pub(super) async fn make_plugin(
     /// With `--crate`, the URL of the crate's repository, which its manifest names.
     #[arg(long, requires = "as_crate")]
     repository: Option<String>,
+    /// With `--crate`, a migration of the plugin's own table, which the plugin registers, and CI that
+    /// runs the tests on SQLite, PostgreSQL, MySQL and MariaDB.
+    #[arg(long, requires = "as_crate")]
+    migration: bool,
     /// Write the plugin's asset module as custom elements, which every renderer hosts, with a render
     /// hook's notice, rather than for the panel's renderer.
     #[arg(long)]
@@ -46,6 +52,7 @@ pub(super) async fn make_plugin(
     let options = as_crate.then_some(CrateOptions {
         vendor: vendor.as_deref(),
         repository: repository.as_deref(),
+        migration,
     });
     let made = flags
         .without_model("make:halogen-plugin")
@@ -53,11 +60,13 @@ pub(super) async fn make_plugin(
     report(console, made)
 }
 
-/// What `--crate` names: the vendor of a community plugin and the crate's repository.
+/// What `--crate` names: the vendor of a community plugin, the crate's repository, and whether the
+/// crate brings a table of its own.
 #[derive(Debug, Default)]
 pub(crate) struct CrateOptions<'a> {
     pub(crate) vendor: Option<&'a str>,
     pub(crate) repository: Option<&'a str>,
+    pub(crate) migration: bool,
 }
 
 /// Writes the plugin under the project at `base`, for `renderer` or, with `element`, as custom
@@ -117,7 +126,13 @@ struct Source {
 }
 
 impl Source {
-    fn of(plugin: &Plugin, renderer: &PanelRenderer, namespace: &str, element: bool, as_crate: bool) -> Self {
+    fn of(
+        plugin: &Plugin,
+        renderer: &PanelRenderer,
+        namespace: &str,
+        element: bool,
+        as_crate: Option<&CrateOptions>,
+    ) -> Self {
         let (name, kebab, title) = (&plugin.name, &plugin.kebab, &plugin.title);
         let (target, mut halogen) = match element {
             true => (
@@ -128,13 +143,16 @@ impl Source {
         };
         // A crate's plugin serves any panel, whatever its ID type.
         match as_crate {
-            true => halogen.extend(["Panel", "PanelId", "PanelUser", "Plugin"]),
-            false => halogen.extend(["Panel", "Plugin"]),
+            Some(_) => halogen.extend(["Panel", "PanelId", "PanelUser", "Plugin"]),
+            None => halogen.extend(["Panel", "Plugin"]),
         }
         let mut uses = vec![format!("use halogen::{{{}}};", halogen.join(", "))];
         match as_crate {
-            false => uses.push("use laravel::config::Section;".into()),
-            true => uses.push("use laravel::config::{Config, Env, Section};".into()),
+            None => uses.push("use laravel::config::Section;".into()),
+            Some(_) => uses.push("use laravel::config::{Config, Env, Section};".into()),
+        }
+        if as_crate.is_some_and(|options| options.migration) {
+            uses.push("use laravel::container::Registrar;".into());
         }
         uses.push("use laravel::embed::Embedded;".into());
         if element {
@@ -202,7 +220,7 @@ fn make_in_application(
         project.refuse_existing(path, force)?;
     }
 
-    let source = Source::of(plugin, renderer, kebab, element, false);
+    let source = Source::of(plugin, renderer, kebab, element, None);
     let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
     let values = [
         ("plugin", name.as_str()),
@@ -327,6 +345,10 @@ fn make_crate(
     if element {
         files.push((path("tests/elements.test.ts"), "plugin.crate.elements.test.ts.stub"));
     }
+    if options.migration {
+        files.push((path("build.rs"), "plugin.crate.build.rs.stub"));
+        files.push((migration_file(project, &root, snake), "plugin.crate.migration.rs.stub"));
+    }
     let assets = match element {
         true => [&module, &notice, &props_schema],
         false => [&module, &vite, &entry_file],
@@ -335,7 +357,7 @@ fn make_crate(
         project.refuse_existing(file, force)?;
     }
 
-    let source = Source::of(plugin, renderer, id, element, true);
+    let source = Source::of(plugin, renderer, id, element, Some(options));
     let renderer_name = renderer.path.rsplit("::").next().unwrap_or(renderer.path);
     let halogen_minor = env!("CARGO_PKG_VERSION")
         .rsplit_once('.')
@@ -375,11 +397,15 @@ fn make_crate(
             ),
         },
     };
+    let database = Database::of(options.migration);
+    let test_job = project.stub(database.test_job);
     let values = [
+        ("test_job", test_job.as_str()),
         ("plugin", name.as_str()),
         ("title", title),
         ("id", id),
         ("snake", snake),
+        ("table", snake),
         ("env", &snake.to_uppercase()),
         ("crate_name", &crate_name),
         ("lib", &lib),
@@ -402,6 +428,14 @@ fn make_crate(
         ("bundle_check", &frontend.bundle_check),
         ("bundle_files", &frontend.bundle_files),
         ("readme_frontend", &frontend.readme),
+        ("include_note", database.include_note),
+        ("include_database", database.include),
+        ("mysql_driver", database.mysql_driver),
+        ("migrations", database.migrations),
+        ("services", database.services),
+        ("readme_database", database.readme),
+        ("readme_drivers", database.readme_drivers),
+        ("readme_engines", &database.readme_engines(snake)),
     ];
 
     let mut notes = Vec::new();
@@ -487,6 +521,77 @@ fn make_crate(
          release with an API token names that repository as the crate's trusted publisher on crates.io."
     )));
     Ok(notes)
+}
+
+/// Where a crate's migration of its own table goes: the one that a run with `--force` wrote, or a new
+/// one named as `make:migration` names it.
+fn migration_file(project: &Project, root: &str, table: &str) -> String {
+    let directory = format!("{root}/database/migrations");
+    let suffix = format!("_create_{table}_table.rs");
+    let written = std::fs::read_dir(project.base.join(&directory)).ok().and_then(|files| {
+        files
+            .flatten()
+            .map(|file| file.file_name().to_string_lossy().into_owned())
+            .find(|file| file.ends_with(&suffix))
+    });
+    let file = written.unwrap_or_else(|| format!("{}{suffix}", Timestamp::now().strftime("%Y_%m_%d_%H%M%S")));
+    format!("{directory}/{file}")
+}
+
+/// What a table of the crate's own adds to its manifest, its source, its CI and its README: the
+/// migrations it publishes and registers, MySQL's driver for its tests, and the test legs of every
+/// engine, or nothing.
+struct Database {
+    test_job: &'static str,
+    include_note: &'static str,
+    include: &'static str,
+    mysql_driver: &'static str,
+    migrations: &'static str,
+    services: &'static str,
+    readme: &'static str,
+    readme_drivers: &'static str,
+}
+
+impl Database {
+    fn of(migration: bool) -> Self {
+        match migration {
+            false => Self {
+                test_job: "plugin.crate.ci.test.yml.stub",
+                include_note: "",
+                include: "",
+                mysql_driver: "",
+                migrations: "",
+                services: "",
+                readme: "",
+                readme_drivers: "SQLite's and PostgreSQL's",
+            },
+            true => Self {
+                test_job: "plugin.crate.ci.test.engines.yml.stub",
+                include_note: ", and the migrations in `database` with `build.rs`, which watches them",
+                include: ", \"/database\", \"/build.rs\"",
+                mysql_driver: ", \"database-mysql\"",
+                migrations: "\n\n// The plugin's tables, whose migrations `migrate` runs with the application's, in the order of their \
+                             names.\nlaravel::db::migrations!(fn migrations = \"database/migrations\");",
+                services: "\n\n    fn services(&self, app: &mut Registrar) {\n        app.migrations().add(migrations());\n    }",
+                readme: "\n## Migrations\n\nThe plugin's tables come from its migrations in `database/migrations`, which the \
+                         plugin registers, so the application's `migrate` creates them with its own, in the order of \
+                         their names. They run on the application's engine, whichever it is, and its CI runs the tests \
+                         on SQLite, PostgreSQL, MySQL and MariaDB.\n",
+                readme_drivers: "SQLite's, PostgreSQL's and MySQL's, which serves MariaDB too,",
+            },
+        }
+    }
+
+    /// The README's commands that run the tests on MySQL and MariaDB.
+    fn readme_engines(&self, snake: &str) -> String {
+        match self.mysql_driver.is_empty() {
+            true => String::new(),
+            false => format!(
+                "\nDATABASE_URL=mysql://root@127.0.0.1/{snake} cargo test\nDATABASE_URL=mariadb://root@127.0.0.1/{snake} \
+                 cargo test"
+            ),
+        }
+    }
 }
 
 /// What a crate's frontend adds to its manifest, its CI and its README: a build of the renderer's
@@ -669,6 +774,7 @@ mod tests {
         let options = CrateOptions {
             vendor: None,
             repository: Some("https://github.com/halogenhq/halogen-link-checker"),
+            migration: false,
         };
 
         let notes = make(
@@ -847,11 +953,150 @@ mod tests {
     }
 
     #[test]
+    fn a_plugin_crate_with_a_table_migrates_it_and_tests_on_every_engine() {
+        let project = Scratch::new("migration");
+        let options = CrateOptions {
+            migration: true,
+            ..CrateOptions::default()
+        };
+
+        make(
+            &project.0,
+            &PanelRenderer::of::<Fixture>(),
+            "LinkChecker",
+            Some(&options),
+            true,
+            false,
+        )
+        .unwrap();
+
+        let root = "packages/halogen-link-checker";
+        let migrations = project.0.join(format!("{root}/database/migrations"));
+        let migration = fs::read_dir(&migrations)
+            .unwrap()
+            .flatten()
+            .map(|file| file.file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert!(
+            matches!(migration.as_slice(), [file] if file.ends_with("_create_link_checker_table.rs") && file.len() == 46),
+            "{migration:?}"
+        );
+        let migration = project.read(&format!("{root}/database/migrations/{}", migration[0]));
+        assert!(
+            migration.contains(".create(\"link_checker\", move |table| {"),
+            "{migration}"
+        );
+        assert!(migration.contains("tx.driver()"), "{migration}");
+        assert!(!migration.contains("{{"), "{migration}");
+        assert_eq!(
+            project.read(&format!("{root}/build.rs")),
+            "// `laravel::db::migrations!` reads `database/migrations` as the crate compiles, so Cargo compiles it \
+             again when a\n// migration there is added, changed or renamed.\nfn main() {\n    \
+             println!(\"cargo::rerun-if-changed=database/migrations\");\n}\n"
+        );
+
+        let manifest = project.read(&format!("{root}/Cargo.toml"));
+        for line in [
+            "include = [\"/src\", \"/dist\", \"/database\", \"/build.rs\", \"/resources\",",
+            "features = [\"database-sqlite\", \"database-postgres\", \"database-mysql\"]",
+        ] {
+            assert!(manifest.contains(line), "{line}\n{manifest}");
+        }
+        let lib = project.read(&format!("{root}/src/lib.rs"));
+        for line in [
+            "use laravel::container::Registrar;",
+            "laravel::db::migrations!(fn migrations = \"database/migrations\");",
+            "    fn services(&self, app: &mut Registrar) {\n        app.migrations().add(migrations());\n    }",
+        ] {
+            assert!(lib.contains(line), "{line}\n{lib}");
+        }
+
+        // Its tests on each engine, every leg with the one service it names.
+        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
+        for line in [
+            "name: test (${{ matrix.name }})",
+            "          - name: SQLite\n            url: 'sqlite::memory:'",
+            "            postgres: postgres:18",
+            "            mysql: mysql:9.7",
+            "            mysql: mariadb:12.3",
+            "url: mariadb://root:password@127.0.0.1:3306/plugin",
+            "image: ${{ matrix.postgres || '' }}",
+            "image: ${{ matrix.mysql || '' }}",
+            "--health-cmd \"${{ matrix.health }}\"",
+            "DATABASE_URL: ${{ matrix.url }}",
+        ] {
+            assert!(ci.contains(line), "{line}\n{ci}");
+        }
+        assert!(!ci.contains("database: [sqlite, postgres]"), "{ci}");
+        assert!(!ci.replace("${{ ", "").contains("{{ "), "{ci}");
+
+        let readme = project.read(&format!("{root}/README.md"));
+        assert!(readme.contains("\n## Migrations\n"), "{readme}");
+        assert!(
+            readme.contains("DATABASE_URL=mariadb://root@127.0.0.1/link_checker cargo test"),
+            "{readme}"
+        );
+
+        // A second run with `--force` writes the same migration again, rather than a second one.
+        make(
+            &project.0,
+            &PanelRenderer::of::<Fixture>(),
+            "LinkChecker",
+            Some(&options),
+            true,
+            true,
+        )
+        .unwrap();
+        assert_eq!(fs::read_dir(&migrations).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_plugin_crate_without_a_table_keeps_to_sqlite_and_postgres() {
+        let project = Scratch::new("no-migration");
+
+        make(
+            &project.0,
+            &PanelRenderer::of::<Fixture>(),
+            "Rating",
+            Some(&CrateOptions::default()),
+            true,
+            false,
+        )
+        .unwrap();
+
+        let root = "packages/halogen-rating";
+        assert!(!project.0.join(format!("{root}/database")).exists());
+        assert!(!project.0.join(format!("{root}/build.rs")).exists());
+        let manifest = project.read(&format!("{root}/Cargo.toml"));
+        assert!(
+            manifest.contains(
+                "include = [\"/src\", \"/dist\", \"/resources\", \"/README.md\", \"/CHANGELOG.md\", \"/LICENSE-MIT\", \
+                 \"/LICENSE-APACHE\"]"
+            ),
+            "{manifest}"
+        );
+        assert!(!manifest.contains("database-mysql"), "{manifest}");
+        let lib = project.read(&format!("{root}/src/lib.rs"));
+        assert!(!lib.contains("migrations"), "{lib}");
+        assert!(!lib.contains("Registrar"), "{lib}");
+        let ci = project.read(&format!("{root}/.github/workflows/ci.yml"));
+        assert!(ci.contains("database: [sqlite, postgres]"), "{ci}");
+        assert!(!ci.contains("mysql"), "{ci}");
+        let readme = project.read(&format!("{root}/README.md"));
+        assert!(!readme.contains("## Migrations"), "{readme}");
+        assert!(
+            readme.contains("enable SQLite's and PostgreSQL's in its dev-dependencies"),
+            "{readme}"
+        );
+    }
+
+    #[test]
     fn a_community_plugin_crate_carries_its_vendors_name() {
         let project = Scratch::new("vendor");
         let options = CrateOptions {
             vendor: Some("Acme"),
             repository: None,
+            migration: false,
         };
 
         let notes = make(

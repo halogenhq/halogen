@@ -262,7 +262,8 @@ impl<'a> Finder<'a> {
 }
 
 /// The constructor that `call` builds a relation column with, as `count` in
-/// `TextColumn::count(Post::comments)`.
+/// `TextColumn::count(Post::comments)`. A `SelectColumn::relationship` writes its first argument,
+/// a foreign key column, so it is a column of the model as `Select::relationship` is.
 fn relation_constructor(call: &ExprCall) -> Option<String> {
     let Expr::Path(function) = &*call.func else {
         return None;
@@ -270,6 +271,7 @@ fn relation_constructor(call: &ExprCall) -> Option<String> {
     match function.path.segments.iter().collect::<Vec<_>>()[..] {
         [.., component, constructor]
             if component.ident.to_string().ends_with("Column")
+                && component.ident != "SelectColumn"
                 && ["relationship", "count", "exists", "sum", "avg"]
                     .contains(&constructor.ident.to_string().as_str()) =>
         {
@@ -631,6 +633,25 @@ mod tests {
         let keys: Vec<String> = shown.relations.iter().map(RelationColumn::key).collect();
         assert_eq!(keys, ["host__email", "venue__city"]);
         assert_eq!(shown.columns, ["title"]);
+    }
+
+    #[test]
+    fn a_relationship_select_column_shows_its_foreign_key_rather_than_a_relation() {
+        let model: Path = syn::parse_quote!(Post);
+        let table: syn::ImplItemFn = syn::parse_quote!(
+            fn table(table: Table<Post>) -> Table<Post> {
+                table.columns((
+                    SelectColumn::relationship(Post::category_id, Category::name).searchable_options(),
+                    TextColumn::relationship(Post::user, User::name),
+                ))
+            }
+        );
+        let shown = shown_columns(&model, &table);
+        assert_eq!(shown.columns, ["category_id"]);
+        let keys: Vec<String> = shown.relations.iter().map(RelationColumn::key).collect();
+        assert_eq!(keys, ["user__name"]);
+        let bound = bound_columns(&model, &table);
+        assert_eq!(bound.columns, ["category_id"]);
     }
 
     #[test]

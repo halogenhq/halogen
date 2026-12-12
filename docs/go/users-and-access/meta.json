@@ -2,6 +2,7 @@
   "title": "Users and access",
   "pages": [
     "---Guides---",
-    "panel-access"
+    "panel-access",
+    "email-verification"
   ]
 }

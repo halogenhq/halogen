@@ -24,6 +24,7 @@ func init() {
 		"actions/record-actions":           recordActions,
 		"actions/action-presentation":      actionPresentation,
 		"actions/toolbar-actions":          toolbarActions,
+		"actions/optimistic-actions":       optimisticActions,
 		"actions/relation-manager-actions": relationManagerActions,
 		"forms/form-actions":               formActions,
 		"forms/section-actions":            sectionActions,
@@ -142,6 +143,14 @@ func (FeatureSelected) Definition(d *action.Definition[post, struct{}]) *action.
 	return d.Label("Feature selected")
 }
 
+type DraftSelected struct{ runsEach }
+
+func (DraftSelected) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
+	return d.Label("Return to draft").Optimistic(func(p *post) *action.RowPatch {
+		return action.NewRowPatch().Set(&p.Status, "draft")
+	})
+}
+
 // runsOnForm is what every form action of the cases does: it allows
 // everyone and changes nothing.
 type runsOnForm struct{}
@@ -241,7 +250,7 @@ func recordActions(t testing.TB) []any {
 				action.NewRecordAction(Pin{}),
 				action.NewRecordAction(Archive{}),
 				action.NewURLAction[post]("View on the blog").
-					URLFunc(func(*post) string { return "https://forge.example/rust" }).
+					URLFunc(func(context.Context, *post) (string, error) { return "https://forge.example/rust", nil }).
 					OpenURLInNewTab(),
 			), first,
 			role("menuitem", "Pin"), role("menuitem", "Archive"), role("menuitem", "View on the blog"),
@@ -258,7 +267,7 @@ func recordActions(t testing.TB) []any {
 			onRows(action.NewActionGroup(
 				action.NewRecordAction(Unpublish{}),
 				action.NewRecordAction(Duplicate{}),
-				action.NewURLAction[post]("Preview").URLFunc(func(*post) string { return "/preview/1" }),
+				action.NewURLAction[post]("Preview").URLFunc(func(context.Context, *post) (string, error) { return "/preview/1", nil }),
 			)), first,
 			role("menuitem", "Unpublish"), role("menuitem", "Duplicate"), role("menuitem", "Preview"),
 		), openRowActions),
@@ -309,6 +318,17 @@ func toolbarActions(t testing.TB) []any {
 			onToolbar(action.NewActionGroup(action.NewBulkAction(ArchiveSelected{}), action.NewBulkAction(FeatureSelected{}))), posts,
 			role("button", "Archive selected"), role("button", "Feature selected"),
 		), selectRow),
+	}
+}
+
+func optimisticActions(t testing.TB) []any {
+	return []any{
+		clicking(actionsCase(t, "a bulk action whose selected rows show its outcome at once",
+			func(r *halogen.Resource[post, staff]) *halogen.Resource[post, staff] {
+				return r.RecordActions().ToolbarActions(action.NewBulkAction(DraftSelected{}))
+			}, posts,
+			role("button", "Return to draft"),
+		), roleNamed("checkbox", "table.selection.select_row")),
 	}
 }
 

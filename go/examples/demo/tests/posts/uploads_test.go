@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
 	"demo/tests"
@@ -226,4 +227,14 @@ func postTitle(t *testing.T, ctx context.Context, id int64) string {
 	}
 
 	return post.Title
+}
+
+func TestASaveOverTheServersLimitSaysHowLargeAnImageMayBe(t *testing.T) {
+	client := tests.New(t)
+	author := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "author")
+
+	toast := author.Get("/admin/forge/posts/create").AssertOK().Prop[schema.ErrorNotification]("panel.errorNotifications.413")
+	if toast.Title != "Too large to save" || toast.Body == nil || *toast.Body != "Images must be under 16 MB: export a smaller one and try again." {
+		t.Errorf("a save over the limit shows %+v", toast)
+	}
 }

@@ -1,7 +1,8 @@
 //! What the reference app has no place for yet: a custom page and a dashboard that join a cluster.
 //! They live under the cluster's path, start their breadcrumbs with its, show its sub-navigation,
 //! whose badges load after the page, and run their header actions there. The cluster's own item
-//! takes a badge, and the home dashboard stays out of a cluster.
+//! takes a badge, and the home dashboard stays out of a cluster, as a page that its registration
+//! files in a cluster stays out of a navigation group.
 
 use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -188,6 +189,36 @@ impl PageAction<ReportsPage> for Share {
     }
 }
 
+/// A custom page that declares no cluster, which a registration may file in one.
+struct ArchivePage;
+
+impl CustomPage for ArchivePage {
+    type User = User;
+    type Props = ();
+    type Query = ();
+
+    const COMPONENT: &'static str = "Reports";
+    const SLUG: &'static str = "archive";
+
+    fn title() -> halogen::i18n::Label {
+        "Archive".into()
+    }
+
+    async fn authorize(_user: &User) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+/// The panel's sidebar groups.
+#[derive(Clone, Copy, halogen::HasLabel)]
+enum Desk {
+    Reading,
+}
+
 /// A home dashboard that names a cluster, which the boot refuses.
 struct Home;
 
@@ -263,6 +294,19 @@ fn the_boot_keeps_the_home_dashboard_out_of_a_cluster() {
     let report = boot_report(&panel().dashboard::<Home>());
     assert!(
         report.contains("Home is the home dashboard and joins the cluster `Insights`"),
+        "{report}"
+    );
+}
+
+#[test]
+fn the_boot_keeps_a_page_that_its_registration_files_in_a_cluster_out_of_a_navigation_group() {
+    assert_panel_boots(&panel().custom_page_with::<ArchivePage>(|page| page.cluster(ClusterInfo::of::<Insights>())));
+    let report = boot_report(&panel().custom_page_with::<ArchivePage>(|page| {
+        page.cluster(ClusterInfo::of::<Insights>())
+            .navigation_group(&Desk::Reading)
+    }));
+    assert!(
+        report.contains("the page `ArchivePage` joins the cluster `Insights` and the navigation group `Reading`"),
         "{report}"
     );
 }

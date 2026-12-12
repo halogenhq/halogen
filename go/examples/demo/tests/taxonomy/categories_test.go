@@ -125,3 +125,22 @@ func TestASectionNeverNestsUnderASectionOfItsOwn(t *testing.T) {
 		t.Errorf("Industry sits under %d, not at the top", *industry.ParentID)
 	}
 }
+
+func TestTheSectionsListSendsEverySectionForTheBrowserToSortAndSearch(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sections, err := model.Query[models.Category]().WhereEq("publication_id", forge.ID).Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	list := editor.Get("/admin/forge/categories?per_page=10").AssertOK().
+		AssertProp("resource.table.clientSide", true).
+		AssertProp("query.perPage", float64(1000))
+	halogentest.AssertCountTableRecords(t, list, sections)
+}

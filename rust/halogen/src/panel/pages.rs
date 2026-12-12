@@ -14,7 +14,7 @@ use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::http::PanelUser;
-use crate::page::{Page, PageOptions, Registered};
+use crate::page::{AnyPage, Page, PageOptions, Registered};
 use crate::panel_id::PanelId;
 use crate::resource::Resource;
 use crate::resource_url::RedirectPage;
@@ -170,9 +170,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     ///     .page_with::<SettingsPage>(|page| page.slug("preferences").navigation_label("Preferences"))
     /// ```
     pub fn page_with<P: Page<User = U>>(mut self, configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>) -> Self {
-        let page = Registered::<P>::new::<I>(configure(PageOptions::new()));
+        let options = configure(PageOptions::new());
+        if let Some(problem) = options.problem(short_name::<P>()) {
+            self.checks.problem(problem);
+        }
+        let page = Registered::<P>::new::<I>(options);
         self.checks.page(&page);
-        if let Some(cluster) = P::CLUSTER {
+        if let Some(cluster) = page.cluster() {
             self.join_cluster(cluster);
         }
         self.bind(format!("the page `{}`", short_name::<P>()));
@@ -229,9 +233,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         mut self,
         configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>,
     ) -> Self {
-        let page = RegisteredPage::<P>::new::<I>(configure(PageOptions::new()));
+        let options = configure(PageOptions::new());
+        if let Some(problem) = options.problem(short_name::<P>()) {
+            self.checks.problem(problem);
+        }
+        let page = RegisteredPage::<P>::new::<I>(options);
         self.checks.custom_page(&page);
-        if let Some(cluster) = <P as CustomPage>::CLUSTER {
+        if let Some(cluster) = page.cluster() {
             self.join_cluster(cluster);
         }
         self.bind(format!("the page `{}`", short_name::<P>()));

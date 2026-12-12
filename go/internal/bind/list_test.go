@@ -11,19 +11,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func TestAContainsPatternMatchesTheUsersTextLiterally(t *testing.T) {
-	for term, want := range map[string]string{
-		"rust":     "%rust%",
-		"100%":     "%100!%%",
-		"snake_ca": "%snake!_ca%",
-		"wow!":     "%wow!!%",
-	} {
-		if got := bind.ContainsPattern(term); got != want {
-			t.Errorf("the pattern of %q is %q, not %q", term, got, want)
-		}
-	}
-}
-
 // fieldStateCase is a case of conformance/vectors/field-state-cases.json.
 type fieldStateCase struct {
 	Name   string `json:"name"`

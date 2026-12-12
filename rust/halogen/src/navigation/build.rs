@@ -414,8 +414,8 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
 /// room, an item that names a resource, a page or a cluster that the panel doesn't register, or a
 /// member of a cluster, which shows in the cluster's sub-navigation, two items that name one, an
 /// Activity item of a panel without the page, or beside another (see [`Panel::navigation_item`]),
-/// and a parent, which an item, a resource or a page names, that the item can't nest under (see
-/// [`parent_problem`]).
+/// a parent, which an item, a resource or a page names, that the item can't nest under (see
+/// [`parent_problem`]), and a cluster member's active icon, which its sub-navigation doesn't show.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = panel.shell.problems();
     let items = &panel.navigation_items;
@@ -472,6 +472,26 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     children.extend(declared_children(panel));
     for child in &children {
         problems.extend(parent_problem(panel, child));
+    }
+    let resources = panel
+        .resources
+        .iter()
+        .filter(|resource| resource.navigation().navigation_active_icon().is_some())
+        .filter_map(|resource| Some((resource.identity().slug().to_owned(), resource.identity().cluster()?)));
+    let pages = panel
+        .pages
+        .iter()
+        .filter(|page| {
+            page.navigation()
+                .is_some_and(|navigation| navigation.active_icon.is_some())
+        })
+        .filter_map(|page| Some((page.slug().to_owned(), page.cluster()?)));
+    for (name, cluster) in resources.chain(pages) {
+        problems.push(format!(
+            "the navigation item `{name}` joins the cluster `{}`, whose sub-navigation keeps its items' icons: \
+             leave out its active icon",
+            cluster.name()
+        ));
     }
     problems
 }

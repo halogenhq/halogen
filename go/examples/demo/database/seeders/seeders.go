@@ -6,11 +6,13 @@ package seeders
 
 import (
 	"context"
+	"embed"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/storage"
 
 	"demo/models"
 )
@@ -23,6 +25,28 @@ var All = []laravel.Seeder{
 func database(ctx context.Context) error {
 	for _, seed := range []func(context.Context) error{staff, publications, newsroom, events, audience} {
 		if err := seed(ctx); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// media holds the files that the seed's records name: the covers, the
+// venues' photos, the first meetup's deck and the staff's portraits.
+//
+//go:embed media
+var media embed.FS
+
+// store puts the seed's file of each of paths on the disk named disk, under
+// the path that its record names.
+func store(ctx context.Context, disk string, paths ...string) error {
+	for _, path := range paths {
+		contents, err := media.ReadFile("media/" + path)
+		if err != nil {
+			return err
+		}
+		if err := storage.Use(disk).Put(ctx, path, contents); err != nil {
 			return err
 		}
 	}

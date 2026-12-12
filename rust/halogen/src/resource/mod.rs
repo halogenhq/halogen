@@ -97,10 +97,25 @@ impl std::fmt::Debug for ParentRecord {
 /// kept, by the nested resource's slug.
 const NESTED_PARENT: &str = "halogen.nested_parent.";
 
+/// The prefix of the keys of the request's context under which a nested resource's path under its
+/// parent record is kept, by the nested resource's slug.
+const NESTED_PATH: &str = "halogen.nested_path.";
+
 /// Keeps in the request's context that the nested resource at `slug` is bound to the parent record
-/// whose route key is `key`, so that the URLs of its records' pages name that record.
-pub(crate) fn bind_parent(slug: &str, key: &str) {
+/// whose route key is `key`, at `path`, so that the URLs of its records' pages name that record and
+/// its writes are heard where its list listens.
+pub(crate) fn bind_parent(slug: &str, key: &str, path: &str) {
     laravel::context::add_hidden(&format!("{NESTED_PARENT}{slug}"), key);
+    laravel::context::add_hidden(&format!("{NESTED_PATH}{slug}"), path);
+}
+
+/// The path of the resource at `slug` in the current request, which its write events name: a nested
+/// resource's under the parent record that binds it, as `meetups/12/agenda-items`, and `slug` itself
+/// otherwise.
+pub fn bound_slug(slug: &str) -> String {
+    laravel::context::Context::current()
+        .and_then(|_| laravel::context::get_hidden(&format!("{NESTED_PATH}{slug}")))
+        .unwrap_or_else(|| slug.to_owned())
 }
 
 /// The route key of the parent record that binds the nested resource at `slug` in the current

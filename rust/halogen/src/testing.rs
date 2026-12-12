@@ -77,6 +77,7 @@ mod plugin;
 mod plugin_app;
 #[cfg(feature = "contract-checks")]
 mod plugin_props;
+mod precognition;
 mod queue;
 mod renderer;
 mod rows;
@@ -125,6 +126,7 @@ pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::password_confirmation::ConfirmsPasswords;
 pub use self::plugin::{assert_plugin_conforms, assert_plugin_conforms_in};
 pub use self::plugin_app::{FixtureUser, plugin_app};
+pub use self::precognition::{AssertsPrecognition, PrecognitiveRequests};
 pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, FakeExportFormat, ImportMapping, ImportOutcome};
@@ -158,6 +160,7 @@ pub mod prelude {
         assert_tenant_isolation, assert_tenant_owns, assert_write_event,
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
+    pub use super::{AssertsPrecognition, PrecognitiveRequests};
     pub use super::{
         CollaborationAssertions, DiscussionBroadcastAssertions, DiscussionMailAssertions,
         DiscussionNotificationAssertions, MessageInput,

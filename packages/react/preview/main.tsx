@@ -2,7 +2,7 @@ import '@halogenhq/core/fonts.css';
 import '@/css/app.css';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
-import { previewClient, type PreviewScene } from './http';
+import { previewClient, type PreviewScene } from './client';
 import { atRest } from './rest';
 import { scenePage, SceneView } from './scene';
 

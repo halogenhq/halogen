@@ -1,16 +1,27 @@
-import type { Column, TableQuery } from '@halogenhq/core';
+import { foldSearch, type Column, type TableQuery } from '@halogenhq/core';
 import { mergeDataIntoQueryString, type RequestPayload } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import {
     columnFilteringFeature,
+    constructFilterFn,
     createFilteredRowModel,
     createSortedRowModel,
-    filterFn_includesString,
     globalFilteringFeature,
     sortFn_text,
     tableFeatures,
 } from '@tanstack/react-table';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
+
+/**
+ * Keeps the rows whose value holds the searched text, whatever their case and accents, as the server's search folds
+ * them: TanStack's `includesString`, over folded text.
+ */
+const includesFolded = constructFilterFn({
+    filter: (dataValue: string | undefined, filterValue: string) => Boolean(dataValue?.includes(filterValue)),
+    autoRemove: (value: unknown) => !value,
+    resolveFilterValue: (value: unknown) => foldSearch(String(value)),
+    resolveDataValue: (value: unknown) => (value == null ? undefined : foldSearch(String(value))),
+});
 
 /**
  * The TanStack features of a client-side table: those of every list, with the row models that sort its records and
@@ -24,7 +35,7 @@ const features = tableFeatures({
     filteredRowModel: createFilteredRowModel(),
     // Text sorts without case, and every other value as it compares, which ISO 8601 dates and times do in time order.
     sortFns: { text: sortFn_text },
-    filterFns: { includesString: filterFn_includesString },
+    filterFns: { includesString: includesFolded },
 });
 
 /**

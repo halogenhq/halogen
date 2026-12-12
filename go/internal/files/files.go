@@ -385,10 +385,17 @@ func PendingBytes(ctx context.Context, files Storage, owner string) (int64, erro
 // Prune deletes the uploads on the files disk that no save took within
 // their day, and returns how many it deleted.
 func Prune(ctx context.Context, files Storage) (int, error) {
+	return PruneOlder(ctx, files, TemporaryDirectory, UploadLifetime)
+}
+
+// PruneOlder deletes the files in directory of the files disk, at any
+// depth, last written more than lifetime ago, and returns how many it
+// deleted.
+func PruneOlder(ctx context.Context, files Storage, directory string, lifetime time.Duration) (int, error) {
 	disk := files.Use(ctx)
-	cutoff := date.Now(ctx).Add(-UploadLifetime)
+	cutoff := date.Now(ctx).Add(-lifetime)
 	var stale []string
-	for path, err := range disk.AllFiles(ctx, TemporaryDirectory) {
+	for path, err := range disk.AllFiles(ctx, directory) {
 		if err != nil {
 			return 0, err
 		}

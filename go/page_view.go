@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/inertia"
@@ -54,11 +55,11 @@ func (r *Resource[M, U]) bootEntries(probe *bind.Probe, p *M, form []bind.Entry)
 	}
 	var problems []error
 	for _, entry := range infolist.Entries {
-		if entry.SuffixAction == "" {
+		if entry.SuffixAction == nil {
 			continue
 		}
-		_, inRecord := findAction(r.actions.bound[placeRecord], entry.SuffixAction)
-		_, inHeader := findAction(r.actions.bound[placeViewHeader], entry.SuffixAction)
+		_, inRecord := findActionOf(r.actions.bound[placeRecord], entry.SuffixAction)
+		_, inHeader := findActionOf(r.actions.bound[placeViewHeader], entry.SuffixAction)
 		if !inRecord && !inHeader {
 			problems = append(problems, fmt.Errorf("its infolist's %s entry shows the %s action, which isn't one of its record actions: add it to RecordActions or ViewHeaderActions", entry.Name, entry.SuffixAction))
 		}
@@ -122,7 +123,7 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 	}
 	actions := map[string]schema.EntryAction{}
 	for _, entry := range all {
-		if hidden[entry.Name] || entry.SuffixAction == "" && entry.SuffixURLAction == nil {
+		if hidden[entry.Name] || entry.SuffixAction == nil && entry.SuffixURLAction == nil {
 			continue
 		}
 		action, err := suffix(ctx, entry, record)
@@ -169,14 +170,14 @@ func (r *Resource[M, U]) lazyEntries(ctx context.Context, record any, section st
 func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.Entry, hidden map[string]bool, operation schema.Operation, section string) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	var shown []bind.Entry
-	var relations []string
+	var relations []bind.Relation
 	for _, entry := range all {
 		if entry.Lazy != section || hidden[entry.Name] || entry.IsHiddenOn(operation) {
 			continue
 		}
 		shown = append(shown, entry)
 		for _, relation := range entry.Relations {
-			if !slices.Contains(relations, relation) {
+			if !slices.ContainsFunc(relations, func(loaded bind.Relation) bool { return loaded.Name == relation.Name }) {
 				relations = append(relations, relation)
 			}
 		}
@@ -185,17 +186,23 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 		return states, nil
 	}
 	stored := record.(*M)
-	if len(relations) > 0 {
-		if err := model.Load(ctx, stored, relations...); err != nil {
-			return states, err
-		}
+	if err := loadRelations(ctx, stored, relations); err != nil {
+		return states, err
 	}
-	attributes, err := wireRecord(stored)
+
+	return entryStates(ctx, stored, shown)
+}
+
+// entryStates returns the states and URLs of the entries of shown on
+// record.
+func entryStates(ctx context.Context, record any, shown []bind.Entry) (schema.EntryStates, error) {
+	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
+	attributes, err := wireRecord(record)
 	if err != nil {
 		return states, err
 	}
 	for _, entry := range shown {
-		value, err := entry.State(ctx, stored, attributes)
+		value, err := entry.State(ctx, record, attributes)
 		if err != nil {
 			return states, err
 		}
@@ -205,13 +212,171 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 		}
 		states.Values[entry.Name] = encoded
 		if entry.URL != nil {
-			if location := entry.URL(stored); location != "" {
+			if location := entry.URL(record); location != "" {
 				states.URLs[entry.Name] = location
 			}
 		}
 	}
 
 	return states, nil
+}
+
+// modalContent returns the states of the entries of content, the infolist
+// of an action's modal, on record, but those that the user on ctx may not
+// see or that record doesn't show.
+func modalContent(ctx context.Context, content *bind.Infolist, record any) (*schema.EntryStates, error) {
+	hidden, err := hiddenEntries(ctx, content.Entries, record)
+	if err != nil {
+		return nil, err
+	}
+	var shown []bind.Entry
+	for _, entry := range content.Entries {
+		if !hidden[entry.Name] {
+			shown = append(shown, entry)
+		}
+	}
+	states, err := entryStates(ctx, record, shown)
+
+	return &states, err
+}
+
+// loadRelations loads relations into stored, each through the panel's
+// resource of its related model, as a relationship's options and columns
+// keep to it: the related records of its scope, and none for a user whom it
+// doesn't let list them. A relation whose model has no resource in the
+// panel loads whole.
+func loadRelations[M any](ctx context.Context, stored *M, relations []bind.Relation) error {
+	panel, _ := ctx.Value(panelKey{}).(requestPanel)
+	var loaded, denied []bind.Relation
+	scoped := map[string]scopedResource{}
+	for _, relation := range relations {
+		if panel != nil {
+			if related, ok := panel.resourceOf(modelOf(relation.Related)); ok {
+				allowed, err := isAllowed(related.AuthorizeViewAny(ctx))
+				if err != nil {
+					return err
+				}
+				if !allowed {
+					denied = append(denied, relation)
+					continue
+				}
+				scoped[relation.Name] = related
+			}
+		}
+		loaded = append(loaded, relation)
+	}
+	if len(loaded) > 0 {
+		names := make([]string, len(loaded))
+		for i, relation := range loaded {
+			names[i] = relation.Name
+		}
+		if err := model.Load(ctx, stored, names...); err != nil {
+			return err
+		}
+	}
+	record := reflect.ValueOf(stored).Elem()
+	for _, relation := range loaded {
+		if related, ok := scoped[relation.Name]; ok {
+			if err := keepReached(ctx, related, record.FieldByIndex(relation.Index)); err != nil {
+				return err
+			}
+		}
+	}
+	// The resource's own query may have loaded them.
+	for _, relation := range denied {
+		record.FieldByIndex(relation.Index).SetZero()
+	}
+
+	return nil
+}
+
+// modelOf returns the model of a relationship's records of type element:
+// element itself, or the model that a join row's element embeds.
+func modelOf(element reflect.Type) reflect.Type {
+	for i := range element.NumField() {
+		if element.Field(i).Tag.Get("model") != "join" {
+			continue
+		}
+		for j := range element.NumField() {
+			if element.Field(j).Anonymous {
+				return element.Field(j).Type
+			}
+		}
+	}
+
+	return element
+}
+
+// keepReached leaves in field, a relationship's field that holds its loaded
+// records, those that related lets the user on ctx reach.
+func keepReached(ctx context.Context, related scopedResource, field reflect.Value) error {
+	var items []reflect.Value
+	switch {
+	case field.Kind() == reflect.Slice:
+		for i := range field.Len() {
+			items = append(items, field.Index(i))
+		}
+	case !field.IsZero():
+		items = []reflect.Value{field}
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	records := make([]any, len(items))
+	for i, item := range items {
+		records[i] = item.Interface()
+	}
+	reached, err := related.reached(ctx, records)
+	if err != nil {
+		return err
+	}
+	if field.Kind() != reflect.Slice {
+		if !reached[0] {
+			field.SetZero()
+		}
+		return nil
+	}
+	kept := reflect.MakeSlice(field.Type(), 0, len(items))
+	for i, item := range items {
+		if reached[i] {
+			kept = reflect.Append(kept, item)
+		}
+	}
+	field.Set(kept)
+
+	return nil
+}
+
+// reached reports for each of records, records of the resource's model or
+// join rows' elements that embed one, whether the user on ctx may reach it
+// through the resource.
+func (r *Resource[M, U]) reached(ctx context.Context, records []any) ([]bool, error) {
+	keys := make([]any, len(records))
+	for i, record := range records {
+		key, err := model.RouteKey(record, r.keyColumn)
+		if err != nil {
+			return nil, err
+		}
+		keys[i] = key
+	}
+	found, err := r.scoped(ctx).WhereIn(r.keyColumn, keys).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in := make(map[string]bool, len(found))
+	for i := range found {
+		key, err := model.RouteKey(&found[i], r.keyColumn)
+		if err != nil {
+			return nil, err
+		}
+		in[fmt.Sprint(key)] = true
+	}
+	reached := make([]bool, len(keys))
+	for i, key := range keys {
+		reached[i] = in[fmt.Sprint(key)]
+	}
+
+	return reached, nil
 }
 
 // hiddenEntries returns the names of the entries among all that the user on
@@ -278,8 +443,8 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schem
 	}
 	maps.Copy(kept, shown.values)
 	props.Record = kept
-	props.OptionLabels = schema.Nullable[schema.OptionLabels]{}
-	// Only the form reads its file fields' URLs.
+	// Only the form reads its selects' labels and its file fields' URLs.
+	delete(lazy, "optionLabels")
 	delete(lazy, "fileUrls")
 	for _, section := range shown.lazy {
 		lazy["lazyEntries."+section] = inertia.Optional(func(ctx context.Context) (schema.EntryStates, error) {
@@ -316,7 +481,7 @@ func (pg *resourcePages[U]) suffixAction(r *web.Request, entry bind.Entry, recor
 		items = []bind.ActionItem{{Action: entry.SuffixURLAction}}
 	} else {
 		for _, place := range []actionPlace{placeRecord, placeViewHeader} {
-			if action, ok := findAction(pg.placed(place), entry.SuffixAction); ok {
+			if action, ok := findActionOf(pg.placed(place), entry.SuffixAction); ok {
 				items = []bind.ActionItem{{Action: action}}
 				break
 			}

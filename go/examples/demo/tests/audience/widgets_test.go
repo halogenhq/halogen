@@ -1,0 +1,83 @@
+package audience
+
+import (
+	"slices"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/admin/widgets"
+	"demo/models"
+	"demo/tests"
+)
+
+// community returns a browser of the seeded moderator, who runs the
+// mailing list.
+func community(t *testing.T, client *laraveltest.Client) *webtest.Client {
+	t.Helper()
+
+	return halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+}
+
+func TestTheSubscribersListShowsTheAudiencesGrowthAndItsStatuses(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	moderator := community(t, client)
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	list := moderator.Get("/admin/forge/subscribers").AssertOK().
+		AssertProp("headerWidgets.0.name", "audience-growth").
+		AssertProp("headerWidgets.0.component", "ChartWidget").
+		AssertProp("headerWidgets.0.heading", "Audience growth").
+		AssertProp("headerWidgets.1.name", "subscribers-by-status").
+		AssertPropMissing("widget:subscribers-by-status")
+	if growth := halogentest.ChartData[widgets.AudienceGrowth](t, list); growth.Type != schema.ChartTypeArea || len(growth.Labels) != 12 {
+		t.Errorf("the growth is a %s of %d months", growth.Type, len(growth.Labels))
+	}
+	statuses := halogentest.ChartData[widgets.SubscribersByStatus](t, list)
+	if statuses.Type != schema.ChartTypePie || !slices.Equal(statuses.Labels, []string{"Pending", "Subscribed", "Unsubscribed", "Bounced"}) {
+		t.Errorf("the statuses are a %s of %v", statuses.Type, statuses.Labels)
+	}
+	for i, status := range []models.SubscriberStatus{models.SubscriberStatusPending, models.SubscriberStatusSubscribed, models.SubscriberStatusUnsubscribed, models.SubscriberStatusBounced} {
+		readers, err := model.Query[models.Subscriber]().WhereEq("publication_id", forge.ID).WhereEq("status", status).Count(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := statuses.Datasets[0].Data[i]; got != float64(readers) {
+			t.Errorf("the chart counts %v %s readers, not %d", got, status, readers)
+		}
+	}
+}
+
+func TestTheAudienceGrowthGoesBackAsFarAsItsFilterPicks(t *testing.T) {
+	client := tests.New(t)
+	moderator := community(t, client)
+	growth := func(query string) schema.Chart {
+		return halogentest.ChartData[widgets.AudienceGrowth](t, moderator.Get("/admin/forge/subscribers"+query).AssertOK())
+	}
+
+	months := growth("")
+	if months.Interval != schema.IntervalMonth || len(months.Labels) != 12 || months.Partial == nil || !*months.Partial {
+		t.Errorf("the growth is %s over %d buckets, partly %v", months.Interval, len(months.Labels), months.Partial)
+	}
+	want := schema.ChartFilter{Value: "last_year", Options: []schema.ChartFilterOption{{Value: "last_year", Label: "Last 12 months"}, {Value: "yearly", Label: "By year"}}}
+	if months.Filter == nil || months.Filter.Value != want.Value || !slices.Equal(months.Filter.Options, want.Options) {
+		t.Errorf("the growth's filter is %+v", months.Filter)
+	}
+	years := growth("?audience-growth[filter]=yearly")
+	if years.Interval != schema.IntervalYear || len(years.Labels) != 10 || years.Filter.Value != "yearly" {
+		t.Errorf("the yearly growth is %s over %d buckets, filtered by %s", years.Interval, len(years.Labels), years.Filter.Value)
+	}
+	// An option the filter doesn't have reads as its default.
+	if forever := growth("?audience-growth[filter]=forever"); forever.Filter.Value != "last_year" {
+		t.Errorf("an unknown period reads as %s", forever.Filter.Value)
+	}
+}

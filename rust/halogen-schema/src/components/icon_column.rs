@@ -46,6 +46,9 @@ pub struct IconColumn {
     /// Whether the icons of a list wrap onto more lines, rather than staying on one.
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap: bool,
+    /// Whether the URL that a row carries for the cell opens in a new tab.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub open_url_in_new_tab: bool,
 }
 
 builtin_column!(IconColumn);

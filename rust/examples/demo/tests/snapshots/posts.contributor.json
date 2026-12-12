@@ -813,15 +813,6 @@
         "card": "meta"
       },
       {
-        "component": "TextColumn",
-        "name": "category__name",
-        "label": "Category",
-        "sortable": false,
-        "searchable": false,
-        "toggleable": false,
-        "placeholder": "Uncategorized"
-      },
-      {
         "component": "IconColumn",
         "name": "published",
         "label": "Published",
@@ -1243,11 +1234,6 @@
         {
           "name": "user__name",
           "label": "Author",
-          "isSelected": true
-        },
-        {
-          "name": "category__name",
-          "label": "Category",
           "isSelected": true
         },
         {

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 
+	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
@@ -91,8 +92,8 @@ type Input struct {
 	// nil.
 	Related reflect.Type
 	// Exists is a relationship select's rule that its value is a record of
-	// the related model, which the resource checks when the panel has no
-	// resource of that model, whose scope it checks otherwise.
+	// the related model, which a write outside a panel checks, where no
+	// resource of that model bounds the records with its scope.
 	Exists validation.Rule
 	// Options, when set, finds the options of a select that loads them from
 	// the field-options endpoint.
@@ -133,6 +134,9 @@ type Input struct {
 	// [TreeNode] returns it, so that a save refuses a parent that is the
 	// record or sits under it.
 	TreeNode func(ctx context.Context, key any) (parent any, found bool, err error)
+	// Password is whether the field masks a password, which a schema page
+	// never shows from the data that its mount gives.
+	Password bool
 	// CurrentPassword is whether the field takes the user's current
 	// password, which a write checks against their hash once the input is
 	// valid.
@@ -207,12 +211,31 @@ type Table struct {
 	PageSizes []int
 	// Filters are the filters that ?filter[name]= sets.
 	Filters []Filter
+	// Groups are the groups that ?group= opens.
+	Groups []Group
+	// Expansion is what a row expands to, or nil for rows that don't.
+	Expansion *Infolist
 	// Cursor is whether the list pages by cursor, ?cursor=, rather than by
 	// page number.
 	Cursor bool
 	// Simple is whether the list pages by number without counting its
 	// records.
 	Simple bool
+	// CountLimit is the most records that the list counts, or 0 for all.
+	CountLimit int
+	// SearchMode is how ?search= matches the searchable columns, as
+	// Contains does when empty.
+	SearchMode schema.SearchMode
+	// SearchLanguage is PostgreSQL's text search configuration of a
+	// full-text search, or "" for english.
+	SearchLanguage string
+	// FullText are the searchable text columns that the search folds, which
+	// the model's full-text index covers, as a user who sees every column
+	// searches them.
+	FullText []string
+	// Individual are the columns that search on their own,
+	// ?search_columns[name]=, by name, each with what its search looks in.
+	Individual map[string]Searched
 	// Counts are the columns that count each record's related records, by
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.
@@ -238,9 +261,21 @@ type Table struct {
 	// Images are the image columns that read their images' paths from a
 	// disk, whose URLs the list sends in their place.
 	Images []ImageColumn
+	// Exact are the searched columns whose search matches their exact text,
+	// telling case and accents apart: those that WithoutSearchFolding sets,
+	// and those that aren't text.
+	Exact []string
+	// Nullable are the model's columns that may hold NULL, its pointer
+	// fields, whose sorts order the records without a value apart.
+	Nullable []string
+	// Text are the model's columns of text, whose sorts compare them in a
+	// collation.
+	Text []string
 	// NullsFirst are the columns whose sorts put the records without a
 	// value first.
 	NullsFirst []string
+	// Binary are the columns whose sorts order their text by code point.
+	Binary []string
 	// Render are what the columns that render their text, such as from
 	// Markdown, make of a record's text, by column.
 	Render map[string]func(text string) string
@@ -250,9 +285,61 @@ type Table struct {
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []string
+	// Editable are the columns whose cells write their column, by name.
+	Editable map[string]Editable
+	// Reorder, when set, is the column that keeps the order that the user
+	// puts the records in.
+	Reorder *Reorder
+	// Summaries is what the list computes of each column's values that
+	// summarizes them, by column name.
+	Summaries map[string][]Summary
 	// VisibleFor are the columns that show only to some users, by name,
 	// each with what reports whether the user on ctx is one of them.
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
+}
+
+// Searched returns the columns that the table's search looks in, and how it
+// matches them. A full-text search whose index covers a column withheld
+// from the user matches as Contains does, since MySQL and MariaDB read an
+// index only over all the columns that it covers, and a match in the
+// withheld column would tell its value.
+func (t *Table) Searched() Searched {
+	searched := Searched{Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
+	searched.Key, _ = KeyColumn(t.Model)
+	if t.SearchMode == schema.SearchModeFullText {
+		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {
+			searched.Mode = schema.SearchModeContains
+		} else {
+			searched.FullText = t.FullText
+		}
+	}
+
+	return searched
+}
+
+// OrdersByRelevance reports whether the list orders the records that query
+// finds by their relevance to its search, as a full-text search does while
+// the list asks for no sort.
+func (t *Table) OrdersByRelevance(query schema.TableQuery) bool {
+	return query.Search != nil && len(query.Sort) == 0 && t.Searched().Mode == schema.SearchModeFullText &&
+		len(searchTerms(*query.Search)) > 0
+}
+
+// Columns returns the columns of the model t that may hold NULL, its
+// pointer fields, and those of text, whose fields hold strings, in order.
+func Columns(t reflect.Type) (nullable, text []string) {
+	for _, field := range db.Fields(t) {
+		typ := t.FieldByIndex(field.Index).Type
+		if typ.Kind() == reflect.Pointer {
+			nullable = append(nullable, field.Column)
+			typ = typ.Elem()
+		}
+		if typ.Kind() == reflect.String {
+			text = append(text, field.Column)
+		}
+	}
+
+	return nullable, text
 }
 
 // For returns the table as the user on ctx sees it, with the names of the
@@ -278,6 +365,10 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	narrowed := *t
 	narrowed.Sortable = slices.DeleteFunc(slices.Clone(t.Sortable), out)
 	narrowed.Searchable = slices.DeleteFunc(slices.Clone(t.Searchable), out)
+	narrowed.Individual = maps.Clone(t.Individual)
+	for _, name := range withheld {
+		delete(narrowed.Individual, name)
+	}
 	narrowed.SearchRelated = slices.DeleteFunc(slices.Clone(t.SearchRelated), func(column RelatedColumn) bool {
 		for _, name := range withheld {
 			if related, ok := t.Related[name]; ok && related == column {
@@ -287,6 +378,18 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 		return false
 	})
 	narrowed.Filters = slices.DeleteFunc(slices.Clone(t.Filters), func(filter Filter) bool { return out(filter.Column) })
+	narrowed.Groups = slices.DeleteFunc(slices.Clone(t.Groups), func(group Group) bool { return out(group.Name) || out(group.Column) })
+	if level := narrowed.Schema.DefaultGroup; level != nil && !slices.ContainsFunc(narrowed.Groups, func(group Group) bool { return group.Name == level.Column }) {
+		narrowed.Schema.DefaultGroup = nil
+	}
+	for i := range narrowed.Filters {
+		f := &narrowed.Filters[i]
+		if f.WithoutColumns != nil {
+			if err := f.WithoutColumns(f, withheld); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
 	narrowed.Counts = maps.Clone(t.Counts)
 	narrowed.Related = maps.Clone(t.Related)
 	narrowed.Render = maps.Clone(t.Render)
@@ -299,13 +402,18 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
+	narrowed.Editable = maps.Clone(t.Editable)
+	narrowed.Summaries = maps.Clone(t.Summaries)
+	for _, name := range withheld {
+		delete(narrowed.Editable, name)
+		delete(narrowed.Summaries, name)
+	}
 
 	return &narrowed, withheld, nil
 }
 
-// Withhold returns declared, the table's schema, without the columns and
-// the filters that withheld names.
-func Withhold(declared schema.Table, withheld []string, filters []Filter) schema.Table {
+// Withhold limits the localized schema to the columns, filters and groups the user may see.
+func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table {
 	if len(withheld) == 0 {
 		return declared
 	}
@@ -313,8 +421,21 @@ func Withhold(declared schema.Table, withheld []string, filters []Filter) schema
 		return slices.Contains(withheld, nameOf(schema.Component{Props: column.Props}))
 	})
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
-		return !slices.ContainsFunc(filters, func(kept Filter) bool { return kept.Name == filter.Name })
+		return !slices.ContainsFunc(t.Filters, func(kept Filter) bool { return kept.Name == filter.Name })
 	})
+	for i, filter := range declared.Filters {
+		if t.Filters[i].Constraints != nil {
+			declared.Filters[i].Props = maps.Clone(filter.Props)
+			declared.Filters[i].Props["constraints"] = t.Filters[i].Constraints
+		}
+	}
+	shown := func(name string) bool { return !slices.Contains(withheld, name) }
+	declared.ColumnsLayout = ShownLayout(declared.ColumnsLayout, shown)
+	declared.ColumnGroups = ShownColumnGroups(declared.ColumnGroups, shown)
+	declared.Groups = slices.DeleteFunc(slices.Clone(declared.Groups), func(group schema.TableGroup) bool {
+		return !slices.ContainsFunc(t.Groups, func(kept Group) bool { return kept.Name == group.Name })
+	})
+	declared.DefaultGroup = t.Schema.DefaultGroup
 
 	return declared
 }
@@ -330,6 +451,49 @@ type OptionForms struct {
 type Cell struct {
 	Name  string
 	State func(record any) *schema.CellState
+}
+
+// Editable is a column whose cells write its column through the resource's
+// form field of the same name. A select column's write takes one of
+// Options, or null when Clears; Disabled, when set, reports the records
+// whose cell is read-only.
+type Editable struct {
+	Choice   bool
+	Options  []string
+	Clears   bool
+	Disabled func(record any) bool
+	// Label is the column's header, or Message its catalog's label in a
+	// request's locale.
+	Label   string
+	Message func(ctx context.Context) string
+}
+
+// LabelIn returns the column's header in the locale of the request on ctx.
+func (e Editable) LabelIn(ctx context.Context) string {
+	if e.Message != nil {
+		return e.Message(ctx)
+	}
+
+	return e.Label
+}
+
+// Reorder is the integer column that keeps a reorderable table's order,
+// each record's position from 1, which runs from the last record down when
+// Descending.
+type Reorder struct {
+	Column     string
+	Index      []int
+	Descending bool
+}
+
+// Position returns the position of the record at index in an order of count
+// records.
+func (o Reorder) Position(index, count int) int64 {
+	if o.Descending {
+		return int64(count - index)
+	}
+
+	return int64(index + 1)
 }
 
 // ImageColumn is an image column whose values are paths on Storage.
@@ -360,6 +524,9 @@ func (a Aggregate) Name() string {
 type Computed struct {
 	Name  string
 	State func(record any) any
+	// Lazy is whether the list's page holds the column's values apart from
+	// its rows, which it asks for as they show.
+	Lazy bool
 }
 
 // Relations returns the relationships whose related records the list loads
@@ -374,4 +541,13 @@ func (t *Table) Relations() []string {
 	slices.Sort(relations)
 
 	return relations
+}
+
+// Summary is a summary of a column's values: what it computes, and the
+// type of the column's values, without a pointer, and whether that's an
+// integer, which a sum reads exactly.
+type Summary struct {
+	Kind    schema.SummaryKind
+	Type    reflect.Type
+	Integer bool
 }

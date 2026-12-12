@@ -1,0 +1,26 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen{{if .Entry}}/entries{{end}}"{{if not .Entry}}
+	"halogenhq.dev/halogen/schema"
+
+	"{{.Module}}/models"{{end}}
+)
+
+// {{.Name}}Props is what the {{.Name}} component receives, which
+// resources/js/halogen/{{.Kebab}}.schema.json describes.
+type {{.Name}}Props struct{}
+{{if .Entry}}
+// {{.Name}} returns the entry of field, a pointer to a field of the
+// infolist's probe, that the {{.Name}} component of the asset module draws,
+// such as {{.Name}}(&p.Rating).
+func {{.Name}}[V any](field *V) *entries.CustomEntry {
+	return entries.NewCustomEntry(field, "{{.Name}}").Props({{.Name}}Props{})
+}
+{{else}}
+// {{.Name}} returns the render hook in which the {{.Name}} component of the
+// asset module renders, such as {{.Name}}(schema.RenderHookBodyEnd).
+func {{.Name}}(hook schema.RenderHook) *halogen.RenderHook[models.User] {
+	return halogen.NewRenderHook[models.User](hook, "{{.Name}}").Props({{.Name}}Props{})
+}
+{{end}}

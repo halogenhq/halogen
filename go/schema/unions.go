@@ -346,10 +346,14 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // BuiltinColumn is a column that Halogen ships, with typed props, which the renderer tells apart by
 // its "component". It holds one of its fields.
 type BuiltinColumn struct {
-	ColorColumn *ColorColumn
-	IconColumn  *IconColumn
-	ImageColumn *ImageColumn
-	TextColumn  *TextColumn
+	CheckboxColumn  *CheckboxColumn
+	ColorColumn     *ColorColumn
+	IconColumn      *IconColumn
+	ImageColumn     *ImageColumn
+	SelectColumn    *SelectColumn
+	TextColumn      *TextColumn
+	TextInputColumn *TextInputColumn
+	ToggleColumn    *ToggleColumn
 }
 
 // ColumnOf converts a built-in into the open column that a table carries.
@@ -366,14 +370,22 @@ func ColumnOf(builtin BuiltinColumn) (Column, error) {
 // MarshalJSONTo writes the built-in's props with its "component".
 func (b BuiltinColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
+	case b.CheckboxColumn != nil:
+		return encodeTagged(enc, "CheckboxColumn", b.CheckboxColumn)
 	case b.ColorColumn != nil:
 		return encodeTagged(enc, "ColorColumn", b.ColorColumn)
 	case b.IconColumn != nil:
 		return encodeTagged(enc, "IconColumn", b.IconColumn)
 	case b.ImageColumn != nil:
 		return encodeTagged(enc, "ImageColumn", b.ImageColumn)
+	case b.SelectColumn != nil:
+		return encodeTagged(enc, "SelectColumn", b.SelectColumn)
 	case b.TextColumn != nil:
 		return encodeTagged(enc, "TextColumn", b.TextColumn)
+	case b.TextInputColumn != nil:
+		return encodeTagged(enc, "TextInputColumn", b.TextInputColumn)
+	case b.ToggleColumn != nil:
+		return encodeTagged(enc, "ToggleColumn", b.ToggleColumn)
 	default:
 		return errEmptyUnion
 	}
@@ -386,6 +398,9 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch name {
+	case "CheckboxColumn":
+		*b = BuiltinColumn{CheckboxColumn: new(CheckboxColumn)}
+		return decodeTagged(value, b.CheckboxColumn)
 	case "ColorColumn":
 		*b = BuiltinColumn{ColorColumn: new(ColorColumn)}
 		return decodeTagged(value, b.ColorColumn)
@@ -395,9 +410,18 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "ImageColumn":
 		*b = BuiltinColumn{ImageColumn: new(ImageColumn)}
 		return decodeTagged(value, b.ImageColumn)
+	case "SelectColumn":
+		*b = BuiltinColumn{SelectColumn: new(SelectColumn)}
+		return decodeTagged(value, b.SelectColumn)
 	case "TextColumn":
 		*b = BuiltinColumn{TextColumn: new(TextColumn)}
 		return decodeTagged(value, b.TextColumn)
+	case "TextInputColumn":
+		*b = BuiltinColumn{TextInputColumn: new(TextInputColumn)}
+		return decodeTagged(value, b.TextInputColumn)
+	case "ToggleColumn":
+		*b = BuiltinColumn{ToggleColumn: new(ToggleColumn)}
+		return decodeTagged(value, b.ToggleColumn)
 	default:
 		return fmt.Errorf("schema: %q is no built-in column that Go types", name)
 	}

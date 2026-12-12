@@ -1,0 +1,25 @@
+package admin
+
+//#region notifications/toasts/2
+import (
+	"context"
+
+	"halogenhq.dev/halogen"
+
+	"shop/models"
+)
+
+// WarnOutOfStock is the products' AfterSave hook: it warns the user who
+// saves an active product that has no stock left.
+func WarnOutOfStock(ctx context.Context, product *models.Product) error {
+	if product.Status != models.ProductStatusActive || product.Stock > 0 {
+		return nil
+	}
+
+	return halogen.NewNotification(product.Name + " is out of stock").
+		Body("The store shows it as sold out until you restock it.").
+		Status(halogen.StatusWarning).
+		Send(ctx)
+}
+
+//#endregion notifications/toasts/2

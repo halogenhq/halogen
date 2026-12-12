@@ -51,9 +51,11 @@ impl CategoryResource {
 
 The server applies authorization, resource scope, filters and the active tab before sending rows. Changing a filter or tab requests another server result. Global search, column search and header sorts then operate on loaded values without a request, retaining their state in the URL.
 
+The code that searches and sorts in the browser loads in a chunk of its own. The list shows its loading placeholder until that chunk arrives, then draws the table once, already searched and sorted by the URL’s query. A link to `?search=ha` therefore never shows the unsearched records, and a row selected on the first paint stays selected.
+
 ## Match the displayed values
 
-Browser text comparisons ignore case. Other values compare directly, including ISO 8601 dates. Search treats the complete input as a substring; it does not split terms or fold accents. An input of `zoe` therefore does not match **Zoë**.
+Browser text comparisons ignore case and accents, as the server’s search folds them with `unaccent`: an input of `ha noi` matches **Hà Nội**, `zoe` matches **Zoë**, and `da nang` matches **Đà Nẵng**. Other values compare directly, including ISO 8601 dates. Search treats the complete input as one substring; it does not split terms, so `noi ha` matches nothing in **Hà Nội**.
 
 Show every model column that the browser needs to search. It cannot query a server attribute absent from its returned columns. [Search a table](search.md) describes server matching when you need database text rules or indexed search.
 

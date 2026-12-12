@@ -94,7 +94,7 @@ where
         panel: home(app, user).await?,
         resource,
     };
-    smoke.run(user, denied, factory).await
+    Box::pin(smoke.run(user, denied, factory)).await
 }
 
 /// Asserts that the nested resource `N` works end to end under the record of its parent resource
@@ -134,7 +134,7 @@ where
         panel: home(app, user).await?.under::<N::Parent>(parent),
         resource: N::default(),
     };
-    smoke.run(user, denied, factory).await
+    Box::pin(smoke.run(user, denied, factory)).await
 }
 
 impl<'a, R> Smoke<'a, R>

@@ -10,11 +10,12 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/urls"
+	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -40,12 +41,19 @@ type TableSchema interface {
 // out ViewAny, Create, Update or Delete, so that no operation is open by
 // omission; one that its users may all do takes an ability that returns
 // nil. View may be left out: the users view the records they may update.
+// Reorder decides who puts the records of a reorderable table in order, and
+// such a table refuses to boot without it.
 type Policy[M any, U auth.Authenticatable] struct {
 	ViewAny func() auth.Ability[U]
 	Create  func() auth.Ability[U]
 	View    func(record *M) auth.Ability[U]
 	Update  func(record *M) auth.Ability[U]
 	Delete  func(record *M) auth.Ability[U]
+	Export  func() auth.Ability[U]
+	Import  func() auth.Ability[U]
+	// ShareViews lets a user share their views of the list with the team.
+	ShareViews func() auth.Ability[U]
+	Reorder    func() auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -63,16 +71,20 @@ type Resource[M any, U auth.Authenticatable] struct {
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
 	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	navigation          resourceNavigation
+	widgets             resourceWidgets
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
 	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
 	shared              bool
 	simple              bool
+	wholeRecords        bool
 	version             func(probe *bind.Probe, p *M) (bind.Field, error)
 	withoutVersionCheck bool
 	withoutTransactions bool
 	title               func(probe *bind.Probe, p *M) (bind.Field, error)
+	exporter            func(probe *bind.Probe, p *M) (bind.Exporter, error)
+	importer            func(probe *bind.Probe, p *M) (bind.Importer, error)
 	rules               []columnRules[M]
 	formLocked          func(ctx context.Context, record *M) (string, error)
 	createRecord        func(ctx context.Context, record *M) (*M, error)
@@ -94,9 +106,19 @@ type Resource[M any, U auth.Authenticatable] struct {
 	savedNotification        func(ctx context.Context, record *M) (*Notification, error)
 	maxContentWidth          schema.Width
 	withoutStickyFormActions bool
+	autosave                 *time.Duration
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
 	relation *relationBinding[M]
+	// in is the cluster that the resource joins, nested the parent resource
+	// whose records its own live under, and subNavigation its record pages'
+	// sub-navigation.
+	in            *Cluster
+	nested        *nesting[M]
+	subNavigation *SubNavigation[M, U]
+	// withoutCreate keeps a registration that creates nothing from offering
+	// a create.
+	withoutCreate bool
 
 	// What Boot resolves, once.
 	booted       bool
@@ -116,6 +138,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	updatedAt    *bind.Field
 	actions      resourceActions
 	entries      resourceEntries
+	export       *bind.Exporter
+	imports      *bind.Importer
 }
 
 // columnRules are the rules that a resource's RulesFunc adds to the field of
@@ -134,6 +158,32 @@ func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
 // catalog-products.
 func (r *Resource[M, U]) Slug(slug string) *Resource[M, U] {
 	r.labels.Slug = slug
+
+	return r
+}
+
+// Clone returns a copy of the resource, which a panel registers beside it
+// as another registration of the same records, with a slug, labels and a
+// QueryFunc of its own, such as a shelf of archived posts:
+//
+//	archived := posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").
+//		QueryFunc(onlyArchived).WithoutCreatePage()
+//
+// Set the copy's own settings after Clone: what the resource sets later
+// stays its own.
+func (r *Resource[M, U]) Clone() *Resource[M, U] {
+	clone := *r
+	clone.booted, clone.bootErr = false, nil
+	clone.managers = slices.Clip(r.managers)
+	clone.rules = slices.Clip(r.rules)
+
+	return &clone
+}
+
+// WithoutCreatePage keeps the resource from creating records: its list
+// offers no create, and its create page and its store answer a 404.
+func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
+	r.withoutCreate = true
 
 	return r
 }
@@ -477,6 +527,16 @@ func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
 	return r
 }
 
+// Autosave saves the edit page's form on its own once the user stops
+// changing it for delay, as in Autosave(5 * time.Second), under the policy,
+// the rules, the hooks and the version check of a save by hand, with no
+// toast. A create still waits for the user to submit it.
+func (r *Resource[M, U]) Autosave(delay time.Duration) *Resource[M, U] {
+	r.autosave = &delay
+
+	return r
+}
+
 // savedToast returns the toast that the resource's hook gives record once it
 // is created, or else saved, and false when it has no hook.
 func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
@@ -603,11 +663,12 @@ func queryJSON(t reflect.Type, text string) jsontext.Value {
 // IndexURL returns the URL of the resource's list in the panel of the
 // request on ctx, under its tenant.
 func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
-	return r.url(ctx, "index")
+	return pageURL(ctx, r, "index", "")
 }
 
 // CreateURL returns the URL of the resource's create page in the panel of
-// the request on ctx, under its tenant, whose form starts with the values
+// the request on ctx, under its tenant, or of a simple resource's list that
+// opens its create modal, whose form starts with the values
 // that fill sets, such as the post that a comment answers:
 //
 //	comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
@@ -617,7 +678,7 @@ func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
 // A value of a field that a create doesn't write from the request, or that
 // the user may not change, is left out.
 func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormData[M])) (string, error) {
-	location, err := r.url(ctx, "create")
+	location, err := pageURL(ctx, r, "create", "")
 	if err != nil {
 		return "", err
 	}
@@ -625,19 +686,23 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 	if err != nil || len(query) == 0 {
 		return location, err
 	}
+	if strings.Contains(location, "?") {
+		return location + "&" + query.Encode(), nil
+	}
 
 	return location + "?" + query.Encode(), nil
 }
 
 // EditURL returns the URL of record's edit page in the panel of the request
-// on ctx, under its tenant.
+// on ctx, under its tenant, or of a simple resource's list that opens its
+// edit modal.
 func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
 	key, err := r.RouteKey(record)
 	if err != nil {
 		return "", err
 	}
 
-	return r.url(ctx, "edit", "record", key)
+	return pageURL(ctx, r, "edit", key)
 }
 
 // ViewURL returns the URL of record's View page in the panel of the request
@@ -648,20 +713,7 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 		return "", err
 	}
 
-	return r.url(ctx, "show", "record", key)
-}
-
-// url returns the URL of the resource's route verb with params in the panel
-// of the request on ctx.
-func (r *Resource[M, U]) url(ctx context.Context, verb string, params ...any) (string, error) {
-	panel, ok := ctx.Value(panelKey{}).(interface {
-		routeName(slug, verb string) string
-	})
-	if !ok {
-		return "", errors.New("halogen: a resource's URL is in the panel of the request it serves, and the context carries none")
-	}
-
-	return urls.Route(ctx, panel.routeName(r.labels.Slug, verb), routeParams(ctx, params...)...)
+	return pageURL(ctx, r, "show", key)
 }
 
 // fillQuery returns the query string of the create page's form that fill
@@ -798,6 +850,11 @@ func (r *Resource[M, U]) boot() []error {
 	if !IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
 	}
+	if r.in != nil {
+		r.labels.Slug = r.in.path(r.labels.Slug)
+	}
+	problems = append(problems, r.nestedProblems(probe, p)...)
+	problems = append(problems, r.subNavigationProblems()...)
 	if r.owner != nil && r.shared {
 		problems = append(problems, fmt.Errorf("it both names its tenant's column and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope"))
 	}
@@ -836,6 +893,10 @@ func (r *Resource[M, U]) boot() []error {
 
 	problems = append(problems, checkCallbacks[M, U](table)...)
 	r.inputs, r.list = form.Inputs, table
+	problems = append(problems, r.editableProblems()...)
+	if table.Reorder != nil && r.policy.Reorder == nil {
+		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
+	}
 	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
@@ -861,11 +922,19 @@ func (r *Resource[M, U]) boot() []error {
 	if !r.withoutStickyFormActions {
 		r.declared.FormActionsAreSticky = new(true)
 	}
+	if r.autosave != nil {
+		if *r.autosave < 0 {
+			problems = append(problems, fmt.Errorf("its autosave delay %s is negative: give the edit page a pause to wait for, such as 5 * time.Second", *r.autosave))
+		}
+		r.declared.Autosave = new(r.autosave.Milliseconds())
+	}
 	if r.titleColumn != "" {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
+	problems = append(problems, r.bootTransfers(probe, p, form)...)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 
@@ -965,6 +1034,11 @@ func (r *Resource[M, U]) RouteKey(record any) (string, error) {
 	return fmt.Sprint(key), nil
 }
 
+// RecordKey returns the record's key, as the write events carry it.
+func (r *Resource[M, U]) RecordKey(record any) (any, error) {
+	return model.RouteKey(record, r.keyColumn)
+}
+
 // IsSimple reports whether the resource creates and edits its records in
 // its list's modal.
 func (r *Resource[M, U]) IsSimple() bool {
@@ -998,7 +1072,17 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 	if err != nil {
 		return schema.Resource{}, err
 	}
-	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
+	declared.Table = list.Withhold(declared.Table, withheld)
+	if r.list.Reorder != nil {
+		allowed, err := isAllowed(authorizeWith(ctx, r.policy.Reorder))
+		if err != nil {
+			return schema.Resource{}, err
+		}
+		if !allowed {
+			declared.Table.Reorderable = nil
+		}
+	}
+	r.declareTransfers(&declared, withheld)
 	declared.Form, err = r.formFor(ctx, access)
 
 	return declared, err
@@ -1089,10 +1173,23 @@ func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 	return builder
 }
 
+// ScopedQuery returns the query of the records that the user on ctx reaches
+// through the resource in the request's panel, under its tenant, as its
+// list starts from them, for a badge's count or a custom page's own query.
+func (r *Resource[M, U]) ScopedQuery(ctx context.Context) *model.Builder[M] {
+	return r.scoped(ctx)
+}
+
 // scope returns the query of the records that the user may reach in ctx's
 // request through the resource, of all owners for a relation manager's.
 func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
-	builder := model.Query[M]()
+	return r.narrow(ctx, model.Query[M]())
+}
+
+// narrow returns builder narrowed to the records that the user may reach in
+// ctx's request through the resource, of all owners for a relation
+// manager's.
+func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
 	}
@@ -1118,12 +1215,18 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
+	return r.index(req, r.scoped(req), query, 0)
+}
+
+// index returns the page of scoped's records that query asks for, as Index
+// does, or with a limit the first limit of them, as a page without a pager.
+func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query schema.TableQuery, limit int) (Listing, error) {
 	list, withheld, err := r.list.For(req)
 	if err != nil {
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, err := bind.List(req, r.scoped(req), list, query, r.keyColumn)
+	builder, capped, err := bind.List(req, scoped, list, query, r.keyColumn)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1134,6 +1237,16 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 	}
 	page := req.Page(int(*query.PerPage))
 	switch {
+	case limit > 0:
+		page.Number, page.Size = 1, limit
+		paginator, err := builder.SimplePaginate(req, page)
+		if err != nil {
+			return Listing{}, err
+		}
+		records := &schema.SimplePaginator{}
+		rows, err := r.listed(list, columns, paginator, paginator.Items(), records, &records.Data)
+
+		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Cursor:
 		paginator, err := builder.CursorPaginate(req, page)
 		if err != nil {
@@ -1142,7 +1255,7 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 		records := &schema.CursorPaginator{}
 		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators}, err
+		return Listing{Records: schema.Records{Cursor: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Simple:
 		paginator, err := builder.SimplePaginate(req, page)
 		if err != nil {
@@ -1151,16 +1264,44 @@ func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listi
 		records := &schema.SimplePaginator{}
 		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators}, err
+		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	}
-	paginator, err := builder.Paginate(req, page)
+	paginator, err := r.paginate(req, builder, page)
 	if err != nil {
 		return Listing{}, err
 	}
 	records := &schema.Paginator{}
 	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
-	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators}, err
+	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
+}
+
+// paginate reads page of builder's records with their total. A table with a
+// CountLimit counts at most limit+1 records: past the limit, the total is
+// the records known to exist, the page's and one more when another follows,
+// and never less than limit+1.
+func (r *Resource[M, U]) paginate(ctx context.Context, builder *model.Builder[M], page pagination.Page) (*pagination.Paginator[M], error) {
+	limit := r.list.CountLimit
+	if limit == 0 {
+		return builder.Paginate(ctx, page)
+	}
+	counted, err := builder.Limit(limit + 1).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	size := max(page.Size, 1)
+	offset := page.Offset()
+	items, err := builder.Offset(offset).Limit(size + 1).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	total := counted
+	if counted > limit {
+		total = max(limit+1, offset+len(items))
+	}
+	items = items[:min(len(items), size)]
+
+	return pagination.New(items, total, page), nil
 }
 
 // filterIndicators returns the chips that say what query's filters keep, by
@@ -1186,7 +1327,7 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 
 // TabCounts returns how many records each tab that counts them keeps within
 // the resource's scope, by tab, each counted with the tab's constraints
-// alone.
+// alone, up to one past the table's CountLimit.
 func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error) {
 	counts := map[string]int64{}
 	for _, tab := range r.list.Tabs {
@@ -1196,6 +1337,9 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 		builder, err := bind.Constrain(ctx, r.scoped(ctx), tab.Constraints)
 		if err != nil {
 			return nil, err
+		}
+		if limit := r.list.CountLimit; limit > 0 {
+			builder = builder.Limit(limit + 1)
 		}
 		count, err := builder.Count(ctx)
 		if err != nil {
@@ -1207,16 +1351,16 @@ func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error
 	return counts, nil
 }
 
-// matching returns the resource's records that query's search, filters and
-// tab match, within its scope.
+// matching returns the resource's records that query's searches, filters
+// and tab match, within its scope.
 func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) (*model.Builder[M], error) {
 	list, _, err := r.list.For(ctx)
 	if err != nil {
 		return nil, err
 	}
-	builder := r.scoped(ctx)
-	if query.Search != nil {
-		builder = bind.Search(ctx, builder, list.Searchable, list.SearchRelated, *query.Search)
+	builder, _, err := bind.Searches(ctx, r.scoped(ctx), list, query)
+	if err != nil {
+		return nil, err
 	}
 
 	return bind.Narrow(ctx, builder, list, query)
@@ -1238,7 +1382,7 @@ func (r *Resource[M, U]) listed(list *bind.Table, columns []string, paginator an
 		if err := toWire(record); err != nil {
 			return nil, err
 		}
-		(*data)[i] = list.Row(&items[i], record, columns)
+		(*data)[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
 	}
 	rows := make([]any, len(items))
 	for i := range items {
@@ -1332,6 +1476,10 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 		if attributes, err = r.editAttributes(&filled); err != nil {
 			return nil, err
 		}
+		stored = &filled
+	}
+	if attributes, err = r.whole(stored, attributes); err != nil {
+		return nil, err
 	}
 	access.Hide(attributes)
 	encoded, err := json.Marshal(version)
@@ -1385,6 +1533,10 @@ func (r *Resource[M, U]) AuthorizeViewAny(ctx context.Context) error {
 // AuthorizeCreate returns nil when the user may create a record, or the
 // policy's denial.
 func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
+	if r.withoutCreate {
+		return auth.DenyAsNotFound()
+	}
+
 	return authorizeWith(ctx, r.policy.Create)
 }
 

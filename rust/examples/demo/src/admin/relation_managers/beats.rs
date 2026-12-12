@@ -1,6 +1,6 @@
 use halogen::Icon;
 use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction};
-use halogen::form::{Form, TextInput};
+use halogen::form::{DatePicker, Form, TextInput, Toggle};
 use halogen::relation_manager::HeaderActions;
 use halogen::table::{IconColumn, Table, TextColumn};
 
@@ -8,7 +8,7 @@ use crate::models::{Beat, Category, User};
 
 /// A staff member's beats: the sections they cover, each with whether they lead its editors and since
 /// when they cover it, which the beat's join row holds. An editor attaches a section from the title's
-/// sections and detaches one, keeping the section itself.
+/// sections, saying both as it does, and detaches one, keeping the section itself.
 #[halogen::relation_manager(
     relationship = User::categories,
     record_title_attribute = Category::name,
@@ -28,6 +28,13 @@ impl BeatsRelationManager {
             TextColumn::new(Category::name).sortable().searchable(),
             IconColumn::join_row(Beat::lead_editor).boolean().label("Lead editor"),
             TextColumn::join_row(Beat::since).date().placeholder("Not recorded"),
+        ))
+    }
+
+    fn join_row_form(form: Form<Beat>) -> Form<Beat> {
+        form.components((
+            Toggle::new(Beat::lead_editor).label("Lead editor"),
+            DatePicker::new(Beat::since).label("Covering since"),
         ))
     }
 

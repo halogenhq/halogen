@@ -127,6 +127,12 @@ type Product struct {
 	// Images are the paths of the product's photos on the public disk, the
 	// first the cover on the store's pages.
 	Images *db.JSON[[]string] `json:"images"`
+	// Cost is what the shop pays its supplier for one, which only the admins
+	// see.
+	Cost *numeric.Decimal `json:"cost"`
+	// Colors are the colors the product comes in, as CSS colors such as
+	// "#1f2937".
+	Colors *db.JSON[[]string] `json:"colors"`
 
 	Category   *Category   `json:"category,omitzero" model:"belongs_to"`
 	Tags       []Tag       `json:"tags,omitzero" model:"belongs_to_many"`

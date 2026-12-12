@@ -1,0 +1,8 @@
+package {{.Package}}
+
+import "halogenhq.dev/halogen/databasenotifications"
+
+// Notifications keeps the users' notifications in the notifications table,
+// which the panel's bell shows. List it in Packages in bootstrap/app.go,
+// before the panel.
+var Notifications = databasenotifications.New("notifications")

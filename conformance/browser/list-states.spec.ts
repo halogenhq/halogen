@@ -1,7 +1,8 @@
 // The list's states on the Comments moderation queue, which scrolls infinitely: its tabs with their badges, the list
 // query that the browser remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it
-// held, the post filter that searches the server and shows a chip, and a poll that keeps the selection. The seed's
-// queue holds pending, approved and spam comments, each post's comments in one state. It files two comments from
+// held, and the post filter that searches the server and shows a chip. The queue polls only where no Reverb server
+// reaches the panel, and the suite runs one, so no poll shows here. The seed's queue holds pending, approved and spam
+// comments, each post's comments in one state. It files two comments from
 // readers named for the run as spam, then approves them, and saves a seeded comment unchanged. On a phone, the
 // selection bar takes the toolbar's row above the queue's cards, ungrouped, with the bulk actions, and selecting a card
 // moves no card.
@@ -41,8 +42,7 @@ async function fileSpam(page: Page, name: string) {
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
-test("the comments queue's tabs, remembered query, filter and poll", async ({ page, run }) => {
-    await page.clock.install();
+test("the comments queue's tabs, remembered query and filter", async ({ page, run }) => {
     await logIn(page);
 
     // The tabs: the first one opens, and the queues that need a moderator count their comments.
@@ -127,20 +127,6 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await expect
         .poll(() => rows(page).count(), 'removing the chip shows the other pending comments again')
         .toBeGreaterThan(5);
-
-    // A poll reloads the records and keeps the selection.
-    const row = rows(page).first().getByRole('checkbox', { name: 'Select row' });
-    await row.check();
-    const polled = page.waitForRequest(
-        (request) =>
-            !!request.headers()['x-inertia-partial-data']?.includes('tabCounts') &&
-            !request.headers()['x-inertia-partial-data'].includes('query'),
-    );
-    await page.clock.runFor(31_000);
-    await polled;
-    await page.waitForLoadState('networkidle');
-    await expect(row, 'the poll keeps the selected row selected').toBeChecked();
-    await expect(page.getByText('1 selected'), 'the selection still counts one row').toHaveCount(1);
 });
 
 test("on a phone, the selection bar takes the toolbar's row, and selecting moves no card", async ({

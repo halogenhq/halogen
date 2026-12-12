@@ -35,11 +35,25 @@ The command writes `packages/halogen-maintenance-banner`, a crate that publishes
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml` | The checks of each pull request, the release on a version's tag, and weekly updates of the crate's, the workflows' and npm's dependencies |
 | `package.json` | A private package with the scripts that build or test the frontend |
 
-It prints the `cargo add --path packages/halogen-maintenance-banner` command and the `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()` line that add it to the application you develop it in, so its settings and its embedded files run together. Publish the crate from a repository of its own, where its workflows run. Without `--repository`, the command reminds you to set the manifest's `repository`, which crates.io links to.
+A plugin that keeps records adds `--migration`, which writes its table with the rest:
+
+```shell
+laravel make:halogen-plugin LinkChecker --crate --element --migration
+```
+
+| File | Holds |
+|---|---|
+| `database/migrations/<timestamp>_create_link_checker_table.rs` | The plugin's table, named as `make:migration` names a migration, with a collation that branches on the engine |
+| `build.rs` | The line that makes Cargo compile the crate again when a migration is added or renamed |
+| `src/lib.rs` | The `migrations!` declaration and the `services` hook that registers them |
+| `Cargo.toml` | `/database` and `/build.rs` in `include`, and MySQL's driver beside SQLite's and PostgreSQL's in the tests' dev-dependencies |
+| `.github/workflows/ci.yml` | The tests on SQLite, PostgreSQL, MySQL and MariaDB |
+
+The command prints the `cargo add --path packages/halogen-maintenance-banner` command and the `.plugin::<halogen_maintenance_banner::MaintenanceBanner>()` line that add it to the application you develop it in, so its settings, its tables and its embedded files run together. Publish the crate from a repository of its own, where its workflows run. Without `--repository`, the command reminds you to set the manifest's `repository`, which crates.io links to.
 
 ## Lay out the crate
 
-A plugin with tables, a stylesheet and props schemas grows the generated crate by a few directories. The Forge's [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/README.md) has every part:
+A plugin with tables, a stylesheet and props schemas fills every directory of the generated crate. The Forge's [Redirects plugin](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/plugins/redirects/README.md) has every part:
 
 ```text
 halogen-redirects/
@@ -63,7 +77,7 @@ Each directory has its section below: the tables in [Ship the plugin's tables](#
 
 ## Name the crate
 
-An official plugin is `halogen-<name>`, owned on crates.io by a `github:halogenhq:<team>` team. A community plugin is `<vendor>-halogen-<name>`, which `--vendor acme` writes as `acme-halogen-maintenance-banner`; it takes `halogen-<name>` only when the name is specific, and no name suggests that a plugin is official.
+An official plugin is `halogen-<name>`, owned on crates.io by a `github:halogenhq:<team>` team. A community plugin is `<vendor>-halogen-<name>`, which `--vendor acme` writes as `acme-halogen-maintenance-banner`. It takes `halogen-<name>` only when the name is specific, and no name suggests that a plugin is official.
 
 The plugin's `ID` and the namespace of its embedded files are the crate's name without `halogen-`: `maintenance-banner` for `halogen-maintenance-banner`, and `acme-halogen-maintenance-banner` for the vendor's crate. Two crates of different names never share `/vendor/{namespace}/`.
 
@@ -248,13 +262,13 @@ impl<U: AnnouncementsUser, P: PanelId> Plugin<U, P> for Announcements {
 
 `#[halogen::resource]` declares `pub struct AnnouncementResource<U: AnnouncementsUser>` and implements `Resource<U>` for it under the `impl`'s bounds. The application writes no macro: it implements the trait for its user, `impl halogen_announcements::AnnouncementsUser for User`, and adds `.plugin::<Announcements>()` to its panel. `#[halogen::page]` and `#[halogen::relation_manager]` take a generic `impl` the same way, as `impl<U: AnnouncementsUser> AnnouncementSettingsPage<U>`.
 
-The policy's methods are generic functions, which laravel-rust's `Ability` takes for any user; `#[policy]` refuses a generic `impl`, so the policy is a plain one. A mistake in the generic `impl`, such as a form field over another model's column, is a compile error in the plugin's own code, where its author reads it. Such a resource takes no `user` argument, and its `export` and `import` are a compile error, since a queue restores a queued job by its type; its actions run in the request.
+The policy's methods are generic functions, which laravel-rust's `Ability` takes for any user. `#[policy]` refuses a generic `impl`, so the policy is a plain one. A mistake in the generic `impl`, such as a form field over another model's column, is a compile error in the plugin's own code, where its author reads it. Such a resource takes no `user` argument, and its `export` and `import` are a compile error, since a queue restores a queued job by its type; its actions run in the request.
 
-The plugin's models can't relate to the application's: a resource generic over the user refuses a column of another model, and a plugin that follows the application's records reads them through a trait that the application implements for its resource, as it does for its user. The Redirects plugin keeps a post's key in a plain `big_integer` column for that reason, and its `PostLinks` trait reads the application's posts.
+A plugin that follows the application's records reads them through a trait that the application implements for its resource, as it does for its user, and keeps a record's key in a plain column of its own table. The Redirects plugin keeps a post's key in `post_id` and reads the application's posts through its `PostLinks` trait.
 
 ## Ship the plugin's tables
 
-The announcements plugin adds its migrations in its `services` hook, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#migrations) has a package do. Each migration is a file of `database/migrations/`, named as the application's are, so the application's `migrate` runs them among its own in file-name order:
+The plugin adds its migrations in its `services` hook, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#migrations) has a package do, and `--migration` writes both. Each migration is a file of `database/migrations/`, named as the application's are, so the application's `migrate` runs them among its own in file-name order:
 
 ```rust,standalone_crate {title="packages/halogen-announcements/database/migrations/2026_12_01_090000_create_announcements_table.rs"}
 use laravel::db::Transaction;
@@ -271,7 +285,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-`laravel::db::migrations!` reads the directory as the crate compiles, so a `build.rs` at the crate's root makes Cargo rebuild when a migration is added or renamed:
+`laravel::db::migrations!` reads the directory as the crate compiles, so a `build.rs` at the crate's root makes Cargo compile it again when a migration is added or renamed:
 
 ```rust,standalone_crate {title="packages/halogen-announcements/build.rs"}
 fn main() {
@@ -279,7 +293,27 @@ fn main() {
 }
 ```
 
-Add `/database` and `/build.rs` to the manifest's `include` list. The crate names no database driver: its models and migrations compile against the application's, as Halogen's own do, so the plugin's tables run on whichever of PostgreSQL, MySQL, MariaDB and SQLite the application uses. The schema builder writes each engine's SQL. Where an engine behaves differently, branch on `tx.driver()`, as laravel-rust's guide to [supporting several databases](https://laravel.com/rust/docs/0.x/migrations#supporting-several-databases) shows: the Redirects plugin gives its paths the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. Test such a crate on all four engines, as [Check each change in CI](#check-each-change-in-ci) sets out.
+The manifest's `include` list carries `/database` and `/build.rs`. The crate names no database driver: its models and migrations compile against the application's, as Halogen's own do, so the plugin's tables run on whichever of PostgreSQL, MySQL, MariaDB and SQLite the application uses. The schema builder writes each engine's SQL. Where an engine behaves differently, branch on `tx.driver()`, as laravel-rust's guide to [supporting several databases](https://laravel.com/rust/docs/0.x/migrations#supporting-several-databases) shows: the generated migration and the Redirects plugin give a name or a path the `utf8mb4_bin` collation on MySQL and MariaDB, whose default collations ignore case and accents, so `/Rust` and `/rust` stay two links on every engine. The generated CI tests such a crate on all four engines, as [Check each change in CI](#check-each-change-in-ci) sets out.
+
+A plugin's migration knows only the plugin's tables, so a key of the application's record stays a plain column there, such as Redirects' nullable `post_id`. The application that wants the database to keep that key honest adds the foreign key in a migration of its own, named after the plugin's so that it runs later. The Forge adds Redirects' this way:
+
+```rust,standalone_crate {title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.rs"}
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .alter("redirects", |table| {
+            table
+                .foreign(["post_id"])
+                .references("posts", ["id"])
+                .cascade_on_delete();
+        })
+        .await
+}
+# fn main() {}
+```
+
+The plugin's README gives that migration to the applications that install it, and the plugin's own tests run it against their fixture table. SQLite rebuilds a table to add a foreign key, which the schema builder does for you.
 
 ## Discover the plugin's settings
 
@@ -314,7 +348,7 @@ The output holds only the utilities that the plugin's files name. They read the 
 
 ## Ship the bundle in the crate
 
-Commit the embedded output and include it in the Cargo archive. The generated `include` list covers the source, `dist`, `resources`, the README, the changelog and the licences; a plugin with tables adds `database` and `build.rs`. Inspect the archive before publishing:
+Commit the embedded output and include it in the Cargo archive. The generated `include` list covers the source, `dist`, `resources`, the README, the changelog and the licences, and with `--migration`, `database` and `build.rs`. Inspect the archive before publishing:
 
 ```shell
 cargo package --list
@@ -328,7 +362,7 @@ Halogen enables laravel-rust's `database` feature and leaves the database driver
 cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
 ```
 
-The generated manifest gives the tests SQLite's and PostgreSQL's drivers in its dev-dependencies, and docs.rs SQLite's. A plugin with tables adds `database-mysql`, which serves MySQL and MariaDB:
+The generated manifest gives docs.rs SQLite's driver, and the tests SQLite's and PostgreSQL's in its dev-dependencies. With `--migration`, the tests also take `database-mysql`, which serves MySQL and MariaDB:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -365,13 +399,15 @@ The generated `ci.yml` runs on each pull request, on `main` and each week:
 | Job | Checks |
 |---|---|
 | `lint` | `cargo fmt` and clippy, with SQLite's driver |
-| `test` | The tests on SQLite and on PostgreSQL, the conformance check among them |
+| `test` | The tests, the conformance check among them, on SQLite and PostgreSQL, and with `--migration` on MySQL and MariaDB too |
 | `package` | The bundle: rebuilt from its sources with `git diff --exit-code -- dist` for a renderer's module, or the element cases for custom elements; then `cargo package --list` holds it, and `cargo package` builds the packaged crate |
 | `semver` | A pull request's public API against its base branch's, with `cargo-semver-checks` |
 | `audit` | RustSec's advisories, with `cargo audit` |
 | `zizmor` | The workflows themselves, for injections and excess permissions |
 
-A plugin with tables adds MySQL and MariaDB legs to the `test` job's matrix, each with its service container and a `DATABASE_URL` of `mysql://` or `mariadb://`, as the `redirects-plugin-tests` job of [Halogen's tests workflow](https://github.com/halogenhq/halogen/blob/main/.github/workflows/tests.yml) runs the Redirects plugin's tests. A plugin that compiles a stylesheet adds its rebuild to the `package` job, with `git diff --exit-code -- dist`, so a committed stylesheet that differs from what its sources compile to fails. Each action is pinned to a commit, and Dependabot proposes their updates after a week's cooldown.
+With `--migration`, each leg of the `test` job names its engine, its image and its `DATABASE_URL`: PostgreSQL 18, MySQL 9.7 and MariaDB 12.3 run as service containers, of which each leg starts only its own, since a service whose image is empty doesn't start, and SQLite runs in memory. Halogen's own CI generates a plugin crate with `--migration` on every change and runs its lints, its tests and `cargo package --list`, and the Redirects plugin runs on the same four engines in its `redirects-plugin-tests` job.
+
+A plugin that compiles a stylesheet adds its rebuild to the `package` job, with `git diff --exit-code -- dist`, so a committed stylesheet that differs from what its sources compile to fails. Each action is pinned to a commit, and Dependabot proposes their updates after a week's cooldown.
 
 ## Publish
 
@@ -384,7 +420,7 @@ cargo publish --features laravel-rust/database-sqlite
 
 An npm package of the plugin publishes with `npm publish --provenance` from the same workflow, which needs its `id-token: write` permission.
 
-The README covers installation, the panel registration with the plugin's setters, the settings and their environment variables, the compatibility table, the supported renderers and, for a plugin generic over the user, the trait an application implements, and it says which backend editions have packages. [Install and configure a plugin](install.md) is the application's side.
+The README covers installation, the panel registration with the plugin's setters, the settings and their environment variables, the compatibility table, the supported renderers, the migration an application adds for a foreign key to its own table and, for a plugin generic over the user, the trait an application implements. It also says which backend editions have packages. [Install and configure a plugin](install.md) is the application's side.
 
 ## List it in the plugin directory
 
@@ -401,7 +437,7 @@ Each of a Filament plugin's parts has a Halogen counterpart:
 | The plugin object, which implements `Filament\Contracts\Plugin` with `getId()`, `register(Panel)` and `boot(Panel)` | `Plugin<U, P>`, with `ID`, `register` and `boot`, and a config section for what the deployment decides |
 | `make()` and the object's fluent setters, per panel | The plugin's value, built with its own setters and added with `plugin_with` |
 | `BlogPlugin::get()` | `halogen::plugin::<P>().await?`, the value of the request's panel |
-| The package's service provider, with `configurePackage` | The plugin's `config` and `services` hooks, which the panel calls |
+| The package's service provider, with `configurePackage` and `hasMigration` | The plugin's `config` and `services` hooks, which the panel calls, with the migrations that `--migration` writes |
 | `FilamentAsset::register([Js::make(..)])` and `AlpineComponent::make(..)` | An asset module that the crate embeds: custom elements for every renderer, or the renderer's own components |
 | `Css::make(..)` and Tailwind in a plugin | A stylesheet compiled from `@halogenhq/core/plugin.css` with the Tailwind CLI, in the module's `stylesheets` |
 | `$panel->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, ..)` | `.render_hook::<C>(RenderHook::SidebarNavEnd, props)`, with the same hook names |

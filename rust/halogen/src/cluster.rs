@@ -382,38 +382,80 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
 
 /// The cluster's props on the page of its member at `path`: its sub-navigation, and the badges of
 /// its items as the deferred `subNavigationBadges` when one of its members has a badge for `user`,
-/// which the page loads after it shows, so that counting doesn't hold up the visit.
-pub(crate) fn member_props<U: PanelUser>(panel: &AnyPanel<U>, user: &U, cluster: ClusterInfo, path: &str) -> Props {
-    let (items_panel, items_user, path) = (panel.clone(), user.clone(), path.to_owned());
+/// which the page loads after it shows, so that counting doesn't hold up the visit. In a panel that
+/// broadcasts, a write of the records of a member resource that `user` may list reloads them, as it
+/// reloads the navigation's badges.
+pub(crate) async fn member_props<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    cluster: ClusterInfo,
+    path: &str,
+) -> laravel::Result<Props> {
+    let (items_panel, items_user, items_path) = (panel.clone(), user.clone(), path.to_owned());
     let mut props = Props::new().with(
         "subNavigation",
-        inertia::lazy(async move || sub_navigation(&items_panel, &items_user, cluster.slug, Some(&path)).await),
+        inertia::lazy(async move || sub_navigation(&items_panel, &items_user, cluster.slug, Some(&items_path)).await),
     );
     if Member::of(panel, cluster.slug).any(|member| member.badge(user).is_some()) {
+        let listeners = badge_listeners(panel, user, cluster.slug).await?;
         let (panel, user) = (panel.clone(), user.clone());
+        let badges = inertia::defer(async move || sub_navigation_badges(&panel, &user, cluster.slug).await);
         props.insert(
             "subNavigationBadges",
-            inertia::defer(async move || sub_navigation_badges(&panel, &user, cluster.slug).await),
+            match listeners.is_empty() {
+                true => badges,
+                false => crate::broadcast::live(badges, &listeners),
+            },
         );
     }
-    props
+    Ok(props)
+}
+
+/// The listeners that reload the badges of the sub-navigation of the cluster at `slug` in a panel
+/// that broadcasts: the channels of each member resource with a badge whose records `user` may list.
+async fn badge_listeners<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    slug: &str,
+) -> laravel::Result<Vec<inertia::LiveListener>> {
+    let mut listeners = Vec::new();
+    if !crate::broadcast::is_connected(panel) {
+        return Ok(listeners);
+    }
+    let tenant = crate::tenancy::current_segment();
+    for member in Member::of(panel, slug) {
+        if let Member::Resource(resource) = &member
+            && member.badge(user).is_some()
+            && resource.authorization().can_view_any(Some(user)).await?
+        {
+            listeners.extend(crate::broadcast::resource_listeners(
+                &panel.channel_path(),
+                tenant.as_deref(),
+                *resource,
+            )?);
+        }
+    }
+    Ok(listeners)
 }
 
 /// The cluster's props on its member page at `path`, titled `title`: its breadcrumbs, the cluster's
 /// then the page's, and the [`member_props`].
-pub(crate) fn page_props<U: PanelUser>(
+pub(crate) async fn page_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     cluster: ClusterInfo,
     path: &str,
     title: &str,
-) -> Props {
-    member_props(panel, user, cluster, path).with("breadcrumbs", cluster.breadcrumbs(panel, title))
+) -> laravel::Result<Props> {
+    Ok(member_props(panel, user, cluster, path)
+        .await?
+        .with("breadcrumbs", cluster.breadcrumbs(panel, title)))
 }
 
 /// What keeps the panel's clusters from booting: two cluster types at one slug, a resource of a
 /// cluster whose path isn't under the cluster's, a nested resource in a cluster, whose pages live
-/// under its parent record, and an empty label.
+/// under its parent record, a member of a cluster with a navigation group, which the cluster's own
+/// item has, and an empty label.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: Vec<ClusterInfo> = Vec::new();
@@ -446,6 +488,15 @@ pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
         let Some(cluster) = resource.identity().cluster() else {
             continue;
         };
+        if let Some(group) = resource.navigation().navigation_group() {
+            problems.push(format!(
+                "the resource `{}` joins the cluster `{}` and the navigation group `{group}`: a member of a \
+                 cluster shows in the cluster's sub-navigation, and the cluster's item takes the group, so give \
+                 the group to the cluster instead",
+                resource.identity().slug(),
+                cluster.name()
+            ));
+        }
         if resource.identity().parent_model().is_some() {
             problems.push(format!(
                 "the resource `{}` is nested under a parent's records and joins the cluster `{}`: its pages \

@@ -1,6 +1,9 @@
 package admin
 
 import (
+	"context"
+
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/navigation"
 
 	"demo/models"
@@ -14,6 +17,11 @@ const (
 	deskAudience       = "Audience"
 	deskAdministration = "Administration"
 )
+
+// Website is what keeps the magazine's website working, under one item of
+// the Administration desk and a sub-navigation, at /admin/{title}/website:
+// the publication's settings.
+var Website = halogen.NewCluster("Website").NavigationIcon("globe").NavigationGroup(deskAdministration)
 
 // desks returns the magazine's four desks. Every desk folds away: each role
 // works at one or two of them. Most staff work at the first desks, so
@@ -30,10 +38,10 @@ func desks() []*navigation.Group {
 // sidebarItems returns the panel's own items beside its resources': a new
 // post, which writers start from wherever they are, and the website's
 // analytics, which the editors read on its own site.
-func sidebarItems() []*navigation.Item[models.User] {
+func sidebarItems(posts *halogen.Resource[models.Post, models.User]) []*navigation.Item[models.User] {
 	return []*navigation.Item[models.User]{
 		navigation.NewItem[models.User]("New post").
-			URLFunc(func(base string) string { return base + "/posts/create" }).
+			URLFunc(func(ctx context.Context, _ *models.User) (string, error) { return posts.CreateURL(ctx) }).
 			Icon("file-plus").
 			Group(deskNewsroom).
 			Sort(1).

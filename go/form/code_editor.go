@@ -58,7 +58,7 @@ func (c *CodeEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	}
 	_, isJSON := jsonInner(valueType(column.Type))
 	if !isJSON && valueType(column.Type).Kind() != reflect.String {
-		return schema.Component{}, nil, fmt.Errorf("the %s code editor edits text, which its column, a %s, isn't: use a string, or a db.JSON column for JSON", column.Column, column.Type)
+		return schema.Component{}, nil, fmt.Errorf("the %s code editor edits text, which its column, of type %s, isn't: use a string, or a db.JSON column for JSON", column.Column, column.Type)
 	}
 	var own []validation.Rule
 	if isJSON || c.language == schema.LanguageJSON {

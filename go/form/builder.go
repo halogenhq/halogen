@@ -232,7 +232,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 	var typeField, dataField reflect.StructField
 	switch {
 	case !isList || element.Kind() != reflect.Struct:
-		problems = append(problems, fmt.Errorf("the %s builder writes a list of blocks, which its column, a %s, can't hold: use a db.JSON of a list of structs with a type and a data field", column.Column, column.Type))
+		problems = append(problems, fmt.Errorf("the %s builder writes a list of blocks, which its column, of type %s, can't hold: use a db.JSON of a list of structs with a type and a data field", column.Column, column.Type))
 	case len(b.blocks) == 0:
 		problems = append(problems, fmt.Errorf("the %s builder has no type of block: add one with Block", column.Column))
 	default:
@@ -255,7 +255,7 @@ func (b *Builder) bind(probe *bind.Probe) (schema.Component, []bind.Input, error
 			continue
 		}
 		if !canHold(dataField.Type, block.items.item) {
-			problems = append(problems, fmt.Errorf("%s hold a %s, which the data field of %s, a %s, can't", what, block.items.item, element, dataField.Type))
+			problems = append(problems, fmt.Errorf("%s hold the type %s, which the data field of %s, of type %s, can't", what, block.items.item, element, dataField.Type))
 			continue
 		}
 		children, inputs, err := block.items.bind(what)

@@ -64,7 +64,7 @@ func (r *FieldRef) expression(op schema.ExprOp, check func(t reflect.Type) error
 func (r *FieldRef) IsTrue() *Expression {
 	return r.expression(schema.ExprOpIsTrue, func(t reflect.Type) error {
 		if t.Kind() != reflect.Bool {
-			return fmt.Errorf("is a %s, which IsTrue can't read: it reads a bool column", t)
+			return fmt.Errorf("is of type %s, which IsTrue can't read: it reads a bool column", t)
 		}
 		return nil
 	}, nil)
@@ -187,7 +187,7 @@ func (r *FieldRef) StartsWith(text string) *Expression {
 func (r *FieldRef) text(op schema.ExprOp, text string) *Expression {
 	return r.expression(op, func(t reflect.Type) error {
 		if t.Kind() != reflect.String {
-			return fmt.Errorf("is a %s, which %s can't read: it reads a text column", t, op)
+			return fmt.Errorf("is of type %s, which %s can't read: it reads a text column", t, op)
 		}
 		return nil
 	}, func(expr *schema.Expr) error {

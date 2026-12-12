@@ -1,16 +1,19 @@
 ---
 title: Resource, relationship and tenancy boot errors
-description: Find exact diagnostics, their causes and configuration fixes for this declaration area.
+description: Find exact diagnostics, their causes and configuration fixes for resources, pages, relations, record pages, nesting and tenants.
 type: reference
 related:
-  - reference/index
+  - reference/boot-errors
   - concepts/type-safety
-  - concepts/writes
+  - resources/record-pages
+  - tenancy/ownership
 prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message that the boot reported for your declaration, then correct the configuration it names. The examples use Shop's names; your report names your own types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
+Find the message that the boot reported for your declaration, then correct the configuration it names. The examples use Shop's names; your report names your own types, columns and paths. [Types, boot checks and request checks](../concepts/type-safety.md) explains when these checks run, and [Diagnose a failed boot](boot-errors.md) shows the whole report.
+
+A resource or a page is named by its type, as `ProductResource` or `SettingsPage`, and a record page by its resource and its slug, as ``ProductResource's record page `shelf` ``. A message that starts with `the` names the resource or the page by its slug.
 
 ## Slug spelling
 
@@ -18,7 +21,7 @@ Find the message that the boot reported for your declaration, then correct the c
 MediaFileResource's slug `media/cafés` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: give it one that is
 ```
 
-Every slug that a declaration supplies at run time is lowercase ASCII letters and digits joined by single dashes. The resource macro refuses an invalid slug as it compiles, and the boot checks the slugs of pages, dashboards and stores, which it sees only at run time.
+Every slug is lowercase ASCII letters and digits joined by single dashes. The resource macro refuses a declared slug as it compiles ([Compiler diagnostics](compile-errors.md#slug-spelling)); the boot checks the slugs that only the running panel knows: a custom page's or a dashboard's `SLUG`, a page's slug in `page_with` and a record store's slug.
 
 ## Slugs, paths and labels
 
@@ -28,7 +31,7 @@ Every slug that a declaration supplies at run time is lowercase ASCII letters an
 OrderResource and CustomerResource share the slug `orders`, so only the first would be reachable: give each its own
 ```
 
-Give each resource or page a `slug` of its own, so that every route stays reachable.
+Give each resource, page and dashboard a `slug` of its own, so that every route stays reachable.
 
 ### A slug that the panel's own routes take
 
@@ -36,7 +39,7 @@ Give each resource or page a `slug` of its own, so that every route stays reacha
 UploadResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 ```
 
-A fixed segment of the panel's own routes wins over a slug whatever the method, so the resource's pages would answer with the panel's route or a `405`. Choose a slug outside the panel's own paths: signing in and the account (`logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation`), the panel's endpoints (`uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`), the integrations (`mcp`, `oauth`, `access-tokens`, `ai-clients`), the login pages' slugs, and the activity log's and billing's pages once the panel turns them on. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them by area.
+A fixed segment of the panel's own routes wins over a slug whatever the method, so the resource's pages would answer with the panel's route or a `405`. Choose a slug outside the panel's own paths: signing in and the account (`logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation`), the panel's endpoints (`uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready`), the integrations (`mcp`, `oauth`, `access-tokens`, `ai-clients`), the login pages' slugs, and `activity` once the panel opens the Activity page. [Avoid reserved paths](../resources/labels-and-urls.md#avoid-the-panels-own-paths) lists them by area.
 
 ### An empty label
 
@@ -44,7 +47,7 @@ A fixed segment of the panel's own routes wins over a slug whatever the method, 
 ProductResource has an empty label on the column `sku`: give each a label, as in `.label("Title")`
 ```
 
-Set a label with text, such as `.label("SKU")`, or a key of one of your catalogs.
+Set a label with text, such as `.label("SKU")`, or a key of one of your catalogs. The message lists every empty label of the declaration: its navigation label, form fields, columns, filters and actions.
 
 ### A login page's slug
 
@@ -65,10 +68,18 @@ Choose one destination for the panel's root: give the dashboard a `SLUG`, or rem
 ### A dashboard without a title
 
 ```text
-SalesDashboard is at `sales` and has no title, which its page and sidebar item show: give it a `TITLE`
+ReportsDashboard is at `reports` and has no title, which its page and sidebar item show: give it a `TITLE`
 ```
 
-Define the dashboard's `TITLE`, which its page and its navigation item show.
+Define the dashboard's `TITLE`, which its page and its navigation item show. The home dashboard falls back to the translated home heading.
+
+### A custom page without a title
+
+```text
+StockReportPage has an empty title: give it a `title`
+```
+
+Return a nonempty label from the custom page's `title`.
 
 ### A custom page's component
 
@@ -90,7 +101,23 @@ Set `COMPONENT` to the name that your asset module registers, outside Halogen's 
 the `products` resource's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-Register the related model's resource, whose policy and query scope bound the records that the field offers.
+Register the related model's resource on this panel. Its policy and query scope bound the records that the field offers, and its form saves the records that an option form creates.
+
+### A page's relationship to a model without a resource
+
+```text
+the `settings` page's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
+```
+
+```text
+the `low-stock` page's table lists the records of a model that the panel has no resource for: add that model's resource, whose table and policy the page's table follows
+```
+
+```text
+the `products` resource's record page `shelf`'s `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers
+```
+
+A schema page's or a record page's relationship select, and a schema page's table of model records, read through the related model's resource. Register that resource on the panel.
 
 ### A relation manager of a model without a resource
 
@@ -99,6 +126,14 @@ the `customers` resource's relation manager of `orders` manages records of a mod
 ```
 
 Register the managed model's resource on this panel before adding its relation manager.
+
+### An option form the related resource can't save
+
+```text
+the `products` resource's `category_id` creates a record through a form that the `categories` resource can't save: the resource's own form has no field `description`, which it could save
+```
+
+A create option form, from `create_option_form_with`, saves through the related resource's create. Give that form only fields of the related resource's own form, and every field that a create of its model needs; the message names each field it lacks or can't save.
 
 ### An action's select has no matching form select
 
@@ -116,6 +151,136 @@ OrderResource's relationship select of `customer_id` writes a related record's k
 
 Bind the select to the foreign key of a declared belongs-to relation, such as `Order::customer_id` with `Customer::name`.
 
+## Pages, record pages and dashboards
+
+A schema page's and a record page's form is an input struct rather than a model's row, so it has no table of its own, and its options come through the related resources' routes. [Build a page from fields, tables and widgets](../pages/schema-pages.md#choose-related-records-and-check-unique-values) and [Add pages under a record](../resources/record-pages.md#choose-related-records-check-unique-values-and-upload-files) show the fields that a page takes.
+
+### A unique rule without its column
+
+```text
+SettingsPage can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`
+```
+
+```text
+ProductResource's record page `shelf` can't show `sku`: a `unique` rule needs a table: name the column it checks with `unique_in`
+```
+
+Replace `unique()` with `unique_in(Product::sku)`, which names the table and the column that the rule checks. On a record page, the rule ignores the page's record when it is a record of that column's model.
+
+### A relationship whose model is unknown
+
+```text
+SettingsPage can't show `tags`: its related model is unknown, so no resource can serve its options
+```
+
+Choose the related records with a field that names the related model's column, such as `Select::relationship(Settings::category_id, Category::name)`, whose resource serves the options.
+
+### An option form on a page
+
+```text
+ProductResource's record page `shelf` can't show `category_id`: a page serves no option form: create and edit the record on its resource's pages
+```
+
+Remove `create_option_form`, `create_option_form_with` and `edit_option_form` from the page's selects. Only a resource's form serves option forms.
+
+### A record page takes a reserved slug
+
+```text
+ProductResource's record page `actions` takes the path of one of the record's own routes: give it another slug
+```
+
+A record's own routes take `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` under its key. Give the page another slug, such as `stock`.
+
+### A record page's form that sends no state
+
+A record page's form runs no `after_state_updated`, no step's `after_validation` and no server form action, since the page sends no form state. The boot names such a field or action with ``ProductResource's record page `shelf`'s form``, as [Live fields outside a form that sends its state](boot-forms.md#live-fields-outside-a-form-that-sends-its-state) and [Form actions outside a form that runs them](boot-actions.md#form-actions-outside-a-form-that-runs-them) show. Move them to the resource's edit form.
+
+### A widget in a page's header and footer
+
+```text
+SettingsPage shows the widget `shop-overview` in both its header and its footer, whose data would share one prop
+```
+
+Show each widget of a schema page once, in its header or its footer.
+
+### A widget placed on a resource's page
+
+```text
+ShopDashboard's widget `shop-overview` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
+```
+
+```text
+SettingsPage's widget `shop-overview` is placed on a resource's page with `on`, but a page shows each of its widgets: leave `on` to a resource's header and footer widgets
+```
+
+```text
+its widget `shop-overview` is placed on a resource's page with `on`, but the home dashboard shows each of the panel's widgets: drop the `on`
+```
+
+`on` chooses which of a resource's List, Edit and View pages show a header or footer widget. Remove it from the widgets of a dashboard, a schema page and the panel.
+
+### A dashboard's widgets and the panel's
+
+```text
+ShopDashboard's widget `ShopOverview` and the panel's `StockOverview` share the name `shop-overview`, whose data one prop of the dashboard would hold: declare another for one of them with `#[widget(name = "..")]`
+```
+
+```text
+ShopDashboard leaves out the widget `revenue-per-week`, which the panel doesn't add: drop the `without`
+```
+
+```text
+ReportsDashboard leaves out the panel's widget `shop-overview` with `without`, but only the home dashboard shows the panel's widgets: drop the `without`
+```
+
+The home dashboard shows its own widgets, then the panel's. Give two widgets distinct names, and leave out with `without` only a widget that the panel adds, on the home dashboard.
+
+### A dashboard filter that needs a resource
+
+```text
+ShopDashboard's filters can't have `number`: a `unique` rule needs a table
+```
+
+```text
+ShopDashboard's filters can't have `tags`: its related model is unknown, so no resource can serve its options
+```
+
+Remove the `unique` rules from the dashboard's filters, which have no table to check, and choose related records with a select that names the related model's column.
+
+### A conditional relation manager used as a page
+
+```text
+CustomerResource's relation page `orders` has `is_visible`, which a page of the record's sub-navigation can't follow: show it as a tab of `relation_managers` instead
+```
+
+Show a relation manager that is visible on some records as a tab of `relation_managers`, rather than a page of the record's sub-navigation.
+
+### Duplicate sub-navigation pages
+
+```text
+OrderResource's sub-navigation lists `edit` twice
+```
+
+List each page of the record's sub-navigation once.
+
+## Navigation
+
+The panel's navigation items, clusters and parents are checked at boot, and their messages are in [Navigation and clusters](boot-configuration.md#navigation-and-clusters). A resource's or a page's own `navigation_parent_item` and `navigation_active_icon` are checked as the macro compiles, since they shape an item of the panel's navigation:
+
+```text
+`navigation_parent_item` shapes an item of the panel's navigation, but a member of `CatalogCluster` shows in the cluster's sub-navigation, which neither nests nor changes its icons: remove it
+```
+
+```text
+`navigation_active_icon` shapes a navigation item, which `navigation = false` leaves out: remove it
+```
+
+```text
+`navigation_parent_item` shapes a navigation item, which a nested resource has none of: remove it
+```
+
+Remove the argument, or take the declaration out of its cluster. A nested resource shows in its parent record's sub-navigation, and a resource with `navigation = false` shows in no navigation, so neither has an item to shape.
+
 ## Tenancy
 
 ### A resource that doesn't say whose its records are
@@ -132,7 +297,11 @@ Declare the tenant that owns each resource's records, or share them between ever
 the `orders` resource's records belong to a `Store`, and the panel has no tenants: name them with `.tenant::<Store>()`, or remove `tenant` from the resource
 ```
 
-Give the panel the tenant model, or remove the resource's tenant ownership.
+```text
+the `orders` resource's records belong to a `Store`, and the panel's tenants are `Team`
+```
+
+Give the panel the resource's tenant model, or register the resource on a panel whose tenants own its records.
 
 ### A field, column or filter over the tenant's column
 
@@ -140,7 +309,15 @@ Give the panel the tenant model, or remove the resource's tenant ownership.
 OrderResource's form field `store_id` writes the column `store_id`, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field
 ```
 
-Remove the fields, columns and filters over the tenant's key: the request's tenant supplies it.
+```text
+OrderResource's column `store_id` searches the column `store_id`, which holds the record's tenant: the list already keeps to the request's tenant, so drop the column's search
+```
+
+```text
+OrderResource's filter `store` filters by the column `store_id`, which holds the record's tenant: the list already keeps to the request's tenant, so remove the filter
+```
+
+Remove the fields, the editing and searching of columns, and the filters over the tenant's key or the join table that owns the records: the request's tenant supplies them.
 
 ### Ownership through a parent
 
@@ -156,7 +333,7 @@ the `order-items` resource's records are owned through `order`, and the panel ha
 OrderItemResource checks that `sku` is unique, across every tenant, since its records are owned through `order`: own them by a column of the tenant's key, or check the value with a rule of its own
 ```
 
-Own the records through a belongs-to parent whose resource a tenant owns. For a unique value under a parent, write a rule of your own, or own the records by a column of the tenant's key.
+Own the records through a belongs-to parent whose resource a tenant owns. For a unique value under a parent, name its column with `unique_in`, write a rule of your own, or own the records by a column of the tenant's key.
 
 ### Tenants with guest access
 
@@ -172,7 +349,7 @@ Remove guest access: a guest belongs to no tenant.
 it sets `tenant_menu_items` without tenants: name them with `.tenant::<T>()`
 ```
 
-Give the panel its tenant model before the tenant menu's or the tenants' routes' settings.
+Give the panel its tenant model before the tenant menu's, the tenants' routes', registration's, profile's, domain's or billing's settings, which the message lists.
 
 ### A slug attribute of another model
 
@@ -232,7 +409,7 @@ Give the host one `{tenant}` label, remove the settings of the path's prefix, an
 the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 ```
 
-Register a billing provider that confirms the subscription.
+Register a billing provider that confirms the subscription. The message names each resource and page that requires one too.
 
 ### A billing provider for another model
 
@@ -249,64 +426,6 @@ its billing page is at `orders` under a tenant, which a resource or a page takes
 ```
 
 Choose a billing slug that no resource or page takes.
-
-## Dashboards and record pages
-
-### A widget restricted to a resource page on a dashboard
-
-```text
-ShopDashboard's widget `shop-overview` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
-```
-
-Remove `on` from the widgets of a dashboard.
-
-### A unique dashboard filter
-
-```text
-ShopDashboard's filters can't have `number`: a `unique` rule needs a table
-```
-
-Remove the `unique` rules from the dashboard's filters, which have no model's table to check.
-
-### A record page takes a reserved slug
-
-```text
-PackingSlipPage takes the path of one of the record's own routes: give it another slug
-```
-
-Choose a slug for the record page outside its resource's own record routes.
-
-### A record page uploads files
-
-```text
-PackingSlipPage can't show a file field: a record page takes no uploads, so its record's edit page edits the files
-```
-
-Edit the files on the resource's edit page, which owns the upload routes.
-
-### A record page needs a resource-only field
-
-```text
-PackingSlipPage can't show `customer_id`: a relationship select needs a resource of its records, which a page hasn't
-```
-
-Move the fields that need the resource's routes or the model's uniqueness checks to the resource's form.
-
-### A conditional relation manager used as a page
-
-```text
-CustomerResource's relation page `orders` has `is_visible`, which a page of the record's sub-navigation can't follow: show it as a tab of `relation_managers` instead
-```
-
-Show a relation manager that is visible on some records as a tab of `relation_managers`, rather than a page of the record's sub-navigation.
-
-### Duplicate sub-navigation pages
-
-```text
-OrderResource's sub-navigation lists `edit` twice
-```
-
-List each page of the record's sub-navigation once.
 
 ## Nested resources
 
@@ -329,7 +448,7 @@ The panel binds a nested resource's parent from a resource of its own, so a nest
 ## See also
 
 - Reference: [Diagnose a failed boot](boot-errors.md)
+- How-to: [Add pages under a record](../resources/record-pages.md)
+- How-to: [Assign tenant ownership to records](../tenancy/ownership.md)
 - How-to: [Nest a resource under its parent](../resources/nested-resources.md)
-- How-to: [Set labels, URLs and navigation](../resources/labels-and-urls.md)
 - Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)

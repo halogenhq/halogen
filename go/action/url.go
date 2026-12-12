@@ -18,7 +18,7 @@ import (
 type URLAction[M any] struct {
 	trigger[*URLAction[M]]
 
-	url       func(record *M) string
+	url       func(ctx context.Context, record *M) (string, error)
 	visible   func(record *M) bool
 	allows    func(ctx context.Context) error
 	newTab    bool
@@ -28,7 +28,9 @@ type URLAction[M any] struct {
 // NewURLAction returns an action labelled label that opens a URL of a
 // record of M, which URLFunc gives:
 //
-//	action.NewURLAction[models.Post]("Open original").URLFunc(func(p *models.Post) string { return p.CanonicalURL })
+//	action.NewURLAction[models.Post]("Open original").URLFunc(func(_ context.Context, p *models.Post) (string, error) {
+//		return p.CanonicalURL, nil
+//	})
 func NewURLAction[M any](label string) *URLAction[M] {
 	a := &URLAction[M]{labelText: label}
 	a.self = a
@@ -36,10 +38,19 @@ func NewURLAction[M any](label string) *URLAction[M] {
 	return a
 }
 
-// URLFunc sets the URL that the action opens on a record. A record whose
-// URL is empty, or isn't relative nor over the web, mail or the phone,
-// hides the action.
-func (a *URLAction[M]) URLFunc(url func(record *M) string) *URLAction[M] {
+// URLFunc sets the URL that the action opens on a record, for the request
+// on ctx, which builds a URL of the panel and the tenant, such as another
+// resource's create page with the record filled in:
+//
+//	URLFunc(func(ctx context.Context, post *models.Post) (string, error) {
+//		return comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
+//			data.Set(&data.Record().PostID, post.ID)
+//		})
+//	})
+//
+// A record whose URL is empty, or isn't relative nor over the web, mail
+// or the phone, hides the action. An error fails the page.
+func (a *URLAction[M]) URLFunc(url func(ctx context.Context, record *M) (string, error)) *URLAction[M] {
 	a.url = url
 
 	return a
@@ -80,8 +91,8 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	action := &bind.Action{
 		Kind:   bind.ActionURL,
 		Schema: schema.Action{Name: name, ShouldOpenURLInNewTab: flagOn(a.newTab)},
-		URL: func(_ context.Context, record any) (string, error) {
-			return a.url(record.(*M)), nil
+		URL: func(ctx context.Context, record any) (string, error) {
+			return a.url(ctx, record.(*M))
 		},
 	}
 	if a.visible != nil {

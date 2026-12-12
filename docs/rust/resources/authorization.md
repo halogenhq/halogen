@@ -12,7 +12,7 @@ prerequisites:
 filament: Resource authorization
 ---
 
-A resource's policy decides which operations each panel user may perform, and its query scope limits the records they can reach. The panel lists every ability that its policies decide, and a hook can answer an ability before its policy does.
+A resource's policy decides which operations each panel user may perform, and its query scope limits the records they can reach. The panel lists every ability that its policies and pages decide, and a hook can answer an ability before its policy does.
 
 Read [Authorization](../concepts/authorization.md) before attaching the policy to a [resource declaration](definition.md).
 
@@ -120,7 +120,7 @@ Creating a record through a relationship select checks the related resource's po
 
 ## List the abilities that the panel checks
 
-`Panel::abilities` lists every ability that the panel's policies decide, for a screen of what each role may do or an audit of a release. For each resource it lists the policy methods that the resource's pages, writes and built-in actions call: `view_any`, `create`, `view` with `view = true`, `update`, `delete`, `restore` and `force_delete` for a resource that soft-deletes, and `export` and `import` for one that exports or imports. For each [schema page](../pages/schema-pages.md) it lists the method that the page's `policy` names, such as `AdminPolicy::view_settings`. Your plugins' resources and pages are among them.
+`Panel::abilities` lists every ability that the panel's policies and pages decide, for a screen of what each role may do or an audit of a release. For each resource it lists the policy methods that the resource's pages, writes and built-in actions call: `view_any`, `create`, `view` with `view = true`, `update`, `delete`, `restore` and `force_delete` for a resource that soft-deletes, and `export` and `import` for one that exports or imports. For each [schema page](../pages/schema-pages.md) it lists the method that the page's `policy` names, such as `AdminPolicy::view_settings`, and for each [custom page](../pages/custom-pages.md) its own `authorize`, named by the page's type, such as `ReportsPage::authorize`. Your plugins' resources and pages are among them.
 
 This report lists each ability with what it allows a member of the team:
 
@@ -151,9 +151,9 @@ pub async fn access_report(member: &User) -> laravel::Result<Vec<String>> {
 # fn main() {}
 ```
 
-Each `PanelAbility` has a subject, `AbilitySubject::Resource` or `AbilitySubject::Page` with the slug that the panel serves it at, and a `PolicyAbility`: the policy's name as the declaration spells it, such as `ProductPolicy`, and the method's, such as `update`. `AnyPanel::allows` checks one for a user as the panel's pages check it, the hooks below included. It answers `None` for a method that takes a record, such as `update`, since only a record tells what it allows.
+Each `PanelAbility` has a subject, `AbilitySubject::Resource` or `AbilitySubject::Page` with the slug that the panel serves it at, and a `PolicyAbility`: the policy's name as the declaration spells it, such as `ProductPolicy`, or a custom page's type, and the method's, such as `update` or `authorize`. `AnyPanel::allows` checks one for a user as the panel's pages check it, the hooks below included. It answers `None` for a method that takes a record, such as `update`, since only a record tells what it allows.
 
-The policies are told apart by name, so two policies called `ProductPolicy` in two modules share their abilities' names. Give each policy of a panel a name of its own.
+The policies and pages are told apart by name, so two policies called `ProductPolicy` in two modules share their abilities' names. Give each policy and each custom page of a panel a name of its own.
 
 ## Answer before the policies
 
@@ -184,7 +184,9 @@ async fn verified_catalog(
 
 A team member whose address isn't verified loses **New product**, **Edit** and **Delete** on the products, and a request sent anyway answers `403`. Every other check falls through to its policy. The hooks run in the order they were added, yours and your plugins', and the first answer decides. A guest skips them, as a guest skips a policy's `before`.
 
-A hook answers in its policy's place and nowhere else. The query scope and the tenant still bound every record, so a `Some(true)` reaches no record outside them, which stays a `404`. An action's own `authorize`, a [custom page's](../pages/custom-pages.md), a [record page's](record-pages.md) own `policy`, the `visible_for` and `editable_for` abilities of fields, and the abilities of discussions, shared saved views, the activity log and AI access run as their code is written.
+A custom page's `authorize` goes through the hooks as a policy method does: a hook that denies `ReportsPage::authorize` takes the page's item out of the navigation and answers `403` on the page, its header actions and its handlers.
+
+A hook answers in its policy's place and nowhere else. The query scope and the tenant still bound every record, so a `Some(true)` reaches no record outside them, which stays a `404`. An action's own `authorize`, a [record page's](record-pages.md) own `policy`, the `visible_for` and `editable_for` abilities of fields, and the abilities of discussions, shared saved views, the activity log and AI access run as their code is written.
 
 ### Grants that a roles table keeps
 
@@ -194,7 +196,7 @@ A roles plugin answers from its own tables through this hook, and relates them t
 
 A staff reader denied View may be reaching the default `update` check; declare a separate View ability when that suits the resource. A listed record that should be invisible needs a narrower query scope, because per-record abilities don't filter the List page's rows.
 
-A hook that never denies an ability compares a name that the panel doesn't check. Print `Panel::abilities` and compare: a resource's policy goes by the last segment of its `policy = ..` path, and a check that the list leaves out, such as an action's own `authorize`, never reaches the hook.
+A hook that never denies an ability compares a name that the panel doesn't check. Print `Panel::abilities` and compare: a resource's policy goes by the last segment of its `policy = ..` path, a custom page by its type's name, and a check that the list leaves out, such as an action's own `authorize`, never reaches the hook.
 
 ## See also
 

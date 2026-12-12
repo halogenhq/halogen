@@ -14,11 +14,14 @@
 //! ```ignore
 //! Panel::new(AdminPolicy::view_panel)
 //!     .resource::<PostResource>()
-//!     .plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))
+//!     .plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())
 //! ```
 //!
 //! The panel that adds it installs the rest: the plugin's migration, the listeners that keep a
-//! renamed post's old link, and its config section, read from the environment.
+//! renamed post's old link, and its config section, read from the environment. A redirect keeps its
+//! post's key in `post_id`, which the plugin's table can't constrain, since it knows no posts table:
+//! the application adds the foreign key in a migration of its own, which removes a deleted post's
+//! kept links with it.
 
 mod broken_links;
 mod model;
@@ -30,11 +33,12 @@ mod tests;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
+use halogen::cluster::ClusterInfo;
+use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::schema::PageComponent;
 use halogen::{
-    AnyPanel, AssetModule, CustomElements, HasLabel, HookComponent, HookPage, Icon, NavigationItem, Panel, PanelId,
-    PanelUser, Plugin, RenderHook, Resource,
+    AnyPanel, AssetModule, Cluster, CustomElements, HasLabel, HookComponent, HookPage, Icon, NavigationItem, Panel,
+    PanelId, PanelUser, Plugin, RenderHook, Resource,
 };
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
@@ -48,7 +52,7 @@ use serde_json::Value;
 pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links, download};
 pub use self::model::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage, LinksOverview, path_of};
-pub use self::resource::RedirectResource;
+pub use self::resource::{Placement, RedirectResource};
 
 /// What the plugin needs from the application's user: who keeps the website's links and who reads
 /// them. The application implements it for its user, as `impl RedirectsUser for User`.
@@ -92,9 +96,10 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 /// Keeps the old links of the posts of the application's resource `R`, with the `Redirect`
 /// resource, the Check a link page and a link to Search Console, where editors find the links that
-/// readers no longer reach. The application configures it in code for its panel, as
-/// `.plugin_with(Redirects::<PostResource>::default().navigation_group(&Desk::Administration))`.
+/// readers fail to reach. The application configures it in code for its panel, as
+/// `.plugin_with(Redirects::<PostResource>::default().cluster::<WebsiteCluster>())`.
 pub struct Redirects<R> {
+    cluster: Option<ClusterInfo>,
     navigation_group: Option<&'static (dyn HasLabel + Sync)>,
     posts: PhantomData<fn() -> R>,
 }
@@ -102,6 +107,7 @@ pub struct Redirects<R> {
 impl<R> Default for Redirects<R> {
     fn default() -> Self {
         Self {
+            cluster: None,
             navigation_group: None,
             posts: PhantomData,
         }
@@ -109,9 +115,18 @@ impl<R> Default for Redirects<R> {
 }
 
 impl<R> Redirects<R> {
-    /// Files the Check a link page and the link to Search Console under the application's sidebar
-    /// `group`, which are otherwise among the items that lead the sidebar.
+    /// Files the redirects and Check a link in the application's cluster `C`, under its path and in its
+    /// sub-navigation, and the link to Search Console under the cluster's sidebar group.
+    pub fn cluster<C: Cluster>(mut self) -> Self {
+        self.cluster = Some(ClusterInfo::of::<C>());
+        self.navigation_group = C::NAVIGATION_GROUP;
+        self
+    }
+
+    /// Files the redirects, Check a link and the link to Search Console under the application's
+    /// sidebar `group`, which are otherwise among the items that lead the sidebar.
     pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
+        self.cluster = None;
         self.navigation_group = Some(group);
         self
     }
@@ -140,11 +155,10 @@ where
         app.migrations().add(migrations());
         // Read once: a write event can run deep in a request, as a sync queue's import chunk does.
         let posts: Arc<str> = R::default().identity().slug().into();
-        let (created, deleted) = (posts.clone(), posts.clone());
+        let created = posts.clone();
         app.events()
             .listen_at_dispatch(move |event: Event<RecordUpdated>| keep_old_post_links::<R>(posts.clone(), event))
-            .listen_at_dispatch(move |event: Event<RecordCreated>| reserve_old_links::<R>(created.clone(), event))
-            .listen_at_dispatch(move |event: Event<RecordDeleted>| forget_deleted_posts(deleted.clone(), event));
+            .listen_at_dispatch(move |event: Event<RecordCreated>| reserve_old_links::<R>(created.clone(), event));
     }
 
     fn register(&self, panel: Panel<U, P>, config: &RedirectsConfig) -> Panel<U, P> {
@@ -158,16 +172,21 @@ where
             .open_url_in_new_tab()
             .icon(Icon::SearchCheck)
             .visible_for(RedirectPolicy::create::<U>);
-        let group = self.navigation_group;
+        let (cluster, group) = (self.cluster, self.navigation_group);
         let search_console = match group {
             Some(group) => search_console.group(group),
             None => search_console,
         };
+        let placement = Placement {
+            cluster,
+            group: group.filter(|_| cluster.is_none()),
+        };
         panel
-            .resource::<RedirectResource<U>>()
-            .page_with::<CheckLinkPage<U>>(|page| match group {
-                Some(group) => page.navigation_group(group),
-                None => page,
+            .configured_resource(RedirectResource::<U>::with_configuration(placement))
+            .page_with::<CheckLinkPage<U>>(move |page| match (cluster, group) {
+                (Some(cluster), _) => page.cluster(cluster),
+                (None, Some(group)) => page.navigation_group(group),
+                (None, None) => page,
             })
             .navigation_item(search_console)
             .render_hook_with::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
@@ -276,19 +295,6 @@ pub async fn reserve_old_links<R: PostLinks>(posts: Arc<str>, event: Event<Recor
     match event.change(R::TITLE_FIELD).and_then(|title| title.new.as_str()) {
         Some(title) => claim(event.key.as_i64(), &post_link(title)).await,
         None => Ok(()),
-    }
-}
-
-/// Forgets the old links that the plugin kept for a post that the panel deleted, in the delete's
-/// transaction. An editor's redirect to the post stays, which the editors' notice then counts.
-/// `posts` is the slug of the posts' resource.
-pub async fn forget_deleted_posts(posts: Arc<str>, event: Event<RecordDeleted>) -> laravel::Result<()> {
-    match event.key.as_i64() {
-        Some(post_id) if event.resource == *posts => {
-            Redirect::query().filter(Redirect::post_id.eq(post_id)).delete().await?;
-            Ok(())
-        }
-        _ => Ok(()),
     }
 }
 

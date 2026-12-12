@@ -6,7 +6,7 @@
  */
 export type BroadcastChannel = string;
 /**
- * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`.
+ * The names that the panel's broadcasts arrive under, each with its payload: `RecordsChanged` a `RecordsChanged`, `DiscussionChanged` a `DiscussionChanged`, `halogen.notification` a `Notification`, `halogen.queued-run` a `QueuedRunProgress`, `halogen.collaboration` a `CollaborationUpdated`, and the client events that browsers send each other, `client-focus` a `FieldFocus` and `client-awareness` a `CaretAwareness`. A presence channel's member info is a `PresenceMember`. A host's own event, which a list, a widget or the navigation's badges follow on a channel of the host's (`live_on_channel`), arrives under the host's name for it with a payload that the contract doesn't describe: it reaches the renderer through the page's live props alone, and a list counts each one as one change, since it names no record.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
  * via the `definition` "BroadcastEvent".
@@ -5633,6 +5633,10 @@ export type TextColumn = ColumnBase & {
      */
     numeric?: NumberFormat;
     /**
+     * Whether the URL that a row carries for the cell opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
+    /**
      * The text shown, muted, for a missing value.
      */
     placeholder?: string;
@@ -5722,6 +5726,10 @@ export type IconColumn = ColumnBase & {
      * focus of them. They also name the icons to assistive technology.
      */
     labels?: ValueLabel[];
+    /**
+     * Whether the URL that a row carries for the cell opens in a new tab.
+     */
+    openUrlInNewTab?: boolean;
     /**
      * The size of each icon. It defaults to large.
      */
@@ -5858,7 +5866,8 @@ export type CheckboxColumn = ColumnBase & {
 };
 /**
  * A column whose cell is a select that writes the record's column, through the column-update
- * endpoint, as an option is chosen.
+ * endpoint, as an option is chosen: one of `options`, or with `relationship`, one of a related
+ * model's records.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SelectColumn".
@@ -5880,6 +5889,12 @@ export type SelectColumn = ColumnBase & {
      * The text shown while nothing is chosen, in place of the catalog's.
      */
     placeholder?: string;
+    /**
+     * The related model whose records the cell chooses from, in place of `options`: the
+     * column-options endpoint serves them a page at a time as the user searches, and each row's
+     * cell state labels the record that its value keys.
+     */
+    relationship?: Relationship;
     /**
      * Whether the user can filter the options by typing.
      */
@@ -10700,9 +10715,18 @@ export interface CellState {
      */
     icon?: Icon;
     /**
+     * The words of the cell's value where the column's own options don't hold them, as the title
+     * of the related record that a relationship select column's value keys.
+     */
+    label?: string;
+    /**
      * The text shown on hover or focus of the cell.
      */
     tooltip?: string;
+    /**
+     * The URL that the cell's value links to, in place of the row's link.
+     */
+    url?: string;
 }
 /**
  * The data of a `ChartWidget`: a value of each dataset per label, or for a scatter or bubble

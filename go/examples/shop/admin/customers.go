@@ -5,7 +5,9 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -16,7 +18,9 @@ import (
 // by name and sorts them by name, country, how many orders each has placed
 // and the day they joined, and the form that writes how to reach them, the
 // discount a loyal customer takes and the newsletters they asked for, which
-// the whole team saves.
+// the whole team saves, and an import of a sheet of customers. A customer's
+// View page reads how to reach them, their orders as the rows of a table and
+// the addresses they ship to as cards.
 func Customers() *halogen.Resource[models.Customer, models.User] {
 	return halogen.NewResource[models.Customer, models.User]().
 		Policy(halogen.Policy[models.Customer, models.User]{
@@ -29,6 +33,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 		NavigationGroup(sales).
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
+		Import(customersImport).
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
@@ -48,6 +53,62 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 					Suggestions("wholesale", "vip", "press").
 					TagRules(rule.AlphaDash, rule.Max(20)).
 					MaxItems(5),
+			)
+		}).
+		Infolist(func(c *models.Customer) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&c.Name).
+					HiddenLabel().
+					Size(schema.TextSizeLG).
+					Weight(schema.FontWeightSemibold).
+					ColumnSpanFull(),
+				entries.NewTextEntry(&c.Email).
+					Icon("mail").
+					URLFunc(func(c *models.Customer) string { return "mailto:" + c.Email }).
+					Copyable(),
+				entries.NewTextEntry(&c.Phone).Icon("phone").Placeholder("No phone"),
+				entries.NewTextEntry(&c.Country),
+				entries.NewTextEntry(&c.CreatedAt).Label("Customer since").Date(),
+				entries.NewRelationshipRepeatableEntry(&c.Orders).
+					Label("Orders").
+					Placeholder("No orders yet").
+					Schema(func(o *models.Order) []form.Component {
+						return []form.Component{
+							entries.NewTextEntry(&o.Number).Prefix("#"),
+							entries.NewTextEntry(&o.Status).
+								Badge().
+								Labels(statusLabels(models.OrderStatuses)...).
+								Colors(statusColors(models.OrderStatuses)...),
+							entries.NewTextEntry(&o.Total).Money("USD"),
+							entries.NewTextEntry(&o.PlacedAt).Date(),
+						}
+					}).
+					Table(
+						entries.NewTableColumn("Order"),
+						entries.NewTableColumn("Status"),
+						entries.NewTableColumn("Total").Alignment(schema.AlignmentEnd).Width("8rem"),
+						entries.NewTableColumn("Placed"),
+					).
+					ColumnSpanFull(),
+				entries.NewRepeatableEntry(&c.Addresses).
+					Label("Addresses").
+					Placeholder("No addresses").
+					Grid(2).
+					Columns(2).
+					Schema(func(a *models.Address) []form.Component {
+						return []form.Component{
+							entries.NewTextEntry(&a.Label).HiddenLabel().Weight(schema.FontWeightMedium),
+							entries.NewIconEntry(&a.Primary).
+								Boolean().
+								Labels(table.ValueLabel(true, "Primary"), table.ValueLabel(false, "Other")).
+								IconOnly(),
+							entries.NewTextEntry(&a.Street).ColumnSpanFull(),
+							entries.NewTextEntry(&a.City),
+							entries.NewTextEntry(&a.Country),
+						}
+					}).
+					WithoutMaxItemsForProcessing().
+					ColumnSpanFull(),
 			)
 		}).
 		Table(func(c *models.Customer) *table.Table {

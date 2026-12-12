@@ -1,21 +1,33 @@
 package action
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"io"
+
+	"go.laravel.com/web"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
 // Result is what an action's run leads to: its toast, and the page it goes
-// to, back to the page it ran from unless Redirect sets one.
+// to, back to the page it ran from unless Redirect sets one, or the file it
+// downloads.
 type Result struct {
 	notification *halogen.Notification
 	redirect     string
+	leads        bind.Leads
+	download     *web.Response
+	partial      *bind.Partial
+	data         jsontext.Value
+	dataErr      error
 }
 
 // Success returns a run's result whose toast is a success titled title, as
 // in Success("Published.").
 func Success(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title)}
+	return &Result{notification: halogen.NewNotification(title).Status(halogen.StatusSuccess)}
 }
 
 // Danger returns a run's result whose toast is a danger titled title, for a
@@ -36,10 +48,92 @@ func None() *Result {
 	return &Result{}
 }
 
-// Redirect goes to url once the action has run, such as the record's edit
-// page.
+// Download returns a run's result that answers with the file name, which
+// write writes as the browser saves it, such as a statement streamed from
+// the records it reads, while the page stays. Only a record action whose
+// Definition sets Downloads answers with one: the panel fails the run of
+// any other with a 500. A download shows no toast.
+func Download(name string, write func(w io.Writer) error) *Result {
+	return &Result{download: web.StreamDownload(name, write)}
+}
+
+// Partial returns the result of a run that did part of its work: the
+// steps in completed finished and those in incomplete didn't, such as an
+// issue emailed to its readers whose post to a partner's feed failed. The
+// panel shows it as a warning toast titled "Done in part" that lists both.
+func Partial(completed, incomplete []*Step) *Result {
+	partial := &bind.Partial{}
+	for _, step := range completed {
+		partial.Completed = append(partial.Completed, bind.Step{Label: step.label, Reason: step.reason})
+	}
+	for _, step := range incomplete {
+		partial.Incomplete = append(partial.Incomplete, bind.Step{Label: step.label, Reason: step.reason})
+	}
+
+	return &Result{partial: partial}
+}
+
+// Step is a step of an action's run, which Partial reports as finished or
+// not.
+type Step struct {
+	label, reason string
+}
+
+// NewStep returns the step labelled label, such as "Emailed the readers".
+func NewStep(label string) *Step {
+	return &Step{label: label}
+}
+
+// Reason sets why the step didn't finish, which the toast shows beside its
+// label.
+func (s *Step) Reason(reason string) *Step {
+	s.reason = reason
+
+	return s
+}
+
+// Redirect goes to url once the action has run, with an Inertia visit, such
+// as the record's edit page.
 func (r *Result) Redirect(url string) *Result {
-	r.redirect = url
+	r.redirect, r.leads = url, bind.LeadsVisit
+
+	return r
+}
+
+// RedirectExternal goes to url once the action has run, with a full page
+// load, as another site's page needs, such as a payment provider's. A URL
+// that isn't relative, nor over the web, mail or the phone, fails the run
+// with a 500.
+func (r *Result) RedirectExternal(url string) *Result {
+	r.redirect, r.leads = url, bind.LeadsExternal
+
+	return r
+}
+
+// OpenInNewTab opens the URL that Redirect or RedirectExternal set in a new
+// tab instead, while the page that the action ran from stays and shows the
+// run's toast.
+func (r *Result) OpenInNewTab() *Result {
+	if r.redirect != "" {
+		r.leads = bind.LeadsNewTab
+	}
+
+	return r
+}
+
+// Data carries value, the action's application data, such as the time a
+// post was published, beside the run's presentation. The panel's toast,
+// redirect and download don't show it; what reads a run's outcome rather
+// than its words returns it. A value that doesn't encode as JSON fails the
+// run with a 500.
+func (r *Result) Data(value any) *Result {
+	r.data, r.dataErr = nil, nil
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		r.dataErr = err
+		return r
+	}
+	r.data = encoded
 
 	return r
 }
@@ -49,7 +143,7 @@ func (r *Result) bound() *bind.Result {
 	if r == nil {
 		return &bind.Result{}
 	}
-	result := &bind.Result{Redirect: r.redirect}
+	result := &bind.Result{Redirect: r.redirect, Leads: r.leads, Download: r.download, Partial: r.partial, Data: r.data, DataErr: r.dataErr}
 	if r.notification != nil {
 		toast := r.notification.Toast()
 		result.Notification = &toast

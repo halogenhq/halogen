@@ -34,6 +34,8 @@
     "controls.pending": "Loading",
     "controls.results.one": ":count result",
     "controls.results.other": ":count results",
+    "controls.no_results": "No results",
+    "controls.removed": ":label removed",
 
     "shortcuts.title": "Keyboard shortcuts",
     "shortcuts.description": "A shortcut without Ctrl, ⌘ or Alt doesn't run while you type in a field.",
@@ -546,6 +548,7 @@
     "forms.fields.select.create_option": "Create a record for :label",
     "forms.fields.select.edit_option": "Edit the record chosen for :label",
     "forms.fields.select.option_form_failed": "The form couldn't be loaded.",
+    "forms.fields.select.showing": "Showing :count of :total, type to search",
     "forms.fields.tags.placeholder": "New tag",
     "forms.fields.tags.remove": "Remove :label",
     "forms.fields.tags.move_back": "Move :label back",

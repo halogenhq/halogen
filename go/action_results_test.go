@@ -1,0 +1,57 @@
+package halogen
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
+	panel := &Panel[storyUser]{}
+	if problems := panel.languages.boot(); len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	ctx := i18n.WithLocale(context.Background(), i18n.English)
+	partial := &bind.Partial{
+		Completed:  []bind.Step{{Label: "Emailed the readers"}},
+		Incomplete: []bind.Step{{Label: "Posted to the partner feed", Reason: "The feed is down"}},
+	}
+
+	body := "Issue 12."
+	toast := panel.toastOf(ctx, &bind.Result{Notification: &schema.Notification{Title: "Issue sent.", Body: &body, Status: StatusSuccess}, Partial: partial}).Toast()
+	if toast.Title != "Issue sent." || toast.Status != StatusWarning || toast.Body == nil ||
+		*toast.Body != "Issue 12. Done: Emailed the readers. Not done: Posted to the partner feed (The feed is down)." {
+		t.Errorf("the toast is %+v, %v", toast, toast.Body)
+	}
+
+	toast = panel.toastOf(ctx, &bind.Result{Partial: &bind.Partial{Incomplete: partial.Incomplete}}).Toast()
+	if toast.Title != "Done in part" || *toast.Body != "Not done: Posted to the partner feed (The feed is down)." {
+		t.Errorf("the panel's toast is %+v, %v", toast, *toast.Body)
+	}
+
+	if panel.toastOf(ctx, &bind.Result{Notification: &schema.Notification{Title: "Published."}}) != nil {
+		t.Error("a run that did all its work shows the panel's toast")
+	}
+}
+
+func TestARunThatLeadsWhereThePanelDoesntLinkFails(t *testing.T) {
+	panel := &Panel[storyUser]{}
+	r := web.NewRequest(httptest.NewRequest(http.MethodPost, "/admin/posts/5/actions/pay", nil))
+	for _, result := range []*bind.Result{
+		{Redirect: "javascript:alert(1)", Leads: bind.LeadsExternal},
+		{Redirect: " javascript:alert(1)", Leads: bind.LeadsNewTab},
+		{DataErr: errors.New("json: unsupported type: func()")},
+	} {
+		if res := panel.respond(r, result); res.Status != http.StatusInternalServerError {
+			t.Errorf("a run that leads to %q answers %d", result.Redirect, res.Status)
+		}
+	}
+}

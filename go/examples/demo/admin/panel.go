@@ -8,13 +8,19 @@ package admin
 
 import (
 	_ "embed"
+	"net/http"
+	"time"
 
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
+	halogenwidgets "halogenhq.dev/halogen/widgets"
 
+	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
 )
@@ -34,13 +40,52 @@ var vi []byte
 // shows times on Hanoi's clock, or on that of a staff member who works away
 // from it. Every write commits whole, with its hooks and its events, or not
 // at all. Posts are scheduled to the minute, so its pickers leave out the
-// seconds.
+// seconds. The publication's settings are a page of the Administration
+// desk, and each staff member's profile leads the user menu. The login page
+// tells whoever lands on it that the panel is the staff's. Staff reset a
+// forgotten password from the login page, by a link mailed to them, and
+// confirm their address before they enter. The Calendar shows the month's
+// posts and meetups at the Events desk.
 func Panel() *halogen.Panel[models.User] {
+	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1).
+		HeaderWidgets(halogenwidgets.New(widgets.PostsPerWeek{}).On(halogen.WidgetPageIndex))
+	meetups := Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1)
+	agenda := AgendaItems(meetups)
+	// A meetup's pages: its details, its logistics, and its programme, whose
+	// slots are records of their own under the meetup.
+	meetups.RecordSubNavigation(halogen.NewSubNavigation[models.Meetup, models.User]().View().Edit().Resource(agenda))
+
+	renderer := react.New()
+
 	return halogen.NewPanel("admin", policies.ViewPanel()).
-		Renderer(react.New()).
+		Renderer(renderer).
+		BrandLogo("/logo.svg").
+		DarkModeBrandLogo("/logo-dark.svg").
+		BrandLogoHeight("2rem").
+		// The anvil alone, where the sidebar collapsed to its icons has no
+		// room for the wordmark.
+		BrandLogoCollapsed("/logo-mark.svg").
+		Favicon("/favicon.ico").
+		// Staff add the panel to their phones' home screens, where it opens
+		// as an app in the page's colors.
+		TouchIcon("/apple-touch-icon.png").
+		Manifest().
+		ThemeColor(halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11")).
+		// The blue of the anvil in the magazine's logo, from which the panel
+		// derives its accent's shades.
+		Colors(halogen.NewColors().Primary("#1447e6")).
+		// The way home in the sidebar wears the anvil of the magazine's
+		// logo, in the line of the panel's other icons.
+		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
+		// Staff reset their password, which is how an invitee sets theirs,
+		// and verify their email before they use the panel.
+		PasswordReset().
+		EmailVerification().
+		Login(StaffLogin()).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
+		UserAvatarFunc(avatar).
 		Tenant[models.Publication]().
 		Timezone("Asia/Ho_Chi_Minh").
 		TimezoneFunc(func(u *models.User) string {
@@ -53,32 +98,82 @@ func Panel() *halogen.Panel[models.User] {
 		// and abandoned drafts can't fill the newsroom's disk.
 		FilesDisk("local").
 		MaxPendingUploadBytes(64*1024*1024).
+		// The mailing service picks a workbook of readers' addresses up the
+		// day it's exported, so the addresses leave the disk two days later
+		// rather than after a week.
+		ExportsRetention(48*time.Hour).
+		// The deploy sends traffic to a release once its tables and its
+		// queue pass the checks of halogen:doctor.
+		ReadinessRoute().
 		Translations("vi", vi).
+		Catalog(newsroomCatalog).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
-		NavigationItems(sidebarItems()...).
+		NavigationItems(sidebarItems(posts)...).
 		UserMenuItems(userMenuLinks()...).
-		Resources(newsroom()...)
+		// Writers start their pitches over, apart from the links above.
+		UserMenuItems(userMenuActions()...).
+		// Writers attach photos straight from their cameras, which a save
+		// over the server's 16 MB refuses.
+		ErrorNotification(http.StatusRequestEntityTooLarge, "Too large to save", "Images must be under 16 MB: export a smaller one and try again.").
+		// The newsroom's log shows what the strict policy refused, as when a
+		// plugin's update injects a style. The venues' maps draw
+		// OpenStreetMap's tiles.
+		ContentSecurityPolicy(func(csp *halogen.ContentSecurityPolicy) *halogen.ContentSecurityPolicy {
+			return csp.ReportToPanel().Add(halogen.DirectiveImgSrc, "https://tile.openstreetmap.org")
+		}).
+		DatabaseNotifications(Notifications).
+		SavedViews(SavedViews).
+		Broadcasting().
+		Resources(newsroom(posts, meetups, agenda)...).
+		Dashboards(dashboards(meetups)...).
+		Pages(SettingsPage()).
+		Profile(ProfilePage()).
+		CustomPages(Calendar(posts, meetups)).
+		// The asset module that the Rust edition's Vite config builds from
+		// resources/js/halogen, and the theme that Tailwind compiles from its
+		// components' utilities, which the repository keeps built. The module
+		// lists what it registers, and the boot fails on a component that it
+		// leaves out.
+		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
+			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
+			Pages("Calendar")).
+		Theme("/build/halogen/theme.css")
+}
+
+// avatar returns the URL of a staff member's portrait on the public disk,
+// or none for their initials.
+func avatar(u *models.User) *string {
+	if u.Avatar == nil {
+		return nil
+	}
+	url := "/storage/" + *u.Avatar
+
+	return &url
 }
 
 // newsroom returns the panel's resources in the sidebar's order, each at its
 // desk: the posts first in the Newsroom, with the categories that file them
-// under their item, the tags, which lead the sidebar, the meetups and their
-// venues at Events, the subscribers and the newsletter's issues at Audience,
+// under their item, the tags, which lead the sidebar, the meetups, with
+// their agenda under each meetup, and their venues at Events, the subscribers and the newsletter's issues at Audience,
 // and the staff in Administration.
-func newsroom() []halogen.AnyResource {
-	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
-
+func newsroom(posts *halogen.Resource[models.Post, models.User], meetups *halogen.Resource[models.Meetup, models.User], agenda *halogen.Resource[models.AgendaItem, models.User]) []halogen.AnyResource {
 	return []halogen.AnyResource{
 		posts,
 		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
 		Tags().NavigationIcon("tags"),
-		Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1),
-		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2),
-		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1),
+		meetups,
+		agenda,
+		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2).
+			FooterWidgets(halogenwidgets.New(widgets.VenueActivity{Meetups: meetups}).On(halogen.WidgetPageView)),
+		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1).
+			HeaderWidgets(
+				halogenwidgets.New(widgets.AudienceGrowth{}),
+				halogenwidgets.New(widgets.SubscribersByStatus{Statuses: subscriberStatuses}),
+			),
 		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
-		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
+		Staff(posts).NavigationIcon("users").NavigationGroup(deskAdministration),
 	}
 }
 
@@ -94,4 +189,15 @@ func locale(r *web.Request, user *models.User) (string, error) {
 	}
 
 	return languages[0].String(), nil
+}
+
+// StaffLogin is the panel's login page: the login form under a notice that
+// the panel is for the magazine's staff, which reminds a new colleague that
+// their invitation sets their password.
+func StaffLogin() *halogen.AccountPage[struct{}] {
+	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
+		return form.New(form.NewCallout("For The Forge's staff").
+			Description("New colleagues set their password from the link in their invitation.").
+			Status(halogen.StatusInfo))
+	})
 }

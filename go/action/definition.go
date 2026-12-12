@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"time"
 
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
@@ -38,12 +39,18 @@ type Definition[M, I any] struct {
 	deselect             bool
 	inModal              bool
 	rateLimit            *rate.Limit
+	rateLimited          func(wait time.Duration) *halogen.Notification
 	requiresVersion      bool
+	downloads            bool
 	keyBindings          []KeyBinding
 	modalHeading         func(record *M) string
 	modalDescription     func(record *M) string
 	fill                 func(ctx context.Context, record *M) (I, error)
+	content              func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	inputs               []bind.Input
+	optimistic           func(p *M) *RowPatch
+	optimisticFunc       func(record *M) *RowPatch
+	atomic               bool
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -137,6 +144,32 @@ func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
 	return d
 }
 
+// RateLimitedNotificationFunc answers a run over the action's RateLimit with
+// the toast that notification returns, from how long the user waits before
+// the next run, in place of the panel's "Too many attempts":
+//
+//	d.RateLimit(rate.PerDay(3)).RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
+//		return halogen.NewNotification("Three test emails a day").
+//			Body(fmt.Sprintf("Send the next one in %d hours.", int(math.Ceil(wait.Hours())))).
+//			Status(halogen.StatusWarning)
+//	})
+func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait time.Duration) *halogen.Notification) *Definition[M, I] {
+	d.rateLimited = notification
+
+	return d
+}
+
+// Downloads lets the action's Handle answer with a file through Download,
+// such as a statement that it writes as it streams. The run's request
+// checks and validates the input as any run does, then sends the browser to
+// a one-time link for the user, where the action runs and streams its file
+// while the page stays. Only a record action downloads.
+func (d *Definition[M, I]) Downloads() *Definition[M, I] {
+	d.downloads = true
+
+	return d
+}
+
 // RequiresVersion runs the action on the record as the page showed it: a
 // record that changed since is refused with a toast that says so.
 func (d *Definition[M, I]) RequiresVersion() *Definition[M, I] {
@@ -199,8 +232,10 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
 	case len(d.keyBindings) > 0:
 		return "has no key bindings: only a page's and a table's actions have"
-	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil:
-		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc and ModalDescriptionFunc are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
+	case d.downloads:
+		return "downloads no file: only a record action downloads"
+	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil || d.content != nil:
+		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc, ModalDescriptionFunc and Content are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
 	}
 
 	return ""
@@ -279,9 +314,18 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 			RequiresVersion:                flagOn(d.requiresVersion),
 		},
 		Denied:    d.denied,
-		RateLimit: d.rateLimit,
+		Downloads: d.downloads,
+		Atomic:    d.atomic,
 	}
 	var problems []error
+	if d.rateLimit != nil {
+		action.RateLimit = &bind.RateLimit{Limit: *d.rateLimit}
+		if notification := d.rateLimited; notification != nil {
+			action.RateLimit.Notification = func(ctx context.Context, wait time.Duration) error { return notification(wait).Send(ctx) }
+		}
+	} else if d.rateLimited != nil {
+		problems = append(problems, fmt.Errorf("the %s action has a RateLimitedNotificationFunc but no rate limit to go over: set its RateLimit", name))
+	}
 	var inputs []bind.Input
 	if d.schema != nil {
 		probe, in := bind.NewProbe[I]()
@@ -295,6 +339,12 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs
+	if err := d.bindOptimistic(action); err != nil {
+		problems = append(problems, err)
+	}
+	if err := d.bindContent(action); err != nil {
+		problems = append(problems, err)
+	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {
@@ -325,12 +375,18 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
+	return halogen.Kebab(TypeOf(action).Name())
+}
+
+// TypeOf returns the type of action, a value or a pointer to one, which an
+// entry's SuffixAction[A] names as A.
+func TypeOf(action any) reflect.Type {
 	t := reflect.TypeOf(action)
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 
-	return halogen.Kebab(t.Name())
+	return t
 }
 
 // checkTarget fails for an action over another model or user than the
@@ -338,10 +394,10 @@ func nameOf(action any) string {
 func checkTarget[M, U any](target bind.ActionTarget, name string) error {
 	model, user := reflect.TypeFor[M](), reflect.TypeFor[U]()
 	if target.Model != nil && target.Model != model {
-		return fmt.Errorf("the %s action runs on a %s, not the resource's %s", name, model, target.Model)
+		return fmt.Errorf("the %s action runs on the records of %s, not the resource's %s", name, model, target.Model)
 	}
 	if target.User != nil && target.User != user {
-		return fmt.Errorf("the %s action takes a %s, not the panel's user, a %s", name, user, target.User)
+		return fmt.Errorf("the %s action takes the user type %s, not the panel's, %s", name, user, target.User)
 	}
 
 	return nil

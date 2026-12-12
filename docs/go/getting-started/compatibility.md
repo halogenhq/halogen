@@ -16,10 +16,10 @@ Halogen's Go edition is the Go module `halogenhq.dev/halogen`. It follows the la
 | Go | 1.27 or later, as the module's `go` directive declares |
 | Laravel for Go | `go.laravel.com` v0.3.0 or later, the minimum that the module's `go.mod` requires |
 | Renderer | `halogenhq.dev/halogen/react`, a package of the same module |
-| Database | PostgreSQL or SQLite |
-| Panel server | Application binary serving the renderer's embedded assets |
-| Browser | Modern browser with JavaScript; HTTPS or localhost for encrypted history |
-| Frontend development | Node.js for the application's own frontend, which Laravel for Go's starter builds with Vite |
+| Database | PostgreSQL, MySQL, MariaDB or SQLite |
+| Panel server | The application's binary, which serves the renderer's embedded assets |
+| Browser | A current browser with JavaScript; HTTPS or localhost for encrypted history |
+| Frontend development | Node.js, to build the application's own frontend, themes or asset modules |
 
 ## Framework and package versions [#one-version-for-every-piece]
 
@@ -38,11 +38,12 @@ Before 1.0, only the latest minor receives security fixes. From 1.0, coverage in
 | Engine | Driver in `laravel.Options.Drivers` |
 |---|---|
 | PostgreSQL | `postgres.Driver`, from `go.laravel.com/db/postgres` |
+| MySQL and MariaDB | `mysql.Driver`, from `go.laravel.com/db/mysql`, with a `mysql://` or a `mariadb://` URL |
 | SQLite | `sqlite.Driver`, from `go.laravel.com/db/sqlite` |
 
-Halogen's module imports no driver package. Your application lists the drivers it uses in `laravel.Options.Drivers`, and Halogen reads the connection's dialect when a query differs between engines. `DATABASE_URL`'s scheme selects among the listed drivers; when no listed driver handles it, the application stops as it starts, with an error that names the driver to add.
+Halogen's module imports no driver package. Your application lists the drivers it uses in `laravel.Options.Drivers`, and Halogen reads the connection's dialect where a query differs between engines. `DATABASE_URL`'s scheme selects among the listed drivers; when no listed driver handles it, the application stops as it starts, with an error that names the driver to add. Connect to MariaDB with the `mariadb://` scheme, which tells the driver that the server is MariaDB rather than MySQL.
 
-Halogen's own tests run on PostgreSQL and on SQLite. MySQL and MariaDB are outside the Go edition's tested engines, so don't rely on Halogen's search and ordering there.
+The repository's tests run Halogen's example applications on SQLite and on the oldest and the latest release of PostgreSQL, MySQL and MariaDB that it supports. Search folds case and accents on PostgreSQL through `unaccent`, which needs its extension's migration, and on MySQL and MariaDB through their accent-insensitive collations, while SQLite folds the case of ASCII letters alone. Records without a value sort last on every engine. Check those differences before promising identical matches across engines.
 
 ## Browsers and operating systems
 

@@ -73,7 +73,7 @@ Check the column's type and the stage where a transformation runs before you cha
 A typed hook takes the column's exact type: `int` for an `int` field, and the pointer type, such as `*string`, for a nullable one. `laravel.New` names the field and both types:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 2: the stock field's AfterStateHydrated takes a string, which isn't its column's type, a int
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 2: the stock field's AfterStateHydrated takes the type string, which isn't its column's type, int
 ```
 
 ### The derived field stops following

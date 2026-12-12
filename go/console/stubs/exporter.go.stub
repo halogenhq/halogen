@@ -1,0 +1,18 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen/export"{{if .Workbook}}
+	"halogenhq.dev/halogen/export/xlsx"{{end}}
+
+	"{{.Module}}/models"
+)
+
+// {{.Function}} is the {{.Label}} list's export: {{if .Workbook}}an Excel workbook, which a queue
+// writes, or a CSV file{{else}}a CSV file{{end}} of the records that the list's search, filters and sort
+// select, with the columns that its table shows{{if .Columns}} and the model's own{{end}}. Give it to
+// the {{.Label}} resource with `.Export({{.Function}})`.
+func {{.Function}}(p *models.{{.Model}}) *export.Exporter {
+	return export.New({{range .Columns}}
+		{{.}},{{end}}
+	){{if .Workbook}}.Formats(xlsx.Workbook{}, export.CSV{}){{end}}
+}

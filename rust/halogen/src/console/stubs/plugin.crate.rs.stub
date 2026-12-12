@@ -9,7 +9,7 @@ pub struct {{ plugin }}Config {}
 
 /// The plugin's asset module and the files it imports, which the crate embeds, so that an
 /// application needs no copy of them in `public`. The panel serves them at `/vendor/{{ id }}/`.
-const BUNDLE: Embedded = laravel::embed!("{{ dist }}");
+const BUNDLE: Embedded = laravel::embed!("{{ dist }}");{{ migrations }}
 
 /// What the {{ title }} plugin adds to any panel `P` whose users are `U`: resources, pages, navigation
 /// items, render hooks and asset modules, with the panel's own builder methods. Its fields hold what
@@ -29,7 +29,7 @@ impl<U: PanelUser, P: PanelId> Plugin<U, P> for {{ plugin }} {
     /// Discovers the plugin's config section, once for the application.
     fn config(&self, config: &mut Config, env: &Env) {
         config.discover(env!("CARGO_CRATE_NAME"), env);
-    }
+    }{{ services }}
 
     fn register(&self, panel: Panel<U, P>, _config: &{{ plugin }}Config) -> Panel<U, P> {
         panel{{ register }}

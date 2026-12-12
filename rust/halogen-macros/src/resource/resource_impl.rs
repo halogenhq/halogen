@@ -145,6 +145,7 @@ const CAPABILITIES: [Capability; 13] = [
             "relationship_options",
             "relationship_options_for",
             "relationship_filter_options",
+            "relationship_column_options",
             "dependent_options",
             "record_options",
             "record_options_for",
@@ -541,6 +542,10 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
 
         fn relationship_filter_options(&self, relation: &str) -> ::core::option::Option<::halogen::macro_support::RecordOptions> {
             self.table.relationship_options(relation, ::halogen::form::OPTIONS_LIMIT)
+        }
+
+        fn relationship_column_options(&self, column: &str) -> ::core::option::Option<::halogen::macro_support::RecordOptions> {
+            self.table.relationship_column_options(column)
         }
 
         fn dependent_options<'a>(

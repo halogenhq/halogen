@@ -30,7 +30,7 @@ filament: TagsInput
 `laravel.New` returns, for Shop with a tags input over a product's name:
 
 ```text
-laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 1: the name tags input collects a list, which its column, a string, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its form: the form's component 1: the name tags input collects a list, which its column, of type string, can't hold: use a list column, such as a db.JSON[[]string], or NewSeparatedTagsInput
 ```
 
 </details>

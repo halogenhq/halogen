@@ -12,10 +12,12 @@ export type CellWrite = (value: FormDataConvertible, onError: (message: string) 
 /**
  * Where an editable cell of a list's row writes: the column-update endpoint of its record, the record's route key and
  * the key's attribute, the resource's slug, whose cache the write invalidates, the row's version as the latest visit
- * sent it, and the props that the write reloads, when it reloads some alone.
+ * sent it, and the props that the write reloads, when it reloads some alone. A relationship select column's cell loads
+ * its options from `optionsUrl`.
  */
 export type CellEdit = {
     url: string;
+    optionsUrl: string;
     slug: string;
     keyName: string;
     key: string;
