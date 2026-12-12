@@ -26,7 +26,7 @@
     {
       "page": "actions/modals",
       "phase": "P70",
-      "reason": "an action's modal takes no uploads (T70.13) and has no extra footer actions (T70.20), and no test covers a wizard's steps in a modal"
+      "reason": "an action's modal has no extra footer actions (T70.20), and no test covers a wizard's steps in a modal"
     },
     {
       "page": "actions/optimistic",
@@ -183,8 +183,7 @@
     },
     {
       "page": "forms/date-time-picker",
-      "phase": "P70",
-      "reason": "its test region runs against Go Shop's orders, whose day placed has no BeforeDate"
+      "phase": "P70"
     },
     {
       "page": "forms/dependent-options",
@@ -250,8 +249,7 @@
     },
     {
       "page": "forms/time-picker",
-      "phase": "P70",
-      "reason": "its samples and test region run against Go Shop's orders, whose form has no TimePicker for the delivery time"
+      "phase": "P70"
     },
     {
       "page": "forms/toggle-buttons",
@@ -318,12 +316,12 @@
     {
       "page": "infolists/image-entry",
       "phase": "P70",
-      "reason": "the missing file check waits on P33, which the Rust page ignores and T70.41 ports, ImageEntry has no Disk or Visibility (T70.13), and Go Shop's products have no images and no View page (T70.16)"
+      "reason": "the missing file check waits on P33, which the Rust page ignores and T70.41 ports, and Go Shop's products have no View page (T70.16)"
     },
     {
       "page": "infolists/index",
       "phase": "P70",
-      "reason": "ImageEntry has no Disk (T70.13), an action's modal takes no infolist above its fields (T70.15), and Go Shop's products have no images and no View page (T70.16)"
+      "reason": "an action's modal takes no infolist above its fields (T70.15), and Go Shop's products have no View page (T70.16)"
     },
     {
       "page": "infolists/key-value-entry",
@@ -338,7 +336,7 @@
     {
       "page": "infolists/text-entry",
       "phase": "P70",
-      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, TextEntry has no Locale (T70.15), and Go Shop's orders have no View page with an infolist (T70.16)"
+      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, and TextEntry has no Locale (T70.15)"
     },
     {
       "page": "integrations/access",
@@ -806,7 +804,7 @@
     {
       "page": "tables/text-formatting",
       "phase": "P70",
-      "reason": "TextColumn has no Time (T70.10), and Go Shop's products have no images, which the list sections' samples read (T70.16)"
+      "reason": "TextColumn has no Time (T70.10)"
     },
     {
       "page": "tables/text-input-column",
@@ -879,8 +877,7 @@
     },
     {
       "page": "testing/forms",
-      "phase": "P70",
-      "reason": "Go Shop's products have no images, which its upload test sends (T70.16)"
+      "phase": "P70"
     },
     {
       "page": "testing/http-api",
