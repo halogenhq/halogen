@@ -18,7 +18,7 @@
 //! | `BENCH_SAMPLES` | `30` | The most samples of a case |
 //! | `BENCH_MIN_SAMPLES` | `5` | The fewest samples of a case, which `BENCH_CASE_SECONDS` can't cut |
 //! | `BENCH_CASE_SECONDS` | `10` | How long a case samples for, past its fewest samples |
-//! | `BENCH_REUSE` | | `1` keeps the database as an earlier run left it, rather than `migrate:fresh --seed` |
+//! | `BENCH_REUSE` | | `1` keeps the database that a run with the same `APP_KEY` left, not `migrate:fresh --seed` |
 //! | `BENCH_OUT` | `target/bench/<engine>.json` | The JSON report |
 //! | `BENCH_BASELINE` | | An earlier run's JSON report on the same engine: the run fails where it regressed |
 //! | `BENCH_TOLERANCE` | `0.3` | How much slower a case's median may be than the baseline's |
