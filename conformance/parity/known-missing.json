@@ -18,6 +18,16 @@
         },
         {
             "language": "go",
+            "declaration": "infolists/infolist-section-actions",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/icon-column-labels",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "tables/filter-layouts",
             "phase": "P70"
         },

@@ -14,20 +14,20 @@ import (
 
 func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 	client := tests.New(t)
-	creatable := func(role models.Role) []schema.CreatableResource {
+	member := func(role models.Role) *models.User {
 		t.Helper()
 		member, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		return client.ActingAs(&member).Get("/admin/forge/staff").AssertOK().
-			Prop[[]schema.CreatableResource]("panel.creatableResources")
+		return &member
 	}
 
 	// An editor on the staff list starts a post from there, and a category
 	// in the categories list's modal, since they're simple.
-	editor := creatable(models.RoleEditor)
+	editor := client.ActingAs(member(models.RoleEditor)).Get("/admin/forge/staff").AssertOK().
+		Prop[[]schema.CreatableResource]("panel.creatableResources")
 	for _, want := range []schema.CreatableResource{
 		{ModelLabel: "post", URL: "/admin/forge/posts/create"},
 		{ModelLabel: "category", URL: "/admin/forge/categories?create=1"},
@@ -43,8 +43,8 @@ func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 		t.Errorf("an editor's palette offers to create a staff member: %+v", editor)
 	}
 
-	// A board member reads everything and creates nothing.
-	if viewer := creatable(models.RoleViewer); len(viewer) > 0 {
-		t.Errorf("a viewer's palette offers %+v", viewer)
-	}
+	// A board member reads everything and creates nothing, so the panel
+	// sends no list, as Rust's leaves an empty one out.
+	client.ActingAs(member(models.RoleViewer)).Get("/admin/forge/staff").AssertOK().
+		AssertPropMissing("panel.creatableResources")
 }
