@@ -19,6 +19,7 @@ describe('useListAnnouncement', () => {
                 translations: {
                     ...translations,
                     'controls.pending': 'Đang tải',
+                    'controls.results.one': ':count kết quả',
                     'controls.results.other': ':count kết quả',
                     'controls.no_results': 'Không có kết quả',
                     'controls.removed': 'Đã bỏ :label',

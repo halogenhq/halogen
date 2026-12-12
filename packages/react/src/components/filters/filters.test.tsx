@@ -94,16 +94,16 @@ describe('FilterCombobox', () => {
                 auth: { user: null },
                 translations: {
                     ...translations,
+                    'controls.results.one': ':count kết quả',
                     'controls.results.other': ':count kết quả',
-                    'controls.no_results': 'Không có kết quả',
+                    'forms.fields.select.empty': 'Không có kết quả',
                 },
             },
         } as unknown as ReturnType<typeof usePage>);
         render(<Filtered filter={stage} control={(props) => <FilterCombobox {...props} options={options} />} />);
         fireEvent.click(screen.getByText('All'));
-        const search = await screen.findByLabelText('Search Stage');
-        const announced = () =>
-            [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+        const search = await screen.findByRole('combobox', { name: 'Search Stage' });
+        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
         fireEvent.input(search, { target: { value: 'pub' } });
         await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         fireEvent.input(search, { target: { value: 'zz' } });

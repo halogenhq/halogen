@@ -303,8 +303,9 @@ describe('SelectColumnCell', () => {
                 auth: { user: null },
                 translations: {
                     ...translations,
+                    'controls.results.one': ':count kết quả',
                     'controls.results.other': ':count kết quả',
-                    'controls.no_results': 'Không có kết quả',
+                    'forms.fields.select.empty': 'Không có kết quả',
                 },
             },
         } as unknown as ReturnType<typeof usePage>);
@@ -321,9 +322,8 @@ describe('SelectColumnCell', () => {
             />,
         );
         fireEvent.click(screen.getByText('Pending'));
-        const search = await screen.findByLabelText('Search Value');
-        const announced = () =>
-            [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+        const search = await screen.findByRole('combobox', { name: 'Search Value' });
+        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
         fireEvent.input(search, { target: { value: 'appr' } });
         await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         fireEvent.input(search, { target: { value: 'zz' } });
@@ -345,7 +345,7 @@ describe('SelectColumnCell', () => {
             />
         );
         const { rerender } = render(cell('3', 'Rust'));
-        const trigger = () => screen.getByRole('combobox', { name: 'Value' });
+        const trigger = () => screen.getByRole('button', { name: 'Value' });
         expect(trigger().textContent).toContain('Rust');
         fireEvent.click(trigger());
         fireEvent.click(await screen.findByRole('option', { name: 'Go' }));

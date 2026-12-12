@@ -199,16 +199,16 @@ describe('BuilderField', () => {
                 auth: { user: null },
                 translations: {
                     ...translations,
+                    'controls.results.one': ':count kết quả',
                     'controls.results.other': ':count kết quả',
-                    'controls.no_results': 'Không có kết quả',
+                    'forms.fields.builder.empty': 'Không có kết quả',
                 },
             },
         } as unknown as ReturnType<typeof usePage>);
         await renderForm(undefined, {}, { ...builder, searchable: true });
         fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
         const search = await screen.findByRole('combobox', { name: 'Search the blocks' });
-        const announced = () =>
-            [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
         fireEvent.change(search, { target: { value: 'spa' } });
         await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         fireEvent.change(search, { target: { value: 'zz' } });

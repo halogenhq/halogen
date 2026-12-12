@@ -340,16 +340,18 @@ describe('CommandPalette', () => {
             {
                 translations: {
                     ...translations,
+                    'controls.results.one': ':count kết quả',
                     'controls.results.other': ':count kết quả',
-                    'controls.no_results': 'Không có kết quả',
+                    'command_palette.empty': 'Không có kết quả',
                 },
             },
             1,
             { locale: 'vi' },
         );
         palette();
-        const announced = () =>
-            [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+        const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Posts' } });
+        await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'zzzz' } });
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });

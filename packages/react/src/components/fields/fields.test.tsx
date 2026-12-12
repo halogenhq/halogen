@@ -1082,9 +1082,10 @@ describe("the selects' and the tags input's announcements", () => {
                 auth: { user: null },
                 translations: {
                     ...translations,
-                    'controls.pending': 'Đang tải',
+                    'forms.fields.select.searching': 'Đang tải',
+                    'controls.results.one': ':count kết quả',
                     'controls.results.other': ':count kết quả',
-                    'controls.no_results': 'Không có kết quả',
+                    'forms.fields.select.empty': 'Không có kết quả',
                     'controls.removed': 'Đã bỏ :label',
                 },
             },
@@ -1092,8 +1093,7 @@ describe("the selects' and the tags input's announcements", () => {
     }
 
     /** What UI SDK's shared live regions say now. */
-    const announced = () =>
-        [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+    const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
 
     it('says how many options a searchable select finds', async () => {
         vietnamese();
@@ -1120,13 +1120,14 @@ describe("the selects' and the tags input's announcements", () => {
         const component = { ...base, name: 'venue_id', label: 'Venue', relationship: { titleAttribute: 'name' } };
         controlled(null, (props) => <SelectField component={component} optionsUrl={url} {...props} />);
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Ha' } });
-        // The pause may come while the search loads or once it has found nothing.
-        await waitFor(
-            () => expect(announced().some((text) => ['Đang tải', 'Không có kết quả'].includes(text))).toBe(true),
-            {
-                timeout: 3000,
-            },
+        await waitFor(() =>
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    params: expect.objectContaining({ search: 'Ha' }),
+                }),
+            ),
         );
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 
     it('names the tag that the tags input removes', async () => {
