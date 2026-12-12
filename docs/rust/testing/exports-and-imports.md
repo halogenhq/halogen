@@ -10,13 +10,13 @@ prerequisites:
   - testing/set-up
 ---
 
-Test row conversion directly, then test the request and background delivery. Configure [exports](../resources/exports.md), [imports](../resources/imports.md) and [tests](set-up.md) first.
+Test the conversion of rows directly, then the request and the background delivery. Configure [exports](../resources/exports.md), [imports](../resources/imports.md) and [tests](set-up.md) first.
 
 ## Read an export's rows
 
-`export_rows` returns CSV cells without HTTP, files or queue work. The first row is headings; later rows follow query state and defaults up to the cap. `export_rows_with` accepts `ExportChoice` for columns, keys and format. It still returns CSV cells, including formula-protection prefixes, for XLSX choices.
+`export_rows` returns the CSV cells without HTTP, files or queued work. The first row holds the headings, and the rows after it follow the query string's state and the export's defaults, up to its cap. `export_rows_with` takes an `ExportChoice` of columns, keys and format. It returns CSV cells for an XLSX choice too, formula-protection prefixes included.
 
-These helpers enforce export access: missing exports return `404`, denied users `403`, and forbidden column choices `422`. Relationship names use forms such as `customer__name`.
+The cells are what the file holds: a column's prefix, suffix and format are in them. These helpers enforce the export's access: a resource without exports answers `404`, a denied user `403`, and a column that the user may not choose `422`. A relationship's column takes a name such as `customer__name`.
 
 ```rust,no_run,test_harness {title="tests/exports.rs"}
 use app::admin::resources::OrderResource;
@@ -38,22 +38,24 @@ async fn the_pending_orders_export_alone(app: Application) -> laravel::Result<()
         .export_rows::<OrderResource>(&staff)
         .await?;
     assert_eq!(rows.len(), 2, "the header and one order");
-    assert!(rows[1].iter().any(|cell| cell == "10263"));
+    assert!(rows[1].iter().any(|cell| cell == "#10263"));
 
     let choice = ExportChoice::new().columns(["number"]).keys(["10264"]);
     let rows = panel
         .export_rows_with::<OrderResource>(&staff, choice)
         .await?;
-    assert_eq!(rows[1], ["10264"]);
+    assert_eq!(rows[1], ["#10264"]);
     Ok(())
 }
 ```
 
+The order number's column has the `#` prefix, so its cells read `#10263` and `#10264`, while the keys that choose the rows are the numbers as stored.
+
 ## Write an import's row
 
-`import_row` takes header/value pairs and a model-typed mapping. Unmapped columns match names, labels or guesses without case sensitivity. It returns `Imported` or `Failed(reason)` for policy and validation failures; server errors propagate.
+`import_row` takes a row's header and value pairs and a mapping typed by the model. A column that the mapping leaves out matches a header by its name, its label or a guess, whatever their case. It returns `Imported`, or `Failed(reason)` when the policy or the validation refuses the row; a server error fails the test.
 
-Missing imports return `404`, denied panel or import access `403`, and missing required mappings fail validation. The helper performs no file processing, queueing or notification.
+A resource without imports answers `404`, a user that the panel or the import denies `403`, and a mapping that leaves out a required column fails its validation. The helper processes no file, queues nothing and sends no notification. A row runs as a queued row runs, under the cache lock of the record that its resolved value names, so two imports that resolve one record write it one after the other, which a test runs with `laravel::task::join!` over two `import_row` calls.
 
 ```rust,no_run,test_harness {title="tests/imports.rs"}
 use app::admin::resources::CustomerResource;
@@ -101,17 +103,17 @@ async fn a_sign_up_sheet_adds_its_customers(app: Application) -> laravel::Result
 
 ## Start an export from the dialog
 
-`export` uses dialog defaults; `export_with` takes a choice. Streamed CSV redirects to a one-use download. XLSX, explicitly queued exports and over-cap lists queue an export plan. The worker freezes matching keys in list order, 10,000 per range, before dispatching batch jobs and assembly.
+`export` sends the dialog's defaults, and `export_with` a choice. A streamed CSV redirects to a download that works once. An XLSX file, an export queued on purpose and a list over the cap queue an export plan: the worker freezes the matching keys in the list's order, 10,000 to a range, then dispatches the batch jobs and the file's assembly.
 
-Under the queue fake, run `queued_export_plan` through `app.job`, check `assert_export_queued`, then run `queued_export` jobs and callback. Without a fake, the synchronous queue completes during the request. Inspect the file and completion notification.
+Under the queue fake, run `queued_export_plan` through `app.job`, check `assert_export_queued`, then run the `queued_export` jobs and their callback. Without a fake, the synchronous queue finishes during the request. Inspect the file and the notification that the export is ready.
 
-Downloads expire after the configured retention, seven days by default, and return `410`. Without database notifications, over-cap exports are refused. Forbidden columns return `422`; refused exports return `403` and emit a security event.
+A download expires after the configured retention, seven days by default, and then answers `410`. Without database notifications, an export over the cap is refused. A column that the user may not choose answers `422`, and a refused export `403`, with a security event.
 
 ## Send a file to the import dialog
 
-`import::<R>(file, mapping)` accepts bytes or CSV text and chooses the multipart filename by format. Invalid format, empty input and exceeded byte, row, column, cell or unpacked-workbook limits return `422` on `file`. Required mapping errors use `mapping.<column>`; access denials return `403`.
+`import::<R>(file, mapping)` takes bytes or CSV text and names the multipart file by its format. A wrong format, an empty file and a file over the limits of bytes, rows, columns, cells or an unpacked workbook answer `422` on `file`. A missing required mapping answers its error on `mapping.<column>`, and a denied user `403`.
 
-The durable workflow keeps panel and tenant context. With a synchronous queue, inspect records and the completion notification, including failed rows. With `workflow::fake()`, assert the resource’s `DurableImport::Workflow` started.
+The durable workflow keeps the panel's and the tenant's context. With a synchronous queue, inspect the records and the notification that the import finished, its failed rows included. With `workflow::fake()`, assert that the resource's `DurableImport::Workflow` started.
 
 ```rust,no_run,test_harness {title="tests/imports.rs"}
 use app::admin::resources::CustomerResource;
@@ -144,7 +146,7 @@ async fn a_sign_up_sheet_is_imported(app: Application) -> laravel::Result<()> {
 
 ## Run an import's workflow step by step
 
-Store `QueuedImport` within panel scope, then call `app.run_import_workflow::<R>(user, import)`. Claim a batch, supply dispatch steps, assert waiting, resume and check completion. Change records or access while waiting to test resumed behavior. Row receipts prevent duplicate writes on retry.
+Store a `QueuedImport` in the panel's scope, then call `app.run_import_workflow::<R>(user, import)`. Claim a batch, supply the dispatch steps, assert that the workflow waits, then resume it and check that it finished. Change records or access while it waits to test what the resumed run does. The rows' receipts keep a retry from writing a row twice.
 
 ## See also
 
