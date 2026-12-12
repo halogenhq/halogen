@@ -234,7 +234,7 @@ type Panel struct {
 	// that sets one, when the user has none.
 	HomeURL Nullable[string] `json:"homeUrl,omitzero"`
 	// Icons is the icons that replace the panel's own, by the place they show in.
-	Icons map[string]Icon `json:"icons,omitzero"`
+	Icons map[IconAlias]Icon `json:"icons,omitzero"`
 	// Locale is the BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
 	Locale string `json:"locale"`
 	// LoginField is the user attribute that the login form asks for, such as `email`.
