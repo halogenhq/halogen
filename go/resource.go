@@ -1264,7 +1264,8 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, r.withCount)
+	filtered := r.aggregateQueries(req, list.Aggregates)
+	builder, capped, err := bind.List(req, scoped, list, rowQuery(req, list, query), r.keyColumn, filtered)
 	if err != nil {
 		return Listing{}, err
 	}
@@ -1282,7 +1283,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return Listing{}, err
 		}
 		records := &schema.SimplePaginator{}
-		rows, err := r.listed(list, columns, paginator, paginator.Items(), records, &records.Data)
+		rows, err := r.listed(req, filtered, list, columns, paginator, paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Cursor:
@@ -1291,7 +1292,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return Listing{}, err
 		}
 		records := &schema.CursorPaginator{}
-		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Cursor: records}, scroll: paginator.ScrollMetadata(), Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	case r.list.Simple:
@@ -1300,7 +1301,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 			return Listing{}, err
 		}
 		records := &schema.SimplePaginator{}
-		rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+		rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 		return Listing{Records: schema.Records{Simple: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 	}
@@ -1309,7 +1310,7 @@ func (r *Resource[M, U]) index(req *web.Request, scoped *model.Builder[M], query
 		return Listing{}, err
 	}
 	records := &schema.Paginator{}
-	rows, err := r.listed(list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
+	rows, err := r.listed(req, filtered, list, columns, paginator.WithQueryString(), paginator.Items(), records, &records.Data)
 
 	return Listing{Records: schema.Records{Paginator: records}, Rows: rows, FilterIndicators: indicators, SearchCapped: capped}, err
 }
@@ -1408,7 +1409,10 @@ func (r *Resource[M, U]) matching(ctx context.Context, query schema.TableQuery) 
 // records prop sends it, with each of its data, the page's records, as the
 // browser receives it, its route key and the table's columns alone, and
 // returns the items as the list's rows.
-func (r *Resource[M, U]) listed(list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Query, list *bind.Table, columns []string, paginator any, items []M, records any, data *[]schema.ResourceRecord) ([]any, error) {
+	if err := r.loadAggregates(ctx, items, list.Aggregates, filtered); err != nil {
+		return nil, err
+	}
 	encoded, err := json.Marshal(paginator)
 	if err != nil {
 		return nil, err

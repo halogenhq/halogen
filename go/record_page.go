@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -39,9 +40,6 @@ type RecordPage[D, M any, U auth.Authenticatable] struct {
 	submit       func(ctx context.Context, user *U, record *M, data D) (*Notification, error)
 	submitAccess func(record *M) auth.Ability[U]
 }
-
-// recordOnPage is the record whose page a request shows, on its context.
-type recordOnPage struct{}
 
 // NewRecordPage returns the record page titled title, at the slug that the
 // naming rule gives the title.
@@ -139,7 +137,7 @@ func (rp *RecordPage[D, M, U]) SubmitFor(ability func(record *M) auth.Ability[U]
 
 // recordOf returns the record of the page that ctx's request shows.
 func recordOf[M any](ctx context.Context) *M {
-	record, _ := ctx.Value(recordOnPage{}).(*M)
+	record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
 
 	return record
 }
@@ -191,7 +189,7 @@ func (rp *RecordPage[D, M, U]) updateOn(p *Panel[U], r *web.Request, record any)
 
 // onRecord returns r with record as the record of the page it shows.
 func onRecord(r *web.Request, record any) *web.Request {
-	return r.WithContext(context.WithValue(r.Context(), recordOnPage{}, record))
+	return r.WithContext(context.WithValue(r.Context(), bind.RecordOnPage{}, record))
 }
 
 // recordFrame is what a record page's request knows of its record: the

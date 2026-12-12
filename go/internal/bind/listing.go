@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/schema"
@@ -19,7 +20,7 @@ import (
 // while it asks for none, then key's, in the direction of the sort's last
 // level, so that a page holds the same records each time. It reports
 // whether a search engine found more records than the list reads.
-func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string, count func(context.Context, *model.Builder[M], string) *model.Builder[M]) (*model.Builder[M], bool, error) {
+func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string, filtered map[string]*db.Query) (*model.Builder[M], bool, error) {
 	relations := table.Relations()
 	group, grouped := table.OpenGroup(query)
 	if grouped && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
@@ -28,19 +29,7 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 	if len(relations) > 0 {
 		b = b.With(relations...)
 	}
-	for _, relation := range slices.Compact(slices.Sorted(maps.Values(table.Counts))) {
-		b = count(ctx, b, relation)
-	}
-	for _, aggregate := range table.Aggregates {
-		switch aggregate.Fn {
-		case "exists":
-			b = b.WithExists(aggregate.Relation)
-		case "sum":
-			b = b.WithSum(aggregate.Relation, aggregate.Column)
-		case "avg":
-			b = b.WithAvg(aggregate.Relation, aggregate.Column)
-		}
-	}
+	b = WithAggregates(b, table.Aggregates, filtered)
 	b, capped, err := Searches(ctx, b, table, query)
 	if err != nil {
 		return nil, false, err
@@ -62,7 +51,15 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 		}
 		sorted = append(sorted, level.Name)
 		descending = level.Descending
-		b = sort(ctx, b, table, level)
+		if sub := filtered[level.Name]; sub != nil && table.Counts[level.Name] != "" {
+			if descending {
+				b = b.OrderBySubDesc(sub)
+			} else {
+				b = b.OrderBySub(sub)
+			}
+		} else {
+			b = sort(ctx, b, table, level)
+		}
 	}
 	switch {
 	case slices.Contains(sorted, key):
@@ -73,6 +70,27 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 	}
 
 	return b, capped, nil
+}
+
+// WithAggregates leaves calculations that need a trash condition to the page query.
+func WithAggregates[M any](b *model.Builder[M], aggregates []Aggregate, filtered map[string]*db.Query) *model.Builder[M] {
+	for _, a := range aggregates {
+		if filtered[a.Field.Column] != nil {
+			continue
+		}
+		name := a.Relation.Name
+		switch a.Fn {
+		case "count":
+			b = b.WithCount(name)
+		case "exists":
+			b = b.WithExists(name)
+		case "sum":
+			b = b.WithSum(name, a.Column)
+		case "avg":
+			b = b.WithAvg(name, a.Column)
+		}
+	}
+	return b
 }
 
 // Searches keeps b's records to those that query's search finds in the
@@ -194,11 +212,6 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 			row[column] = value
 		}
 	}
-	for name := range t.Counts {
-		if _, ok := row[name]; !ok {
-			row[name] = jsontext.Value("0")
-		}
-	}
 	for name, column := range t.Related {
 		var related map[string]jsontext.Value
 		if value, ok := attributes[column.Relation]; ok && json.Unmarshal(value, &related) == nil && related[column.Column] != nil {
@@ -208,7 +221,7 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 		row[name] = jsontext.Value("null")
 	}
 	for _, aggregate := range t.Aggregates {
-		name := aggregate.Name()
+		name := aggregate.Field.Column
 		if value, ok := attributes[name]; ok {
 			row[name] = value
 			continue
@@ -216,7 +229,7 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 		// A field that omits its zero value leaves out a relationship with no
 		// records, whose average is none.
 		switch aggregate.Fn {
-		case "sum":
+		case "sum", "count":
 			row[name] = jsontext.Value("0")
 		case "exists":
 			row[name] = jsontext.Value("false")

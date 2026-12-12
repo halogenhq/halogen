@@ -6,7 +6,8 @@
 // selection, make:halogen-relation-manager, which writes the manager of a
 // model's relation, make:halogen-exporter and make:halogen-importer, which
 // write a resource's export and import, make:halogen-page, which writes a
-// custom page, make:halogen-widget, which writes a widget,
+// custom page, make:halogen-cluster, which groups pages and resources,
+// make:halogen-widget, which writes a widget,
 // make:halogen-component, which writes a custom entry or a render hook's
 // component, make:halogen-plugin, which writes a plugin of the application's
 // own, make:halogen-user, which creates a user who logs in to the panels,
@@ -63,6 +64,7 @@ func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Com
 		&MakeExporter{},
 		&MakeImporter{},
 		&MakePage{},
+		&MakeCluster{},
 		&MakeWidget{},
 		&MakeComponent{},
 		&MakePlugin{},

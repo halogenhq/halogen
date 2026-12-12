@@ -15,6 +15,9 @@ import (
 	"go.laravel.com/db"
 )
 
+// RecordOnPage keys the record being edited by a record page on the request context.
+type RecordOnPage struct{}
+
 // Field is a model's column that a builder named by a pointer into the probe.
 type Field struct {
 	// Column is the column's name, which is also the field's name on the

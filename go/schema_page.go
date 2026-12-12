@@ -65,6 +65,8 @@ type Page[D any, U auth.Authenticatable] struct {
 	boundHeader  []bind.ActionItem
 	formActions  []bind.FormAction
 	boundWidgets [2][]bind.Widget
+	tableProblem error
+	table        func(*web.Request) (schema.TableWidgetData, error)
 }
 
 // pageNavigation is where the sidebar shows a page's item.
@@ -247,6 +249,9 @@ func (pg *Page[D, U]) boot() error {
 		}
 		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
 	}
+	if pg.tableProblem != nil {
+		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.tableProblem))
+	}
 	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = errors.Join(problems...)
 
@@ -413,6 +418,12 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		maps.Copy(widgets, badges)
 	}
 
+	if pg.table != nil {
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		widgets["table"] = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
+	}
 	return render(pageShow, props, widgets)
 }
 

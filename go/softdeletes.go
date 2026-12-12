@@ -204,31 +204,6 @@ func (pg *resourcePages[U]) runRecovery(ctx context.Context, a *bind.Action, rec
 	return before.dispatch(ctx, record, pg.resource.Labels().Slug, "", a.Schema.Name, batch)
 }
 
-func (r *Resource[M, U]) withCount(ctx context.Context, q *model.Builder[M], name string) *model.Builder[M] {
-	for _, entry := range r.relationManagers() {
-		if entry.manager.name() != name {
-			continue
-		}
-		if manager, ok := entry.manager.(interface {
-			countRelated(context.Context, *model.Builder[M]) *model.Builder[M]
-		}); ok {
-			return manager.countRelated(ctx, q)
-		}
-	}
-	return q.WithCount(name)
-}
-
-// A manager knows both model types required by WithCountQuery.
-func (m *RelationManager[O, R, U]) countRelated(ctx context.Context, q *model.Builder[O]) *model.Builder[O] {
-	if panel := CurrentPanel[U](ctx); panel != nil {
-		related, _ := panel.resourceOf(m.relatedModel())
-		if r, ok := related.(*Resource[R, U]); ok && r.HasSoftDeletes() {
-			return q.WithCountQuery(m.name(), r.untrashed)
-		}
-	}
-	return q.WithCount(m.name())
-}
-
 func (pg *resourcePages[U]) lockForRun(a *bind.Action) bool {
 	soft, ok := pg.resource.(SoftDeletes)
 	return a.Undoable || requiresVersion(a) || ok && soft.HasSoftDeletes() && (a.Builtin == bind.BuiltinDelete || a.Builtin == bind.BuiltinRestore || a.Builtin == bind.BuiltinForceDelete)

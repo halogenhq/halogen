@@ -669,14 +669,6 @@ func list(table *bind.Table, column bound) error {
 		}
 	}
 	switch {
-	case shown.count != "":
-		if column.base.Sortable && table.Cursor {
-			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", name)
-		}
-		if table.Counts == nil {
-			table.Counts = map[string]string{}
-		}
-		table.Counts[name] = shown.count
 	case shown.related != nil:
 		if column.base.Sortable && table.Cursor {
 			return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a related record's: leave it unsortable, or page by number", name)
@@ -689,6 +681,15 @@ func list(table *bind.Table, column bound) error {
 			table.SearchRelated = append(table.SearchRelated, *shown.related)
 		}
 	case shown.aggregate != nil:
+		if shown.aggregate.Fn == "count" {
+			if column.base.Sortable && table.Cursor {
+				return fmt.Errorf("the table pages by cursor, which can't sort by the %s column, a count: leave it unsortable, or page by number", name)
+			}
+			if table.Counts == nil {
+				table.Counts = map[string]string{}
+			}
+			table.Counts[name] = shown.aggregate.Relation.Name
+		}
 		table.Aggregates = append(table.Aggregates, *shown.aggregate)
 	case shown.computed != nil:
 		table.Computed = append(table.Computed, *shown.computed)

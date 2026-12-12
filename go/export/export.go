@@ -111,7 +111,6 @@ func (e *Exporter) BindExport(probe *bind.Probe) (bind.Exporter, error) {
 		Queued:     e.queued,
 		Unselected: e.unselected,
 		Disk:       e.disk,
-		Counts:     map[string]string{},
 	}
 	var problems []error
 	if len(e.formats) == 0 {
@@ -312,7 +311,7 @@ func (c *Column) bind(probe *bind.Probe, exporter *bind.Exporter) (bind.ExportCo
 			return column, fmt.Errorf("the export's %s column: %w", relation.Name+"_count", err)
 		}
 		column.Name = field.Column
-		exporter.Counts[field.Column] = relation.Name
+		exporter.Aggregates = append(exporter.Aggregates, bind.Aggregate{Fn: "count", Relation: relation, Field: field})
 	default:
 		fn := map[columnKind]string{kindSum: "sum", kindAvg: "avg"}[c.kind]
 		if _, err := bind.ColumnOf(relation.Related, c.related); err != nil {
@@ -323,7 +322,7 @@ func (c *Column) bind(probe *bind.Probe, exporter *bind.Exporter) (bind.ExportCo
 			return column, fmt.Errorf("an export column: %w", err)
 		}
 		column.Name = field.Column
-		exporter.Aggregates = append(exporter.Aggregates, bind.Aggregate{Fn: fn, Relation: relation.Name, Column: c.related})
+		exporter.Aggregates = append(exporter.Aggregates, bind.Aggregate{Fn: fn, Relation: relation, Field: field, Column: c.related})
 	}
 	exporter.Columns = append(exporter.Columns, column)
 

@@ -26,7 +26,7 @@ type EmailSubscribersInput struct {
 func (EmailSelectedSubscribers) Definition(d *action.Definition[models.Subscriber, EmailSubscribersInput]) *action.Definition[models.Subscriber, EmailSubscribersInput] {
 	return d.Label("Email the selected subscribers").Icon("mail").Schema(func(in *EmailSubscribersInput) []form.Component {
 		return []form.Component{form.NewTextInput(&in.Subject).Required().MaxLength(150), form.NewTextarea(&in.Message).Required().Rows(6)}
-	}).ModalSubmitActionLabel("Send")
+	}).ModalSubmitActionLabel("Send").Queued()
 }
 
 // Authorize checks the newsletter desk's access to each reader.

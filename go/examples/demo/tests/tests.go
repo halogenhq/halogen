@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"demo/bootstrap"
+	"demo/database/seeders"
 )
 
 // key is The Forge's application key in its tests, which encrypts the seed's
@@ -46,5 +47,10 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.FakeDisk("local", "public"),
 	}, with...)
 
-	return laraveltest.New(t, bootstrap.Options(), with...)
+	client := laraveltest.New(t, bootstrap.Options(), with...)
+	// SeedOnce builds server databases before FakeDisk installs each test's library.
+	if err := seeders.ArticleImages(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return client
 }
