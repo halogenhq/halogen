@@ -310,6 +310,10 @@
             "corpus": "v1/select-choices.json"
         },
         {
+            "declaration": "forms/select-search-results",
+            "corpus": "v1/select-search-results.json"
+        },
+        {
             "declaration": "forms/tree-select",
             "corpus": "v1/tree-select.json"
         },

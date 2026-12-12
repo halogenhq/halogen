@@ -134,6 +134,23 @@ describe('SelectField', () => {
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ params: { search: 'An', page: 1 } }));
     });
 
+    it('finds the options of a search-results select on the server as the user types', async () => {
+        vi.useFakeTimers();
+        const request = serve([{ value: 'France', label: 'France' }]);
+        const onChange = controlled(null, { ...base, name: 'shipping_country', searchable: true, searchResults: true });
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'fra' } });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                url: `${url}/fields/shipping_country/options`,
+                params: { search: 'fra', page: 1 },
+            }),
+        );
+        vi.useRealTimers();
+        fireEvent.click(await screen.findByRole('option', { name: 'France' }));
+        expect(onChange).toHaveBeenLastCalledWith('France');
+    });
+
     it('loads the next page of records as the list reaches its end, and says how many there are', async () => {
         const pages: Record<number, { value: string; label: string }[]> = {
             1: [

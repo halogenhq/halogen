@@ -11,7 +11,10 @@ use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
 use crate::PanelId;
-use crate::form::{Field, FieldAccess, Form, OptionFormGrant, file_urls, item_fields, item_form_fields, located};
+use crate::form::{
+    Field, FieldAccess, Form, OptionFormGrant, file_urls, item_fields, item_form_fields, located, search_result_labels,
+    search_results,
+};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
@@ -44,14 +47,17 @@ pub(crate) enum FieldOptions {
 ///   [`Select::options_with`](crate::form::Select::options_with)) gets them for those fields' values:
 ///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
 ///   to `view_any` or `create` the resource's records.
+/// - A select whose options the server finds as the user types (see
+///   [`Select::search_results_with`](crate::form::Select::search_results_with)) gets those of
+///   `?search=`, under the same rule.
 /// - A select in a list's items is at its path in the form, as `sections.story.post_id` for a
 ///   builder's story blocks or `speakers.track` for a repeater's items. A relationship select's
 ///   options come from the resource of its related model in the panel, which must allow the user to
 ///   `view_any`, and a dependent select's from its own item's values, which the page sends as
 ///   `parent`.
 ///
-/// A field hidden from the user (`visible_for`), or a relationship select they may not change
-/// (`editable_for`), is a `403`, as is any select of an item that the user may not change. Any other
+/// A field hidden from the user (`visible_for`), or a relationship or search-results select they may
+/// not change (`editable_for`), is a `403`, as is any select of an item that the user may not change. Any other
 /// field is a `404`.
 ///
 /// A nested resource's selects answer under its parent record, as
@@ -145,6 +151,15 @@ pub(crate) async fn options<U: PanelUser>(
     }
     if !resource.authorization().can_view_any(Some(user)).await? && !resource.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
+    }
+    let fields = resource.schema().form_fields();
+    if let Some(searched) = fields.into_iter().find(|candidate| candidate.name() == field)
+        && let Some(found) = search_results(searched, &query("search").unwrap_or_default()).await?
+    {
+        if access.is_read_only(field) {
+            return Err(laravel::abort(403));
+        }
+        return Ok(Json(FieldOptions::List(found)));
     }
     match resource.reads().dependent_options(field, parent(request)).await? {
         Some(options) => Ok(Json(FieldOptions::List(options))),
@@ -407,7 +422,7 @@ pub(crate) async fn form_options<M: 'static, U: PanelUser>(
         return Err(laravel::abort(403));
     }
     let (found, locked) = located(form.fields(), access, field).ok_or_else(|| laravel::abort(404))?;
-    if found.relationship().is_none() && found.options_from().is_none() {
+    if found.relationship().is_none() && found.options_from().is_none() && found.search_options().is_none() {
         return Err(laravel::abort(404));
     }
     // A read-only select shows its choice from the page's option labels and never searches.
@@ -425,6 +440,9 @@ pub(crate) async fn form_options<M: 'static, U: PanelUser>(
         let mut options = options.clone();
         options.set_search(search);
         return Ok(related.reads().record_options(user, &options).await?.into_items());
+    }
+    if let Some(found) = search_results(found, search.unwrap_or_default()).await? {
+        return Ok(found);
     }
     form.dependent_options(field, parent)
         .await?
@@ -470,6 +488,13 @@ pub(crate) async fn form_option_labels<M: 'static, U: PanelUser>(
             },
         };
         labels.0.insert(field.name().to_owned(), label);
+    }
+    for field in form.fields() {
+        if let Some(value) = values.get(field.name())
+            && let Some(label) = search_result_labels(field, value).await?
+        {
+            labels.0.insert(field.name().to_owned(), serde_json::from_value(label)?);
+        }
     }
     let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
     for item in item_fields(form.fields(), values) {

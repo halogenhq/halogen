@@ -73,6 +73,11 @@
         },
         {
             "language": "go",
+            "declaration": "forms/select-search-results",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
             "declaration": "infolists/text-entry",
             "phase": "P70"
         },

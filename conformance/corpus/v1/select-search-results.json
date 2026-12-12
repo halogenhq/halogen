@@ -1,0 +1,40 @@
+{
+    "description": "Select: options that the server finds as the user types.",
+    "cases": [
+        {
+            "name": "options that the server finds as the user types, on the edit page",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Select",
+                        "name": "category",
+                        "label": "Category",
+                        "required": false,
+                        "nullable": true,
+                        "searchable": true,
+                        "searchResults": true
+                    }
+                ]
+            },
+            "record": {
+                "category": "rust"
+            },
+            "expect": [
+                {
+                    "role": "combobox",
+                    "name": "Category"
+                }
+            ],
+            "props": {
+                "optionLabels": {
+                    "category": "Rust"
+                }
+            }
+        }
+    ]
+}

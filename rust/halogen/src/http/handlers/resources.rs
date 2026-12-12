@@ -13,7 +13,7 @@ use super::{action_runs, form_action_runs, saved_views};
 use crate::PanelId;
 use crate::cluster::member_props;
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
+use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone, search_result_labels};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
@@ -1213,6 +1213,13 @@ pub(super) async fn option_labels<U: PanelUser>(
             }
         } else if let Some(option) = options.next() {
             labels.insert(field.to_owned(), Value::String(option.label));
+        }
+    }
+    for field in resource.schema().form_fields() {
+        if let Some(value) = record.get(field.name())
+            && let Some(label) = search_result_labels(field, value).await?
+        {
+            labels.insert(field.name().to_owned(), label);
         }
     }
     let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
