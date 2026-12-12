@@ -18,11 +18,11 @@ import (
 const slugPattern = `^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$`
 
 // Products is the catalog: a list that searches the products by name, sorts
-// them and filters them by status and category, with each one's price,
-// stock and status, and the form that writes them, which an admin alone
-// saves. A product is written in a wide column, with its specifications and
-// what search engines read of it, beside a narrow one that keeps its status
-// and its place in the catalog in view.
+// them and filters them by status and category, with each one's photos,
+// price, stock and status, and the form that writes them, which an admin
+// alone saves. A product is written in a wide column, with its photos, its
+// manual, its specifications and what search engines read of it, beside a
+// narrow one that keeps its status and its place in the catalog in view.
 func Products() *halogen.Resource[models.Product, models.User] {
 	return halogen.NewResource[models.Product, models.User]().
 		Policy(halogen.Policy[models.Product, models.User]{
@@ -80,6 +80,14 @@ func Products() *halogen.Resource[models.Product, models.User] {
 							Directory("products").
 							Reorderable().
 							MaxFiles(8),
+						form.NewFileUpload(&p.Manual).
+							Disk("public").
+							Directory("manuals").
+							AcceptedFileTypes("application/pdf").
+							MaxSize(20_480).
+							StoreFileNamesIn(&p.ManualName).
+							Downloadable(),
+						form.NewHidden(&p.ManualName),
 					),
 					form.NewSection("Sale").Columns(2).Schema(
 						form.NewTextInput(&p.SalePrice).Prefix("$").MinValue(0),
@@ -114,6 +122,13 @@ func Products() *halogen.Resource[models.Product, models.User] {
 		}).
 		Table(func(p *models.Product) *table.Table {
 			return table.New(
+				table.NewImageColumn(&p.Images).
+					Label("Photos").
+					Alt("Product photo").
+					Disk("public").
+					Square().
+					Stacked().
+					Limit(3),
 				table.NewTextColumn(&p.Name).Description(&p.SKU).Sortable().Searchable(),
 				table.NewTextColumn(&p.Price).Money("USD").Sortable(),
 				table.NewTextColumn(&p.Stock).Numeric(0).Sortable(),
