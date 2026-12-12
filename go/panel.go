@@ -497,8 +497,8 @@ func (p *Panel[U]) NavigationItems(items ...*navigation.Item[U]) *Panel[U] {
 	return p
 }
 
-// UserMenuItems adds a group of links to the user menu, which a divider
-// parts from the next.
+// UserMenuItems adds a group of the user menu's links and actions, which a
+// divider parts from the next.
 func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 	p.shell.menu = append(p.shell.menu, items)
 

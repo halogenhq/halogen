@@ -185,7 +185,9 @@ type PanelPage[U auth.Authenticatable] interface {
 
 func (pg *Page[D, U]) pageSlug() string { return pg.slug }
 
-func (pg *Page[D, U]) uploadInputs() []bind.Input { return pg.inputs }
+func (pg *Page[D, U]) uploadInputs() []bind.Input {
+	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
+}
 
 func (pg *Page[D, U]) pageTitle() string { return pg.title }
 

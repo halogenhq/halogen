@@ -19,7 +19,8 @@ import (
 )
 
 // The pages of these tests are fixtures: a notice board whose header action
-// pins a poster, and a home dashboard that does the same.
+// pins a poster, and a bulletin schema page and a home dashboard that do the
+// same.
 
 type poster struct {
 	Path string `json:"path"`
@@ -53,11 +54,14 @@ func (noticeBoard) Props(context.Context, *staffer, struct{}) (struct{}, error) 
 }
 
 func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
-	var board, home []string
+	var board, bulletin, home []string
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+	allStaff := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", allStaff()).Renderer(renderer).
 		CustomPages(halogen.NewCustomPage(noticeBoard{}).HeaderActions(action.NewPageAction(pinPoster{&board}))).
-		Dashboards(halogen.NewDashboard[staffer, struct{}]("").HeaderActions(action.NewPageAction(pinPoster{&home})))
+		Pages(halogen.NewPage[preferences, staffer]("Bulletin", allStaff).HeaderActions(action.NewPageAction(pinPoster{&bulletin}))).
+		Dashboards(halogen.NewDashboard[staffer, struct{}]("").HeaderActions(action.NewPageAction(pinPoster{&home}))).
+		AssetModules(testModule(renderer).Pages("NoticeBoard"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("local", "public"))
 	as := func(who staffer) *webtest.Client {
 		return client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &who) }).
@@ -86,6 +90,11 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 	}
 	client.Disk("public").AssertExists(board[0])
 
+	editor.WithoutRedirects().PostJSON("/admin/bulletin/actions/pin-poster", map[string]any{"path": token(upload(editor, "bulletin"))}).AssertStatus(http.StatusFound)
+	if len(bulletin) != 1 {
+		t.Fatalf("the bulletin pinned %v", bulletin)
+	}
+
 	// The home dashboard is the page at the panel's own path.
 	editor.Get("/admin").AssertOK()
 	editor.WithoutRedirects().PostJSON("/admin/actions/pin-poster", map[string]any{"path": token(upload(editor, ""))}).AssertStatus(http.StatusFound)
@@ -103,8 +112,8 @@ func TestAPageActionsModalUploadsForItsOwnRun(t *testing.T) {
 		}
 		posters = append(posters, path)
 	}
-	if len(posters) != 2 || len(board) != 1 {
-		t.Errorf("the posters on the disk are %v, the two pinned ones", posters)
+	if len(posters) != 3 || len(board) != 1 {
+		t.Errorf("the posters on the disk are %v, the three pinned ones", posters)
 	}
 
 	// A user whom the action refuses uploads nothing for it, and a page

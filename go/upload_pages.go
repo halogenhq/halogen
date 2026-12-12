@@ -13,7 +13,7 @@ import (
 )
 
 // headerActionUploads is a page whose header actions' modals take uploads:
-// a custom page or a dashboard.
+// a schema page, a custom page or a dashboard.
 type headerActionUploads[U auth.Authenticatable] interface {
 	// uploadPath returns the page's path under the panel, which the
 	// renderer names the page of an upload by: "" for the home dashboard.
@@ -22,6 +22,16 @@ type headerActionUploads[U auth.Authenticatable] interface {
 	// header action that name names, which the page and the action must let
 	// the user on r run, as the action's run asks.
 	actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error)
+}
+
+func (pg *Page[D, U]) uploadPath() string { return pg.slug }
+
+func (pg *Page[D, U]) actionUploadField(r *web.Request, p *Panel[U], name, path string) (bind.Input, error) {
+	if err := pg.allows(r); err != nil {
+		return bind.Input{}, err
+	}
+
+	return headerActionUploadField(r, p, pg.boundHeader, name, path)
 }
 
 func (c *RegisteredPage[U]) uploadPath() string { return c.slug }
@@ -73,9 +83,14 @@ func modalInputs(items []bind.ActionItem) []bind.Input {
 	return inputs
 }
 
-// headerActionPage returns the custom page or the dashboard at path under
-// the panel, or nil.
+// headerActionPage returns the schema page, the custom page or the
+// dashboard at path under the panel, or nil.
 func (p *Panel[U]) headerActionPage(path string) headerActionUploads[U] {
+	for _, page := range p.pages {
+		if page, ok := page.(headerActionUploads[U]); ok && page.uploadPath() == path {
+			return page
+		}
+	}
 	for _, page := range p.customPages {
 		if page.uploadPath() == path {
 			return page

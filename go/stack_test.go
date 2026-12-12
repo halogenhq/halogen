@@ -45,7 +45,7 @@ func overlap(t *testing.T, configure func(*halogen.Panel[staffer]) *halogen.Pane
 	page := heldPage{make(chan struct{}), make(chan struct{})}
 	renderer := halogentest.NewFixtureRenderer()
 	panel := configure(halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).
-		Renderer(renderer).CustomPages(halogen.NewCustomPage(page)))
+		Renderer(renderer).CustomPages(halogen.NewCustomPage(page)).AssetModules(testModule(renderer).Pages("Held")))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	user := func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) }
 	browser := client.Client.NewBrowser().WithContext(user)

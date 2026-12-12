@@ -251,8 +251,9 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 }
 
 // uploadTarget returns the file field that sent names, of a resource's form
-// or action's modal, of a schema page's form, or of the modal of a custom
-// page's or a dashboard's header action, and where its uploads go.
+// or action's modal, of a schema page's form, or of the modal of a schema
+// page's, a custom page's or a dashboard's header action, and where its
+// uploads go.
 func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	if sent.Field == "" {
