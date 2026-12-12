@@ -299,6 +299,8 @@ func newsroom(ctx context.Context) error {
 			IsDefault: true,
 		},
 		{
+			// The HTTP cases name the shared view by its key.
+			ID:       "01JFG7Q6TTWEEKSTVT0R1A1S00",
 			UserID:   editor.ID,
 			Panel:    panel,
 			Resource: "posts",

@@ -94,6 +94,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			View:    policies.ViewPost,
 			Update:  policies.UpdatePost,
 			Delete:  policies.DeletePost,
+			// Editors share their views of the posts with the newsroom.
+			ShareViews: policies.ShareViewsOfPosts,
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(

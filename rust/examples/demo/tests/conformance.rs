@@ -91,6 +91,7 @@ cases! {
     lists_date_filter => "lists/date-filter",
     lists_group => "lists/group",
     lists_query_builder => "lists/query-builder",
+    lists_saved_view_of_another_owner => "lists/saved-view-of-another-owner",
     writes_create => "writes/create",
     writes_validation => "writes/validation",
     writes_edit => "writes/edit",

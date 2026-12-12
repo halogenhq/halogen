@@ -116,6 +116,7 @@ func Panel() *halogen.Panel[models.User] {
 			return csp.ReportToPanel()
 		}).
 		DatabaseNotifications(Notifications).
+		SavedViews(SavedViews).
 		Broadcasting().
 		Resources(newsroom(posts, meetups)...).
 		Dashboards(dashboards(meetups)...).
