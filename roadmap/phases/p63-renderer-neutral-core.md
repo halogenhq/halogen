@@ -197,6 +197,6 @@
 - **Waves K–U** write React in `packages/react`, put framework-free logic and types in `packages/core`, add a `PageComponent` variant for a page and a props type for a prop, and draw icons from lucide's list.
 - **P18 T18.5:** the host's mandatory manifest and the plugin bundle's `SCHEMA` check build on T63.5's typed modules, T63.6's custom-element modules and T63.8's conformance check.
 - **P59:** `without_ui()` panels need no renderer (T63.4).
-- **P56 (after v1):** its composition schema's JSON Schema is published from core.
-- **P21:** publishes `@halogenhq/core`, `@halogenhq/conformance`, `@halogenhq/react` and `halogen-react` with the others.
-- **After v1:** the Vue and Svelte renderers, each a package and a crate that pass T63.8's suite and host T63.6's custom elements (the roadmap's Backlog).
+- **P56 (wave Y6):** its composition schema's JSON Schema is published from core.
+- **P21:** publishes `@halogenhq/core`, `@halogenhq/conformance`, each renderer's package and crate (`react`, `vue` and `svelte`) with the others.
+- **P71 (wave Y7):** the Vue and Svelte renderers, each a package, a crate and a Go package that pass T63.8's suite and host T63.6's custom elements (D57, D60).
