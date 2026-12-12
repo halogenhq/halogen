@@ -628,9 +628,11 @@ func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.Opt
 // the page that the resource or the panel sends a saved record to, at its
 // route key as the save leaves it, or back to the list of a simple resource.
 // A section's save, whose query string holds _section=1, validates and
-// writes the fields of its input alone, and stays on the edit page. A save
-// that another save overtook writes nothing, and goes back to its page with
-// the conflict flash, which the form merges, and no toast.
+// writes the fields of its input alone, and stays on the edit page. The
+// edit page's own save of a resource that autosaves, _autosave=1, stays on
+// the edit page with no toast, since the form's bar says that it saved. A
+// save that another save overtook writes nothing, and goes back to its page
+// with the conflict flash, which the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	trace := newTrace(pg.resource, "update")
 	record, err := pg.find(r, trace)
@@ -662,14 +664,17 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if err := pg.savedToast(r, record, false); err != nil {
-		return web.Fail(err)
+	autosave, _ := strconv.ParseBool(r.URL.Query().Get("_autosave"))
+	if !autosave {
+		if err := pg.savedToast(r, record, false); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if pg.resource.IsSimple() {
 		return web.Back()
 	}
 
-	return pg.savedRedirect(r, record, false, section)
+	return pg.savedRedirect(r, record, false, section || autosave)
 }
 
 // sectionKey is the context key of a section's save, which writes the

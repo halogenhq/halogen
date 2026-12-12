@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -98,6 +99,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	savedNotification        func(ctx context.Context, record *M) (*Notification, error)
 	maxContentWidth          schema.Width
 	withoutStickyFormActions bool
+	autosave                 *time.Duration
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
 	relation *relationBinding[M]
@@ -483,6 +485,16 @@ func (r *Resource[M, U]) WithoutStickyFormActions() *Resource[M, U] {
 	return r
 }
 
+// Autosave saves the edit page's form on its own once the user stops
+// changing it for delay, as in Autosave(5 * time.Second), under the policy,
+// the rules, the hooks and the version check of a save by hand, with no
+// toast. A create still waits for the user to submit it.
+func (r *Resource[M, U]) Autosave(delay time.Duration) *Resource[M, U] {
+	r.autosave = &delay
+
+	return r
+}
+
 // savedToast returns the toast that the resource's hook gives record once it
 // is created, or else saved, and false when it has no hook.
 func (r *Resource[M, U]) savedToast(ctx context.Context, record any, created bool) (*Notification, bool, error) {
@@ -859,6 +871,12 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	if !r.withoutStickyFormActions {
 		r.declared.FormActionsAreSticky = new(true)
+	}
+	if r.autosave != nil {
+		if *r.autosave < 0 {
+			problems = append(problems, fmt.Errorf("its autosave delay %s is negative: give the edit page a pause to wait for, such as 5 * time.Second", *r.autosave))
+		}
+		r.declared.Autosave = new(r.autosave.Milliseconds())
 	}
 	if r.titleColumn != "" {
 		r.declared.RecordTitleAttribute = new(r.titleColumn)
