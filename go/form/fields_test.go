@@ -55,7 +55,7 @@ func TestANumberThatIsntAPointerIsRequiredUnlessTheFormGivesItADefault(t *testin
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := json.Marshal(bound.Schema.Components[0])
+		got, err := json.Marshal(bound.Schema.Components[0], json.Deterministic(true))
 		if err != nil {
 			t.Fatal(err)
 		}
