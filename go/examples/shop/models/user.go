@@ -40,7 +40,7 @@ type User struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
-var _ auth.Authenticatable = User{}
+var _ auth.MustVerifyEmail = User{}
 
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)
@@ -58,8 +58,23 @@ func (u User) AuthRememberToken() string {
 	return *u.RememberToken
 }
 
+//#region users-and-access/email-verification/2
+
+// HasVerifiedEmail reports whether the member opened the link that
+// verifies their address.
+func (u User) HasVerifiedEmail() bool {
+	return u.EmailVerifiedAt != nil
+}
+
+// EmailForVerification returns the address that the link goes to.
+func (u User) EmailForVerification() string {
+	return u.Email
+}
+
+//#endregion users-and-access/email-verification/2
+
 // MailAddress is where the panel mails the member, such as a password reset
-// link.
+// or a verification link.
 func (u User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
 }
