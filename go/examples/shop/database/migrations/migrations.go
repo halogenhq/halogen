@@ -1,7 +1,7 @@
-// Package migrations creates Shop's tables: its team and their sessions, the
-// customers, the catalog's categories, products and tags, and the orders and
-// their items, under the names and in the order of Rust Shop's migrations of
-// those tables.
+// Package migrations creates Shop's tables: its team, their sessions and
+// their notifications, the customers, the catalog's categories, products and
+// tags, and the orders and their items, under the names and in the order of
+// Rust Shop's migrations of those tables.
 package migrations
 
 import (
@@ -32,6 +32,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_006006_add_stock_levels_to_products_table", Run: addStockLevelsToProductsTable},
 	{Name: "2026_12_10_007000_add_listing_details_to_products_table", Run: addListingDetailsToProductsTable},
 	{Name: "2026_12_10_007001_add_tags_and_addresses_to_customers_table", Run: addTagsAndAddressesToCustomersTable},
+	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 }
 
@@ -239,6 +240,24 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 		table.JSON("addresses").Nullable()
 	})
 }
+
+//#region notifications/database/2
+
+func createNotificationsTable(ctx context.Context) error {
+	return schema.Create(ctx, "notifications", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.JSON("data")
+		table.Timestamp("read_at").Nullable()
+		table.Timestamp("created_at")
+
+		// The bell's pages, newest first, and its unread count.
+		table.Index("user_id", "created_at", "id")
+		table.Index("user_id", "read_at")
+	})
+}
+
+//#endregion notifications/database/2
 
 func addLocaleAndTimezoneToUsersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
