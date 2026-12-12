@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -267,10 +268,29 @@ func TestAQueryFilterReadsTheListsThatItsFieldsHold(t *testing.T) {
 	}
 }
 
+// widen is a form action that a filter's form can't run.
+type widen struct{}
+
+func (widen) Definition(d *action.Definition[span, struct{}]) *action.Definition[span, struct{}] {
+	return d
+}
+
+func (widen) Authorize(context.Context, *staff, *span) error {
+	return nil
+}
+
+func (widen) Handle(context.Context, *form.State, *span, *staff) (*action.Result, error) {
+	return action.None(), nil
+}
+
 func TestAQueryFilterRefusesWhatItCantApply(t *testing.T) {
 	probe, _ := bind.NewProbe[story]()
 	narrow := func(query *model.Builder[story], _ *staff) *model.Builder[story] { return query }
 	build := func(i *span) *form.Form { return form.New(form.NewTextInput(&i.Min).Integer()) }
+	withAction := func(i *span) *form.Form {
+		return form.New(form.NewTextInput(&i.Min).Integer().SuffixAction(action.NewFormAction(widen{})))
+	}
+	byInput := func(q *model.Builder[story], _ *staff, _ *span) *model.Builder[story] { return q }
 	for name, filter := range map[string]*table.QueryFilter{
 		"a form that toggles":         table.NewQueryFilter("words").Schema(build).Toggle(),
 		"a form with a default":       table.NewQueryFilter("words").Schema(build).Default(),
@@ -279,6 +299,7 @@ func TestAQueryFilterRefusesWhatItCantApply(t *testing.T) {
 		"an input of another type":    table.NewQueryFilter("words").Schema(build).QueryWithFunc(func(q *model.Builder[story], _ *staff, _ *story) *model.Builder[story] { return q }),
 		"chips with no form":          table.NewQueryFilter("words").QueryFunc(narrow).IndicatorsFunc(func(*span) []*table.Indicator { return nil }),
 		"the tab's name":              table.NewQueryFilter("tab").QueryFunc(narrow),
+		"a form's server action":      table.NewQueryFilter("words").Schema(withAction).QueryWithFunc(byInput),
 	} {
 		if _, err := table.New().Filters(filter).BindTable(probe, ""); err == nil {
 			t.Errorf("%s binds", name)

@@ -135,6 +135,9 @@ func (f *QueryFilter) Schema[I any](build func(i *I) *form.Form) *QueryFilter {
 		if err != nil {
 			return inputForm{}, err
 		}
+		if problem := bind.FormActionsProblem(bound.Actions, "it"); problem != nil {
+			return inputForm{}, problem
+		}
 		return inputForm{
 			typ:         reflect.TypeFor[I](),
 			schema:      bound.Schema,
