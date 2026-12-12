@@ -496,7 +496,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 58 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 69 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [

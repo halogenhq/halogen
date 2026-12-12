@@ -1,12 +1,20 @@
 import type { CustomFieldProps } from '@halogenhq/core';
-import type { {{ name }}Props } from '../{{ kebab }}.schema';
+import type { {{ name }}Props, {{ name }}Value } from '../{{ kebab }}.schema';
 
 /** The control of the `{{ name }}` field, which the panel shows inside the field's label and error. */
-export default function {{ name }}({ value, onChange, onBlur, id, ariaDescribedBy, error, disabled }: CustomFieldProps<{{ name }}Props>) {
+export default function {{ name }}({
+    value,
+    onChange,
+    onBlur,
+    id,
+    ariaDescribedBy,
+    error,
+    disabled,
+}: CustomFieldProps<{{ name }}Props, {{ name }}Value>) {
     return (
         <input
             id={id}
-            value={typeof value === 'string' ? value : ''}
+            value={value ?? ''}
             onChange={(event) => onChange(event.target.value)}
             onBlur={onBlur}
             aria-describedby={ariaDescribedBy}
