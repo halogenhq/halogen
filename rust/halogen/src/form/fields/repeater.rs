@@ -1796,4 +1796,62 @@ mod tests {
                 .step(Step::new("Role").schema((TextInput::new(Member::ROLE),))),))
         });
     }
+
+    const ROLES: [&str; 2] = ["member", "owner"];
+
+    fn roles(search: String) -> impl Future<Output = laravel::Result<Vec<(&'static str, &'static str)>>> {
+        let found = ROLES
+            .into_iter()
+            .filter(|role| role.contains(&search))
+            .map(|role| (role, role))
+            .collect();
+        async move { Ok(found) }
+    }
+
+    fn role_label(role: String) -> impl Future<Output = laravel::Result<Option<String>>> {
+        let known = ROLES.contains(&role.as_str());
+        async move { Ok(known.then(|| role.to_uppercase())) }
+    }
+
+    #[test]
+    fn an_items_search_results_select_finds_labels_and_checks_its_choices() {
+        use crate::form::{item_search_result_labels, search_results};
+
+        let form = Form::<Post>::new().components((Repeater::new(Members).schema(|item| {
+            item.components((
+                TextInput::new(Member::NAME),
+                Select::new(Member::ROLE)
+                    .search_results_with(roles)
+                    .option_label_with(role_label),
+            ))
+        }),));
+        let access = FieldAccess::default();
+        let (select, locked) = located(form.fields(), &access, "members.role").expect("the items' select");
+        assert!(!locked);
+        let found = ready(search_results(select, "own")).unwrap().unwrap();
+        let values: Vec<_> = found.iter().map(|option| option.value.as_str()).collect();
+        assert_eq!(values, ["owner"]);
+
+        let members = input(json!({ "members": [
+            { "name": "Ann", "role": "owner" },
+            { "name": "Bob", "role": "member" },
+        ] }));
+        assert_eq!(
+            ready(item_search_result_labels(form.fields(), &members)).unwrap(),
+            [(
+                "members.role".to_owned(),
+                json!([{ "value": "owner", "label": "OWNER" }, { "value": "member", "label": "MEMBER" }]),
+            )]
+        );
+
+        let chosen = input(json!({ "members": [
+            { "name": "Ann", "role": "owner" },
+            { "name": "Cy", "role": "admiral" },
+        ] }));
+        let error = ready(form.check_search_results(Operation::Create, &chosen, None)).expect_err("an unlabelled role");
+        let invalid = error.downcast_ref::<InvalidInput>().expect("field errors");
+        assert_eq!(invalid.errors().keys().collect::<Vec<_>>(), ["members.1.role"]);
+        // An item that the record holds as it is keeps its role.
+        assert!(ready(form.check_search_results(Operation::Edit, &chosen, Some(&chosen))).is_ok());
+    }
 }

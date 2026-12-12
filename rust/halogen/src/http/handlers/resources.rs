@@ -13,7 +13,10 @@ use super::{action_runs, form_action_runs, saved_views};
 use crate::PanelId;
 use crate::cluster::member_props;
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone, search_result_labels};
+use crate::form::{
+    FieldAccess, file_urls, hydrate_extra_inputs, item_fields, item_search_result_labels, save_alone,
+    search_result_labels,
+};
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
@@ -1196,7 +1199,8 @@ fn filters_prop<U: PanelUser>(
 /// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
 /// as a list of options. A field the page hides or leaves out, or whose related records the user may
 /// not see, has none. A relationship select in a list's items has the options that its items chose,
-/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from.
+/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from,
+/// and so has a select whose options the server finds as the user types.
 pub(super) async fn option_labels<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1254,6 +1258,7 @@ pub(super) async fn option_labels<U: PanelUser>(
     }
     let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
     if let Some(record) = record.as_object() {
+        labels.extend(item_search_result_labels(resource.schema().form_fields(), record).await?);
         for item in item_fields(resource.schema().form_fields(), record) {
             let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
                 continue;

@@ -2,6 +2,7 @@
 //! options the panel serves while the user searches, and the rules and hints of what it accepts. It
 //! stays one file because each part reads the same options.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -971,6 +972,38 @@ pub(crate) async fn search_result_labels(field: &Field, value: &Value) -> larave
     })
 }
 
+/// The labels of the options that the selects of the items of `fields`' lists whose options
+/// [`Select::search_results_with`] finds chose across the items in `values`, by the select's path, as
+/// `stops.time_zone`: a list of options, which each item picks its own from.
+pub(crate) async fn item_search_result_labels<'a>(
+    fields: impl IntoIterator<Item = &'a Field>,
+    values: &'a Map<String, Value>,
+) -> laravel::Result<Vec<(String, Value)>> {
+    let mut chosen: BTreeMap<String, (&Field, Vec<Value>)> = BTreeMap::new();
+    for item in item_fields(fields, values) {
+        let (Some(_), Some(value)) = (item.field.search_options(), item.values.get(item.field.name())) else {
+            continue;
+        };
+        let (_, values) = chosen.entry(item.path).or_insert_with(|| (item.field, Vec::new()));
+        let held = match value {
+            Value::Array(list) => list.as_slice(),
+            value => std::slice::from_ref(value),
+        };
+        for value in held {
+            if !value.is_null() && !values.contains(value) {
+                values.push(value.clone());
+            }
+        }
+    }
+    let mut labels = Vec::new();
+    for (path, (field, values)) in chosen {
+        if let Some(label) = search_result_labels(field, &Value::Array(values)).await? {
+            labels.push((path, label));
+        }
+    }
+    Ok(labels)
+}
+
 /// The options that the select `field` finds for `search` (see [`Select::search_results_with`]),
 /// which the field-options endpoint serves. None when `field` isn't such a select.
 pub(crate) async fn search_results(field: &Field, search: &str) -> laravel::Result<Option<Vec<SelectOption>>> {
@@ -992,7 +1025,9 @@ impl<M: 'static> Form<M> {
     /// Checks that each select whose options [`Select::search_results_with`] finds chooses values
     /// that its [`option_label_with`](Select::<M, (), SearchResults>::option_label_with) labels: each
     /// one's value in `input`, but on an edit, one that `record`, the record being edited, holds
-    /// already. The errors are the usual `422`, with the `exists` rule's message.
+    /// already. A select in a list's items is checked item by item, but for an item that one of
+    /// `record`'s items matches, with its errors under the item's path, as `stops.1.time_zone`. The
+    /// errors are the usual `422`, with the `exists` rule's message.
     pub(crate) async fn check_search_results(
         &self,
         operation: Operation,
@@ -1019,6 +1054,37 @@ impl<M: 'static> Form<M> {
             {
                 let label = field.field_rules().attribute(&field.label());
                 errors.add(field.name(), format!("The selected {label} is invalid."));
+            }
+        }
+        let held = match (operation, record) {
+            (Operation::Edit | Operation::View, Some(record)) => item_fields(self.fields(), record),
+            _ => Vec::new(),
+        };
+        for item in item_fields(self.fields(), input) {
+            let field = item.field;
+            let (Some(options), Some(value)) = (field.search_options(), item.values.get(field.name())) else {
+                continue;
+            };
+            let chosen = texts(value);
+            // An item that one of the record's items matches keeps its choice.
+            let kept = held.iter().any(|stored| {
+                stored.path == item.path
+                    && stored
+                        .values
+                        .get(field.name())
+                        .is_some_and(|stored| texts(stored) == chosen)
+            });
+            if chosen.is_empty() || kept {
+                continue;
+            }
+            let labelled = options.labelled(chosen.clone()).await?;
+            if chosen
+                .iter()
+                .any(|value| labelled.iter().all(|option| option.value != *value))
+            {
+                let label = field.field_rules().attribute(&field.label());
+                let key = format!("{}.{}", item.item, field.name());
+                errors.add(key, format!("The selected {label} is invalid."));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

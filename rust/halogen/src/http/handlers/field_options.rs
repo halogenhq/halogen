@@ -12,8 +12,8 @@ use serde_json::{Map, Value};
 use super::resources::{hide_fields, option_labels, respond_with};
 use crate::PanelId;
 use crate::form::{
-    Field, FieldAccess, Form, OptionFormGrant, file_urls, item_fields, item_form_fields, located, search_result_labels,
-    search_results,
+    Field, FieldAccess, Form, OptionFormGrant, file_urls, item_fields, item_form_fields, item_search_result_labels,
+    located, search_result_labels, search_results,
 };
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
@@ -106,26 +106,30 @@ pub(crate) async fn options<U: PanelUser>(
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    if field.contains('.') {
-        let fields = resource.schema().form_fields();
-        let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
-        if item.relationship().is_none() && item.options_from().is_none() {
-            return Err(laravel::abort(404));
-        }
-        if locked {
-            return Err(laravel::abort(403));
-        }
-        if let Some(options) = item.relationship() {
-            let related = options.model().and_then(|model| panel.resource_of(model));
-            let Some(related) = related else {
-                return Err(laravel::abort(403));
-            };
-            if !related.authorization().can_view_any(Some(user)).await? {
+    let item = match field.contains('.') {
+        true => {
+            let fields = resource.schema().form_fields();
+            let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
+            if item.relationship().is_none() && item.options_from().is_none() && item.search_options().is_none() {
+                return Err(laravel::abort(404));
+            }
+            if locked {
                 return Err(laravel::abort(403));
             }
-            return offered(&**related, options).await;
+            if let Some(options) = item.relationship() {
+                let related = options.model().and_then(|model| panel.resource_of(model));
+                let Some(related) = related else {
+                    return Err(laravel::abort(403));
+                };
+                if !related.authorization().can_view_any(Some(user)).await? {
+                    return Err(laravel::abort(403));
+                }
+                return offered(&**related, options).await;
+            }
+            Some(item)
         }
-    }
+        false => None,
+    };
     if resource
         .identity()
         .relationships()
@@ -152,8 +156,11 @@ pub(crate) async fn options<U: PanelUser>(
     if !resource.authorization().can_view_any(Some(user)).await? && !resource.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
     }
-    let fields = resource.schema().form_fields();
-    if let Some(searched) = fields.into_iter().find(|candidate| candidate.name() == field)
+    let searched = item.or_else(|| {
+        let fields = resource.schema().form_fields();
+        fields.into_iter().find(|candidate| candidate.name() == field)
+    });
+    if let Some(searched) = searched
         && let Some(found) = search_results(searched, &query("search").unwrap_or_default()).await?
     {
         if access.is_read_only(field) {
@@ -495,6 +502,9 @@ pub(crate) async fn form_option_labels<M: 'static, U: PanelUser>(
         {
             labels.0.insert(field.name().to_owned(), serde_json::from_value(label)?);
         }
+    }
+    for (path, label) in item_search_result_labels(form.fields(), values).await? {
+        labels.0.insert(path, serde_json::from_value(label)?);
     }
     let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
     for item in item_fields(form.fields(), values) {
