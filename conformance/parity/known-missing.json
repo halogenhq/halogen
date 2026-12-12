@@ -28,37 +28,7 @@
         },
         {
             "language": "go",
-            "declaration": "tables/filter-layouts",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/filter-forms",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/table-layout",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/table-lazy-loaded",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/saved-views",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/table-chrome",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/table-cards",
             "phase": "P70"
         },
         {
@@ -74,11 +44,6 @@
         {
             "language": "go",
             "declaration": "tables/lazy-column-state",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/table-options",
             "phase": "P70"
         },
         {

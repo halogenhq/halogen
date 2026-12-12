@@ -48,6 +48,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 	Delete  func(record *M) auth.Ability[U]
 	Export  func() auth.Ability[U]
 	Import  func() auth.Ability[U]
+	// ShareViews lets a user share their views of the list with the team.
+	ShareViews func() auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its

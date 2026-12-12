@@ -92,8 +92,8 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 }
 
 // doctorFindings returns the panel's defaults that are unsafe outside
-// development, local and testing, and the table of notifications that the
-// database lacks.
+// development, local and testing, and the tables of notifications and saved
+// views that the database lacks.
 func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	cfg := config.From(ctx)
 	findings := []string{}
@@ -112,6 +112,9 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 		if !exists {
 			findings = append(findings, "The database has no table of notifications, which the bell reads: run its migration.")
 		}
+	}
+	if p.savedViews != nil {
+		findings = append(findings, doctor.SavedViews(ctx, p.savedViews)...)
 	}
 
 	return findings, nil

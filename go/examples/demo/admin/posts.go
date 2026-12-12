@@ -94,6 +94,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			View:    policies.ViewPost,
 			Update:  policies.UpdatePost,
 			Delete:  policies.DeletePost,
+			// Editors share their views of the posts with the newsroom.
+			ShareViews: policies.ShareViewsOfPosts,
 		}).
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
@@ -222,7 +224,11 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
 				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
+			).ColumnGroup(table.NewColumnGroup("Publishing",
+				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
+				table.NewTextColumn(&p.ExpiresOn).Date().Toggleable(),
+			)).Columns(
 				// Staff writers' posts carry no fee, and show 0 ₫.
 				table.NewTextColumn(&p.Fee).Money("VND").Default(0).VisibleFor(policies.ViewFee),
 				table.NewCountTextColumn(&p.Comments).Label("Comments").Numeric(0),
@@ -231,8 +237,21 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTextColumn(&p.CreatedAt).Label("Created").Sortable(),
 			).Filters(
 				table.NewTernaryFilter(&p.Published),
+				table.NewTernaryFilter(&p.Cover).Label("Cover").Placeholder("With or without a cover").
+					TrueLabel("With a cover").FalseLabel("Without a cover"),
 				table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
-				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author"),
+				// Only writers sign posts, and the desk tells the freelancers
+				// from the staff writers.
+				table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
+					QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+						return query.WhereIn("role", []models.Role{models.RoleAuthor, models.RoleContributor})
+					}).
+					OptionLabelFunc(func(writer *models.User) string {
+						if writer.Role == models.RoleContributor {
+							return writer.Name + " (freelance)"
+						}
+						return writer.Name
+					}),
 				table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
@@ -256,10 +275,33 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					BadgeCount().
 					BadgeColor(schema.ColorWarning),
 				table.NewTab("scheduled").Icon("clock").QueryFunc(scheduled).BadgeCount(),
-			).DefaultSortBy(
-				table.NewSort(&p.Stage, table.SortDirectionAsc),
-				table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
-			)
+			).
+				// The editors' weekly plan: every stage's posts together, in
+				// the workflow's order, or every section's, when the desk plans
+				// the website's front pages.
+				Groups(
+					table.NewGroup(&p.Stage).Labels(stageLabels()...).Collapsible(),
+					table.NewRelationshipGroup(&p.Category, "name").Label("Section").Collapsible(),
+				).
+				DefaultSortBy(
+					table.NewSort(&p.Stage, table.SortDirectionAsc),
+					table.NewSort(&p.PublishedAt, table.SortDirectionDesc),
+				).
+				// Editors combine several of the filters at once, in a modal
+				// wide enough for them: the six choices three to a row, and
+				// "Has comments" beside the reading time's two fields on a row
+				// below. A phone stacks them.
+				FiltersLayout(schema.FiltersLayoutModal).
+				FiltersFormWidth(schema.Width4XL).
+				FiltersFormSchema(
+					table.NewResponsiveFiltersGrid(schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{
+						schema.ContainerSizeSM: 2, schema.ContainerSize3XL: 3, schema.ContainerSize6XL: 6,
+					}}).Filters("published", "cover", "stage", "user", "category", "mine"),
+					table.NewFiltersGrid(2).Filters("has_comments", "reading_time"),
+				).
+				Selectable().
+				ColumnManagerLayout(schema.ColumnManagerLayoutModal).
+				ColumnManagerColumns(2)
 		}).
 		// An editor publishes a post from its row, and opens the original
 		// of a syndicated one.

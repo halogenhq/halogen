@@ -95,6 +95,9 @@ type Constraint struct {
 	// *model.Builder of the resource's model, for the request on ctx, and
 	// returns the narrowed query.
 	Scope func(ctx context.Context, query any) (any, error)
+	// Groups, for ConstraintAny, are the groups of constraints of which a
+	// record passes every one of any.
+	Groups [][]Constraint
 }
 
 // ConstraintOp is how a [Constraint] tests its column.
@@ -122,6 +125,22 @@ const (
 	ConstraintBetween
 	// A function of the builder's narrows the query.
 	ConstraintScope
+	// The column differs from the value.
+	ConstraintNe
+	// The column equals none of the values.
+	ConstraintNotIn
+	// The column matches the like pattern, whatever the case.
+	ConstraintLike
+	// The column doesn't match the like pattern.
+	ConstraintNotLike
+	// The column is outside the two values.
+	ConstraintNotBetween
+	// The relationship that Column names relates a record.
+	ConstraintHas
+	// The relationship that Column names relates none.
+	ConstraintDoesntHave
+	// The record passes every constraint of one of the Groups.
+	ConstraintAny
 )
 
 // Constrain keeps b's records to those that pass every one of constraints,
@@ -147,6 +166,38 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 			b = b.WhereLe(constraint.Column, constraint.Values[0])
 		case ConstraintBetween:
 			b = b.WhereBetween(constraint.Column, constraint.Values[0], constraint.Values[1])
+		case ConstraintNe:
+			b = b.WhereNe(constraint.Column, constraint.Values[0])
+		case ConstraintNotIn:
+			b = b.WhereNotIn(constraint.Column, constraint.Values)
+		case ConstraintLike, ConstraintNotLike:
+			b = b.WhereRaw(dialect.Like(db.From(ctx).Dialect(), constraint.Column, constraint.Values[0].(string), constraint.Op == ConstraintNotLike))
+		case ConstraintNotBetween:
+			b = b.WhereGroup(func(g *model.Builder[M]) *model.Builder[M] {
+				return g.WhereLt(constraint.Column, constraint.Values[0]).OrWhereGt(constraint.Column, constraint.Values[1])
+			})
+		case ConstraintHas:
+			b = b.Has(constraint.Column)
+		case ConstraintDoesntHave:
+			b = b.DoesntHave(constraint.Column)
+		case ConstraintAny:
+			var err error
+			b = b.WhereGroup(func(either *model.Builder[M]) *model.Builder[M] {
+				for _, group := range constraint.Groups {
+					either = either.OrWhereGroup(func(all *model.Builder[M]) *model.Builder[M] {
+						constrained, failed := Constrain(ctx, all, group)
+						if failed != nil {
+							err = failed
+							return all
+						}
+						return constrained
+					})
+				}
+				return either
+			})
+			if err != nil {
+				return nil, err
+			}
 		case ConstraintScope:
 			narrowed, err := constraint.Scope(ctx, b)
 			if err != nil {

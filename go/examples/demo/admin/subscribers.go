@@ -67,7 +67,52 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 			).
 				// A reader is looked up by their last name too, which the
 				// Name column leaves out.
-				Searchable(&s.LastName)
+				Searchable(&s.LastName).
+				// A sponsor's report or a cleanup starts from a segment that
+				// the query builder puts together, such as the readers who
+				// subscribed from an import last year and never confirmed.
+				// The team sets several filters before looking at the list,
+				// so the list waits for Apply, in a sidebar that it collapses
+				// to read wide rows.
+				Filters(
+					table.NewSelectFilter(&s.Status).Options(subscriberStatuses...).
+						Default(models.SubscriberStatusSubscribed).AlwaysVisible(),
+					table.NewTernaryFilter(&s.ConfirmedAt).Label("Confirmed").Default(true),
+					table.NewDateFilter(&s.CreatedAt).Label("Subscribed"),
+					// The section heads the segment; the builder under it
+					// names what it holds.
+					table.NewQueryBuilder().Label("Rules").AlwaysVisible().Constraints(
+						table.NewTextConstraint(&s.Email),
+						table.NewTextConstraint(&s.FirstName),
+						table.NewTextConstraint(&s.LastName),
+						table.NewSelectConstraint(&s.Status).Options(subscriberStatuses...),
+						table.NewSelectConstraint(&s.Locale).Label("Language").Options(
+							schema.SelectOption{Value: "en", Label: "English"}, schema.SelectOption{Value: "vi", Label: "Vietnamese"},
+						),
+						table.NewSelectConstraint(&s.Source).Label("Subscribed from").Options(
+							schema.SelectOption{Value: "website", Label: "Website"}, schema.SelectOption{Value: "panel", Label: "Panel"},
+							schema.SelectOption{Value: "import", Label: "Import"},
+						),
+						table.NewDateConstraint(&s.CreatedAt).Label("Subscribed"),
+						table.NewDateConstraint(&s.ConfirmedAt).Label("Confirmed"),
+					),
+				).
+				FiltersLayout(schema.FiltersLayoutBeforeContentCollapsible).
+				DeferFilters().
+				FiltersFormSchema(
+					table.NewFiltersSection("Subscription").Filters("status", "confirmed_at", "created_at"),
+					table.NewFiltersSection("Segment").
+						Description("Readers who match every rule, or any rule of an Or group.").
+						Collapsible().
+						Filters("builder"),
+				).
+				// Its rows are striped, which keeps the eye on one reader
+				// across the row.
+				Striped().
+				// A search names a reader by their email, which neither the
+				// browser nor a saved view keeps.
+				WithoutQueryPersistence().
+				WithoutSavedViews()
 		}).
 		// The mailing list as a workbook, for the newsletter's mailing
 		// service and its sponsors' reports, or as a CSV file. A workbook

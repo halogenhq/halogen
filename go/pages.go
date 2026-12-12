@@ -57,6 +57,17 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if err := trace.authorize(r, func(r *web.Request) error { return resource.AuthorizeViewAny(r) }); err != nil {
 		return web.Fail(err)
 	}
+	declared, err := resource.Declared(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	view, err := pg.defaultView(r, declared.Table)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if view != nil {
+		return view
+	}
 	query := resource.Query(r)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
@@ -116,10 +127,8 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		}),
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
-	declared, err := resource.Declared(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	pg.listProps(r, query, rows, lazy)
+	lazy["savedViews"] = pg.savedViewsProp(r, declared.Table)
 	if slices.ContainsFunc(declared.Table.Tabs, func(tab schema.TableTab) bool { return tab.BadgeCount != nil && *tab.BadgeCount }) {
 		lazy["tabCounts"] = inertia.Defer(resource.TabCounts)
 	}

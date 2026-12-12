@@ -67,11 +67,14 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 					HelperText("The section's accent on the website."),
 			)
 		}).
+		// The magazine has a handful of sections, so the list shows them all
+		// on one page, and the browser sorts and searches them without
+		// asking the server.
 		Table(func(c *models.Category) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.Name).Sortable().Searchable(),
 				table.NewTextColumn(&c.Slug),
 				table.NewCountTextColumn(&c.Posts).Label("Posts").Sortable(),
-			)
+			).ClientSide()
 		})
 }

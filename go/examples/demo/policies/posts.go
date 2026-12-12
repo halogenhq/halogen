@@ -94,6 +94,14 @@ func FeaturePosts() auth.Ability[models.User] {
 	}
 }
 
+// ShareViewsOfPosts lets the editors share their views of the posts with
+// the newsroom, such as the week's tutorials that the desk works through.
+func ShareViewsOfPosts() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role.CanEdit())
+	}
+}
+
 // ViewFee lets the admins see what the magazine pays for a post.
 func ViewFee() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {

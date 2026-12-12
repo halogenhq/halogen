@@ -793,33 +793,25 @@ func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M
 }
 
 // chosen returns the rule of a relationship select's value, or nil for
-// another field: one of the records that the related model's resource in
-// the panel lets the user reach, as the select's options are, or the value
-// that record holds, or else, in a panel without that resource, a record of
-// the related model. A tree select that leaves the record out refuses the
-// record and every record under it too.
+// another field: the rule of a form that writes no record, as chosenIn
+// gives it, which also passes the value that record holds. A tree select
+// that leaves the record out refuses the record and every record under it
+// too.
 func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M) (validation.Rule, error) {
 	if field.Related == nil || field.Exists == nil {
 		return nil, nil
 	}
-	var related scopedResource
-	if panel, ok := ctx.Value(panelKey{}).(requestPanel); ok {
-		related, _ = panel.resourceOf(field.Related)
+	rule, err := chosenIn(ctx, field)
+	if err != nil || record == nil {
+		return rule, err
 	}
-	if related == nil && field.Holds == nil {
-		return field.Exists, nil
-	}
-	if field.Link != nil {
-		rule := chosenKeysRule{related: related, holds: field.Holds, link: field.Link}
-		if record != nil {
-			if attributes, err := r.editAttributes(record); err == nil {
-				_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
-			}
+	switch rule := rule.(type) {
+	case chosenKeysRule:
+		if attributes, err := r.editAttributes(record); err == nil {
+			_ = json.Unmarshal(attributes[field.Field.Column], &rule.linked)
 		}
 		return rule, nil
-	}
-	rule := chosenRule{related: related, holds: field.Holds}
-	if record != nil {
+	case chosenRule:
 		rule.stored = keyText(reflect.ValueOf(record).Elem().FieldByIndex(field.Field.Index))
 		if field.TreeNode != nil {
 			key, err := model.RouteKey(record, r.keyColumn)
@@ -828,6 +820,7 @@ func (r *Resource[M, U]) chosen(ctx context.Context, field bind.Input, record *M
 			}
 			rule.tree, rule.record = field.TreeNode, keyText(reflect.ValueOf(key))
 		}
+		return rule, nil
 	}
 
 	return rule, nil
