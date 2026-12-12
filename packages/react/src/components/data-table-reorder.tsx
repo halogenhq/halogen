@@ -6,9 +6,7 @@ import {
     withRecordOrder,
     type Resource,
     type ResourceRecord,
-    type TableQuery,
 } from '@halogenhq/core';
-import { listsTableOrder } from '@halogenhq/core/table';
 import { router } from '@inertiajs/react';
 import type { Row } from '@tanstack/react-table';
 import { ArrowDownUpIcon, CheckIcon } from 'lucide-react';
@@ -26,15 +24,15 @@ type Records = { data: ResourceRecord[] };
 type ToggleProps = {
     reordering: boolean;
     onToggle: (reordering: boolean) => void;
-    query: TableQuery;
+    inTableOrder: boolean;
 };
 
 // The server writes every record's position, so the rows move only while the list shows them all in the table's order.
-export function ReorderToggle({ reordering, onToggle, query }: ToggleProps) {
+export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProps) {
     const t = useTranslator();
     const label = t(reordering ? 'table.reorder.disable' : 'table.reorder.enable');
     const icon = reordering ? <CheckIcon aria-hidden="true" /> : <ArrowDownUpIcon aria-hidden="true" />;
-    if (!reordering && !listsTableOrder(query)) {
+    if (!reordering && !inTableOrder) {
         return (
             <DisabledTrigger
                 button={{ variant: 'outline' }}
