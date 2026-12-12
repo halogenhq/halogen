@@ -188,6 +188,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         None => Ok(quote!(::std::vec::Vec::new())),
     };
     let (header_widgets, footer_widgets) = (widgets("header_widgets")?, widgets("footer_widgets")?);
+    let exposures = super::exposure::exposures(declaration)?;
     Ok(quote! {
         let record_actions = #record_actions;
         let toolbar_actions = #toolbar_actions;
@@ -267,10 +268,12 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         }
         let header_widgets = #header_widgets;
         let footer_widgets = #footer_widgets;
+        #exposures
     })
 }
 
 fn manager_lists(declaration: &Declaration) -> syn::Result<TokenStream> {
+    super::exposure::check_manager(declaration)?;
     let resource = declaration.resource;
     let lists = |name: &str, kind: &str, module: &str, generic: &str, default: TokenStream| {
         list(declaration, name, kind, module, generic, default)

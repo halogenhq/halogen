@@ -546,6 +546,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             /// The built-in actions that run without a place of their own, such as the Restore under
             /// a delete's toast.
             hidden_actions: ::halogen::action::Actions<#resource>,
+            /// What the resource opens to the panel's MCP server.
+            mcp: ::halogen::Exposure,
+            /// What the resource opens to the panel's HTTP API.
+            api: ::halogen::Exposure,
         },
         construct_fields: quote!(
             record_actions,
@@ -559,6 +563,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             footer_widgets,
             sub_navigation,
             hidden_actions: #hidden_actions,
+            mcp,
+            api,
         ),
         table_actions_schema: quote! {
             record_actions: resource.record_actions.to_schema(),

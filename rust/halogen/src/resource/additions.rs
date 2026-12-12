@@ -13,7 +13,7 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
+    BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
     RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
     ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
     ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, TableActions, TableQuery,
@@ -668,6 +668,14 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
 
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
         self.inner.schema().footer_widgets()
+    }
+
+    fn mcp_access(&self) -> &Exposure {
+        self.inner.schema().mcp_access()
+    }
+
+    fn api_access(&self) -> &Exposure {
+        self.inner.schema().api_access()
     }
 }
 

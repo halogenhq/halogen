@@ -4,9 +4,11 @@ use halogen::action::{
     ActionGroup, Actions, BulkActionGroup, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ForceDeleteAction,
     ForceDeleteBulkAction, ResourceUrlAction, RestoreAction, RestoreBulkAction,
 };
+use halogen::api::ApiAccess;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::i18n::Catalog;
+use halogen::mcp::McpAccess;
 use halogen::table::{
     DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
     TableDensity, TextColumn, TrashedFilter,
@@ -214,5 +216,23 @@ impl CommentResource {
                 .add::<RestoreBulkAction>()
                 .add::<ForceDeleteBulkAction>(),
         )
+    }
+
+    /// A moderator clears the pending queue with an AI client, approving and flagging comments a page
+    /// at a time, and deleting the spam once they confirm.
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+            .update()
+            .delete()
+            .bulk_action::<ApproveSelected>()
+            .bulk_action::<MarkSelectedAsSpam>()
+    }
+
+    /// A moderator's hourly script, on her personal access token, approves the pending comments of
+    /// trusted readers in one call and flags the rest.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+            .bulk_action::<ApproveSelected>()
+            .bulk_action::<MarkSelectedAsSpam>()
     }
 }

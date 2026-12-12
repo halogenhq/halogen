@@ -3,6 +3,7 @@
     "missing": [
         { "case": "lists/cell-write-row", "phase": "P70" },
         { "case": "lists/select-column-relationship", "phase": "P70" },
-        { "case": "pages/plugin-resource-in-cluster", "phase": "P70" }
+        { "case": "pages/plugin-resource-in-cluster", "phase": "P70" },
+        { "case": "security/mcp-transport", "phase": "T70.41" }
     ]
 }

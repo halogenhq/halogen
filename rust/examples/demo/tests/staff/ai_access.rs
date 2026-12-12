@@ -1,6 +1,6 @@
 //! The staff's AI access: the personal access tokens with which their AI clients work in the newsroom
-//! as them, which each creates and revokes on their profile, and which an admin revokes from a
-//! colleague's Staff page.
+//! as them, which each creates and revokes on their profile, over the resources that open to AI
+//! clients, and which an admin revokes from a colleague's Staff page.
 
 use app::admin::profile::ProfilePage;
 use app::admin::resources::{PostResource, StaffResource};
@@ -149,6 +149,39 @@ async fn a_viewer_is_offered_read_alone_and_a_forged_write_is_refused(app: Appli
         .acting_as_staff(&viewer)
         .with_password_confirmed(&viewer)
         .json(read_token("Script", &["settings"]))
+        .await
+        .assert_status(422);
+    assert_eq!(AccessToken::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn new_token_leaves_out_the_subscribers_whose_data_stays_out_of_ai_clients(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+
+    let offer = app
+        .halogen()
+        .tenant(&forge)
+        .page::<ProfilePage>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen()
+        .ai_access()
+        .expect("the profile shows the AI access")
+        .new_token
+        .expect("the profile offers New token");
+    // The comments open their reads, updates, deletes and two bulk actions to AI clients.
+    assert_eq!(offer.scopes, ["read", "write", "delete", "actions"]);
+    assert!(offer.resources.iter().any(|resource| resource.value == "comments"));
+    assert!(!offer.resources.iter().any(|resource| resource.value == "subscribers"));
+
+    app.post(TOKENS)
+        .acting_as_staff(&moderator)
+        .with_password_confirmed(&moderator)
+        .json(read_token("Script", &["subscribers"]))
         .await
         .assert_status(422);
     assert_eq!(AccessToken::query().count().await?, 0);

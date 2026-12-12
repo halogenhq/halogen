@@ -36,7 +36,7 @@ pub(super) fn hook_call(takes_guests: bool, builder: TokenStream, call: TokenStr
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-pub(crate) const HOOKS: [&str; 48] = [
+pub(crate) const HOOKS: [&str; 50] = [
     "form",
     "table",
     "infolist",
@@ -85,6 +85,8 @@ pub(crate) const HOOKS: [&str; 48] = [
     "global_search_result_details",
     "global_search_result_url",
     "global_search_result_actions",
+    "mcp",
+    "api",
 ];
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would

@@ -12,7 +12,7 @@ use laravel::inertia::{self, Props};
 use laravel::time::{Timestamp, ToSpan, ZonedDateTime};
 
 use super::oauth::ConnectedClient;
-use super::{Grant, PersonalAccessToken, Scope};
+use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
 use crate::Resource;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
@@ -67,9 +67,11 @@ pub(crate) struct Offer {
 }
 
 impl Offer {
-    /// What `user` may grant. A resource that the policy's `view_any` lets them list offers
-    /// [`Scope::Read`], and one whose `create` lets them write offers the other three, so that a user
-    /// who only reads, as a viewer does, is offered Read alone. Each call still runs under the user's
+    /// What `user` may grant, within what each resource opens to AI clients (its
+    /// [`McpAccess`](crate::mcp::McpAccess)): a resource that opens anything and whose policy's
+    /// `view_any` lets them list it is offered, with [`Scope::Read`] when it opens its reads, and the
+    /// writes, deletes and actions it opens when its `create` lets them write, so that a user who only
+    /// reads, as a viewer does, is offered Read alone. Each call still runs under the user's
     /// policies, record by record, whatever the token grants.
     ///
     /// # Errors
@@ -83,12 +85,23 @@ impl Offer {
             .iter()
             .filter(|resource| resource.identity().parent_model().is_none())
         {
-            if !resource.authorization().can_view_any(Some(user)).await? {
+            let access = resource.schema().mcp_access();
+            if !access.is_open() || !resource.authorization().can_view_any(Some(user)).await? {
                 continue;
             }
-            scopes.insert(Scope::Read);
-            if resource.authorization().can_create(user).await? {
-                scopes.extend([Scope::Write, Scope::Delete, Scope::Actions]);
+            if access.allows(&Operation::List) {
+                scopes.insert(Scope::Read);
+            }
+            let writes = [
+                (
+                    Scope::Write,
+                    access.allows(&Operation::Create) || access.allows(&Operation::Update),
+                ),
+                (Scope::Delete, access.allows(&Operation::Delete)),
+                (Scope::Actions, access.has_actions()),
+            ];
+            if writes.iter().any(|(_, opens)| *opens) && resource.authorization().can_create(user).await? {
+                scopes.extend(writes.into_iter().filter(|(_, opens)| *opens).map(|(scope, _)| scope));
             }
             resources.push(AiResourceOption {
                 value: resource.identity().slug().to_owned(),

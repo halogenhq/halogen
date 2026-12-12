@@ -101,6 +101,12 @@ jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
 # timebox.
 tokio = { version = "1.54.1", default-features = false, features = ["net", "time"] }
+# The panel's MCP server, on the streamable HTTP transport's stateless JSON mode, until laravel-rust ships its own
+# (U33): its tools are data, so without the `macros` that `#[tool]` needs.
+rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+# The JSON Schema 2020-12 of a host type that a resource's HTTP API answers with (`ApiAccess::representation`), on the
+# major that rmcp's tools describe their inputs with.
+schemars = { version = "1.2.3", default-features = false, features = ["std"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]
