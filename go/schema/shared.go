@@ -340,21 +340,22 @@ type PanelUser struct {
 	Name string `json:"name"`
 }
 
-// QueuedRun is a run of a queued action that the user started, as the pages show its progress.
+// QueuedRun is a run of a queued action or an import that the user started, as the pages show its
+// progress.
 type QueuedRun struct {
 	// CancelURL is the URL that cancels it, with a `DELETE`.
 	CancelURL string `json:"cancelUrl"`
-	// ID is the run's batch.
+	// ID is the run's batch, or the import's ID.
 	ID string `json:"id"`
-	// IsCancelled is whether the user cancelled it.
+	// IsCancelled is whether the user cancelled it, or an import's run failed.
 	IsCancelled bool `json:"isCancelled"`
 	// IsFinished is whether every job of the run has run.
 	IsFinished bool `json:"isFinished"`
-	// Label is the action's label, such as "Unsubscribe".
+	// Label is the action's label, such as "Unsubscribe", or the import's, such as "Import Subscribers".
 	Label string `json:"label"`
 	// Progress is how much of it has run, from 0 to 100.
 	Progress int `json:"progress"`
-	// Records is how many records it runs on.
+	// Records is how many records or rows it runs on.
 	Records int64 `json:"records"`
 }
 

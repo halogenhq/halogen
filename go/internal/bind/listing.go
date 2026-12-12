@@ -19,7 +19,7 @@ import (
 // while it asks for none, then key's, in the direction of the sort's last
 // level, so that a page holds the same records each time. It reports
 // whether a search engine found more records than the list reads.
-func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string) (*model.Builder[M], bool, error) {
+func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery, key string, count func(context.Context, *model.Builder[M], string) *model.Builder[M]) (*model.Builder[M], bool, error) {
 	relations := table.Relations()
 	group, grouped := table.OpenGroup(query)
 	if grouped && group.Related != nil && !slices.Contains(relations, group.Related.Relation) {
@@ -28,8 +28,8 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 	if len(relations) > 0 {
 		b = b.With(relations...)
 	}
-	if len(table.Counts) > 0 {
-		b = b.WithCount(slices.Compact(slices.Sorted(maps.Values(table.Counts)))...)
+	for _, relation := range slices.Compact(slices.Sorted(maps.Values(table.Counts))) {
+		b = count(ctx, b, relation)
 	}
 	for _, aggregate := range table.Aggregates {
 		switch aggregate.Fn {

@@ -121,6 +121,29 @@ describe('the sidebar', () => {
         expect(document.querySelector('[data-slot="skeleton"]')?.className).toContain('h-12');
     });
 
+    it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        renderLayout('/admin/posts', {
+            navigation: [
+                {
+                    items: [
+                        { label: 'Activity', url: `${window.location.origin}/admin/activity`, activePattern: '' },
+                        { label: 'Analytics', url: 'https://analytics.example.com/forge', activePattern: '' },
+                    ],
+                },
+                ...newsroom(),
+            ],
+        });
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        fireEvent.click(within(nav).getByRole('link', { name: 'Activity' }));
+        expect(visit).toHaveBeenCalledWith(`${window.location.origin}/admin/activity`, expect.anything());
+        visit.mockClear();
+        const analytics = within(nav).getByRole('link', { name: 'Analytics' });
+        analytics.addEventListener('click', (event) => event.preventDefault());
+        fireEvent.click(analytics);
+        expect(visit).not.toHaveBeenCalled();
+    });
+
     it('shows an item with its active icon while it is current', async () => {
         const { container } = renderLayout('/admin/comments');
         await vi.waitFor(() =>

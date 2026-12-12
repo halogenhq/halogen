@@ -2,7 +2,9 @@
   "title": "Deployment and operations",
   "pages": [
     "---Guides---",
+    "workers",
     "files",
+    "realtime",
     "csp"
   ]
 }

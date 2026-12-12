@@ -43,6 +43,9 @@ type Widget struct {
 	// Model is the model whose records a table widget lists, whose resource
 	// in the panel must let the user list them, nil for any other widget.
 	Model reflect.Type
+	// Live are the models whose resources' writes reload the widget's data
+	// in a panel that broadcasts.
+	Live []reflect.Type
 	// Fresh and Stale are how long the widget's data stays in the cache:
 	// fresh, then until stale served while it refreshes, 0 for no cache.
 	Fresh, Stale time.Duration

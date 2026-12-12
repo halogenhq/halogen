@@ -21,7 +21,7 @@ import (
 )
 
 // member is a user of the panel that the renderer draws, of whom these tests need none.
-type member struct{}
+type member struct{ ID int64 }
 
 func (member) AuthIdentifier() string    { return "" }
 func (member) AuthPassword() string      { return "" }

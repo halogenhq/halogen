@@ -3,16 +3,12 @@ package halogen
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/http"
-	"net/url"
-	"strconv"
 	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
-	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/pagination"
 	"go.laravel.com/routing"
@@ -36,18 +32,13 @@ const notificationsCursor = "notifications"
 const defaultPollingInterval = 30 * time.Second
 
 // panelNotifications is how the panel shows its users' notifications: the
-// toasts' place, the bell and its store, and the broadcasts that show a
-// notification as it is sent.
+// toasts' place and the bell and its store.
 type panelNotifications struct {
 	store           *databasenotifications.Notifications
 	pollingInterval time.Duration
 	withoutPolling  bool
 	position        schema.DatabaseNotificationsPosition
 	toasts          schema.NotificationsPosition
-	broadcasting    bool
-	// connection is the broadcast server that the browser connects to, which
-	// Register reads from the application's configuration.
-	connection *schema.Broadcasting
 }
 
 // DatabaseNotifications shows the users' notifications that notifications
@@ -99,20 +90,6 @@ func (p *Panel[U]) NotificationsPosition(position schema.NotificationsPosition) 
 	return p
 }
 
-// Broadcasting shows each notification that Notification.Broadcast sends a
-// user as a toast in each page of the panel that they have open, and
-// refreshes the unread count of their notifications there, through the
-// application's broadcast connection when it is Reverb's. The panel
-// authorizes the user's private channel, halogen-user.{key}, at
-// POST {path}/broadcasting/auth, and adds the Reverb server's origin to its
-// Content Security Policy's connect-src. Without a Reverb connection, as
-// with BROADCAST_CONNECTION=log, the bell polls instead.
-func (p *Panel[U]) Broadcasting() *Panel[U] {
-	p.notifications.broadcasting = true
-
-	return p
-}
-
 // problems returns what keeps the notifications from showing as set.
 func (n *panelNotifications) problems(id string) []error {
 	if !n.withoutPolling && n.pollingInterval != 0 && n.pollingInterval < time.Millisecond {
@@ -122,60 +99,8 @@ func (n *panelNotifications) problems(id string) []error {
 	return nil
 }
 
-// register reads the broadcast connection that the browser connects to,
-// from cfg, which is final once the panel registers.
-func (n *panelNotifications) register(cfg *config.Config) {
-	if n.broadcasting {
-		n.connection = reverbConnection(cfg)
-	}
-}
-
-// reverbConnection returns how the browser reaches the application's default
-// broadcast connection, or nil when it isn't a Reverb server with a key.
-func reverbConnection(cfg *config.Config) *schema.Broadcasting {
-	connection, ok := cfg.Broadcasting.Connections[cfg.Broadcasting.Connection]
-	if !ok || connection.Driver != "reverb" || connection.Key == "" {
-		return nil
-	}
-	server, err := url.Parse(connection.URL)
-	if err != nil || server.Host == "" {
-		return nil
-	}
-	forceTLS := server.Scheme == "https"
-	port := 80
-	if forceTLS {
-		port = 443
-	}
-	if text := server.Port(); text != "" {
-		if port, err = strconv.Atoi(text); err != nil {
-			return nil
-		}
-	}
-
-	return &schema.Broadcasting{Key: connection.Key, WsHost: server.Hostname(), WsPort: port, ForceTLS: forceTLS}
-}
-
-// websocketOrigin returns the origin of the broadcast server that the
-// browser connects to, such as ws://localhost:8080, which the panel's
-// Content Security Policy allows in connect-src.
-func websocketOrigin(connection *schema.Broadcasting) string {
-	scheme := "ws"
-	if connection.ForceTLS {
-		scheme = "wss"
-	}
-
-	return scheme + "://" + net.JoinHostPort(connection.WsHost, strconv.Itoa(connection.WsPort))
-}
-
-// isConnected reports whether the browser connects to the panel's
-// broadcasts.
-func (n *panelNotifications) isConnected() bool {
-	return n.connection != nil
-}
-
-// shell gives panel, as a member under base sees it, the bell, the toasts'
-// place and the broadcast connection.
-func (n *panelNotifications) shell(panel *schema.Panel, member bool, base string) {
+// shell gives panel the bell and the toasts' place.
+func (n *panelNotifications) shell(panel *schema.Panel) {
 	panel.NotificationsPosition = n.toasts
 	if n.store != nil {
 		bell := &schema.DatabaseNotifications{Position: bellPosition(panel, n.position)}
@@ -183,11 +108,6 @@ func (n *panelNotifications) shell(panel *schema.Panel, member bool, base string
 			bell.PollingInterval = new(cmpInterval(n.pollingInterval).Milliseconds())
 		}
 		panel.DatabaseNotifications = bell
-	}
-	if member && n.connection != nil {
-		connection := *n.connection
-		connection.AuthEndpoint = base + "/broadcasting/auth"
-		panel.Broadcasting = &connection
 	}
 }
 
@@ -218,7 +138,7 @@ func bellPosition(panel *schema.Panel, position schema.DatabaseNotificationsPosi
 // store that fails to count, as when its table is gone, is reported, and
 // its count is null, which hides the bell: every page carries the count, so
 // its failure would otherwise fail them all.
-func (n *panelNotifications) share(r *web.Request, props inertia.Props, user string) {
+func (n *panelNotifications) share(r *web.Request, props inertia.Props, user string, connected bool) {
 	if n.store == nil {
 		return
 	}
@@ -231,7 +151,7 @@ func (n *panelNotifications) share(r *web.Request, props inertia.Props, user str
 		}
 		return &unread, nil
 	})
-	if n.isConnected() {
+	if connected {
 		count.LiveOn(userChannel(user), notificationBroadcast{})
 	}
 	props["unreadDatabaseNotificationsCount"] = count
@@ -275,8 +195,7 @@ func (notificationBroadcast) BroadcastAs() string {
 }
 
 // notificationRoutes registers the drawer's marks and removals of the
-// member's notifications, and the authorization of the user's channel,
-// under route.
+// member's notifications under route.
 func (p *Panel[U]) notificationRoutes(route *routing.Router) {
 	if p.notifications.store != nil {
 		route.Patch("/database-notifications", p.markAllNotificationsRead)
@@ -284,20 +203,6 @@ func (p *Panel[U]) notificationRoutes(route *routing.Router) {
 		route.Patch("/database-notifications/{id}", p.markNotification)
 		route.Delete("/database-notifications/{id}", p.removeNotification)
 	}
-	p.broadcastingRoutes(route)
-}
-
-// broadcastingRoutes registers the authorization of the user's own channel,
-// halogen-user.{key}, under route, in a panel that broadcasts.
-func (p *Panel[U]) broadcastingRoutes(route *routing.Router) {
-	if !p.notifications.broadcasting {
-		return
-	}
-	channels := &routing.Channels{}
-	channels.Private[U]("halogen-user.{user}", func(r *web.Request, user *U) (bool, error) {
-		return (*user).AuthIdentifier() == r.PathValue("user"), nil
-	})
-	route.Post("/broadcasting/auth", channels.Authorize)
 }
 
 // notificationUpdate is the drawer's mark of one notification.

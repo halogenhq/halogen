@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -37,7 +38,6 @@ type RecordPage[D, M any, U auth.Authenticatable] struct {
 	mount        func(ctx context.Context, user *U, record *M) (*D, error)
 	submit       func(ctx context.Context, user *U, record *M, data D) (*Notification, error)
 	submitAccess func(record *M) auth.Ability[U]
-	owner        AnyResource
 }
 
 // recordOnPage is the record whose page a request shows, on its context.
@@ -122,7 +122,7 @@ func (rp *RecordPage[D, M, U]) SubmitFunc(submit func(ctx context.Context, user 
 			if rp.submitAccess != nil {
 				return rp.submitAccess(record)(ctx, user)
 			}
-			return rp.owner.Authorize(ctx, schema.RecordAbilityUpdate, record)
+			return ctx.Value(recordFrameKey{}).(recordFrame).resource.Authorize(ctx, schema.RecordAbilityUpdate, record)
 		}
 	})
 
@@ -148,10 +148,11 @@ func recordOf[M any](ctx context.Context) *M {
 // of type U.
 type anyRecordPage[U auth.Authenticatable] interface {
 	pageSlug() string
+	recordForm() recordForm
 	pageTitle() string
 	pageIcon() schema.Icon
 	navigationLabel() string
-	bootFor(owner AnyResource) error
+	bootFor() error
 	showOn(p *Panel[U], r *web.Request, record any) *web.Response
 	updateOn(p *Panel[U], r *web.Request, record any) *web.Response
 }
@@ -163,9 +164,7 @@ func (rp *RecordPage[D, M, U]) navigationLabel() string {
 	return cmp.Or(rp.label, rp.page.title)
 }
 
-// bootFor resolves the page's form, for the record pages of owner.
-func (rp *RecordPage[D, M, U]) bootFor(owner AnyResource) error {
-	rp.owner = owner
+func (rp *RecordPage[D, M, U]) bootFor() error {
 	var problems []error
 	if slices.Contains(nestedSlugs, rp.page.slug) {
 		problems = append(problems, fmt.Errorf("its record page %q has the slug %s, which a record's own path takes: give it another with Slug", rp.page.title, rp.page.slug))
@@ -184,6 +183,9 @@ func (rp *RecordPage[D, M, U]) showOn(p *Panel[U], r *web.Request, record any) *
 
 // updateOn submits the page's form for record.
 func (rp *RecordPage[D, M, U]) updateOn(p *Panel[U], r *web.Request, record any) *web.Response {
+	if rp.submit == nil {
+		return web.Abort(404)
+	}
 	return rp.page.update(p, onRecord(r, record))
 }
 
@@ -195,10 +197,12 @@ func onRecord(r *web.Request, record any) *web.Request {
 // recordFrame is what a record page's request knows of its record: the
 // pages that the record's path leads to and where the page sits.
 type recordFrame struct {
+	resource    AnyResource
 	path        string
 	title       string
 	breadcrumbs []schema.Breadcrumb
 	items       []schema.SubNavigationItem
+	badges      inertia.Props
 }
 
 // recordFrameKey keeps a record page's frame on its request's context.
@@ -209,6 +213,9 @@ type recordFrameKey struct{}
 // outside the resource's scope, and a 403 for a user whom the resource's
 // policy doesn't let view it.
 func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, update bool) *web.Response {
+	if manager := pg.relationPage(slug); manager != nil && !update {
+		return pg.relatedPage(r, manager, record)
+	}
 	page := pg.recordPageAt(slug)
 	if page == nil {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
@@ -267,12 +274,13 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 		crumbs = append(crumbs, schema.Breadcrumb{Title: recordTitle, URL: new(base + "/" + path)})
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: title})
-	items, err := pg.recordSubNavigation(r, record, key, active)
+	badges := inertia.Props{}
+	items, err := pg.recordNavigation(r, record, key, active, badges)
 	if err != nil {
 		return recordFrame{}, err
 	}
 
-	return recordFrame{path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items}, nil
+	return recordFrame{resource: pg.resource, path: path + "/" + active, title: title, breadcrumbs: crumbs, items: items, badges: badges}, nil
 }
 
 // titleOf returns record's title, as its resource's record title attribute
@@ -292,7 +300,7 @@ func titleOf(resource AnyResource, record any) (string, error) {
 // {exports}/{file}, which shares their shape: exports.show, when download
 // serves one.
 func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[U], download web.Handler) {
-	if len(pages.recordPages()) == 0 {
+	if len(pages.recordPages()) == 0 && pages.relationPage("") == nil {
 		if download != nil {
 			route.Get("/{exports}/{file}", download).Name(exportsRoute+".show").Where("exports", routing.In("exports"))
 		}
@@ -302,10 +310,20 @@ func (p *Panel[U]) recordPageRoutes(route *routing.Router, pages *resourcePages[
 		if download != nil && r.PathValue("exports") == "exports" {
 			return download(r)
 		}
-		return pages.recordPage(r, r.PathValue("exports"), r.PathValue("file"), false)
+		bound, err := pages.resolve(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return bound.recordPage(r, r.PathValue("exports"), r.PathValue("file"), false)
 	}).Name(exportsRoute + ".show")
+	// Keep relation export downloads more specific than a page's field options.
+	route.Get("/{record}/{page}/{fields}/{field}/{options}", pages.recordOptions).Where("fields", routing.In("fields")).Where("options", routing.In("options"))
 	route.Patch("/{record}/{page}", func(r *web.Request) *web.Response {
-		return pages.recordPage(r, r.PathValue("record"), r.PathValue("page"), true)
+		bound, err := pages.resolve(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return bound.recordPage(r, r.PathValue("record"), r.PathValue("page"), true)
 	}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 }
 

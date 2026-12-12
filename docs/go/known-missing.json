@@ -4,7 +4,7 @@
     {
       "page": "actions/built-in-actions",
       "phase": "P70",
-      "reason": "the built-in restore and force-delete actions need soft deletes (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "actions/bulk-actions",
@@ -37,12 +37,9 @@
       "reason": "actions have no place in other panels (T70.38), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
     },
     {
-      "page": "actions/queued-actions",
-      "phase": "P70"
-    },
-    {
       "page": "actions/reference",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "undo (T70.29), a bulk handler over the whole selection (T70.28) and ResourceURLAction with its count badge (T70.17) remain open"
     },
     {
       "page": "actions/results",
@@ -52,7 +49,7 @@
     {
       "page": "actions/undo",
       "phase": "P70",
-      "reason": "inverse patches, the Undo endpoint and restore remain open (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "actions/url-actions",
@@ -62,7 +59,7 @@
     {
       "page": "concepts/authorization",
       "phase": "P70",
-      "reason": "halogen.Policy has no Restore or ForceDelete (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "concepts/performance",
@@ -74,13 +71,9 @@
       "phase": "P59"
     },
     {
-      "page": "concepts/writes",
-      "phase": "P70"
-    },
-    {
       "page": "deployment/checklist",
       "phase": "P70",
-      "reason": "imports run on no durable workflow (T70.32), there is no realtime (T70.31), and halogen:doctor lacks the checks that deployment/doctor waits on"
+      "reason": "halogen:doctor lacks the checks that deployment/doctor waits on"
     },
     {
       "page": "deployment/deployment",
@@ -90,7 +83,7 @@
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.41) and discussions (T70.37)"
+      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.24), activity log (T70.41) and discussions (T70.37)"
     },
     {
       "page": "deployment/index",
@@ -106,14 +99,6 @@
       "page": "deployment/performance",
       "phase": "P70",
       "reason": "the Go measurements and streamed export by keyset remain open (T70.24)"
-    },
-    {
-      "page": "deployment/realtime",
-      "phase": "P70"
-    },
-    {
-      "page": "deployment/workers",
-      "phase": "P70"
     },
     {
       "page": "extending/asset-modules",
@@ -295,12 +280,12 @@
     {
       "page": "panels/breadcrumbs",
       "phase": "P70",
-      "reason": "the examples need page headings (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "panels/clusters",
       "phase": "P70",
-      "reason": "schema and custom pages can join a cluster, but resources and dashboards lack a public cluster setter (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "panels/command-palette",
@@ -371,24 +356,14 @@
       "phase": "P70"
     },
     {
-      "page": "realtime/index",
-      "phase": "P70"
-    },
-    {
-      "page": "realtime/live-data",
-      "phase": "P70"
-    },
-    {
       "page": "realtime/presence",
-      "phase": "P70"
-    },
-    {
-      "page": "realtime/set-up",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its field-level collaborative editing waits on T70.37"
     },
     {
       "page": "reference/boot-actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "unblocked by T70.36"
     },
     {
       "page": "reference/boot-configuration",
@@ -427,7 +402,8 @@
     },
     {
       "page": "reference/events",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the account events (T70.36) and the discussions' events (T70.37) remain open"
     },
     {
       "page": "reference/filament-map",
@@ -477,7 +453,7 @@
     {
       "page": "resources/imports",
       "phase": "P70",
-      "reason": "imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and the page collects typed import options, which neither edition builds yet (T17.7)"
+      "reason": "halogen:doctor doesn't check the import's tables (T70.24), and the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
       "page": "resources/labels-and-urls",
@@ -507,12 +483,12 @@
     {
       "page": "resources/nested-resources",
       "phase": "P70",
-      "reason": "parent badges, nested exports, imports and relation managers remain open (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "resources/record-pages",
       "phase": "P70",
-      "reason": "record page uploads and relation pages remain open (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "resources/record-stores",
@@ -542,7 +518,7 @@
     {
       "page": "resources/soft-deletes",
       "phase": "P70",
-      "reason": "the trash, restore and force delete need soft deletes (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "resources/stale-saves",
@@ -637,7 +613,7 @@
     {
       "page": "tables/trashed-filter",
       "phase": "P70",
-      "reason": "the filter needs soft deletes, restore and force delete (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "tenancy/billing",
@@ -669,7 +645,8 @@
     },
     {
       "page": "testing/actions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the undo assertions wait on undoable runs (T70.29)"
     },
     {
       "page": "testing/assistant",
@@ -686,8 +663,7 @@
     },
     {
       "page": "testing/exports-and-imports",
-      "phase": "P70",
-      "reason": "imports run on a queue batch, with no durable workflow that a test steps through or fakes (T70.32)"
+      "phase": "P70"
     },
     {
       "page": "testing/extensions",
@@ -714,7 +690,7 @@
     {
       "page": "testing/resources",
       "phase": "P70",
-      "reason": "the trash tests need restore and force delete (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "testing/set-up",
@@ -791,8 +767,7 @@
     },
     {
       "page": "widgets/write-a-widget",
-      "phase": "P70",
-      "reason": "a widget has no live refresh (T70.31)"
+      "phase": "P70"
     }
   ]
 }

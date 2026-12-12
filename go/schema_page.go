@@ -44,6 +44,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	subheading      string
 	submitLabel     string
 	maxContentWidth schema.Width
+	abilityName     string
 	access          func() auth.Ability[U]
 	submitAccess    func() auth.Ability[U]
 	navigation      pageNavigation
@@ -394,6 +395,10 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
 		props.Page.Slug, props.Breadcrumbs, props.SubNavigation = frame.path, frame.breadcrumbs, frame.items
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		maps.Copy(widgets, frame.badges)
 	}
 	if pg.in != nil {
 		items, badges, err := p.clusterProps(r, pg.in, pg.path())
@@ -489,7 +494,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	var notification *Notification
 	submit := func(r *web.Request) error {
 		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
-		settled, _, err := storeForm(r, files.PageTarget(pg.path()), pg.inputs, names, reflect.ValueOf(&input), stored)
+		settled, _, err := storeForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
 			return err
 		}

@@ -25,9 +25,10 @@ type SubNavigation[M any, U auth.Authenticatable] struct {
 // subPage is an item of a record's sub-navigation: the View page, the edit
 // page, a record page or a nested resource's list.
 type subPage[U auth.Authenticatable] struct {
-	key    string
-	page   anyRecordPage[U]
-	nested AnyResource
+	key      string
+	page     anyRecordPage[U]
+	relation relationManaging
+	nested   AnyResource
 }
 
 // NewSubNavigation returns a sub-navigation of the records of the model M
@@ -109,8 +110,17 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 	for _, item := range r.subPages() {
 		key := item.key
 		switch {
+		case item.relation != nil:
+			if err := item.relation.resolve(); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			key = item.relation.name()
+			if slices.Contains(nestedSlugs, key) {
+				problems = append(problems, "its relation page uses a reserved slug: "+key)
+			}
 		case item.page != nil:
-			if err := item.page.bootFor(r); err != nil {
+			if err := item.page.bootFor(); err != nil {
 				errs = append(errs, err)
 			}
 		case item.nested != nil:
@@ -155,6 +165,17 @@ func (pg *resourcePages[U]) recordSubNavigation(r *web.Request, record any, key,
 		case sub.key == "edit":
 			allowed, err = can(schema.RecordAbilityUpdate)
 			item = schema.SubNavigationItem{Label: pg.panel.trans(r, "resources.pages.edit.breadcrumb", nil), Icon: "pencil", URL: base + "/edit"}
+		case sub.relation != nil:
+			tab := sub.relation.tab()
+			sub.key = tab.Name
+			if allowed, err = can(schema.RecordAbilityView); allowed && err == nil {
+				related, ok := pg.panel.resourceOf(sub.relation.relatedModel())
+				allowed = ok && sub.relation.isVisibleFor(record)
+				if allowed {
+					allowed, err = isAllowed(related.AuthorizeViewAny(r))
+				}
+			}
+			item = schema.SubNavigationItem{Label: tab.Label, Icon: tab.Icon, URL: base + "/" + tab.Name}
 		case sub.page != nil:
 			allowed, err = can(schema.RecordAbilityView)
 			item = schema.SubNavigationItem{Label: sub.page.navigationLabel(), Icon: sub.page.pageIcon(), URL: base + "/" + sub.key}

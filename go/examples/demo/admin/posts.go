@@ -356,7 +356,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// they're reading or editing, as from its row.
 		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
 		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
-		RelationManagers(PostTags())
+		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
 }
 
 // dayFirst reads a day written day first, as 31/12/2026, as the date
