@@ -50,7 +50,7 @@ func originOf(req *web.Request, p interface{ panelID() string }, slug string) or
 		FormattingLocale: i18n.FormattingLocale(req),
 	}
 	if tenant, ok := tenantOf(req); ok {
-		at.Tenant, at.TenantKey = tenant.segment, fmt.Sprint(tenant.key)
+		at.Tenant, at.TenantKey = tenant.Segment, fmt.Sprint(tenant.Key)
 	}
 
 	return at
@@ -198,7 +198,7 @@ func (p *Panel[U]) admitAgain(req *web.Request, user *U) (context.Context, error
 		if err != nil {
 			return nil, err
 		}
-		ctx = context.WithValue(ctx, tenantKey{}, tenant)
+		ctx = p.withTenant(ctx, tenant)
 	}
 
 	return ctx, nil

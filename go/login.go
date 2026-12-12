@@ -247,7 +247,7 @@ func (p *Panel[U]) logout(r *web.Request) *web.Response {
 	dispatch(r, LoggedOut{Panel: p.path, Actor: actor})
 	inertia.ClearHistory(r)
 
-	return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
+	return p.redirectAcross(p.ownURL(r, p.path+"/"+p.loginSlug()))
 }
 
 // dispatch logs and dispatches a security event, whose listeners' failure,
@@ -276,7 +276,7 @@ func (p *Panel[U]) accountRoutes(_ *routing.Router, member *routing.Router) {
 	}
 	p.passwordRoutes(member)
 	p.broadcastingRoutes(member)
-	member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
+	p.tenantGroup(member, func(route *routing.Router) {
 		p.userMenuRoute(route)
 		p.ownRoutes(route)
 	})

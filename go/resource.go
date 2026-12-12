@@ -75,8 +75,6 @@ type Policy[M any, U auth.Authenticatable] struct {
 //	halogen.NewResource[models.Product, models.User]()
 type Resource[M any, U auth.Authenticatable] struct {
 	trash               trash[M]
-	tenantThrough       func(*bind.Probe, *M) (func(*model.Builder[M], any) *model.Builder[M], error)
-	through             func(*model.Builder[M], any) *model.Builder[M]
 	withoutActivityLog  bool
 	search              globalSearch[M]
 	labels              Labels
@@ -90,8 +88,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
-	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
+	owner               func(probe *bind.Probe, p *M) (tenantOwner, error)
 	shared              bool
+	subscription        *bool
 	simple              bool
 	wholeRecords        bool
 	version             func(probe *bind.Probe, p *M) (bind.Field, error)
@@ -151,6 +150,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	titleColumn  string
 	columnRules  map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error)
 	ownerField   *bind.Field
+	ownedBy      *tenantOwner
+	parentKeys   func(key any) *db.Query
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      resourceActions
@@ -254,25 +255,6 @@ func (r *Resource[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U)
 // a write goes back to the list.
 func (r *Resource[M, U]) Simple() *Resource[M, U] {
 	r.simple = true
-
-	return r
-}
-
-// TenantOwnershipRelationship names the column that holds the tenant of
-// each record, in a panel with tenants, by a pointer into p, a probe of the
-// model, such as func(p *models.Post) *int64 { return &p.PublicationID }:
-// the resource lists and finds the records of the request's tenant alone,
-// and a record that it creates belongs to that tenant.
-func (r *Resource[M, U]) TenantOwnershipRelationship[K any](field func(p *M) *K) *Resource[M, U] {
-	r.owner = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
-
-	return r
-}
-
-// WithoutTenantScope shares the resource's records across the tenants of a
-// panel with tenants, such as the staff who work for every title.
-func (r *Resource[M, U]) WithoutTenantScope() *Resource[M, U] {
-	r.shared = true
 
 	return r
 }
@@ -872,26 +854,6 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	problems = append(problems, r.nestedProblems(probe, p)...)
 	problems = append(problems, r.subNavigationProblems()...)
-	if r.tenantThrough != nil {
-		if r.owner != nil || r.shared {
-			problems = append(problems, fmt.Errorf("TenantOwnershipThrough conflicts with another tenant scope"))
-		}
-		r.through, err = r.tenantThrough(probe, p)
-		if err != nil {
-			problems = append(problems, err)
-		}
-	}
-	if r.owner != nil && r.shared {
-		problems = append(problems, fmt.Errorf("it both names its tenant's column and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope"))
-	}
-	if r.owner != nil {
-		field, err := r.owner(probe, p)
-		if err != nil {
-			problems = append(problems, fmt.Errorf("its tenant's column: %w", err))
-		} else {
-			r.ownerField = &field
-		}
-	}
 	if r.version != nil {
 		field, err := r.version(probe, p)
 		if err != nil {
@@ -919,6 +881,7 @@ func (r *Resource[M, U]) boot() []error {
 
 	problems = append(problems, checkCallbacks[M, U](table)...)
 	r.inputs, r.list = form.Inputs, table
+	problems = append(problems, r.bootOwnership(probe, p)...)
 	problems = append(problems, r.editableProblems()...)
 	if table.Reorder != nil && r.policy.Reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
@@ -1073,12 +1036,6 @@ func (r *Resource[M, U]) IsSimple() bool {
 	return r.simple
 }
 
-// HasTenantOwnership reports whether the resource names its tenant's column
-// or shares its records across tenants.
-func (r *Resource[M, U]) HasTenantOwnership() bool {
-	return r.owner != nil || r.shared || r.tenantThrough != nil
-}
-
 // Declared returns the resource's schema as the user on ctx sees it:
 // without the fields and the layouts that their VisibleFor hides, with the
 // fields that their EditableFor locks read-only, and with the texts and the
@@ -1225,11 +1182,8 @@ func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
 // ctx's request through the resource, of all owners for a relation
 // manager's.
 func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
-	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
-	}
-	if tenant, ok := tenantOf(ctx); ok && r.through != nil {
-		builder = r.through(builder, tenant.key)
+	if tenant, ok := tenantOf(ctx); ok {
+		builder = r.tenantScope(builder, tenant.Key)
 	}
 	if r.query != nil {
 		builder = r.query(builder, auth.User[U](ctx))

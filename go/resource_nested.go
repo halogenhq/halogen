@@ -229,7 +229,7 @@ func (p *Panel[U]) nestedRoutes(route *routing.Router, parent AnyResource) {
 	for _, child := range p.nestedUnder(parent) {
 		slug := child.Labels().Slug
 		pages := &resourcePages[U]{panel: p, resource: child}
-		route.Prefix("/{parent}/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
+		route.Prefix("/{parent}/" + slug).Name(slug + ".").Middleware(p.resourceGate(child)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
 		})
 	}

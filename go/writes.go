@@ -97,7 +97,7 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	}
 	r.apply(record, written)
 	if tenant, ok := tenantOf(req); ok && r.ownerField != nil {
-		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.ownerField.Index), tenant.key); err != nil {
+		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.ownerField.Index), tenant.Key); err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
 		}
 	}
@@ -122,6 +122,9 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 			return nil, fmt.Errorf("halogen: the %s resource's create returned no record", r.labels.Slug)
 		}
 		record = created
+	}
+	if err := r.attachTenant(req, record); err != nil {
+		return nil, err
 	}
 	if r.relation != nil && r.relation.created != nil {
 		key, err := model.RouteKey(record, r.keyColumn)
@@ -783,7 +786,7 @@ func optionText(value any) string {
 func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M) model.UniqueRule[M] {
 	unique := model.Unique[M](field.Field.Column).Ignore(record)
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		unique = unique.Where(r.ownerField.Column, tenant.key)
+		unique = unique.Where(r.ownerField.Column, tenant.Key)
 	}
 	if scope, ok := field.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); ok {
 		unique = unique.WhereGroup(scope)

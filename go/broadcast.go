@@ -274,7 +274,7 @@ func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor
 	}
 	changed := RecordsChanged{Panel: p.path, Resource: resource, Key: wireKey(key), Actor: wireKey(actor), Deleted: deleted}
 	if tenant, ok := tenantOf(ctx); ok {
-		changed.Tenant = &tenant.segment
+		changed.Tenant = &tenant.Segment
 	}
 	if err := broadcast.From(ctx).Event(broadcast.ToOthers(ctx), changed); err != nil {
 		laravel.Report(ctx, err)
@@ -325,9 +325,9 @@ func (p *Panel[U]) resourceListeners(ctx context.Context, resource AnyResource) 
 		return nil
 	}
 	tenant, _ := tenantOf(ctx)
-	listeners := []liveListener{{broadcast.Private(resourceChannel(p.path, tenant.segment, resource.Labels().Slug)), RecordsChanged{}}}
+	listeners := []liveListener{{broadcast.Private(resourceChannel(p.path, tenant.Segment, resource.Labels().Slug)), RecordsChanged{}}}
 	for _, followed := range liveEventsOf(resource) {
-		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.segment)
+		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.Segment)
 		listeners = append(listeners, liveListener{broadcast.Private(channel), followed.Event})
 	}
 
@@ -370,7 +370,7 @@ func (p *Panel[U]) liveRecord(ctx context.Context, resource AnyResource, record 
 		return nil, "", err
 	}
 	tenant, _ := tenantOf(ctx)
-	channel, ok := recordChannel(p.path, tenant.segment, resource.Labels().Slug, fmt.Sprint(key))
+	channel, ok := recordChannel(p.path, tenant.Segment, resource.Labels().Slug, fmt.Sprint(key))
 	if !ok {
 		return nil, "", nil
 	}
@@ -539,7 +539,7 @@ func (p *Panel[U]) channels() *routing.Channels {
 func isCurrentTenant(r *web.Request) bool {
 	tenant, _ := tenantOf(r)
 
-	return r.PathValue("tenant") == tenant.segment
+	return r.PathValue("tenant") == tenant.Segment
 }
 
 // channelResource returns the panel's resource whose segment of a channel's

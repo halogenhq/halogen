@@ -101,6 +101,9 @@ type RegisteredPage[U auth.Authenticatable] struct {
 	bound      []bind.ActionItem
 	handlers   []pageHandler[U]
 	problems   []error
+	// subscription is whether the page needs the tenant's subscription,
+	// nil to follow the panel.
+	subscription *bool
 }
 
 // pageHandler is a handler of a custom page: its name, and its run for the

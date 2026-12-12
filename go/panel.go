@@ -41,7 +41,8 @@ type Panel[U auth.Authenticatable] struct {
 	access                auth.Ability[U]
 	renderer              Renderer
 	resources             []AnyResource
-	tenancy               tenancy[U]
+	tenancy               members[U]
+	tenantOptions         tenantOptions[U]
 	encryptHistory        bool
 	readiness             bool
 	databaseTransactions  bool
@@ -311,11 +312,7 @@ func (p *Panel[U]) problems() []error {
 	if p.renderer == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer, and list the same renderer in the application's packages", p.id))
 	}
-	if p.tenancy != nil {
-		if err := p.tenancy.boot(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
-		}
-	}
+	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
 	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
@@ -352,13 +349,9 @@ func (p *Panel[U]) problems() []error {
 			slugs[slug] = true
 			owned = append(owned, [2]string{slug, owner})
 		}
-		if p.tenancy == nil {
-			continue
-		}
-		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
-			problems = append(problems, fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner))
-		}
+		problems = append(problems, p.ownershipProblems(resource, owner)...)
 	}
+	problems = append(problems, p.wireParentOwners(booted)...)
 	for i, page := range p.customPages {
 		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
 		for _, problem := range page.boot() {
