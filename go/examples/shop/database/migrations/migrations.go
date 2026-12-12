@@ -1,13 +1,15 @@
 // Package migrations creates Shop's tables: its team and their sessions, the
-// customers, the catalog's categories, products and tags, and the orders and
-// their items, under the names and in the order of Rust Shop's migrations of
-// those tables.
+// queue's jobs and batches, which its imports run on, the customers, the
+// catalog's categories, products and tags, and the orders and their items,
+// under the names and in the order of Rust Shop's migrations of those tables,
+// and the queue's under the name that Laravel for Go gives them.
 package migrations
 
 import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/queue"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
 )
@@ -16,6 +18,7 @@ import (
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
 	{Name: "0001_01_01_000001_create_sessions_table", Run: session.CreateTable},
+	{Name: "0001_01_01_000002_create_jobs_table", Run: queue.CreateTables},
 	{Name: "0001_01_01_000003_create_customers_table", Run: createCustomersTable},
 	{Name: "0001_01_01_000004_create_categories_table", Run: createCategoriesTable},
 	{Name: "0001_01_01_000005_create_products_table", Run: createProductsTable},

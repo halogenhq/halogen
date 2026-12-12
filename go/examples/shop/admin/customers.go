@@ -16,7 +16,7 @@ import (
 // by name and sorts them by name, country, how many orders each has placed
 // and the day they joined, and the form that writes how to reach them, the
 // discount a loyal customer takes and the newsletters they asked for, which
-// the whole team saves.
+// the whole team saves, and an import of a sheet of customers.
 func Customers() *halogen.Resource[models.Customer, models.User] {
 	return halogen.NewResource[models.Customer, models.User]().
 		Policy(halogen.Policy[models.Customer, models.User]{
@@ -29,6 +29,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 		NavigationGroup(sales).
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
+		Import(customersImport).
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),
