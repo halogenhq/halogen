@@ -148,10 +148,12 @@ fn keep(resource: &str, key: &Value, changes: &[FieldChange]) {
 }
 
 /// The "Undo" under the toast of the run that just ended on the records of `resource`, at `slug`,
-/// its whole slug, for `user`, on those whose route keys `ran` holds: none when the action isn't
-/// undoable, or the run changed no form field of a record that the user may still edit. Each record
-/// keeps the version that the run left it at, read inside its transaction. The undo is stored until
-/// its toast forgets it, for [`LIFETIME_MINUTES`] at most.
+/// its whole slug, under its parent record for a nested resource, for `user`, on those whose route
+/// keys `ran` holds: none when the action isn't undoable, or the run changed no form field of a
+/// record that the user may still edit. The run's writes name the resource by its declared slug,
+/// which a nested resource shares under every parent record. Each record keeps the version that the
+/// run left it at, read inside its transaction. The undo is stored until its toast forgets it, for
+/// [`LIFETIME_MINUTES`] at most.
 pub(crate) async fn offer<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -169,7 +171,8 @@ pub(crate) async fn offer<U: PanelUser>(
     context::forget_hidden(VERSIONS);
     let mut records = Vec::new();
     let mut seen = BTreeSet::new();
-    for write in writes.into_iter().filter(|write| write.resource == slug) {
+    let declared = &resource.identity().labels().slug;
+    for write in writes.into_iter().filter(|write| &write.resource == declared) {
         let Some(version) = version_left(&versions, &write) else {
             continue;
         };

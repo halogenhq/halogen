@@ -69,7 +69,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     // A cluster's resource answers under the cluster's prefix, and its links carry its whole slug.
     let slug = resource.identity().slug().to_owned();
     start(&panel, &user, &**resource, slug, None, request).await
@@ -262,7 +262,7 @@ pub(crate) mod files {
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, file))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
-        let resource = panel.find(&slug)?;
+        let resource = &panel.resource_at(&user, &slug).await?;
         let place = resource.identity().slug().to_owned();
         file_download(&panel, &user, &**resource, &place, &slug, file).await
     }

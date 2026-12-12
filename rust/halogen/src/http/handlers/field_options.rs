@@ -1,5 +1,6 @@
 use std::any::TypeId;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use laravel::inertia;
 use laravel::prelude::*;
@@ -37,26 +38,41 @@ use crate::{Panel, Resource};
 /// A field hidden from the user (`visible_for`), or a relationship select they may not change
 /// (`editable_for`), is a `403`, as is any select of an item that the user may not change. Any other
 /// field is a `404`.
+///
+/// A nested resource's selects answer under its parent record, as
+/// `GET {panel}/{parent}/{parent_key}/{resource}/fields/{field}/options`, which
+/// [`relation_pages::options`](super::relation_pages::options) hands to [`options`].
 pub(crate) async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
-    let resource = panel.find(&slug)?;
+    let resource = panel.resource_at(&user, &slug).await?;
+    options(&panel, &user, &resource, &field, &request).await
+}
+
+/// The options of `resource`'s select `field` for `user`, as [`index`] describes them.
+pub(crate) async fn options<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    field: &str,
+    request: &Request,
+) -> laravel::Result<Json<Vec<SelectOption>>> {
     let query = |name: &str| {
         form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
-    let (_, access) = resource.schema().form_for(&user).await?;
-    if access.is_hidden(&field) {
+    let (_, access) = resource.schema().form_for(user).await?;
+    if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
     if field.contains('.') {
         let fields = resource.schema().form_fields();
-        let (item, locked) = located(fields, &access, &field).ok_or_else(|| laravel::abort(404))?;
+        let (item, locked) = located(fields, &access, field).ok_or_else(|| laravel::abort(404))?;
         if item.relationship().is_none() && item.options_from().is_none() {
             return Err(laravel::abort(404));
         }
@@ -68,13 +84,13 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
             let Some(related) = related else {
                 return Err(laravel::abort(403));
             };
-            if !related.authorization().can_view_any(Some(&user)).await? {
+            if !related.authorization().can_view_any(Some(user)).await? {
                 return Err(laravel::abort(403));
             }
             let mut options = options.clone();
             options.set_search(query("search").as_deref());
             options.set_except(query("record").as_deref());
-            return Ok(Json(related.reads().record_options(&user, &options).await?));
+            return Ok(Json(related.reads().record_options(user, &options).await?));
         }
     }
     if resource
@@ -84,17 +100,17 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .any(|(name, _)| *name == field)
     {
         // A read-only select shows its choice from the page's option labels and never searches.
-        if access.is_read_only(&field) {
+        if access.is_read_only(field) {
             return Err(laravel::abort(403));
         }
-        let Some(related) = panel.related(&user, &**resource, &field).await? else {
+        let Some(related) = panel.related(user, &**resource, field).await? else {
             return Err(laravel::abort(403));
         };
         let options = resource
             .reads()
             .relationship_options(
-                &user,
-                &field,
+                user,
+                field,
                 related,
                 query("search").as_deref(),
                 query("record").as_deref(),
@@ -102,11 +118,10 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
             .await?;
         return Ok(Json(options));
     }
-    if !resource.authorization().can_view_any(Some(&user)).await? && !resource.authorization().can_create(&user).await?
-    {
+    if !resource.authorization().can_view_any(Some(user)).await? && !resource.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
     }
-    match resource.reads().dependent_options(&field, parent(&request)).await? {
+    match resource.reads().dependent_options(field, parent(request)).await? {
         Some(options) => Ok(Json(options)),
         None => Err(laravel::abort(404)),
     }
@@ -266,13 +281,13 @@ async fn option_form<'p, U: PanelUser>(
     field: &str,
     granted: impl Fn(OptionFormGrant) -> bool,
 ) -> laravel::Result<&'p dyn Resource<U>> {
-    let resource = panel.find(slug)?;
+    let resource = panel.resource_at(user, slug).await?;
     let (_, access) = resource.schema().form_for(user).await?;
     if !granted(access.option_form(field)) {
         return Err(laravel::abort(403));
     }
     panel
-        .related(user, &**resource, field)
+        .related(user, &*resource, field)
         .await?
         .ok_or_else(|| laravel::abort(403))
 }
@@ -297,7 +312,7 @@ async fn saved_option<U: PanelUser>(
     related: &dyn Resource<U>,
     saved: SavedRecord,
 ) -> laravel::Result<SelectOption> {
-    let resource = panel.find(slug)?;
+    let resource = panel.resource_at(user, slug).await?;
     let keys = [saved.model_key];
     let option = resource
         .reads()

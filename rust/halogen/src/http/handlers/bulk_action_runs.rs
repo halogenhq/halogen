@@ -103,7 +103,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     super::resources::refuse_read_only(&**resource, &user, &action, super::resources::Run::Selection).await?;
     let table = resource.schema().declared().table;
     let (run, request) = input.into_parts();

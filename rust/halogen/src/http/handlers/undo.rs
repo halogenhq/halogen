@@ -23,7 +23,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let pending = undo::take(&user, resource.identity().slug(), &id).await?;
     let related = panel.related_resources(&**resource);
     let mut undone = Undone::default();
@@ -49,6 +49,6 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
-    undo::take(&user, panel.find(&slug)?.identity().slug(), &id).await?;
+    undo::take(&user, panel.resource_at(&user, &slug).await?.identity().slug(), &id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

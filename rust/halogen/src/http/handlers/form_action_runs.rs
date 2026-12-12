@@ -40,7 +40,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     input: ValidRequest<FormActionRun>,
 ) -> laravel::Result<Json<FormActionResult>> {
-    let resource = panel.find(&slug)?;
+    let resource = &panel.resource_at(&user, &slug).await?;
     let (run, _) = input.into_parts();
     let (operation, owner) = authorize_save(&**resource, &user, run.action, run.key.as_deref()).await?;
     let (_, access) = resource.schema().form_for(&user).await?;

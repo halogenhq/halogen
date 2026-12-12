@@ -15,10 +15,9 @@ use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::cluster::ClusterInfo;
-use crate::form::state::{after_validation_problem, live_fields, live_fields_problem};
+use crate::form::state::{after_validation_problem, live_fields_problem};
 use crate::form::{
-    FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, has_uploads, item_form_fields, store_files,
-    upload_rules,
+    FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, item_form_fields, store_files, upload_rules,
 };
 use crate::http::PanelUser;
 use crate::http::handlers::field_options::{form_options, related_models, related_resources};
@@ -1248,11 +1247,12 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
 }
 
 /// Where a record's page shows: its path under the panel, such as `posts/12/seo-preview`, its
-/// breadcrumbs and the record's sub-navigation.
+/// breadcrumbs and the record's sub-navigation, with its badges.
 pub(crate) struct RecordFrame {
     pub slug: String,
     pub breadcrumbs: Vec<schema::Breadcrumb>,
     pub sub_navigation: Vec<schema::SubNavigationItem>,
+    pub sub_navigation_badges: Option<inertia::Prop>,
 }
 
 impl<P: RecordPage> AnyRecordPage<<P::Resource as ModelResource>::User> for RegisteredRecordPage<P>
@@ -1423,9 +1423,10 @@ pub(crate) fn relation_slug(relationship: &str) -> String {
 }
 
 /// The path segments under a record that its own routes take, which no page of the record may.
-pub(crate) const RESERVED_SLUGS: [&str; 7] = [
+pub(crate) const RESERVED_SLUGS: [&str; 8] = [
     "edit",
     "columns",
+    "fields",
     "actions",
     "relations",
     "discussion",
@@ -1615,43 +1616,10 @@ pub trait NestedResource: ModelResource {
     type Parent: ModelResource;
 }
 
-/// What a nested resource, `resource` at `slug`, can't hold: its pages live under a parent record,
-/// and the routes that a form or a table calls back by the resource's slug alone, live fields,
-/// form actions, uploads, a relationship select's options and an editable column's save, reach no
-/// parent record.
-pub fn nested_problems<M: 'static>(resource: &str, slug: &str, form: &Form<M>, table: &Table<M>) -> Vec<String> {
-    let mut problems: Vec<String> = live_fields(form.fields())
-        .into_iter()
-        .map(|path| {
-            format!(
-                "{resource} can't show `{path}`: its `after_state_updated` needs the form's state, which a nested \
-                 resource's form doesn't send"
-            )
-        })
-        .collect();
-    for field in form.fields() {
-        let need = if field.relationship().is_some() || field.options_from().is_some() {
-            "its options need a route of the resource's, which a nested resource hasn't"
-        } else {
-            continue;
-        };
-        problems.push(format!("{resource} can't show `{}`: {need}", field.name()));
-    }
-    if form.actions().any(|action| action.runs_on_server()) {
-        problems.push(format!(
-            "{resource}'s form can't run a form action on the server: a nested resource's form doesn't run them"
-        ));
-    }
-    if has_uploads(form) {
-        problems.push(format!(
-            "{resource} can't show a file field: a nested resource takes no uploads"
-        ));
-    }
-    if table.has_editable_columns() {
-        problems.push(format!(
-            "{resource} can't edit its records in its table: a nested resource's records are edited on their pages"
-        ));
-    }
+/// What keeps the nested resource `resource` at `slug` from booting: a slug that one of its parent
+/// record's own routes takes, which its list at `{parent}/{key}/{slug}` would shadow.
+pub fn nested_problems(resource: &str, slug: &str) -> Vec<String> {
+    let mut problems = Vec::new();
     if RESERVED_SLUGS.contains(&slug) || slug == "create" {
         problems.push(format!(
             "{resource}'s slug `{slug}` is one of its parent record's own routes: give it another"
@@ -1751,6 +1719,51 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
         }
     }
     Ok(items)
+}
+
+/// The badges of `resource`'s sub-navigation on the record whose route key is `key`, by the items'
+/// URLs, as the deferred `subNavigationBadges`, which the page loads after it shows, so that counting
+/// doesn't hold up the visit: the `navigation_badge` of each resource nested under the record that
+/// has one, bound to the record, for a user who may list its records. None when no item has a badge.
+pub(crate) fn sub_navigation_badges<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+) -> Option<inertia::Prop> {
+    // A nested resource that has a badge offers one before a parent record binds it, which counts nothing.
+    let badged: Vec<String> = resource
+        .navigation()
+        .sub_navigation()
+        .iter()
+        .filter_map(|page| match page.kind {
+            SubPage::Nested { model } => panel.nested_resource_of(&**resource, model),
+            _ => None,
+        })
+        .filter(|nested| nested.navigation().navigation_badge(user).is_some())
+        .map(|nested| nested.identity().slug().to_owned())
+        .collect();
+    if badged.is_empty() {
+        return None;
+    }
+    let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
+    Some(inertia::defer(async move || {
+        let mut badges = std::collections::BTreeMap::new();
+        for slug in badged {
+            let path = record_page_path(resource.identity().slug(), &key, &slug);
+            let bound = panel.resource_at(&user, &path).await?;
+            if !bound.authorization().can_view_any(Some(&user)).await? {
+                continue;
+            }
+            let Some(badge) = bound.navigation().navigation_badge(&user) else {
+                continue;
+            };
+            if let Some(badge) = badge.await? {
+                badges.insert(panel.url(&format!("/{path}")), badge.into_schema());
+            }
+        }
+        Ok::<_, laravel::Error>(badges)
+    }))
 }
 
 /// The breadcrumbs of the page titled `page` of `record`, whose route key is `key`, under

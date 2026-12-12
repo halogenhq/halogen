@@ -70,8 +70,9 @@ impl ValidatesRequest for StoreUpload {
 
 /// What an upload for the file field at `field` of the record page at `path`, as
 /// `posts/12/seo-preview`, is for, with the field's rules: the page of the record of the resource at
-/// that slug, other than a nested resource, which the record's sub-navigation lists, on a record of
-/// the user's query scope that the policy lets them view. Any other path is a `404`.
+/// that slug, or of a nested resource bound to its parent record, as
+/// `meetups/12/agenda-items/3/preview`, which the record's sub-navigation lists, on a record of the
+/// user's query scope that the policy lets them view. Any other path is a `404`.
 async fn record_page_upload<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -79,12 +80,8 @@ async fn record_page_upload<U: PanelUser>(
     field: &str,
 ) -> laravel::Result<(UploadTarget, FileRules)> {
     let (slug, key, page) = parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
-    let resource = panel
-        .resources
-        .iter()
-        .find(|resource| resource.identity().slug() == slug && resource.identity().parent_model().is_none())
-        .ok_or_else(|| laravel::abort(404))?;
-    let record_page = find_record_page(&**resource, page)?;
+    let resource = panel.resource_at(user, slug).await?;
+    let record_page = find_record_page(&*resource, page)?;
     let owner = resource.authorization().owner(user, &key, RecordPage::View).await?;
     let rules = record_page.upload_rules(user, owner.record(), field).await?;
     let target = UploadTarget::RecordPage(record_page_path(slug, &key, page));
@@ -136,7 +133,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let mut document = None;
     let (target, rules) = match (&upload.resource, &upload.page) {
         (Some(slug), None) => {
-            let resource = panel.find(slug)?;
+            let resource = panel.resource_at(&user, slug).await?;
             let rules = match &upload.action {
                 Some(action) => {
                     let key = upload.record.as_deref();

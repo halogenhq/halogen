@@ -15,7 +15,7 @@ use crate::PanelId;
 use crate::http::PanelUser;
 use crate::page::{
     ActivePage, AnyRecordPage, RecordFrame, SubPage, record_breadcrumbs, record_page_path, relation_slug,
-    sub_navigation,
+    sub_navigation, sub_navigation_badges,
 };
 use crate::panel::AnyPanel;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
@@ -36,7 +36,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
-    let resource = Arc::clone(panel.find(&slug)?);
+    let resource = panel.resource_at(&user, &slug).await?;
     for sub_page in resource.navigation().sub_navigation() {
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
@@ -56,6 +56,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
                         ActivePage::Slug(&page),
                     )
                     .await?,
+                    sub_navigation_badges: sub_navigation_badges(&panel, &user, &resource, &key),
                 };
                 return Ok(record_page
                     .show(&panel, &user, owner, version, frame)
@@ -73,8 +74,12 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
         .ok_or_else(|| laravel::abort(404))?;
     let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
     let items = sub_navigation(&panel, &user, &*resource, owner.record(), &key, ActivePage::Slug(&page)).await?;
-    let nested = resources::nested::nest(&panel, &*resource, &key, nested, owner)?;
-    resources::nested::index(&panel, user, nested, &request, items).await
+    let mut props = Props::new().with("subNavigation", items);
+    if let Some(badges) = sub_navigation_badges(&panel, &user, &resource, &key) {
+        props.insert("subNavigationBadges", badges);
+    }
+    let nested = panel.nest(&*resource, &key, nested, owner)?;
+    resources::list(&panel, user, nested, &request, props).await
 }
 
 /// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
@@ -86,7 +91,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
-    let resource = Arc::clone(panel.find(&slug)?);
+    let resource = panel.resource_at(&user, &slug).await?;
     let record_page = find_record_page(&*resource, &page)?;
     record_page.update(&panel, &user, &*resource, &key, input).await
 }
@@ -99,14 +104,22 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
 /// finds, `?search=ann`, for a user whom that resource allows to `view_any`, and a dependent select's
 /// follow its parents' values, `?parent=3`. A field hidden from the user, or one they may not change,
 /// is a `403`, and any other field, or a page without `submit`, a `404`.
+///
+/// The options of a select of a nested resource's form share the route's shape,
+/// `GET {panel}/{parent}/{parent_key}/{resource}/fields/{field}/options`: a slug that names no record
+/// page of the parent's resource is the nested resource's, bound to the parent record, whose options
+/// [`field_options::index`](super::field_options::index) answers.
 pub(crate) async fn options<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, page, field))): Params<Segments<(String, String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
-    let resource = Arc::clone(panel.find(&slug)?);
-    let record_page = find_record_page(&*resource, &page)?;
+    let resource = panel.resource_at(&user, &slug).await?;
+    let Ok(record_page) = find_record_page(&*resource, &page) else {
+        let nested = panel.resource_at(&user, &record_page_path(&slug, &key, &page)).await?;
+        return super::field_options::options(&panel, &user, &nested, &field, &request).await;
+    };
     let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
     let search = search(&request);
     let options = record_page
@@ -206,6 +219,9 @@ async fn relation_page<U: PanelUser>(
         .with("breadcrumbs", breadcrumbs)
         .with("subNavigation", items)
         .with(prop_name(name), table);
+    if let Some(badges) = sub_navigation_badges(panel, user, resource, key) {
+        props = props.with("subNavigationBadges", badges);
+    }
     if let Some(modal) = relation_managers::modal_prop(panel, user, resource, key, &query_string) {
         props = props.with("actionModal", modal);
     }

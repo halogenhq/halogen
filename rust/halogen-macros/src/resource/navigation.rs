@@ -81,6 +81,24 @@ impl Navigation {
                      related model's resource",
                 ));
             }
+            // A nested resource's badge counts under the parent record that binds it, and shows nothing
+            // while no record binds it.
+            Some(badge) if args.parent.is_some() => {
+                let name = &badge.sig.ident;
+                let call = match badge.sig.asyncness {
+                    Some(_) => quote!(#resource::#name(user, parent).await),
+                    None => quote!(#resource::#name(user, parent)),
+                };
+                quote!({
+                    let parent = self.current_scope().0;
+                    ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                        match parent {
+                            ::core::option::Option::Some(parent) => #call,
+                            ::core::option::Option::None => ::core::result::Result::Ok(::core::option::Option::None),
+                        }
+                    }))
+                })
+            }
             Some(badge) => {
                 let name = &badge.sig.ident;
                 let call = match badge.sig.asyncness {
@@ -212,6 +230,31 @@ mod tests {
                 );
             },
         );
+    }
+
+    #[test]
+    fn a_nested_resources_badge_counts_under_the_parent_record_that_binds_it() {
+        let badge = quote!(
+            impl AgendaItemResource {
+                fn navigation_badge(user: &User, meetup: &Meetup) -> laravel::Result<Option<Badge>> {
+                    Ok(None)
+                }
+            }
+        );
+        let args = quote!(
+            model = AgendaItem,
+            policy = AgendaItemPolicy,
+            parent = MeetupResource,
+            parent_relationship = AgendaItem::meetup
+        );
+        declared(args, badge, |declaration| {
+            let badge = Navigation::of(declaration).unwrap().badge.to_string();
+            assert!(badge.contains("self . current_scope () . 0"), "{badge}");
+            assert!(
+                badge.contains("AgendaItemResource :: navigation_badge (user , parent)"),
+                "{badge}"
+            );
+        });
     }
 
     #[test]
