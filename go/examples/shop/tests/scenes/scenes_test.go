@@ -26,6 +26,7 @@ import (
 	codeeditor "shop/docs/forms/code-editor/admin"
 	daterangepicker "shop/docs/forms/date-range-picker/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
+	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -64,6 +65,9 @@ var scenes = map[string]func() resource{
 	"forms/date-range-picker/12": product(daterangepicker.PricedSaleForm),
 	"forms/key-value/1":          func() resource { return keyvalue.Products() },
 	"forms/key-value/3":          product(keyvalue.FixedSpecificationsForm),
+	"forms/markdown-editor/1":    func() resource { return markdowneditor.Orders() },
+	"forms/markdown-editor/3":    order(markdowneditor.NotesWithoutTablesForm),
+	"forms/markdown-editor/5":    order(markdowneditor.PhotographedNotesForm),
 	"forms/slider/1":             func() resource { return slider.Customers() },
 	"forms/slider/4":             product(slider.StockLevelsForm),
 	"forms/tags-input/1":         func() resource { return tagsinput.Customers() },

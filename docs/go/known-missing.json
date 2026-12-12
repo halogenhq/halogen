@@ -231,10 +231,6 @@
       "reason": "action modals (T70.9) and halogentest's form-state helper (T70.11)"
     },
     {
-      "page": "forms/markdown-editor",
-      "phase": "P70"
-    },
-    {
       "page": "forms/one-time-code-input",
       "phase": "P70"
     },
