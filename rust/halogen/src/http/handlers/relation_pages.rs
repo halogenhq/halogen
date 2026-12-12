@@ -166,8 +166,8 @@ async fn relation_page<U: PanelUser>(
 ) -> laravel::Result<Response> {
     let manager = registered.manager();
     let name = manager.relationship();
-    related_resource(panel, user, manager.related_model()).await?;
     let owner = resource.authorization().owner(user, key, RecordPage::View).await?;
+    related_resource(panel, user, manager.related_model()).await?;
     enter_record_page(&**resource, owner.record());
     let title = manager.label();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, owner.record(), key, title.clone())?;
@@ -188,11 +188,11 @@ async fn relation_page<U: PanelUser>(
     let (table_key, table_query) = (key.to_owned(), query_string.clone());
     let table = inertia::lazy(async move || {
         let manager = registered_manager.manager();
-        let related = related_resource(&table_panel, &table_user, manager.related_model()).await?;
         let owner = table_resource
             .authorization()
             .owner(&table_user, &table_key, RecordPage::View)
             .await?;
+        let related = related_resource(&table_panel, &table_user, manager.related_model()).await?;
         let bound = manager.bind(owner, related)?;
         manager_page(
             &table_panel,

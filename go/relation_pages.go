@@ -118,11 +118,11 @@ func (pg *resourcePages[U]) bindManagerNamed(r *web.Request, name string, page r
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	manager := pg.registeredManagers()[at].manager
-	related, err := pg.relatedOf(r, manager)
+	owner, err := pg.owner(r, r.PathValue("record"), page)
 	if err != nil {
 		return nil, err
 	}
-	owner, err := pg.owner(r, r.PathValue("record"), page)
+	related, err := pg.relatedOf(r, manager)
 	if err != nil {
 		return nil, err
 	}
