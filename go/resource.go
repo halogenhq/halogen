@@ -856,11 +856,11 @@ func (r *Resource[M, U]) boot() []error {
 	problems := r.policyProblems()
 	probe, p := bind.NewProbe[M]()
 	if r.records != nil {
-		if key, err := r.records.key(probe, p); err != nil {
+		key, err := r.records.key(probe, p)
+		if err != nil {
 			return append(problems, fmt.Errorf("its store's key: %w", err))
-		} else {
-			r.keyColumn, r.routeKey = key.Column, key.Column
 		}
+		r.keyColumn, r.routeKey = key.Column, key.Column
 	}
 	if r.title != nil {
 		field, err := r.title(probe, p)
@@ -997,7 +997,7 @@ func (r *Resource[M, U]) boot() []error {
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 	if r.records != nil {
-		problems = append(problems, r.bootStore(probe, p, table)...)
+		problems = append(problems, r.bootStore(table)...)
 	}
 
 	return problems

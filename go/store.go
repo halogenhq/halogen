@@ -97,10 +97,10 @@ type recordStore[M any, U auth.Authenticatable] struct {
 // derive from R's name as a model's do, and its form, table, policy, pages
 // and record actions are a model's resource's:
 //
-//	halogen.NewStoreResource[stores.Image, models.User](stores.MediaStore{Disk: "local"}, func(i *stores.Image) *string { return &i.Name }).
-//		Policy(media).WithoutCreatePage().WithoutViewPage().
-//		Form(func(i *stores.Image) *form.Form { return form.New(form.NewTextInput(&i.Name).Required()) }).
-//		Table(func(i *stores.Image) *table.Table { return table.New(table.NewTextColumn(&i.Name).Sortable()) })
+//	halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
+//		Policy(policies.Media()).WithoutCreatePage().WithoutViewPage().
+//		Form(func(f *stores.MediaFile) *form.Form { return form.New(form.NewTextInput(&f.Name).Required()) }).
+//		Table(func(f *stores.MediaFile) *table.Table { return table.New(table.NewTextColumn(&f.Name).Sortable()) })
 //
 // The store scopes its records itself, to the request's tenant too, as a
 // TableSource does. A store's records take no bulk actions, and none of
@@ -193,13 +193,8 @@ func (r *Resource[M, U]) storeProblems() []error {
 // bootStore binds the resource's table to its store, with the key column
 // that ends every sort, and returns what the table claims that the store
 // can't do.
-func (r *Resource[M, U]) bootStore(probe *bind.Probe, p *M, table bind.Table) []error {
-	key, err := r.records.key(probe, p)
-	if err != nil {
-		return []error{fmt.Errorf("its store's key: %w", err)}
-	}
-	r.keyColumn, r.routeKey = key.Column, key.Column
-	r.records.table = &SourceTable[M, U]{source: r.records.source, key: key.Column, list: table}
+func (r *Resource[M, U]) bootStore(table bind.Table) []error {
+	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table}
 	problems := r.storeProblems()
 	if err := r.records.table.check(r.records.source.Capabilities()); err != nil {
 		problems = append(problems, fmt.Errorf("its store %s: %w", r.records.storeName(), err))
