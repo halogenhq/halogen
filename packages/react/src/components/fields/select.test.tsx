@@ -129,9 +129,39 @@ describe('SelectField', () => {
         await vi.advanceTimersByTimeAsync(0);
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'An' } });
         await vi.advanceTimersByTimeAsync(500);
-        expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ params: { search: 'An' } }));
+        expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ params: { search: 'An', page: 1 } }));
         await vi.advanceTimersByTimeAsync(600);
-        expect(request).toHaveBeenCalledWith(expect.objectContaining({ params: { search: 'An' } }));
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ params: { search: 'An', page: 1 } }));
+    });
+
+    it('loads the next page of records as the list reaches its end, and says how many there are', async () => {
+        const pages: Record<number, { value: string; label: string }[]> = {
+            1: [
+                { value: '1', label: 'Ann' },
+                { value: '2', label: 'Bao' },
+            ],
+            2: [{ value: '3', label: 'Cy' }],
+        };
+        const request = vi.fn(async ({ params }: { params: { page: number } }) => ({
+            data: JSON.stringify({
+                current_page: params.page,
+                last_page: 2,
+                per_page: 2,
+                total: 3,
+                data: pages[params.page],
+            }),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        controlled(null, { ...base, relationship: { titleAttribute: 'name', preload: true } });
+        const input = screen.getByRole('combobox');
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Bao' });
+        expect(await screen.findByText('Showing 2 of 3, type to search')).toBeTruthy();
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        await screen.findByRole('option', { name: 'Cy' });
+        expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ params: { page: 2 } }));
+        expect(screen.queryByText(/Showing/)).toBeNull();
     });
 });
 

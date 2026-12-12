@@ -3,13 +3,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use laravel::inertia;
+use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::str::Str;
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
 use crate::PanelId;
-use crate::form::{FieldAccess, Form, OptionFormGrant, file_urls, item_fields, item_form_fields, located};
+use crate::form::{Field, FieldAccess, Form, OptionFormGrant, file_urls, item_fields, item_form_fields, located};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, RecordOptions, SavedRecord, Update};
@@ -18,13 +20,26 @@ use crate::schema::{self, Operation, OptionForm, SelectOption};
 use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
+/// What a select's options endpoint answers: its options, or with `?page=`, a relationship select's
+/// page of them with their total, as laravel-rust's paginator serializes it.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(crate) enum FieldOptions {
+    /// The options, `[{ "value", "label" }]`.
+    List(Vec<SelectOption>),
+    /// A page of a relationship select's options.
+    Page(Paginator<SelectOption>),
+}
+
 /// The options of a select that loads them: `GET {panel}/{resource}/fields/{field}/options` answers
 /// `[{ "value", "label" }]`.
 ///
 /// - A relationship select's are the records that its search finds, as the user types:
 ///   `?search=ann`, narrowed by its `modify_query`. The user must be allowed to `view_any` the related
 ///   model by its resource in the panel, whose query scope the options keep to. On an edit page,
-///   `?record=37` names the record being edited, which a select that ignores it leaves out.
+///   `?record=37` names the record being edited, which a select that ignores it leaves out. With
+///   `?page=2`, it answers that page of the records, at most the select's `options_limit` of them,
+///   as laravel-rust's paginator, whose `total` counts every record that the search finds.
 /// - A select whose options depend on other fields' (see
 ///   [`Select::options_with`](crate::form::Select::options_with)) gets them for those fields' values:
 ///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
@@ -47,7 +62,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, field))): Params<Segments<(String, String)>>,
     request: Request,
-) -> laravel::Result<Json<Vec<SelectOption>>> {
+) -> laravel::Result<Json<FieldOptions>> {
     let resource = panel.resource_at(&user, &slug).await?;
     options(&panel, &user, &resource, &field, &request).await
 }
@@ -59,12 +74,27 @@ pub(crate) async fn options<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     field: &str,
     request: &Request,
-) -> laravel::Result<Json<Vec<SelectOption>>> {
+) -> laravel::Result<Json<FieldOptions>> {
     let query = |name: &str| {
         form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.trim().to_owned())
             .filter(|value| !value.is_empty())
+    };
+    // A page that isn't a number is the first.
+    let page = query("page").map(|page| page.parse().unwrap_or(1));
+    let offered = async |related: &dyn Resource<U>, options: &RecordOptions| {
+        let mut options = options.clone();
+        options.set_search(query("search").as_deref());
+        options.set_except(query("record").as_deref());
+        if let Some(page) = page {
+            options.set_page(page);
+        }
+        let found = related.reads().record_options(user, &options).await?;
+        Ok::<_, laravel::Error>(Json(match page {
+            Some(_) => FieldOptions::Page(found),
+            None => FieldOptions::List(found.into_items()),
+        }))
     };
     let (_, access) = resource.schema().form_for(user).await?;
     if access.is_hidden(field) {
@@ -87,10 +117,7 @@ pub(crate) async fn options<U: PanelUser>(
             if !related.authorization().can_view_any(Some(user)).await? {
                 return Err(laravel::abort(403));
             }
-            let mut options = options.clone();
-            options.set_search(query("search").as_deref());
-            options.set_except(query("record").as_deref());
-            return Ok(Json(related.reads().record_options(user, &options).await?));
+            return offered(&**related, options).await;
         }
     }
     if resource
@@ -106,23 +133,21 @@ pub(crate) async fn options<U: PanelUser>(
         let Some(related) = panel.related(user, &**resource, field).await? else {
             return Err(laravel::abort(403));
         };
-        let options = resource
-            .reads()
-            .relationship_options(
-                user,
-                field,
-                related,
-                query("search").as_deref(),
-                query("record").as_deref(),
-            )
-            .await?;
-        return Ok(Json(options));
+        let fields = resource.schema().form_fields();
+        let Some(options) = fields
+            .into_iter()
+            .filter(|candidate| candidate.name() == field)
+            .find_map(Field::relationship)
+        else {
+            return Ok(Json(FieldOptions::List(Vec::new())));
+        };
+        return offered(related, options).await;
     }
     if !resource.authorization().can_view_any(Some(user)).await? && !resource.authorization().can_create(user).await? {
         return Err(laravel::abort(403));
     }
     match resource.reads().dependent_options(field, parent(request)).await? {
-        Some(options) => Ok(Json(options)),
+        Some(options) => Ok(Json(FieldOptions::List(options))),
         None => Err(laravel::abort(404)),
     }
 }
@@ -373,7 +398,7 @@ pub(crate) async fn form_options<M: 'static, U: PanelUser>(
         }
         let mut options = options.clone();
         options.set_search(search);
-        return related.reads().record_options(user, &options).await;
+        return Ok(related.reads().record_options(user, &options).await?.into_items());
     }
     form.dependent_options(field, parent)
         .await?

@@ -12,6 +12,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use laravel::auth::Access;
+use laravel::pagination::Paginator;
 use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
@@ -482,13 +483,14 @@ pub trait ResourceReads<U>: Send + Sync {
         parent: Value,
     ) -> BoxFuture<'a, Option<Vec<schema::SelectOption>>>;
 
-    /// This resource's records as the options of another resource's relationship: those of the
-    /// user's query scope that `options` finds, ordered by their title (see [`RecordOptions`]).
+    /// This resource's records as the options of another resource's relationship: the page of
+    /// `options` among those of the user's query scope that it finds, ordered by their title, with
+    /// their total (see [`RecordOptions`]).
     fn record_options<'a>(
         &'a self,
         user: &'a U,
         options: &'a RecordOptions,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>>;
+    ) -> BoxFuture<'a, Paginator<schema::SelectOption>>;
 
     /// The options of the records whose keys are `keys` among those that `options` finds, without its
     /// search and its limit, which one `in (..)` query reads: for each key, in order, its record's

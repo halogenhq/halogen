@@ -55,7 +55,9 @@ pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
         .filter(|value| !value.is_empty());
     let mut options = search.options.clone();
     options.set_search(term.as_deref());
-    Ok(Json(related.reads().record_options(&user, &options).await?))
+    Ok(Json(
+        related.reads().record_options(&user, &options).await?.into_items(),
+    ))
 }
 
 /// The form of a rich editor's custom block: `GET {panel}/{resource}/fields/{field}/blocks/{block}`

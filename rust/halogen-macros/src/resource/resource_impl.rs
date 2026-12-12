@@ -528,7 +528,7 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
             &'a self,
             user: &'a #user,
             options: &'a ::halogen::macro_support::RecordOptions,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::schema::SelectOption>> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::pagination::Paginator<::halogen::schema::SelectOption>> {
             ::std::boxed::Box::pin(async move {
                 let mut builder = offered(user, self.current_scope(), options)?;
                 if let ::core::option::Option::Some(term) = options.search() {
@@ -539,12 +539,21 @@ fn option_methods(parts: &ResourceImpl) -> TokenStream {
                         .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                     builder = builder.filter(::laravel::db::any(conditions));
                 }
-                let records: ::std::vec::Vec<ResourceModel> = builder
+                // The key after the title keeps the pages apart when two records share a title.
+                let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                let page = builder
                     .order_by(column(options.title()).order(::laravel::db::Direction::Asc))
-                    .limit(options.limit())
-                    .get()
+                    .order_by(column(key).order(::laravel::db::Direction::Asc))
+                    .paginate(options.limit())
+                    .page(options.page())
                     .await?;
-                record_options(&records, options)
+                let offered = record_options(page.items(), options)?;
+                ::core::result::Result::Ok(::laravel::pagination::Paginator::new(
+                    offered,
+                    page.total(),
+                    page.per_page(),
+                    page.current_page(),
+                ))
             })
         }
 

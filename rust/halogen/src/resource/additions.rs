@@ -778,7 +778,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         &'a self,
         user: &'a U,
         options: &'a RecordOptions,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>> {
+    ) -> BoxFuture<'a, laravel::pagination::Paginator<schema::SelectOption>> {
         self.inner.reads().record_options(user, options)
     }
 

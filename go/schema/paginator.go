@@ -34,6 +34,28 @@ type Paginator struct {
 	Total int64  `json:"total"`
 }
 
+// SelectOptionPaginator is a page of a relationship select's options with their total, in the shape
+// of Laravel's length-aware paginator, which the select's field-options endpoint answers for
+// `?page=`.
+type SelectOptionPaginator struct {
+	CurrentPage int64 `json:"current_page"`
+	// Data is the page's options.
+	Data         []SelectOption `json:"data"`
+	FirstPageURL string         `json:"first_page_url"`
+	// From is the position of the page's first option, `null` on an empty page.
+	From        *int64          `json:"from"`
+	LastPage    int64           `json:"last_page"`
+	LastPageURL string          `json:"last_page_url"`
+	Links       []PaginatorLink `json:"links"`
+	NextPageURL *string         `json:"next_page_url"`
+	Path        string          `json:"path"`
+	PerPage     int64           `json:"per_page"`
+	PrevPageURL *string         `json:"prev_page_url"`
+	// To is the position of the page's last option, `null` on an empty page.
+	To    *int64 `json:"to"`
+	Total int64  `json:"total"`
+}
+
 // PaginatorLink is an entry of a numbered paginator's `links`: the previous page, a page or the
 // next page, with its `page`, or a gap between two runs of pages, labelled `...`, with no `page`.
 type PaginatorLink struct {

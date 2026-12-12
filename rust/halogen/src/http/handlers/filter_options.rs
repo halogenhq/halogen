@@ -67,7 +67,9 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .unwrap_or_else(|| RecordOptions::new(title, OPTIONS_LIMIT));
     if values.is_empty() {
         options.set_search(search.as_deref());
-        return Ok(Json(related.reads().record_options(&user, &options).await?));
+        return Ok(Json(
+            related.reads().record_options(&user, &options).await?.into_items(),
+        ));
     }
     let keys: Vec<Value> = values.into_iter().map(Value::String).collect();
     let labels = related.reads().record_options_for(&user, &options, &keys).await?;

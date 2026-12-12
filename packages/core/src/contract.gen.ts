@@ -4737,6 +4737,36 @@ export interface SimplePaginator {
     to: number | null;
 }
 /**
+ * Laravel for Rust's `Paginator` of a relationship select's options, which its field-options endpoint answers for `?page=`: a page of at most the select's options limit, with the total that its search finds.
+ *
+ * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
+ * via the `definition` "SelectOptionPaginator".
+ */
+export interface SelectOptionPaginator {
+    current_page: number;
+    /**
+     * The page's options.
+     */
+    data: SelectOption[];
+    first_page_url: string;
+    /**
+     * The position of the page's first item, `null` on an empty page.
+     */
+    from: number | null;
+    last_page: number;
+    last_page_url: string;
+    links: PaginatorLink[];
+    next_page_url: string | null;
+    path: string;
+    per_page: number;
+    prev_page_url: string | null;
+    /**
+     * The position of the page's last item, `null` on an empty page.
+     */
+    to: number | null;
+    total: number;
+}
+/**
  * A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.
  *
  * This interface was referenced by `HalogenContractV1Query`'s JSON-Schema

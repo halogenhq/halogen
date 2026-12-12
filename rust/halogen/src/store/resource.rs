@@ -928,9 +928,10 @@ impl<R: StoreResource> ResourceReads<R::User> for R {
         &'a self,
         user: &'a R::User,
         options: &'a RecordOptions,
-    ) -> BoxFuture<'a, Vec<schema::SelectOption>> {
-        let _ = (user, options);
-        Box::pin(async { Ok(Vec::new()) })
+    ) -> BoxFuture<'a, laravel::pagination::Paginator<schema::SelectOption>> {
+        let _ = user;
+        let page = laravel::pagination::Paginator::new(Vec::new(), 0, options.limit(), options.page());
+        Box::pin(async move { Ok(page) })
     }
 
     fn record_options_for<'a>(
