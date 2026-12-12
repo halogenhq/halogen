@@ -21,6 +21,7 @@ func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 		NewRenderHook[storyUser](schema.RenderHookSidebarNavEnd, " ").Props(map[string]int{"count": 1}),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-banner"),
 		NewRenderHook[storyUser](schema.RenderHookBodyEnd, "forge-clock").Props(func() {}),
+		NewRenderHook[storyUser]("sidebarEnd", "forge-shortcuts").Props(nil),
 	)
 
 	var message strings.Builder
@@ -30,7 +31,8 @@ func TestARenderHookWithoutAComponentOrPropsStopsTheBoot(t *testing.T) {
 	for _, want := range []string{
 		"render hook sidebarNavEnd has no component",
 		"render hook bodyEnd's forge-banner has no props",
-		"render hook bodyEnd's its props don't encode as JSON",
+		"render hook bodyEnd: its props don't encode as JSON",
+		"render hook sidebarEnd isn't a place in the layout: name one of schema.RenderHook's constants, such as schema.RenderHookBodyEnd",
 	} {
 		if !strings.Contains(message.String(), want) {
 			t.Errorf("the problems don't say %q:\n%s", want, message.String())

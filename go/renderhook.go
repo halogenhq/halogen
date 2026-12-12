@@ -6,9 +6,11 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -113,6 +115,10 @@ func (p *Panel[U]) RenderHooks(hooks ...*RenderHook[U]) *Panel[U] {
 // renderHookProblems returns what keeps the panel's render hooks from
 // rendering.
 func (p *Panel[U]) renderHookProblems() []error {
+	places, err := renderHookPlaces()
+	if err != nil {
+		return []error{err}
+	}
 	var problems []error
 	for i, hook := range p.renderHooks {
 		owner := "halogen: " + p.owner("render hook "+string(hook.item.Hook), p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.hooks }, i))
@@ -122,8 +128,11 @@ func (p *Panel[U]) renderHookProblems() []error {
 		if !hook.has {
 			problems = append(problems, fmt.Errorf("%s's %s has no props: give them with Props or PropsFunc", owner, hook.item.Component))
 		}
+		if !slices.Contains(places, hook.item.Hook) {
+			problems = append(problems, fmt.Errorf("%s isn't a place in the layout: name one of schema.RenderHook's constants, such as schema.RenderHookBodyEnd", owner))
+		}
 		for _, problem := range hook.problems {
-			problems = append(problems, fmt.Errorf("%s's %w", owner, problem))
+			problems = append(problems, fmt.Errorf("%s: %w", owner, problem))
 		}
 	}
 
@@ -201,6 +210,34 @@ func (p *Panel[U]) enterRecord(r *web.Request, resource AnyResource, record any)
 
 	return nil
 }
+
+// renderHookPlaces returns the places of the layout that the contract's
+// RenderHook names, which an untyped string passed as a schema.RenderHook
+// may miss.
+var renderHookPlaces = sync.OnceValues(func() ([]schema.RenderHook, error) {
+	shared, err := fs.ReadFile(schema.Contract(), "shared.schema.json")
+	if err != nil {
+		return nil, err
+	}
+	var contract struct {
+		Defs struct {
+			RenderHook struct {
+				OneOf []struct {
+					Const schema.RenderHook `json:"const"`
+				} `json:"oneOf"`
+			} `json:"RenderHook"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(shared, &contract); err != nil {
+		return nil, fmt.Errorf("halogen: the contract's render hooks don't read: %w", err)
+	}
+	places := make([]schema.RenderHook, len(contract.Defs.RenderHook.OneOf))
+	for i, place := range contract.Defs.RenderHook.OneOf {
+		places[i] = place.Const
+	}
+
+	return places, nil
+})
 
 // hasLazyHookProps reports whether any of the panel's render hooks computes
 // its props on each visit.
