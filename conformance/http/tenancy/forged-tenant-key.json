@@ -1,0 +1,44 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A write under a title takes its tenant from the URL, never from the request: an admin creates a tag under The Forge with The Anvil's key in the request, and the tag is The Forge's, while The Anvil's own tag of the same name and handle stays The Anvil's alone, since a tag's name and handle are unique within a title.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/tags",
+                "inertia": true,
+                "from": "/admin/forge/tags",
+                "json": { "name": "Embedded", "handle": "embedded", "publication_id": 2 }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/tags" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/tags", "inertia": true, "query": { "search": "embedded" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "flash": { "toasts": [{ "status": "success", "title": "Tag created", "$etc": true }] },
+                "props": {
+                    "records": { "data": [{ "id": "$any", "name": "Embedded", "handle": "embedded", "posts_count": 0 }], "total": 1, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/anvil/tags", "inertia": true, "query": { "search": "embedded" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "id": "$any", "name": "Embedded", "handle": "embedded", "posts_count": "$any" }], "total": 1, "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

@@ -1,0 +1,27 @@
+package widgets
+
+import (
+	"context"
+	"time"
+
+	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/widgets"
+
+	"demo/models"
+)
+
+// PendingComments is the comments waiting for a moderator, newest first, in
+// the moderation queue's own table, with its row actions, so that a
+// moderator approves one from the dashboard as from the queue.
+type PendingComments struct{}
+
+func (PendingComments) Heading(*widgets.Context[models.User, DashboardFilters]) string {
+	return "Pending comments"
+}
+
+func (PendingComments) Content(context.Context, *widgets.Context[models.User, DashboardFilters]) (*widgets.TableWidget[models.Comment], error) {
+	return widgets.NewTableWidget[models.Comment]().
+		Filter(table.TabKey, "pending").
+		DefaultSort(func(c *models.Comment) *time.Time { return &c.CreatedAt }, table.SortDirectionDesc).
+		RecordActions(), nil
+}

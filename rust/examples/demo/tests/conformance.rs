@@ -144,6 +144,7 @@ cases! {
     uploads_private_cover => "uploads/private-cover",
     precognition_validate_only => "precognition/validate-only",
     tenancy_tenant_url => "tenancy/tenant-url",
+    tenancy_forged_tenant_key => "tenancy/forged-tenant-key",
     protected_state_forged_values => "protected-state/forged-values",
     protected_state_hidden_by_expression => "protected-state/hidden-by-expression",
     protected_state_relationship_scope => "protected-state/relationship-scope",

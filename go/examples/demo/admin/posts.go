@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
@@ -756,7 +757,7 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 // subcategories returns the children of the post's section, which its
 // subsection is one of, among the sections of the request's title.
 func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
-	title, ok := halogen.TenantKey[int64](ctx)
+	title, ok := tenancy.Key[int64](ctx)
 	if !ok {
 		return nil, errors.New("a post's subsections are those of the request's title, which it names")
 	}
@@ -858,7 +859,7 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 	if err != nil {
 		return nil, err
 	}
-	publication, _ := halogen.TenantKey[int64](ctx)
+	publication, _ := tenancy.Key[int64](ctx)
 	var filed, updated int
 	err = db.TransactionWithAttempts(ctx, 3, func(ctx context.Context) error {
 		filed, updated = 0, 0
