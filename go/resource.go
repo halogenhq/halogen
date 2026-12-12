@@ -63,6 +63,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	form                func(probe *bind.Probe, p *M) (bind.Form, error)
 	infolist            func(probe *bind.Probe, p *M) (bind.Infolist, error)
 	navigation          resourceNavigation
+	widgets             resourceWidgets
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
@@ -866,6 +867,7 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	r.indexColumns = indexColumns(r.routeKey, r.titleColumn, table.Schema)
 	problems = append(problems, r.bootActions(probe, form)...)
+	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
 
@@ -1092,7 +1094,13 @@ func (r *Resource[M, U]) scoped(ctx context.Context) *model.Builder[M] {
 // scope returns the query of the records that the user may reach in ctx's
 // request through the resource, of all owners for a relation manager's.
 func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
-	builder := model.Query[M]()
+	return r.narrow(ctx, model.Query[M]())
+}
+
+// narrow returns builder narrowed to the records that the user may reach in
+// ctx's request through the resource, of all owners for a relation
+// manager's.
+func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
 	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
 		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
 	}

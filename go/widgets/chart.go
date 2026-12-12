@@ -1,0 +1,237 @@
+package widgets
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// Chart is a chart of datasets over labels, which loads once it scrolls
+// into view.
+type Chart struct {
+	chart      schema.Chart
+	emptyState *EmptyState
+}
+
+// NewChart returns an empty chart of type chartType.
+func NewChart(chartType schema.ChartType) *Chart {
+	return &Chart{chart: schema.Chart{Type: chartType}}
+}
+
+// NewLineChart returns an empty line chart.
+func NewLineChart() *Chart { return NewChart(schema.ChartTypeLine) }
+
+// NewBarChart returns an empty bar chart.
+func NewBarChart() *Chart { return NewChart(schema.ChartTypeBar) }
+
+// NewAreaChart returns an empty area chart.
+func NewAreaChart() *Chart { return NewChart(schema.ChartTypeArea) }
+
+// NewPieChart returns an empty pie chart.
+func NewPieChart() *Chart { return NewChart(schema.ChartTypePie) }
+
+// NewDoughnutChart returns an empty doughnut chart.
+func NewDoughnutChart() *Chart { return NewChart(schema.ChartTypeDoughnut) }
+
+// NewRadarChart returns an empty radar chart.
+func NewRadarChart() *Chart { return NewChart(schema.ChartTypeRadar) }
+
+// NewPolarAreaChart returns an empty polar area chart.
+func NewPolarAreaChart() *Chart { return NewChart(schema.ChartTypePolarArea) }
+
+// NewScatterChart returns an empty scatter chart, of datasets of points.
+func NewScatterChart() *Chart { return NewChart(schema.ChartTypeScatter) }
+
+// NewBubbleChart returns an empty bubble chart, of datasets of bubbles.
+func NewBubbleChart() *Chart { return NewChart(schema.ChartTypeBubble) }
+
+// Labels sets the labels of the chart's values, in order.
+func (c *Chart) Labels(labels ...string) *Chart {
+	c.chart.Labels = labels
+
+	return c
+}
+
+// Dataset adds dataset to the chart.
+func (c *Chart) Dataset(dataset *Dataset) *Chart {
+	c.chart.Datasets = append(c.chart.Datasets, dataset.dataset)
+
+	return c
+}
+
+// Trend adds trend's values as the dataset labelled label, over its
+// buckets' labels, with its interval and whether its last bucket is still
+// in progress.
+func (c *Chart) Trend(label string, trend []TrendValue) *Chart {
+	labels := make([]string, len(trend))
+	data := make([]float64, len(trend))
+	for i, value := range trend {
+		labels[i], data[i] = value.Label(), value.Aggregate
+	}
+	if len(trend) > 0 {
+		c.chart.Interval = trend[0].Interval
+		c.chart.Partial = flag(trend[len(trend)-1].Partial)
+	}
+
+	return c.Labels(labels...).Dataset(NewDataset(label, data...))
+}
+
+// Partition adds partition's values as the dataset labelled label, over
+// its groups' labels.
+func (c *Chart) Partition(label string, partition []PartitionValue) *Chart {
+	labels := make([]string, len(partition))
+	data := make([]float64, len(partition))
+	for i, value := range partition {
+		labels[i], data[i] = value.Label, value.Aggregate
+	}
+
+	return c.Labels(labels...).Dataset(NewDataset(label, data...))
+}
+
+// Stacked stacks a bar or area chart's datasets.
+func (c *Chart) Stacked() *Chart {
+	c.chart.Stacked = new(true)
+
+	return c
+}
+
+// Horizontal draws a bar chart's bars across.
+func (c *Chart) Horizontal() *Chart {
+	c.chart.Horizontal = new(true)
+
+	return c
+}
+
+// YAxis formats the values on the chart's value axis and in its tooltips.
+func (c *Chart) YAxis(format schema.NumberFormat) *Chart {
+	c.chart.YAxis = &format
+
+	return c
+}
+
+// Locale formats the chart's dates and values in locale, a BCP 47 tag,
+// rather than the user's.
+func (c *Chart) Locale(locale string) *Chart {
+	c.chart.Locale = &locale
+
+	return c
+}
+
+// MaxHeight sets the chart's greatest height, in pixels.
+func (c *Chart) MaxHeight(pixels int) *Chart {
+	height := int64(pixels)
+	c.chart.MaxHeight = &height
+
+	return c
+}
+
+// Collapsible lets the user fold the chart under its heading.
+func (c *Chart) Collapsible() *Chart {
+	c.chart.Collapsible = new(true)
+
+	return c
+}
+
+// Curve sets how a line or area chart joins its points.
+func (c *Chart) Curve(curve schema.Curve) *Chart {
+	c.chart.Curve = curve
+
+	return c
+}
+
+// Filter shows the chart's filter, its options in order, selected picked,
+// which the user's pick reloads the chart with; the widget reads it with
+// Context.ChartFilter.
+func (c *Chart) Filter[V Option](picked V, options ...V) *Chart {
+	filter := &schema.ChartFilter{Value: fmt.Sprint(picked), Options: make([]schema.ChartFilterOption, 0, len(options))}
+	for _, option := range options {
+		filter.Options = append(filter.Options, schema.ChartFilterOption{Value: fmt.Sprint(option), Label: option.Label()})
+	}
+	c.chart.Filter = filter
+
+	return c
+}
+
+// EmptyState sets what the chart shows when it has no value.
+func (c *Chart) EmptyState(empty *EmptyState) *Chart {
+	c.emptyState = empty
+
+	return c
+}
+
+// Schema returns the chart as the contract describes it.
+func (c *Chart) Schema() schema.Chart {
+	chart := c.chart
+	if chart.Labels == nil {
+		chart.Labels = []string{}
+	}
+	if chart.Datasets == nil {
+		chart.Datasets = []schema.ChartDataset{}
+	}
+	if c.emptyState != nil {
+		chart.EmptyState = new(c.emptyState.state)
+	}
+
+	return chart
+}
+
+func (*Chart) component() string   { return "ChartWidget" }
+func (*Chart) whenVisible() bool   { return true }
+func (*Chart) model() reflect.Type { return nil }
+
+func (c *Chart) data(context.Context, bind.WidgetRun) (any, error) {
+	return c.Schema(), nil
+}
+
+// Dataset is a series of a chart's values.
+type Dataset struct {
+	dataset schema.ChartDataset
+}
+
+// NewDataset returns the dataset labelled label of data, a value for each
+// of the chart's labels.
+func NewDataset(label string, data ...float64) *Dataset {
+	return &Dataset{dataset: schema.ChartDataset{Label: label, Data: data}}
+}
+
+// NewPointsDataset returns the dataset labelled label of a scatter chart's
+// points, each x and y.
+func NewPointsDataset(label string, points ...[2]float64) *Dataset {
+	dataset := &Dataset{dataset: schema.ChartDataset{Label: label, Points: make([]schema.ChartPoint, 0, len(points))}}
+	for _, point := range points {
+		dataset.dataset.Points = append(dataset.dataset.Points, schema.ChartPoint{X: point[0], Y: point[1]})
+	}
+
+	return dataset
+}
+
+// NewBubblesDataset returns the dataset labelled label of a bubble chart's
+// bubbles, each x, y and radius.
+func NewBubblesDataset(label string, bubbles ...[3]float64) *Dataset {
+	dataset := &Dataset{dataset: schema.ChartDataset{Label: label, Points: make([]schema.ChartPoint, 0, len(bubbles))}}
+	for _, bubble := range bubbles {
+		dataset.dataset.Points = append(dataset.dataset.Points, schema.ChartPoint{X: bubble[0], Y: bubble[1], R: new(bubble[2])})
+	}
+
+	return dataset
+}
+
+// Color sets the dataset's color.
+func (d *Dataset) Color(color schema.Color) *Dataset {
+	d.dataset.Color = color
+
+	return d
+}
+
+// flag returns a pointer to true, or nil for false, which the contract
+// leaves out.
+func flag(on bool) *bool {
+	if !on {
+		return nil
+	}
+
+	return new(true)
+}
