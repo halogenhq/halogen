@@ -233,17 +233,19 @@ func (c *TextColumn) Badge() *TextColumn {
 }
 
 // Colors colors the cells by their value, as table.ValueColor("published",
-// schema.ColorSuccess) gives it.
+// schema.ColorSuccess) gives it. A later color of a value replaces the
+// earlier one.
 func (c *TextColumn) Colors(colors ...schema.ValueColor) *TextColumn {
-	c.colors = append(c.colors, colors...)
+	c.colors = bind.AddColors(c.colors, colors)
 
 	return c
 }
 
 // Labels shows a label in place of each value that labels name, as
-// table.ValueLabel("published", "Live") gives it.
+// table.ValueLabel("published", "Live") gives it. A later label of a value
+// replaces the earlier one.
 func (c *TextColumn) Labels(labels ...schema.ValueLabel) *TextColumn {
-	c.labels = append(c.labels, labels...)
+	c.labels = bind.AddLabels(c.labels, labels)
 
 	return c
 }

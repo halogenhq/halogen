@@ -112,16 +112,18 @@ func (e *TextEntry) Color(color schema.Color) *TextEntry {
 	return e
 }
 
-// Colors sets the colors of the values, which win over Color.
+// Colors sets the colors of the values, which win over Color. A later color
+// of a value replaces the earlier one.
 func (e *TextEntry) Colors(colors ...schema.ValueColor) *TextEntry {
-	e.text.Colors = append(e.text.Colors, colors...)
+	e.text.Colors = bind.AddColors(e.text.Colors, colors)
 
 	return e
 }
 
-// Labels sets the text shown for each value, in place of the value.
+// Labels sets the text shown for each value, in place of the value. A later
+// label of a value replaces the earlier one.
 func (e *TextEntry) Labels(labels ...schema.ValueLabel) *TextEntry {
-	e.text.Labels = append(e.text.Labels, labels...)
+	e.text.Labels = bind.AddLabels(e.text.Labels, labels)
 
 	return e
 }

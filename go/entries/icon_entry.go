@@ -63,24 +63,27 @@ func (e *IconEntry) FalseColor(color schema.Color) *IconEntry {
 	return e.Boolean()
 }
 
-// Icons sets the icon of each value, as table.ValueIcon gives it.
+// Icons sets the icon of each value, as table.ValueIcon gives it. A later
+// icon of a value replaces the earlier one.
 func (e *IconEntry) Icons(icons ...schema.ValueIcon) *IconEntry {
-	e.icon.Icons = append(e.icon.Icons, icons...)
+	e.icon.Icons = bind.AddIcons(e.icon.Icons, icons)
 
 	return e
 }
 
-// Colors sets the color of each value, as table.ValueColor gives it.
+// Colors sets the color of each value, as table.ValueColor gives it. A
+// later color of a value replaces the earlier one.
 func (e *IconEntry) Colors(colors ...schema.ValueColor) *IconEntry {
-	e.icon.Colors = append(e.icon.Colors, colors...)
+	e.icon.Colors = bind.AddColors(e.icon.Colors, colors)
 
 	return e
 }
 
 // Labels sets the words of each value, as table.ValueLabel gives them,
-// which show beside its icon and name it to assistive technology.
+// which show beside its icon and name it to assistive technology. A later
+// label of a value replaces the earlier one.
 func (e *IconEntry) Labels(labels ...schema.ValueLabel) *IconEntry {
-	e.icon.Labels = append(e.icon.Labels, labels...)
+	e.icon.Labels = bind.AddLabels(e.icon.Labels, labels)
 
 	return e
 }
