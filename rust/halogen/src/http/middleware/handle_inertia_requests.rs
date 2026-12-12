@@ -38,6 +38,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 crate::plugin::head(&self.versioned_modules(), &renderer),
             )
             .with_html("shell", Html::raw(shell(&page.page().component)))
+            .with_html("preloads", preloads(&renderer, &page.page().component))
             .with_html("script", url("app.js"))
             .render()
     }
@@ -396,6 +397,21 @@ fn shell(component: &str) -> &'static str {
         auth if auth.starts_with("Halogen/Auth/") || auth.starts_with("Halogen/OAuth/") => "auth",
         _ => "app",
     }
+}
+
+/// A `modulepreload` of each chunk that the first page of `component` loads before it paints, which
+/// the browser fetches beside the bundle's entry rather than after it, as each import comes to light.
+fn preloads(renderer: &crate::renderer::PanelRenderer, component: &str) -> Html {
+    let nonce = laravel::view::csp_nonce()
+        .map(|nonce| format!(r#" nonce="{}""#, attribute(&nonce)))
+        .unwrap_or_default();
+    Html::raw(
+        renderer
+            .preloads(component)
+            .iter()
+            .map(|url| format!(r#"<link rel="modulepreload" href="{}"{nonce}>"#, attribute(url)))
+            .collect::<String>(),
+    )
 }
 
 /// The Inertia version of the content `hashes`, in order: a hash of them all, in hex. An asset whose

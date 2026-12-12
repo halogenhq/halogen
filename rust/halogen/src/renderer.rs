@@ -1,19 +1,27 @@
 //! The frontend that draws a panel's pages from its schema (D57): a crate that embeds a renderer's
 //! built bundle and implements [`Renderer`], which the panel chooses with
 //! [`Panel::renderer`](crate::Panel::renderer). Halogen serves the bundle under the renderer's
-//! namespace, links its files from the root view, and resolves the import map's specifiers to its
-//! entries; its boot checks that the bundle holds every file of the contract.
+//! namespace, links its files from the root view with a preload of the first page's chunks from its
+//! Vite manifest, and resolves the import map's specifiers to its entries; its boot checks that the
+//! bundle holds every file of the contract.
+
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use laravel::embed::Embedded;
 use laravel::routing::Router;
+use serde::Deserialize;
 
 use crate::boot::short_name;
 use crate::plugin::{SHARED_MODULES, is_plain_name};
-use crate::schema;
+use crate::schema::{self, PageComponent};
+
+/// The script that boots the panel, the entry of the bundle's Vite manifest whose file it is.
+pub(crate) const ENTRY: &str = "app.js";
 
 /// The files that every renderer's bundle builds, by these names: the script that boots the panel,
 /// its stylesheet, the fonts' stylesheet and Vite's manifest of every chunk.
-pub(crate) const BUNDLE: [&str; 4] = ["app.js", "app.css", "fonts.css", "manifest.json"];
+pub(crate) const BUNDLE: [&str; 4] = [ENTRY, "app.css", "fonts.css", "manifest.json"];
 
 /// The names of the stubs that every renderer has, which the generators write from.
 pub(crate) const STUBS: [&str; 6] = [
@@ -42,6 +50,7 @@ pub(crate) const STUBS: [&str; 6] = [
 ///     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/dist");
 ///     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[("fixture", "runtime/fixture.js")];
 ///     const EXTENSION: &'static str = "js";
+///     const PAGES: &'static str = "src/pages";
 ///     const STUBS: &'static [(&'static str, &'static str)] = &[];
 /// }
 /// ```
@@ -78,8 +87,13 @@ pub trait Renderer: Send + Sync + 'static {
     /// `@halogenhq/core/registry` and `@inertiajs/core`).
     const SHARED_MODULES: &'static [(&'static str, &'static str)];
 
-    /// The file extension of its components, such as `js`.
+    /// The file extension of its components and pages, such as `js`.
     const EXTENSION: &'static str;
+
+    /// The directory of its pages' sources, as its Vite manifest keys them, such as `src/pages`: the
+    /// page `Halogen/Resources/Index` is the manifest's entry `src/pages/Resources/Index.js`, whose
+    /// chunks the root view preloads with the first page.
+    const PAGES: &'static str;
 
     /// Its generator stubs, by the contract's names: `component.field`, `component.column`,
     /// `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`.
@@ -109,6 +123,8 @@ pub(crate) struct PanelRenderer {
     schema: u32,
     assets: Embedded,
     shared_modules: &'static [(&'static str, &'static str)],
+    /// The files of the bundle that the first page of a component loads before it paints.
+    preloads: fn(&str) -> Vec<String>,
     /// Registers the route of the renderer's bundle.
     pub(crate) routes: fn(&mut Router),
 }
@@ -131,6 +147,7 @@ impl PanelRenderer {
             schema: R::SCHEMA,
             assets: R::ASSETS,
             shared_modules: R::SHARED_MODULES,
+            preloads: preloads::<R>,
             routes: crate::routes::assets::<R>,
         }
     }
@@ -184,6 +201,18 @@ impl PanelRenderer {
         self.url(file).split_once("?id=").map(|(_, hash)| hash.to_owned())
     }
 
+    /// The URLs of the chunks that the first page of `component` loads before it paints, which the
+    /// root view preloads: those of the bundle's entry, then the page's own and those it imports. Each
+    /// is the URL that the entry's relative import resolves to, without the `?id=` of
+    /// [`url`](Self::url), so that the browser fetches it once.
+    pub(crate) fn preloads(&self, component: &str) -> Vec<String> {
+        let namespace = self.namespace();
+        (self.preloads)(component)
+            .into_iter()
+            .map(|file| laravel::url::to(&format!("/vendor/{namespace}/{file}")))
+            .collect()
+    }
+
     /// The import map's specifiers and the bundle's entry of each: Halogen's, then the renderer's.
     pub(crate) fn shared_modules(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
         SHARED_MODULES.into_iter().chain(self.shared_modules.iter().copied())
@@ -232,6 +261,91 @@ impl PanelRenderer {
 /// The vendor namespace of the renderer `id`'s bundle.
 pub(crate) fn namespace(id: &str) -> String {
     format!("halogen-{id}")
+}
+
+/// A chunk of a bundle's Vite manifest, with what Vite's backend integration guide reads of it to
+/// preload a page: its file, the chunks it imports and whether it is an entry.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Chunk {
+    file: String,
+    #[serde(default)]
+    imports: Vec<String>,
+    #[serde(default)]
+    is_entry: bool,
+}
+
+/// A bundle's Vite manifest, by the key of each chunk: an entry's source path, such as
+/// `src/pages/Resources/Index.js`, or `_` and a shared chunk's file name.
+type Manifest = HashMap<String, Chunk>;
+
+/// The renderers' manifests, by renderer ID, each read once: an embedded bundle doesn't change while
+/// the application runs.
+static MANIFESTS: LazyLock<Mutex<HashMap<&'static str, Arc<Manifest>>>> = LazyLock::new(Mutex::default);
+
+/// The renderer `R`'s manifest, if its bundle has one that parses. With `APP_DEBUG` on, the bundle
+/// is read from disk on each call, since a watching build rewrites it.
+fn manifest<R: Renderer>() -> Option<Arc<Manifest>> {
+    let read = || {
+        let manifest = crate::http::handlers::assets::read::<R>("manifest.json")?;
+        serde_json::from_slice::<Manifest>(&manifest).ok().map(Arc::new)
+    };
+    if laravel::config().app.debug {
+        return read();
+    }
+    let mut manifests = MANIFESTS.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(manifest) = manifests.get(R::ID) {
+        return Some(Arc::clone(manifest));
+    }
+    let manifest = read()?;
+    manifests.insert(R::ID, Arc::clone(&manifest));
+    Some(manifest)
+}
+
+/// The manifest's key of the page `component` of a renderer whose pages are in `pages` with the
+/// file extension `extension`, as `src/pages/Resources/Index.tsx` for `Halogen/Resources/Index`.
+pub(crate) fn page_entry(pages: &str, extension: &str, component: &str) -> Option<String> {
+    let name = component.strip_prefix("Halogen/")?;
+    Some(format!("{pages}/{name}.{extension}"))
+}
+
+/// The files of the renderer `R`'s bundle that the first page of `component` loads before it paints,
+/// in the order that Vite's backend integration guide preloads them: the chunks that the entry
+/// imports, then for one of Halogen's pages, the page's chunk and the chunks it imports, each once.
+/// The error page adds none, since its layout depends on whether the panel admits the user, and
+/// neither does a host's page, whose chunks its own build holds.
+fn preloads<R: Renderer>(component: &str) -> Vec<String> {
+    let Some(manifest) = manifest::<R>() else {
+        return Vec::new();
+    };
+    let mut files = Vec::new();
+    if let Some(entry) = manifest.values().find(|chunk| chunk.is_entry && chunk.file == ENTRY) {
+        imported(&manifest, entry, &mut files);
+    }
+    let page = page_entry(R::PAGES, R::EXTENSION, component)
+        .filter(|_| component != PageComponent::Error.as_str())
+        .and_then(|key| manifest.get(&key));
+    if let Some(page) = page.filter(|page| !files.contains(&page.file)) {
+        files.push(page.file.clone());
+        imported(&manifest, page, &mut files);
+    }
+    files
+}
+
+/// Adds the file of each chunk that `chunk` imports, directly or through another chunk, to `files`,
+/// each once. A chunk that it imports dynamically loads later, and an entry, the script's or a shared
+/// module's, loads at its versioned URL; neither is one of them.
+fn imported(manifest: &Manifest, chunk: &Chunk, files: &mut Vec<String>) {
+    for name in &chunk.imports {
+        let Some(imported_chunk) = manifest.get(name) else {
+            continue;
+        };
+        if imported_chunk.is_entry || files.contains(&imported_chunk.file) {
+            continue;
+        }
+        files.push(imported_chunk.file.clone());
+        imported(manifest, imported_chunk, files);
+    }
 }
 
 #[cfg(test)]
