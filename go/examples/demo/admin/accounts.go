@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 )
@@ -162,7 +163,7 @@ func (InviteStaff) Authorize(_ context.Context, user *models.User) error {
 
 // Handle checks the whole group before creating any account in the panel transaction.
 func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations) (*action.Result, error) {
-	title, ok := halogen.TenantKey[int64](ctx)
+	title, ok := tenancy.Key[int64](ctx)
 	if !ok {
 		return nil, web.Errorf(404, "No publication")
 	}

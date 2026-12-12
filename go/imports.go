@@ -199,7 +199,7 @@ func ImportRow[U auth.Authenticatable](ctx context.Context, panel, tenant, resou
 	}
 	at.Owner = auth.ID(ctx)
 	if tenant, ok := tenantOf(ctx); ok {
-		at.TenantKey = fmt.Sprint(tenant.key)
+		at.TenantKey = fmt.Sprint(tenant.Key)
 	}
 	chosen := make(map[string]*string, len(mapping))
 	for column, header := range mapping {

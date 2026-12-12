@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/tenancy"
 )
 
 // Log keeps the history of panels whose users are U.
@@ -69,7 +70,7 @@ func (l *Log[U]) record(panel, resource, key string) *db.Query {
 }
 
 func tenant(ctx context.Context) *string {
-	if id, ok := halogen.TenantKey[any](ctx); ok {
+	if id, ok := tenancy.Key[any](ctx); ok {
 		return new(fmt.Sprint(id))
 	}
 	return nil

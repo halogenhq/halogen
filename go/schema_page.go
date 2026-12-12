@@ -51,6 +51,8 @@ type Page[D any, U auth.Authenticatable] struct {
 	form            func(probe *bind.Probe, p *D) (bind.Form, error)
 	mount           func(ctx context.Context, user *U) (*D, error)
 	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
+	redirect        func(ctx context.Context, user *U, data D) (string, error)
+	subscription    *bool
 	heading         func(user *U, data *D) string
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
@@ -544,6 +546,13 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err := notification.Send(r); err != nil {
 		return web.Fail(err)
 	}
+	if pg.redirect != nil {
+		url, err := pg.redirect(r, auth.User[U](r), input)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return p.redirectAcross(url)
+	}
 
 	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
 		return web.Redirect(p.base(r) + "/" + frame.path)
@@ -672,7 +681,7 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 }
 
 // sidebarPages returns the panel's pages but its profile, which leads the
-// user menu instead.
+// user menu instead, and the tenant's pages, which the tenant menu links.
 func (p *Panel[U]) sidebarPages() []PanelPage[U] {
-	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile })
+	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile || p.isTenantPage(page) })
 }

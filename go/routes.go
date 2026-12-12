@@ -30,9 +30,13 @@ import (
 // exports' and imports' among them, the
 // panel's uploads, for the endpoint that keeps a file field's upload, and
 // each custom page's halogen.<panel>.<slug>.show, actions and handlers.
-// In a panel with tenants, the dashboard and the resources' routes move
-// under {tenant}, and the panel's own path, home, leads to the user's
-// default tenant. Every route runs the panel's own stack.
+// In a panel with tenants, the dashboard, the resources' and the pages'
+// routes, the tenant menu's actions, tenant-menu.actions, and the billing
+// page, billing, move under {tenant}, or onto the tenant's host with a
+// tenant domain, behind the tenant's subscription when the panel requires
+// one; the panel's own path, home, leads to the user's default tenant, and
+// the page that registers a tenant stays outside any. Every route runs the
+// panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
 	p.passwordResetLinkRoute(route)
 	if p.csp.reports == reportsPanel {
@@ -74,23 +78,33 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
-		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
-			route.Get("/", p.dashboard).Name("dashboard")
-			p.uploadRoute(route.Post("/uploads", p.upload).Name("uploads"))
+		if registration := p.tenantOptions.registration; registration != nil {
+			registration.routes(p, member)
+		}
+		p.tenantGroup(member, func(route *routing.Router) {
+			gated := route.Middleware(p.panelGate())
+			gated.Get("/", p.dashboard).Name("dashboard")
+			p.uploadRoute(gated.Post("/uploads", p.upload).Name("uploads"))
+			p.tenantMenuRoute(route)
+			if p.tenantOptions.billing != nil {
+				route.Get("/"+p.billingSlug(), p.showBilling).Name("billing")
+			}
 			p.resourceRoutes(route)
-			p.pageRoutes(route)
-			p.customPageRoutes(route)
+			p.tenantPageRoutes(route)
 		})
 	})
 }
 
 // resourceRoutes registers each resource's routes under its slug, a nested
 // resource's under its parent's records, and each cluster's own path.
+// Under a tenant, each runs behind the tenant's subscription when it, or a
+// resource that it reaches, requires one.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
-	p.searchRoute(route)
-	p.activityRoute(route)
-	p.dashboardRoutes(route)
-	p.clusterRoutes(route)
+	gated := route.Middleware(p.panelGate())
+	p.searchRoute(gated)
+	p.activityRoute(gated)
+	p.dashboardRoutes(gated)
+	p.clusterRoutes(gated)
 	for _, resource := range p.resources {
 		if parentOf(resource) != nil {
 			continue
@@ -98,7 +112,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
 		p.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
-		route.Prefix("/" + slug).Name(dotted(slug) + ".").Group(func(route *routing.Router) {
+		route.Prefix("/" + slug).Name(dotted(slug) + ".").Middleware(p.resourceGate(resource)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
 			p.nestedRoutes(route, resource)
 		})
@@ -254,7 +268,7 @@ func dotted(slug string) string {
 // tenant's first in a panel with tenants.
 func routeParams(ctx context.Context, params ...any) []any {
 	if tenant, ok := tenantOf(ctx); ok {
-		return append([]any{"tenant", tenant.segment}, params...)
+		return append([]any{"tenant", tenant.Segment}, params...)
 	}
 
 	return params

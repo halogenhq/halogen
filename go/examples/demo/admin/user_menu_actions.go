@@ -8,9 +8,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/navigation"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
@@ -52,7 +52,7 @@ func (ClearMyDrafts) Authorize(_ context.Context, user *models.User) error {
 // then, or waits for the delete. SQLite locks no rows, but its transaction
 // fails, and runs again, when another write overtakes it.
 func (ClearMyDrafts) Handle(ctx context.Context, user *models.User, _ struct{}) (*action.Result, error) {
-	publication, _ := halogen.TenantKey[int64](ctx)
+	publication, _ := tenancy.Key[int64](ctx)
 	count, err := db.TransactionValueWithAttempts(ctx, 3, func(ctx context.Context) (int, error) {
 		drafts, err := model.Query[models.Post]().
 			WhereEq("publication_id", publication).

@@ -44,8 +44,10 @@ func TestTrashAppliesToAggregatesAndCountOrderWithoutAManager(t *testing.T) {
 				table.NewAvgTextColumn(&p.Comments, "id"),
 			).Paginated(100)
 		})
-	comments := halogen.NewResource[models.Comment, models.User]().WithoutCreatePage().
-		TenantOwnershipThrough(func(c *models.Comment) **models.Post { return &c.Post }, func(p *models.Post) *int64 { return &p.PublicationID }).
+	// The fixture's posts are threads, so no resource of the panel owns the
+	// comments' posts: the comments' trash, which the threads' aggregates
+	// leave out, needs no tenant scope of its own.
+	comments := halogen.NewResource[models.Comment, models.User]().WithoutCreatePage().WithoutTenantScope().
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		Policy(halogen.Policy[models.Comment, models.User]{
 			ViewAny: policies.ViewAnyComments, Create: policies.CreateComment, Update: policies.ModerateComment, Delete: policies.ModerateComment, Restore: policies.RestoreComment, ForceDelete: policies.ForceDeleteComment,

@@ -213,3 +213,12 @@ func assignsReviewer(ctx context.Context) error {
 
 	return nil
 }
+
+// IsPublic reports whether anyone on the website may read the post at now:
+// it's published, public, past its publication time and not past its last
+// day.
+func (p *Post) IsPublic(now time.Time) bool {
+	return p.Published && p.Visibility == VisibilityPublic &&
+		(p.PublishedAt == nil || !p.PublishedAt.After(now)) &&
+		(p.ExpiresOn == nil || !p.ExpiresOn.Before(date.Of(now)))
+}
