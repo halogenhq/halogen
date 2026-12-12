@@ -636,7 +636,7 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
             step.label()
         );
     }
-    if let Err(error) = form.check(&[]) {
+    if let Err(error) = form.check_item_form() {
         panic!("the {items}: {error}");
     }
 }

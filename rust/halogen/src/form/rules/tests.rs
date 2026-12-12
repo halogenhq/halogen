@@ -357,6 +357,25 @@ fn a_create_with_expressions_that_never_settle_is_rejected() {
 }
 
 #[test]
+fn a_distinct_field_outside_any_list_keeps_the_form_from_booting() {
+    let form = Form::<Post>::new().components((TextInput::new(Post::TITLE).distinct(),));
+    let error = form.check(&[]).unwrap_err();
+    assert_eq!(error, SchemaError::DistinctOutsideList { field: ["title"] });
+    assert!(
+        error
+            .to_string()
+            .starts_with("`title` is `distinct()`, which only a list checks"),
+        "{error}"
+    );
+
+    let sibling = Form::<Post>::new().components((Select::new(Post::BODY)
+        .options([("a", "A")])
+        .disable_options_when_selected_in_sibling_repeater_items(),));
+    assert_eq!(sibling.check(&[]).unwrap_err().fields(), ["body"]);
+    assert_eq!(sibling.check_item_form(), Ok(()), "a list's items may be distinct");
+}
+
+#[test]
 fn numeric_and_integer_accept_numbers_as_text() {
     let form = Form::<Post>::new().components((
         TextInput::new(Post::TITLE).numeric(),
