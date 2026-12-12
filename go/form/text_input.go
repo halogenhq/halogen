@@ -244,6 +244,21 @@ func (t *TextInput) Step(step float64) *TextInput {
 	return t
 }
 
+// PrefixAction adds an action at the start of the input's box.
+func (t *TextInput) PrefixAction(action Action) *TextInput {
+	t.actions.prefix = append(t.actions.prefix, action)
+
+	return t
+}
+
+// SuffixAction adds an action at the end of the input's box, such as one
+// that copies its value.
+func (t *TextInput) SuffixAction(action Action) *TextInput {
+	t.actions.suffix = append(t.actions.suffix, action)
+
+	return t
+}
+
 // Prefix shows text before the input, such as https:// or a currency sign.
 // It isn't part of the value.
 func (t *TextInput) Prefix(prefix string) *TextInput {

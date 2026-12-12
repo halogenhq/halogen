@@ -76,8 +76,8 @@ func (a *Actions) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	return component, nil, errors.Join(err, actionsErr, componentErr)
 }
 
-// fieldActions are the actions beside a field: next to its hint, and at the
-// start and the end of its input's box.
+// fieldActions are the actions beside a field: next to its hint, and for a
+// text input at the start and the end of its box.
 type fieldActions struct {
 	hint   []Action
 	prefix []Action
@@ -88,21 +88,6 @@ type fieldActions struct {
 // shortens its value.
 func (f *field[F]) HintAction(action Action) F {
 	f.actions.hint = append(f.actions.hint, action)
-
-	return f.self
-}
-
-// PrefixAction adds an action at the start of the field's input's box.
-func (f *field[F]) PrefixAction(action Action) F {
-	f.actions.prefix = append(f.actions.prefix, action)
-
-	return f.self
-}
-
-// SuffixAction adds an action at the end of the field's input's box, such as
-// one that copies its value.
-func (f *field[F]) SuffixAction(action Action) F {
-	f.actions.suffix = append(f.actions.suffix, action)
 
 	return f.self
 }
