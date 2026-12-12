@@ -24,7 +24,9 @@ use crate::http::handlers::dashboard;
 use crate::origin::Origin;
 use crate::page::{record_page_path, relation_slug};
 use crate::panel::{AnyPanel, Panels};
-use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
+use crate::relation_manager::{
+    LINKED, ManagerAction, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name,
+};
 use crate::resource::key_segment;
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
@@ -1340,6 +1342,19 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
         self.app
             .post(self.url(&format!("/actions/{}", A::ACTION.name())))
             .json(json!({ "records": keys }))
+    }
+
+    /// Runs `AttachAction` on the records whose keys are `keys`, with `join_row`, the values of the
+    /// manager's `join_row_form`, for each join row it writes, as in
+    /// `attach([news.id], FormData::new().set(Beat::lead_editor, true))`.
+    #[track_caller]
+    pub fn attach<J>(&self, keys: impl IntoIterator<Item = impl Display>, join_row: FormData<J>) -> TestRequest {
+        let keys: Vec<String> = keys.into_iter().map(|key| key.to_string()).collect();
+        let mut input = join_row.into_values();
+        input.insert(LINKED.to_owned(), json!(keys));
+        self.app
+            .post(self.url(&format!("/actions/{}", ManagerAction::Attach.name())))
+            .json(Value::Object(input))
     }
 
     /// Fetches the records that the header action `A` may link, whose title contains `search`.

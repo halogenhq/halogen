@@ -29,6 +29,15 @@ pub(crate) struct Manager {
     pub badge: Option<(Ident, bool)>,
     /// The `is_visible` function, which shows the tab for some owners only.
     pub is_visible: Option<Ident>,
+    /// The `join_row_form` function, whose fields `AttachAction`'s modal adds to fill each join row.
+    pub join_row: Option<JoinRowForm>,
+}
+
+/// A manager's `fn join_row_form(form: Form<Beat>) -> Form<Beat>`: the join row and the columns that
+/// its body names, whose setters write the attached rows.
+pub(crate) struct JoinRowForm {
+    pub row: Type,
+    pub columns: Vec<Ident>,
 }
 
 #[derive(Default)]
@@ -219,6 +228,13 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         Some(visible) => Some(visible.sig.ident.clone()),
         None => None,
     };
+    let join_row = function("join_row_form").map(join_row_form).transpose()?;
+    if let (Some(join_row), None) = (&join_row, uses.attach) {
+        return Err(syn::Error::new_spanned(
+            &join_row.row,
+            "`join_row_form` fills the join rows that `AttachAction` writes: add it to `header_actions`",
+        ));
+    }
     let [label, model_label, plural_model_label] = labels.map(|(_, value)| value);
     crate::args::check_labels(&model_label, &plural_model_label, None)?;
     let record_title_attribute = record_title_attribute
@@ -295,8 +311,55 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             uses,
             badge,
             is_visible,
+            join_row,
         },
     ))
+}
+
+/// Reads `fn join_row_form(form: Form<Beat>) -> Form<Beat>`: its join row, and the columns of the
+/// join row that its body names as `Beat::since`.
+fn join_row_form(function: &syn::ImplItemFn) -> syn::Result<JoinRowForm> {
+    struct Columns<'a>(&'a Ident, Vec<Ident>);
+
+    impl<'ast> Visit<'ast> for Columns<'_> {
+        fn visit_path(&mut self, path: &'ast Path) {
+            if let [.., row, column] = &path.segments.iter().collect::<Vec<_>>()[..]
+                && row.ident == *self.0
+                && !self.1.contains(&column.ident)
+            {
+                self.1.push(column.ident.clone());
+            }
+            visit::visit_path(self, path);
+        }
+    }
+
+    let usage = "`join_row_form` takes and returns the join row's form: \
+                 `fn join_row_form(form: Form<Beat>) -> Form<Beat>`";
+    if let Some(asyncness) = function.sig.asyncness {
+        return Err(syn::Error::new_spanned(asyncness, usage));
+    }
+    let row = match function.sig.inputs.first() {
+        Some(syn::FnArg::Typed(input)) => match &*input.ty {
+            Type::Path(form) => match &form.path.segments.last().map(|segment| &segment.arguments) {
+                Some(PathArguments::AngleBracketed(arguments)) => match arguments.args.first() {
+                    Some(GenericArgument::Type(row)) => Some(row.clone()),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    };
+    let row = row.ok_or_else(|| syn::Error::new_spanned(&function.sig, usage))?;
+    let Type::Path(path) = &row else {
+        return Err(syn::Error::new_spanned(&row, usage));
+    };
+    let ident = &path.path.segments.last().expect("a path has a segment").ident;
+    let mut finder = Columns(ident, Vec::new());
+    finder.visit_block(&function.block);
+    let columns = finder.1;
+    Ok(JoinRowForm { row, columns })
 }
 
 /// Where `header_actions`, `record_actions` and `toolbar_actions` name the actions that depend on the
@@ -348,6 +411,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         relation,
         foreign_key,
         uses,
+        join_row,
         ..
     } = manager;
     let relation_name = LitStr::new(&relation.unraw().to_string(), relation.span());
@@ -362,12 +426,57 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
     };
     let attach_fn = uses.attach.map(|span| {
         let relation = many_to_many(span);
-        quote! {
-            /// Attaches `record` to `owner`, through the relation's join table.
-            async fn attach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
-                #relation
-                relation(owner).attach(record).await
-            }
+        match join_row {
+            None => quote! {
+                /// Attaches `record` to `owner`, through the relation's join table.
+                async fn attach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
+                    #relation
+                    relation(owner).attach(record).await
+                }
+            },
+            Some(JoinRowForm { row, columns }) => quote! {
+                /// Attaches `record` to `owner`, through the relation's join table, with the join row's
+                /// defaults.
+                async fn attach(owner: &OwnerModel, record: &ResourceModel) -> ::laravel::Result<()> {
+                    attach_joined(owner, record, ::core::convert::From::from(<#row>::values())).await
+                }
+
+                /// Attaches `record` to `owner`, through the relation's join table, with `values` in
+                /// its join row.
+                async fn attach_joined(
+                    owner: &OwnerModel,
+                    record: &ResourceModel,
+                    values: ::laravel::model::JoinValues<#row>,
+                ) -> ::laravel::Result<()> {
+                    #relation
+                    relation(owner).attach((record, values)).await
+                }
+
+                /// The join row's values that the fields of `form`, the manager's `join_row_form`,
+                /// take from `input`, the attach modal's, once they pass the fields' rules.
+                async fn join_values(
+                    form: &::halogen::form::Form<#row>,
+                    user: &#user,
+                    input: &::halogen::json::Map<::std::string::String, Value>,
+                ) -> ::laravel::Result<::laravel::model::JoinValues<#row>> {
+                    fn decode<T: ::halogen::form::FormValue>(
+                        _: ::laravel::model::Column<#row, T>,
+                        value: Value,
+                    ) -> ::laravel::Result<T::Input> {
+                        T::decode(value).ok_or_else(|| ::laravel::abort(422))
+                    }
+                    let mut values = ::halogen::relation_manager::validate_join_row(form, user, input).await?;
+                    let mut row = <#row>::values();
+                    #(
+                        if let ::core::option::Option::Some(value) =
+                            values.remove(::halogen::ModelColumn::name(&<#row>::#columns))
+                        {
+                            row = row.#columns(decode(<#row>::#columns, value)?);
+                        }
+                    )*
+                    ::core::result::Result::Ok(::core::convert::From::from(row))
+                }
+            },
         }
     });
     let detach_fn = uses.detach.map(|span| {
@@ -444,12 +553,53 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
         }
     });
+    let attach_call = match join_row {
+        Some(_) => quote!(attach_joined),
+        None => quote!(attach),
+    };
+    // The values of an attach's join rows, which `link` validates before it finds the records.
+    let (join_values_let, join_values) = match join_row {
+        Some(_) => (
+            quote! {
+                let join_values = match action {
+                    ::halogen::relation_manager::ManagerAction::Attach => {
+                        ::core::option::Option::Some(join_values(&self.join_row_form, user, input).await?)
+                    }
+                    _ => ::core::option::Option::None,
+                };
+            },
+            quote!(, ::core::clone::Clone::clone(join_values.as_ref().ok_or_else(|| ::laravel::abort(500))?)),
+        ),
+        None => (quote!(let _ = input;), TokenStream::new()),
+    };
+    // An attach's modal holds the join-row form's fields below its select.
+    let join_row_schema = join_row.as_ref().map(|_| {
+        quote! {
+            if entry.action() == ::halogen::relation_manager::ManagerAction::Attach {
+                let (form, _) = self.join_row_form.schema_for(user).await?;
+                schema.schema.get_or_insert_with(::std::vec::Vec::new).extend(form.components);
+            }
+        }
+    });
+    let (join_row_field, join_row_construct) = match join_row {
+        Some(JoinRowForm { row, .. }) => (
+            quote!(join_row_form: ::halogen::form::Form<#row>,),
+            quote! {
+                join_row_form: {
+                    let form = Self::join_row_form(::halogen::form::Form::new());
+                    problems.extend(::halogen::relation_manager::join_row_problems(::core::stringify!(#resource), &form));
+                    form
+                },
+            },
+        ),
+        None => (TokenStream::new(), TokenStream::new()),
+    };
     let link_arms = {
         let attach = uses.attach.map(|_| {
             quote! {
                 ::halogen::relation_manager::ManagerAction::Attach => {
                     allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                    attach(scope.owner, &record).await?;
+                    #attach_call(scope.owner, &record #join_values).await?;
                 }
             }
         });
@@ -513,6 +663,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
                 let meta = <ResourceModel as ::laravel::model::Model>::META;
+                #join_values_let
                 // A Precognition request is authorized as the run is, and stops before it links.
                 if ::halogen::macro_support::is_precognitive() {
                     for key in keys {
@@ -564,7 +715,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     } else {
         quote! {
-            let _ = (user, action, keys, database_transactions);
+            let _ = (user, action, keys, input, database_transactions);
             ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
         }
     };
@@ -1058,13 +1209,13 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                             _ => self.related.authorization().can_view_any(::core::option::Option::Some(user)).await?,
                         };
                         if allowed {
-                            items.push(::halogen::schema::ActionItem::from(
-                                entry.to_schema(
-                                    &self.labels.model_label.text(),
-                                    &self.labels.plural_model_label.text(),
-                                    #title_option,
-                                ),
-                            ));
+                            let mut schema = entry.to_schema(
+                                &self.labels.model_label.text(),
+                                &self.labels.plural_model_label.text(),
+                                #title_option,
+                            );
+                            #join_row_schema
+                            items.push(::halogen::schema::ActionItem::from(schema));
                         }
                     }
                     let can = |ability| ::halogen::ResourceAuthorization::<#user>::can(self, user, ability);
@@ -1081,6 +1232,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 user: &'a #user,
                 action: &'a str,
                 keys: &'a [::std::string::String],
+                input: &'a ::halogen::json::Map<::std::string::String, Value>,
                 database_transactions: bool,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 #link
@@ -1126,8 +1278,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             record_actions: ::halogen::action::Actions<#resource>,
             toolbar_actions: ::halogen::action::BulkActions<#resource>,
             header_actions: ::halogen::relation_manager::HeaderActions<#resource>,
+            #join_row_field
         },
-        construct_fields: quote!(record_actions, toolbar_actions, header_actions,),
+        construct_fields: quote!(record_actions, toolbar_actions, header_actions, #join_row_construct),
         table_actions_schema: quote! {
             record_actions: resource.record_actions.to_schema(),
             toolbar_actions: resource.toolbar_actions.to_schema(),
@@ -1372,6 +1525,77 @@ mod tests {
         assert!(
             expanded.contains("fn queued_actions (& self)"),
             "the boot asks the manager for its queued actions: {expanded}"
+        );
+    }
+
+    #[test]
+    fn an_attach_writes_the_join_row_that_its_form_fills() {
+        let manager = quote!(
+            impl BeatsRelationManager {
+                fn form(form: Form<Category>) -> Form<Category> {
+                    form
+                }
+
+                fn table(table: Table<Category>) -> Table<Category> {
+                    table
+                }
+
+                fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+                    actions.add::<AttachAction>()
+                }
+
+                fn join_row_form(form: Form<Beat>) -> Form<Beat> {
+                    form.components((Toggle::new(Beat::lead_editor), DatePicker::new(Beat::since)))
+                }
+            }
+        );
+        let expanded = expand(
+            quote!(relationship = User::categories, record_title_attribute = Category::name),
+            manager,
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            expanded.contains("relation (owner) . attach ((record , values))"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("row = row . lead_editor (decode (< Beat > :: lead_editor , value) ?)"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("row = row . since (decode (< Beat > :: since , value) ?)"),
+            "{expanded}"
+        );
+        assert!(
+            expanded.contains("join_row_form : :: halogen :: form :: Form < Beat >"),
+            "{expanded}"
+        );
+    }
+
+    #[test]
+    fn a_join_row_form_needs_an_attach() {
+        let manager = quote!(
+            impl BeatsRelationManager {
+                fn form(form: Form<Category>) -> Form<Category> {
+                    form
+                }
+
+                fn table(table: Table<Category>) -> Table<Category> {
+                    table
+                }
+
+                fn join_row_form(form: Form<Beat>) -> Form<Beat> {
+                    form
+                }
+            }
+        );
+        let error = expand(quote!(relationship = User::categories), manager)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.starts_with("`join_row_form` fills the join rows that `AttachAction` writes"),
+            "{error}"
         );
     }
 }

@@ -8,7 +8,7 @@ use app::admin::relation_managers::{BeatsRelationManager, PostsRelationManager, 
 use app::admin::resources::StaffResource;
 use app::models::{Beat, Category, Post, Role, Stage, Tag, User};
 use halogen::Status;
-use halogen::action::{AssociateAction, AttachAction, DeleteAction, DissociateAction};
+use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::testing::prelude::*;
 use laravel::event;
@@ -855,9 +855,34 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
         .equals(&format!("{prop}.resource.table.columns.2.name"), "since")
         .equals(&format!("{prop}.resource.table.headerActions.0.name"), "attach");
 
-    // An attached beat starts with the join row's defaults: no lead, and no date recorded.
+    // The attach modal asks for the beat's lead and start below its picker.
+    reload
+        .equals(
+            &format!("{prop}.resource.table.headerActions.0.schema.1.name"),
+            "lead_editor",
+        )
+        .equals(&format!("{prop}.resource.table.headerActions.0.schema.2.name"), "since");
+
+    // A start that isn't a date is refused, and nothing is attached.
+    app.post(format!(
+        "/admin/forge/staff/{}/relations/categories/actions/attach",
+        editor.id
+    ))
+    .header("accept", "application/json")
+    .json(json!({ "records": [releases.id.to_string()], "since": "next spring" }))
+    .acting_as_staff(&admin)
+    .await
+    .assert_invalid(&["since"]);
+    assert_eq!(editor.categories().get().await?.len(), 1);
+
+    // An attached beat takes the lead and the start that the modal set.
     beats
-        .link::<AttachAction>([releases.id])
+        .attach(
+            [releases.id],
+            FormData::new()
+                .set(Beat::lead_editor, true)
+                .set(Beat::since, Some(civil::date(2026, 12, 1))),
+        )
         .acting_as_staff(&admin)
         .await
         .assert_redirect();
@@ -873,7 +898,10 @@ async fn a_beats_row_shows_its_join_row_and_an_attach_adds_one(app: Application)
         .collect();
     assert_eq!(
         rows,
-        [("News", true, Some(civil::date(2024, 3, 1))), ("Releases", false, None)]
+        [
+            ("News", true, Some(civil::date(2024, 3, 1))),
+            ("Releases", true, Some(civil::date(2026, 12, 1)))
+        ]
     );
     Ok(())
 }

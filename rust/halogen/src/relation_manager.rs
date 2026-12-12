@@ -41,11 +41,12 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use laravel::str::Str;
+use laravel::validation::{Rule, Rules};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::action::RecordLessAction;
-use crate::form::OPTIONS_LIMIT;
+use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads};
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
@@ -152,11 +153,14 @@ pub trait BoundRelation<U>: Resource<U> {
     /// Runs the header action named `action`, `attach` or `associate`, on the records whose keys are
     /// `keys`: each must be one that [`linkable`](Self::linkable) offers. An action that the manager
     /// doesn't have is a `404`, one the user may not run a `403`, and a record it can't link a `422`.
+    /// An attach writes each join row with the values of the manager's `join_row_form` in `input`,
+    /// the modal's, once they pass its fields' rules.
     fn link<'a>(
         &'a self,
         user: &'a U,
         action: &'a str,
         keys: &'a [String],
+        input: &'a Map<String, Value>,
         database_transactions: bool,
     ) -> BoxFuture<'a, ()>;
 
@@ -887,6 +891,57 @@ impl HeaderAction {
 /// The field of `AttachAction`'s and `AssociateAction`'s modal that holds the keys of the records to
 /// link.
 pub const LINKED: &str = "records";
+
+/// The values that `user` gave the fields of `form`, a manager's `join_row_form`, in `input`, the
+/// attach modal's, once they pass the fields' rules, as the fields write them.
+pub async fn validate_join_row<J: 'static, U: Send + Sync + 'static>(
+    form: &Form<J>,
+    user: &U,
+    input: &Map<String, Value>,
+) -> laravel::Result<Map<String, Value>> {
+    let unique = |_| -> Rule { unreachable!("the boot check refuses a join-row form's unique field") };
+    let validated = FormInput::validate(
+        form,
+        Operation::Create,
+        user,
+        input.clone(),
+        None,
+        Rules::new(),
+        &[],
+        &[],
+        unique,
+    )
+    .await?;
+    Ok(validated.into_values())
+}
+
+/// What `manager`'s `join_row_form` holds that a join row can't take: a `unique` field, since the
+/// join table's own unique index decides, a relationship select, whose choices no resource of the
+/// join row scopes, and a file field, which a manager's modal doesn't upload.
+pub fn join_row_problems<J: 'static>(manager: &str, form: &Form<J>) -> Vec<String> {
+    let mut problems = Vec::new();
+    for field in form.fields() {
+        let name = field.name();
+        if field.is_unique() || field.has_unique_in() {
+            problems.push(format!(
+                "{manager}'s `join_row_form` checks `{name}` with `unique`, which a join row can't take: \
+                 give the join table a unique index"
+            ));
+        }
+        if field.relationship().is_some() {
+            problems.push(format!(
+                "{manager}'s `join_row_form` has `{name}` as a relationship select, whose records no resource \
+                 of the join row scopes: give it `options`"
+            ));
+        }
+    }
+    if has_uploads(form) {
+        problems.push(format!(
+            "{manager}'s `join_row_form` has a file field, which a relation manager's modal doesn't upload"
+        ));
+    }
+    problems
+}
 
 /// An action of a relation manager's table header: [`CreateAction`], [`AttachAction`] or
 /// [`AssociateAction`].
