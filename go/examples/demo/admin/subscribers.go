@@ -56,8 +56,10 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 		}).
 		Table(func(s *models.Subscriber) *table.Table {
 			return table.New(
-				table.NewTextColumn(&s.Email).Sortable().Searchable(),
-				table.NewTextColumn(&s.FirstName).Label("Name").Sortable().Searchable(),
+				// A bounced address or a reader who wrote in is looked up by
+				// the address alone, and by name apart from it.
+				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
+				table.NewTextColumn(&s.FirstName).Label("Name").Sortable().SearchableIndividually(),
 				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(
 					table.ValueColor(models.SubscriberStatusPending, schema.ColorWarning),
 					table.ValueColor(models.SubscriberStatusSubscribed, schema.ColorSuccess),
@@ -67,7 +69,14 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 			).
 				// A reader is looked up by their last name too, which the
 				// Name column leaves out.
-				Searchable(&s.LastName)
+				Searchable(&s.LastName).
+				// A part of an address or a name finds a reader among a
+				// million through a trigram index.
+				SearchMode(schema.SearchModeTrigram).
+				// The team searches and filters the list rather than reading
+				// it to its end, so the list counts its first 10,000 readers
+				// and no more, and a search narrows it to an exact count.
+				CountLimit(10_000)
 		}).
 		// The mailing list as a workbook, for the newsletter's mailing
 		// service and its sponsors' reports, or as a CSV file. A workbook
