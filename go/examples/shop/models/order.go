@@ -167,6 +167,8 @@ type Order struct {
 	User     *User       `json:"user,omitzero" model:"belongs_to"`
 	// ItemsCount is how many lines the order has, which the list loads.
 	ItemsCount *int64 `json:"items_count,omitzero" model:"count"`
+	// ItemsSumQuantity is how many units the order's lines hold together.
+	ItemsSumQuantity *int64 `json:"items_sum_quantity,omitzero" model:"sum=items.quantity"`
 }
 
 // RouteKeyName names an order in its URLs by its number.

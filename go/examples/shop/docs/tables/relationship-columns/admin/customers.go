@@ -1,0 +1,60 @@
+package admin
+
+import (
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+)
+
+//#region tables/relationship-columns/4
+
+// OrdersTable lists the customers with how many orders each has placed.
+func OrdersTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewCountTextColumn(&c.Orders).Label("Orders").Sortable(),
+	)
+}
+
+//#endregion tables/relationship-columns/4
+
+//#region tables/relationship-columns/6
+
+// SpentTable lists the customers with what their orders came to.
+func SpentTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewSumTextColumn(&c.Orders, "total").Label("Spent").Money("USD"),
+	)
+}
+
+//#endregion tables/relationship-columns/6
+
+//#region tables/relationship-columns/7
+
+// AverageOrderTable lists the customers with what their average order came
+// to.
+func AverageOrderTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewAvgTextColumn(&c.Orders, "total").Label("Average order").Money("USD"),
+	)
+}
+
+//#endregion tables/relationship-columns/7
+
+//#region tables/relationship-columns/8
+
+// ContactTable lists the customers by the number the team calls, or else
+// the address it writes to.
+func ContactTable(c *models.Customer) *table.Table {
+	return table.New(
+		table.NewComputedTextColumn("contact", func(customer *models.Customer) any {
+			if customer.Phone != nil {
+				return *customer.Phone
+			}
+			return customer.Email
+		}).
+			SortableBy(&c.Email).
+			SearchableBy(&c.Phone, &c.Email),
+	)
+}
+
+//#endregion tables/relationship-columns/8

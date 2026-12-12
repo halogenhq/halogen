@@ -42,6 +42,16 @@ func TeamMemberFields(in *TeamMember) []form.Component {
 
 //#endregion forms/text-input/6
 
+//#region forms/text-input/7
+
+// RevealableFields take the member's password, with a button that shows
+// it as they type it.
+func RevealableFields(in *TeamMember) []form.Component {
+	return []form.Component{form.NewTextInput(&in.Password).Password().Revealable()}
+}
+
+//#endregion forms/text-input/7
+
 //#region forms/text-input/9
 
 // ShippingInput is a parcel's weight, kept as the text the user typed.

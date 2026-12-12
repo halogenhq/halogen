@@ -25,6 +25,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_004001_add_lock_version_to_orders_table", Run: addLockVersionToOrdersTable},
 	{Name: "2026_12_10_006000_create_tags_table", Run: createTagsTable},
 	{Name: "2026_12_10_006001_create_product_tag_table", Run: createProductTagTable},
+	{Name: "2026_12_10_006002_add_color_and_image_to_categories_table", Run: addColorAndImageToCategoriesTable},
 	{Name: "2026_12_10_006003_add_sale_and_manual_to_products_table", Run: addSaleAndManualToProductsTable},
 	{Name: "2026_12_10_006004_add_preferences_to_customers_table", Run: addPreferencesToCustomersTable},
 	{Name: "2026_12_10_006005_add_delivery_to_orders_table", Run: addDeliveryToOrdersTable},
@@ -85,6 +86,7 @@ func createProductsTable(ctx context.Context) error {
 		table.Integer("stock").Default(0)
 		table.String("status").Default("draft")
 		table.Boolean("featured").Default(false)
+		table.JSON("images").Nullable()
 		table.Timestamps()
 		table.Index("name")
 	})
@@ -170,6 +172,15 @@ func createProductTagTable(ctx context.Context) error {
 		table.ForeignID("tag_id").Constrained().CascadeOnDelete()
 		table.Unique("product_id", "tag_id")
 		table.Index("tag_id")
+	})
+}
+
+// addColorAndImageToCategoriesTable adds a shelf's accent color and its
+// banner's path.
+func addColorAndImageToCategoriesTable(ctx context.Context) error {
+	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
+		table.String("color").Length(32).Nullable()
+		table.String("image").Nullable()
 	})
 }
 

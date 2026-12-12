@@ -1,0 +1,32 @@
+// Package models holds the supplier of the Go edition's page "Relation
+// managers" (docs/go/resources/relation-managers.md), beside Shop's models
+// that its samples name.
+package models
+
+import (
+	"time"
+
+	shop "shop/models"
+)
+
+// Product and User are Shop's.
+type (
+	Product = shop.Product
+	User    = shop.User
+)
+
+//#region resources/relation-managers/4
+
+// Supplier is a company that the shop buys products from, which the
+// product_supplier join table links to them.
+type Supplier struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Products []Product `json:"products,omitzero" model:"belongs_to_many"`
+}
+
+//#endregion resources/relation-managers/4

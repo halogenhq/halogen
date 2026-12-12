@@ -1,8 +1,14 @@
 {
   "title": "Tables",
   "pages": [
+    "---Guides---",
+    "tabs",
+    "---Columns---",
+    "relationship-columns",
+    "image-column",
     "---Filters---",
     "ternary-filter",
+    "date-filter",
     "query-filter"
   ]
 }
