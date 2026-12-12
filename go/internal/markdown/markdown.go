@@ -30,7 +30,8 @@ var documents = goldmark.New(
 )
 
 // Document renders source, a notification's body, to sanitized HTML, its
-// paragraphs and tables kept.
+// paragraphs and tables kept, each block ending its line as CommonMark's
+// reference renderer ends it.
 func Document(source string) string {
 	var rendered bytes.Buffer
 	if err := documents.Convert([]byte(source), &rendered); err != nil {
@@ -38,7 +39,7 @@ func Document(source string) string {
 		panic(err)
 	}
 
-	return Sanitize(strings.TrimSpace(rendered.String()))
+	return Sanitize(rendered.String())
 }
 
 // HTML renders source to sanitized HTML. A single paragraph loses its <p>,

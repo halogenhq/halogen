@@ -75,13 +75,17 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 	if title == nil {
 		return Records{}, fmt.Errorf("%s has no %s column to show its records by", t, choices.Title)
 	}
-	searched := []string{choices.Title}
+	searched := Searched{Columns: []string{choices.Title}}
 	if len(choices.Search) > 0 {
-		searched = choices.Search
+		searched.Columns = choices.Search
 	}
-	for _, column := range searched {
+	_, text := Columns(t)
+	for _, column := range searched.Columns {
 		if !columns[column] {
 			return Records{}, fmt.Errorf("%s has no %s column to search its records by", t, column)
+		}
+		if !slices.Contains(text, column) {
+			searched.Exact = append(searched.Exact, column)
 		}
 	}
 	if choices.Limit < 0 {
@@ -150,7 +154,7 @@ func NewRecords[R any](choices Choices[R]) (Records, error) {
 			return parsed, nil
 		},
 		Options: func(ctx context.Context, query OptionsQuery) ([]schema.SelectOption, error) {
-			b := Search(ctx, base(ctx, query.Base), searched, nil, query.Search)
+			b := Search(ctx, base(ctx, query.Base), searched, query.Search)
 			found, err := OrderBy(ctx, b, choices.Title, false).Limit(cmp.Or(query.Limit, limit)).Get(ctx)
 			if err != nil {
 				return nil, err

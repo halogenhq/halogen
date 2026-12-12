@@ -260,3 +260,42 @@ func sameKeys(t *testing.T, value []byte, keys ...string) bool {
 
 	return slices.Equal(got, keys)
 }
+
+func TestAWritersEditSavesItselfQuietlyAndConflictsAsASaveWould(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	author, editor := actAs(client.Client.NewBrowser(), "author"), actAs(client.Client.NewBrowser(), "editor")
+	writer, err := model.Query[models.User]().WhereEq("email", "author@example.com").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Without a cover, whose license the partial save would have to send.
+	post, err := model.Query[models.Post]().WhereEq("user_id", writer.ID).WhereEq("published", false).WhereNull("cover").OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
+	page := author.Get(edit+"/edit").AssertOK().AssertProp("resource.autosave", 5000)
+	posts := halogentest.ResourceAt("/admin/forge/posts").SubmittedFrom(t, page)
+
+	// The autosave stays on the edit page without a toast, since the form's
+	// bar says it saved.
+	saved := posts.Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Half", "version": page.Prop[any]("record.version")}).
+		AssertRedirect(edit + "/edit")
+	halogentest.AssertNotNotified(t, saved)
+	mine := author.Get(edit + "/edit").AssertOK().Prop[any]("record.version")
+
+	// Once the editor saves, the writer's next autosave conflicts, as a save
+	// would, and writes nothing.
+	editor.From(edit+"/edit").
+		PatchJSON(edit, map[string]any{"title": "Theirs", "excerpt": "Half", "version": mine}).
+		AssertRedirect(edit + "/edit")
+	conflict := posts.Autosave(t, author, post.ID, map[string]any{"title": post.Title, "excerpt": "Whole", "version": mine}).
+		AssertFlash("conflict.theirs.title", "Theirs")
+	halogentest.AssertNotNotified(t, conflict)
+	stored, err := model.Query[models.Post]().WhereEq("id", post.ID).First(ctx)
+	if err != nil || stored.Excerpt == nil || *stored.Excerpt != "Half" || stored.Title != "Theirs" {
+		t.Errorf("the post holds %q, %v: %v", stored.Title, stored.Excerpt, err)
+	}
+}

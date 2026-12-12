@@ -88,6 +88,9 @@ func (m Message) Validate() error {
 		if action.URL != nil && !safeurl.IsSafe(*action.URL) {
 			return fmt.Errorf("databasenotifications: the %s action of the notification %q opens %s: a notification's action opens a relative URL, or one whose scheme is http, https, mailto or tel", action.Name, m.Title, *action.URL)
 		}
+		if action.RunURL != nil && !safeurl.IsWeb(*action.RunURL) {
+			return fmt.Errorf("databasenotifications: the %s action of the notification %q runs at %s: a notification's action runs at a relative URL, or one whose scheme is http or https", action.Name, m.Title, *action.RunURL)
+		}
 	}
 
 	return nil
@@ -118,6 +121,12 @@ func (n *Notifications) now(ctx context.Context) time.Time {
 // mine is the query of user's notifications.
 func (n *Notifications) mine(user string) *db.Query {
 	return db.Table(n.table).WhereEq("user_id", user)
+}
+
+// HasTable reports whether the database on ctx has the table that keeps the
+// notifications.
+func (n *Notifications) HasTable(ctx context.Context) (bool, error) {
+	return db.From(ctx).Schema().HasTable(ctx, n.table)
 }
 
 // UnreadCount returns how many of user's notifications are unread.

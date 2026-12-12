@@ -49,10 +49,12 @@ import (
 	colorentry "shop/docs/infolists/color-entry/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
+	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
 	cancelled "shop/docs/notifications/database/notifications"
+	notificationoptions "shop/docs/notifications/reference/notifications"
 	editpage "shop/docs/resources/edit-page/admin"
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
@@ -165,6 +167,9 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/10":       productInfolist(iconentry.MediumFeaturedInfolist),
 	"infolists/key-value-entry/1":   productInfolist(keyvalueentry.SpecificationsInfolist),
 	"infolists/key-value-entry/4":   productInfolist(keyvalueentry.DetailedSpecificationsInfolist),
+	"infolists/repeatable-entry/1":  customerInfolist(repeatableentry.OrdersInfolist),
+	"infolists/repeatable-entry/4":  customerInfolist(repeatableentry.AddressesInfolist),
+	"infolists/repeatable-entry/7":  customerInfolist(repeatableentry.PlainAddressesInfolist),
 	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
 	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
 	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
@@ -223,11 +228,21 @@ func overview(stat func() *widgets.Stat) func() any {
 // toastScenes builds the notification of each previewed Go sample of the
 // notifications, by its ID, which the Rust scene draws as its one toast.
 var toastScenes = map[string]func() *halogen.Notification{
-	"notifications/broadcast/3": broadcast.LowStockNotification,
-	"notifications/broadcast/5": broadcast.SoldOutNotification,
-	"notifications/database/5":  databasenotifications.LowStockNotification,
-	"notifications/database/7":  databasenotifications.SoldOutNotification,
-	"notifications/database/9":  cancelled.CancelledNotification,
+	"notifications/broadcast/3":  broadcast.LowStockNotification,
+	"notifications/broadcast/5":  broadcast.SoldOutNotification,
+	"notifications/database/5":   databasenotifications.LowStockNotification,
+	"notifications/database/7":   databasenotifications.SoldOutNotification,
+	"notifications/database/9":   cancelled.CancelledNotification,
+	"notifications/reference/1":  notificationoptions.SavedNotification,
+	"notifications/reference/2":  notificationoptions.ShippedNotification,
+	"notifications/reference/3":  notificationoptions.OutOfStockNotification,
+	"notifications/reference/4":  notificationoptions.ShippingFailedNotification,
+	"notifications/reference/5":  notificationoptions.StockNotification,
+	"notifications/reference/6":  notificationoptions.GiftNotification,
+	"notifications/reference/7":  notificationoptions.ShippingNotification,
+	"notifications/reference/8":  notificationoptions.ColoredShippingNotification,
+	"notifications/reference/9":  notificationoptions.OrderNotification,
+	"notifications/reference/12": notificationoptions.PriceListNotification,
 }
 
 // pageScene is a sample's resource, which the test registers alone in

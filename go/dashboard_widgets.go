@@ -104,8 +104,8 @@ func (r *Resource[M, U]) narrowQuery(ctx context.Context, query any) any {
 	return r.narrow(ctx, builder)
 }
 
-// bindWidgets binds items over target, refusing two of one name, whose data
-// one prop of the page would hold.
+// bindWidgets binds items over target, refusing a widget placed twice and
+// two of one name, whose data one prop of the page would hold.
 func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]bind.Widget, []error) {
 	var bound []bind.Widget
 	var problems []error
@@ -120,8 +120,12 @@ func bindWidgets(items []WidgetItem, target bind.WidgetTarget, place string) ([]
 				problems = append(problems, fmt.Errorf("its %s %s shows on %q, which is no page of a resource: give On halogen.WidgetPageIndex, WidgetPageEdit or WidgetPageView", place, widget.Name, page))
 			}
 		}
-		if slices.ContainsFunc(bound, func(other bind.Widget) bool { return other.Name == widget.Name }) {
-			problems = append(problems, fmt.Errorf("its %ss hold two widgets named %s, whose data one prop of the page would hold", place, widget.Name))
+		if other := slices.IndexFunc(bound, func(other bind.Widget) bool { return other.Name == widget.Name }); other >= 0 {
+			if bound[other].Type == widget.Type {
+				problems = append(problems, fmt.Errorf("its %ss place the %s widget twice: place it once", place, widget.Name))
+			} else {
+				problems = append(problems, fmt.Errorf("its %ss %s and %s share the name %s: give one of them another with a Name method", place, bound[other].Type, widget.Type, widget.Name))
+			}
 			continue
 		}
 		bound = append(bound, widget)
@@ -183,6 +187,9 @@ func (p *Panel[U]) widgetProps(r *web.Request, widgets []bind.Widget, run bind.W
 		}
 		run := run
 		run.Query = scopedQuery(r.URL.RawQuery, widget.Name)
+		run.Table = func(ctx context.Context, model reflect.Type, defaults bind.TableDefaults) (any, error) {
+			return p.tableData(namespaced(r.WithContext(ctx), widget.Name), model, defaults)
+		}
 		schemas = append(schemas, widgetSchema(r, widget, run))
 		data := func(ctx context.Context) (jsontext.Value, error) { return p.widgetData(ctx, widget, run) }
 		var prop *inertia.Prop

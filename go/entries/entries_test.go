@@ -358,22 +358,24 @@ func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {
 	}
 }
 
-func TestARepeatableEntryLoadsTheRelationshipsThatItsItemsRead(t *testing.T) {
-	shown := bound(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).Schema(func(c *comment) []form.Component {
-			return []form.Component{entries.NewTextEntry(&c.Body), entries.NewRelationshipTextEntry(&c.Author, "name")}
-		}))
-	})
-
-	if got := strings.Join(shown.Entries[0].Relations, " "); got != "comments comments.author" {
-		t.Errorf("the entry loads %s", got)
+func TestARepeatableEntrysItemsShowNoRelationship(t *testing.T) {
+	for name, build := range map[string]func(p *post) *entries.Infolist{
+		"related records": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).Schema(func(c *comment) []form.Component {
+				return []form.Component{entries.NewTextEntry(&c.Body), entries.NewRelationshipTextEntry(&c.Author, "name")}
+			}))
+		},
+		"a JSON column's items": func(p *post) *entries.Infolist {
+			return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(c *comment) []form.Component {
+				return []form.Component{entries.NewRelationshipTextEntry(&c.Author, "name")}
+			}))
+		},
+	} {
+		_, err := infolist(t, build)
+		if want := "items show their own columns alone, but its author__name entry reads their author relationship"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: the boot error doesn't say %q:\n%v", name, want, err)
+		}
 	}
-	_, err := infolist(t, func(p *post) *entries.Infolist {
-		return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(c *comment) []form.Component {
-			return []form.Component{entries.NewRelationshipTextEntry(&c.Author, "name")}
-		}))
-	})
-	wantProblem(t, err, "which relate to no records")
 }
 
 func TestAnEntrysLocaleIsALanguageTag(t *testing.T) {

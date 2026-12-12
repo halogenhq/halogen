@@ -10,16 +10,22 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"path"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/oklog/ulid/v2"
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/queue"
 	"go.laravel.com/rate"
+	"go.laravel.com/schedule"
 	"go.laravel.com/str"
 	"go.laravel.com/urls"
 	"go.laravel.com/validation"
@@ -34,6 +40,10 @@ import (
 // filesDirectory is the directory of the files disk that holds the queued
 // exports' and imports' files, by user, panel, tenant and resource.
 const filesDirectory = "halogen-files"
+
+// defaultExportsRetention is how long the panel keeps the files of queued
+// exports and imports, unless ExportsRetention sets another.
+const defaultExportsRetention = 7 * 24 * time.Hour
 
 // finishTries is how many times the job that finishes a queued export or
 // import runs before the user is told that it failed, finishBackoff apart.
@@ -71,11 +81,11 @@ type exportRequest struct {
 	Except  []string `json:"except,omitzero"`
 }
 
-// pendingStream is a streamed export that waits for its link's visit.
+// pendingStream is a streamed export that waits for its link's visit,
+// where it started and what it asked for.
 type pendingStream struct {
-	Owner    string        `json:"owner"`
-	Resource string        `json:"resource"`
-	Request  exportRequest `json:"request"`
+	Origin  origin        `json:"origin"`
+	Request exportRequest `json:"request"`
 }
 
 // queuedExport is an export that a queue writes: the columns that the user
@@ -101,13 +111,15 @@ func (e *queuedExport) file() string {
 	return e.Origin.directory() + "/" + e.ID + "." + e.Extension
 }
 
-// storeExport answers POST {resource}/exports: a user whom the policy
-// doesn't let export gets a 403 before anything else is read, and starts
-// ten exports a minute. A list within the export's row cap streams its CSV
-// file from a signed link that works once, within five minutes, for the
-// user who started it; a larger list, an export that is always queued and
-// a file that doesn't stream run over a queue batch, and the list opens
-// again with a toast.
+// storeExport answers POST {resource}/exports, and a relation manager's
+// POST {record}/relations/{relation}/exports, whose query is the owner
+// page's, with the manager's table's under the relation: a user whom the
+// policy doesn't let export gets a 403 before anything else is read, and
+// starts ten exports a minute. A list within the export's row cap streams
+// its CSV file from a signed link that works once, within five minutes, for
+// the user who started it; a larger list, an export that is always queued
+// and a file that doesn't stream run over a queue batch, and the list, or
+// the owner's page, opens again with a toast.
 func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Response {
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
@@ -118,6 +130,10 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	body, err := req.Bind[exportRequest]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	at, listQuery := r.originAt(req, p), body.Query
+	if at.Relation != "" {
+		body.Query = namespacedQuery(body.Query, at.Relation)
 	}
 	if _, err := rate.Attempt(req, "halogen.exports:"+files.Owner(auth.ID(req)), exportLimit); err != nil {
 		return web.Fail(err)
@@ -130,20 +146,19 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	if err != nil {
 		return web.Fail(err)
 	}
-	slug := r.labels.Slug
 	if !r.export.Queued && format.IsStreamed() && len(keys) <= r.export.MaxRows {
 		token := str.Random(40)
-		pending := pendingStream{Owner: auth.ID(req), Resource: slug, Request: body}
+		pending := pendingStream{Origin: at, Request: body}
 		if err := cache.Put(req, exportStreamKey(token), pending, exportStreamLifetime); err != nil {
 			return web.Fail(err)
 		}
-		location, err := urls.TemporarySignedRoute(req, p.routeName(slug, exportsRoute+".stream"), exportStreamLifetime, routeParams(req, "token", token)...)
+		location, err := urls.TemporarySignedRoute(req, p.transferRoute(at, exportsRoute+".stream"), exportStreamLifetime, at.routeParams(req, "token", token)...)
 		if err != nil {
 			return web.Fail(err)
 		}
 		return inertia.Location(location)
 	}
-	run := queuedExport{ID: str.ULID(), Origin: originOf(req, p, slug), Request: body, Columns: sheet.Names(), Extension: format.Extension()}
+	run := queuedExport{ID: str.ULID(), Origin: at, Request: body, Columns: sheet.Names(), Extension: format.Extension()}
 	if _, err := queue.Dispatch(req, exportPlan[U]{Export: run, User: auth.User[U](req)}); err != nil {
 		return web.Fail(err)
 	}
@@ -151,8 +166,11 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 		Body(p.trans(req, "exports.queued.body", nil)).
 		Status(StatusInfo).
 		send(req)
+	if at.Relation != "" {
+		return web.Back()
+	}
 
-	return r.backToList(req, body.Query)
+	return r.backToList(req, listQuery)
 }
 
 // backToList goes to the list with query, its query string.
@@ -353,7 +371,7 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 	switch {
 	case err != nil:
 		return web.Fail(err)
-	case !ok || pending.Owner != auth.ID(req) || pending.Resource != r.labels.Slug:
+	case !ok || pending.Origin != r.originAt(req, p):
 		return web.Abort(http.StatusNotFound)
 	}
 	if err := claimOnce(req, key, exportStreamLifetime); err != nil {
@@ -371,8 +389,9 @@ func (r *Resource[M, U]) streamExport(p *Panel[U], req *web.Request) *web.Respon
 		return web.Fail(err)
 	}
 	headers, protected := sheet.Headers()
+	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req)})
 
-	return web.StreamDownload(r.labels.Slug+"."+format.Extension(), func(w io.Writer) error {
+	return web.StreamDownload(pending.Origin.fileName(r.labels.Slug)+"."+format.Extension(), func(w io.Writer) error {
 		ctx, cancel := context.WithTimeout(req, r.export.Timeout)
 		defer cancel()
 		return format.Write(w, headers, protected, r.exportRows(ctx, sheet, keys))
@@ -395,13 +414,134 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 	if err := r.authorizeExport(req); err != nil {
 		return web.Fail(err)
 	}
+	if expired := p.expired(req, id); expired != nil {
+		return expired
+	}
+	at := r.originAt(req, p)
 	disk := r.exportFiles(p).Use(req)
-	file, err := disk.ReadStream(req, originOf(req, p, r.labels.Slug).directory()+"/"+name)
+	file, err := disk.ReadStream(req, at.directory()+"/"+name)
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
+	dispatch(req, ExportDownloaded{Panel: p.path, Resource: r.labels.Slug, Actor: auth.ID(req), File: name})
 
-	return web.Attachment(r.labels.Slug+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+	return web.Attachment(at.fileName(r.labels.Slug)+"."+extension, file).WithHeader("Content-Type", r.export.Formats[format].ContentType())
+}
+
+// ExportsRetention keeps the files of queued exports and imports, the
+// downloads that their notifications link to and the rows that an import
+// failed on, for retention rather than a week, as in
+// ExportsRetention(30 * 24 * time.Hour). A download of an older file
+// answers that it expired, even before Prune deletes it. A retention that
+// isn't positive fails the panel's boot.
+func (p *Panel[U]) ExportsRetention(retention time.Duration) *Panel[U] {
+	if retention <= 0 {
+		p.checks.problem(fmt.Errorf("the exports' retention %s isn't positive", retention))
+	}
+	p.exportsRetention = retention
+
+	return p
+}
+
+// retention returns how long the panel keeps the files of queued exports
+// and imports.
+func (p *Panel[U]) retention() time.Duration {
+	if p.exportsRetention == 0 {
+		return defaultExportsRetention
+	}
+
+	return p.exportsRetention
+}
+
+// expired answers that the file whose name starts with id, the ULID that
+// the panel named it with, expired, a 410, once it is older than the
+// panel's ExportsRetention, whether Prune deleted it yet or not, and
+// returns nil for a file that the panel keeps. Inertia's error page shows a
+// 410 by its reason alone, so the panel renders its own.
+func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
+	written, err := ulid.Parse(id)
+	if err != nil || date.Now(ctx).Sub(written.Timestamp()) <= p.retention() {
+		return nil
+	}
+	days := (p.retention() + 24*time.Hour - 1) / (24 * time.Hour)
+	message := p.trans(ctx, "exports.expired", map[string]string{"days": strconv.FormatInt(int64(days), 10)})
+
+	return inertia.Render(errorPage, inertia.Props{"error": map[string]any{"status": http.StatusGone, "message": message}}).
+		WithStatus(http.StatusGone)
+}
+
+// Prune deletes the panel's stale files and returns how many it deleted:
+// the uploads that no save took within their day, and the files of queued
+// exports and imports last written more than its ExportsRetention ago, on
+// the panel's files disk and each disk that an export's or an import's
+// FileDisk names. The panel runs it every hour on the application's
+// schedule, and halogen:prune at once.
+func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
+	deleted, err := files.Prune(ctx, p.files())
+	if err != nil {
+		return deleted, err
+	}
+	disks := []string{p.filesDisk}
+	for _, resource := range p.resources {
+		if transfers, ok := resource.(interface{ transferDisks() [][2]string }); ok {
+			for _, disk := range transfers.transferDisks() {
+				if !slices.Contains(disks, disk[1]) {
+					disks = append(disks, disk[1])
+				}
+			}
+		}
+	}
+	for _, disk := range disks {
+		pruned, err := p.pruneTransfers(ctx, files.Storage{Disk: disk})
+		deleted += pruned
+		if err != nil {
+			return deleted, err
+		}
+	}
+
+	return deleted, nil
+}
+
+// pruneTransfers deletes the files of the panel's queued exports and
+// imports on storage last written more than its ExportsRetention ago. It
+// reads only the panel's own directories: a panel that shares the disk
+// keeps its files for as long as its own retention says.
+func (p *Panel[U]) pruneTransfers(ctx context.Context, storage files.Storage) (int, error) {
+	disk := storage.Use(ctx)
+	var directories []string
+	for owner, err := range disk.Directories(ctx, filesDirectory) {
+		if err != nil {
+			return 0, err
+		}
+		for directory, err := range disk.Directories(ctx, owner) {
+			if err != nil {
+				return 0, err
+			}
+			if isPanelDirectory(path.Base(directory), p.id) {
+				directories = append(directories, directory)
+			}
+		}
+	}
+	deleted := 0
+	for _, directory := range directories {
+		pruned, err := files.PruneOlder(ctx, storage, directory, p.retention())
+		deleted += pruned
+		if err != nil {
+			return deleted, err
+		}
+	}
+
+	return deleted, nil
+}
+
+// schedulePrune runs Prune every hour on the application's schedule.
+func (p *Panel[U]) schedulePrune(app *laravel.Registrar) {
+	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
+		s.Call("halogen:"+p.id+":prune", func(ctx context.Context) error {
+			_, err := p.Prune(ctx)
+			return err
+		}).Hourly().WithoutOverlapping()
+	})
 }
 
 func isAlphanumeric(text string) bool {
@@ -569,7 +709,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	if err := disk.Put(ctx, export.file(), file.Bytes()); err != nil {
 		return err
 	}
-	link, err := urls.Route(ctx, p.routeName(r.labels.Slug, exportsRoute+".show"), routeParams(ctx, "exports", "exports", "file", export.ID+"."+export.Extension)...)
+	link, err := urls.Route(ctx, p.transferRoute(export.Origin, exportsRoute+".show"), export.Origin.routeParams(ctx, "exports", "exports", "file", export.ID+"."+export.Extension)...)
 	if err != nil {
 		return err
 	}

@@ -45,3 +45,14 @@ func TestTheBroadcastServerIsAnOriginThePagesMayConnectTo(t *testing.T) {
 		t.Errorf("the policy doesn't let the pages connect to the broadcast server: %s", policy)
 	}
 }
+
+func TestTheBrowsersReportWhatThePolicyRefusedToThePanel(t *testing.T) {
+	login := tests.New(t).Get("/admin/login").AssertOK()
+	endpoint := login.Header.Get("Reporting-Endpoints")
+	if !strings.HasPrefix(endpoint, `halogen-csp="`) || !strings.HasSuffix(endpoint, `/admin/csp-reports"`) {
+		t.Fatalf("the reports go to %q", endpoint)
+	}
+	if policy := login.Header.Get("Content-Security-Policy"); !strings.HasSuffix(policy, "/admin/csp-reports; report-to halogen-csp") {
+		t.Errorf("the policy doesn't send its reports to the panel: %s", policy)
+	}
+}

@@ -47,12 +47,20 @@ type Page[D any, U auth.Authenticatable] struct {
 	form            func(probe *bind.Probe, p *D) (bind.Form, error)
 	mount           func(ctx context.Context, user *U) (*D, error)
 	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
+	heading         func(user *U, data *D) string
+	subheadingFunc  func(user *U, data *D) string
+	submitLabelFunc func(user *U, data *D) string
+	headerActions   []ActionItem
+	widgets         [2][]WidgetItem
 
-	booted      bool
-	bootErr     error
-	declared    schema.Form
-	inputs      []bind.Input
-	adjustments []bind.Adjustment
+	booted       bool
+	bootErr      error
+	declared     schema.Form
+	inputs       []bind.Input
+	adjustments  []bind.Adjustment
+	boundHeader  []bind.ActionItem
+	formActions  []bind.FormAction
+	boundWidgets [2][]bind.Widget
 }
 
 // pageNavigation is where the sidebar shows a page's item.
@@ -170,18 +178,24 @@ type PanelPage[U auth.Authenticatable] interface {
 	pageIcon() schema.Icon
 	boot() error
 	allows(ctx context.Context) error
-	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
+	navigationPage
 	routes(p *Panel[U], route *routing.Router)
 	uploadField(ctx context.Context, path string) (bind.Input, error)
 }
 
 func (pg *Page[D, U]) pageSlug() string { return pg.slug }
 
-func (pg *Page[D, U]) uploadInputs() []bind.Input { return pg.inputs }
+func (pg *Page[D, U]) uploadInputs() []bind.Input {
+	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
+}
 
 func (pg *Page[D, U]) pageTitle() string { return pg.title }
 
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
+
+func (pg *Page[D, U]) sidebarPlace() (name, group string) {
+	return "the " + pg.slug + " page", pg.navigation.group
+}
 
 // boot resolves the page's form over its data, once.
 func (pg *Page[D, U]) boot() error {
@@ -199,17 +213,16 @@ func (pg *Page[D, U]) boot() error {
 	if pg.access == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s page has no access ability: give NewPage the ability that lets a user open it", pg.slug))
 	}
+	var bound bind.Form
 	if pg.form != nil {
 		probe, p := bind.NewProbe[D]()
-		bound, err := pg.form(probe, p)
-		if err != nil {
+		var err error
+		if bound, err = pg.form(probe, p); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's form: %w", pg.slug, err))
-		}
-		if len(bound.Actions) > 0 {
-			problems = append(problems, fmt.Errorf("halogen: the %s page's form has actions, which a schema page doesn't run yet: leave them out", pg.slug))
 		}
 		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
 	}
+	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = errors.Join(problems...)
 
 	return pg.bootErr
@@ -253,8 +266,10 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 	}}, true, nil
 }
 
-// routes registers the page at its slug, halogen.<panel>.<slug>.show, and
-// with a submit, halogen.<panel>.<slug>.update.
+// routes registers the page at its slug, halogen.<panel>.<slug>.show, its
+// header actions' runs, halogen.<panel>.<slug>.actions, and with a submit,
+// halogen.<panel>.<slug>.update, with its form's actions' runs and its live
+// fields' changes, form-actions and form-state.
 func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 	path := "/" + pg.slug
 	route.Get(path, func(r *web.Request) *web.Response { return pg.show(p, r) }).Name(pg.slug + ".show")
@@ -262,6 +277,7 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 		route.Patch(path, func(r *web.Request) *web.Response { return pg.update(p, r) }).Name(pg.slug + ".update").
 			Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 	}
+	pg.partRoutes(p, route)
 }
 
 // operation returns the operation of the page's form: a page that submits
@@ -318,12 +334,11 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.Page{
-		Slug:          pg.slug,
-		Title:         pg.title,
-		Form:          form,
-		HasSubmit:     new(pg.submit != nil && denial == nil),
-		SubmitDenial:  denial,
-		HeaderActions: []schema.ActionItem{},
+		Slug:         pg.slug,
+		Title:        pg.title,
+		Form:         form,
+		HasSubmit:    new(pg.submit != nil && denial == nil),
+		SubmitDenial: denial,
 	}
 	if pg.subheading != "" {
 		page.Subheading = &pg.subheading
@@ -333,14 +348,10 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	page.MaxContentWidth = pg.maxContentWidth
 	props := schema.PagesShowProps{
-		Page:          page,
-		ActionStates:  map[string]schema.RecordActionState{},
-		EntryURLs:     map[string]string{},
-		FileURLs:      schema.FileURLs{},
-		FormActions:   map[string]schema.RecordActionState{},
-		HeaderWidgets: []schema.Widget{},
-		FooterWidgets: []schema.Widget{},
-		IsProfile:     p.profile == PanelPage[U](pg),
+		Page:      page,
+		EntryURLs: map[string]string{},
+		FileURLs:  schema.FileURLs{},
+		IsProfile: p.profile == PanelPage[U](pg),
 	}
 	if data != nil {
 		record, err := pg.record(data, access)
@@ -352,8 +363,12 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		}
 		props.Record = schema.NewNullable(record)
 	}
+	widgets, err := pg.showParts(p, r, data, pg.operation(data != nil, denial == nil), &props)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return render(pageShow, props, nil)
+	return render(pageShow, props, widgets)
 }
 
 // record returns what the form shows of data: its fields other than
@@ -451,6 +466,9 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(p, r, err)
 	}
+	if PanelPage[U](pg) == p.profile {
+		p.askVerificationLink(r)
+	}
 	if notification == nil {
 		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(StatusSuccess)
 	}
@@ -463,19 +481,17 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 
 // failed answers a submit that failed: invalid input as the framework's
 // 422, a current password out of guesses as a 429 with a toast, and any
-// other error of the user's as a danger toast back on the page.
+// other failure as the panel's, a danger toast back on the page.
 func (pg *Page[D, U]) failed(p *Panel[U], r *web.Request, err error) *web.Response {
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		p.throttledToast(r, tooMany)
 		return web.Fail(err)
 	}
-	status := web.StatusOf(err)
-	if status == http.StatusUnprocessableEntity || status < http.StatusBadRequest || status >= http.StatusInternalServerError {
+	if web.StatusOf(err) == http.StatusUnprocessableEntity {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
 
-	return web.Back()
+	return p.failure(r, err)
 }
 
 // uploadField returns the file field at path of the page's form, which the
@@ -532,7 +548,7 @@ func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
 // panel's own paths takes.
 func (p *Panel[U]) pageProblems() []error {
 	var problems []error
-	taken := []string{"login", "logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "forgot-password", "reset-password"}
+	taken := append([]string{"logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "verify-email"}, p.accountSlugs()...)
 	for _, resource := range p.resources {
 		taken = append(taken, resource.Labels().Slug)
 	}

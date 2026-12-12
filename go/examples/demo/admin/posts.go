@@ -67,6 +67,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			return query
 		}).
 		Version(func(p *models.Post) *int64 { return &p.LockVersion }).
+		// A writer's edit saves itself once they pause, and an editor's save
+		// between two of them conflicts as a save by hand would.
+		Autosave(5*time.Second).
 		RecordTitleAttribute(func(p *models.Post) *string { return &p.Title }).
 		MutateBeforeFill(fillReadingTime).
 		MutateBeforeCreate(func(_ context.Context, data *halogen.FormData[models.Post]) error {

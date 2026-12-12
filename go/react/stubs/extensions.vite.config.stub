@@ -1,0 +1,28 @@
+// Builds the asset module `{{ entry }}` into `{{ out_dir }}`: `npm run {{ build_script }}` once, or
+// `npm run {{ watch_script }}` on each change. The panel loads it as `{{ file_name }}`, and each component's chunk, which
+// loads with its first use, beside it as `{{ chunks }}`.
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+// The modules that the panel's import map resolves to its own stay external, so that the components share the panel's
+// core, router and React. UI SDK stays external too, so that a direct import of it fails as the module loads rather
+// than bundling a second copy of its core: compose the primitives that `@halogenhq/react` exports.
+export default defineConfig({
+    plugins: [react()],
+    // The build may write into the public directory, so it copies none of it there.
+    publicDir: false,
+    build: {
+        outDir: '{{ out_dir }}',
+        emptyOutDir: false,
+        lib: {
+            entry: '{{ entry }}',
+            formats: ['es'],
+            fileName: () => '{{ file_name }}',
+        },
+        rolldownOptions: {
+            external: [{{ external }}, /^@ui-sdk\//],
+            // The panel versions each file by its content, so the chunks keep their names from build to build.
+            output: { chunkFileNames: '{{ chunks }}' },
+        },
+    },
+});

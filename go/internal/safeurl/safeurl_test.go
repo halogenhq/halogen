@@ -40,3 +40,17 @@ func TestScriptAndOtherSchemesAreRefusedHoweverTheyAreWritten(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyRelativeAndWebURLsTakeAPost(t *testing.T) {
+	for location, want := range map[string]bool{
+		"/admin/posts/1/actions/publish":                    true,
+		"https://example.com/admin/posts/1/actions/publish": true,
+		"mailto:ann@example.com":                            false,
+		"javascript:alert(1)":                               false,
+		"https://":                                          false,
+	} {
+		if got := IsWeb(location); got != want {
+			t.Errorf("IsWeb(%q) is %t", location, got)
+		}
+	}
+}

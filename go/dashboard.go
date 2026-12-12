@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -40,7 +42,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 	withoutNavigation bool
 	persistFilters    bool
 	filtersInModal    bool
-	columns           int
+	columns           schema.Responsive[int]
 	visible           func(ctx context.Context) error
 	filters           func(probe *bind.Probe, f *F) (bind.Form, error)
 	widgets           []WidgetItem
@@ -56,7 +58,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 // NewDashboard returns the dashboard at slug, "" for the panel's home, of
 // two columns from the md container size.
 func NewDashboard[U auth.Authenticatable, F any](slug string) *Dashboard[U, F] {
-	return &Dashboard[U, F]{slug: slug, columns: 2}
+	return &Dashboard[U, F]{slug: slug, columns: grid.Columns(2)}
 }
 
 // Title sets the dashboard's title, which its page and its sidebar item
@@ -123,8 +125,22 @@ func (d *Dashboard[U, F]) FiltersInModal() *Dashboard[U, F] {
 }
 
 // Columns sets the most columns of the widgets' grid, which shows as many of
-// them as fit its container.
+// them as keep 14rem each in its container: one below md, two from md,
+// three from 2xl, four from 4xl, five from 6xl, and every one from 7xl.
 func (d *Dashboard[U, F]) Columns(columns int) *Dashboard[U, F] {
+	d.columns = grid.Columns(columns)
+	if columns < 1 {
+		d.columns = schema.NewResponsive(columns)
+	}
+
+	return d
+}
+
+// ResponsiveColumns sets the columns of the widgets' grid by the container's
+// size, for other steps than Columns gives:
+//
+//	dashboard.ResponsiveColumns(schema.NewResponsive(1).From(schema.ContainerSizeMD, 2).From(schema.ContainerSize2XL, 3))
+func (d *Dashboard[U, F]) ResponsiveColumns(columns schema.Responsive[int]) *Dashboard[U, F] {
 	d.columns = columns
 
 	return d
@@ -169,7 +185,7 @@ type DashboardPage[U auth.Authenticatable] interface {
 	path() string
 	routes(route *routing.Router, panel *Panel[U])
 	show(r *web.Request, panel *Panel[U]) *web.Response
-	navigationEntry(r *web.Request, base string) (navigationEntry, bool, error)
+	navigationPage
 }
 
 // Dashboards adds dashboards to the panel: the one at the empty slug is its
@@ -197,7 +213,7 @@ func (d *Dashboard[U, F]) Declared(ctx context.Context) (schema.Dashboard, error
 	if err := d.boot(); err != nil {
 		return schema.Dashboard{}, err
 	}
-	declared := schema.Dashboard{Title: d.title, Columns: grid.Columns(d.columns), Widgets: []schema.Widget{}}
+	declared := schema.Dashboard{Title: d.title, Columns: d.columns, Widgets: []schema.Widget{}}
 	if len(d.form.Schema.Components) > 0 {
 		declared.Filters = new(d.form.Schema)
 	}
@@ -231,8 +247,13 @@ func (d *Dashboard[U, F]) boot() error {
 	if d.slug != "" && !IsKebab(d.slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, Kebab(d.slug)))
 	}
-	if d.columns < 1 {
-		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", d.columns))
+	if d.columns.Default != nil && *d.columns.Default < 1 {
+		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", *d.columns.Default))
+	}
+	for _, size := range slices.Sorted(maps.Keys(d.columns.At)) {
+		if columns := d.columns.At[size]; columns < 1 {
+			problems = append(problems, fmt.Errorf("its grid has %d columns from %s: give ResponsiveColumns one or more at each size", columns, size))
+		}
 	}
 	if d.filters != nil {
 		probe, f := bind.NewProbe[F]()
@@ -264,23 +285,9 @@ func (d *Dashboard[U, F]) boot() error {
 		}
 	}
 	d.boundWidgets = widgets
-	actionTarget := bind.ActionTarget{User: reflect.TypeFor[U]()}
-	for _, item := range d.actions {
-		bound, err := item.BindAction(actionTarget)
-		if err != nil {
-			problems = append(problems, fmt.Errorf("its header actions: %w", err))
-			continue
-		}
-		for _, action := range bind.Actions([]bind.ActionItem{bound}) {
-			switch {
-			case action.Kind != bind.ActionPage && action.Kind != bind.ActionURL:
-				problems = append(problems, fmt.Errorf("its header action %s runs on a record, but a dashboard has none: use action.NewPageAction", action.Schema.Name))
-			case slices.ContainsFunc(action.Inputs, takesUploads):
-				problems = append(problems, fmt.Errorf("its header action %s's modal uploads files, which a dashboard's header action takes none of", action.Schema.Name))
-			}
-		}
-		d.boundActions = append(d.boundActions, bound)
-	}
+	actions, actionProblems := bindHeaderActions(d.actions, reflect.TypeFor[U]())
+	d.boundActions = actions
+	problems = append(problems, actionProblems...)
 	d.bootErr = errors.Join(problems...)
 
 	return d.bootErr
@@ -324,13 +331,79 @@ func (d *Dashboard[U, F]) authorize(ctx context.Context) error {
 	return d.visible(ctx)
 }
 
-// dashboard answers the panel's home: its home dashboard, or a page without
-// widgets when it has none.
+// HomeURL sends the user who opens the panel's own path to url, such as
+// another site's address, and has the panel's logo lead there, as Filament's
+// homeUrl, for a panel without a home dashboard: the sidebar has no
+// Dashboard item then. A page of the panel's own is a URL that a request
+// builds, which HomeURLFunc takes. The panel fails to boot when a dashboard
+// is its home.
+func (p *Panel[U]) HomeURL(url string) *Panel[U] {
+	p.home = &homeURL[U]{url: url, setter: "HomeURL"}
+
+	return p
+}
+
+// HomeURLFunc sends the user who opens the panel's own path, or the home of
+// their tenant in a panel with tenants, to the URL that url gives for them,
+// and has the panel's logo lead there, as HomeURL does. The URL is one of
+// the panel's own pages, such as a resource's list, which follows the
+// request's tenant:
+//
+//	panel.HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) {
+//		return admin.Orders().IndexURL(ctx)
+//	})
+func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, error)) *Panel[U] {
+	p.home = &homeURL[U]{build: url, setter: "HomeURLFunc"}
+
+	return p
+}
+
+// homeURL is where the panel's own path and its logo lead in place of a
+// home dashboard: url, or the URL that build gives for the user. setter
+// names the setter that set it, which a boot problem quotes.
+type homeURL[U any] struct {
+	url    string
+	build  func(ctx context.Context, user *U) (string, error)
+	setter string
+}
+
+// homeURLFor returns where the panel's own path and its logo lead user, nil
+// for a guest or a user whom the panel doesn't let in: absent without a
+// home URL, and null outside a tenant in a panel with tenants, whose home is
+// a tenant's, and for a nil user when HomeURLFunc builds the URL.
+func (p *Panel[U]) homeURLFor(r *web.Request, user *U) (schema.Nullable[string], error) {
+	switch {
+	case p.home == nil:
+		return schema.Nullable[string]{}, nil
+	case p.tenancy != nil && r.PathValue("tenant") == "":
+		return schema.Null[string](), nil
+	case p.home.build == nil:
+		return schema.NewNullable(p.home.url), nil
+	case user == nil:
+		return schema.Null[string](), nil
+	}
+	url, err := p.home.build(r, user)
+	if err != nil {
+		return schema.Nullable[string]{}, err
+	}
+
+	return schema.NewNullable(url), nil
+}
+
+// dashboard answers the panel's home: its home dashboard, or else a
+// redirect to its home URL, or a page without widgets when it has neither.
 func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
 	for _, dashboard := range p.dashboards {
 		if dashboard.isHome() {
 			return dashboard.show(r, p)
 		}
+	}
+	home, err := p.homeURLFor(r, auth.User[U](r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if url, ok := home.Value(); ok {
+		return web.Redirect(url)
 	}
 
 	return inertia.Render(pageDashboard, inertia.Props{})
@@ -594,8 +667,14 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 	if err != nil {
 		return web.Fail(err)
 	}
-	result, err := action.Handle(r, nil, input)
+	input, stored, err := storeActionFiles(r, files.PageActionTarget(d.slug, r.PathValue("action")), action, input)
 	if err != nil {
+		return web.Fail(err)
+	}
+	// The action may write the stored files before it fails.
+	stored.hold(r)
+	result, err := action.Handle(r, nil, input)
+	if err = stored.settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -605,11 +684,11 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 // navigationEntry returns the dashboard's sidebar item for the user, and
 // false for the home, which is the panel's own item, for a dashboard
 // without one, and for a user who may not see it.
-func (d *Dashboard[U, F]) navigationEntry(r *web.Request, base string) (navigationEntry, bool, error) {
+func (d *Dashboard[U, F]) navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error) {
 	if d.isHome() || d.withoutNavigation {
 		return navigationEntry{}, false, nil
 	}
-	allowed, err := isAllowed(d.authorize(r))
+	allowed, err := isAllowed(d.authorize(ctx))
 	if err != nil || !allowed {
 		return navigationEntry{}, false, err
 	}
@@ -653,6 +732,9 @@ func (p *Panel[U]) dashboardProblems() []error {
 	if homes > 1 {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has %d dashboards at its home: give each but one a slug", p.id, homes))
 	}
+	if homes > 0 && p.home != nil {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel has a home dashboard and a %s, which both claim the panel's own path: give the dashboard a slug, or drop the %s", p.id, p.home.setter, p.home.setter))
+	}
 	if len(p.widgets) > 0 && homes == 0 {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel's widgets show on its home dashboard, which it has none of: add one with Dashboards", p.id))
 	}
@@ -675,10 +757,21 @@ func (p *Panel[U]) base(r *web.Request) string {
 	return p.path
 }
 
+// sidebarPlace names the dashboard in a boot problem and returns the
+// group of its item.
+func (d *Dashboard[U, F]) sidebarPlace() (name, group string) {
+	if d.isHome() {
+		return "the home dashboard", d.navigationGroup
+	}
+
+	return "the " + d.slug + " dashboard", d.navigationGroup
+}
+
 // navigationPage is a page of the panel that may have an item in the
 // sidebar.
 type navigationPage interface {
-	navigationEntry(r *web.Request, base string) (navigationEntry, bool, error)
+	navigationEntry(ctx context.Context, base string) (navigationEntry, bool, error)
+	sidebarPlace() (name, group string)
 }
 
 // dashboardRoutes registers each dashboard's routes.

@@ -331,11 +331,12 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	key := r.PathValue("record")
-	record, err := pg.resource.Find(r, key)
+	trace := newTrace(pg.resource, action.Schema.Name)
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.offers(r, action, record); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.offers(r, action, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if _, ok := precognitionOf(r); ok {
@@ -350,7 +351,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		}
 		return web.Redirect(location)
 	case bind.BuiltinDelete:
-		return pg.delete(r, record)
+		return pg.delete(r, trace, record)
 	}
 	input, err := action.Prepare(r)
 	if err != nil {
@@ -359,7 +360,9 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if action.Downloads {
 		return pg.pendDownload(r, action, key)
 	}
-	result, failed := pg.run(r, action, key, record, input)
+	running, span := trace.start(r, "write")
+	result, failed := pg.run(running, action, key, record, input)
+	span.End()
 	if failed != nil {
 		return failed
 	}
@@ -585,12 +588,19 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 
 // delete deletes record, which the built-in Delete runs, and goes to the
 // list with a toast that says so.
-func (pg *resourcePages[U]) delete(r *web.Request, record any) *web.Response {
-	writes, err := pg.writes(r, record, schema.RecordAbilityDelete)
+func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web.Response {
+	var writes ResourceWrites
+	err := trace.authorize(r, func(r *web.Request) (err error) {
+		writes, err = pg.writes(r, record, schema.RecordAbilityDelete)
+		return err
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) }); err != nil {
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error { return writes.Delete(r, record) })
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess).send(r)
@@ -721,13 +731,20 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 }
 
 // throttle counts a run against limit under scope, for the user: a run over
-// it sends a toast that tells when to try again, and is a 429.
-func (pg *resourcePages[U]) throttle(r *web.Request, limit *rate.Limit, scope string) error {
+// it sends the action's toast, or one that tells when to try again, and is a
+// 429.
+func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scope string) error {
 	if limit == nil {
 		return nil
 	}
-	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), *limit)
+	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), limit.Limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+		if limit.Notification != nil {
+			if sent := limit.Notification(r, tooMany.RetryAfter); sent != nil {
+				return sent
+			}
+			return err
+		}
 		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
@@ -793,9 +810,12 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
+	trace := newTrace(pg.resource, action.Schema.Name)
 	for _, key := range keys {
-		err := pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-			return pg.runOn(r, action, key, run.Versions, input)
+		err := trace.write(r, func(r *web.Request) error {
+			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+				return pg.runOn(r, action, key, run.Versions, input)
+			})
 		})
 		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
 	}

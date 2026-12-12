@@ -36,7 +36,7 @@ func List[M any](ctx context.Context, b *model.Builder[M], table *Table, query s
 		}
 	}
 	if query.Search != nil {
-		b = Search(ctx, b, table.Searchable, table.SearchRelated, *query.Search)
+		b = Search(ctx, b, table.Searched(), *query.Search)
 	}
 	b, err := Narrow(ctx, b, table, query)
 	if err != nil {
@@ -89,10 +89,9 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 }
 
 // sort orders b's records by level: a count by its relationship's count,
-// with no related records as 0; a related record's column, with the
-// records that relate none last; a computed column by the model's columns
-// that it names; and a column by itself, with its nulls last, but under a
-// cursor, which pages by the columns' own values.
+// with no related records as 0; a related record's column, as
+// [Table.relatedOrdering] says; a computed column by the model's columns
+// that it names; and a column by itself, as [Table.ordering] says.
 func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level schema.SortLevel) *model.Builder[M] {
 	if relation, ok := table.Counts[level.Name]; ok {
 		if level.Descending {
@@ -101,26 +100,46 @@ func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level s
 		return b.OrderByCount(relation)
 	}
 	if related, ok := table.Related[level.Name]; ok {
-		return OrderByRelated(b, related, level.Descending)
+		return orderByRelated(ctx, b, related, table.relatedOrdering(level.Name, related), level.Descending)
 	}
 	columns, ok := table.SortBy[level.Name]
 	if !ok {
 		columns = []string{level.Name}
 	}
+	owner := TableOf(table.Model)
 	for _, column := range columns {
-		switch {
-		case !table.Cursor && slices.Contains(table.NullsFirst, level.Name):
-			b = OrderByNullsFirst(ctx, b, column, level.Descending)
-		case !table.Cursor:
-			b = OrderBy(ctx, b, column, level.Descending)
-		case level.Descending:
-			b = b.OrderByDesc(column)
-		default:
-			b = b.OrderBy(column)
-		}
+		b = order(ctx, b, owner+"."+column, table.ordering(level.Name, column), level.Descending)
 	}
 
 	return b
+}
+
+// ordering returns how a sort by the table's column name orders column, a
+// model's column that it sorts by: its nulls apart, last unless the column
+// puts them first, when it may hold NULL, and its text in the column's
+// collation. A cursor pages by the columns' own values, and so orders them
+// by those alone.
+func (t *Table) ordering(name, column string) ordering {
+	if t.Cursor {
+		return ordering{}
+	}
+
+	return ordering{
+		nullable:   slices.Contains(t.Nullable, column),
+		nullsFirst: slices.Contains(t.NullsFirst, name),
+		text:       slices.Contains(t.Text, column),
+		binary:     slices.Contains(t.Binary, name),
+	}
+}
+
+// relatedOrdering returns how a sort by the table's column name orders
+// related, the related record's column that it shows.
+func (t *Table) relatedOrdering(name string, related RelatedColumn) ordering {
+	return ordering{
+		nullsFirst: slices.Contains(t.NullsFirst, name),
+		text:       related.Text,
+		binary:     slices.Contains(t.Binary, name),
+	}
 }
 
 // Row returns the attributes of record, a pointer to a struct of the

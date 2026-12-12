@@ -76,3 +76,18 @@ func TestTheBellPollsAtMostEveryMillisecond(t *testing.T) {
 		t.Fatalf("the boot fails with %s", message)
 	}
 }
+
+func TestANotificationsActionRunsOverHTTPAlone(t *testing.T) {
+	run := halogen.NewNotificationAction("Approve").Label("Approve it").RunURL("/admin/comments/4/actions/approve").Close()
+	toast := halogen.NewNotification("New comment").Actions(run).Toast()
+	if approve := toast.Actions[0]; approve.Name != "approve" || approve.Label != "Approve it" || *approve.RunURL != "/admin/comments/4/actions/approve" {
+		t.Errorf("the action reads %+v", approve)
+	}
+	mail := halogen.NewNotification("New comment").Actions(halogen.NewNotificationAction("Approve").RunURL("mailto:ann@example.com"))
+	if err := mail.Send(context.Background()); err == nil || !strings.Contains(err.Error(), `the approve action of the notification "New comment" runs at mailto:ann@example.com`) {
+		t.Errorf("a run by mail sends with %v", err)
+	}
+	if err := databasenotifications.Message(mail.Toast()).Validate(); err == nil {
+		t.Error("the database channel stores a run by mail")
+	}
+}

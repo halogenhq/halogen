@@ -1,5 +1,14 @@
 package schema
 
+// AuthEmailVerificationPromptProps is the props of the prompt to verify the user's email address,
+// `Halogen/Auth/EmailVerificationPrompt`.
+type AuthEmailVerificationPromptProps struct {
+	SharedProps
+
+	// Email is the address that the verification link goes to.
+	Email string `json:"email"`
+}
+
 // AuthRequestPasswordResetProps is the props of the page that asks for the login of the account
 // whose password to reset, `Halogen/Auth/RequestPasswordReset`.
 type AuthRequestPasswordResetProps struct {

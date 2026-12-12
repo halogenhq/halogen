@@ -1,0 +1,95 @@
+package halogen
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+// widgetRequest returns a request of the user to the panel's home with
+// rawQuery, a table widget's own query string.
+func widgetRequest(rawQuery string) *web.Request {
+	request := web.NewRequest(httptest.NewRequest(http.MethodGet, "/admin?"+rawQuery, nil))
+
+	return request.WithContext(auth.WithUser(request.Context(), &storyUser{ID: 1}))
+}
+
+func TestATableWidgetOfAModelThatThePanelHasNoResourceOfIsNotFound(t *testing.T) {
+	panel := &Panel[storyUser]{id: "admin"}
+
+	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})
+	if status := web.StatusOf(err); status != http.StatusNotFound {
+		t.Errorf("the table widget fails with %d (%v), not 404", status, err)
+	}
+}
+
+func TestATableWidgetIsForbiddenToAUserWhomItsResourceDoesntLetListItsRecords(t *testing.T) {
+	denied := func() auth.Ability[storyUser] {
+		return func(context.Context, *storyUser) error { return auth.Deny("Only editors list stories.") }
+	}
+	stories := &Resource[story, storyUser]{labels: NewLabels("Story"), policy: Policy[story, storyUser]{ViewAny: denied}}
+	panel := &Panel[storyUser]{id: "admin", resources: []AnyResource{stories}}
+
+	_, err := panel.tableData(widgetRequest(""), reflect.TypeFor[story](), bind.TableDefaults{})
+	if status := web.StatusOf(err); status != http.StatusForbidden {
+		t.Errorf("the table widget fails with %d (%v), not 403", status, err)
+	}
+}
+
+func TestATableWidgetsPageSizeIsOneThatItsTableOffers(t *testing.T) {
+	if err := checkPerPage(25, []int64{10, 25, 50}, "comments"); err != nil {
+		t.Errorf("a size that the table offers fails: %v", err)
+	}
+	err := checkPerPage(5, []int64{10, 25, 50}, "comments")
+	if err == nil || !strings.Contains(err.Error(), "TableWidget.PerPage(5) isn't a page size of the comments table, which offers [10 25 50]") {
+		t.Errorf("a size that the table doesn't offer fails with %v", err)
+	}
+}
+
+func TestATableWidgetsFiltersGiveWayToThoseThatItsQueryStringSets(t *testing.T) {
+	filters := map[string]schema.FilterValue{bind.TabKey: {Value: "pending"}, "status": {Value: "open"}}
+	for _, test := range []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{"status", "tab"}},
+		{"page=2&sort=-created_at", []string{"status", "tab"}},
+		{"tab=approved", []string{"status"}},
+		{"filter%5Btab%5D=approved", []string{"status"}},
+		{"filter%5Bauthor%5D=3", []string{"tab"}},
+		{"tab=approved&filter%5Bauthor%5D%5B%5D=3", nil},
+	} {
+		got := slices.Sorted(maps.Keys(unaskedFilters(filters, test.query)))
+		if !slices.Equal(got, test.want) {
+			t.Errorf("?%s leaves the widget's filters %v, not %v", test.query, got, test.want)
+		}
+	}
+}
+
+func TestATableWidgetKeepsItsColumnsInItsOwnOrder(t *testing.T) {
+	column := func(name string) schema.Column {
+		return schema.Column{Component: "TextColumn", Props: map[string]jsontext.Value{"name": jsontext.Value(`"` + name + `"`)}}
+	}
+	columns := []schema.Column{column("title"), column("author"), column("created_at")}
+
+	kept := keepColumns(columns, []string{"created_at", "title", "missing"})
+	var names []string
+	for _, column := range kept {
+		names = append(names, string(column.Props["name"]))
+	}
+	if want := []string{`"created_at"`, `"title"`}; !slices.Equal(names, want) {
+		t.Errorf("the widget keeps the columns %v, not %v", names, want)
+	}
+}

@@ -190,32 +190,58 @@ func (n *Notification) Messages(any) (notification.Messages, error) {
 
 // checkNotification fails when one of toast's actions opens a URL that a
 // notification may not open, such as javascript:alert(1), which could run
-// script in the panel.
+// script in the panel, or posts its run anywhere but over HTTP.
 func checkNotification(toast schema.Notification) error {
 	for _, action := range toast.Actions {
 		if action.URL != nil && !safeurl.IsSafe(*action.URL) {
 			return fmt.Errorf("halogen: the %s action of the notification %q opens %s: a notification's action opens a relative URL, or one whose scheme is http, https, mailto or tel", action.Name, toast.Title, *action.URL)
+		}
+		if action.RunURL != nil && !safeurl.IsWeb(*action.RunURL) {
+			return fmt.Errorf("halogen: the %s action of the notification %q runs at %s: a notification's action runs at a relative URL, or one whose scheme is http or https, as the resource's RunURL gives", action.Name, toast.Title, *action.RunURL)
 		}
 	}
 
 	return nil
 }
 
-// NotificationAction is an action under a notification: a link, or a button
-// that marks the notification read or unread, or closes its toast.
+// NotificationAction is an action under a notification: a link, the run of
+// one of a resource's record actions on a record, or a button that marks
+// the notification read or unread, or closes its toast.
 type NotificationAction struct {
 	action schema.Action
 }
 
 // NewNotificationAction returns an action labelled label, named by the
-// naming rule from it, which URL points somewhere.
+// naming rule from it, which URL points somewhere or RunURL runs on the
+// server.
 func NewNotificationAction(label string) *NotificationAction {
 	return &NotificationAction{action: schema.Action{Name: Kebab(label), Label: label}}
+}
+
+// Label sets the action's label in place of the one that named it, which
+// keeps its name.
+func (a *NotificationAction) Label(label string) *NotificationAction {
+	a.action.Label = label
+
+	return a
 }
 
 // URL sets the page that the action opens.
 func (a *NotificationAction) URL(url string) *NotificationAction {
 	a.action.URL = &url
+
+	return a
+}
+
+// RunURL sets the endpoint that the action posts to, which runs a record
+// action on a record as the record's own trigger runs it, without a modal,
+// under its Authorize and rate limit, with its toast and redirect as the
+// answer: the URL that the resource's RunURL gives.
+//
+//	approve, err := comments.RunURL[admin.Approve](ctx, comment)
+//	halogen.NewNotification("New comment").Actions(halogen.NewNotificationAction("Approve").RunURL(approve).Close())
+func (a *NotificationAction) RunURL(url string) *NotificationAction {
+	a.action.RunURL = &url
 
 	return a
 }

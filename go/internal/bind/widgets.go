@@ -69,4 +69,35 @@ type WidgetRun struct {
 	// the user may reach through the model's resource in the panel, and
 	// keeps it when the panel has none.
 	Scope func(ctx context.Context, model reflect.Type, query any) any
+	// Table returns a table widget's data, a schema.TableWidgetData: a page
+	// of the records of model's resource in the panel, which the widget's
+	// own query string asks for, from defaults where it asks for nothing.
+	Table func(ctx context.Context, model reflect.Type, defaults TableDefaults) (any, error)
+}
+
+// TableDefaults is what a table of a resource's records reads where its
+// query string sets nothing, and what it keeps of the resource's table.
+type TableDefaults struct {
+	// Columns are the table's columns that it shows, in order, every one
+	// when nil.
+	Columns []string
+	// Narrow narrows a *model.Builder of the resource's model to the records
+	// that the table lists, nil for all.
+	Narrow func(query any) any
+	// Sort is the sort unless the query string asks for one, nil for the
+	// table's own.
+	Sort *schema.SortLevel
+	// PerPage is the page size unless the query string asks for one, 0 for
+	// the table's own.
+	PerPage int
+	// Limit is how many records an unpaginated table shows, 0 for a page of
+	// its size.
+	Limit int
+	// WithoutPagination shows the first page alone, without a pager.
+	WithoutPagination bool
+	// RecordActions offers the table's record actions on each row.
+	RecordActions bool
+	// Filters are the table's filters' values, by name, the open tab's
+	// under TabKey, unless the query string sets them.
+	Filters map[string]schema.FilterValue
 }

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -16,11 +17,11 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
-	"go.laravel.com/schedule"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -51,12 +52,93 @@ var uploadLimit = rate.PerMinute(60)
 // lock, and waits for it.
 const quotaLock = 30 * time.Second
 
-// FilesDisk keeps the uploads that wait for a save on the disk named disk,
-// rather than the default disk.
+// FilesDisk keeps the panel's files on the disk named disk, rather than the
+// default disk: the uploads that wait for a save, and the files of the
+// exports and imports whose FileDisk names no other. The panel serves them
+// only through its own authorized downloads, so the disk must be private:
+// the panel fails to boot when the configuration has no such disk, or when
+// anyone may download its files, as from the public disk, a LocalDisk that
+// is Public or a CloudDisk with a URL, unless AllowPublicFilesDisk. An S3
+// bucket's policy, which the panel can't read, decides whether its files
+// are public.
 func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
 	p.filesDisk = disk
 
 	return p
+}
+
+// AllowPublicFilesDisk lets the panel's FilesDisk, and an export's or an
+// import's FileDisk, be a public disk, whose files anyone with their URL
+// downloads: the users' uploads, the exports of the records they may list
+// and the rows their imports failed on. Only for a disk whose public URLs
+// nobody can guess or list.
+func (p *Panel[U]) AllowPublicFilesDisk() *Panel[U] {
+	p.allowsPublicFilesDisk = true
+
+	return p
+}
+
+// filesDiskProblems returns the problems of the disks that keep the panel's
+// files, its own and those that its resources' exports and imports name:
+// one that filesystems doesn't configure, and one that is public while the
+// panel doesn't AllowPublicFilesDisk.
+func (p *Panel[U]) filesDiskProblems(filesystems config.Filesystems) []error {
+	disks := [][2]string{{"the panel's files disk", cmp.Or(p.filesDisk, filesystems.Default)}}
+	for _, resource := range p.resources {
+		if transfers, ok := resource.(interface{ transferDisks() [][2]string }); ok {
+			disks = append(disks, transfers.transferDisks()...)
+		}
+	}
+	var problems []error
+	for _, disk := range disks {
+		owner, name := disk[0], disk[1]
+		if _, ok := filesystems.Disks[name]; !ok {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, which the configuration's Filesystems.Disks doesn't have: add the disk, or name another", p.id, owner, name))
+		} else if !p.allowsPublicFilesDisk && isPublicDisk(filesystems, name, 0) {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s is %s, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as local, or allow it with AllowPublicFilesDisk", p.id, owner, name))
+		}
+	}
+
+	return problems
+}
+
+// transferDisks returns the disks that the resource's export and import,
+// and its relation managers', name, each after what names it.
+func (r *Resource[M, U]) transferDisks() [][2]string {
+	var disks [][2]string
+	if r.export != nil && r.export.Disk != "" {
+		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's export file disk", r.export.Disk})
+	}
+	if r.imports != nil && r.imports.Disk != "" {
+		disks = append(disks, [2]string{"the " + r.Labels().Slug + " resource's import file disk", r.imports.Disk})
+	}
+	for _, entry := range r.managers {
+		disks = append(disks, entry.manager.transferDisks()...)
+	}
+
+	return disks
+}
+
+// isPublicDisk reports whether anyone may download the files of the disk
+// named name: a local disk that is public, a Laravel Cloud bucket with a
+// public URL, or a read-through disk over either. An S3 bucket's policy
+// decides for its own, out of the panel's sight.
+func isPublicDisk(filesystems config.Filesystems, name string, depth int) bool {
+	// A read-through disk that reads through itself, however far, would
+	// never end.
+	if depth > len(filesystems.Disks) {
+		return false
+	}
+	switch disk := filesystems.Disks[name].(type) {
+	case config.LocalDisk:
+		return disk.Public
+	case config.CloudDisk:
+		return disk.URL != ""
+	case config.ReadThroughDisk:
+		return isPublicDisk(filesystems, disk.Primary, depth+1) || isPublicDisk(filesystems, disk.Fallback, depth+1)
+	}
+
+	return false
 }
 
 // MaxPendingUploadBytes caps the bytes of the uploads that each user keeps
@@ -73,26 +155,16 @@ func (p *Panel[U]) files() files.Storage {
 	return files.Storage{Disk: p.filesDisk}
 }
 
-// pruneUploads schedules the hourly prune of the uploads that no save took
-// within their day.
-func (p *Panel[U]) pruneUploads(app *laravel.Registrar) {
-	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
-		s.Call("halogen:"+p.id+":prune-uploads", func(ctx context.Context) error {
-			_, err := files.Prune(ctx, p.files())
-			return err
-		}).Hourly().WithoutOverlapping()
-	})
-}
-
 // uploadRequest is the body of POST {panel}/uploads, as the contract's
 // UploadRequest describes it, with the file.
 type uploadRequest struct {
-	Resource string      `json:"resource"`
-	Page     string      `json:"page"`
-	Action   string      `json:"action"`
-	Field    string      `json:"field"`
-	Record   string      `json:"record"`
-	File     *web.Upload `json:"file"`
+	Resource string `json:"resource"`
+	// Page is the page's path under the panel, empty for the home dashboard.
+	Page   validation.Sometimes[*string] `json:"page"`
+	Action string                        `json:"action"`
+	Field  string                        `json:"field"`
+	Record string                        `json:"record"`
+	File   *web.Upload                   `json:"file"`
 }
 
 // resourceUploads is a resource with file fields.
@@ -170,20 +242,38 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 }
 
 // uploadTarget returns the file field that sent names, of a resource's form
-// or action's modal, or of a schema page's form, and where its uploads go.
+// or action's modal, of a schema page's form, or of the modal of a schema
+// page's, a custom page's or a dashboard's header action, and where its
+// uploads go.
 func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
 	notFound := web.Errorf(http.StatusNotFound, "Not Found")
 	if sent.Field == "" {
 		return bind.Input{}, "", notFound
 	}
-	if sent.Page != "" {
-		page := p.pageBySlug(sent.Page)
-		if page == nil || sent.Resource != "" || sent.Action != "" {
+	if sentPath, ok := sent.Page.Get(); ok {
+		path := ""
+		if sentPath != nil {
+			path = *sentPath
+		}
+		if sent.Resource != "" {
+			return bind.Input{}, "", notFound
+		}
+		if sent.Action != "" {
+			page := p.headerActionPage(path)
+			if page == nil {
+				return bind.Input{}, "", notFound
+			}
+			field, err := page.actionUploadField(r, p, sent.Action, sent.Field)
+
+			return field, files.PageActionTarget(path, sent.Action), err
+		}
+		page := p.pageBySlug(path)
+		if page == nil {
 			return bind.Input{}, "", notFound
 		}
 		field, err := page.uploadField(r, sent.Field)
 
-		return field, files.PageTarget(sent.Page), err
+		return field, files.PageTarget(path), err
 	}
 	resource := p.resourceBySlug(sent.Resource)
 	if resource == nil {
@@ -200,18 +290,25 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 }
 
 // uploadRoute lets the uploads route take the largest file that a file
-// field of the panel's resources, of their actions' modals or of its pages'
-// forms allows, with a mebibyte for the request's other fields, when that is
-// more than Laravel for Go's 16 MiB for a request with files (web/kernel.go),
-// which a field without a MaxSize keeps.
+// field of the panel's resources, of their actions' modals, of its pages'
+// forms or of its pages' header actions' modals allows, with a mebibyte for
+// the request's other fields, when that is more than Laravel for Go's 16 MiB
+// for a request with files (web/kernel.go), which a field without a MaxSize
+// keeps.
 func (p *Panel[U]) uploadRoute(route *routing.Route) {
 	var largest int64
-	owners := make([]any, 0, len(p.resources)+len(p.pages))
+	owners := make([]any, 0, len(p.resources)+len(p.pages)+len(p.customPages)+len(p.dashboards))
 	for _, resource := range p.resources {
 		owners = append(owners, resource)
 	}
 	for _, page := range p.pages {
 		owners = append(owners, page)
+	}
+	for _, page := range p.customPages {
+		owners = append(owners, page)
+	}
+	for _, dashboard := range p.dashboards {
+		owners = append(owners, dashboard)
 	}
 	for _, owner := range owners {
 		if uploads, ok := owner.(interface{ uploadInputs() []bind.Input }); ok {
@@ -661,19 +758,7 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 // input with the stored paths in place of their tokens, and the files, which
 // the run settles: committed once it succeeds, and deleted when it fails.
 func (pg *resourcePages[U]) storeModalFiles(r *web.Request, action *bind.Action, input any) (any, *storedFiles, error) {
-	if !slices.ContainsFunc(action.Inputs, takesUploads) {
-		return input, nil, nil
-	}
-	value := reflect.New(reflect.TypeOf(input))
-	value.Elem().Set(reflect.ValueOf(input))
-	target := files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name)
-	names := func(column string) (bind.Input, bool) { return inputAt(action.Inputs, column, OperationCreate) }
-	settled, _, err := storeForm(r, target, action.Inputs, names, value, nil)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return value.Elem().Interface(), settled, nil
+	return storeActionFiles(r, files.ResourceActionTarget(pg.resource.Labels().Slug, action.Schema.Name), action, input)
 }
 
 // storeForm stores the uploads that written, the fields that a save or a

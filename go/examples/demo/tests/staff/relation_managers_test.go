@@ -8,7 +8,9 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/eventtest"
@@ -29,6 +31,25 @@ func member(t *testing.T, client *laraveltest.Client, role models.Role) *models.
 	t.Helper()
 	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
 	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &user
+}
+
+// newcomer returns a new staff member of role at The Forge, with no posts.
+func newcomer(t *testing.T, client *laraveltest.Client, role models.Role, email string) *models.User {
+	t.Helper()
+	ctx := client.Context()
+	user := models.User{Name: "Minh Le", Email: email, Password: "unused", Role: role, Locale: "en", EmailVerifiedAt: new(time.Now())}
+	if err := model.Create(ctx, &user); err != nil {
+		t.Fatal(err)
+	}
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Attach(ctx, &forge, "users", user.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -303,4 +324,69 @@ func TestTheTabsCountWhatAwaitsAfterThePageShows(t *testing.T) {
 	if badge, ok := badges["posts"]; !ok || badge.Label == "0" {
 		t.Fatalf("the Posts tab's badge is %+v", badge)
 	}
+}
+
+func TestAnAdminExportsOneWritersPostsWithTheirFees(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin, editor := member(t, client, models.RoleAdmin), member(t, client, models.RoleEditor)
+	writer := newcomer(t, client, models.RoleAuthor, "writer@forge.test")
+	other := newcomer(t, client, models.RoleAuthor, "other@forge.test")
+	paid := draft(t, ctx, writer, nil, "Paid feature")
+	paid.Fee = new(int64(1_500_000))
+	if err := model.Save(ctx, &paid); err != nil {
+		t.Fatal(err)
+	}
+	draft(t, ctx, writer, nil, "Short note")
+	draft(t, ctx, other, nil, "Someone else's")
+	posts := staffURL(writer) + "/relations/posts"
+
+	// The header offers the export beside Create.
+	tab := halogentest.NewRelationManager(staffURL(writer), "posts")
+	halogentest.ReadRelationManager(t, tab.Page(as(client, admin)).AssertOK(), "posts").
+		AssertHeaderActionVisible("create").
+		AssertHeaderActionVisible("export")
+
+	// cells returns each row's cells under header, by the row's title.
+	cells := func(rows [][]string, header string) map[string]string {
+		column := slices.IndexFunc(rows[0], func(cell string) bool { return strings.HasPrefix(cell, header) })
+		byTitle := map[string]string{}
+		for _, row := range rows[1:] {
+			if column >= 0 {
+				byTitle[row[0]] = row[column]
+			} else {
+				byTitle[row[0]] = ""
+			}
+		}
+		return byTitle
+	}
+
+	// The file holds the writer's posts alone, searched as the table is,
+	// with the fee of each.
+	rows := halogentest.ExportRows(t, as(client, admin), posts, halogentest.ExportChoice{})
+	if fees := cells(rows, "Fee"); len(fees) != 2 || fees["Paid feature"] != "1500000" || fees["Short note"] != "0" {
+		t.Errorf("the admin's file holds %q", rows)
+	}
+	rows = halogentest.ExportRows(t, as(client, admin), posts, halogentest.ExportChoice{Query: "posts[search]=Paid"})
+	if titles := cells(rows, "Title"); len(titles) != 1 || titles["Paid feature"] == "" {
+		t.Errorf("the search's file holds %q", rows)
+	}
+
+	// An editor's file leaves the fees out, which the table doesn't show
+	// them.
+	rows = halogentest.ExportRows(t, as(client, editor), posts, halogentest.ExportChoice{})
+	if slices.ContainsFunc(rows[0], func(cell string) bool { return strings.HasPrefix(cell, "Fee") }) || len(rows) != 3 {
+		t.Errorf("the editor's file holds %q", rows)
+	}
+
+	// Another writer's record exports their posts, never this one's.
+	rows = halogentest.ExportRows(t, as(client, admin), staffURL(other)+"/relations/posts", halogentest.ExportChoice{})
+	if titles := cells(rows, "Title"); len(titles) != 1 || titles["Someone else's"] == "" {
+		t.Errorf("the other writer's file holds %q", rows)
+	}
+
+	// A writer exports nothing from a colleague's record, which is outside
+	// the writer's scope.
+	colleague := newcomer(t, client, models.RoleAuthor, "colleague@forge.test")
+	halogentest.Export(as(client, colleague), posts, halogentest.ExportChoice{}).AssertNotFound()
 }

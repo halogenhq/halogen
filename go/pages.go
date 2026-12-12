@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -47,45 +48,17 @@ type resourcePages[U auth.Authenticatable] struct {
 // string asks for, with what the user may do with each, and for a simple
 // resource the modal that creates and edits its records, which the list
 // asks for as it opens, or at once when the URL names it with ?create or
-// ?edit={key}.
+// ?edit={key}. The records and what goes with them are lazy props over one
+// read of the page, so that a partial reload that asks for none of them,
+// such as the bell's, a badge's or a widget's, reads no record.
 func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	resource := pg.resource
-	if err := resource.AuthorizeViewAny(r); err != nil {
+	trace := newTrace(resource, "index")
+	if err := trace.authorize(r, func(r *web.Request) error { return resource.AuthorizeViewAny(r) }); err != nil {
 		return web.Fail(err)
 	}
 	query := resource.Query(r)
-	listing, err := resource.Index(r, query)
-	if err != nil {
-		return web.Fail(err)
-	}
-	can := schema.RecordAbilities{}
-	recordActions, bulkActions := schema.RecordActionStates{}, schema.BulkActionNames{}
-	for _, row := range listing.Rows {
-		key, err := resource.RouteKey(row)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if can[key], err = pg.abilities(r, row); err != nil {
-			return web.Fail(err)
-		}
-		if recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
-			return web.Fail(err)
-		}
-		if bulkActions[key], err = pg.bulkNames(r, row); err != nil {
-			return web.Fail(err)
-		}
-	}
-	if err := pg.imageURLs(r, &listing.Records, can); err != nil {
-		return web.Fail(err)
-	}
-	versions, err := pg.recordVersions(r, listing.Rows)
-	if err != nil {
-		return web.Fail(err)
-	}
-	canCreate, err := pg.canCreate(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
 	headerStates, err := pg.recordLessStates(r, placeIndexHeader, placeToolbar)
 	if err != nil {
@@ -100,24 +73,49 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	page := schema.ResourcesIndexProps{
-		Records:          listing.Records,
-		Query:            &query,
-		Can:              can,
-		CanCreate:        canCreate,
-		ActionStates:     headerStates,
-		RecordActions:    schema.NewNullable(recordActions),
-		BulkActions:      schema.NewNullable(bulkActions),
-		RecordVersions:   versions,
-		HeaderActions:    headerActions,
-		HeaderWidgets:    headerWidgets,
-		FooterWidgets:    footerWidgets,
-		FilterIndicators: listing.FilterIndicators,
+		Query:         &query,
+		ActionStates:  headerStates,
+		HeaderActions: headerActions,
+		HeaderWidgets: headerWidgets,
+		FooterWidgets: footerWidgets,
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	lazy := inertia.Props{"resource": resourceProp, "tabCounts": nil, "filters": nil}
+	lazy := inertia.Props{
+		"resource":  resourceProp,
+		"tabCounts": nil,
+		"filters":   nil,
+		"records": inertia.Lazy(func(context.Context) (schema.Records, error) {
+			read, err := rows()
+			return read.listing.Records, err
+		}),
+		"can": inertia.Lazy(func(context.Context) (schema.RecordAbilities, error) {
+			read, err := rows()
+			return read.can, err
+		}),
+		"recordActions": inertia.Lazy(func(context.Context) (schema.RecordActionStates, error) {
+			read, err := rows()
+			return read.recordActions, err
+		}),
+		"bulkActions": inertia.Lazy(func(context.Context) (schema.BulkActionNames, error) {
+			read, err := rows()
+			return read.bulkActions, err
+		}),
+		"recordVersions": inertia.Lazy(func(context.Context) (schema.Nullable[schema.RecordVersions], error) {
+			read, err := rows()
+			if err != nil {
+				return schema.Nullable[schema.RecordVersions]{}, err
+			}
+			return pg.recordVersions(r, read.listing.Rows)
+		}),
+		"filterIndicators": inertia.Lazy(func(context.Context) (map[string][]schema.FilterIndicator, error) {
+			read, err := rows()
+			return read.listing.FilterIndicators, err
+		}),
+		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
+	}
 	declared, err := resource.Declared(r)
 	if err != nil {
 		return web.Fail(err)
@@ -136,6 +134,47 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	maps.Copy(lazy, widgetProps)
 
 	return render(pageIndex, page, lazy)
+}
+
+// indexRows is what the list's page reads of its records, once for the
+// props that send them: the page of records, and what the user may do with
+// each, by its route key.
+type indexRows struct {
+	listing       Listing
+	can           schema.RecordAbilities
+	recordActions schema.RecordActionStates
+	bulkActions   schema.BulkActionNames
+}
+
+// rows reads the page of records that query asks for, in trace's
+// halogen.query span, with what the user may do with each, and the URLs of
+// the images that the user may see.
+func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.TableQuery) (indexRows, error) {
+	listing, err := trace.query(r, func(r *web.Request) (Listing, error) { return pg.resource.Index(r, query) })
+	if err != nil {
+		return indexRows{}, err
+	}
+	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
+	for _, row := range listing.Rows {
+		key, err := pg.resource.RouteKey(row)
+		if err != nil {
+			return indexRows{}, err
+		}
+		if read.can[key], err = pg.abilities(r, row); err != nil {
+			return indexRows{}, err
+		}
+		if read.recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
+			return indexRows{}, err
+		}
+		if read.bulkActions[key], err = pg.bulkNames(r, row); err != nil {
+			return indexRows{}, err
+		}
+	}
+	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
+		return indexRows{}, err
+	}
+
+	return read, nil
 }
 
 // filtersProp returns the list's filters with the first options of each
@@ -239,16 +278,22 @@ func (pg *resourcePages[U]) actionModal(r *web.Request, page recordPage) *inerti
 		if err := actions.offers(r, action, record); err != nil {
 			return schema.ActionModal{}, err
 		}
-		if action.Parent != nil {
-			return footerModal(r, action, record)
-		}
 		var modal schema.ActionModal
-		if action.Modal != nil {
-			if modal, err = action.Modal(r, record); err != nil {
+		switch {
+		case action.Parent != nil:
+			modal, err = footerModal(r, action, record)
+		case action.Modal != nil:
+			modal, err = action.Modal(r, record)
+		}
+		if err != nil {
+			return modal, err
+		}
+		if action.Content != nil {
+			if modal.Content, err = modalContent(r, action.Content, record); err != nil {
 				return modal, err
 			}
 		}
-		if len(action.Footers) > 0 {
+		if action.Parent == nil && len(action.Footers) > 0 {
 			modal.FooterActions, err = actions.footerStates(r, action, record)
 		}
 
@@ -375,7 +420,12 @@ func fillOf(query url.Values) map[string]any {
 // to the create page for "Create & create another", whose query string
 // holds _another=1, or back to the list of a simple resource.
 func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
-	writes, err := pg.writes(r, nil, "")
+	trace := newTrace(pg.resource, "store")
+	var writes ResourceWrites
+	err := trace.authorize(r, func(r *web.Request) (err error) {
+		writes, err = pg.writes(r, nil, "")
+		return err
+	})
 	if err != nil {
 		return pg.failed(r, err)
 	}
@@ -386,9 +436,11 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 		})
 	}
 	var record any
-	err = pg.transaction(r, func(r *web.Request) error {
-		record, err = writes.Store(r)
-		return err
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error {
+			record, err = writes.Store(r)
+			return err
+		})
 	})
 	if err != nil {
 		return pg.failed(r, err)
@@ -409,11 +461,12 @@ func (pg *resourcePages[U]) store(r *web.Request) *web.Response {
 
 // show answers a record's View page, which shows its form read-only.
 func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
-	record, err := pg.resource.Find(r, r.PathValue("record"))
+	trace := newTrace(pg.resource, "view")
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := pg.resource.Authorize(r, schema.RecordAbilityView, record); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error { return pg.resource.Authorize(r, schema.RecordAbilityView, record) }); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -475,11 +528,15 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	if pg.resource.IsSimple() {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
-	record, err := pg.resource.Find(r, r.PathValue("record"))
+	trace := newTrace(pg.resource, "edit")
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := pg.writes(r, record, schema.RecordAbilityUpdate); err != nil {
+	if err := trace.authorize(r, func(r *web.Request) error {
+		_, err := pg.writes(r, record, schema.RecordAbilityUpdate)
+		return err
+	}); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.panel.enterRecord(r, pg.resource, record); err != nil {
@@ -549,6 +606,12 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 	}, lazy)
 }
 
+// find reads the record that the route names, within the resource's scope,
+// in trace's halogen.query span.
+func (pg *resourcePages[U]) find(r *web.Request, trace trace) (any, error) {
+	return trace.query(r, func(r *web.Request) (any, error) { return pg.resource.Find(r, r.PathValue("record")) })
+}
+
 // optionLabels returns the labels of the records that record's
 // relationship selects hold, which its form preloads, for a resource whose
 // selects load their options.
@@ -565,15 +628,22 @@ func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.Opt
 // the page that the resource or the panel sends a saved record to, at its
 // route key as the save leaves it, or back to the list of a simple resource.
 // A section's save, whose query string holds _section=1, validates and
-// writes the fields of its input alone, and stays on the edit page. A save
-// that another save overtook writes nothing, and goes back to its page with
-// the conflict flash, which the form merges, and no toast.
+// writes the fields of its input alone, and stays on the edit page. The
+// edit page's own save of a resource that autosaves, _autosave=1, stays on
+// the edit page with no toast, since the form's bar says that it saved. A
+// save that another save overtook writes nothing, and goes back to its page
+// with the conflict flash, which the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
-	record, err := pg.resource.Find(r, r.PathValue("record"))
+	trace := newTrace(pg.resource, "update")
+	record, err := pg.find(r, trace)
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	writes, err := pg.writes(r, record, schema.RecordAbilityUpdate)
+	var writes ResourceWrites
+	err = trace.authorize(r, func(r *web.Request) (err error) {
+		writes, err = pg.writes(r, record, schema.RecordAbilityUpdate)
+		return err
+	})
 	if err != nil {
 		return pg.failed(r, err)
 	}
@@ -584,7 +654,9 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
-	err = pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	err = trace.write(r, func(r *web.Request) error {
+		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	})
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()
@@ -592,14 +664,17 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
-	if err := pg.savedToast(r, record, false); err != nil {
-		return web.Fail(err)
+	autosave, _ := strconv.ParseBool(r.URL.Query().Get("_autosave"))
+	if !autosave {
+		if err := pg.savedToast(r, record, false); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if pg.resource.IsSimple() {
 		return web.Back()
 	}
 
-	return pg.savedRedirect(r, record, false, section)
+	return pg.savedRedirect(r, record, false, section || autosave)
 }
 
 // sectionKey is the context key of a section's save, which writes the
@@ -626,16 +701,15 @@ func validateOnly(r *web.Request, writes ResourceWrites, write func(r *web.Reque
 
 // failed answers a write that failed: invalid input as the framework answers
 // it, and any other failure, such as a denial, a record that no longer
-// exists or a server's error, by going back with a toast that says nothing
-// was saved, rather than leaving the page for an error page. A precognitive
-// request, which no page follows, gets the failure as it is.
+// exists or a server's error, as the panel's failure, by going back with a
+// toast that says nothing was saved rather than leaving the page for an
+// error page. A precognitive request, which no page follows, gets the
+// failure as it is.
 func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
-	status := web.StatusOf(err)
-	message := web.PublicMessage(r, err)
 	_, precognitive := precognitionOf(r)
 	tooMany, throttled := errors.AsType[*rate.TooManyAttemptsError](err)
 	switch {
-	case status == http.StatusUnprocessableEntity || precognitive:
+	case web.StatusOf(err) == http.StatusUnprocessableEntity || precognitive:
 		return web.Fail(err)
 	case throttled:
 		seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
@@ -644,15 +718,9 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 			Status(StatusDanger).
 			send(r)
 		return web.Back()
-	case status == http.StatusNotFound:
-		message = pg.panel.trans(r, "resources.missing", nil)
-	case status >= http.StatusInternalServerError:
-		r.Report(err)
-		message = pg.panel.trans(r, "resources.failed", nil)
 	}
-	NewNotification(message).Status(StatusDanger).send(r)
 
-	return web.Back()
+	return pg.panel.failure(r, err)
 }
 
 // transaction runs write in a database transaction in a panel with database

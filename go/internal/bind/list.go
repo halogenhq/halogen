@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
+	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/internal/dialect"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -160,26 +163,18 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 	return b, nil
 }
 
-// likeEscape is the character that escapes the wildcards of a search's
-// pattern. It isn't a backslash, which MySQL's string literals read as an
-// escape of their own, so that one clause runs on every database (D41).
-const likeEscape = "!"
-
-// ContainsPattern returns the like pattern of text that contains term, with
-// the term's wildcards escaped so that they match only themselves, until
-// Laravel for Go's WhereLike escapes them (LG9).
-func ContainsPattern(term string) string {
-	escaped := strings.NewReplacer(likeEscape, likeEscape+likeEscape, "%", likeEscape+"%", "_", likeEscape+"_").Replace(term)
-
-	return "%" + escaped + "%"
-}
-
 // RelatedColumn is a column of the record that a belongs-to relationship
 // relates to each record of a list: the relationship, the related model's
 // table, the column of its key that the foreign key holds, the list's table
 // and its foreign key, and the column.
 type RelatedColumn struct {
 	Relation, Table, Key, Owner, ForeignKey, Column string
+	// Text is whether the column holds text, which a sort compares in a
+	// collation.
+	Text bool
+	// Exact is whether a search matches the column's exact text, telling
+	// case and accents apart, rather than folding them.
+	Exact bool
 }
 
 // relatedAlias names the related table in a related column's subquery, so
@@ -188,8 +183,8 @@ const relatedAlias = "halogen_related"
 
 // where returns the subquery's condition that joins the related row to the
 // list's.
-func (c RelatedColumn) where(dialect db.Dialect) string {
-	return dialect.Quote(relatedAlias+"."+c.Key) + " = " + dialect.Quote(c.Owner+"."+c.ForeignKey)
+func (c RelatedColumn) where(d db.Dialect) string {
+	return d.Quote(relatedAlias+"."+c.Key) + " = " + d.Quote(c.Owner+"."+c.ForeignKey)
 }
 
 // value returns the scalar subquery of the related record's column.
@@ -197,6 +192,11 @@ func (c RelatedColumn) value() *db.Query {
 	return db.Table(c.Table+" as "+relatedAlias).
 		Select(relatedAlias+"."+c.Column).
 		WhereColumn(relatedAlias+"."+c.Key, "=", c.Owner+"."+c.ForeignKey)
+}
+
+// valueSQL returns value's subquery as SQL, which a sort collates.
+func (c RelatedColumn) valueSQL(d db.Dialect) string {
+	return "(select " + d.Quote(relatedAlias+"."+c.Column) + " from " + d.Quote(c.Table+" as "+relatedAlias) + " where " + c.where(d) + ")"
 }
 
 // held returns the scalar subquery that is 1 when the record relates a
@@ -208,30 +208,46 @@ func (c RelatedColumn) held() *db.Query {
 		WhereNotNull(relatedAlias + "." + c.Column)
 }
 
-// Search keeps b's records to those that contain each word of search in one
-// of columns, or in one of related, the columns of the records that they
-// relate, ignoring case: PostgreSQL's ilike, a lowered like on MySQL and
-// MariaDB, and SQLite's like, which ignores the case of ASCII letters alone
-// until Laravel for Go folds the others (LG9). The user's text matches
-// literally.
-func Search[M any](ctx context.Context, b *model.Builder[M], columns []string, related []RelatedColumn, search string) *model.Builder[M] {
-	words := strings.Fields(search)
-	if len(words) == 0 || len(columns)+len(related) == 0 {
+// Searched are the columns that a search looks in.
+type Searched struct {
+	// Columns are the model's columns.
+	Columns []string
+	// Exact are those of Columns whose search matches their exact text,
+	// telling case and accents apart, rather than folding them.
+	Exact []string
+	// Related are the columns of the records that a belongs-to relationship
+	// relates.
+	Related []RelatedColumn
+}
+
+// maxSearchLength and maxSearchTerms bound what one search asks of the
+// database, as Rust's MAX_SEARCH_LENGTH and MAX_SEARCH_TERMS do.
+const (
+	maxSearchLength = 1000
+	maxSearchTerms  = 50
+)
+
+// Search keeps b's records to those that contain each term of search in one
+// of searched's columns, ignoring case and accents but in its exact columns
+// (D41). The user's text matches literally.
+func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, search string) *model.Builder[M] {
+	words := searchTerms(search)
+	if len(words) == 0 || len(searched.Columns)+len(searched.Related) == 0 {
 		return b
 	}
-	dialect := db.From(ctx).Dialect()
+	d := db.From(ctx).Dialect()
 	for _, word := range words {
-		pattern := ContainsPattern(word)
 		b = b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
-			for _, column := range columns {
-				group = group.OrWhereRaw(containsSQL(dialect, column), pattern)
+			for _, column := range searched.Columns {
+				group = group.OrWhereRaw(dialect.Contains(d, column, word, !slices.Contains(searched.Exact, column)))
 			}
-			for _, column := range related {
+			for _, column := range searched.Related {
 				// The relationship's own scope applies to its options, not to
 				// the text that the list shows, so the subquery reads the
 				// related table as the column does.
-				group = group.OrWhereRaw("exists (select 1 from "+dialect.Quote(column.Table+" as "+relatedAlias)+
-					" where "+column.where(dialect)+" and "+containsSQL(dialect, relatedAlias+"."+column.Column)+")", pattern)
+				clause, value := dialect.Contains(d, relatedAlias+"."+column.Column, word, !column.Exact)
+				group = group.OrWhereRaw("exists (select 1 from "+d.Quote(column.Table+" as "+relatedAlias)+
+					" where "+column.where(d)+" and "+clause+")", value)
 			}
 			return group
 		})
@@ -240,50 +256,92 @@ func Search[M any](ctx context.Context, b *model.Builder[M], columns []string, r
 	return b
 }
 
-// containsSQL returns the clause that matches column against a contains
-// pattern, ignoring case, on dialect.
-func containsSQL(dialect db.Dialect, column string) string {
-	quoted := dialect.Quote(column)
-	switch dialect {
-	case db.Postgres:
-		return "cast(" + quoted + " as text) ilike ? escape '" + likeEscape + "'"
-	case db.MySQL, db.MariaDB:
-		return "lower(" + quoted + ") like lower(?) escape '" + likeEscape + "'"
+// searchTerms returns the terms of search that a record must each match:
+// its words, with a quoted phrase, as in `"rust release" notes`, as one
+// term. The search is cut to maxSearchLength characters, and one of more
+// than maxSearchTerms terms is searched for as a whole.
+func searchTerms(search string) []string {
+	search = strings.TrimSpace(search)
+	if runes := []rune(search); len(runes) > maxSearchLength {
+		search = string(runes[:maxSearchLength])
+	}
+	var terms []string
+	var term strings.Builder
+	quoted := false
+	for _, character := range search {
+		switch {
+		case character == '"':
+			quoted = !quoted
+		case unicode.IsSpace(character) && !quoted:
+			terms = append(terms, strings.TrimSpace(term.String()))
+			term.Reset()
+		default:
+			term.WriteRune(character)
+		}
+	}
+	terms = slices.DeleteFunc(append(terms, strings.TrimSpace(term.String())), func(term string) bool { return term == "" })
+	if len(terms) > maxSearchTerms {
+		return []string{search}
 	}
 
-	return quoted + " like ? escape '" + likeEscape + "'"
+	return terms
 }
 
-// OrderBy orders b's records by column, with its nulls last in both
-// directions on every database (D41), through a key of Halogen's own until
-// Laravel for Go orders nulls itself (LG8).
-// OrderByNullsFirst orders b by column, as OrderBy does, with the records
-// without a value first in both directions.
-func OrderByNullsFirst[M any](ctx context.Context, b *model.Builder[M], column string, descending bool) *model.Builder[M] {
-	b = b.OrderByRaw("case when " + db.From(ctx).Dialect().Quote(column) + " is null then 0 else 1 end")
-	if descending {
-		return b.OrderByDesc(column)
-	}
-
-	return b.OrderBy(column)
-}
-
+// OrderBy orders b's records by column, a column of text that may hold
+// NULL, with its nulls last in both directions on every database (D41).
 func OrderBy[M any](ctx context.Context, b *model.Builder[M], column string, descending bool) *model.Builder[M] {
-	quoted := db.From(ctx).Dialect().Quote(column)
-	b = b.OrderByRaw("case when " + quoted + " is null then 1 else 0 end")
-	if descending {
+	return order(ctx, b, column, ordering{nullable: true, text: true}, descending)
+}
+
+// ordering is how a sort orders a column beyond its direction (D41).
+type ordering struct {
+	// nullable orders the records without a value apart from the others:
+	// first when nullsFirst, or else last.
+	nullable, nullsFirst bool
+	// text compares the column's text in a collation: by code point when
+	// binary, or else alphabetically, upper and lower case together.
+	text, binary bool
+}
+
+// order orders b's records by column as o says, in either direction.
+func order[M any](ctx context.Context, b *model.Builder[M], column string, o ordering, descending bool) *model.Builder[M] {
+	d := db.From(ctx).Dialect()
+	if o.nullable {
+		b = b.OrderByRaw(dialect.NullsKey(d, column, o.nullsFirst))
+	}
+	switch {
+	case o.text:
+		direction := " asc"
+		if descending {
+			direction = " desc"
+		}
+		return b.OrderByRaw(dialect.Collated(d, column, o.binary) + direction)
+	case descending:
 		return b.OrderByDesc(column)
 	}
 
 	return b.OrderBy(column)
 }
 
-// OrderByRelated orders b's records by column, a column of the records that
-// they relate, with the records that relate none, or one without a value,
-// last in both directions, as [OrderBy] orders a column of their own.
-func OrderByRelated[M any](b *model.Builder[M], column RelatedColumn, descending bool) *model.Builder[M] {
-	b = b.OrderBySubDesc(column.held())
-	if descending {
+// orderByRelated orders b's records by column, a column of the records
+// that they relate, as o says, as [order] orders a column of their own: the
+// records that relate none, or one without a value, last in both
+// directions unless o puts them first, and its text in its collation.
+func orderByRelated[M any](ctx context.Context, b *model.Builder[M], column RelatedColumn, o ordering, descending bool) *model.Builder[M] {
+	if o.nullsFirst {
+		b = b.OrderBySub(column.held())
+	} else {
+		b = b.OrderBySubDesc(column.held())
+	}
+	switch {
+	case o.text:
+		d := db.From(ctx).Dialect()
+		direction := " asc"
+		if descending {
+			direction = " desc"
+		}
+		return b.OrderByRaw(dialect.Collate(d, column.valueSQL(d), o.binary) + direction)
+	case descending:
 		return b.OrderBySubDesc(column.value())
 	}
 

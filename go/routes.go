@@ -3,6 +3,7 @@ package halogen
 import (
 	"context"
 
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 )
@@ -19,7 +20,8 @@ import (
 // form's action on the server, form-state for the one that runs a live
 // field's AfterStateUpdated, fields.options and filters.options for the
 // endpoints of the options that a form's select or a table's filter loads,
-// relations.<verb> for a record's relation managers' endpoints, the
+// relations.<verb> for a record's relation managers' endpoints, their
+// exports' and imports' among them, the
 // panel's uploads, for the endpoint that keeps a file field's upload, and
 // each custom page's halogen.<panel>.<slug>.show, actions and handlers.
 // In a panel with tenants, the dashboard and the resources' routes move
@@ -27,14 +29,25 @@ import (
 // default tenant. Every route runs the panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
 	p.passwordResetLinkRoute(route)
+	if p.csp.reports == reportsPanel {
+		// Browsers send the reports without the page's cookies or CSRF
+		// token, so the route runs outside the panel's session.
+		route.Post(p.path+cspReportsPath, storeCSPReport).Name("halogen." + p.id + ".csp-reports").
+			Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.csp-reports")).
+			Limits(web.Limits{Body: 64 << 10})
+	}
+	p.readinessRoute(route)
+	// The browser fetches the manifest without the user's cookies.
+	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
-			route.Get("/login", p.showLogin).Name("login")
-			route.Post("/login", p.login)
+			route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
+			route.Post("/"+p.loginSlug(), p.login)
 			p.passwordResetRoutes(route)
 		})
-		member := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
-		member.Post("/logout", p.logout).Name("logout")
+		signedIn := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
+		signedIn.Post("/logout", p.logout).Name("logout")
+		member := p.emailVerificationRoutes(signedIn)
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
 			member.Get("/", p.dashboard).Name("dashboard")
@@ -81,8 +94,9 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 			optionForm.Post("/{fields}/{field}/{form}", pages.optionFormStore).Name("fields.option-form.store")
 			optionForm.Get("/{fields}/{field}/{form}/{key}", pages.fieldForm).Name("fields.option-form.edit").Where("form", routing.In("option-form", "blocks"))
 			optionForm.Patch("/{fields}/{field}/{form}/{key}", pages.optionFormUpdate).Name("fields.option-form.update")
-			route.Post("/fields/{field}/blocks/{block}", pages.blockPreview).Name("fields.blocks.preview")
-			route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks")).Where("preview", routing.In("preview")).
+			blocks := route.Where("fields", routing.In("fields")).Where("blocks", routing.In("blocks"))
+			blocks.Post("/{fields}/{field}/{blocks}/{block}", pages.blockPreview).Name("fields.blocks.preview")
+			blocks.Where("preview", routing.In("preview")).
 				Post("/{fields}/{field}/{blocks}/{block}/{preview}", pages.storedBlockPreview).Name("fields.blocks.stored-preview")
 			route.Get("/fields/{field}/mentions", pages.editorMentions).Name("fields.mentions")
 			route.Get("/filters/{filter}/options", pages.filterOptions).Name("filters.options")
@@ -102,6 +116,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 				route.Post("/actions/{action}", pages.relationLink).Name("links")
 				route.Get("/actions/{action}/fields/{field}/options", pages.relationLinkOptions).Name("links.options")
 				route.Get("/fields/{field}/options", pages.relationFieldOptions).Name("fields.options")
+				p.relationTransferRoutes(route, pages)
 			})
 		})
 	}

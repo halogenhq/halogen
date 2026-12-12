@@ -100,3 +100,15 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 		ReloadOnly("renderHookProps").
 		AssertProp("renderHookProps.0", map[string]any{"Resource": "stories", "RecordKey": 42})
 }
+
+func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
+	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
+	panel.resources = []AnyResource{&Resource[story, storyUser]{keyColumn: "id", labels: NewLabels("Story")}}
+
+	if page := panel.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
+		t.Errorf("a story's page is %+v", page)
+	}
+	if page := panel.hookPage("/admin/settings", "/admin"); page != (HookPage{}) {
+		t.Errorf("the settings page is %+v, where a schema page is no resource's", page)
+	}
+}

@@ -9,11 +9,13 @@
 // custom page, make:halogen-widget, which writes a widget,
 // make:halogen-component, which writes a custom entry or a render hook's
 // component, make:halogen-plugin, which writes a plugin of the application's
-// own, and make:halogen-user, which creates a user who logs in to the
-// panels. The application lists them in laravel.Options.Commands, once for
-// its user type:
+// own, make:halogen-user, which creates a user who logs in to the panels,
+// halogen:doctor, which checks the panels against the database, and
+// halogen:prune, which deletes the panels' stale files. The application
+// lists them in laravel.Options.Commands, once for its user type, with the
+// panels that halogen:doctor checks and halogen:prune cleans:
 //
-//	Commands: console.Commands[models.User](),
+//	Commands: console.Commands[models.User](admin.Panel()),
 //
 // rather than each panel registering them, since Laravel for Go refuses two
 // packages' commands of one name, and an application may have several
@@ -35,6 +37,8 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+
+	"halogenhq.dev/halogen"
 )
 
 //go:embed stubs
@@ -46,8 +50,10 @@ var stubs embed.FS
 const panelDir = "admin"
 
 // Commands returns Halogen's commands for an application whose users are
-// U, which the application lists in laravel.Options.Commands.
-func Commands[U auth.Authenticatable]() []laravel.Command {
+// U, which the application lists in laravel.Options.Commands, with panels,
+// the panels that it lists in laravel.Options.Packages, which
+// halogen:doctor checks.
+func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Command {
 	return []laravel.Command{
 		&Install{},
 		&Stubs{},
@@ -61,6 +67,8 @@ func Commands[U auth.Authenticatable]() []laravel.Command {
 		&MakeComponent{},
 		&MakePlugin{},
 		&MakeUser[U]{},
+		&Doctor[U]{panels: panels},
+		&Prune[U]{panels: panels},
 	}
 }
 

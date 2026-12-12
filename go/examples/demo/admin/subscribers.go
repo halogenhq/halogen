@@ -64,7 +64,10 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 					table.ValueColor(models.SubscriberStatusBounced, schema.ColorDanger),
 				),
 				table.NewTextColumn(&s.CreatedAt).Label("Subscribed").Date().Sortable(),
-			)
+			).
+				// A reader is looked up by their last name too, which the
+				// Name column leaves out.
+				Searchable(&s.LastName)
 		}).
 		// The mailing list as a workbook, for the newsletter's mailing
 		// service and its sponsors' reports, or as a CSV file. A workbook
