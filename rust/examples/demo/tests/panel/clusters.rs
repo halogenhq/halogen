@@ -76,8 +76,8 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
             &masthead.editor,
             json!([
                 settings,
-                { "label": "Redirects", "icon": "arrow-right-left", "url": format!("{WEBSITE}/redirects"), "isActive": false },
-                { "label": "Check a link", "icon": "search", "url": format!("{WEBSITE}/check-link"), "isActive": false },
+                { "label": "Redirects", "icon": "arrow-right-left", "url": format!("{WEBSITE}/redirects") },
+                { "label": "Check a link", "icon": "search", "url": format!("{WEBSITE}/check-link") },
             ]),
         ),
         (&masthead.author, json!([settings])),

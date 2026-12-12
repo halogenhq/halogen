@@ -15,9 +15,9 @@
                         "$etc": true
                     },
                     "subNavigation": [
-                        { "label": "Settings", "icon": "settings", "url": "http://localhost/admin/forge/website/settings", "isActive": false },
+                        { "label": "Settings", "icon": "settings", "url": "http://localhost/admin/forge/website/settings" },
                         { "label": "Redirects", "icon": "arrow-right-left", "url": "http://localhost/admin/forge/website/redirects", "isActive": true },
-                        { "label": "Check a link", "icon": "search", "url": "http://localhost/admin/forge/website/check-link", "isActive": false }
+                        { "label": "Check a link", "icon": "search", "url": "http://localhost/admin/forge/website/check-link" }
                     ],
                     "$etc": true
                 }

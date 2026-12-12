@@ -176,7 +176,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         match role {
             Role::Admin | Role::Editor | Role::Viewer => {
                 list.assert_halogen()
-                    .resource::<RedirectResource>()
+                    .resource_at::<RedirectResource>("website/redirects")
                     .assert_table_column_exists(Redirect::from_path)
                     .assert_can_see_table_records([old_feed.id]);
             }
