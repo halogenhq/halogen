@@ -3710,6 +3710,52 @@ fn editable_columns() -> Vec<Value> {
     )]
 }
 
+fn select_column_relationship() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            SelectColumn::relationship(Post::author_id, Staff::name)
+                .label("Author")
+                .searchable_options(),
+        ))
+        .to_schema();
+    let mut records = posts();
+    for (record, label) in records
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(["Ada Lovelace", "Linus Torvalds"])
+    {
+        record[schema::CELL_STATES] = json!({ "author_id": { "label": label } });
+    }
+    vec![list(
+        "a related record's select, which shows the title that each row carries and searches the records on the server",
+        table,
+        records,
+        vec![role("button", "Author"), text("Ada Lovelace"), text("Linus Torvalds")],
+    )]
+}
+
+fn cell_links() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title),
+            TextColumn::new(Post::status)
+                // The list runs the closure on the server; the row below carries its URL.
+                .url_with(|_: &Post| None)
+                .open_url_in_new_tab(),
+        ))
+        .to_schema();
+    let mut records = posts();
+    records[0][schema::CELL_STATES] = json!({ "status": { "url": "https://example.com/status/published" } });
+    vec![list(
+        "a status that links to its page on another site, in a new tab, where its row carries a URL",
+        table,
+        records,
+        vec![role("link", "published"), text("draft")],
+    )]
+}
+
 fn saved_views() -> Vec<Value> {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
@@ -4666,5 +4712,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("actions/optimistic-actions", optimistic_actions),
         ("tables/reordering", reordering),
         ("tables/custom-colors", custom_colors),
+        ("tables/select-column-relationship", select_column_relationship),
+        ("tables/cell-links", cell_links),
     ]
 }

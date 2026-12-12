@@ -16,7 +16,8 @@ use halogen::schema::PageHeading;
 use halogen::table::{
     Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid,
     FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
-    SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize, ToggleColumn,
+    SelectColumn, SelectFilter, Sort, Sum, Tab, Table, TernaryFilter, TextColumn, TextInputColumn, TextSize,
+    ToggleColumn,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -624,9 +625,13 @@ impl PostResource {
                     .sortable()
                     .searchable()
                     .card_meta(),
-                TextColumn::relationship(Post::category, Category::name)
+                // The desk files a post under a section from the list, searching the sections by name.
+                // A contributor, whom an editor files, sees no section to choose.
+                SelectColumn::relationship(Post::category_id, Category::name)
                     .label("Category")
-                    .placeholder("Uncategorized"),
+                    .placeholder("Uncategorized")
+                    .searchable_options()
+                    .visible_for(CategoryPolicy::view_any),
             ))
             .column_group(ColumnGroup::new(
                 "Publishing",

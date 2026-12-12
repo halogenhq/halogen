@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ColumnBase, SelectOption, is_false};
+use super::{ColumnBase, Relationship, SelectOption, is_false};
 
 /// A column whose cell is a select that writes the record's column, through the column-update
-/// endpoint, as an option is chosen.
+/// endpoint, as an option is chosen: one of `options`, or with `relationship`, one of a related
+/// model's records.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SelectColumn {
@@ -13,6 +14,11 @@ pub struct SelectColumn {
     /// The options, in the order they are shown.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
+    /// The related model whose records the cell chooses from, in place of `options`: the
+    /// column-options endpoint serves them a page at a time as the user searches, and each row's
+    /// cell state labels the record that its value keys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relationship: Option<Relationship>,
     /// The values of the options that are shown but can't be chosen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_options: Vec<String>,
@@ -59,5 +65,21 @@ mod tests {
         assert_eq!(status["options"][1]["value"], json!("spam"));
         assert_eq!(status["disabledOptions"], json!(["spam"]));
         assert!(status.get("searchableOptions").is_none());
+        assert!(status.get("relationship").is_none());
+    }
+
+    #[test]
+    fn a_relationship_names_the_related_title() {
+        let category = round_trip(BuiltinColumn::SelectColumn(SelectColumn {
+            column: column("category_id"),
+            relationship: Some(Relationship {
+                title_attribute: "name".into(),
+                ..Relationship::default()
+            }),
+            searchable_options: true,
+            ..SelectColumn::default()
+        }));
+        assert_eq!(category["relationship"], json!({ "titleAttribute": "name" }));
+        assert!(category.get("options").is_none());
     }
 }

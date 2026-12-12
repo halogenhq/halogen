@@ -1735,14 +1735,16 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 /// URLs, as the deferred `subNavigationBadges`, which the page loads after it shows, so that counting
 /// doesn't hold up the visit: the `navigation_badge` of each resource nested under the record that
 /// has one, bound to the record, for a user who may list its records. None when no item has a badge.
+/// In a panel that broadcasts, a write of one of those resources' records reloads them, throttled,
+/// as it reloads the navigation's badges.
 pub(crate) fn sub_navigation_badges<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
-) -> Option<inertia::Prop> {
+) -> laravel::Result<Option<inertia::Prop>> {
     // A nested resource that has a badge offers one before a parent record binds it, which counts nothing.
-    let badged: Vec<String> = resource
+    let nested: Vec<_> = resource
         .navigation()
         .sub_navigation()
         .iter()
@@ -1751,13 +1753,27 @@ pub(crate) fn sub_navigation_badges<U: PanelUser>(
             _ => None,
         })
         .filter(|nested| nested.navigation().navigation_badge(user).is_some())
+        .collect();
+    if nested.is_empty() {
+        return Ok(None);
+    }
+    let mut listeners = Vec::new();
+    if crate::broadcast::is_connected(panel) {
+        let tenant = crate::tenancy::current_segment();
+        for nested in &nested {
+            listeners.extend(crate::broadcast::resource_listeners(
+                &panel.channel_path(),
+                tenant.as_deref(),
+                &***nested,
+            )?);
+        }
+    }
+    let badged: Vec<String> = nested
+        .iter()
         .map(|nested| nested.identity().slug().to_owned())
         .collect();
-    if badged.is_empty() {
-        return None;
-    }
     let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
-    Some(inertia::defer(async move || {
+    let prop = inertia::defer(async move || {
         let mut badges = std::collections::BTreeMap::new();
         for slug in badged {
             let path = record_page_path(resource.identity().slug(), &key, &slug);
@@ -1773,6 +1789,10 @@ pub(crate) fn sub_navigation_badges<U: PanelUser>(
             }
         }
         Ok::<_, laravel::Error>(badges)
+    });
+    Ok(Some(match listeners.is_empty() {
+        true => prop,
+        false => crate::broadcast::live(prop, &listeners),
     }))
 }
 

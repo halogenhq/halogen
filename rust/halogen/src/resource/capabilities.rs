@@ -501,6 +501,13 @@ pub trait ResourceReads<U>: Send + Sync {
         None
     }
 
+    /// The related records that the table's relationship select column `column` offers, at most
+    /// [`OPTIONS_LIMIT`](crate::form::OPTIONS_LIMIT) a page. None by default, when the table has no
+    /// such column.
+    fn relationship_column_options(&self, _column: &str) -> Option<RecordOptions> {
+        None
+    }
+
     /// The options of the select on `field` whose options depend on other fields, for `parent`,
     /// the value of the one field or a list of the fields' values in order (see
     /// [`Select::options_with`](crate::form::Select::options_with)). None when `field` isn't such a

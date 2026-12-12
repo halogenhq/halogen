@@ -93,6 +93,13 @@ pub struct CellState {
     /// server refuses.
     #[serde(default, skip_serializing_if = "is_false")]
     pub disabled: bool,
+    /// The words of the cell's value where the column's own options don't hold them, as the title
+    /// of the related record that a relationship select column's value keys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The URL that the cell's value links to, in place of the row's link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 impl CellState {

@@ -4,7 +4,7 @@ import { RECORD_MODAL_VISIT } from '@halogenhq/core/record-modal';
 import { http, HttpResponseError } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/react';
 import { checkPattern, setPlatform, settle } from '@ui-sdk/core/testing';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
@@ -332,5 +332,25 @@ describe('CommandPalette', () => {
         });
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(document.activeElement).toBe(search);
+    });
+
+    // T35.9: the commands that a search leaves are announced in the panel's language, not UI SDK's English.
+    it("says how many commands the typing leaves in the panel's language", async () => {
+        page(
+            {
+                translations: {
+                    ...translations,
+                    'controls.results.other': ':count kết quả',
+                    'controls.no_results': 'Không có kết quả',
+                },
+            },
+            1,
+            { locale: 'vi' },
+        );
+        palette();
+        const announced = () =>
+            [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'zzzz' } });
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
 });

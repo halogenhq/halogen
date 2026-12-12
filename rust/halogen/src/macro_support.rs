@@ -29,6 +29,7 @@ pub use crate::resource::{
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
 pub use crate::table::columns::image_column::resolve_image_urls;
+pub use crate::table::columns::select_column::label_related_cells;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::reorder::check_reorder_keys;
 pub use crate::table::search::{fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query};

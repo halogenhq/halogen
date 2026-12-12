@@ -25,6 +25,7 @@ import {
     ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { useIsBelow } from '@/hooks/use-breakpoint';
+import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
 /** How long the search waits for the user to stop typing before it asks the server. */
@@ -51,6 +52,7 @@ export function FilterCombobox({
     options,
 }: FilterProps & { options: FilterOption[] }) {
     const t = useTranslator();
+    const announcement = useListAnnouncement();
     const multiple = filter.multiple === true;
     const remote = searchesServer(filter);
     const preloaded = filter.options !== undefined;
@@ -199,6 +201,7 @@ export function FilterCombobox({
         return (
             <Combobox<string, true>
                 {...searchProps}
+                announcement={announcement}
                 multiple
                 value={chosen}
                 onValueChange={(next) => onChange(next.length ? next : undefined)}
@@ -210,6 +213,7 @@ export function FilterCombobox({
     return (
         <Combobox<string>
             {...searchProps}
+            announcement={announcement}
             value={chosen[0] ?? ''}
             onValueChange={(next) => {
                 const key = next || undefined;

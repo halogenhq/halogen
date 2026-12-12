@@ -8,6 +8,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import translations from '@halogenhq/core/lang/en.json';
 import { CheckboxField } from '@/components/fields/checkbox';
 import { CheckboxListField } from '@/components/fields/checkbox-list';
 import { ColorPickerField } from '@/components/fields/color-picker';
@@ -1061,6 +1062,78 @@ describe("the selects and the tags input as WAI-ARIA's combobox", () => {
     it('builds the tags input without suggestions', async () => {
         controlled(['rust'], (props) => <TagsInputField component={{ ...base, label: 'Tags' }} {...props} />);
         await checkCombobox();
+    });
+});
+
+// T35.9: each combobox announces its results and its removed chips in the panel's language, not UI SDK's English.
+describe("the selects' and the tags input's announcements", () => {
+    const url = '/admin/posts';
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.mocked(usePage).mockRestore();
+    });
+
+    /** Gives the page Vietnamese words for a list's announcements, over the English catalog. */
+    function vietnamese() {
+        vi.mocked(usePage).mockReturnValue({
+            props: {
+                panel: { locale: 'vi', formattingLocale: 'vi' },
+                auth: { user: null },
+                translations: {
+                    ...translations,
+                    'controls.pending': 'Đang tải',
+                    'controls.results.other': ':count kết quả',
+                    'controls.no_results': 'Không có kết quả',
+                    'controls.removed': 'Đã bỏ :label',
+                },
+            },
+        } as unknown as ReturnType<typeof usePage>);
+    }
+
+    /** What UI SDK's shared live regions say now. */
+    const announced = () =>
+        [...document.querySelectorAll('[data-ui-sdk-announcer]')].map((region) => region.textContent ?? '');
+
+    it('says how many options a searchable select finds', async () => {
+        vietnamese();
+        const component = { ...base, label: 'Status', options, searchable: true };
+        controlled(null, (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'dra' } });
+        await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'zz' } });
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
+    });
+
+    it('names the chip that a multiple select removes', async () => {
+        vietnamese();
+        const component = { ...base, label: 'Status', options, searchable: true, multiple: true };
+        controlled(['draft'], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Draft' }));
+        await waitFor(() => expect(announced()).toContain('Đã bỏ Draft'));
+    });
+
+    it("says what a relationship select's search on the server found", async () => {
+        vietnamese();
+        const request = vi.fn(async () => ({ data: JSON.stringify([]) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = { ...base, name: 'venue_id', label: 'Venue', relationship: { titleAttribute: 'name' } };
+        controlled(null, (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Ha' } });
+        // The pause may come while the search loads or once it has found nothing.
+        await waitFor(
+            () => expect(announced().some((text) => ['Đang tải', 'Không có kết quả'].includes(text))).toBe(true),
+            {
+                timeout: 3000,
+            },
+        );
+    });
+
+    it('names the tag that the tags input removes', async () => {
+        vietnamese();
+        controlled(['rust'], (props) => <TagsInputField component={{ ...base, label: 'Tags' }} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove rust' }));
+        await waitFor(() => expect(announced()).toContain('Đã bỏ rust'));
     });
 });
 

@@ -115,6 +115,16 @@
             "language": "go",
             "declaration": "tables/custom-colors",
             "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/select-column-relationship",
+            "phase": "P70"
+        },
+        {
+            "language": "go",
+            "declaration": "tables/cell-links",
+            "phase": "P70"
         }
     ]
 }

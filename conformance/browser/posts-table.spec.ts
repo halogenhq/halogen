@@ -340,6 +340,28 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
 });
 
+// T42.11: under a CPU four times slower, as in a loaded CI runner, Apply's close leaves the page before the table
+// renders its new layout.
+test('the Columns manager leaves the page once Apply closes it on a slow device', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/forge/posts');
+    await rows(page).first().waitFor();
+    const cpu = await page.context().newCDPSession(page);
+    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const manager = page.getByRole('dialog', { name: 'Columns' });
+    // The first Apply hides the slug and the second shows it again, leaving the layout as the other tests find it.
+    for (const pass of ['hides', 'shows']) {
+        await page.getByRole('button', { name: 'View', exact: true }).click();
+        await page.getByRole('button', { name: 'Columns' }).click();
+        await manager.getByRole('checkbox', { name: 'Slug' }).click();
+        await manager.getByRole('button', { name: 'Apply', exact: true }).click();
+        await expect(manager, `the Apply that ${pass} the slug closes the manager`).toHaveCount(0);
+        await page.keyboard.press('Escape');
+    }
+    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await expect(columnHeaders(table(page)).filter({ hasText: 'Slug' }), 'the slug shows again').toHaveCount(1);
+});
+
 test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await logIn(page);

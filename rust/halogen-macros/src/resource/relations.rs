@@ -242,7 +242,7 @@ pub(super) fn relations(
                 };
             )
         };
-        if !matches!(column.value, RelationValue::Column(_)) && !trashed.contains(&relation) {
+        if !trashed.contains(&relation) {
             trashed.push(relation);
         }
         let (value, load, read) = match &column.value {
@@ -251,10 +251,14 @@ pub(super) fn relations(
                 let title = name(related);
                 (
                     quote!(Column(#title)),
+                    // The related records that a relation to many loads leave out those in the trash.
                     quote_spanned!(span=>
-                        builder = match foreign_key(#relation_name) {
-                            ::core::option::Option::Some(_) => (&Title(ResourceModel::#relation, #model::#column)).load_title(builder),
-                            ::core::option::Option::None => builder.with(ResourceModel::#relation),
+                        builder = match (foreign_key(#relation_name), trash.of(#relation_name)) {
+                            (::core::option::Option::Some(_), _) => (&Title(ResourceModel::#relation, #model::#column)).load_title(builder),
+                            (::core::option::Option::None, ::core::option::Option::Some(untrashed)) => builder.with(
+                                ::laravel::model::Relation::query(ResourceModel::#relation, |query| query.filter(untrashed))
+                            ),
+                            (::core::option::Option::None, ::core::option::Option::None) => builder.with(ResourceModel::#relation),
                         };
                     ),
                     // A relation to many records, such as tags, holds the column of each.
@@ -785,12 +789,32 @@ mod tests {
         // A relation to many records, which no foreign key of the record names, or a column whose type
         // doesn't order, loads the related records whole.
         assert!(
-            fns.contains(":: core :: option :: Option :: None => builder . with (ResourceModel :: user)"),
+            fns.contains(
+                "(:: core :: option :: Option :: None , :: core :: option :: Option :: None) => builder . with \
+                 (ResourceModel :: user)"
+            ),
             "{fns}"
         );
         assert!(fns.contains("builder . with (self . 0)"), "{fns}");
         assert!(!fns.contains("is_in (keys)) . get ()"), "{fns}");
-        assert!(!fns.contains("untrashed_condition"), "{fns}");
+    }
+
+    #[test]
+    fn a_related_records_column_leaves_the_related_records_in_the_trash_out() {
+        let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[author()], &[])
+            .fns
+            .to_string();
+        assert!(
+            fns.contains("untrashed_condition :: < User > (related) . await ?"),
+            "{fns}"
+        );
+        assert!(
+            fns.contains(
+                "builder . with (:: laravel :: model :: Relation :: query (ResourceModel :: user , | query | query \
+                 . filter (untrashed)))"
+            ),
+            "{fns}"
+        );
     }
 
     #[test]

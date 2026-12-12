@@ -57,6 +57,7 @@ import { createColumnHelper, functionalUpdate, useTable, type SortingState } fro
 import {
     Fragment,
     lazy,
+    use,
     useCallback,
     useDeferredValue,
     useEffect,
@@ -278,14 +279,26 @@ const SET_ASIDE: Pick<RowsContextValue, 'target' | 'edit' | 'columnAction' | 'cl
 };
 
 /**
- * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser once
- * the features that do it have loaded, in a chunk of their own, and the server does until then. The table is drawn
- * from the first paint either way, and built again with those features once they arrive, since TanStack takes a
- * table's features as it creates it.
+ * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser with
+ * the features that do it, in a chunk of their own, which its placeholder holds the place of until they load: TanStack
+ * takes a table's features as it creates it, so the table is built once, with them, and searches from its first paint.
  */
 export function DataTable(props: Props) {
-    const client = useClientTable(!!props.resource.table.clientSide && !props.embedded);
-    return <ListTable key={client ? 'client' : 'server'} {...props} client={client} />;
+    if (props.resource.table.clientSide && !props.embedded)
+        return (
+            <Suspense fallback={<DataTableLoading resource={props.resource} />}>
+                <ClientDataTable {...props} />
+            </Suspense>
+        );
+    return <ListTable {...props} />;
+}
+
+/** The features of every client-side table, loaded once, as the first one asks for them. */
+let clientTable: Promise<ClientTable> | undefined;
+
+function ClientDataTable(props: Props) {
+    clientTable ??= import('@/lib/client-table-features').then((module) => module.clientTable);
+    return <ListTable {...props} client={use(clientTable)} />;
 }
 
 /**
@@ -329,20 +342,6 @@ function CardsLoading({ label }: { label: string }) {
             ))}
         </div>
     );
-}
-
-/** What sorts and searches a client-side table's records in the browser, once its chunk has loaded. */
-function useClientTable(enabled: boolean): ClientTable | undefined {
-    const [client, setClient] = useState<ClientTable>();
-    useEffect(() => {
-        if (!enabled) return;
-        let live = true;
-        void import('@/lib/client-table-features').then((module) => live && setClient(module.clientTable));
-        return () => {
-            live = false;
-        };
-    }, [enabled]);
-    return enabled ? client : undefined;
 }
 
 function ListTable({
@@ -729,6 +728,7 @@ function ListTable({
             const rowKey = key(record);
             return {
                 url: `${recordUrl(base, resource, record)}/columns/${encodeURIComponent(column.name)}`,
+                optionsUrl: `${base}/columns/${encodeURIComponent(column.name)}/options`,
                 slug: resource.slug,
                 keyName: resource.recordRouteKeyName,
                 key: rowKey,

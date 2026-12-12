@@ -28,7 +28,7 @@ export function EditableCell({
         case 'CheckboxColumn':
             return <CheckboxColumnCell column={column} {...cell} />;
         case 'SelectColumn':
-            return <SelectColumnCell column={column} {...cell} />;
+            return <SelectColumnCell column={column} optionsUrl={edit?.optionsUrl} {...cell} />;
         case 'TextInputColumn':
             return <TextInputColumnCell column={column} {...cell} />;
     }

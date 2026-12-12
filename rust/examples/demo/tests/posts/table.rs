@@ -169,10 +169,12 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
         .assert_halogen();
     index
         .equals("records.data.0.user__name", "Ann Editor")
-        .equals("records.data.0.category__name", "News")
+        .equals("records.data.0.category_id", news.id)
+        .equals("records.data.0.$cells.category_id.label", "News")
         .equals("records.data.0.comments_count", 2)
         .equals("records.data.1.comments_count", 0)
-        .equals("records.data.1.category__name", json!(null))
+        .equals("records.data.1.category_id", json!(null))
+        .missing("records.data.1.$cells.category_id")
         .missing("records.data.0.user")
         .missing("records.data.0.user_id");
     let author = column(&index, "user__name").expect("the author column");
@@ -180,8 +182,19 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
         (&author["label"], &author["sortable"], &author["searchable"]),
         (&json!("Author"), &json!(true), &json!(true))
     );
-    let category = column(&index, "category__name").expect("the category column");
-    assert_eq!(category["placeholder"], "Uncategorized");
+    let category = column(&index, "category_id").expect("the category column");
+    assert_eq!(
+        (
+            &category["component"],
+            &category["placeholder"],
+            &category["relationship"]
+        ),
+        (
+            &json!("SelectColumn"),
+            &json!("Uncategorized"),
+            &json!({ "titleAttribute": "name" })
+        )
+    );
     let comments = column(&index, "comments_count").expect("the comment count column");
     assert_eq!(
         (&comments["label"], &comments["sortable"], &comments["alignment"]),

@@ -149,6 +149,13 @@ pub struct Post {
     pub tags: BelongsToMany<Tag>,
 }
 
+impl Post {
+    /// Whether the website shows the post to anyone: published, and visible to every reader.
+    pub fn is_public(&self) -> bool {
+        self.published && self.visibility == Visibility::Public
+    }
+}
+
 impl Hooks for Post {
     async fn creating(post: &mut Draft<Self>) -> laravel::Result<()> {
         if let Some(slug) = post.get(Post::title).map(|title| title.slug()) {

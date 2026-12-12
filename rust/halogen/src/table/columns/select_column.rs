@@ -1,14 +1,18 @@
+use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::{DisabledFn, editable, editable_cell_state};
-use crate::form::FormValue;
-use crate::model_column::{ModelColumn, Searchable};
+use crate::form::{FormValue, OPTIONS_LIMIT};
+use crate::http::PanelUser;
+use crate::model_column::{HasKey, KeyOf, ModelColumn, Searchable};
 use crate::options::{EnumColumn, enum_options};
-use crate::schema::{self, SelectOption};
-use crate::table::{Column, TableColumn, column};
+use crate::resource::RecordOptions;
+use crate::schema::{self, CELL_STATES, Relationship, SelectOption};
+use crate::table::option_text;
+use crate::table::{Column, Table, TableColumn, column};
 
 /// A select in each row that writes the record's column as an option is chosen, through the
 /// resource's form field of the same name: `PATCH {panel}/{resource}/{key}/columns/{name}` allows
@@ -18,10 +22,12 @@ use crate::table::{Column, TableColumn, column};
 ///
 /// ```ignore
 /// SelectColumn::new(Comment::status).enum_options().disabled_options_with(|value| value == "spam")
+/// SelectColumn::relationship(Post::category_id, Category::name).searchable_options()
 /// ```
 pub struct SelectColumn<M, V> {
     column: Column,
     builtin: schema::SelectColumn,
+    relationship: Option<RecordOptions>,
     disabled_options: Option<Box<DisabledOptionFn>>,
     disabled: Option<DisabledFn<M>>,
     model: PhantomData<fn() -> (M, V)>,
@@ -47,6 +53,7 @@ impl<M, V: FormValue> SelectColumn<M, V> {
                 nullable: V::NULLABLE,
                 ..schema::SelectColumn::default()
             },
+            relationship: None,
             disabled_options: None,
             disabled: None,
             model: PhantomData,
@@ -92,6 +99,36 @@ impl<M, V: FormValue> SelectColumn<M, V> {
         V: EnumColumn,
     {
         self.options(enum_options::<V>())
+    }
+
+    /// A select over the records of a related model, `R`: `key` is this model's foreign key column,
+    /// which holds a key of `R`, and `title` the related model's text column that labels each option
+    /// and that the search looks in, as in `SelectColumn::relationship(Post::category_id, Category::name)`.
+    /// A column of another type than `R`'s key doesn't compile.
+    ///
+    /// The options are the records of the related model's resource in the panel, in its `query`
+    /// scope, ordered by title, for a user whom it allows to `view_any`: the cell loads the first
+    /// [`OPTIONS_LIMIT`] as it opens, and the next page as the list reaches its end, at
+    /// `GET {panel}/{resource}/columns/{name}/options`. Each row carries the title of its record's
+    /// choice, read for the whole page with one `in (..)` query. The write goes through the form's
+    /// [`Select::relationship`](crate::form::Select::relationship) of the same column, which checks
+    /// the chosen record as an edit does, so the panel fails to boot when the form's field of the
+    /// column's name chooses no related record.
+    pub fn relationship<K, T, R>(key: K, title: T) -> Self
+    where
+        K: ModelColumn<M, Value = V>,
+        T: ModelColumn<R>,
+        T::Value: Searchable,
+        R: HasKey,
+        V: KeyOf<R::Key>,
+    {
+        let mut select = Self::new(key);
+        select.builtin.relationship = Some(Relationship {
+            title_attribute: title.name().into(),
+            ..Relationship::default()
+        });
+        select.relationship = Some(RecordOptions::new(title.name(), OPTIONS_LIMIT).of_model::<R>());
+        select
     }
 }
 
@@ -171,6 +208,76 @@ impl<M: 'static, V: 'static> TableColumn<M> for SelectColumn<M, V> {
     fn cell_state(&self, record: &M) -> Option<schema::CellState> {
         editable_cell_state(self.disabled.as_ref(), record)
     }
+
+    fn relationship(&self) -> Option<&RecordOptions> {
+        self.relationship.as_ref()
+    }
+}
+
+/// Labels the cells of `table`'s relationship select columns in `records`, the list's paginator:
+/// each cell's state takes the title of the related record that its value keys, as `user` may see
+/// it through the related model's resource in the panel, which one `in (..)` query reads for the
+/// whole page. A guest, a user whom the related resource doesn't allow to `view_any` and a value
+/// whose record isn't among the options get no label, and the cell shows the value.
+pub async fn label_related_cells<M: 'static, U: PanelUser>(
+    table: &Table<M>,
+    user: Option<&U>,
+    records: &mut Value,
+) -> laravel::Result<()> {
+    let columns: Vec<(&str, &RecordOptions)> = table
+        .shown_columns()
+        .filter_map(|column| Some((column.column().name(), column.relationship()?)))
+        .collect();
+    let Some(user) = user.filter(|_| !columns.is_empty()) else {
+        return Ok(());
+    };
+    let Some(rows) = records.get_mut("data").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    let panel = crate::panel::current::<U>().await?;
+    for (name, options) in columns {
+        let Some(related) = options.model().and_then(|model| panel.resource_of(model)) else {
+            continue;
+        };
+        if !related.authorization().can_view_any(Some(user)).await? {
+            continue;
+        }
+        let mut values: Vec<Value> = Vec::new();
+        for value in rows.iter().map(|row| &row[name]) {
+            if !value.is_null() && !values.contains(value) {
+                values.push(value.clone());
+            }
+        }
+        if values.is_empty() {
+            continue;
+        }
+        let labels: HashMap<String, String> = related
+            .reads()
+            .record_options_for(user, options, &values)
+            .await?
+            .into_iter()
+            .flatten()
+            .map(|option| (option.value, option.label))
+            .collect();
+        for row in rows.iter_mut() {
+            let Some(label) = option_text(&row[name]).and_then(|key| labels.get(&key)) else {
+                continue;
+            };
+            let Some(attributes) = row.as_object_mut() else {
+                continue;
+            };
+            let cells = attributes
+                .entry(CELL_STATES)
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Value::Object(cells) = cells {
+                let cell = cells.entry(name).or_insert_with(|| Value::Object(Map::new()));
+                if let Value::Object(cell) = cell {
+                    cell.insert("label".into(), Value::String(label.clone()));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -178,7 +285,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Post, User};
     use crate::options::fixtures::Status;
 
     struct Stage;
@@ -223,5 +330,20 @@ mod tests {
     #[should_panic(expected = "two options with the value `1`")]
     fn an_option_appears_once() {
         let _ = SelectColumn::new(Post::VIEWS).options([(1, "One"), (1, "Uno")]);
+    }
+
+    #[test]
+    fn a_relationship_offers_the_related_records_by_their_title() {
+        let author = SelectColumn::relationship(Post::ID, User::NAME).searchable_options();
+        assert!(author.column().is_editable());
+        let options = author.relationship().expect("the related records");
+        assert_eq!(options.title(), "name");
+        assert_eq!(options.limit(), OPTIONS_LIMIT);
+        assert_eq!(options.model(), Some(std::any::TypeId::of::<User>()));
+        let author = schema(author);
+        assert_eq!(author["relationship"], json!({ "titleAttribute": "name" }));
+        assert_eq!(author["searchableOptions"], json!(true));
+        assert!(author.get("options").is_none());
+        assert!(SelectColumn::new(Stage).enum_options().relationship().is_none());
     }
 }

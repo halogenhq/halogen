@@ -3,6 +3,7 @@ use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use super::field_options::FieldOptions;
 use super::resources::ROW;
 use crate::PanelId;
 use crate::form::save_alone;
@@ -44,7 +45,9 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     if access.is_locked(&column) {
         return Err(laravel::abort(403));
     }
+    // A relationship select's choice is checked by the form's relationship select that writes it.
     if let BuiltinColumn::SelectColumn(select) = &schema
+        && select.relationship.is_none()
         && !is_option(select, update.get("value").unwrap_or(&Value::Null))
     {
         // laravel-rust's own wording of its `in` rule, as the form's choices word it.
@@ -89,6 +92,63 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         false => Redirect::back(),
     }
     .into_response())
+}
+
+/// The options of a relationship select column: `GET {panel}/{resource}/columns/{column}/options`
+/// answers the page of the related records that `?search=` finds, as `?page=` names it, as
+/// laravel-rust's paginator, at most the column's options limit of them, ordered by title.
+///
+/// The user must be allowed to `view_any` the resource's records, to write the column as its cell
+/// does, and to `view_any` the related model's records by its resource in the panel, whose query scope
+/// the options keep to. A column that the user's table doesn't show, or that chooses no related
+/// record, is a `404`, and one that they may not write a `403`.
+pub(crate) async fn options<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((slug, column))): Params<Segments<(String, String)>>,
+    request: Request,
+) -> laravel::Result<Json<FieldOptions>> {
+    let resource = &panel.resource_at(&user, &slug).await?;
+    if !resource.authorization().can_view_any(Some(&user)).await? {
+        return Err(laravel::abort(403));
+    }
+    let (schema, _) = editable_column(&**resource, &user, &column).await?;
+    let BuiltinColumn::SelectColumn(select) = &schema else {
+        return Err(laravel::abort(404));
+    };
+    let mut options = match select.relationship {
+        Some(_) => resource
+            .reads()
+            .relationship_column_options(&column)
+            .ok_or_else(|| laravel::abort(404))?,
+        None => return Err(laravel::abort(404)),
+    };
+    if resource.schema().is_table_read_only(&user).await? {
+        return Err(laravel::abort(403));
+    }
+    let (_, access) = resource.schema().form_for(&user).await?;
+    if access.is_locked(&column) {
+        return Err(laravel::abort(403));
+    }
+    let related = options
+        .model()
+        .and_then(|model| panel.resource_of(model))
+        .ok_or_else(|| laravel::abort(403))?;
+    if !related.authorization().can_view_any(Some(&user)).await? {
+        return Err(laravel::abort(403));
+    }
+    let query = |name: &str| {
+        form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    };
+    options.set_search(query("search").as_deref());
+    // A page that isn't a number is the first.
+    options.set_page(query("page").map_or(1, |page| page.parse().unwrap_or(1)));
+    Ok(Json(FieldOptions::Page(
+        related.reads().record_options(&user, &options).await?,
+    )))
 }
 
 /// The editable column `name` of the resource's table as `user` sees it, with whether the table

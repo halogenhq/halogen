@@ -1,4 +1,5 @@
 import type { TenantItem } from './contract.gen';
+import { foldSearch } from './search-fold';
 
 /** How many tenants the tenant menu lists before it offers a search field over them, as Filament's does. */
 export const TENANT_SEARCH_THRESHOLD = 10;
@@ -23,5 +24,5 @@ export function isOtherOrigin(url: string, base: string): boolean {
 }
 
 function normalize(text: string): string {
-    return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, '').toLocaleLowerCase();
+    return foldSearch(text).replace(/\s+/g, '');
 }

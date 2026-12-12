@@ -844,7 +844,7 @@ describe('pages and selection', () => {
             withoutPagination: true,
             columns: [{ ...column('title', 'Title'), sortable: true }],
         } as Partial<Resource['table']>);
-        // The table sorts on the server until the features that sort in the browser have loaded.
+        // The table shows once the features that sort in the browser have loaded.
         await act(() => vi.dynamicImportSettled());
         fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /^Title/ }));
         expect(router.get).not.toHaveBeenCalled();
@@ -1144,6 +1144,31 @@ describe('the footer', () => {
         expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
         expect(screen.getByText('Showing 1 to 1 of 1 result')).not.toBeNull();
     });
+
+    // T49.7: the table is built once, with the features that search in the browser, which fold accents as the server.
+    it("searches a client-side table from its first paint, as the server's search folds accents", async () => {
+        renderTable(
+            undefined,
+            { clientSide: true, columns: [{ ...column('title', 'Title'), searchable: true }] } as Partial<
+                Resource['table']
+            >,
+            {
+                records: {
+                    ...records,
+                    data: [
+                        { id: 1, title: 'Hà Nội meetup' },
+                        { id: 2, title: 'Rust night' },
+                    ],
+                } as unknown as Records,
+                query: { ...query, search: 'ha noi' },
+            },
+        );
+        expect(screen.queryByText('Rust night'), 'no paint shows a record that the search leaves out').toBeNull();
+        await act(() => vi.dynamicImportSettled());
+        const rows = within(await screen.findByRole('table')).getAllByRole('row');
+        expect(rows).toHaveLength(2);
+        expect(within(rows[1]!).getByText('Hà Nội meetup')).not.toBeNull();
+    });
 });
 
 describe('editable cells', () => {
@@ -1164,7 +1189,11 @@ describe('editable cells', () => {
 
     it('reloads the written row alone on a list that scrolls infinitely, under the URL the page shows', async () => {
         const patch = vi.spyOn(router, 'patch').mockImplementation(() => {});
-        renderTable(undefined, { columns: [column('title', 'Title'), featured], infiniteScroll: true }, { records: rows });
+        renderTable(
+            undefined,
+            { columns: [column('title', 'Title'), featured], infiniteScroll: true },
+            { records: rows },
+        );
         const [first] = await screen.findAllByRole('switch', { name: 'Featured' });
         fireEvent.click(first);
         await waitFor(() => expect(patch).toHaveBeenCalledOnce());
@@ -1216,11 +1245,15 @@ describe('a reorderable table', () => {
 
         rerender(<DataTable {...props} query={{ ...query, search: 'rust' }} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
 
         rerender(<DataTable {...props} query={query} />);
         expect(screen.queryByRole('button', { name: 'Reorder Rust in production' })).toBeNull();
-        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled'),
+        ).toBeNull();
     });
 
     it('offers no reordering to a user whom the policy denies it', () => {
