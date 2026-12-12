@@ -390,7 +390,7 @@ impl FormValue for civil::Time {
         Value::String(input.strftime("%H:%M:%S").to_string())
     }
 
-    /// What [`is_time`] takes, by a pattern: JSON Schema's `time` format requires an offset.
+    /// What `is_time` takes, by a pattern: JSON Schema's `time` format requires an offset.
     fn json_schema() -> Schema {
         string_matching(TIME)
     }
