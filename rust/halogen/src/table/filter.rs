@@ -79,6 +79,16 @@ impl Filter {
         self.props.contains_key(key)
     }
 
+    /// The prop `key`, when it is text.
+    pub(crate) fn prop_text(&self, key: &str) -> Option<String> {
+        self.props.get(key).and_then(Value::as_str).map(str::to_owned)
+    }
+
+    /// The prop `key`.
+    pub(crate) fn prop_value(&self, key: &str) -> Option<&Value> {
+        self.props.get(key)
+    }
+
     /// Sets a prop only this filter type knows about.
     pub(crate) fn prop(&mut self, key: &str, value: impl Into<Value>) {
         self.props.insert(key.to_owned(), value.into());
@@ -155,6 +165,29 @@ impl FilterValue {
     /// Whether the value turns a checkbox or a toggle on: `1` or `true`.
     pub fn is_on(&self) -> bool {
         matches!(self.as_str(), Some("1" | "true"))
+    }
+
+    /// The value that a client that lists the records without the panel's pages, such as an MCP
+    /// client, sends as JSON, as the query string would carry it: text as it is, a number or a
+    /// boolean as it prints, a list of them, or an object of fields, which may nest. `None` for
+    /// `null`, and for a list that holds anything but text, numbers and booleans.
+    pub fn from_json(value: &Value) -> Option<Self> {
+        let text = |value: &Value| match value {
+            Value::String(text) => Some(text.clone()),
+            Value::Number(_) | Value::Bool(_) => Some(value.to_string()),
+            _ => None,
+        };
+        match value {
+            Value::Null => None,
+            Value::Array(values) => values.iter().map(text).collect::<Option<_>>().map(Self::Many),
+            Value::Object(fields) => Some(Self::Fields(
+                fields
+                    .iter()
+                    .filter_map(|(key, value)| Some((key.clone(), Self::from_json(value)?)))
+                    .collect(),
+            )),
+            value => text(value).map(Self::One),
+        }
     }
 
     /// The value as JSON: text, a list of text, or an object of the fields' values.
@@ -562,6 +595,23 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_json_value_is_the_text_the_query_string_would_carry() {
+        assert_eq!(FilterValue::from_json(&json!("draft")), Some("draft".into()));
+        assert_eq!(FilterValue::from_json(&json!(3)), Some("3".into()));
+        assert_eq!(FilterValue::from_json(&json!(true)), Some("true".into()));
+        assert_eq!(FilterValue::from_json(&json!([1, "two"])), Some(["1", "two"].into()));
+        assert_eq!(FilterValue::from_json(&json!([{ "nested": 1 }])), None);
+        assert_eq!(FilterValue::from_json(&Value::Null), None);
+        assert_eq!(
+            FilterValue::from_json(&json!({ "min": 5, "max": null, "tags": ["a"] })),
+            Some(FilterValue::Fields(BTreeMap::from([
+                ("min".to_owned(), "5".into()),
+                ("tags".to_owned(), ["a"].into()),
+            ])))
+        );
+    }
 
     #[test]
     fn a_value_is_one_or_a_list() {
