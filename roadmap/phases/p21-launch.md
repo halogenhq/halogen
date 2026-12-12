@@ -70,7 +70,7 @@
 - **Checked after it:** each registry lists 1.0.0, a fresh application installs it as the installation page says (`cargo add` and a renderer, or `go get` when tagged), and `roadmap/README.md` records the release, P21 `done` and the Launch milestone done.
 
 **T21.8 notes**
-- **The website** (`halogenhq/website`): its release line points at `v1.0.0`; the docs' version selector serves 1.0 as the latest release under `1.x`, keeps `0.x` at the last 0.x release and `main` as the development line, which D63's URLs take as a third value; the changelog page shows 1.0.0; `llms.txt`, `llms-full.txt` and each page's Markdown are served per edition at `1.x`; the `go-import` tag is unchanged. Its own workflow deploys it on each push to it and on each change to Halogen's main docs.
+- **The website** (`halogenhq/website`): its release line points at `v1.0.0`; the docs' version selector serves 1.0 as the latest release under `1.x`, keeps `0.x` at the last 0.x release and `main` as the development line, which D63's URLs take as a third value; the changelog page shows 1.0.0; `llms.txt`, `llms-full.txt` and each page's Markdown are served per edition at `1.x`; the `go-import` tag is unchanged. Workers Builds deploys it on each push to its main, where Halogen's `website` workflow commits each change to Halogen's main docs.
 - **The demo:** demo.halogenhq.dev runs main's latest commit, which the `demo` workflow deploys after each change to what The Forge is built from, so at the release it runs `v1.0.0`'s.
 
 **T21.9 notes**
