@@ -9,6 +9,7 @@
     "client-side",
     "filter-layout",
     "---Columns---",
+    "text-column",
     "image-column",
     "color-column",
     "toggle-column",
