@@ -200,14 +200,21 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 }
 
 // uploadRoute lets the uploads route take the largest file that a file
-// field of the panel's resources or of their actions' modals allows, with a
-// mebibyte for the request's other fields, when that is more than Laravel
-// for Go's 16 MiB for a request with files (web/kernel.go), which a field
-// without a MaxSize keeps.
+// field of the panel's resources, of their actions' modals or of its pages'
+// forms allows, with a mebibyte for the request's other fields, when that is
+// more than Laravel for Go's 16 MiB for a request with files (web/kernel.go),
+// which a field without a MaxSize keeps.
 func (p *Panel[U]) uploadRoute(route *routing.Route) {
 	var largest int64
+	owners := make([]any, 0, len(p.resources)+len(p.pages))
 	for _, resource := range p.resources {
-		if uploads, ok := resource.(interface{ uploadInputs() []bind.Input }); ok {
+		owners = append(owners, resource)
+	}
+	for _, page := range p.pages {
+		owners = append(owners, page)
+	}
+	for _, owner := range owners {
+		if uploads, ok := owner.(interface{ uploadInputs() []bind.Input }); ok {
 			for _, input := range uploads.uploadInputs() {
 				largest = max(largest, largestUpload(input))
 			}
