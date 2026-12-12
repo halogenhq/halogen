@@ -1073,6 +1073,15 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared.Table = bind.Withhold(declared.Table, withheld, list.Filters)
+	if r.list.Reorder != nil {
+		allowed, err := isAllowed(authorizeWith(ctx, r.policy.Reorder))
+		if err != nil {
+			return schema.Resource{}, err
+		}
+		if !allowed {
+			declared.Table.Reorderable = nil
+		}
+	}
 	r.declareTransfers(&declared, withheld)
 	declared.Form, err = r.formFor(ctx, access)
 

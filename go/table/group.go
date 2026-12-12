@@ -197,12 +197,15 @@ func (g *Group) bind(probe *bind.Probe, nullable []string) (schema.TableGroup, b
 }
 
 // bindGroups binds the table's groups into table.
-func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table) error {
+func (t *Table) bindGroups(probe *bind.Probe, table *bind.Table, hidden []string) error {
 	var problems []error
 	for _, declared := range t.groups {
 		group, bound, err := declared.bind(probe, table.Nullable)
 		if err != nil {
 			problems = append(problems, err)
+			continue
+		}
+		if slices.Contains(hidden, bound.Name) || slices.Contains(hidden, bound.Column) {
 			continue
 		}
 		if slices.ContainsFunc(table.Groups, func(other bind.Group) bool { return other.Name == bound.Name }) {

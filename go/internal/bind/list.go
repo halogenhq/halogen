@@ -2,6 +2,7 @@ package bind
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"slices"
@@ -19,6 +20,10 @@ import (
 
 // Filter is a table's filter, which ?filter[name]= sets.
 type Filter struct {
+	// WithoutColumns narrows a query builder and its schema together for this request.
+	WithoutColumns func(filter *Filter, withheld []string) error
+	Constraints    jsontext.Value
+	Choices        []string
 	// Name is the filter's key in the query string.
 	Name string
 	// Column is the model's column that the filter keeps, or "" for a

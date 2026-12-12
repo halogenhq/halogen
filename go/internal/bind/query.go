@@ -89,9 +89,23 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 			}
 		}
 	}
-	for name := range query.Filters {
-		if !slices.ContainsFunc(table.Filters, func(filter Filter) bool { return filter.Name == name }) {
+	for name, value := range query.Filters {
+		index := slices.IndexFunc(table.Filters, func(filter Filter) bool { return filter.Name == name })
+		if index < 0 {
 			delete(query.Filters, name)
+			continue
+		}
+		filter := table.Filters[index]
+		if len(filter.Choices) > 0 && filter.Related == nil {
+			if !slices.Contains(filter.Choices, value.Value) {
+				value.Value = ""
+			}
+			value.Values = slices.DeleteFunc(value.Values, func(v string) bool { return !slices.Contains(filter.Choices, v) })
+			if value.Value == "" && len(value.Values) == 0 {
+				delete(query.Filters, name)
+				continue
+			}
+			query.Filters[name] = value
 		}
 	}
 	if len(query.Sort) == 0 && !table.OrdersByRelevance(query) {

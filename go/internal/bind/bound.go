@@ -378,6 +378,18 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 		return false
 	})
 	narrowed.Filters = slices.DeleteFunc(slices.Clone(t.Filters), func(filter Filter) bool { return out(filter.Column) })
+	narrowed.Groups = slices.DeleteFunc(slices.Clone(t.Groups), func(group Group) bool { return out(group.Name) || out(group.Column) })
+	if level := narrowed.Schema.DefaultGroup; level != nil && !slices.ContainsFunc(narrowed.Groups, func(group Group) bool { return group.Name == level.Column }) {
+		narrowed.Schema.DefaultGroup = nil
+	}
+	for i := range narrowed.Filters {
+		f := &narrowed.Filters[i]
+		if f.WithoutColumns != nil {
+			if err := f.WithoutColumns(f, withheld); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
 	narrowed.Counts = maps.Clone(t.Counts)
 	narrowed.Related = maps.Clone(t.Related)
 	narrowed.Render = maps.Clone(t.Render)
@@ -412,6 +424,12 @@ func Withhold(declared schema.Table, withheld []string, filters []Filter) schema
 	declared.Filters = slices.DeleteFunc(slices.Clone(declared.Filters), func(filter schema.Filter) bool {
 		return !slices.ContainsFunc(filters, func(kept Filter) bool { return kept.Name == filter.Name })
 	})
+	for i, filter := range declared.Filters {
+		if filters[i].Constraints != nil {
+			declared.Filters[i].Props = maps.Clone(filter.Props)
+			declared.Filters[i].Props["constraints"] = filters[i].Constraints
+		}
+	}
 	shown := func(name string) bool { return !slices.Contains(withheld, name) }
 	declared.ColumnsLayout = ShownLayout(declared.ColumnsLayout, shown)
 	declared.ColumnGroups = ShownColumnGroups(declared.ColumnGroups, shown)

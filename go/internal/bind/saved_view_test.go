@@ -60,3 +60,16 @@ func TestAViewsLayoutKeepsOnlyTheTablesColumns(t *testing.T) {
 		t.Fatalf("ViewLayout kept %+v", kept)
 	}
 }
+
+func TestSavedViewKeepsOnlyOfferedSelectOptions(t *testing.T) {
+	table := viewedTable()
+	table.Filters[0].Choices = []string{"draft", "published"}
+	for raw, want := range map[string]string{
+		"filter[status]=unknown":                          "filter%5B%5D=",
+		"filter[status][]=draft&filter[status][]=unknown": "filter%5Bstatus%5D%5B%5D=draft",
+	} {
+		if got := ViewQuery(raw, table); got != want {
+			t.Errorf("ViewQuery(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}

@@ -20,7 +20,11 @@ type groupedReads interface {
 // recordGroups returns the groups of rows, a page of the list that query
 // asks for, or null for a list that query doesn't group.
 func (r *Resource[M, U]) recordGroups(ctx context.Context, query schema.TableQuery, rows []any) (schema.Nullable[[]schema.RecordGroup], error) {
-	group, ok := r.list.OpenGroup(query)
+	list, _, err := r.list.For(ctx)
+	if err != nil {
+		return schema.Nullable[[]schema.RecordGroup]{}, err
+	}
+	group, ok := list.OpenGroup(query)
 	if !ok {
 		return schema.Null[[]schema.RecordGroup](), nil
 	}

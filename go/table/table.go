@@ -386,7 +386,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 			problems = append(problems, fmt.Errorf("the table's search: %w", err))
 			continue
 		}
-		if !slices.Contains(table.Searchable, field.Column) {
+		if !slices.Contains(hidden, field.Column) && !slices.Contains(table.Searchable, field.Column) {
 			table.Searchable = append(table.Searchable, field.Column)
 		}
 	}
@@ -499,6 +499,10 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if bound.Column != "" && slices.Contains(hidden, bound.Column) {
 			continue
 		}
+		if len(hidden) > 0 && bound.WithoutColumns != nil {
+			problems = append(problems, bound.WithoutColumns(&bound, hidden))
+			filter.Props["constraints"] = bound.Constraints
+		}
 		if key := declared.key(); key != "" {
 			filter.Name, bound.Name = key, key
 		}
@@ -512,7 +516,7 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		adjustment.Index = len(table.Schema.Filters) - 1
 		adjust(&table, adjustment)
 	}
-	problems = append(problems, t.filtersForm.layOutFilters(&table.Schema), t.bindGroups(probe, &table), t.bindExpansion(probe, &table))
+	problems = append(problems, t.filtersForm.layOutFilters(&table.Schema), t.bindGroups(probe, &table, hidden), t.bindExpansion(probe, &table))
 	problems = append(problems, t.clientSideProblems(&table, maxSelectable, names)...)
 	t.present(&table.Schema, names)
 	for _, column := range columns {

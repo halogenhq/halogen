@@ -56,3 +56,10 @@ func TestAReorderNamesEverySectionOnce(t *testing.T) {
 	halogentest.Reorder(editor, "/admin/forge/categories", "news", "news", "releases", "industry", "tutorials", "databases", "web").
 		AssertUnprocessable()
 }
+
+func TestOnlyEditorsSeeTheMenuOrderControl(t *testing.T) {
+	client := tests.New(t)
+	as := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+	as(client.Client.NewBrowser(), "editor").Get("/admin/forge/categories").AssertOK().AssertProp("resource.table.reorderable", true)
+	as(client.Client.NewBrowser(), "author").Get("/admin/forge/categories").AssertOK().AssertPropMissing("resource.table.reorderable")
+}

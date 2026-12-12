@@ -3,6 +3,7 @@ package table
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -134,19 +135,25 @@ func (b *QueryBuilder) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	b.set("maxDepth", props.MaxDepth)
 	filter, err := b.schema("QueryBuilder", b.name, cmp.Or(b.label, bind.Field{Column: b.name}.Label()))
 	problems = append(problems, err)
-	tree := tree{constraints: bound, maxRules: b.maxRules, maxDepth: b.maxDepth}
+	rules := tree{constraints: bound, maxRules: b.maxRules, maxDepth: b.maxDepth}
 
-	return filter, bind.Filter{
-		Name: b.name,
-		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
-			rules := 0
-			constraints, ok := tree.group(ctx, value, 1, &rules)
-			if !ok {
-				return nil, nil
-			}
-			return constraints, nil
+	return filter, rules.filter(b.name, props.Constraints), errors.Join(problems...)
+}
+
+func (rules tree) filter(name string, constraints []schema.QueryConstraint) bind.Filter {
+	return bind.Filter{
+		Name:      name,
+		Constrain: rules.constrain,
+		WithoutColumns: func(filter *bind.Filter, withheld []string) error {
+			kept := rules
+			kept.constraints = slices.DeleteFunc(slices.Clone(rules.constraints), func(c boundConstraint) bool { return slices.Contains(withheld, c.name) })
+			shown := slices.DeleteFunc(slices.Clone(constraints), func(c schema.QueryConstraint) bool { return slices.Contains(withheld, c.Name) })
+			encoded, err := json.Marshal(shown)
+			*filter = kept.filter(filter.Name, shown)
+			filter.Constraints = encoded
+			return err
 		},
-	}, errors.Join(problems...)
+	}
 }
 
 // tree reads a query builder's rules.
@@ -154,6 +161,15 @@ type tree struct {
 	constraints []boundConstraint
 	maxRules    int
 	maxDepth    int
+}
+
+func (t tree) constrain(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
+	rules := 0
+	constraints, ok := t.group(ctx, value, 1, &rules)
+	if !ok {
+		return nil, nil
+	}
+	return constraints, nil
 }
 
 // group returns the constraints of the rules of value, a group at depth,

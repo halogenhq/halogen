@@ -534,7 +534,12 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	filter, err := f.schema("SelectFilter", name, label)
 	problems = append(problems, err)
 	options := f.options
+	choices := options
+	if f.emptyOption {
+		choices = append(slices.Clone(options), emptyOption)
+	}
 	bound := bind.Filter{
+		Choices:  choices,
 		Name:     name,
 		Column:   columnOf(f.relationship == nil, column),
 		Default:  defaultOf(f.props),

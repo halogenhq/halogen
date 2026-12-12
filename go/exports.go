@@ -241,7 +241,7 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	if err != nil {
 		return nil, err
 	}
-	query := bind.ParseQuery(body.Query, &r.list)
+	query := bind.ParseQuery(body.Query, list)
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
 	builder, _, err := bind.List(ctx, r.scoped(ctx), list, query, r.keyColumn)
 	if err != nil {
