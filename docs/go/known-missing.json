@@ -17,7 +17,7 @@
     {
       "page": "actions/index",
       "phase": "P70",
-      "reason": "it describes user-menu actions (T70.18), downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
+      "reason": "it describes downloads (T70.19) and optimistic runs (T70.28), which Go's actions don't have yet"
     },
     {
       "page": "actions/key-bindings",
@@ -36,7 +36,7 @@
     {
       "page": "actions/placing-actions",
       "phase": "P70",
-      "reason": "actions have no place in the user menu (T70.18) or in other panels (T70.38), a schema page has no header actions (T70.20), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
+      "reason": "actions have no place in other panels (T70.38), a schema page has no header actions (T70.20), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
     },
     {
       "page": "actions/queued-actions",
@@ -45,7 +45,7 @@
     {
       "page": "actions/rate-limits",
       "phase": "P70",
-      "reason": "definitions have no notification of their own for a throttled run (T70.23), and there are no user-menu actions (T70.18), downloads (T70.19) or password confirmation (T70.36)"
+      "reason": "definitions have no notification of their own for a throttled run (T70.23), and there are no downloads (T70.19) or password confirmation (T70.36)"
     },
     {
       "page": "actions/reference",
@@ -54,7 +54,7 @@
     {
       "page": "actions/results",
       "phase": "P70",
-      "reason": "a toast's button can't run an action (T70.18), and results have no download or partial work (T70.19) and no application data (T70.9)"
+      "reason": "results have no download or partial work (T70.19) and no application data (T70.9)"
     },
     {
       "page": "actions/undo",
@@ -385,12 +385,12 @@
     {
       "page": "notifications/reference",
       "phase": "P70",
-      "reason": "a notification's action can't run a record action, as Rust's NotificationAction::run does, and has none of the trigger options Label, Size, Outlined, Badge, IconPosition, LabeledFrom and CountBadge (T70.18)"
+      "reason": "it lists the trigger options Size, Outlined, Badge, IconPosition, LabeledFrom and CountBadge for a notification's action, which neither edition's NotificationAction has or writes, so the Rust page is corrected first (T70.18)"
     },
     {
       "page": "notifications/toasts",
       "phase": "P70",
-      "reason": "panels have no ErrorNotification or WithoutErrorNotifications for a failed request's toast (T70.15), and a notification's action can't run a record action (T70.18)"
+      "reason": "panels have no ErrorNotification or WithoutErrorNotifications for a failed request's toast (T70.15)"
     },
     {
       "page": "pages/custom-pages",
@@ -471,7 +471,7 @@
     {
       "page": "panels/user-menu",
       "phase": "P70",
-      "reason": "the user menu has no actions (T70.18) and no language switcher (T70.38), and panels no UserAvatarFunc or WithoutUserMenu (T70.25)"
+      "reason": "the user menu has no language switcher (T70.38), and panels no UserAvatarFunc or WithoutUserMenu (T70.25)"
     },
     {
       "page": "plugins/build",
@@ -950,11 +950,6 @@
       "phase": "P70"
     },
     {
-      "page": "users-and-access/email-verification",
-      "phase": "P70",
-      "reason": "the panel has no EmailVerification gate over Laravel for Go's auth.MustVerifyEmail and verification routes, with its prompt, its resend and its redirect to the intended page (T70.18)"
-    },
-    {
       "page": "users-and-access/guest-access",
       "phase": "P70"
     },
@@ -969,7 +964,7 @@
     {
       "page": "users-and-access/login",
       "phase": "P70",
-      "reason": "the panel has no LoginRateLimit (T70.23), no Timebox with its overrun warning, LoginRouteSlug or WithoutRevealablePasswords (T70.18), and no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
+      "reason": "the panel has no LoginRateLimit (T70.23) and no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
     },
     {
       "page": "users-and-access/mfa",
@@ -982,7 +977,7 @@
     {
       "page": "users-and-access/password-reset",
       "phase": "P70",
-      "reason": "the reset pages have no RequestPasswordResetRouteSlug or ResetPasswordRouteSlug and no replacements of the application's own, and the panel no Timebox with its overrun warning (T70.18)"
+      "reason": "the reset pages have no replacements of the application's own, the RequestPasswordReset and ResetPassword page types (T70.18)"
     },
     {
       "page": "users-and-access/policies",
