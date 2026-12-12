@@ -1,9 +1,24 @@
-//! The schema and page props that Halogen's contract describes, as Rust types.
+//! Rust types for Halogen's schema, page props and notifications.
 //!
-//! The builders in `halogen` produce these types, and they travel to the browser as the props of the
-//! panel's pages, which [`PageComponent`] names and [`props`] types. Halogen's contract, the JSON
-//! Schema files of `contract/v1`, describes them for every language, and a renderer renders them
-//! from the TypeScript that `@halogenhq/core` generates from the contract.
+//! Builders in `halogen` produce these types for Inertia responses. [`PageComponent`] identifies each
+//! page, and [`props`] defines its payload. Applications can import them through `halogen::schema`.
+//!
+//! # Example
+//!
+//! Read a notification from its wire representation:
+//!
+//! ```
+//! use halogen_schema::{Notification, Status};
+//!
+//! let notification: Notification = serde_json::from_str(
+//!     r#"{"title":"Product saved","status":"success"}"#,
+//! )?;
+//! assert_eq!(notification.status, Status::Success);
+//! Ok::<(), serde_json::Error>(())
+//! ```
+//!
+//! The [schema reference](https://halogenhq.dev/docs/main/shared/schema) describes the JSON Schema
+//! contract that validates these types and generates the browser's TypeScript types.
 //!
 //! # Versions
 //!

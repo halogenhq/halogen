@@ -1,11 +1,33 @@
 # @halogenhq/conformance
 
+[![npm](https://img.shields.io/npm/v/@halogenhq/conformance)](https://www.npmjs.com/package/@halogenhq/conformance) [![Docs](https://img.shields.io/badge/docs-halogenhq.dev-blue)](https://halogenhq.dev/docs/main/shared/frontend-conformance)
+
 Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 
-This package checks that a renderer draws Halogen's schema and hosts custom elements according to the shared contract. It provides the schema corpus, element fixtures and test suites without depending on a UI framework.
+This package tests renderers and custom elements against Halogen's shared contract. It supplies the schema corpus, element fixtures and suites for behaviour and accessibility. The suites have no UI framework dependency.
 
-Renderer authors use `runCorpus` and `runElements`; plugin authors use `runPluginElements` from `@halogenhq/conformance/plugin`. The suites check behavior and accessibility. Keep this package on the same Halogen release as `@halogenhq/core`.
+## Install
 
-Read the [frontend conformance guide](https://halogenhq.dev/docs/main/shared/frontend-conformance) for setup and the [element contract](https://halogenhq.dev/docs/main/shared/element-contract) for what custom elements receive and send.
+```shell
+npm install --save-dev @halogenhq/conformance @halogenhq/core @inertiajs/core vitest @testing-library/dom axe-core jsdom
+```
 
-License: MIT.
+Keep it on the same release as `@halogenhq/core`.
+
+## Example
+
+Implement a `Mount` binding for your renderer, then register its element suite in a Vitest file:
+
+```ts
+// @vitest-environment jsdom
+import { runElements } from '@halogenhq/conformance';
+import { mount } from './conformance-mount';
+
+runElements({ mount });
+```
+
+Use `runCorpus` for built-in schemas and `runPluginElements` from `@halogenhq/conformance/plugin` for a plugin's elements. The [frontend conformance guide](https://halogenhq.dev/docs/main/shared/frontend-conformance) explains the binding and suites; the [element contract](https://halogenhq.dev/docs/main/shared/element-contract) defines their expectations.
+
+## License
+
+[MIT](https://github.com/halogenhq/halogen/blob/main/LICENSE.md).

@@ -1,7 +1,11 @@
 //! Open-source admin panels for Laravel Rust and Laravel Go, declared in typed code and guarded by your policies.
 //!
-//! Read the versioned guide at halogenhq.dev, starting with
-//! [Install Halogen](https://halogenhq.dev/rust/docs/0.x/getting-started/installation).
+//! This crate provides the Laravel Rust panel, typed resource builders, policy checks and request handlers.
+//! Start with [`Panel`], declare resource forms in [`form`] and lists in [`table`], and verify requests with [`testing`].
+//!
+//! Read the [installation guide](https://halogenhq.dev/rust/docs/0.x/getting-started/installation)
+//! to register a panel and the [resource guide](https://halogenhq.dev/rust/docs/0.x/resources)
+//! to connect models, policies, forms and tables.
 
 #![warn(missing_docs, missing_debug_implementations)]
 

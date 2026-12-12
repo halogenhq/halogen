@@ -104,7 +104,7 @@ CI alone commits the build output and the copies of the frontend's files that a 
   - Every text that a renderer shows is a key of core's `lang/en.json` (D17), which core's string lint checks the renderer's sources against.
   - Toasts are flashed together as the `toasts` array, which `Notification::send` adds to, never as a single `toast`.
 - **User docs and skills:**
-  - This covers `docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `rust/halogen/resources/agents/**`.
+  - This covers `docs/**`, the READMEs, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.github/CONTRIBUTING.md`, `.github/SUPPORT.md`, `.github/ISSUE_TEMPLATE/**`, `.github/pull_request_template.md`, the skills under `.agents/skills/**` and the bundled skill in `rust/halogen/resources/agents/**`.
   - A change that touches one of these pages rewrites the whole page. Re-read it and write it top to bottom as one coherent text that describes the current state, as if it were written for the first time.
   - Never patch: no appended sections or paragraphs bolted on beside the old text, no "Update:" or dated notes, and no "now", "new", "no longer" or "previously" wording.
   - This holds for every pass over a page: a review's findings, a sync with changed code and a merge conflict are each folded in by writing the page again from a blank file, never by editing lines in place.
@@ -118,7 +118,7 @@ CI alone commits the build output and the copies of the frontend's files that a 
     - as an upstream ask when laravel-rust or Laravel for Go is what's missing (the roadmap's Upstream sections).
   - Personas are the `Role` enum in the policies, never email addresses: an HTTP case names one, and each language's runner acts as the seeded staff member who first took it. The seed is deterministic and serves every HTTP case and browser scenario, with no SQL file.
 - **Repo:**
-  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE` and `SKILL`.
+  - Markdown file names are lowercase kebab-case, except `README`, `CHANGELOG`, `LICENSE*`, `AGENTS`, `CLAUDE`, `SKILL` and GitHub community health files (`CODE_OF_CONDUCT`, `CONTRIBUTING`, `SECURITY`, `SUPPORT`); `.github/ISSUE_TEMPLATE` and `.github/pull_request_template.md` keep GitHub's template names.
   - Branch names are lowercase.
   - Commit subjects are imperative.
 
