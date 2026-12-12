@@ -90,18 +90,26 @@ describe('SubNavigation', () => {
             { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
             { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
         ];
-        const page = (
+        const page = () => (
             <SubNavigation items={members}>
                 <p>The settings</p>
             </SubNavigation>
         );
-        const { rerender } = render(page);
+        const { rerender } = render(page());
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects']);
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['Settings', 'Redirects']);
 
         layout.badges = { 'http://localhost/admin/website/redirects': { label: '4', color: 'danger' } };
-        rerender(page);
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Settings', 'Redirects4']);
+        rerender(page());
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['Settings', 'Redirects4']);
     });
 
     it('redraws the badges that a write reloads, and drops one whose count is gone', () => {
@@ -109,23 +117,35 @@ describe('SubNavigation', () => {
             { label: 'View', icon: 'eye', url: 'http://localhost/admin/posts/4', isActive: true },
             { label: 'Comments', icon: 'message-square', url: 'http://localhost/admin/posts/4/comments' },
         ];
-        const page = (
+        const page = () => (
             <SubNavigation items={records}>
                 <p>The post</p>
             </SubNavigation>
         );
         layout.badges = { 'http://localhost/admin/posts/4/comments': { label: '2', color: 'warning' } };
-        const { rerender } = render(page);
+        const { rerender } = render(page());
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['View', 'Comments2']);
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['View', 'Comments2']);
 
         layout.badges = { 'http://localhost/admin/posts/4/comments': { label: '3', color: 'warning' } };
-        rerender(page);
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['View', 'Comments3']);
+        rerender(page());
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['View', 'Comments3']);
 
         layout.badges = {};
-        rerender(page);
-        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['View', 'Comments']);
+        rerender(page());
+        expect(
+            within(nav)
+                .getAllByRole('link')
+                .map((link) => link.textContent),
+        ).toEqual(['View', 'Comments']);
     });
 
     it('shows the content alone on a page outside a record', () => {
