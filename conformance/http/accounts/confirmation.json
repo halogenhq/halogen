@@ -1,0 +1,61 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Changing a role requires the admin's second factor and returns to the filtered staff list with the same record selected.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/change-role",
+                "json": {
+                    "role": "editor"
+                }
+            },
+            "response": {
+                "status": 423
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/change-role",
+                "from": "/admin/forge/staff?search=An",
+                "inertia": true,
+                "json": {
+                    "role": "editor"
+                }
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/confirm-password"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/confirm-password"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Auth/ConfirmPassword",
+                "props": {
+                    "provider": "app",
+                    "cancelUrl": "http://localhost/admin/forge/staff?search=An&action=change-role&record=3",
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 422
+            }
+        }
+    ]
+}
