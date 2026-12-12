@@ -75,6 +75,7 @@ import (
 	editablecells "shop/docs/tables/editable-cells/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	grouping "shop/docs/tables/grouping/admin"
+	tablesindex "shop/docs/tables/index/admin"
 	pagination "shop/docs/tables/pagination/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
@@ -243,6 +244,7 @@ var scenes = map[string]func() resource{
 	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
 	"tables/grouping/1":             orderTable(grouping.OrdersTable),
 	"tables/grouping/3":             orderTable(grouping.ByDay),
+	"tables/index/2":                productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
 	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
