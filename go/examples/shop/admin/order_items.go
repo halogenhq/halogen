@@ -1,5 +1,6 @@
 package admin
 
+//#region tutorial/view-page/4
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -46,3 +47,5 @@ func OrderItems() *halogen.Resource[models.OrderItem, models.User] {
 			)
 		})
 }
+
+//#endregion tutorial/view-page/4

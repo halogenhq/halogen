@@ -1,5 +1,6 @@
 package factories
 
+//#region tutorial/products/5
 import (
 	"strings"
 
@@ -25,3 +26,5 @@ var Product = factory.New(func(fake *factory.Faker) models.Product {
 		Price: fake.Decimal(5, 500, 2),
 	}
 }).For("category", Category)
+
+//#endregion tutorial/products/5

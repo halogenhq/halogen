@@ -736,50 +736,6 @@
       "phase": "P70"
     },
     {
-      "page": "tutorial/actions",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/customers",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/dashboard",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/index",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/orders",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/products",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/roles",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/set-up",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/ship",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/tests",
-      "phase": "P70"
-    },
-    {
-      "page": "tutorial/view-page",
-      "phase": "P70"
-    },
-    {
       "page": "users-and-access/customize-auth-pages",
       "phase": "P70",
       "reason": "the panel's own login fields need configurable defaults (T70.18)"

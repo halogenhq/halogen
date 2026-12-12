@@ -1,6 +1,7 @@
 package widgets
 
 //#region widgets/charts/3
+//#region tutorial/dashboard/5
 import (
 	"context"
 	"time"
@@ -42,5 +43,7 @@ func (OrdersByStatus) Content(ctx context.Context, c *widgets.Context[models.Use
 
 	return widgets.NewDoughnutChart().Labels(labels...).Dataset(widgets.NewDataset("Orders", counts...)), nil
 }
+
+//#endregion tutorial/dashboard/5
 
 //#endregion widgets/charts/3

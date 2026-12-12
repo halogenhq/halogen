@@ -50,6 +50,8 @@ var All = []db.Migration{
 
 //#region reference/databases/1
 
+//#region tutorial/products/4
+
 // PostgreSQL uses unaccent to fold accents in substring searches.
 func createUnaccentExtension(ctx context.Context) error {
 	if db.From(ctx).Dialect() != db.Postgres {
@@ -60,7 +62,11 @@ func createUnaccentExtension(ctx context.Context) error {
 	return err
 }
 
+//#endregion tutorial/products/4
+
 //#endregion reference/databases/1
+
+//#region tutorial/set-up/5
 
 func createUsersTable(ctx context.Context) error {
 	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
@@ -74,6 +80,10 @@ func createUsersTable(ctx context.Context) error {
 		table.Timestamps()
 	})
 }
+
+//#endregion tutorial/set-up/5
+
+//#region tutorial/customers/1
 
 func createCustomersTable(ctx context.Context) error {
 	return schema.Create(ctx, "customers", func(table *schema.Blueprint) {
@@ -90,6 +100,10 @@ func createCustomersTable(ctx context.Context) error {
 	})
 }
 
+//#endregion tutorial/customers/1
+
+//#region tutorial/products/2
+
 func createCategoriesTable(ctx context.Context) error {
 	return schema.Create(ctx, "categories", func(table *schema.Blueprint) {
 		table.ID()
@@ -100,6 +114,10 @@ func createCategoriesTable(ctx context.Context) error {
 		table.Index("parent_id")
 	})
 }
+
+//#endregion tutorial/products/2
+
+//#region tutorial/products/3
 
 func createProductsTable(ctx context.Context) error {
 	return schema.Create(ctx, "products", func(table *schema.Blueprint) {
@@ -118,6 +136,10 @@ func createProductsTable(ctx context.Context) error {
 		table.Index("name")
 	})
 }
+
+//#endregion tutorial/products/3
+
+//#region tutorial/orders/1
 
 func createOrdersTable(ctx context.Context) error {
 	return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
@@ -138,6 +160,10 @@ func createOrdersTable(ctx context.Context) error {
 	})
 }
 
+//#endregion tutorial/orders/1
+
+//#region tutorial/orders/2
+
 func createOrderItemsTable(ctx context.Context) error {
 	return schema.Create(ctx, "order_items", func(table *schema.Blueprint) {
 		table.ID()
@@ -148,6 +174,10 @@ func createOrderItemsTable(ctx context.Context) error {
 		table.Timestamps()
 	})
 }
+
+//#endregion tutorial/orders/2
+
+//#region tutorial/ship/3
 
 // indexTheListsAndRelations adds the indexes that halogen:doctor asks of the
 // panel: the key of each relation, which the counts, the filters and the
@@ -175,6 +205,8 @@ func indexTheListsAndRelations(ctx context.Context) error {
 
 	return nil
 }
+
+//#endregion tutorial/ship/3
 
 func addLockVersionToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
