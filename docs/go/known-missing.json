@@ -209,10 +209,6 @@
       "reason": "fields have no VisibleOn, no hint actions (T70.9) and no panel FormDefaults (T70.7)"
     },
     {
-      "page": "forms/file-upload",
-      "phase": "P70"
-    },
-    {
       "page": "forms/form-actions",
       "phase": "P70",
       "reason": "halogentest has no form action call (T70.11), and there are no schema pages (T70.15)"
