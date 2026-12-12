@@ -28,11 +28,6 @@
         },
         {
             "language": "go",
-            "declaration": "resources/soft-deletes",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "tables/cell-links",
             "phase": "P70"
         }

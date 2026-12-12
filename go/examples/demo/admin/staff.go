@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/form"
@@ -105,13 +106,14 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 			action.NewEditAction(),
 			action.NewRecordAction(DownloadFeeStatement{}),
 			action.NewRecordAction(ResetMultiFactorAuthentication{}),
+			action.NewRecordAction(ChangeRole{}), accounts.NewImpersonateAction[models.User](),
 			action.NewDeleteAction(),
 		)).
 		RelationManagers(StaffPosts(posts), Reviews()).
 		// A staff member's pages: their profile, its editing, and their
 		// contact details, which the newsroom keeps current on a page of
 		// their own.
-		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()))
+		RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(ContactDetails()).Page(accessPage()))
 }
 
 // roles are the magazine's roles, in the order the role's select lists them.

@@ -6,5 +6,7 @@
     "search.venue": "Địa điểm",
     "search.online": "Trực tuyến",
     "search.date": "Thời gian",
-    "search.meetup": "Sự kiện"
+    "search.meetup": "Sự kiện",
+    "posts.subheading": "Mọi bài viết của ấn phẩm, từ đề xuất đến khi xuất bản.",
+    "posts.archived_subheading": "Bài viết đã xuất bản hơn 90 ngày, để đính chính và cập nhật cho công cụ tìm kiếm."
 }

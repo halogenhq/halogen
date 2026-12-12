@@ -326,9 +326,12 @@ type actionSnapshot struct {
 }
 
 func (r *Resource[M, U]) activityFields() []string {
+	if r.activitySource != nil {
+		return r.activitySource.activityFields()
+	}
 	var fields []string
 	for _, input := range r.inputs {
-		if input.Link == nil {
+		if input.Link == nil && !input.Password && !input.CurrentPassword && input.Upload == nil {
 			fields = append(fields, input.Field.Column)
 		}
 	}
@@ -379,6 +382,9 @@ func (s actionSnapshot) changes(record any) ([]FieldChange, error) {
 func (s actionSnapshot) dispatch(ctx context.Context, record any, slug, key, name, batch string) error {
 	changes, err := s.changes(record)
 	if err != nil {
+		return err
+	}
+	if err := keepUndo(ctx, key, changes); err != nil {
 		return err
 	}
 	if s.id != nil {

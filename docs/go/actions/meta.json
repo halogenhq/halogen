@@ -3,6 +3,7 @@
   "pages": [
     "---Guides---",
     "write-an-action",
+    "queued-actions",
     "rate-limits",
     "key-bindings"
   ]

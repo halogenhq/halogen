@@ -1162,6 +1162,7 @@
       ],
       "maxRows": 10000
     },
+    "live": {},
     "maxSelectableRecords": 1000,
     "paginationPageOptions": [
       10,

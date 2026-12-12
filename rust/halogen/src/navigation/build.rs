@@ -343,7 +343,7 @@ async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> 
     if !can_open_activity(panel, user).await? {
         return Ok(None);
     }
-    let url = panel.url(ACTIVITY_PATH);
+    let url = activity_url(panel);
     Ok(Some(Entry {
         group: None,
         target: None,
@@ -670,4 +670,8 @@ pub(super) fn resource_url<U: PanelUser>(panel: &AnyPanel<U>, resource: &dyn Res
 
 pub(super) fn page_url<U: PanelUser>(panel: &AnyPanel<U>, page: &dyn AnyPage<U>) -> String {
     format!("{}/{}", panel.base_path(), page.slug())
+}
+
+pub(super) fn activity_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
+    format!("{}{ACTIVITY_PATH}", panel.base_path())
 }

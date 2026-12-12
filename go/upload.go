@@ -269,7 +269,7 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 		}
 		page := p.pageBySlug(path)
 		if page == nil {
-			return bind.Input{}, "", notFound
+			return p.recordUpload(r, path, sent.Field)
 		}
 		field, err := page.uploadField(r, sent.Field)
 
@@ -345,6 +345,9 @@ func largestUpload(input bind.Input) int64 {
 
 func (r *Resource[M, U]) uploadInputs() []bind.Input {
 	inputs := slices.Clone(r.inputs)
+	for _, page := range r.recordPages() {
+		inputs = append(inputs, page.recordForm().uploadInputs()...)
+	}
 	for _, items := range r.actions.bound {
 		for _, action := range bind.Actions(items) {
 			inputs = append(inputs, action.Inputs...)

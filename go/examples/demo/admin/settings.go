@@ -37,7 +37,7 @@ type Settings struct {
 // address it goes out from. The staff who read the settings open it, and
 // only the editors save it. It sits in the Website cluster.
 func SettingsPage() *halogen.Page[Settings, models.User] {
-	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).
+	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
 		NavigationIcon("settings").
 		Cluster(Website).
 		Form(func(s *Settings) *form.Form {
@@ -66,7 +66,7 @@ func SettingsPage() *halogen.Page[Settings, models.User] {
 		}).
 		// The upkeep of the website, which the settings' editors reach for
 		// less often than the form.
-		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{})).
+		HeaderActions(action.NewActionGroup(action.NewPageAction(PurgeCache{}), action.NewPageAction(InviteStaff{})).
 			Label("Tools").
 			Icon("wrench").
 			Button().

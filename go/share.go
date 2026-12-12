@@ -74,7 +74,8 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	if panel.RenderHooks, err = p.visibleHooks(r, member); err != nil {
 		return nil, err
 	}
-	p.notifications.shell(&panel, member, panel.Path)
+	p.notifications.shell(&panel)
+	p.broadcasting.shell(&panel, member, panel.Path)
 	shared, err := propsOf(panel)
 	if err != nil {
 		return nil, err
@@ -85,7 +86,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 	props := inertia.Props{
-		"auth":         schema.Auth{User: user},
+		"auth":         schema.Auth{User: user, Impersonation: p.ImpersonationBanner(r)},
 		"panel":        shared,
 		"translations": inertia.Once(catalog.messages).As(catalog.key),
 	}
@@ -96,13 +97,17 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		})
 	}
 	if member {
-		p.notifications.share(r, props, (*logged).AuthIdentifier())
+		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
+		p.shareQueuedRuns(props, (*logged).AuthIdentifier(), panel.Path)
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
-		props["navigationBadges"] = inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		badges := inertia.Optional(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
 			return p.shell.badges(ctx, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages))
 		})
+		if props["navigationBadges"], err = p.liveBadges(r, badges); err != nil {
+			return nil, err
+		}
 	}
 
 	return props, nil
@@ -362,6 +367,9 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	if p.account.withoutRevealablePasswords {
 		panel.WithoutRevealablePasswords = new(true)
 	}
+	if p.IsGuestRead(r) {
+		return panel, p.path, nil
+	}
 	if !member {
 		return panel, "", nil
 	}
@@ -399,7 +407,7 @@ func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U,
 	panel["creatableResources"] = inertia.Lazy(func(context.Context) ([]schema.CreatableResource, error) {
 		return creatable(r, base, p.resources)
 	}).Once().As("halogen.creatableResources." + key)
-	if p.look.withoutUserMenu {
+	if user == nil || p.look.withoutUserMenu {
 		return nil
 	}
 	panel["userMenu"] = inertia.Lazy(func(context.Context) (schema.UserMenu, error) {

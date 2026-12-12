@@ -30,6 +30,7 @@ var views embed.FS
 // of type U whom its access ability lets in. A panel is a Laravel package:
 // list it in laravel.Options.Packages, beside its renderer.
 type Panel[U auth.Authenticatable] struct {
+	factors.Accounts[U, *Panel[U]]
 	activity              panelActivity[U]
 	palette               searchPalette
 	id                    string
@@ -61,6 +62,7 @@ type Panel[U auth.Authenticatable] struct {
 	boundWidgets          []bind.Widget
 	home                  *homeURL[U]
 	notifications         panelNotifications
+	broadcasting          panelBroadcasting
 	savedViews            *savedviews.Views
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
@@ -92,6 +94,7 @@ type Panel[U auth.Authenticatable] struct {
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
 	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
+	p.Accounts = factors.NewAccounts[U](p)
 	p.shell.clusterTarget = p.clusterTarget
 
 	return p
@@ -270,10 +273,13 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err != nil {
 		return err
 	}
-	p.notifications.register(app.Config())
+	p.broadcasting.register(app.Config())
 	p.served = p.csp.clone()
-	if p.notifications.connection != nil {
-		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.notifications.connection))
+	if p.broadcasting.connection != nil {
+		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
+	}
+	if p.broadcasting.enabled {
+		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
 	}
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
@@ -326,6 +332,7 @@ func (p *Panel[U]) problems() []error {
 		}
 		booted[resource] = true
 		slug = resource.Labels().Slug
+		problems = append(problems, p.liveChannelProblems(resource, owner)...)
 		if checked, ok := resource.(interface{ requiredColumnsProblem() error }); ok {
 			if err := checked.requiredColumnsProblem(); err != nil {
 				problems = append(problems, fmt.Errorf("halogen: %s: %w", owner, err))

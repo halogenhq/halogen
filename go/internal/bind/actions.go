@@ -72,11 +72,13 @@ type Builtin string
 
 // The built-in actions.
 const (
-	BuiltinNone   Builtin = ""
-	BuiltinView   Builtin = "view"
-	BuiltinEdit   Builtin = "edit"
-	BuiltinDelete Builtin = "delete"
-	BuiltinCreate Builtin = "create"
+	BuiltinNone        Builtin = ""
+	BuiltinView        Builtin = "view"
+	BuiltinEdit        Builtin = "edit"
+	BuiltinDelete      Builtin = "delete"
+	BuiltinRestore     Builtin = "restore"
+	BuiltinForceDelete Builtin = "force-delete"
+	BuiltinCreate      Builtin = "create"
 	// The built-ins of a relation manager, which link a record to the owner
 	// and unlink it.
 	BuiltinAttach     Builtin = "attach"
@@ -105,7 +107,12 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.Schema.Icon = "pencil"
 	case BuiltinView:
 		action.Schema.Icon = "eye"
-	case BuiltinDelete:
+	case BuiltinRestore:
+		action.Schema.Icon = "rotate-ccw"
+	case BuiltinDelete, BuiltinForceDelete:
+		if builtin == BuiltinForceDelete {
+			action.LabelKey = "actions.force_delete"
+		}
 		action.Schema.Icon, action.Schema.Color = "trash", schema.ColorDanger
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinDetach, BuiltinDissociate:
@@ -168,6 +175,7 @@ type Action struct {
 	// Atomic is whether a bulk run runs on every selected record or on
 	// none, in one transaction.
 	Atomic           bool
+	Undoable         bool
 	Selection        *Field
 	HandleCollection func(context.Context, []any, any) (*Result, error)
 	// Authorize says whether the user on ctx may run the action on record,
@@ -248,6 +256,8 @@ const (
 // request, its toast as the page reads it, and where it goes, as Leads
 // says.
 type Result struct {
+	// Undo is the record action that reverses this run.
+	Undo         reflect.Type
 	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string

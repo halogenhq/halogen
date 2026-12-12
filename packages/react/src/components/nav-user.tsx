@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, LogInIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { isPanelUrl } from '@/components/actions/action-trigger';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -77,10 +78,9 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
             );
         }
         const url = item.url ?? '';
-        const inPanel = url === panel.path || url.startsWith(`${panel.path}/`);
         const render = item.shouldOpenUrlInNewTab ? (
             <a href={url} target="_blank" rel="noopener noreferrer" />
-        ) : inPanel ? (
+        ) : isPanelUrl(url, panel.path) ? (
             <Link href={url} />
         ) : (
             <a href={url} />

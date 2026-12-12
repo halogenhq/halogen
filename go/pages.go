@@ -67,7 +67,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if view != nil {
 		return view
 	}
-	query := resource.Query(r)
+	query := pg.panel.GuestQuery(r, resource.Query(r), declared.Table)
 	lazyLoaded := deref(declared.Table.IsLazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
@@ -88,6 +88,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		HeaderActions: headerActions,
 		HeaderWidgets: headerWidgets,
 		FooterWidgets: footerWidgets,
+	}
+	if page.Heading, err = pg.heading(r, RecordLessPageIndex); err != nil {
+		return web.Fail(err)
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
@@ -167,11 +170,15 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			return read.listing.SearchCapped, err
 		})
 	}
+	if pg.panel.IsGuestRead(r) {
+		return pg.panel.GuestList(page, lazy, resource.IsSimple())
+	}
 	if resource.IsSimple() {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
+	pg.panel.liveList(r, resource, lazy)
 	maps.Copy(lazy, widgetProps)
 	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
 		return web.Fail(err)
@@ -206,6 +213,9 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		}
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
+		}
+		if pg.panel.IsGuestRead(r) {
+			continue
 		}
 		if read.recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
 			return indexRows{}, err
@@ -421,7 +431,7 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	resourceProp, err := onceSchema(declared)
+	resourceProp, err := pg.panel.onceSchema(declared)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -438,13 +448,21 @@ func (pg *resourcePages[U]) create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render(pageCreate, inertia.Props{
+	props := inertia.Props{
 		"resource":      resourceProp,
 		"actionStates":  actionStates,
 		"formActions":   formActions,
 		"headerActions": headerActions,
 		"optionLabels":  schema.OptionLabels{},
-	})
+	}
+	heading, err := pg.heading(r, RecordLessPageCreate)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if heading != nil {
+		props["heading"] = heading
+	}
+	return inertia.Render(pageCreate, props)
 }
 
 // formFilling is a resource whose create page starts its form with the
@@ -534,6 +552,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if pg.panel.IsGuestRead(r) {
+		return pg.panel.GuestView(r, record, attributes, pg.viewEntries)
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
@@ -650,7 +671,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return render(pageEdit, schema.ResourcesEditProps{
+	page := schema.ResourcesEditProps{
 		SubNavigation:            subNavigation,
 		Record:                   attributes,
 		HeaderWidgets:            headerWidgets,
@@ -658,7 +679,17 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		EntryURLs:                entryURLs,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
-	}, lazy)
+	}
+	live, presence, err := pg.panel.liveRecord(r, pg.resource, record, attributes)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if live != nil {
+		lazy["record"] = live
+		page.Presence = schema.NewNullable(presence)
+	}
+
+	return render(pageEdit, page, lazy)
 }
 
 // find reads the record that the route names, within the resource's scope,
@@ -803,7 +834,7 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 		return nil, err
 	}
 
-	return onceSchema(declared)
+	return pg.panel.onceSchema(declared)
 }
 
 // declared returns the resource's schema for the request, whose
@@ -826,7 +857,7 @@ func (pg *resourcePages[U]) listSubNavigation(r *web.Request, lazy inertia.Props
 	}); ok {
 		if resource, record, key, slug := parent.parentRecord(); resource != nil {
 			owner := &resourcePages[U]{panel: pg.panel, resource: resource}
-			return owner.recordSubNavigation(r, record, key, slug)
+			return owner.recordNavigation(r, record, key, slug, lazy)
 		}
 	}
 	c := clusterOf(pg.resource)
@@ -848,7 +879,7 @@ func (pg *resourcePages[U]) pageSubNavigation(r *web.Request, record any, active
 		if err != nil {
 			return nil, err
 		}
-		return pg.recordSubNavigation(r, record, key, active)
+		return pg.recordNavigation(r, record, key, active, lazy)
 	}
 	c := clusterOf(pg.resource)
 	if c == nil {
@@ -876,7 +907,7 @@ func (pg *resourcePages[U]) recordSchemaProp(r *web.Request, record any) (*inert
 		declared.Form = *locked
 	}
 
-	return onceSchema(declared)
+	return pg.panel.onceSchema(declared)
 }
 
 // lockedFormOf returns the form that locks record's edit page for the user
@@ -893,8 +924,9 @@ func lockedFormOf(ctx context.Context, resource AnyResource, record any) (*schem
 }
 
 // onceSchema returns declared as a once prop under a key that changes with
-// it.
-func onceSchema(declared schema.Resource) (*inertia.Prop, error) {
+// it, with the table of a panel that broadcasts live.
+func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
+	p.broadcasting.liveTable(&declared.Table)
 	encoded, err := json.Marshal(declared, json.Deterministic(true))
 	if err != nil {
 		return nil, err

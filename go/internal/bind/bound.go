@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 
+	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -297,6 +298,18 @@ type Table struct {
 	// VisibleFor are the columns that show only to some users, by name,
 	// each with what reports whether the user on ctx is one of them.
 	VisibleFor map[string]func(ctx context.Context) (bool, error)
+	// LiveEvents are the host's broadcast events that refresh the list
+	// beside the panel's own writes.
+	LiveEvents []LiveEvent
+}
+
+// LiveEvent is a host's broadcast event that refreshes a list, on the
+// private channel that the host broadcasts it on, whose {tenant} segment is
+// the list's tenant's in a panel with tenants.
+type LiveEvent struct {
+	Channel string
+	// Event is a zero value of the event, which names it.
+	Event broadcast.Event
 }
 
 // Searched returns the columns that the table's search looks in, and how it

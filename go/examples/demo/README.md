@@ -1,12 +1,12 @@
 # The Forge in Go
 
-The Forge is a software magazine. Its staff publish stories, moderate comments, send newsletters and plan meetups for two titles, The Forge and The Anvil. This application shares its seed and HTTP cases with the Rust edition. The [coverage map](#coverage-map) shows where to find each feature and which test exercises it.
+The Forge is a magazine with several titles. Editors commission and publish posts, moderators look after the discussions, and the events desk plans meetups. Writers join through the Vietnamese contributors' portal at `/write`. The Go and Rust applications share a seed and HTTP cases. The [coverage map](#coverage-map) connects each feature to its declaration, tests and purpose in the magazine.
 
-## Running it
+## Run the panel
 
-Work in `go/examples/demo`. This module uses the local Halogen checkout through `replace halogenhq.dev/halogen => ../..`. The link at `public/build` points to the theme and asset module in the Rust demo. To build missing assets, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` from the repository root.
+Work in `go/examples/demo`. Its module uses `replace halogenhq.dev/halogen => ../..`. The link at `public/build` points to the Rust demo’s theme and asset module. If either is missing, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` from the repository root.
 
-Choose a disposable database. The migration recreates the tables and the seed writes media to `storage/app`. Set `DATABASE_URL` in the shell or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
+Use a disposable database. Migration recreates the tables and the seed writes media to `storage/app`. Set `DATABASE_URL` in the environment or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
 
 ```sh
 export DATABASE_URL=sqlite:storage/database.sqlite
@@ -14,13 +14,17 @@ laravel migrate:fresh --seed
 laravel serve --port=8001
 ```
 
-Go to `/admin` to open the first title the staff member joined. Press ⌘K or Ctrl+K to search. In Newsroom, open Posts to file a story under a section or Comments to review pending replies. A post shows its own history. Admins and board members can open **Administration → Activity** for the title or **Activity** on a colleague's profile for that person's changes.
+Open `/admin` to visit the first title the staff member joined. Use ⌘K or Ctrl+K to search. Open a post to read its history, moderate its thread or review its search listing. Under **Administration**, admins and board members can choose **Activity** for the title’s history or open a staff profile to review one colleague’s work.
+
+The workbook exports, the subscribers' Unsubscribe, an issue's Send and each import's workflow run on the database queue. Run `laravel queue:work` beside the server. Each run shows its progress under the top bar of its starter's pages, with a Cancel button.
+
+Reverb carries each staff write to the lists, forms and toasts of the other open panels. Set `BROADCAST_CONNECTION=reverb` and the `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` that the [broadcasting guide](https://laravel.com/go/docs/0.x/broadcasting#configuration) describes, then run `laravel reverb:start` and a queue worker beside the server. Without Reverb, the lists and the runs under the top bar poll.
 
 Run `laravel halogen:doctor` to check the panel, storage and database tables, including the activity log. A healthy panel returns HTTP 204 at `/admin/ready`.
 
 ## Logins
 
-Use `password` at `/admin/login`. For an admin or editor, put the account's setup key from the [staff seed](database/seeders/staff.go) in an authenticator app and enter its code. The seed encrypts the keys with the application key. Staff manage factors on their profiles and admins can reset them. Each HTTP persona uses the first seeded member of that role after the challenge.
+Use `password` at `/admin/login`. Admins and editors also need a code. Add the setup key from the [staff seed](database/seeders/staff.go) to an authenticator app. The application key encrypts the stored setup keys. Staff manage their factors on their profile and an admin can reset a colleague’s factors. Each HTTP persona acts as the first seeded staff member with that role after the challenge.
 
 | Name | Email | Role | Titles | Language | Time zone |
 |---|---|---|---|---|---|
@@ -32,52 +36,56 @@ Use `password` at `/admin/login`. For an admin or editor, put the account's setu
 | Dung Hoang | `viewer@example.com` | viewer | The Forge, The Anvil | English | `Europe/Berlin` |
 | Hai Do | `invited@example.com` | author, unverified | The Forge | English | Hanoi's |
 
-## What it holds
+To offer GitHub sign-in, set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `GITHUB_REDIRECT_URI`. The callback path is `/admin/auth/github/callback`. GitHub must verify the email address of an existing staff member. The panel still checks their access and second factor.
+
+Contributors sign up at `/write/register`. Verifying the address lets a writer finish registration. An editor must give them membership before they can open a title. For staff, an admin opens **Settings → Tools → Invite staff** and confirms their identity. Each colleague receives the address of the password reset page and requests a personal link there.
+
+## Application layout
 
 | Path | Responsibility |
 |---|---|
-| `bootstrap/app.go` | Register the database, migrations, seed, renderer, jobs, notifications and panel. |
-| `database/migrations`, `database/seeders` | Build both titles in the Rust seed's order, with dates relative to the seed day and media on the corresponding disks. |
-| `models`, `policies` | Define the records, staff membership and each role's abilities. |
-| `admin` | Declare resources, actions, pages and widgets under a path such as `/admin/forge`. Configure the palette, activity log and post indexing job. |
-| `routes`, `handlers` | Serve the throttled verification link outside the panel. |
-| `public`, `resources/views` | Serve wordmarks, icons, theme and asset module and embed meetup cards in posts. |
-| `tests`, `bench` | Check behaviour and measure common requests. |
+| `bootstrap/app.go` | Register the database, migrations, seed, renderer, jobs, notifications and both panels. |
+| `models`, `policies` | Define the records, membership of each title and the abilities of each role. |
+| `database/migrations`, `database/seeders` | Create the tables, the workflow tables and `imported_rows` among them, and seed the same records in the same order as the Rust app. Dates follow the day of the seed and files go to the corresponding disks. |
+| `admin` | Declare the resources, pages, actions and widgets under each title's path, such as `/admin/forge`. Configure the panels, accounts, palette, activity log and post indexing job. |
+| `routes`, `handlers` | Handle the throttled email verification link outside the panel. |
+| `public`, `resources/views` | Serve the wordmarks, icons, theme and asset module. Embed the meetup card that posts can include, and render an issue's email. |
+| `tests`, `bench` | Check the application and measure common requests. |
 
-## Testing it
+## Run the tests
 
 ```sh
 go vet ./...
 DATABASE_URL='sqlite::memory:' go test ./...
 ```
 
-For a server database, give `DATABASE_URL` a dedicated test database. The client sets `APP_BASE_PATH`, supplies the key for the encrypted seed and fakes both local and public disks. Tests use `laraveltest.SeedOnce` and `RefreshDatabase` for isolation. Always include the title when looking up a section or tag by slug. Both titles use some of the same slugs.
+The client sets `APP_BASE_PATH` and supplies the encryption key. Tests use `laraveltest.SeedOnce` and `RefreshDatabase` with isolated databases and fake local and public disks. For a server engine, point `DATABASE_URL` at a dedicated test database. The Forge and The Anvil share some section and tag slugs, so include the title in lookups.
 
-The runner in `tests/conformance` checks each HTTP case outside `smoke/` against the contract. Sign-in cases start with guest browsers. Only the recovery case gives the admin a recovery code. A passing case in `known-missing.json` fails the run until its entry is removed. Smoke tests walk posts, sections and tags as the editor. The events and audience suites do the same for meetups, venues and issues.
+The runner in `tests/conformance` checks every HTTP case outside `smoke/` against the contract. The sign-in cases use guest browsers, only the recovery and impersonation cases give the admin a recovery code, and the `realtime/` cases run with Reverb's settings, whose secret signs each grant. A passing case listed in `known-missing.json` fails the run so the change that implements it also removes the entry. The smoke tests walk posts, sections and tags as the editor. The events and audience suites make the same checks on meetups, venues and issues.
 
-Find stories and filing in `tests/posts`, `tests/actions` and `tests/taxonomy`, moderation in `tests/comments`, and the other desks in `tests/staff`, `tests/events` and `tests/audience`. The panel, security and page suites cover navigation, search, localisation, permissions and dashboards. The activity suite follows saves and actions through the timeline, Activity page and pruning.
+For moderation, start in `tests/comments`: the tests follow a comment from a post or queue to the trash and back, check Undo against later decisions and count what remains visible. Look in `tests/panel` for accounts, the palette, navigation and localisation: the account tests read signed links from the mail fake, check the security events and exercise guest reads on a panel without tenants. Look in `tests/security` for permissions and `tests/pages` for dashboards. The tests in `tests/activity` follow a change from a save or an action through the timeline, the Activity page and pruning. Editorial tests live in `tests/posts`, `tests/actions` and `tests/taxonomy`. The other desks use `tests/staff` for Access and contact details, `tests/events` for the agenda and `tests/audience`. The queued runs' tests in `tests/audience` step through a batch on the queue fake or an import's workflow on the workflow fake. The test that cancels a run uses the database queue, since the fake stores no batch, and works it off with `queue:work --stop-when-empty`.
 
 ### Benchmarks
 
-Use SQLite or a dedicated server database with `bench` in its name. The default seed has 10,000 posts and 10,000 subscribers. To compare two scales, run
+Use SQLite or a dedicated server database with `bench` in its name. The default seed has 10,000 subscribers and 10,000 posts. To compare two scales, run
 
 ```sh
 BENCH_ROWS=10000,1000000 go test ./bench -run '^$' -bench . -benchtime 50x
 ```
 
-The suite reports median and 99th percentile latency, query counts and response sizes before and after gzip compression. It measures lists, bulk deletion, bell reloads and post exports. For exports above the streaming limit it runs the plan, ranges and finishing job.
+The benchmarks measure lists, bulk deletion, bell reloads and post exports. Exports above the streaming limit run the plan, ranges and finishing job. The report includes median and 99th percentile latency, query counts and response sizes before and after gzip compression.
 
 ## Coverage map
 
-Each row pairs a feature with the magazine's use for it and the declaration or test to read. [Not placed](#not-placed) lists work that still needs a home in the application.
+Each row names a feature, where the application uses and tests it, and the work it does for the magazine. [Not placed](#not-placed) lists work that still needs a home or a framework feature.
 
 ### The panel and its shell
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
 | The application catalog in English and Vietnamese (`Catalog`, `i18n.NewCatalog`, `Messages`, `Label`) | `admin/lang/newsroom` supplies the dashboards’ day labels and the palette’s author, category, venue, date and meetup labels. See `tests/panel/globalsearch_test.go`. | Staff read search details and dashboard filters in their own language. |
-| A panel that every staff member enters, with its login, logout and login throttle | `admin/panel.go`, `policies.ViewPanel`. See the cases `authentication/login`, `logout`, `throttle` and `csrf-token-mismatch` | The magazine's whole staff work in it |
-| A login page of the host's in place of the panel's, whose form shows its components above the panel's fields (`Login`, `halogen.NewAccountPage`, `Form`) | `StaffLogin` in `admin/panel.go`: "For The Forge's staff", a callout that reminds a new colleague that their invitation sets their password. `tests/panel/account_test.go` | Whoever lands on the login page learns that the panel is the staff's, and a new colleague where their password comes from |
+| Staff login, logout and throttling | `admin/panel.go`, `policies.ViewPanel`, the cases `authentication/login`, `logout`, `throttle` and `csrf-token-mismatch` | Everyone on staff works in the same newsroom. |
+| The host's login form (`Login`, `halogen.NewAccountPage`, `Form`) | `StaffLogin` in `admin/panel.go`, `tests/panel/account_test.go` | The callout tells colleagues how to set their password from an invitation. |
 | The React renderer (`react.New()`) among the application's packages and as the panel's renderer, whose bundle the panel serves at `/vendor/halogen-react/`, with the first page's chunks preloaded from its manifest | `bootstrap/app.go`, `admin/panel.go` | The newsroom's own components, the map picker, the next meetup and the Calendar, are React components, so the panel draws with the React renderer, whose bundle the package embeds and serves without Node |
 | An asset module that lists the components and pages it registers (`AssetModules`, `NewAssetModule`, `Components`, `Pages`), imported through the import map at its content hash, with the boot's refusal of a component that a page renders and no module lists | `/build/halogen-extensions.js`, which the Calendar's page needs. `tests/panel/theme_test.go` | The Calendar is the magazine's own page, which the browser loads from the module, and a page whose component no module registers fails the boot rather than a staff member's visit |
 | A theme in place of the renderer's stylesheet, at its content hash, which joins the Inertia version (`Theme`) | `/build/halogen/theme.css`. `tests/panel/theme_test.go` | The Calendar and the map picker need utilities that no Halogen component uses, such as the month grid's fixed layout, which the theme compiles in the same pass as the renderer's classes |
@@ -95,16 +103,27 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | `UnsavedChangesAlerts()` | The panel. `tests/panel/navigation_test.go` | A writer who leaves a half-edited post is asked first |
 | `UserMenuItems` with a link that a policy's ability shows | "Style guide", for the staff who write and edit (`policies.ViewStyleGuide`). `tests/panel/navigation_test.go` | The magazine's style guide is a click away from whoever writes |
 | A second `UserMenuItems` group, `navigation.NewActionMenuItem`, an `action.NewUserMenuAction` with a confirmation and a danger color | "Clear my drafts", for the writers (`admin/user_menu_actions.go`). `tests/panel/user_menu_test.go` | A writer starts their pitches over, and their published posts stay where they are |
-| `EmailVerification()`, with the verify route that the application names `verification.verify` (`routes/web.go`) | The panel. `tests/panel/account_test.go` | Staff get in only with a verified email, so the seeded invitee stops at the prompt |
+| The application's `verification.verify` route | `routes/web.go`, `tests/panel/account_test.go` | The seeded invitee stops at the verification prompt before entering the newsroom. |
 | `ErrorNotification(http.StatusRequestEntityTooLarge, ..)` | The panel. `tests/posts/uploads_test.go` | Writers attach photos straight from their cameras, which can pass the server's 16 MB |
+
+### Accounts and access
+
+| Feature | Place and coverage | Why the magazine uses it |
+|---|---|---|
+| `Registration`, `auth.NewRegistration`, `EmailVerification` | `Portal` in `admin/accounts.go`, `handlers/verification`, `accounts/registration` | A writer chooses their byline and verifies an address before an editor gives them a title. |
+| `SocialLogin` with GitHub | `staffGitHub` in `admin/accounts.go`, `tests/panel/accounts_test.go` | Staff can use their verified GitHub address and keep the panel's second factor. |
+| `EmailChangeVerification` and `auth.RequestEmailChange` | `admin/profile.go`, `tests/panel/accounts_test.go` | The profile asks for the current password. The login address stays the same until the replacement is verified. The original mailbox receives a link to cancel or undo the change. |
+| `RequiresPasswordConfirmation` | Staff → Change role and Settings → Tools → Invite staff in `admin/accounts.go`, `accounts/confirmation` | An admin confirms their identity before granting access. Returning to a filtered staff list reopens the chosen colleague's action. |
+| `Impersonation` and `auth.NewImpersonateAction` | `admin/staff.go`, `models/user.go`, `accounts/impersonation` | An admin can see a writer's panel and return through the banner. Both switches produce events. |
+| Tenant access | `accounts/guest-list`, `tests/panel/guests_test.go` | Both panels protect their titles. A separate fixture checks that a public list and its infolist admit only the guests their policies allow. |
 
 ### The publisher's titles (tenants)
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| `TenantOwnershipThrough` | `admin/comments.go`, `tests/comments/scroll_test.go` and `lists/date-filter` | Each comment belongs to the title that owns its post. |
 | Tenants: each title's pages under its slug, the titles a staff member works for, every title for an admin, and the first title they joined as the one the panel opens | `admin/panel.go`, `models.User`'s `Tenants`, `CanAccessTenant` and `DefaultTenant`. See the case `tenancy/tenant-url` | The publisher runs two titles, and a writer for one never reaches the other |
 | Records owned by their title (`TenantOwnershipRelationship` on `publication_id`) | The posts, sections, tags, subscribers and issues. See the case `protected-state/relationship-scope`, `tests/smoke` | Each title has its own posts, sections, tags, readers and newsletter |
-| Ownership through a parent (`TenantOwnershipThrough`) | Comments belong to a publication through their post. See `admin/comments.go` and `tests/comments/scroll_test.go`. | Following a link to one reply must respect the title in the URL. |
 | Records shared by every title (`WithoutTenantScope`) | The staff, the meetups, their agenda items and the venues. `tests/staff`, `tests/events` | The publisher's staff and events serve both titles, so a staff member, a meetup, its programme or a venue has one record whichever title the panel shows |
 
 ### Navigation
@@ -115,7 +134,7 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | Groups that fold away, one collapsed at first (`navigation.NewGroup`, `Collapsible`, `Collapsed`) | The desks: Newsroom, Events, Audience and Administration, collapsed (`admin/navigation.go`). `tests/panel/navigation_test.go` | Each role works at one or two desks, and most staff never open Administration |
 | A resource's icon, group, sort and parent item (`NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationParentItem`) | The posts with the sections under them in the Newsroom, the meetups and venues at Events, the subscribers and issues at Audience, the staff in Administration. `tests/panel/navigation_test.go` | The sidebar reads as the magazine's desks |
 | A cluster: one sidebar item that gathers its pages under a path of its own, which leads to the first page the user may open, with its sub-navigation and its breadcrumb (`halogen.NewCluster`, `Cluster`) | Website in Administration (`admin/navigation.go`), which files the Settings at `/admin/forge/website/settings`. See the case `pages/schema-page-submit`, `tests/panel/website_test.go` | What keeps the magazine's website working sits behind one item of the desk that the fewest staff open |
-| The panel's own items: a URL that a function builds for the user from a typed target, a link that opens in a new tab, each shown by a policy's ability (`navigation.NewItem`, `URLFunc` over the posts resource's `CreateURL`, `OpenURLInNewTab`, `VisibleFor`) | "New post" in the Newsroom (`policies.CreatePost`), "Analytics" in Administration (`policies.ViewAnalytics`). `tests/panel/navigation_test.go` | Writers start a post from wherever they are, on the title they work in, and the editors read the website's analytics on its own site |
+| The panel's own items: a URL that a function builds for the user from a typed target, a link that opens in another tab, each shown by a policy's ability (`navigation.NewItem`, `URLFunc` over the posts resource's `CreateURL`, `OpenURLInNewTab`, `VisibleFor`) | "New post" in the Newsroom (`policies.CreatePost`), "Analytics" in Administration (`policies.ViewAnalytics`). `tests/panel/navigation_test.go` | Writers start a post from wherever they are, on the title they work in, and the editors read the website's analytics on its own site |
 | A page's badge that a function counts for the user (`NavigationBadgeFunc`) | The Calendar at Events: the meetups of the week. `tests/events/calendar_test.go` | Organisers and writers plan around the week's meetups |
 
 ### Security, delivery and tooling
@@ -140,12 +159,14 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| `Clone`, `WithoutCreatePage` and `PageHeadingFunc` | Archived posts in `admin/post_pages.go` and `tests/posts/archive_test.go` | Editors correct posts published more than 90 days ago. Writers see only their own, and the shelf accepts no submissions. |
+| `SoftDeletes`, `Restore` and `ForceDelete` | Comments in `admin/comments.go`, `policies/comments.go` and `resources/soft-deletes` | A moderator removes a comment from its thread and count. An editor can restore it. Only an admin can erase it for good. |
 | Policies by `Role`, each holding every ability its resource's pages need | `policies`. `tests/smoke` and each area's smoke test | A persona is a role, never an address, and no operation is open because its ability was left out |
 | Simple resources, created and edited in the list's modal (`Simple`) | `admin/tags.go`, `admin/categories.go`. `tests/smoke/smoke_test.go` | A tag is a name and its hashtag, and a section is a name, its slug, its parent and its accent, so neither needs a page of its own |
 | A record title attribute (`RecordTitleAttribute`) | The sections', tags', venues' and staff's names, the posts' headlines, the meetups' and agenda items' titles, the issues' subjects and the subscribers' addresses. `tests/posts/actions_test.go` | Editors call each record by the name the magazine uses, so its card, its messages and a bulk run's outcomes do too |
 | A resource's own slug and labels (`Slug`, `ModelLabel`, `PluralModelLabel`, `NavigationLabel`) | The staff, at `/staff`, each a "staff member". the agenda items, whose page is "Agenda". `tests/staff`, `tests/events/agenda_test.go` | The magazine speaks of its staff, never of users, and of a meetup's agenda |
 | A query scope (`QueryFunc`) | The posts (a writer's own) and the staff (a writer's own record). `tests/staff/relation_managers_test.go`, the case `relation-managers/related-scope` | A writer reaches only their own posts and record, and anyone else's is a 404 to them |
-| A create that the policy refuses everyone | The staff, `policies.InviteStaff` | Staff join by an invitation that sets their own password, which the Go edition doesn't send yet, so no one adds a colleague from the panel |
+| Staff creation through invitations | `policies.InviteStaff` and `admin.InviteStaff` | An admin invites colleagues to the current title. Each colleague chooses their own password. |
 | A model hook that reads the acting user (`auth.ID`, then `auth.User`) and refuses the write with the policy's words, while the seed, which acts as no one, writes freely | `models.Post`'s `Creating` and `Updating`. `tests/staff/relation_managers_test.go` | Writers see who reviews their post but never choose, through any form or manager |
 | Hooks that change the values a fill, a create and a save read or write (`MutateBeforeFill`, `MutateBeforeCreate`, `MutateBeforeSave`, `FormData`) | The post's reading time from its words, and `publishNow`. `tests/posts/content_test.go`, `tests/posts/runs_test.go` | A post opens with a reading time to keep or correct, and a post that an editor publishes without a date goes out at once |
 | Hooks after a create, a save and a delete (`AfterCreate`, `AfterSave`, `AfterDelete`), whose refusal rolls the write back | The post's `uniqueSlug` and `deleteCover`. `tests/posts/saves_test.go`, `tests/posts/uploads_test.go` | The post's model hooks derive its slug as they write, so only the saved post tells whether another post of the title has the address, and a deleted post's licensed cover leaves the private disk |
@@ -160,14 +181,16 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| `RecordSubNavigation` with `View`, `Edit`, `Relation`, `Page` and `Resource` | Posts, staff profiles and meetups in `resources/record-pages`, `tests/staff/contact_details_test.go` and `tests/events/agenda_test.go` | Staff can reach each page their role allows, including the read-only SEO preview. |
+| `Abilities` and `Allows` on the current panel | Staff → Access in `admin/access.go`, `resources/access` and `tests/staff/access_test.go` | An admin checks a colleague’s grants and sees which decisions depend on the record. |
+| `ParentNavigationBadgeFunc` | Meetup → Agenda in `admin/agenda_items.go`, `resources/parent-badges` and `tests/events/agenda_test.go` | Organisers see how many speakers still need to confirm a slot on this programme. |
 | A View page with an infolist (`Infolist`) | The posts and the venues. `tests/posts/view_test.go`, `tests/events/venues_test.go` | Colleagues read a post, and organisers check a venue's logistics |
 | `MaxContentWidth(schema.WidthFull)`, with the form's buttons in a bar that stays in view | The posts' pages. `tests/posts/form_test.go` | The list's many columns and the form's two use the whole window |
 | `Autosave(5 * time.Second)`, its quiet save back to the edit page, and the conflict that a save by hand meets too | The posts' edit page. `tests/posts/saves_test.go` | A writer's edit is saved as they pause, and an editor's save between two autosaves is never overwritten |
 | A create page filled from its URL (`?fill[..]`), with what a field may not take left out | The posts. `tests/posts/form_test.go` | A link from elsewhere in the newsroom starts a post with its headline and tags |
 | A save's own toast with an action (`SavedNotificationFunc`, `NotificationAction`) | The posts: a live post's save says that readers see it at once, with a View link. `tests/posts/saves_test.go` | Whoever saves a live post knows that readers already read it |
 | The create's redirect to the list, and "Create & create another" (`CreatePageRedirectFunc`) | The subscribers. `tests/audience/subscribers_test.go` | The community team adds one reader after another from support requests |
-| Header actions of the list, the edit page and the View page (`IndexHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`) | The posts: the partner feed's sync and the import on the list, Publish and Open original on the post's pages. See the case `actions/resource-action`, `tests/posts/actions_test.go` | An editor syncs or imports the partners' articles from the list, and publishes or checks the original of the post they read or edit |
-| A record's sub-navigation, each item shown to whoever may open its page (`RecordSubNavigation`, `halogen.NewSubNavigation`, `View`, `Edit`, `Resource`, `Page`) | Meetups: View, Edit and Agenda. Staff: View, Edit and Contact details. `tests/events/agenda_test.go`, `tests/staff/contact_details_test.go` | A meetup and a colleague each hold more than one page can show |
+| Header actions of the list, the edit page and the View page (`IndexHeaderActions`, `EditHeaderActions`, `ViewHeaderActions`) | The posts: the partner feed's sync and the import on the list, Publish and Open original on the post's pages. The issues: Send and Edit on the View page. See the case `actions/resource-action`, `tests/posts/actions_test.go`, `tests/audience/queued_test.go` | An editor syncs or imports the partners' articles from the list, publishes or checks the original of the post they read or edit, and sends an issue once they have read it through |
 | A page of a record's own over typed data (`halogen.NewRecordPage`, `Form`, `MountFunc`, `SubmitFunc`), its submit under the resource policy's `Update`, its read-only form for the others and a `403` for a submit sent anyway | Staff → Contact details (`admin/staff_contact.go`): the address and the time zone, at `/admin/forge/staff/{member}/contact-details`. `tests/staff/contact_details_test.go` | The editors keep a colleague's address and time zone current without the profile's role, password and portrait, writers keep their own, and viewers read them |
 
 ### Form fields
@@ -187,7 +210,7 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | `Textarea`, `Rows`, `Autosize`, `MaxLength`, `RequiredIf(&p.Stage, models.StageReady)`, `BelowContent(form.NewCharacterCountSlot())` | The post's excerpt. `tests/posts/form_test.go` | A post can't be ready to publish without its teaser, and the writer sees how much room is left |
 | `Select` with `EnumOptions`, `DisabledOn(halogen.OperationEdit)` | The staff's role | A role is chosen when a colleague joins |
 | `Relationship`, `Preload`, `OptionLabelFunc` | Meetup `venue_id`, "Toong Hoàn Kiếm (Hà Nội)". `tests/events/venues_test.go` | The venues are few, and each is named with its city |
-| `CreateOptionForm`, `EditOptionForm`, through the related resource's policy, write path and `VisibleFor` fields | Meetup `venue_id`. Post `tags`. `tests/events/venues_test.go`, `tests/taxonomy/tags_test.go` | A moderator adds a venue, or fixes one's address, while scheduling a meetup, and an editor who fixes a venue never receives its door code. an editor tags a post with a new topic without leaving it |
+| `CreateOptionForm`, `EditOptionForm`, through the related resource's policy, write path and `VisibleFor` fields | Meetup `venue_id`. Post `tags`. `tests/events/venues_test.go`, `tests/taxonomy/tags_test.go` | A moderator adds a venue, or fixes one's address, while scheduling a meetup, and an editor who fixes a venue never receives its door code. an editor tags a post with another topic without leaving it |
 | A relationship select within its related resource's scope, whose forged choice of another title's record is a validation error | Post `category_id`. See the case `protected-state/relationship-scope` | A post files under a section of its own title, never under the other title's section of the same name |
 | A select whose options follow another field's value, checked again on the save (`OptionsFunc` over `&p.CategoryID`, `halogen.TenantKey`) | Post `subcategory_id` | The subsection belongs to the chosen section, within the request's title |
 | `NewBelongsToManySelect`, whose options the related resource searches within its scope | Post `tags`. `tests/posts/form_test.go` | The tags sync in the save's transaction, and a contributor, who can't list the tags, keeps or removes the ones an editor chose but adds none |
@@ -196,7 +219,7 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | `ToggleButtons.Multiple`, `Tooltips`, `HiddenButtonLabels`, and a list of choices that may hold none | Venue `amenities`. `tests/events/venues_test.go` | Wi-Fi, step-free access, a projector and parking read as their icons alone, each named by its tooltip and to a screen reader, and a venue may have none of them |
 | `ToggleButtons.Boolean` | Issue `track_opens` | Tracking a reader's opens is a yes or a no |
 | `Radio`, `EnumOptions`, `Descriptions`, `Inline`, `Default`, and `Radio.Boolean` | Post `visibility` and `comments_enabled`. `tests/posts/form_test.go` | Three choices, each with who reads the post, and readers comment unless an editor closes the thread |
-| `Radio` with `DisabledOptionsFunc` | Issue `status`, whose Sent no editor picks | An issue is sent by the mailing, never by hand |
+| `Radio` with `DisabledOptionsFunc` | Issue `status`, whose Sent no editor picks | An issue is sent by Send, never by hand |
 | `CheckboxList` with `Columns` | Subscriber `interests`, "Editions" | A reader picks the editions they receive |
 | `Checkbox.Accepted`, `VisibleWhen(form.Field(&p.Cover).Filled())` | Post `cover_licensed`. `tests/posts/uploads_test.go` | A cover needs the rights to it, and only a post with a cover asks |
 | `Toggle` with a helper text | Agenda item `confirmed`, "Agreed with its speaker: it can move, but not go." | A slot that its speaker agreed to stays on the programme, and the editors know why they can't remove it |
@@ -212,7 +235,7 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | `AcceptedFileTypes("application/pdf")`, `MaxSize(20_480)`, `StoreFileNamesIn(&m.SlideNames)`, `Downloadable`, beside a `Hidden` field of the names | Meetup `slides`. `tests/events/slides_test.go` | The speakers' decks, posted after the meetup, which the website offers under the names their speakers gave them |
 | `RichEditor` on HTML: a toolbar of groups with a heading menu, floating toolbars over tables and grids, a custom block, mentions, `MinHeight`, `ResizableImages`, `DisabledWhen`, and attachments on the private disk (`FileAttachmentsDisk`, `FileAttachmentsDirectory`, `FileAttachmentsAcceptedFileTypes`, `FileAttachmentsMaxSize`) through the upload route, with the stored image's ID in its `data-id` and the attachments' tamper check | Post `content`. `tests/posts/content_test.go`, `tests/posts/rich_content_test.go`, `tests/posts/uploads_test.go` | The article's benchmark tables, pros and cons, meetup cards that invite to a meetup to come and keep their preview once it starts, and @-mentions of the staff the writer may see. its images stay private, a forged or another post's image is refused, an image the article drops is deleted, and a ready post's copy is frozen |
 | `RichEditor` on TipTap JSON, `ToolbarButtons`, `LinkProtocols("webcal")`, `FileAttachmentsVisibility(halogen.FileVisibilityPublic)` | Meetup `description` | A short public blurb needs a short toolbar, its images keep their public URLs, and it links the chapter's calendar feed |
-| `RichEditor` with `MergeTags` and the merge tags tool | Issue `intro`, the editor's note | The note greets each reader by name, and email clients break tables, so the toolbar has none |
+| `RichEditor` with `MergeTags` and the merge tags tool, rendered for each reader (`richcontent.NewRenderer`, `MergeTagsFunc`) | Issue `intro`, the editor's note, which Send fills in for each reader. `tests/audience/queued_test.go` | The note greets each reader by name, and email clients break tables, so the toolbar has none |
 | `KeyValue`, `KeyLabel`, `ValueLabel`, `KeyPlaceholder`, `ValuePlaceholder`, `VisibleFor(policies.ViewVenueDetails)` | Venue `details`. `tests/events/venues_test.go` | The Wi-Fi network, the door code and who to call, which only the community team who opens the venue sees |
 | `Repeater` with `Columns`, `ItemLabel`, `ItemNumbers`, `ExtraItemActions` (`action.NewCopyClientAction`), `AddActionLabel`, `MaxItems`, `Cloneable`, `Collapsible`, `Distinct` across the items, `RequiredIfAccepted` | Meetup `speakers`. `tests/events/speakers_test.go` | Organisers drag the speakers into the order they take the stage, copy a keynote speaker's email, and no two speakers share a GitHub account |
 | A `FileUpload` in a repeater's items, on the public disk, with tokens bound to the item field's path (`speakers.headshot`) | Speaker `headshot`. `tests/events/speakers_test.go` | The event page shows each guest speaker's headshot, and a token uploaded for another list's items, or a path the meetup doesn't hold, fills none |
@@ -270,8 +293,8 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| `NewTrashedFilter` and a date filter with a time | Comments in `resources/soft-deletes` and `lists/date-filter` | Editors can include deleted comments or isolate the trash and narrow the queue by arrival time. |
 | A ternary filter, a multiple select filter, and relationship select filters whose options keep to the related resource's scope, one preloaded with an option for no record (`NewRelationshipSelectFilter`, `Preload`, `EmptyOption`) | The posts' published, stage, author and section filters. See the case `lists/filters`, `tests/posts/list_test.go` | Editors list the drafts, what is live, a writer's posts or a section's, and the posts that no section holds yet |
-| A date filter with times and an open end (`NewDateFilter`, `Time`) and a searchable Post filter | Comments in `admin/comments.go` and `lists/date-filter` | A moderator can check replies received since the start of a shift or review one article's discussion. |
 | A ternary filter under its own name (`Name("verified")`) | The staff's "Email verified". `tests/staff/columns_test.go` | An editor finds the colleagues who never confirmed their address |
 | Query filters: a toggle, a ternary over a relationship, and a form of their own with its chips, each chip clearing its field (`NewQueryFilter`, `Toggle`, `NewQueryTernaryFilter`, `Schema`, `QueryWithFunc`, `IndicatorsFunc`) | The posts' My posts, Has comments and Reading time. See the case `lists/query-filters` | A writer finds their own posts, an editor the posts that readers answered, and a short read for the newsletter |
 | A relationship filter's options narrowed and labelled for the list (`QueryFunc`, `OptionLabelFunc`) | The posts' author filter, which offers the writers alone and marks the contributors "(freelance)". `tests/posts/list_test.go` | An editor filters by who writes, and tells the staff writers from the freelancers |
@@ -327,7 +350,9 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | An export of the selected records (`action.NewExportBulkAction`) | The subscribers: the readers selected for a sponsor's report. `tests/audience/exports_test.go` | A sponsor gets the readers who opted into its edition, never the whole list |
 | The policy's export ability (`Policy.Export`), checked on the request and again by the queued plan, each range and the finishing job, and a streamed export that refuses a column it lacks, no column and a kind of file it doesn't offer | `policies.ExportSubscribers`, for admins and moderators. See the case `exports/forbidden`, `tests/audience/exports_test.go` | Editors help with the readers, but the mailing list leaves the panel only through the community team: a moderator moved to the editors' desk before the plan runs exports no reader, and one moved while the export runs is told it failed, with no file left behind |
 | An import (`Import`, `imports.New`, `action.NewImportAction`) that files a record by a column (`ResolveRecord(&p.CanonicalURL)`), a relationship column with a fallback (`imports.NewRelationshipColumn(&p.Category, "name").Fallback("News")`), a cast (`CastFunc`) and an example sheet under the import's ability | The posts, from the list's header: a partner's feed separated by semicolons, its licences dated day first, and a section the magazine lacks filed under News. `tests/posts/transfers_test.go` | Importing the same feed again updates its articles rather than filing them twice, and a viewer, who writes no post, files none from a feed |
-| An import that updates the records it finds and fills the ones it adds (`ResolveRecord(&s.Email)`, `FillOnCreate(&s.Source, "import")`), with its headers guessed (`Guess`) and a blank cell that keeps the stored value (`IgnoreBlankState`), refusing a file it can't take and a mapping without its required columns, and its report sent by a finishing job that the queue retries | The subscribers: a meetup's sign-up sheet. See the cases `imports/import` and `imports/example`, `tests/audience/imports_test.go` | A reader already on the list keeps their address and gets their name and editions updated, and the organizer learns at once what is wrong with a file |
+| An import that updates the records it finds and fills the ones it adds (`ResolveRecord(&s.Email)`, `FillOnCreate(&s.Source, "import")`), with its headers guessed (`Guess`) and a blank cell that keeps the stored value (`IgnoreBlankState`), refusing a file it can't take and a mapping without its required columns, and its report sent as a database notification once its run finishes | The subscribers: a meetup's sign-up sheet. See the cases `imports/import` and `imports/example`, `tests/audience/imports_test.go` | A reader already on the list keeps their address and gets their name and editions updated, and the organizer learns at once what is wrong with a file |
+| An import as a durable workflow, one run at a time for each staff member and list, whose chunks record each row they write in `imported_rows` in the row's transaction, so that a chunk that runs again skips the rows it wrote, and that writes itself a chunk whose job stopped before it finished | The subscribers: a meetup's sign-up sheet, a second sheet that waits for the first while a colleague's runs beside it. `tests/audience/imports_test.go` | A sheet runs to thousands of readers, and a worker restarted mid-import must neither start over nor add a reader twice |
+| An import followed among the staff member's queued runs, with its progress under the top bar and Cancel, which stops it before its next chunk | The subscribers. `tests/audience/imports_test.go` | An organizer watches a meetup's sheet go in, and stops one sent by mistake so that the right one can import |
 
 ### Entries (View pages)
 
@@ -347,20 +372,22 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| `Undoable` and optimistic row patches | Approve and Approve selected in `admin/comments.go`, `resources/undo` and `tests/comments/trash_test.go` | Moderators can reverse an approval once. A later decision survives the undo. |
 | `ResetMultiFactorAuthentication` and a computed badge | The Security section and record actions in Staff, `admin/mfa.go` and `tests/staff/mfa_test.go` | An admin can help a colleague who lost a device and the recovery codes. Staff manage their own factors on their profile. |
 | A record action that reads the selection (`AccessSelectedRecords`) | `CopyCategoryToSelected` in `admin/copy_category.go`, `tests/posts/editable_cells_test.go` and `lists/copy-category` | Writers file a series under the source post's section and subsection. Only posts they can edit receive the change. |
 | A record action as a type, with an icon, a color, a confirmation, a modal's field, a description over the record and a key binding, shown on the records that a function keeps (`action.NewRecordAction`, `ModalDescriptionFunc`, `KeyBindings`, `VisibleFunc`) | Publish, on each unpublished post's row and in its pages' headers. See the case `actions/record-action`, `tests/posts/actions_test.go` | An editor publishes a writer's post at once, or at the time the modal sets, with the headline that readers will see in front of them |
 | An action that the policy authorizes for each record, hidden from a user it denies, whose run answers the policy's own words | Publish (`policies.PublishPost`). See the case `actions/denied-action`, `tests/posts/actions_test.go` | An editor publishes any post and an author their own, while a contributor's post waits for an editor |
+| A queued record action (`Queued`) in the View page's header, confirmed, described over the record, hidden once its work is done and disabled while the record isn't ready (`ModalDescriptionFunc`, `VisibleFunc`, `DisabledFunc`), whose job checks the panel's access and the policy again and queues mail, with a toast that it runs in the background and a database notification that sums the run up | Send (`SendIssue`) on the issue's View page, behind `policies.SendIssue`, which mails each subscribed reader of the title. `tests/audience/queued_test.go` | The send reaches every subscribed reader, thousands of them, so the page answers at once and the editor learns from the notification how many readers it reached. an issue without a section has nothing to send, and a sent issue goes out once |
 | An extra action in a record action's modal footer, opened on the input that the modal holds (`ExtraFooterAction`, `Fill`) | Schedule instead (`SchedulePost`) beside Publish. `tests/posts/actions_test.go` | An editor about to publish plans the post for later from the same modal, at the time they had chosen |
 | A run from the version that the page showed (`RequiresVersion`), refused once a save has moved it, and a run that moves the version as a save does | Publish and Publish selected. `tests/posts/runs_test.go` | An editor publishes the post they reviewed, never a version that its writer changed since |
 | A precognitive run, which validates the modal's input and runs nothing, the built-in Delete included | Publish, Publish selected and Delete. `tests/posts/runs_test.go` | The modal shows its errors as the editor fills it, and a check never publishes or deletes a post |
 | A modal that uploads files: its uploads bound to the action, its files stored after its input validates, kept when the run succeeds and deleted when it fails | "Upload slides" (`UploadSlides`) on each meetup's row, authorized by `policies.UpdateMeetup`. `tests/events/slides_test.go` | The speakers' decks join the meetup after the night, without opening its whole form, and a token uploaded for the meetup's own form serves no action, nor the other way round |
 | A record action that answers with a file it streams (`Downloads`, `action.Download`) | Download fee statement (`DownloadFeeStatement`) in a staff member's row menu, for the admins (`policies.ViewFee`). `tests/staff/fee_statement_test.go` | Accounts reconcile a freelance writer's invoice with the fees of their posts, a statement that never has to fit in memory |
 | A resource action in the list's header (`action.NewResourceAction`) | Sync partner feed (`SyncPartnerFeed`). See the case `actions/resource-action`, `tests/posts/actions_test.go` | An editor pulls the syndication partners' articles in as drafts |
-| A URL action on the records that have a URL, opened in a new tab (`action.NewURLAction`, `URLFunc`, `OpenURLInNewTab`) | Open original, on the syndicated posts. See the case `actions/url-action` | An editor checks the original of a partner's article |
+| A URL action on the records that have a URL, opened in another tab (`action.NewURLAction`, `URLFunc`, `OpenURLInNewTab`) | Open original, on the syndicated posts. See the case `actions/url-action` | An editor checks the original of a partner's article |
 | A group of actions in a row's menu (`action.NewActionGroup`) | Open original, Edit and Delete on each post's row. View, Edit, Download fee statement and Delete on each staff member's | The rarer actions stay a click away, beside the row's Publish |
 | A group of actions behind a labelled, outlined button (`action.NewActionGroup`, `Label`, `Icon`, `Button`, `Outlined`) | The Settings page's Tools. `tests/panel/settings_test.go` | The upkeep of the website, which the settings' editors reach for less often than the form, waits behind one button |
-| A confirmation without input (`RequiresConfirmation`, `ModalDescription`) and a disabled action with the denial as its tooltip (`AuthorizationTooltip`) | Purge the website's cache (`PurgeCache`) in the Settings page's Tools, which starts a new generation of the website's page cache. `tests/panel/settings_test.go` | A website that runs slower for a while deserves a confirmation, and a viewer sees why the purge isn't theirs to run |
+| A confirmation without input (`RequiresConfirmation`, `ModalDescription`) and a disabled action with the denial as its tooltip (`AuthorizationTooltip`) | Purge the website's cache (`PurgeCache`) in the Settings page's Tools, which regenerates the website's page cache. `tests/panel/settings_test.go` | A website that runs slower for a while deserves a confirmation, and a viewer sees why the purge isn't theirs to run |
 | The built-in Edit, View, Delete and bulk Delete, authorized by the resource's policy | The posts, meetups, venues, issues and staff (`policies.DeletePost`) | A writer deletes an unpublished post of their own, and an editor any unpublished post |
 | A relationship select in a record action | Change author in `tests/actions/change_author_test.go` and `tests/actions/relationship_scope_test.go` | Editors can reassign a story only to a writer in scope |
 
@@ -368,8 +395,10 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| Delete, Restore and Force delete on a selection | The moderation toolbar in `tests/comments/trash_test.go` | An editor can restore a batch from its toast and an admin can erase selected spam. |
 | A bulk action that authorizes and runs on each selected record once, in its own transaction, which compares the version whatever the panel's transactions, skips a record with a reason and reports each record's outcome (`action.NewBulkAction`, `action.Skip`, the flash's `bulkOutcome`), at most ten runs a minute (`RateLimit`) | Publish selected, in the posts' toolbar. See the case `actions/bulk-action`, `tests/posts/actions_test.go`, `tests/posts/runs_test.go` | An editor publishes the ready posts of a selection, the toast says how many were skipped, and a stuck button mustn't flood the website |
 | A single handler for the allowed records (`NewBulkCollectionAction`) | `EmailSelectedSubscribers` in `admin/email_subscribers.go` and `tests/audience/selection_test.go` | The newsletter desk queues one message and blind copies each selected reader once. The mail fake checks the recipients and the event fake checks each successful run. |
+| A queued bulk action (`Queued`): the selection's keys frozen at dispatch, up to 100,000 records, a queue batch of a job for each 100 of them, each of which checks the title's membership and the policy again and skips a record that no longer qualifies, the run's progress under the top bar of its starter's pages, live on their channel when the panel broadcasts and polled otherwise, a cancel by the member who started it that leaves the jobs not yet started unattempted, and a database notification that sums the run up | Unsubscribe (`UnsubscribeSelected`, with a confirmation) in the subscribers' toolbar, behind `policies.ManageSubscriber`. `tests/audience/queued_test.go` | When a partner closes a list, an editor selects its every reader and unsubscribes them all off the request, a moderator who leaves the title meanwhile unsubscribes no one, and a run that went to the wrong list is cancelled before its next chunks |
 | The built-in bulk Delete on a nested resource, each record under the parent's path and its policy | The agenda items' toolbar: the slots that fell through, while a confirmed slot stays. See the case `nested/bulk-action` | The editors clear a meetup's empty slots in one go, and a slot that its speaker agreed to can only move |
 | `Atomic` and `action.Fail` | Add speakers on selected meetups in `tests/events/tour_test.go` | A tour needs a place at every stop before it can go ahead |
 
@@ -377,7 +406,7 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
-| A form action in a section's header that sets fields of the form's state (`action.NewFormAction`, `Section.HeaderActions`, `form.State.Set`) | Publish now, beside the post form's Publishing heading. `tests/posts/runs_test.go` | An author or an editor turns Published on and dates it in one click, and the save publishes the post |
+| A form action in a section's header that sets fields of the form's state (`action.NewFormAction`, `Section.HeaderActions`, `form.State.Set`) | The publish button beside the post form's Publishing heading. `tests/posts/runs_test.go` | An author or an editor turns Published on and dates it in one click, and the save publishes the post |
 | A form action that runs only beside a field that the page shows the user | A test panel's action beside the fee. `tests/posts/runs_test.go` | An action over the fee runs only for the admin who sees the fee |
 | A form action beside a field of a schema page's form (`HintAction`), run over the form's state as the browser holds it under the page's submit ability, which validates what it reads and answers a toast, at most five times an hour (`RateLimit(rate.PerHour(5))`) | Send a test email (`SendTestEmail`) beside the settings' contact address, for the editors. `tests/panel/settings_test.go` | An editor makes sure the magazine's mail goes out from an address before saving it, and the mail provider never takes the magazine for a spammer |
 
@@ -385,6 +414,7 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
+| `Relation` pages under the post’s View policy | Comments and Tags in `admin/post_pages.go`, `tests/comments/trash_test.go` and `tests/posts/relation_managers_test.go` | A moderator can manage a thread without editing the article. The related resource authorizes each change. |
 | A relation manager per relation, as a tab under the owner's edit page, whose table loads when its tab shows or with the page when a link opens the tab, its state under its own namespace | The staff's Posts and Reviews. `tests/staff/relation_managers_test.go` | An editor reads a writer's work and their reviews from the writer's record |
 | The owner authorized as its page authorizes it, and the related resource's scope and policy over every row, create, link and unlink | The staff record's tabs. See the cases `relation-managers/owner-policy` and `related-scope`, `tests/staff/relation_managers_test.go` | An editor manages a writer's posts, never an admin's, and a staff record shows only the posts that the posts resource lets the user reach |
 | A manager's icon, its badge counted after the page shows (`BadgeFunc`) and its tab shown for the owner that a function keeps (`VisibleFunc`) | Posts with the post count. Reviews with the drafts that await review, "Awaiting review". `tests/staff/relation_managers_test.go` | A moderator or a viewer writes nothing, so their record has no Posts tab, and an editor sees how many drafts wait |
@@ -436,15 +466,19 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 |---|---|---|
 | A challenge for each session with an authenticator app, recovery codes or email codes | Staff sign-in, required setup and the profile in `admin/panel.go`. The cases `authentication/challenge` and `authentication/recovery-code`, and `tests/staff/mfa_test.go` | Admins and editors can publish or manage staff, so a password alone cannot open their desks. Other staff can opt in. A writer without a phone can receive codes by email. |
 | Database notifications (`databasenotifications.New("notifications")` among the application's packages before the panel, which the panel's boot checks, and `DatabaseNotifications`), stored in the action's transaction (`SendToDatabase`), with a link that marks them read, the bell and its unread count | Publish of another writer's post tells its author, "Published", with a link to the post's edit page. `bootstrap/app.go`, the case `notifications/mark-read`, `tests/posts/notifications_test.go` | Editors publish the contributors' posts, and the contributors need to know, while a publish that rolls back notifies nobody |
-| The same notification as a toast on every page of the panel that its user has open (`Broadcasting`, `Broadcast`) | Publish. `tests/posts/notifications_test.go` | The author learns at once that their post is out |
+| Realtime lists (`Broadcasting`): a `halogen.RecordsChanged` for each write on the panel's private channels, once it commits, carrying the IDs of the record and its writer alone, and the list's records, actions, versions, groups, summaries and tab counts live on their resource's channel, gathered for 2 s behind the "N updated, Refresh" pill, with no poll while Reverb reaches the browser | Every list, the posts' among them, with Reverb. `tests/posts/realtime_test.go` | Editors and moderators work the same lists at once, and a bulk publish refreshes a colleague's list once |
+| The channels' authorization at the title's `/admin/forge/broadcasting/auth`: a resource's channel by its `ViewAny`, a record's by its `View` or `Update` within the user's scope, a staff member's own channel, and none of another title's | Posts, tags and each staff member's notifications and queued runs. The cases `realtime/record-channel-allowed` and `realtime/record-channel-refused`, `tests/posts/realtime_test.go` | A contributor, who reads their own posts alone, never hears what happens to a colleague's, and The Anvil's writes stay The Anvil's |
+| Presence on a record's channel, as the panel names the user and with their portrait, never their email address, and an edit form that follows the record's saves and deletion | The post form, with Reverb: two editors working on one post at once. `tests/posts/realtime_test.go` | Section editors and the editor-in-chief polish the same story before it goes out, and each sees who else has it open |
+| The same notification as a toast on every page of the panel that its user has open (`Notification.Broadcast`) | Publish. `tests/posts/notifications_test.go` | The author learns at once that their post is out |
 | A toast that stays until the user closes it, with an action (`Notification.Persistent`, `NewNotificationAction`) | Publish's "Published.", with the post's headline and "View post". `tests/posts/notifications_test.go` | The editor reads which post went out, and opens it or moves on |
 | `PasswordReset()`: a link mailed to the address, the same answer whether or not an account has it, and no link for whom the panel keeps out | The staff's login. See the case `authentication/password-reset-throttle`, `tests/panel/account_test.go` | Staff reset a forgotten password themselves, and the page tells no stranger who works at the magazine |
-| The profile (`Profile`), a schema page that leads the user menu, with the login address read-only, the portrait, the bio and the language, and the password change, which keeps this session and ends the others | Staff: "Portrait", "Printed under your articles." and English or Tiếng Việt. See the case `authentication/password-update`, `tests/panel/account_test.go` | Staff keep their own details and language, and a changed password signs out a laptop left logged in elsewhere |
+| The profile page and password change | `admin/profile.go`, `authentication/password-update`, `tests/panel/account_test.go` | Staff edit their byline, login address, portrait, bio and language. A password change closes their other sessions. |
 
 ### Test helpers
 
 | Helper | Tests |
 |---|---|
+| `ToastActionURL`, `UndoURL` and `AssertNoToastAction` | `tests/comments/trash_test.go` |
 | `halogentest.AppAuthenticationCode`, `EmailAuthenticationCode` and `WithMultiFactorChallengePassed` | The test clock, queued mail and signed-in visits in `tests/staff/mfa_test.go` and the staff browser in `tests/staff/relation_managers_test.go` |
 | `halogentest.GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL` and `AssertGlobalSearchResultMissing` | `tests/panel/globalsearch_test.go` |
 | `halogentest.AssertActivityLogged`, `AssertActivityNotLogged` and `AssertActivityQueued` | `tests/activity/activity_test.go` |
@@ -458,11 +492,12 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | `halogentest.Validate` | `tests/taxonomy/tags_test.go`, `tests/events/venues_test.go`, `tests/panel/settings_test.go` |
 | `halogentest.AssertTableColumnExists`, `AssertTableFilterExists`, `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords` and `AssertCountTableRecords` | `tests/posts/list_test.go`, `tests/posts/columns_test.go`, `tests/staff/columns_test.go` |
 | `halogentest.ReadInfolist` | `tests/posts/view_test.go` |
-| `halogentest.CallAction`, `CallActionAsShown`, `CallBulkAction`, `CallResourceAction` and `CallFooterAction`, with `ActionModal` and `FooterActionModal` | `tests/posts/actions_test.go`, `tests/posts/runs_test.go`, `tests/posts/notifications_test.go`, `tests/events/slides_test.go`, `tests/staff/fee_statement_test.go`, `tests/pages/dashboard_test.go`, `tests/panel/settings_test.go` |
-| `halogentest.AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionURL`, `AssertHeaderActionVisible`, `AssertHeaderActionHidden`, `AssertBulkActionAllowed`, `AssertBulkActionNotAllowed`, `AssertActionHasLabel`, `AssertOutcome` and `AssertActionHalted` | `tests/posts/actions_test.go`, `tests/posts/runs_test.go`, `tests/posts/notifications_test.go`, `tests/staff/fee_statement_test.go`, `tests/staff/relation_managers_test.go` |
+| `halogentest.CallAction`, `CallActionAsShown`, `CallBulkAction`, `CallResourceAction` and `CallFooterAction`, with `ActionModal` and `FooterActionModal` | `tests/posts/actions_test.go`, `tests/posts/runs_test.go`, `tests/posts/notifications_test.go`, `tests/events/slides_test.go`, `tests/staff/fee_statement_test.go`, `tests/pages/dashboard_test.go`, `tests/panel/settings_test.go`, `tests/audience/queued_test.go` |
+| `halogentest.AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled`, `AssertRecordActionURL`, `AssertHeaderActionVisible`, `AssertHeaderActionHidden`, `AssertBulkActionAllowed`, `AssertBulkActionNotAllowed`, `AssertActionHasLabel`, `AssertOutcome` and `AssertActionHalted` | `tests/posts/actions_test.go`, `tests/posts/runs_test.go`, `tests/posts/notifications_test.go`, `tests/staff/fee_statement_test.go`, `tests/staff/relation_managers_test.go`, `tests/audience/queued_test.go` |
 | `halogentest.AssertActionEvent` and `AssertWriteEvent` | `tests/posts/actions_test.go`, `tests/posts/saves_test.go`, `tests/posts/relation_managers_test.go`, `tests/staff/relation_managers_test.go` |
 | `halogentest.AssertNotified` and `Toasts` | `tests/posts/actions_test.go`, `tests/posts/notifications_test.go`, `tests/posts/relation_managers_test.go`, `tests/staff/relation_managers_test.go`, `tests/audience/issues_test.go`, `tests/pages/dashboard_test.go`, `tests/panel/account_test.go`, `tests/panel/settings_test.go` |
-| `halogentest.AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` and `AssertNotificationBroadcast` | `tests/posts/notifications_test.go` |
+| `halogentest.AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` and `AssertNotificationBroadcast` | `tests/posts/notifications_test.go`, `tests/audience/exports_test.go`, `tests/audience/imports_test.go`, `tests/audience/queued_test.go` |
+| `halogentest.AssertRecordBroadcast` and `LiveProps` | `tests/posts/realtime_test.go` |
 | `halogentest.NewRelationManager` and `ReadRelationManager` | `tests/staff/relation_managers_test.go`, `tests/posts/relation_managers_test.go` |
 | `halogentest.StatsOverviewData` | `tests/pages/dashboard_test.go`, `tests/events/venue_activity_test.go` |
 | `halogentest.ChartData` | `tests/pages/dashboard_test.go`, `tests/posts/widgets_test.go`, `tests/audience/widgets_test.go` |
@@ -471,29 +506,30 @@ Each row pairs a feature with the magazine's use for it and the declaration or t
 | `halogentest.LoadTable` | `tests/audience/subscribers_test.go` |
 | `halogentest.Export`, `ExportChoice` and `ExportRows` | `tests/audience/exports_test.go`, `tests/posts/transfers_test.go` |
 | `halogentest.QueuedExportPlan`, `AssertExportQueued`, `RunBatchThen`, `RunBatchCatch` and `QueuedExportFinish` | `tests/audience/exports_test.go` |
-| `halogentest.Import`, `AssertImportQueued` and `ReadCSV` | `tests/audience/imports_test.go`, `tests/posts/transfers_test.go`, `tests/staff/fee_statement_test.go` |
-| `halogentest.QueuedImportFinish` | `tests/audience/imports_test.go` |
-| `halogentest.UpdateColumn`, `TableRecordVersion` and `AssertCellLabel` | `tests/posts/editable_cells_test.go` and `tests/comments/scroll_test.go` |
-| `halogentest.Reorder` | `tests/taxonomy/reorder_test.go` |
+| `halogentest.Import`, `ImportRow`, `AssertImportQueued` and `ReadCSV` | `tests/audience/imports_test.go`, `tests/posts/transfers_test.go`, `tests/staff/fee_statement_test.go` |
+| `halogentest.RunImportWorkflow` and `RunBatchFinally` | `tests/audience/imports_test.go` |
+| `halogentest.AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `RunBatchFinally` and `QueuedRunFinish` | `tests/audience/queued_test.go` |
+| `halogentest.UpdateColumn`, `TableRecordVersion`, `AssertCellLabel` and `Reorder` | `tests/posts/editable_cells_test.go`, `tests/comments/scroll_test.go` and `tests/taxonomy/reorder_test.go` |
 | `halogentest.AssertOutcome` and `AssertSavedViewMissing` | `tests/events/tour_test.go` and `tests/events/agenda_test.go` |
+| `halogentest.VerificationLink`, `EmailChangeLinks`, `ConfirmPassword`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` and `AssertSecurityEvent` | `tests/panel/accounts_test.go` |
 
 ### Not placed
 
 | Desk | Remaining work | Task |
 |---|---|---|
-| Panel | Show the tenant menu and title name. Give contributors their own panel at `/write`, draft home, catalog, Calendar and registration. | T70.38, T70.36 |
-| Settings | Invite staff from Tools behind password confirmation. Give a throttled test email its own toast. | T70.36, T70.23 |
-| Staff | Replace create with an invitation, confirm role changes and verify changed addresses. Set login defaults and the public deployment notice. | T70.36, T70.18 |
-| Staff profiles | Add vertical tabs, a time zone select and an Access page listing the member's abilities. | T70.7, T70.29 |
-| Audience | Give subscribers a View page and a smoke test. Run the email action itself on the queue. | T70.15, T70.32 |
-| Posts | Show Comments, Tags and the SEO preview in record navigation. Give archived posts a separate shelf. | T70.29 |
-| Editorial | Select a verified reviewer and notify both reviewer and author. Add Submit for review, Feature and Preview post. | T70.5, T70.9 |
+| Staff profiles | Give colleagues vertical tabs and a time zone select. | T70.7 |
+| Events | Fill capacity from the venue, add speakers to individual meetups, replicate a meetup, manage streams, languages and audiences and edit the agenda in the form. | T70.42, T70.9 |
+| Panel | Show the tenant menu and title name. Give the writers' portal its external login, draft home, catalog and Calendar. | T70.38 |
+| Public programme | Both panels require a title. A public meetup programme needs a panel without tenants for `GuestAccess`. | P51 |
+| Settings | Send each invitee a personal reset link directly from the action. Give a throttled test email its own toast. | LG4, T70.23 |
+| Staff | Set login defaults and the public deployment notice. | T70.18 |
+| Audience | Give subscribers a View page and a smoke test. Send the email to the selected readers from the queue, as one collection job. | T70.15, T70.32 |
+| Editorial | Select a verified reviewer and send reviewer and author notifications. Add Submit for review, Feature and Preview post. | T70.5, T70.9 |
 | Collaboration | Share drafts and attachments and hold review and planning discussions. | T70.37 |
-| Comments | Attach screenshots to replies, write a comment from a post, share My spam sweep, preview the reply before approval and link to a record action from a toast. | T70.38, T70.17 |
-| Moderation | Approve replies or mark them as spam optimistically. Undo changes and restore comments from the trash. Show pending counts and live or polled queues on both dashboards. | T70.29, T70.38 |
+| Comments | Add comments on posts, share My spam sweep and preview the comment in the approval modal. Link to a record action from a toast. Follow the website's comments on `comments.{tenant}` (`LiveOnChannel`), poll the queue every 30 s with a pause (`PollingToggle`), and keep the Comments badge and the overview's pending count live (`Live[models.Comment]`). | T70.38, T70.17 |
+| Moderation | Show pending counts and live or polled queues on both dashboards. | T70.38 |
 | Venues | Locate on map from the address, schedule a meetup in steps and load the Meetups manager with the page. | T70.25, T70.9, T70.11 |
-| Events | Count unconfirmed slots in the agenda badge. Fill capacity from the venue. Add speakers to an individual meetup, replicate a meetup, manage streams, languages and audiences and edit the agenda in the form. | T70.29, T70.42, T70.9 |
 | Redirects | Search exact paths, sort by bytes, check links, render the banner and sidebar notice, load the plugin stylesheet and download broken redirects. | T70.40 |
 | Future work | Add AI tables and Bao Le's forgotten access token. | P54, P55 |
 
-The magazine uses standard login checks, session locking and navigation. Module tests cover custom authentication and colors, lazy computed columns, record-dependent rules, page action uploads and relation manager imports. Tests also cover opting out of projection or history encryption. See `tests/posts/projection_test.go`.
+The magazine uses standard login checks, session locking and navigation. Module tests exercise custom authentication, custom colors, lazy computed columns, record-dependent rules, page action uploads, relation manager imports and a list that refreshes at once (`AutoRefresh`): the magazine's lists keep each change behind their pill, so that no row moves under an editor at work. The projection and history encryption opt-outs belong in tests, including `tests/posts/projection_test.go`.

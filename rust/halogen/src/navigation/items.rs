@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use laravel::auth::Ability;
 
-use super::build::{ACTIVITY_PATH, Found, find, page_url, resource_url};
+use super::build::{Found, activity_url, find, page_url, resource_url};
 use crate::boot::short_name;
 use crate::http::PanelUser;
 use crate::i18n::Label;
@@ -338,7 +338,7 @@ impl<U: PanelUser> NavigationItem<U> {
                 Some(Found::Page(page)) => page_url(panel, page),
                 None => String::new(),
             }),
-            Target::Activity => Ok(panel.url(ACTIVITY_PATH)),
+            Target::Activity => Ok(activity_url(panel)),
         }
     }
 }

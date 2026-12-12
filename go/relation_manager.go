@@ -615,9 +615,9 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 		item.Action.LabelCreate(resource.labels.ModelLabel)
 	}
 	inner := *m.declared
-	inner.labels = resource.labels
-	inner.policy = resource.policy
-	inner.query, inner.through = resource.query, resource.through
+	inner.labels, inner.activitySource = resource.labels, resource
+	inner.policy, inner.trash = resource.policy, resource.trash
+	inner.query, inner.tenantThrough = resource.query, resource.tenantThrough
 	inner.owner, inner.shared = resource.owner, resource.shared
 	inner.version, inner.withoutVersionCheck = resource.version, resource.withoutVersionCheck
 	inner.booted, inner.bootErr = false, nil
@@ -802,7 +802,7 @@ func (r *Resource[M, U]) CombineRelationManagersWithFormTabs() *Resource[M, U] {
 // relationManagers returns the resource's relation managers, as it
 // registers them.
 func (r *Resource[M, U]) relationManagers() []registeredManager {
-	return r.managers
+	return r.withRelationPages(r.managers)
 }
 
 // isCombinedWithFormTabs reports whether the record's form is the first of
@@ -816,7 +816,7 @@ func (r *Resource[M, U]) isCombinedWithFormTabs() bool {
 func (r *Resource[M, U]) managerProblems() []error {
 	var problems []error
 	names := map[string]bool{}
-	for _, entry := range r.managers {
+	for _, entry := range r.relationManagers() {
 		manager := entry.manager
 		if manager.ownerModel() != reflect.TypeFor[M]() {
 			problems = append(problems, fmt.Errorf("a relation manager of %s's relation is among its managers, which are %s's", manager.ownerModel().Name(), reflect.TypeFor[M]().Name()))
@@ -843,7 +843,7 @@ func (r *Resource[M, U]) managerProblems() []error {
 // owner: those of the related resource's scope that the owner isn't related
 // to yet, unless the action allows duplicates.
 func (r *Resource[M, U]) linkBase(ctx context.Context, action *bind.Action) *model.Builder[M] {
-	base := r.scope(ctx)
+	base := r.untrashed(r.scope(ctx))
 	if !action.Picker.AllowDuplicates {
 		base = base.WhereNotIn(r.keyColumn, r.relation.related().Select(r.keyColumn))
 	}

@@ -207,7 +207,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		if err != nil {
 			return err
 		}
-		current, err := r.scoped(req).Where(r.keyColumn, "=", key).LockForUpdate().First(req)
+		current, err := r.includingTrash(req).Where(r.keyColumn, "=", key).LockForUpdate().First(req)
 		if err != nil {
 			return err
 		}
@@ -348,7 +348,7 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 			return err
 		}
 	}
-	if err := model.Delete(ctx, deleted); err != nil {
+	if err := r.deleteRecord(ctx, deleted); err != nil {
 		return err
 	}
 	key, err := model.RouteKey(deleted, r.keyColumn)

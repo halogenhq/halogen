@@ -1,9 +1,15 @@
 package admin
 
 import (
+	"context"
+	"strconv"
+
+	"go.laravel.com/model"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"demo/models"
@@ -19,6 +25,13 @@ func AgendaItems(meetups *halogen.Resource[models.Meetup, models.User]) *halogen
 		WithoutTenantScope().
 		ParentResource(meetups, func(a *models.AgendaItem) **models.Meetup { return &a.Meetup }).
 		NavigationLabel("Agenda").
+		ParentNavigationBadgeFunc(func(ctx context.Context, _ *models.User, m *models.Meetup) (*schema.NavigationBadge, error) {
+			n, err := model.Related[models.AgendaItem](m, "agenda_items").WhereEq("confirmed", false).Count(ctx)
+			if err != nil || n == 0 {
+				return nil, err
+			}
+			return &schema.NavigationBadge{Label: strconv.Itoa(n), Color: schema.ColorWarning}, nil
+		}).
 		NavigationIcon("list-ordered").
 		GloballySearchableAttributes(func(p *models.AgendaItem) []any { return []any{&p.Title} }).GlobalSearchResultDetailsFunc(searchAgendaItemDetails).
 		RecordTitleAttribute(func(a *models.AgendaItem) *string { return &a.Title }).

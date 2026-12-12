@@ -28,6 +28,23 @@ fn seeded() -> Application {
         .create()
 }
 
+/// The seeded Forge as it runs with Reverb, for the cases that subscribe to its channels.
+fn with_reverb() -> Application {
+    app::testing::configure()
+        .with_env("APP_KEY", "base64:dGhlLWZvcmdlLWNvbmZvcm1hbmNlLWNhc2VzLWtleSE=")
+        .with_envs([
+            ("BROADCAST_CONNECTION", "reverb"),
+            ("REVERB_APP_ID", "forge"),
+            ("REVERB_APP_KEY", "forge-key"),
+            ("REVERB_APP_SECRET", "forge-secret"),
+            ("REVERB_HOST", "ws.theforge.test"),
+            ("REVERB_PORT", "443"),
+            ("REVERB_SCHEME", "https"),
+        ])
+        .seed_once(app::seeders::database)
+        .create()
+}
+
 /// The seeded staff member who first took `persona`, a `Role`, such as `editor`.
 async fn member(persona: &str) -> User {
     let role: Role = serde_json::from_value(Value::String(persona.to_owned()))
@@ -41,7 +58,7 @@ async fn member(persona: &str) -> User {
 }
 
 async fn passes(app: &Application, name: &str) {
-    if name == "authentication/recovery-code" {
+    if matches!(name, "authentication/recovery-code" | "accounts/impersonation") {
         halogen::auth::AppAuthentication::new()
             .recoverable()
             .save_recovery_codes(&mut member("admin").await, &["forgeadmin-singlecode".to_owned()])
@@ -56,16 +73,20 @@ async fn passes(app: &Application, name: &str) {
         .await;
 }
 
-/// A test for each case, by its name under `conformance/http`, and a check that the list names them
-/// all but Shop's.
+/// A test for each case, by its name under `conformance/http`, on the app that `on` names or else
+/// `seeded`, and a check that the list names them all but Shop's.
 macro_rules! cases {
-    ($($test:ident => $name:literal,)*) => {
-        $(
-            #[laravel::test(app = seeded)]
-            async fn $test(app: Application) {
-                passes(&app, $name).await;
-            }
-        )*
+    (@case $test:ident $name:literal) => {
+        cases!(@case $test $name seeded);
+    };
+    (@case $test:ident $name:literal $app:ident) => {
+        #[laravel::test(app = $app)]
+        async fn $test(app: Application) {
+            passes(&app, $name).await;
+        }
+    };
+    ($($test:ident => $name:literal $(on $app:ident)?,)*) => {
+        $(cases!(@case $test $name $($app)?);)*
 
         #[test]
         fn every_case_runs() {
@@ -81,6 +102,10 @@ macro_rules! cases {
 }
 
 cases! {
+    accounts_registration => "accounts/registration",
+    accounts_guest_list => "accounts/guest-list",
+    accounts_confirmation => "accounts/confirmation",
+    accounts_impersonation => "accounts/impersonation",
     activity_log_tenant => "activity-log/tenant",
     global_search_staff_by_role => "global-search/staff-by-role",
     authentication_challenge => "authentication/challenge",
@@ -145,9 +170,16 @@ cases! {
     nested_bulk_action => "nested/bulk-action",
     nested_cell_write => "nested/cell-write",
     nested_other_parent => "nested/other-parent",
+    resources_soft_deletes => "resources/soft-deletes",
+    resources_undo => "resources/undo",
+    resources_access => "resources/access",
+    resources_parent_badges => "resources/parent-badges",
+    resources_record_pages => "resources/record-pages",
     lists_select_column_relationship => "lists/select-column-relationship",
     lists_cell_write_row => "lists/cell-write-row",
     lists_reorderings => "lists/reorderings",
     editable_columns_cell_write => "editable-columns/cell-write",
     editable_columns_cell_refused => "editable-columns/cell-refused",
+    realtime_record_channel_allowed => "realtime/record-channel-allowed" on with_reverb,
+    realtime_record_channel_refused => "realtime/record-channel-refused" on with_reverb,
 }

@@ -61,7 +61,7 @@ func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error
 	if err != nil {
 		return nil, err
 	}
-	current, err := r.scoped(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
+	current, err := r.includingTrash(ctx).Where(r.keyColumn, "=", key).LockForUpdate().First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -113,6 +113,9 @@ func (pg *resourcePages[U]) recordAction(name string) (*bind.Action, bool) {
 		}
 	}
 
+	if soft, ok := pg.resource.(SoftDeletes); ok && soft.HasSoftDeletes() && name == "restore" {
+		return bind.NewBuiltinAction(bind.BuiltinRestore, bind.ActionRecord), true
+	}
 	return nil, false
 }
 
@@ -157,6 +160,18 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 // as any other action does beside its own Authorize, since each changes the
 // record.
 func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
+	if soft, ok := pg.resource.(SoftDeletes); ok {
+		switch action.Builtin {
+		case bind.BuiltinRestore:
+			return soft.AuthorizeRestore(r, record)
+		case bind.BuiltinForceDelete:
+			return soft.AuthorizeForceDelete(r, record)
+		case bind.BuiltinDelete:
+			if soft.IsTrashed(record) {
+				return auth.Allow(false)
+			}
+		}
+	}
 	ability := map[bind.Builtin]schema.RecordAbility{
 		bind.BuiltinView:       schema.RecordAbilityView,
 		bind.BuiltinEdit:       schema.RecordAbilityUpdate,
@@ -188,6 +203,9 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 // says so. A URL action shows where it leads, and is hidden on a record
 // whose URL isn't one that the panel opens.
 func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
+	if pg.panel.IsGuestRead(r) {
+		return nil, nil
+	}
 	if action.Visible != nil && !action.Visible(r, record) {
 		return nil, nil
 	}
@@ -331,7 +349,8 @@ func (pg *resourcePages[U]) recordURL(r *web.Request, builtin bind.Builtin, reco
 // action that the record doesn't offer the user is a 403, an unknown action
 // or record a 404, invalid input a 422 and a run over the action's rate
 // limit a 429 with a toast that tells when to try again. Any other error of
-// the action's own that the user caused shows as a danger toast.
+// the action's own that the user caused shows as a danger toast. A queued
+// action runs on the queue, as queue says.
 func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	action, ok := pg.recordAction(r.PathValue("action"))
 	if !ok || action.Kind == bind.ActionURL {
@@ -357,6 +376,8 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		return web.Redirect(location)
+	case bind.BuiltinRestore, bind.BuiltinForceDelete:
+		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
 		return pg.delete(r, trace, record)
 	}
@@ -364,9 +385,16 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if isQueued(action) {
+		if err := pg.throttle(r, action.RateLimit, pg.resource.Labels().Slug+"|"+action.Schema.Name+"|"+key); err != nil {
+			return web.Fail(err)
+		}
+		return pg.queue(r, action, queuedRecord, []string{key}, nil)
+	}
 	if action.Downloads {
 		return pg.pendDownload(r, action, key)
 	}
+	r = pg.collectUndo(r, action)
 	running, span := trace.start(r, "write")
 	result, failed := pg.run(running, action, key, record, input)
 	span.End()
@@ -374,7 +402,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		return failed
 	}
 
-	return pg.panel.respond(r, result)
+	return pg.respondWithUndo(r, action, result, key)
 }
 
 // run runs action on record with input, once the user may: it counts the
@@ -417,7 +445,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 			err = handle(r, current)
 		}
 	} else {
-		err = pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
+		err = pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) error {
 			current, err := pg.current(r, action, record, r.URL.Query())
 			if err != nil {
 				return err
@@ -469,7 +497,7 @@ func claimOnce(ctx context.Context, key string, lifetime time.Duration) error {
 // a full page load of a one-time link for the user, where the action runs
 // and streams its file while the page stays.
 func (pg *resourcePages[U]) pendDownload(r *web.Request, action *bind.Action, key string) *web.Response {
-	body, err := r.Bind[map[string]jsontext.Value]()
+	body, err := r.JSON[map[string]jsontext.Value]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -606,12 +634,14 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 		return web.Fail(err)
 	}
 	err = trace.write(r, func(r *web.Request) error {
-		return pg.transaction(r, func(r *web.Request) error { return pg.deleteWithEvent(r, writes, record, "delete", "") })
+		return pg.deleteLocked(r, writes, record)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess).send(r)
+	if err := pg.deletedToast(r, r.PathValue("record")); err != nil {
+		return web.Fail(err)
+	}
 
 	return pg.redirect(r, "index", "")
 }
@@ -623,7 +653,8 @@ func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record a
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
-	return pg.authorizeAction(r, action, record)
+	_, precognitive := precognitionOf(r)
+	return pg.panel.CheckAction(r, action.Schema, pg.authorizeAction(r, action, record), precognitive)
 }
 
 // runTransaction runs run in a database transaction, which a run that
@@ -643,12 +674,15 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 // offers the action. A record that changed since is a 409.
 func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, record any, query url.Values) (any, error) {
 	locks, ok := pg.resource.(recordLocks)
-	if !requiresVersion(action) || !query.Has("version") || !ok {
+	if !ok || !action.Undoable && (!requiresVersion(action) || !query.Has("version")) {
 		return record, nil
 	}
 	current, err := locks.lockRecord(ctx, record)
 	if err != nil {
 		return nil, err
+	}
+	if !requiresVersion(action) || !query.Has("version") {
+		return current, pg.offers(ctx, action, current)
 	}
 	version, err := locks.recordVersion(ctx, current)
 	if err != nil {
@@ -799,7 +833,9 @@ type bulkRun struct {
 // precognitive run validates the modal's input alone. A selection of more
 // records than the table's MaxSelectableRecords runs on none, and goes back
 // with a danger toast, as does all for an action that requires the rows'
-// versions, which only the rows on the page carry.
+// versions, which only the rows on the page carry. A run stops between two
+// records once inRequestBudget is spent. A queued action takes up to
+// maxQueuedRecords, and runs them on the queue, as queue says.
 func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
 	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
@@ -812,6 +848,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.CheckAction(r, action.Schema, nil, false); err != nil {
+		return web.Fail(err)
+	}
 	r = r.WithContext(context.WithValue(r.Context(), batchKey{}, str.ULID()))
 	run, err := r.Bind[bulkRun]()
 	if err != nil {
@@ -821,7 +860,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).send(r)
 		return web.Back()
 	}
-	keys, err := pg.selected(r, run)
+	keys, err := pg.selected(r, run, isQueued(action))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -832,6 +871,10 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if err := pg.throttle(r, action.RateLimit, slug+"|"+action.Schema.Name); err != nil {
 		return web.Fail(err)
 	}
+	if isQueued(action) {
+		return pg.queue(r, action, queuedBulk, keys, run.Versions)
+	}
+	r = pg.collectUndo(r, action)
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
 	if action.HandleCollection != nil {
@@ -839,22 +882,40 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	}
 	if action.Atomic {
 		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
+	} else {
+		outcome.Records = pg.runEach(r, trace, action, keys, run.Versions, input)
 	}
-	for _, key := range keys {
-		if action.Atomic {
+	inertia.Flash(r, "bulkOutcome", outcome)
+	if err := pg.bulkToast(r, action, outcome); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Back()
+}
+
+// runEach runs a bulk action on the records of keys, each in a transaction
+// of its own, until inRequestBudget is spent: it stops between two records,
+// and those it didn't get to weren't attempted.
+func (pg *resourcePages[U]) runEach(r *web.Request, trace trace, action *bind.Action, keys []string, versions map[string]any, input any) []schema.RecordOutcome {
+	outcomes := make([]schema.RecordOutcome, 0, len(keys))
+	deadline := time.Now().Add(inRequestBudget)
+	for at, key := range keys {
+		if time.Now().After(deadline) {
+			reason := pg.panel.trans(r, "actions.queued.out_of_time", nil)
+			for _, key := range keys[at:] {
+				outcomes = append(outcomes, schema.RecordOutcome{Key: key, Outcome: schema.OutcomeNotAttempted, Reason: &reason})
+			}
 			break
 		}
 		err := trace.write(r, func(r *web.Request) error {
-			return pg.runTransaction(r, requiresVersion(action), func(r *web.Request) error {
-				return pg.runOn(r, action, key, run.Versions, input)
+			return pg.runTransaction(r, pg.lockForRun(action), func(r *web.Request) error {
+				return pg.runOn(r, action, key, versions, input)
 			})
 		})
-		outcome.Records = append(outcome.Records, pg.outcomeOf(r, key, err))
+		outcomes = append(outcomes, pg.outcomeOf(r, key, err))
 	}
-	inertia.Flash(r, "bulkOutcome", outcome)
-	pg.bulkSummary(r, action, outcome).send(r)
 
-	return web.Back()
+	return outcomes
 }
 
 // runAtomic runs an atomic bulk action on the records of keys in one
@@ -912,14 +973,17 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 }
 
 // selected returns the route keys that run selects, in its order, each
-// once, or nil when they are more than the table's MaxSelectableRecords,
-// which a danger toast then tells.
-func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun) ([]string, error) {
+// once, or nil when they are more than the table's MaxSelectableRecords, or
+// for a queued run maxQueuedRecords, which a danger toast then tells.
+func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) ([]string, error) {
 	declared, err := pg.resource.Declared(r)
 	if err != nil {
 		return nil, err
 	}
 	most := int(declared.Table.MaxSelectableRecords)
+	if queued {
+		most = maxQueuedRecords
+	}
 	keys := []string{}
 	seen := map[string]bool{}
 	for _, key := range run.Keys {
@@ -968,7 +1032,17 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	if err != nil {
 		return err
 	}
-	if sent, ok := versions[key]; ok && requiresVersion(action) {
+	sent, check := versions[key]
+	check = check && requiresVersion(action)
+	if !check && pg.lockForRun(action) {
+		if locks, ok := pg.resource.(recordLocks); ok {
+			record, err = locks.lockRecord(r, record)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if check {
 		if locks, ok := pg.resource.(recordLocks); ok {
 			if record, err = locks.lockRecord(r, record); err != nil {
 				return err
@@ -997,6 +1071,8 @@ func (pg *resourcePages[U]) runOn(r *web.Request, action *bind.Action, key strin
 	batch, _ := r.Value(batchKey{}).(string)
 	before := snapshotOf(pg.resource, record)
 	switch action.Builtin {
+	case bind.BuiltinRestore, bind.BuiltinForceDelete:
+		return pg.runRecovery(r, action, record, batch)
 	case bind.BuiltinDelete:
 		writes, ok := pg.resource.(ResourceWrites)
 		if !ok {
@@ -1044,12 +1120,13 @@ func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) sch
 	return outcome
 }
 
-// bulkSummary returns the toast of a bulk run: how many records it ran on,
-// and how many it didn't, with the records that it rejected, failed on or
-// didn't attempt in its body, grouped by reason. It is a success when it ran
-// on every record, a warning when it ran on some, and a danger when it ran
-// on none.
-func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, outcome schema.BulkOutcome) *Notification {
+// bulkSummary returns the toast of a run of the action labelled label, a
+// delete's when deletes, on the records of outcome: how many records it
+// ran on, and how many it didn't, with the records that it rejected, failed
+// on or didn't attempt in its body, grouped by reason. It is a success when
+// it ran on every record, a warning when it ran on some, and a danger when
+// it ran on none.
+func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcome schema.BulkOutcome) *Notification {
 	type group struct {
 		outcome schema.Outcome
 		reason  string
@@ -1074,13 +1151,9 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 		groups[at].count++
 	}
 	skipped := len(outcome.Records) - succeeded
-	label := action.Schema.Label
-	if action.LabelKey != "" {
-		label = pg.panel.trans(r, action.LabelKey, action.LabelReplace)
-	}
 	replace := map[string]string{"label": label, "count": strconv.Itoa(succeeded), "deleted": strconv.Itoa(succeeded), "skipped": strconv.Itoa(skipped)}
 	key := "bulk_actions.ran"
-	if action.Builtin == bind.BuiltinDelete {
+	if deletes {
 		key = "bulk_actions.deleted"
 	}
 	if skipped > 0 {
@@ -1093,7 +1166,7 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 	case skipped > 0:
 		status = StatusWarning
 	}
-	notification := NewNotification(pg.panel.trans(r, key, replace)).Status(status)
+	notification := NewNotification(p.trans(ctx, key, replace)).Status(status)
 	var reasons []string
 	for _, g := range groups {
 		key := map[schema.Outcome]string{schema.OutcomeFailed: "bulk_actions.failed", schema.OutcomeNotAttempted: "bulk_actions.not_attempted"}[g.outcome]
@@ -1103,7 +1176,7 @@ func (pg *resourcePages[U]) bulkSummary(r *web.Request, action *bind.Action, out
 		if g.reason != "" {
 			key += "_because"
 		}
-		reasons = append(reasons, pg.panel.trans(r, key, map[string]string{"records": strconv.Itoa(g.count), "reason": g.reason}))
+		reasons = append(reasons, p.trans(ctx, key, map[string]string{"records": strconv.Itoa(g.count), "reason": g.reason}))
 	}
 	if len(reasons) > 0 {
 		notification.Body(strings.Join(reasons, " "))
@@ -1199,6 +1272,9 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 // user may see, and keeps of what it changed the values of the fields that
 // they may change and how the page shows those that they may see.
 func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+	if err := p.CheckAction(r, action.Schema.Action, nil, false); err != nil {
+		return schema.FormActionResult{}, err
+	}
 	values := maps.Clone(state)
 	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
 	if values == nil {

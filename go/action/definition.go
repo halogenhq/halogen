@@ -32,6 +32,7 @@ type Definition[M, I any] struct {
 
 	name                 string
 	requiresConfirmation bool
+	confirmPassword      bool
 	schema               func(in *I) []form.Component
 	visible              func(record *M) bool
 	disabled             func(record *M) bool
@@ -52,6 +53,8 @@ type Definition[M, I any] struct {
 	optimisticFunc       func(record *M) *RowPatch
 	atomic               bool
 	selected             func(*I) any
+	undoable             bool
+	queued               bool
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -73,6 +76,12 @@ func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 func (d *Definition[M, I]) RequiresConfirmation() *Definition[M, I] {
 	d.requiresConfirmation = true
 
+	return d
+}
+
+// RequiresPasswordConfirmation requires a recent identity check before the action runs.
+func (d *Definition[M, I]) RequiresPasswordConfirmation() *Definition[M, I] {
+	d.confirmPassword = true
 	return d
 }
 
@@ -229,6 +238,8 @@ func (d *Definition[M, I]) FillFunc(fill func(ctx context.Context, record *M) (I
 // page shows it, with its trigger and a confirmation at most.
 func (d *Definition[M, I]) formActionProblem() string {
 	switch {
+	case d.undoable:
+		return "cannot be undone because it runs on form state"
 	case d.schema != nil || d.fill != nil || d.requiresVersion:
 		return "has no modal of its own: it runs on the form's state, with a confirmation at most, so remove its Schema, FillFunc and RequiresVersion"
 	case len(d.keyBindings) > 0:
@@ -310,6 +321,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Schema: schema.Action{
 			Name:                           name,
 			RequiresConfirmation:           d.requiresConfirmation,
+			RequiresPasswordConfirmation:   flagOn(d.confirmPassword),
 			DeselectRecordsAfterCompletion: flagOn(d.deselect),
 			InModal:                        flagOn(d.inModal),
 			RequiresVersion:                flagOn(d.requiresVersion),
@@ -317,6 +329,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Denied:    d.denied,
 		Downloads: d.downloads,
 		Atomic:    d.atomic,
+		Undoable:  d.undoable,
 	}
 	var problems []error
 	if d.rateLimit != nil {
@@ -342,6 +355,9 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	action.Inputs = inputs
 	problems = append(problems, d.bindSelection(action))
 	if err := d.bindOptimistic(action); err != nil {
+		problems = append(problems, err)
+	}
+	if err := d.bindQueued(action); err != nil {
 		problems = append(problems, err)
 	}
 	if err := d.bindContent(action); err != nil {
@@ -403,4 +419,10 @@ func checkTarget[M, U any](target bind.ActionTarget, name string) error {
 	}
 
 	return nil
+}
+
+// Undoable offers to put back the form fields changed by the run.
+func (d *Definition[M, I]) Undoable() *Definition[M, I] {
+	d.undoable = true
+	return d
 }
