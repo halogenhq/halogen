@@ -77,7 +77,7 @@
     {
       "page": "deployment/checklist",
       "phase": "P70",
-      "reason": "imports run on no durable workflow (T70.32), there is no realtime (T70.31), and halogen:doctor lacks the checks that deployment/doctor waits on"
+      "reason": "halogen:doctor lacks the checks that deployment/doctor waits on"
     },
     {
       "page": "deployment/deployment",
@@ -107,10 +107,6 @@
       "page": "deployment/performance",
       "phase": "P70",
       "reason": "the Go measurements and streamed export by keyset remain open (T70.24)"
-    },
-    {
-      "page": "deployment/realtime",
-      "phase": "P70"
     },
     {
       "page": "extending/asset-modules",
@@ -424,20 +420,9 @@
       "phase": "P70"
     },
     {
-      "page": "realtime/index",
-      "phase": "P70"
-    },
-    {
-      "page": "realtime/live-data",
-      "phase": "P70"
-    },
-    {
       "page": "realtime/presence",
-      "phase": "P70"
-    },
-    {
-      "page": "realtime/set-up",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its field-level collaborative editing waits on T70.37"
     },
     {
       "page": "reference/boot-actions",
@@ -537,7 +522,7 @@
     {
       "page": "resources/imports",
       "phase": "P70",
-      "reason": "imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and the page collects typed import options, which neither edition builds yet (T17.7)"
+      "reason": "halogen:doctor doesn't check the import's tables (T70.24), and the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
       "page": "resources/index",
@@ -753,8 +738,7 @@
     },
     {
       "page": "testing/exports-and-imports",
-      "phase": "P70",
-      "reason": "imports run on a queue batch, with no durable workflow that a test steps through or fakes (T70.32)"
+      "phase": "P70"
     },
     {
       "page": "testing/extensions",
@@ -910,8 +894,7 @@
     },
     {
       "page": "widgets/write-a-widget",
-      "phase": "P70",
-      "reason": "a widget has no live refresh (T70.31)"
+      "phase": "P70"
     }
   ]
 }
