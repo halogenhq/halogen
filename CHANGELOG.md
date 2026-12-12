@@ -143,6 +143,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A `NavigationItem`'s `badge_with` runs only for users who see its item; an item naming a cluster member fails the boot; route checks read clustered and `custom_page_with` paths as served.
 - Collaboration channels, `assert_schema_snapshot` and record and bulk action write events find a nested resource by its bound slug.
 - Docs previews and the renderer's corpus test draw an infolist's suffix and header actions.
+- A cluster member's `NAVIGATION_ACTIVE_ICON` fails the boot, as `navigation_active_icon` beside `cluster` fails to compile.
 
 ## [0.2.0] - 2026-12-10
 

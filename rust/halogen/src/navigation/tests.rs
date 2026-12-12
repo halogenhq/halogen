@@ -306,7 +306,7 @@ impl crate::Cluster for Website {
 }
 
 /// A custom page of the Blog group that every user opens, whose item nests under the item of the
-/// `parent` that it declares, and which joins the `cluster` that it names.
+/// `parent` that it declares, with its icon while active, and which joins the `cluster` that it names.
 macro_rules! page {
     ($name:ident, $slug:literal $(, parent = $parent:ty)? $(, cluster = $cluster:ty)?) => {
         struct $name;
@@ -319,8 +319,10 @@ macro_rules! page {
             const COMPONENT: &'static str = "Page";
             const SLUG: &'static str = $slug;
             const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Blog);
-            const NAVIGATION_ACTIVE_ICON: Option<Icon> = Some(Icon::CalendarCheck);
-            $(const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<$parent>());)?
+            $(
+                const NAVIGATION_ACTIVE_ICON: Option<Icon> = Some(Icon::CalendarCheck);
+                const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<$parent>());
+            )?
             $(const CLUSTER: Option<crate::cluster::ClusterInfo> =
                 Some(crate::cluster::ClusterInfo::of::<$cluster>());)?
 
@@ -455,6 +457,14 @@ fn a_declared_parent_that_the_item_cannot_nest_under_is_a_problem() {
         let found = problems(&panel);
         assert!(found.iter().any(|problem| problem == expected), "{expected}: {found:?}");
     }
+}
+
+#[test]
+fn a_cluster_members_active_icon_is_a_problem() {
+    let found = problems(&calendar().custom_page::<Redirects>());
+    let expected = "the navigation item `website/redirects` joins the cluster `Website`, whose sub-navigation keeps \
+                    its items' icons: leave out its active icon";
+    assert!(found.iter().any(|problem| problem == expected), "{found:?}");
 }
 
 #[test]
