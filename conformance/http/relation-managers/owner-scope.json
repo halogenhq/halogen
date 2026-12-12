@@ -1,0 +1,35 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A contributor cannot find a colleague's staff record or draft. The Posts tab, export, edits and Tags action all answer 404, even though contributors cannot list tags. For records in scope, the tag policy and a viewer's staff policy still deny access with 403.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/edit", "query": { "relation": "posts" } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/staff/3/relations/posts/exports", "json": {} },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/staff/3/relations/posts/5", "json": { "title": "Revised pitch" } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/5/columns/comments_enabled", "json": { "value": false } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/posts/5/relations/tags/actions/attach", "json": { "records": ["1"] } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/posts/2/relations/tags/actions/attach", "json": { "records": ["1"] } },
+            "response": { "status": 403 }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/staff/3/relations/posts/exports", "persona": "viewer", "json": {} },
+            "response": { "status": 403 }
+        }
+    ]
+}
