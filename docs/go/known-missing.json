@@ -68,12 +68,11 @@
     {
       "page": "concepts/performance",
       "phase": "P70",
-      "reason": "there is no CountLimit or search mode (T70.28) and no lazy computed column (T70.24)"
+      "reason": "there is no CountLimit or search mode (T70.28)"
     },
     {
       "page": "concepts/security",
-      "phase": "P70",
-      "reason": "there is no opt-out of the projection, whose wider records the page weighs (T70.24)"
+      "phase": "P70"
     },
     {
       "page": "concepts/three-doors",
@@ -86,7 +85,7 @@
     {
       "page": "deployment/checklist",
       "phase": "P70",
-      "reason": "imports run on no durable workflow (T70.32), there is no realtime (T70.31), and halogen:doctor lacks the checks that deployment/doctor waits on (T70.24)"
+      "reason": "imports run on no durable workflow (T70.32), there is no realtime (T70.31), and halogen:doctor lacks the checks that deployment/doctor waits on"
     },
     {
       "page": "deployment/deployment",
@@ -96,12 +95,11 @@
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "halogen:doctor lists no plugins with their versions and config (T70.40), has no WithoutProjection, doesn't probe the files disk or report AllowPublicFilesDisk and the imported rows (T70.24), and checks no workflow tables (T70.32), saved views (T70.27), activity log (T70.33) or discussions (T70.37)"
+      "reason": "halogen:doctor lists no plugins with their versions and config (T70.40), and checks no workflow tables or imported rows (T70.32), saved views (T70.27), activity log (T70.33) or discussions (T70.37)"
     },
     {
       "page": "deployment/files",
-      "phase": "P70",
-      "reason": "halogen:doctor doesn't probe the files disk (T70.24)"
+      "phase": "P70"
     },
     {
       "page": "deployment/index",
@@ -116,7 +114,7 @@
     {
       "page": "deployment/performance",
       "phase": "P70",
-      "reason": "there is no CountLimit or SearchMode (T70.28) and no opt-out of the projection"
+      "reason": "there is no CountLimit or SearchMode (T70.28)"
     },
     {
       "page": "deployment/realtime",
@@ -134,7 +132,7 @@
     {
       "page": "extending/custom-components",
       "phase": "P70",
-      "reason": "Go has custom entries, rich editor blocks and render hooks' components alone: no custom field, column, filter or layout (T70.25, T70.40), and make:halogen-component writes an entry or a render hook's component only (T70.25)"
+      "reason": "Go has no custom filter or layout (T70.25, T70.40), and make:halogen-component writes an entry or a render hook's component only, with no field, column, widget or custom element (T70.25)"
     },
     {
       "page": "extending/custom-elements",
@@ -679,7 +677,7 @@
     {
       "page": "tables/relationship-columns",
       "phase": "P70",
-      "reason": "it shows lazy computed columns (T70.24) and the link to the related record, which waits on P26 and T70.41 ports"
+      "reason": "it shows the link to the related record, which waits on P26 and T70.41 ports"
     },
     {
       "page": "tables/reordering",
@@ -940,7 +938,7 @@
     {
       "page": "widgets/write-a-widget",
       "phase": "P70",
-      "reason": "a widget has no live refresh (T70.31) and no custom component (T70.25)"
+      "reason": "a widget has no live refresh (T70.31)"
     }
   ]
 }
