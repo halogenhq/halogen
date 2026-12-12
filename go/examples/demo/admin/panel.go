@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
 	"demo/admin/widgets"
@@ -42,6 +43,9 @@ func Panel() *halogen.Panel[models.User] {
 
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		Renderer(react.New()).
+		// The way home in the sidebar wears the anvil of the magazine's
+		// logo, in the line of the panel's other icons.
+		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		UserNameFunc(func(u *models.User) string { return u.Name + " (" + u.Role.Label() + ")" }).
