@@ -1,4 +1,5 @@
 use std::any::TypeId;
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 use laravel::time::tz::TimeZone;
@@ -7,9 +8,10 @@ use serde_json::{Map, Value};
 
 use super::relation::{aggregate_key, column_of, related_column};
 use super::{EntryBase, EntryKind, EntryRelation, entry, entry_component, form_entry};
-use crate::form::fields::rich_editor::sanitize_html;
-use crate::form::{self, List};
+use crate::form::fields::rich_editor::{rewrite_images, sanitize_html};
+use crate::form::{self, FileStorage, FileVisibility, List};
 use crate::model_column::{DateTime, HasRelation, ModelColumn, Numeric, RelationValue, Text};
+use crate::resource::BoxFuture;
 use crate::schema::{
     self, Color, DateFormat, DateStyle, FontFamily, FontWeight, Icon, IconPosition, TextSize, ValueColor, ValueLabel,
 };
@@ -46,6 +48,8 @@ pub struct TextEntry<M, V, S = Stored> {
     /// An aggregate entry's relation, and what it computes of the related records.
     aggregate: Option<(TypeId, RelationValue)>,
     rendering: Option<Rendering>,
+    /// The disk of the images that the HTML holds by their paths.
+    attachments: Option<FileStorage>,
     value: PhantomData<fn() -> (V, S)>,
 }
 
@@ -166,6 +170,7 @@ impl<M, V, S> TextEntry<M, V, S> {
             relation,
             aggregate: None,
             rendering: None,
+            attachments: None,
             value: PhantomData,
         }
     }
@@ -437,6 +442,31 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
+    /// Reads the images of the [`html`](Self::html) by the paths that their `data-id` holds on the
+    /// disk named `disk`, as a [`RichEditor`](crate::form::RichEditor)'s
+    /// [`file_attachments_disk`](crate::form::RichEditor::file_attachments_disk) stores them, and
+    /// shows each by its URL on the View page. The images of the disk named `public` have public
+    /// URLs, and any other disk's have signed URLs that last 30 minutes, unless
+    /// [`file_attachments_visibility`](Self::file_attachments_visibility) says otherwise.
+    pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self
+    where
+        V: Text,
+    {
+        self.attachments.get_or_insert_default().set_disk(disk.into());
+        self
+    }
+
+    /// Whether the URLs of the HTML's images are public, or signed URLs that last 30 minutes. An
+    /// entry with a visibility and no [`file_attachments_disk`](Self::file_attachments_disk) reads
+    /// the images from the default disk.
+    pub fn file_attachments_visibility(mut self, visibility: FileVisibility) -> Self
+    where
+        V: Text,
+    {
+        self.attachments.get_or_insert_default().set_visibility(visibility);
+        self
+    }
+
     /// Cuts the text after `words` words and shows the rest on hover.
     pub fn words(mut self, words: u32) -> Self {
         self.builtin.words = Some(words);
@@ -606,6 +636,37 @@ impl<M: 'static, V, S> EntryKind<M> for TextEntry<M, V, S> {
             };
         }
         Ok(value)
+    }
+
+    /// Puts in each image of the HTML that holds a path on the attachments' disk its URL.
+    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let (Some(storage), Some(Rendering::Html), Value::String(html)) =
+                (&self.attachments, self.rendering, &mut *state)
+            else {
+                return Ok(());
+            };
+            let mut urls = BTreeMap::new();
+            rewrite_images(html, |attributes| {
+                if let Some((_, path)) = attributes.iter().find(|(name, _)| name == "data-id") {
+                    urls.insert(path.clone(), String::new());
+                }
+            });
+            for (path, url) in &mut urls {
+                *url = storage.url(path).await?;
+            }
+            *html = rewrite_images(html, |attributes| {
+                let url = attributes
+                    .iter()
+                    .find(|(name, _)| name == "data-id")
+                    .and_then(|(_, path)| urls.get(path).cloned());
+                if let Some(url) = url {
+                    attributes.retain(|(name, _)| name != "src");
+                    attributes.push(("src".to_owned(), url));
+                }
+            });
+            Ok(())
+        })
     }
 
     fn bind(&mut self, relations: &[EntryRelation<M>]) {

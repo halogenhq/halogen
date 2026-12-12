@@ -477,8 +477,11 @@ impl PostResource {
                 .column_span_full(),
             // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
             // reached the database never runs on the page.
+            // The editor stores the article's images on the private `local` disk, so each shows by a
+            // signed URL.
             TextEntry::new(Post::content)
                 .html()
+                .file_attachments_disk("local")
                 .label("Article")
                 .placeholder("Not written yet")
                 .column_span_full(),

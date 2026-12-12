@@ -309,6 +309,36 @@ async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -
 }
 
 #[laravel::test]
+async fn an_articles_private_images_show_by_signed_urls(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    local.put("attachments/diagram.png", "pixels").await?;
+    let post = create!(Post::factory() {
+        user: &editor,
+        content: Some("<p>The pipeline:</p><img data-id=\"attachments/diagram.png\" alt=\"Diagram\">"),
+    })
+    .recycle(&forge)
+    .await?;
+
+    let view = app
+        .halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    let article = view
+        .prop("record.content")
+        .and_then(Value::as_str)
+        .expect("the article")
+        .to_owned();
+    assert!(article.contains(r#"data-id="attachments/diagram.png""#), "{article}");
+    assert!(article.contains("signature="), "{article}");
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let writer = User::factory()
