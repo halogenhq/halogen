@@ -8,13 +8,13 @@
 //! names no driver, which the host's driver feature completes. The unit tests implement the traits
 //! for stand-in models.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use laravel::db::{Json, col};
 use laravel::hash::PasswordHash;
-use laravel::model::{Column, Model, Relation};
+use laravel::model::{Column, CreateBuilder, Model, Relation};
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{DatabaseRules, Exists, Rule, Unique};
@@ -23,6 +23,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::resource::BoxFuture;
+use crate::tenancy::ownership::owner_of;
 
 /// A typed column of the model `M`, such as `Post::title`.
 #[diagnostic::on_unimplemented(
@@ -143,6 +144,50 @@ where
 
     fn exists_rule(self) -> Exists {
         Rule::exists(self)
+    }
+}
+
+/// A column of the model `M` whose `unique` rule is laravel-rust's `Unique` builder, which a field's
+/// `unique_in` and `unique_in_where` take.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a column that Halogen's `unique_in` can check a value against",
+    label = "a column of a model, such as `User::email`"
+)]
+pub trait HasUniqueInRule<M> {
+    /// `laravel::validation::Unique`.
+    type Unique: Into<Rule> + 'static;
+
+    /// The column's `unique` rule on its model's table and connection, which ignores `record` when it
+    /// is a record of the column's model, so that the record can keep its own value. In a panel with
+    /// tenants, it checks the request's tenant's records alone when a tenant-owned resource owns the
+    /// model, as that resource's own `unique` rule does.
+    fn unique_in_rule(&self, record: Option<&(dyn Any + Send + Sync)>) -> Self::Unique;
+}
+
+impl<M: Model, T> HasUniqueInRule<M> for Column<M, T>
+where
+    T: DeserializeOwned + Into<laravel::db::Value<'static>> + 'static,
+{
+    type Unique = Unique;
+
+    fn unique_in_rule(&self, record: Option<&(dyn Any + Send + Sync)>) -> Unique {
+        let rule = Rule::unique(*self);
+        let tenant =
+            owner_of::<M, laravel::db::Condition, CreateBuilder<M>>(None).and_then(|owner| (owner.condition)());
+        let rule = match tenant {
+            Some(condition) => rule.filter(condition),
+            None => rule,
+        };
+        let key = M::META.key.name();
+        let ignored = record.and_then(|record| record.downcast_ref::<M>()).and_then(|record| {
+            Some((M::META.columns.iter().find(|column| column.name == key)?.value)(
+                record,
+            ))
+        });
+        match ignored {
+            Some(value) => rule.ignore(value).ignore_column(key),
+            None => rule,
+        }
     }
 }
 
@@ -806,7 +851,7 @@ pub(crate) mod fixtures {
     use laravel::numeric::Decimal;
     use laravel::time::{Timestamp, civil};
 
-    use super::{HasExistsRule, HasKey, HasQuery, HasRelation, HasUniqueRule, ModelColumn};
+    use super::{HasExistsRule, HasKey, HasQuery, HasRelation, HasUniqueInRule, HasUniqueRule, ModelColumn};
 
     pub struct Post;
 
@@ -839,6 +884,16 @@ pub(crate) mod fixtures {
 
         fn exists_rule(self) -> Self::Exists {
             laravel::validation::Rule::one_of(["1", "2"])
+        }
+    }
+
+    /// The `unique` rule of a user's email, which a test's `unique_in` names: a taken address, in
+    /// place of the database's lookup.
+    impl HasUniqueInRule<User> for Column<String, User> {
+        type Unique = laravel::validation::Rule;
+
+        fn unique_in_rule(&self, _record: Option<&(dyn std::any::Any + Send + Sync)>) -> Self::Unique {
+            laravel::validation::Rule::not_one_of(["ann@theforge.test"])
         }
     }
 
