@@ -720,7 +720,7 @@ mod tests {
         assert_eq!(
             after_validation_problem(&Form::<Post>::new().components((wizard,)), "the page `settings`'s form").unwrap(),
             "the page `settings`'s form can't run the `after_validation` of the step `Write`: only the forms of a \
-             resource and a relation manager run it"
+             resource, a relation manager, a schema page with a submit and an action's modal run it"
         );
     }
 }
