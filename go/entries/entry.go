@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -26,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -341,7 +341,7 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		}
 		link := e.url
 		b.entry.URL = func(record any) string {
-			if location := link(record); isSafeURL(location) {
+			if location := link(record); safeurl.IsSafe(location) {
 				return location
 			}
 			return ""
@@ -465,20 +465,6 @@ func textOf(state any) (string, bool) {
 	}
 
 	return "", false
-}
-
-// isSafeURL reports whether an entry may link to location: a relative URL,
-// or one over the web, mail or the phone.
-func isSafeURL(location string) bool {
-	if location == "" {
-		return false
-	}
-	parsed, err := url.Parse(location)
-	if err != nil {
-		return false
-	}
-
-	return parsed.Scheme == "" || slices.Contains([]string{"http", "https", "mailto", "tel"}, strings.ToLower(parsed.Scheme))
 }
 
 // allowedBy returns the check that every one of checks allows, or nil
