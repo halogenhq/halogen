@@ -17,7 +17,7 @@ use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, sav
 use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
-use crate::page::{ActivePage, sub_navigation, sub_navigation_badges};
+use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
 use crate::resource::{
@@ -716,6 +716,21 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.resource_at(&user, &slug).await?;
+    store_record(&panel, &user, &*resource, query, input).await
+}
+
+/// Creates a record of the resource nested under a parent record, `POST {panel}/{parent}/{parent_key}/{resource}`,
+/// as [`store`] does. The path has a record page's shape, whose parameter names its route takes.
+pub(crate) async fn store_nested<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
+    Authenticated(user): Authenticated<U>,
+    Params(Segments((parent, key, slug))): Params<Segments<(String, String, String)>>,
+    Query(query): Query<StoreQuery>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let resource = panel
+        .resource_at(&user, &record_page_path(&parent, &key, &slug))
+        .await?;
     store_record(&panel, &user, &*resource, query, input).await
 }
 

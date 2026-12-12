@@ -596,13 +596,22 @@ fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
 /// The routes of the resources' other pages and writes, at `/{resource}` under the panel's path or a
 /// cluster's prefix, and again under each parent record, at `/{parent}/{parent_key}/{resource}`, for
 /// the resources nested under it, whose handlers read the three as the nested resource's whole slug
-/// (see [`Segments`](crate::tenancy::Segments)). A nested resource's list is a page of its parent
-/// record, which [`record_page_routes`] routes, and so are its select's options.
+/// (see [`Segments`](crate::tenancy::Segments)).
+///
+/// The router takes one set of parameter names for each shape of path, so a nested resource's paths
+/// that have a record page's shape take its route: its list is a page of its parent record, and so
+/// are its select's options, and its create is the record page path's `POST`.
 fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
     collection_routes::<U, I>(route, has_saved_views, import_uploads);
+    route
+        .post("/{resource}", resources::store::<U, I>)
+        .middleware(HandlePrecognitiveRequests);
     route.get("/{resource}/fields/{field}/options", field_options::index::<U, I>);
     record_routes::<U, I>(route, import_uploads);
     record_page_routes::<U, I>(route);
+    route
+        .post("/{resource}/{key}/{page}", resources::store_nested::<U, I>)
+        .middleware(HandlePrecognitiveRequests);
     route.prefix(&format!("/{{{PARENT}}}/{{{PARENT_KEY}}}")).group(|route| {
         collection_routes::<U, I>(route, has_saved_views, import_uploads);
         route.get("/{resource}/{key}", resources::show::<U, I>);
@@ -611,7 +620,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
     });
 }
 
-/// The routes of a resource's list, create page and writes that name no record, at `/{resource}`.
+/// The routes of a resource's create page and writes that name no record, at `/{resource}/..`.
 fn collection_routes<U: PanelUser, I: PanelId>(
     route: &mut Router,
     has_saved_views: bool,
@@ -630,9 +639,6 @@ fn collection_routes<U: PanelUser, I: PanelId>(
         route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U, I>);
     }
     route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U, I>);
-    route
-        .post("/{resource}", resources::store::<U, I>)
-        .middleware(HandlePrecognitiveRequests);
     route
         .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
