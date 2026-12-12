@@ -66,11 +66,11 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if analytics := administration.Items[1]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {
 		t.Errorf("the analytics are %+v", analytics)
 	}
-	// A desk with nothing of the panel's yet shows none.
-	for _, empty := range []string{"Events", "Audience"} {
-		if _, ok := admin[empty]; ok {
-			t.Errorf("the sidebar shows the empty %s desk", empty)
-		}
+	if got := urls(admin["Events"].Items); !slices.Equal(got, []string{"/admin/forge/meetups"}) {
+		t.Errorf("Events holds %v", got)
+	}
+	if got := urls(admin["Audience"].Items); !slices.Equal(got, []string{"/admin/forge/subscribers", "/admin/forge/issues"}) {
+		t.Errorf("Audience holds %v", got)
 	}
 
 	// A contributor files no post and reads no analytics.

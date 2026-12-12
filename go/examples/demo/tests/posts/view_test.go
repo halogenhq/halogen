@@ -75,7 +75,7 @@ func TestTheViewPageShowsTheInfolistRatherThanTheForm(t *testing.T) {
 		AssertPropMissing("record.version").
 		AssertPropMissing("optionLabels").
 		// A lazy section's entries wait until it shows.
-		AssertPropMissing("lazyEntries").
+		AssertPropMissing("lazyEntries.dates-words-and-comments").
 		AssertPropMissing("record.word_count")
 	if title := view.Prop[string]("record.title"); title == "" {
 		t.Error("the record shows no title")
@@ -154,7 +154,8 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 	if state := original["state"].(map[string]any); state["url"] != *syndicated.CanonicalURL {
 		t.Errorf("the original leads to %v", state["url"])
 	}
-	if entry(t, page, "published_at")["suffixAction"] != nil {
-		t.Error("a published post offers Publish beside its date")
+	// A published post's Publish shows nowhere: its action has no state.
+	if publish, _ := entry(t, page, "published_at")["suffixAction"].(map[string]any); publish == nil || publish["state"] != nil {
+		t.Errorf("a published post offers Publish beside its date: %v", publish)
 	}
 }

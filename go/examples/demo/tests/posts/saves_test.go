@@ -163,7 +163,8 @@ func TestASaveOfALivePostSaysThatReadersSeeItAndStaysOnTheEditPage(t *testing.T)
 		t.Fatal(err)
 	}
 	saved := func(published bool) (models.Post, *webtest.Response) {
-		post, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereEq("published", published).OrderBy("id").First(ctx)
+		// Without a cover, whose license the partial save would have to send.
+		post, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereEq("published", published).WhereNull("cover").OrderBy("id").First(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
