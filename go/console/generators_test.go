@@ -55,7 +55,7 @@ func assertHolds(t *testing.T, source string, wants ...string) {
 func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 	client, base := application(t)
 
-	client.Command("halogen:install --renderer halogenhq.dev/halogen/react").AssertSuccessful().
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/panel_test.go`, whose TestThePanelBoots fails on what would stop the panel from booting.")
 	assertHolds(t, read(t, base, "admin/panel_test.go"),
 		"package admin_test",
@@ -66,7 +66,7 @@ func TestInstallWritesTheTestThatThePanelBootsOnce(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(base, "admin/panel_test.go"), []byte("package admin_test\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	client.Command("halogen:install --renderer halogenhq.dev/halogen/react").AssertSuccessful().
+	client.Command("halogen:install --renderer example.com/renderer").AssertSuccessful().
 		AssertErrorOutputContains("The panel is at `admin/panel.go` already.").
 		AssertErrorOutputMissing("panel_test.go")
 	if test := read(t, base, "admin/panel_test.go"); test != "package admin_test\n" {
