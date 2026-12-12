@@ -566,14 +566,22 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 }
 
 // progressed tells the pages of user that the run whose ID is id, a queued
-// run's batch or an import, went on, in a panel that broadcasts, so that
-// their queuedRuns prop reloads. Progress is a hint: the run's notification
-// tells how it went, so a broadcast that fails only reports.
+// run's batch or an import, went on, as announceRun does.
 func (p *Panel[U]) progressed(ctx context.Context, user *U, id string) {
-	if !p.broadcasting.isConnected() || user == nil || id == "" {
+	if user != nil {
+		p.announceRun(ctx, (*user).AuthIdentifier(), id)
+	}
+}
+
+// announceRun tells the pages of the user whose key is key that the run
+// whose ID is id went on, in a panel that broadcasts, so that their
+// queuedRuns prop reloads. Progress is a hint: the run's notification tells
+// how it went, so a broadcast that fails only reports.
+func (p *Panel[U]) announceRun(ctx context.Context, key, id string) {
+	if !p.broadcasting.isConnected() || key == "" || id == "" {
 		return
 	}
-	if err := broadcast.Send(ctx, userChannel((*user).AuthIdentifier()), queuedRunEvent, map[string]string{"id": id}); err != nil {
+	if err := broadcast.Send(ctx, userChannel(key), queuedRunEvent, map[string]string{"id": id}); err != nil {
 		laravel.Report(ctx, err)
 	}
 }

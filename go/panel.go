@@ -277,7 +277,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		p.served.Add(DirectiveConnectSrc, websocketOrigin(p.broadcasting.connection))
 	}
 	if p.broadcasting.enabled {
-		app.Listeners(p.recordListeners()...)
+		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
 	}
 	app.Views(p.viewNamespace(), files)
 	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })

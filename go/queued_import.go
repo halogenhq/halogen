@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/oklog/ulid/v2"
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/cache"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/log"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
@@ -37,6 +39,17 @@ const importBatchChunks = 10
 // logs its error, so a callback that failed leaves a batch that finished
 // without resuming the run.
 const importBatchCheck = 10 * time.Minute
+
+// importMarker is the hidden context value of an import's run, which names
+// its panel, its user and the import, whose end their pages hear of.
+const importMarker = "halogen.import"
+
+// importStart is what importMarker holds.
+type importStart struct {
+	Panel  string `json:"panel"`
+	Owner  string `json:"owner"`
+	Import string `json:"import"`
+}
 
 // importProgressKey is the cache key of the count of the rows of the
 // import id that its jobs went through.
@@ -178,7 +191,8 @@ func startImport[U auth.Authenticatable](req *web.Request, p *Panel[U], run queu
 	for _, token := range run.tokens() {
 		start = start.ClaimToken(token)
 	}
-	started, err := start.StartOnce(req, run.uniqueKey(), importWorkflow[U]{Import: run})
+	marked := log.WithHidden(req, importMarker, importStart{Panel: run.Origin.Panel, Owner: run.Origin.Owner, Import: run.ID})
+	started, err := start.StartOnce(marked, run.uniqueKey(), importWorkflow[U]{Import: run})
 	if err != nil {
 		return err
 	}
@@ -283,6 +297,35 @@ func (w importWorkflow[U]) Failed(ctx context.Context, _ error) error {
 		Status(StatusDanger)
 
 	return p.notifyQueued(req, notification)
+}
+
+// importListeners returns the listeners that tell the pages of the user
+// who started one of the panel's imports that its run completed or failed,
+// once its status is stored: the last chunk's progress comes before the
+// run finishes, so the pages would show it running at 100% until the next
+// visit.
+func (p *Panel[U]) importListeners() []laravel.Listener {
+	return []laravel.Listener{
+		laravel.Listen(func(ctx context.Context, e workflow.RunCompleted) error {
+			p.importEnded(ctx, e.Workflow)
+			return nil
+		}),
+		laravel.Listen(func(ctx context.Context, e workflow.RunFailed) error {
+			p.importEnded(ctx, e.Workflow)
+			return nil
+		}),
+	}
+}
+
+// importEnded tells the pages of the user who started the import whose
+// run, of the workflow named name, ended on ctx, which carries the run's
+// context values, when the import is the panel's.
+func (p *Panel[U]) importEnded(ctx context.Context, name string) {
+	started, ok := log.Hidden[importStart](ctx, importMarker)
+	if !ok || started.Panel != p.id || name != (importWorkflow[U]{}).WorkflowName() {
+		return
+	}
+	p.announceRun(ctx, started.Owner, started.Import)
 }
 
 // importUser returns the user who started the import.
