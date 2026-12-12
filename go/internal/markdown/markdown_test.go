@@ -14,7 +14,9 @@ func TestMarkdownRendersOnTheServerAndLosesWhatIsUnsafe(t *testing.T) {
 		"Starts with `https://`":                                       "Starts with <code>https://</code>",
 		"Set on **import**":                                            "Set on <strong>import</strong>",
 		"One.\n\nTwo.":                                                 "<p>One.</p>\n<p>Two.</p>",
-		"~~Draft~~":                                                    "<del>Draft</del>",
+		// The editor's allow-list has no <del>, so the words stay.
+		"~~Draft~~": "Draft",
+		`<p style="position: fixed; color: red">Lead</p><div class="lead">Intro</div>`: `<p style="color:red">Lead</p><div class="lead">Intro</div>`,
 	} {
 		if got := markdown.HTML(source); got != want {
 			t.Errorf("%q renders\n%s\nnot\n%s", source, got, want)

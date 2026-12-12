@@ -101,10 +101,18 @@ func oneOf(values []string) *regexp.Regexp {
 // rules declare. A block stays when its type is declared and its config
 // decodes into it, with the config as the block writes it, and goes with
 // whatever it holds otherwise; a mention or a merge tag that the rules
-// don't declare becomes plain text.
+// don't declare becomes plain text. Nil rules are the editor's defaults,
+// which declare none.
 func SanitizeHTML(content string, rules *Rules) string {
+	if rules == nil {
+		rules = defaultRules
+	}
+
 	return settle(rules.policyOf().Sanitize(content), rules)
 }
+
+// defaultRules are the editor's default rules.
+var defaultRules = &Rules{}
 
 // IsBlankHTML reports whether content shows nothing: no text but spaces, no
 // image, no rule and no custom block.
