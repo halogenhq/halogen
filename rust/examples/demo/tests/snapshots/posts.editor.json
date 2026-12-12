@@ -818,12 +818,17 @@
         "card": "meta"
       },
       {
-        "component": "TextColumn",
-        "name": "category__name",
+        "component": "SelectColumn",
+        "name": "category_id",
         "label": "Category",
         "sortable": false,
         "searchable": false,
         "toggleable": false,
+        "relationship": {
+          "titleAttribute": "name"
+        },
+        "searchableOptions": true,
+        "nullable": true,
         "placeholder": "Uncategorized"
       },
       {
@@ -857,20 +862,27 @@
         "format": "date"
       },
       {
-        "component": "TextColumn",
+        "component": "ToggleColumn",
+        "name": "featured",
+        "label": "Featured",
+        "sortable": false,
+        "searchable": false,
+        "toggleable": false,
+        "onIcon": "pin",
+        "offIcon": "pin-off"
+      },
+      {
+        "component": "TextInputColumn",
         "name": "reading_time",
         "label": "Reading time",
         "sortable": false,
         "searchable": false,
         "toggleable": true,
         "toggledHiddenByDefault": true,
-        "alignment": "end",
         "visibleFrom": "3xl",
-        "numeric": {
-          "decimalPlaces": 0
-        },
-        "suffix": " min",
-        "tooltip": "Counted from the content"
+        "type": "number",
+        "nullable": true,
+        "suffix": "min"
       },
       {
         "component": "TextColumn",
@@ -883,6 +895,14 @@
         "numeric": {
           "decimalPlaces": 0
         }
+      },
+      {
+        "component": "CheckboxColumn",
+        "name": "comments_enabled",
+        "label": "Comments open",
+        "sortable": false,
+        "searchable": false,
+        "toggleable": false
       },
       {
         "component": "ImageColumn",
@@ -1246,7 +1266,7 @@
           "isSelected": true
         },
         {
-          "name": "category__name",
+          "name": "category_id",
           "label": "Category",
           "isSelected": true
         },
@@ -1266,12 +1286,22 @@
           "isSelected": true
         },
         {
+          "name": "featured",
+          "label": "Featured",
+          "isSelected": true
+        },
+        {
           "name": "reading_time",
           "label": "Reading time"
         },
         {
           "name": "comments_count",
           "label": "Comments",
+          "isSelected": true
+        },
+        {
+          "name": "comments_enabled",
+          "label": "Comments open",
           "isSelected": true
         },
         {
@@ -1368,7 +1398,8 @@
         "columns": [
           "published",
           "published_at",
-          "expires_on"
+          "expires_on",
+          "featured"
         ]
       }
     ],
