@@ -65,6 +65,7 @@ import (
 	cancelled "shop/docs/notifications/database/notifications"
 	notificationoptions "shop/docs/notifications/reference/notifications"
 	editpage "shop/docs/resources/edit-page/admin"
+	resources "shop/docs/resources/index/admin"
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
@@ -75,6 +76,7 @@ import (
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	tabs "shop/docs/tables/tabs/admin"
+	textcolumn "shop/docs/tables/text-column/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
 	charts "shop/docs/widgets/charts/widgets"
 	stats "shop/docs/widgets/stats/widgets"
@@ -243,6 +245,26 @@ var scenes = map[string]func() resource{
 	"tables/relationship-columns/6": customerTable(relationshipcolumns.AverageOrderTable),
 	"tables/tabs/1":                 func() resource { return tabs.Orders() },
 	"tables/tabs/4":                 orderTable(tabs.AllFirstTable),
+	"tables/text-column/1":          orderTable(textcolumn.OrdersTable),
+	"tables/text-column/5":          customerTable(textcolumn.FindNames),
+	"tables/text-column/7":          customerTable(textcolumn.FindEmails),
+	"tables/text-column/8":          customerTable(textcolumn.FindPhones),
+	"tables/text-column/9":          orderTable(textcolumn.Destination),
+	"tables/text-column/10":         orderTable(textcolumn.OrderNumber),
+	"tables/text-column/11":         productTable(textcolumn.Units),
+	"tables/text-column/12":         orderTable(textcolumn.Shipment),
+	"tables/text-column/13":         customerTable(textcolumn.Contact),
+	"tables/text-column/16":         orderTable(textcolumn.FullNote),
+	"tables/text-column/17":         orderTable(textcolumn.TwoLines),
+	"tables/text-column/18":         productTable(textcolumn.SmallCode),
+	"tables/text-column/19":         productTable(textcolumn.ProductName),
+	"tables/text-column/20":         productTable(textcolumn.FixedWidth),
+	"tables/text-column/21":         orderTable(textcolumn.Country),
+	"tables/text-column/22":         productTable(textcolumn.CopyCode),
+	"tables/text-column/24":         productTable(textcolumn.Status),
+	"tables/text-column/25":         customerTable(textcolumn.Market),
+	"tables/text-column/26":         orderTable(textcolumn.Stages),
+	"tables/text-column/27":         productTable(textcolumn.Featured),
 	"tables/toggle-column/1":        func() resource { return togglecolumn.Products() },
 	"tables/toggle-column/4": func() resource {
 		return togglecolumn.Products().Table(func(p *models.Product) *table.Table { return table.New(togglecolumn.Featured(p)) })
@@ -261,6 +283,7 @@ var inputScenes = map[string]func() resource{
 var pageScenes = map[string]pageScene{
 	"resources/edit-page/5": {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
 	"resources/edit-page/7": {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/index/2":     {func() halogen.AnyResource { return resources.Customers() }, "customers", ""},
 	"resources/view-page/1": {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
 	"resources/view-page/3": {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
 	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
@@ -391,11 +414,14 @@ func TestEachPreviewedPageDrawsItsRustScene(t *testing.T) {
 				options.Packages = []laravel.Package{react.New(), panel}
 			}))
 			admin := client.Create(factories.User)
-			at := fmt.Sprintf("/admin/%s/%v", sample.path, scene.Record[sample.key])
+			at := "/admin/" + sample.path
+			if scene.ResourcePage != "index" {
+				at += fmt.Sprint("/", scene.Record[sample.key])
+			}
 			if scene.ResourcePage == "edit" {
 				at += "/edit"
 			}
-			page := client.ActingAs(&admin).Get(at)
+			page := client.ActingAs(&admin).Get(at).AssertOK()
 			compare(t, "resource", page.Prop[any]("resource"), scene.Resource)
 			compare(t, "header actions", page.Prop[any]("headerActions"), scene.HeaderActions)
 		})

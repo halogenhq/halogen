@@ -90,7 +90,7 @@
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.33) and discussions (T70.37)"
+      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.32), activity log (T70.41) and discussions (T70.37)"
     },
     {
       "page": "deployment/index",
@@ -305,7 +305,7 @@
     {
       "page": "panels/command-palette",
       "phase": "P70",
-      "reason": "the panel has no global search settings (T70.33)"
+      "reason": "the panel has no global search settings (T70.41)"
     },
     {
       "page": "panels/configuration",
@@ -456,11 +456,13 @@
     },
     {
       "page": "resources/create-a-resource",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "make:halogen-resource lacks --all and --simple generation, unique-index rules and generated relation managers (T70.2, T70.24, T70.41)"
     },
     {
       "page": "resources/definition",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the record source and nested trash sections need store-backed resources (T70.38) and soft deletes (T70.29)"
     },
     {
       "page": "resources/exports",
@@ -478,12 +480,9 @@
       "reason": "imports run on a queue batch rather than a durable workflow with row receipts, one run per user and cancel (T70.32); halogen:doctor doesn't check the import's tables (T70.24); and the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
-      "page": "resources/index",
-      "phase": "P70"
-    },
-    {
       "page": "resources/labels-and-urls",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "resource labels lack catalog keys (T70.38), nested items lack parent badges (T70.29) and resources lack record title and page heading callbacks (T70.41)"
     },
     {
       "page": "resources/lenses",
@@ -517,7 +516,8 @@
     },
     {
       "page": "resources/record-stores",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "TableSource (T70.27), record store capabilities, version tokens and the store conformance assertion (T70.38) are missing"
     },
     {
       "page": "resources/relation-managers",
@@ -526,11 +526,13 @@
     },
     {
       "page": "resources/replacing-writes",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "resources can replace creation but lack save and delete replacements (T70.45), and the Edit action lacks its own replacement write (T70.9)"
     },
     {
       "page": "resources/scoping",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "ScopedQuery lacks trash exclusion (T70.29) and the required tenant context check outside a request (T70.38)"
     },
     {
       "page": "resources/simple-resources",
@@ -569,7 +571,8 @@
     },
     {
       "page": "tables/icon-column",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "IconColumn lacks value labels and the IconOnly display option (T70.10, T70.41)"
     },
     {
       "page": "tables/index",
@@ -613,16 +616,13 @@
     },
     {
       "page": "tables/select-filter",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "QueryFunc narrows the offered choices but the list does not check chosen relationship keys against that scope (T70.10), and soft-deleted choices need trash exclusion (T70.29)"
     },
     {
       "page": "tables/sort",
       "phase": "P70",
       "reason": "the default sort accepts stored columns but no named sort function (T70.27)"
-    },
-    {
-      "page": "tables/text-column",
-      "phase": "P70"
     },
     {
       "page": "tables/text-formatting",
@@ -681,10 +681,6 @@
       "reason": "the page checks the restore and force-delete controls (T70.29) and a guest-access panel's reads (T70.36)"
     },
     {
-      "page": "testing/browser-tests",
-      "phase": "P70"
-    },
-    {
       "page": "testing/events-and-notifications",
       "phase": "P70"
     },
@@ -702,10 +698,6 @@
       "phase": "P59"
     },
     {
-      "page": "testing/index",
-      "phase": "P70"
-    },
-    {
       "page": "testing/mcp",
       "phase": "P55"
     },
@@ -716,7 +708,8 @@
     },
     {
       "page": "testing/reference",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the account helpers need impersonation and email change assertions (T70.36), the extension checks need store conformance (T70.38) and the fakes need discussion assertions (T70.37)"
     },
     {
       "page": "testing/resources",
@@ -736,7 +729,7 @@
     {
       "page": "testing/tables",
       "phase": "P70",
-      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.33)"
+      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.41)"
     },
     {
       "page": "testing/tenancy",
@@ -784,10 +777,6 @@
     },
     {
       "page": "tutorial/view-page",
-      "phase": "P70"
-    },
-    {
-      "page": "upgrade/index",
       "phase": "P70"
     },
     {

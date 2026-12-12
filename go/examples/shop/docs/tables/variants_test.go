@@ -21,6 +21,7 @@ import (
 	rules "shop/docs/tables/query-builder/admin"
 	views "shop/docs/tables/saved-views/admin"
 	summaries "shop/docs/tables/summaries/admin"
+	text "shop/docs/tables/text-column/admin"
 	toggle "shop/docs/tables/toggle-column/admin"
 	"shop/models"
 	"shop/policies"
@@ -29,11 +30,22 @@ import (
 
 func TestListDeclarations(t *testing.T) {
 	for name, r := range map[string]halogen.AnyResource{
-		"grouping/category":  admin.Products().Table(groups.ProductsTable),
-		"client-side":        admin.Categories().Table(local.CategoriesTable),
-		"summaries/quantity": admin.OrderItems().Table(summaries.ItemsTable),
-		"summaries/shipped":  admin.Orders().Table(summaries.OrdersTable),
-		"summaries/units":    admin.OrderItems().Table(func(i *models.OrderItem) *table.Table { return table.New(summaries.Units(i)) }),
+		"text-column/SortCodes":      admin.Products().Table(text.SortCodes),
+		"text-column/MatchCodes":     admin.Products().Table(text.MatchCodes),
+		"text-column/ShortNote":      admin.Orders().Table(text.ShortNote),
+		"text-column/FirstWords":     admin.Orders().Table(text.FirstWords),
+		"text-column/ShippingCost":   admin.Orders().Table(text.ShippingCost),
+		"text-column/ShippedTo":      admin.Orders().Table(text.ShippedTo),
+		"text-column/DeliveryNote":   admin.Orders().Table(text.DeliveryNote),
+		"text-column/LowStock":       admin.Products().Table(text.LowStock),
+		"text-column/StageIcon":      admin.Orders().Table(text.StageIcon),
+		"text-column/Ship":           admin.Orders().Table(text.Ship),
+		"text-column/SelectableCode": admin.Products().Table(text.SelectableCode),
+		"grouping/category":          admin.Products().Table(groups.ProductsTable),
+		"client-side":                admin.Categories().Table(local.CategoriesTable),
+		"summaries/quantity":         admin.OrderItems().Table(summaries.ItemsTable),
+		"summaries/shipped":          admin.Orders().Table(summaries.OrdersTable),
+		"summaries/units":            admin.OrderItems().Table(func(i *models.OrderItem) *table.Table { return table.New(summaries.Units(i)) }),
 		"query-builder/stock": admin.Products().Table(func(p *models.Product) *table.Table {
 			return table.New(table.NewTextColumn(&p.Name)).Filters(rules.StockRules(p), table.NewQueryBuilder().Name("home").Constraints(rules.Featured(p)))
 		}),

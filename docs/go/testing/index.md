@@ -1,0 +1,46 @@
+---
+title: Testing a panel
+description: Check what each role sees and changes through HTTP requests, framework fakes and browser tests.
+type: explanation
+related:
+  - testing/forms
+  - testing/browser-tests
+  - getting-started/quickstart
+  - concepts/type-safety
+prerequisites:
+  - concepts/request-lifecycle
+---
+
+Start with a decision the panel makes for a user. An HTTP test can tell you which orders a staff member sees. A framework fake can tell you which events a write dispatched. A browser test can tell you where focus goes when a modal closes.
+
+## A first request
+
+Shop's `tests.New(t)` boots the application with its seed in an isolated database. Create a staff member and two orders that match the same search. Only one belongs in **Pending**.
+
+::include[../../../go/examples/shop/docs/testing/index/tests/orders_test.go#testing/index/2]{meta='title="tests/orders_test.go"'}
+
+`ActingAs` supplies the user for the [request](../concepts/request-lifecycle.md). `AssertOK` checks that the list opened. `AssertTableColumnExists` looks up the column by its name in the schema. The record assertions use the order's route key, its number.
+
+Both numbers contain `8700`. If the tab stops filtering, the search still finds both orders and the count fails. If the list hides both, the assertion for the pending number fails too.
+
+## Why it works this way
+
+The test reaches the panel through the same routes and policies the browser uses. The assertions read the Inertia response, so you can test a policy or a query without depending on how a renderer lays out a row. `halogentest` checks the pages it reads against the [page contract](../../shared/pages.md).
+
+Start each resource with a smoke test and a schema snapshot for each role. Add cases for the decisions specific to your application, including refusals. For a side effect, install the framework fake before the request and check it afterward. Use a real listener when its work is what you want to observe.
+
+## Guides
+
+- [Run the product smoke test and review its snapshot](../getting-started/quickstart.md).
+- [Test forms](forms.md) for field access, validation errors and changes to live fields.
+- [Test in a browser](browser-tests.md) for keyboard interaction, feedback and accessibility.
+
+## Reference
+
+The [`halogentest` package](https://pkg.go.dev/halogenhq.dev/halogen/halogentest) supplies the panel assertions. Use them alongside Laravel for Go's HTTP assertions. Check the status and destination first so a redirect to login doesn't look like a missing table.
+
+## See also
+
+- [Explanation of types and request checks](../concepts/type-safety.md)
+- [How to write a record action](../actions/write-an-action.md)
+- [Testing guide for frontend contracts and accessibility](../../shared/frontend-conformance.md)
