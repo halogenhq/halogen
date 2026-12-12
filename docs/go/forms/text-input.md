@@ -117,7 +117,9 @@ The column chooses numeric or text entry. These setters refine the keyboard and 
 
 ### Password visibility [#revealable]
 
-`Revealable` adds a button that shows and hides the typed password, as the team member's password above has. Without `Password`, the boot stops.
+`Revealable` adds a button that shows and hides the typed password. It needs `Password`, without which the boot stops.
+
+::include[../../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/7]{meta='title="admin/team.go"'}
 
 [`TextInput.Revealable` on pkg.go.dev](https://pkg.go.dev/halogenhq.dev/halogen/form#TextInput.Revealable)
 

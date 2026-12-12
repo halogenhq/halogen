@@ -16,6 +16,24 @@ func ViewPanel() auth.Ability[models.User] {
 	return allow
 }
 
+// ViewAnalytics lets the admins and editors open the website's analytics
+// from the sidebar.
+func ViewAnalytics() auth.Ability[models.User] {
+	return editors("Only editors read the analytics.")
+}
+
+// ViewStyleGuide lets the staff who write and edit open the style guide
+// from the user menu.
+func ViewStyleGuide() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleEditor || user.Role.IsWriter() {
+			return nil
+		}
+
+		return auth.Deny("The style guide is the writers'.")
+	}
+}
+
 // allow lets in every staff member whom the panel lets in.
 func allow(context.Context, *models.User) error {
 	return nil

@@ -187,23 +187,25 @@ func NewFormAction[M, U any](action Form[M, U]) *FormAction[M, U] {
 // BindFormAction binds the action over the form's model.
 func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, error) {
 	name := nameOf(a.action)
-	bound, err := a.action.Definition(newDefinition[M, struct{}]()).bind(name)
+	definition := a.action.Definition(newDefinition[M, struct{}]())
+	bound, err := definition.bind(name)
 	if err != nil {
 		return bind.FormAction{}, err
 	}
 	if model := reflect.TypeFor[M]().Name(); probe.Model() != model {
-		return bind.FormAction{}, fmt.Errorf("the %s form action runs on a %s's form, not a %s's", name, model, probe.Model())
+		return bind.FormAction{}, fmt.Errorf("the %s form action runs on the form of the model %s, not %s", name, model, probe.Model())
+	}
+	if problem := definition.formActionProblem(); problem != "" {
+		return bind.FormAction{}, fmt.Errorf("the %s form action %s", name, problem)
 	}
 	action := bound.Schema
-	// A form action shows its trigger and its confirmation, and has no modal
-	// of its own.
-	action.Schema = nil
 
 	return bind.FormAction{
 		Schema:    schema.FormAction{Action: action},
 		Model:     reflect.TypeFor[M](),
 		User:      reflect.TypeFor[U](),
 		RateLimit: bound.RateLimit,
+		Denied:    bound.Denied,
 		Authorize: func(ctx context.Context, record any) error {
 			typed, _ := record.(*M)
 			return a.action.Authorize(ctx, auth.User[U](ctx), typed)

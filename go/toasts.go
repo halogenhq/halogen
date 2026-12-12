@@ -50,6 +50,34 @@ func (n *Notification) Status(status Status) *Notification {
 	return n
 }
 
+// Actions adds links under the toast, such as the View page of the record
+// that it names.
+func (n *Notification) Actions(actions ...*NotificationAction) *Notification {
+	for _, action := range actions {
+		n.toast.Actions = append(n.toast.Actions, action.action)
+	}
+
+	return n
+}
+
+// NotificationAction is a link under a toast.
+type NotificationAction struct {
+	action schema.Action
+}
+
+// NewNotificationAction returns a link labelled label, named by the naming
+// rule from it, which URL points somewhere.
+func NewNotificationAction(label string) *NotificationAction {
+	return &NotificationAction{action: schema.Action{Name: Kebab(label), Label: label}}
+}
+
+// URL sets the page that the link opens.
+func (a *NotificationAction) URL(url string) *NotificationAction {
+	a.action.URL = &url
+
+	return a
+}
+
 // Send adds the toast to the request's toasts, which ctx carries on a
 // panel's routes. Outside one, it does nothing.
 func (n *Notification) Send(ctx context.Context) {

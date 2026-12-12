@@ -2,6 +2,7 @@ package action
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 
 	"go.laravel.com/auth"
@@ -17,20 +18,45 @@ import (
 // owner.
 type CreateAction struct {
 	builtin[*CreateAction]
+
+	create any
 }
 
 // NewCreateAction returns a relation manager's built-in Create, labelled
 // "New".
 func NewCreateAction() *CreateAction {
-	a := &CreateAction{builtin[*CreateAction]{kind: bind.BuiltinCreate}}
+	a := &CreateAction{builtin: builtin[*CreateAction]{kind: bind.BuiltinCreate}}
 	a.trigger.self, a.modal.self = a, a
 
 	return a
 }
 
+// CreateFunc creates the related record through write in place of the
+// model's insert, for this manager alone, such as a tag that the owner's
+// title has already, which write returns rather than a second one. The
+// related resource's own create keeps its insert. write receives the
+// record that the modal's valid values fill, as MutateBeforeCreate changes
+// them, with the tenant's key and a has_one or has_many relation's foreign
+// key set, between the manager's create hooks and in its transaction. The
+// record that it returns is the one that the manager relates to the owner,
+// attaching it through a belongs_to_many relation.
+func (a *CreateAction) CreateFunc[M any](write func(ctx context.Context, record *M) (*M, error)) *CreateAction {
+	a.create = write
+
+	return a
+}
+
 // BindAction binds the action over its manager's related model.
-func (a *CreateAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionPage)}, nil
+func (a *CreateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	action := a.bind(bind.ActionPage)
+	if a.create != nil {
+		if want := reflect.FuncOf([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(target.Model)}, []reflect.Type{reflect.PointerTo(target.Model), reflect.TypeFor[error]()}, false); reflect.TypeOf(a.create) != want {
+			return bind.ActionItem{}, fmt.Errorf("its CreateFunc's write is a %T: the manager's records are %s, so give it a %s", a.create, target.Model.Name(), want)
+		}
+		action.Create = a.create
+	}
+
+	return bind.ActionItem{Action: action}, nil
 }
 
 // picker is what an Attach or an Associate picks its records from.

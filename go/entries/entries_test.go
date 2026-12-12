@@ -1,0 +1,327 @@
+package entries_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"strings"
+	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+type author struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type comment struct {
+	ID       int64   `json:"id"`
+	PostID   int64   `json:"post_id"`
+	Body     string  `json:"body"`
+	AuthorID int64   `json:"author_id"`
+	Author   *author `json:"author,omitzero" model:"belongs_to"`
+}
+
+type post struct {
+	ID       int64              `json:"id"`
+	Title    string             `json:"title"`
+	Slug     string             `json:"slug"`
+	Content  string             `json:"content"`
+	Cover    *string            `json:"cover"`
+	AuthorID int64              `json:"author_id"`
+	Author   *author            `json:"author,omitzero" model:"belongs_to"`
+	Comments []comment          `json:"comments,omitzero" model:"has_many"`
+	Pinned   db.JSON[[]comment] `json:"pinned"`
+}
+
+type user struct{ ID int64 }
+
+func (user) AuthIdentifier() string    { return "" }
+func (user) AuthPassword() string      { return "" }
+func (user) AuthRememberToken() string { return "" }
+
+func infolist(t *testing.T, build func(p *post) *entries.Infolist) (bind.Infolist, error) {
+	t.Helper()
+	probe, p := bind.NewProbe[post]()
+
+	return build(p).BindInfolist(probe)
+}
+
+func bound(t *testing.T, build func(p *post) *entries.Infolist) bind.Infolist {
+	t.Helper()
+	shown, err := infolist(t, build)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return shown
+}
+
+func wantProblem(t *testing.T, err error, words string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), words) {
+		t.Fatalf("the problem is %v, which doesn't say %q", err, words)
+	}
+}
+
+func TestAnImageWithoutATextAlternativeStopsTheBoot(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist { return entries.New(entries.NewImageEntry(&p.Cover)) })
+
+	wantProblem(t, err, "describe them with Alt, or mark them Decorative")
+}
+
+func TestAStackedImagesRingIsAtMostEightPixels(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewImageEntry(&p.Cover).Decorative().Ring(9))
+	})
+
+	wantProblem(t, err, "at most 8 pixels")
+}
+
+func TestAnInfolistHoldsNoField(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist { return entries.New(form.NewTextInput(&p.Title)) })
+
+	wantProblem(t, err, "holds the title field")
+}
+
+func TestAFormsEntryTakesNeitherAnAudienceNorARecordsVisibilityNorASuffixAction(t *testing.T) {
+	never := func() auth.Ability[user] {
+		return func(context.Context, *user) error { return auth.Deny("Editors alone.") }
+	}
+	for name, entry := range map[string]func(p *post) form.Component{
+		"VisibleFor": func(p *post) form.Component { return entries.NewTextEntry(&p.Title).VisibleFor(never) },
+		"VisibleFunc": func(p *post) form.Component {
+			return entries.NewTextEntry(&p.Title).VisibleFunc(func(*post) bool { return true })
+		},
+		"SuffixAction": func(p *post) form.Component { return entries.NewTextEntry(&p.Title).SuffixAction("publish") },
+	} {
+		probe, p := bind.NewProbe[post]()
+		_, err := form.New(entry(p)).BindForm(probe)
+
+		if err == nil || !strings.Contains(err.Error(), "apply on the View page") {
+			t.Errorf("%s: the problem is %v", name, err)
+		}
+	}
+}
+
+func TestImagesAndRepeatedItemsShowOnTheViewPageAlone(t *testing.T) {
+	probe, p := bind.NewProbe[post]()
+	_, err := form.New(
+		entries.NewImageEntry(&p.Cover).Decorative(),
+		entries.NewRelationshipRepeatableEntry(&p.Comments).Schema(func(c *comment) []form.Component {
+			return []form.Component{entries.NewTextEntry(&c.Body)}
+		}),
+	).BindForm(probe)
+
+	wantProblem(t, err, "shows images on the View page")
+	wantProblem(t, err, "repeats its items on the View page")
+}
+
+func TestALazySectionIsAnInfolists(t *testing.T) {
+	probe, p := bind.NewProbe[post]()
+	_, err := form.New(form.NewSection("Activity").Lazy().Schema(entries.NewTextEntry(&p.Title))).BindForm(probe)
+
+	wantProblem(t, err, "only an infolist's section is")
+}
+
+func TestALazySectionKeysItsEntriesByItsHeading(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(
+			entries.NewTextEntry(&p.Title),
+			form.NewSection("Reader activity").Lazy().Schema(entries.NewTextEntry(&p.Slug)),
+		)
+	})
+
+	lazy := map[string]string{}
+	for _, entry := range shown.Entries {
+		lazy[entry.Name] = entry.Lazy
+	}
+	if lazy["title"] != "" || lazy["slug"] != "reader-activity" {
+		t.Fatalf("the entries' lazy sections are %v", lazy)
+	}
+}
+
+func TestAnEntryInsideALayoutHidesOnItsPages(t *testing.T) {
+	probe, p := bind.NewProbe[post]()
+	bound, err := form.New(form.NewSection("Stats").HiddenOn(halogen.OperationCreate).Schema(
+		entries.NewTextEntry(&p.Title).HiddenOn(halogen.OperationEdit),
+	)).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if entry := bound.Entries[0]; !entry.IsHiddenOn(halogen.OperationCreate) || !entry.IsHiddenOn(halogen.OperationEdit) || entry.IsHiddenOn(halogen.OperationView) {
+		t.Fatalf("the entry hides on %v", entry.HiddenOn)
+	}
+}
+
+func TestARelationshipsEntryReadsTheRelatedRecordsColumn(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipTextEntry(&p.Author, "name"), entries.NewRelationshipTextEntry(&p.Comments, "body"))
+	})
+
+	values := map[string]any{}
+	attributes := schema.ResourceRecord{
+		"author":   []byte(`{"id":1,"name":"Ada Lovelace"}`),
+		"comments": []byte(`[{"body":"First"},{"body":null},{"body":"Second"}]`),
+	}
+	for _, entry := range shown.Entries {
+		if len(entry.Relations) != 1 {
+			t.Errorf("the %s entry loads %v", entry.Name, entry.Relations)
+		}
+		value, err := entry.State(context.Background(), &post{}, attributes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values[entry.Name] = value
+	}
+	encoded, _ := json.Marshal(values, json.Deterministic(true))
+	if string(encoded) != `{"author__name":"Ada Lovelace","comments__body":["First","Second"]}` {
+		t.Fatalf("the states are %s", encoded)
+	}
+}
+
+func TestAComputedEntryReadsItsOwnModel(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewComputedTextEntry("words", func(*author) any { return 0 }))
+	})
+
+	wantProblem(t, err, "write its function over *post")
+}
+
+func TestAnEntryLinksOnlyOverTheWebMailOrThePhone(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.Slug).URLFunc(func(p *post) string { return p.Slug }))
+	})
+
+	for location, want := range map[string]string{
+		"/blog/rust":             "/blog/rust",
+		"https://example.com":    "https://example.com",
+		"mailto:desk@forge.test": "mailto:desk@forge.test",
+		"javascript:alert(1)":    "",
+		"":                       "",
+	} {
+		if got := shown.Entries[0].URL(&post{Slug: location}); got != want {
+			t.Errorf("%q links to %q", location, got)
+		}
+	}
+}
+
+func TestMarkdownAndHTMLRenderSanitizedOnTheServer(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewTextEntry(&p.Content).Markdown(), entries.NewTextEntry(&p.Title).HTML())
+	})
+
+	attributes := schema.ResourceRecord{
+		"content": []byte(`"A **year** <script>alert(1)</script>"`),
+		"title":   []byte(`"<p onclick=\"x()\">Rust</p><script>alert(1)</script>"`),
+	}
+	for _, entry := range shown.Entries {
+		value, err := entry.State(context.Background(), &post{}, attributes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if html := value.(string); strings.Contains(html, "script") || strings.Contains(html, "onclick") {
+			t.Errorf("the %s entry shows %s", entry.Name, html)
+		}
+	}
+}
+
+func TestARepeatableEntryRefusesMoreItemsThanItProcesses(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			MaxItemsForProcessing(1).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }))
+	})
+
+	_, err := shown.Entries[0].State(context.Background(), &post{Comments: []comment{{Body: "One"}, {Body: "Two"}}}, nil)
+
+	var failure *web.Error
+	if !errors.As(err, &failure) || failure.Status != http.StatusRequestEntityTooLarge {
+		t.Fatalf("the error is %v, not a 413", err)
+	}
+}
+
+func TestARepeatableEntrysTableHasAColumnForEachEntry(t *testing.T) {
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component { return []form.Component{entries.NewTextEntry(&c.Body)} }).
+			Table(entries.NewTableColumn("Body"), entries.NewTableColumn("Author")))
+	})
+
+	wantProblem(t, err, "has 2 columns for 1 components")
+}
+
+func TestARepeatableEntrySendsNoChildThatTheUserMayNotSee(t *testing.T) {
+	never := func() auth.Ability[user] {
+		return func(context.Context, *user) error { return auth.Deny("Moderators alone.") }
+	}
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).
+			Schema(func(c *comment) []form.Component {
+				return []form.Component{
+					entries.NewTextEntry(&c.Body),
+					form.NewSection("Moderation").Schema(entries.NewTextEntry(&c.AuthorID).VisibleFor(never)),
+					entries.NewTextEntry(&c.PostID).VisibleFunc(func(c *comment) bool { return c.ID == 1 }),
+				}
+			}).
+			Table(entries.NewTableColumn("Body"), entries.NewTableColumn("Moderation"), entries.NewTableColumn("Post")))
+	})
+	ctx := auth.WithUser(context.Background(), &user{ID: 1})
+
+	value, err := shown.Entries[0].State(ctx, &post{Comments: []comment{{ID: 1, Body: "First", AuthorID: 7}, {ID: 2, Body: "Second", AuthorID: 7}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states, _ := json.Marshal(value, json.Deterministic(true))
+	if want := `[{"urls":{},"values":{"body":"First","post_id":0}},{"urls":{},"values":{"body":"Second"}}]`; string(states) != want {
+		t.Errorf("the items are %s, want %s", states, want)
+	}
+	adjusted, err := bind.Adjust(ctx, shown.Adjustments, schema.Form{Components: shown.Schema.Components})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var repeatable struct {
+		Children []struct {
+			Name string `json:"name"`
+		} `json:"children"`
+		Table []struct {
+			Label string `json:"label"`
+		} `json:"table"`
+	}
+	encoded, _ := json.Marshal(adjusted.Components[0])
+	if err := json.Unmarshal(encoded, &repeatable); err != nil {
+		t.Fatal(err)
+	}
+	if len(repeatable.Children) != 2 || repeatable.Children[1].Name != "post_id" || len(repeatable.Table) != 2 || repeatable.Table[1].Label != "Post" {
+		t.Errorf("the items show %s", encoded)
+	}
+}
+
+func TestARepeatableEntryLoadsTheRelationshipsThatItsItemsRead(t *testing.T) {
+	shown := bound(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRelationshipRepeatableEntry(&p.Comments).Schema(func(c *comment) []form.Component {
+			return []form.Component{entries.NewTextEntry(&c.Body), entries.NewRelationshipTextEntry(&c.Author, "name")}
+		}))
+	})
+
+	if got := strings.Join(shown.Entries[0].Relations, " "); got != "comments comments.author" {
+		t.Errorf("the entry loads %s", got)
+	}
+	_, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewRepeatableEntry(&p.Pinned).Schema(func(c *comment) []form.Component {
+			return []form.Component{entries.NewRelationshipTextEntry(&c.Author, "name")}
+		}))
+	})
+	wantProblem(t, err, "which relate to no records")
+}

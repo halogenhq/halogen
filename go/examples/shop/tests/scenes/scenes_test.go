@@ -1,12 +1,14 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
-// scenes: what each previewed sample builds with Go's builders, a form, a
-// table or a record action, is that part of the Rust scene of the same ID,
-// which stands for both editions.
+// scenes: what each previewed sample builds with Go's builders, a form, the
+// fields of an input struct, a table, a record action or a resource's page,
+// is that part of the Rust scene of the same ID, which stands for both
+// editions.
 package scenes
 
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,25 +17,43 @@ import (
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"shop/database/factories"
 	writeanaction "shop/docs/actions/write-an-action/admin"
 	checkboxlist "shop/docs/forms/checkbox-list/admin"
 	codeeditor "shop/docs/forms/code-editor/admin"
 	daterangepicker "shop/docs/forms/date-range-picker/admin"
+	expressions "shop/docs/forms/expressions/admin"
+	fieldbasics "shop/docs/forms/field-basics/admin"
+	formactions "shop/docs/forms/form-actions/admin"
 	keyvalue "shop/docs/forms/key-value/admin"
+	markdowneditor "shop/docs/forms/markdown-editor/admin"
 	slider "shop/docs/forms/slider/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	textinput "shop/docs/forms/text-input/admin"
 	toggle "shop/docs/forms/toggle/admin"
+	validation "shop/docs/forms/validation/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
+	editpage "shop/docs/resources/edit-page/admin"
+	viewpage "shop/docs/resources/view-page/admin"
+	viewpageheader "shop/docs/resources/view-page/header"
+	viewpagereading "shop/docs/resources/view-page/reading"
+	filterbasics "shop/docs/tables/filter-basics/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
+	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
+	tabs "shop/docs/tables/tabs/admin"
 	"shop/models"
 	"shop/policies"
+	"shop/tests"
 )
 
 // previews is the directory of Rust Shop's scenes, read where it lives.
@@ -44,51 +64,119 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 // tables/ sample declares, or that lists an actions/ sample's action on its
 // records.
 var scenes = map[string]func() resource{
-	"actions/write-an-action/2":  orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
-	"forms/checkbox-list/1":      func() resource { return checkboxlist.Customers() },
-	"forms/checkbox-list/3":      customer(checkboxlist.NewslettersForm),
-	"forms/checkbox-list/4":      customer(checkboxlist.EnumNewslettersForm),
-	"forms/checkbox-list/6":      customer(checkboxlist.DescribedNewslettersForm),
-	"forms/checkbox-list/7":      customer(checkboxlist.WishlistNewslettersForm),
-	"forms/checkbox-list/8":      customer(checkboxlist.TwoNewslettersForm),
-	"forms/checkbox-list/9":      customer(checkboxlist.NewsletterColumnsForm),
-	"forms/checkbox-list/10":     product(checkboxlist.TagsForm),
-	"forms/code-editor/1":        func() resource { return codeeditor.Products() },
-	"forms/date-range-picker/1":  func() resource { return daterangepicker.Products() },
-	"forms/date-range-picker/3":  product(daterangepicker.SaleWindowForm),
-	"forms/date-range-picker/4":  product(daterangepicker.SaleForm),
-	"forms/date-range-picker/5":  product(daterangepicker.RequiredSaleForm),
-	"forms/date-range-picker/6":  product(daterangepicker.SaleDaysForm),
-	"forms/date-range-picker/7":  product(daterangepicker.SaleMinutesForm),
-	"forms/date-range-picker/9":  product(daterangepicker.NewYorkSaleForm),
-	"forms/date-range-picker/12": product(daterangepicker.PricedSaleForm),
-	"forms/key-value/1":          func() resource { return keyvalue.Products() },
-	"forms/key-value/3":          product(keyvalue.FixedSpecificationsForm),
-	"forms/slider/1":             func() resource { return slider.Customers() },
-	"forms/slider/4":             product(slider.StockLevelsForm),
-	"forms/tags-input/1":         func() resource { return tagsinput.Customers() },
-	"forms/tags-input/3":         product(tagsinput.KeywordsForm),
-	"forms/tags-input/5":         customer(tagsinput.HashTagsForm),
-	"forms/tags-input/6":         customer(tagsinput.CustomerTagsForm),
-	"forms/tags-input/7":         customer(tagsinput.ColoredTagsForm),
-	"forms/tags-input/9":         customer(tagsinput.OrderedTagsForm),
-	"forms/tags-input/10":        customer(tagsinput.MovableTagsForm),
-	"forms/text-input/1":         func() resource { return textinput.Customers() },
-	"forms/text-input/17":        order(textinput.NumberForm),
-	"forms/text-input/18":        product(textinput.UnitsForm),
-	"forms/text-input/19":        customer(textinput.EmailIconForm),
-	"forms/text-input/20":        customer(textinput.CountryIconForm),
-	"forms/text-input/23":        product(textinput.GeneratedSlugForm),
-	"forms/text-input/24":        product(textinput.DollarsForm),
-	"forms/toggle/1":             func() resource { return toggle.Products() },
-	"forms/toggle/5":             product(toggle.StarredForm),
-	"forms/toggle/6":             product(toggle.ColoredForm),
-	"forms/toggle/7":             product(toggle.LabelAboveForm),
-	"layouts/grid-and-flex/1":    func() resource { return gridandflex.Products() },
-	"layouts/grid-and-flex/2":    product(gridandflex.NameAndSKUForm),
-	"layouts/grid-and-flex/3":    customer(gridandflex.CustomerForm),
-	"layouts/grid-and-flex/4":    product(gridandflex.DetailsBesideStatusForm),
-	"tables/query-filter/4":      orderTable(queryfilter.OrdersTable),
+	"actions/write-an-action/2":     orderActions(action.NewRecordAction(writeanaction.CancelOrder{})),
+	"forms/checkbox-list/1":         func() resource { return checkboxlist.Customers() },
+	"forms/checkbox-list/3":         customer(checkboxlist.NewslettersForm),
+	"forms/checkbox-list/4":         customer(checkboxlist.EnumNewslettersForm),
+	"forms/checkbox-list/6":         customer(checkboxlist.DescribedNewslettersForm),
+	"forms/checkbox-list/7":         customer(checkboxlist.WishlistNewslettersForm),
+	"forms/checkbox-list/8":         customer(checkboxlist.TwoNewslettersForm),
+	"forms/checkbox-list/9":         customer(checkboxlist.NewsletterColumnsForm),
+	"forms/checkbox-list/10":        product(checkboxlist.TagsForm),
+	"forms/code-editor/1":           func() resource { return codeeditor.Products() },
+	"forms/date-range-picker/1":     func() resource { return daterangepicker.Products() },
+	"forms/date-range-picker/3":     product(daterangepicker.SaleWindowForm),
+	"forms/date-range-picker/4":     product(daterangepicker.SaleForm),
+	"forms/date-range-picker/5":     product(daterangepicker.RequiredSaleForm),
+	"forms/date-range-picker/6":     product(daterangepicker.SaleDaysForm),
+	"forms/date-range-picker/7":     product(daterangepicker.SaleMinutesForm),
+	"forms/date-range-picker/9":     product(daterangepicker.NewYorkSaleForm),
+	"forms/date-range-picker/12":    product(daterangepicker.PricedSaleForm),
+	"forms/expressions/1":           func() resource { return expressions.Orders() },
+	"forms/expressions/2":           product(expressions.FeaturedForm),
+	"forms/expressions/3":           order(expressions.CancelledNotesForm),
+	"forms/expressions/4":           order(expressions.LockedCountryForm),
+	"forms/expressions/5":           func() resource { return expressions.Products() },
+	"forms/expressions/7":           order(expressions.PagesForm),
+	"forms/expressions/8":           order(expressions.ShippedPagesForm),
+	"forms/field-basics/1":          func() resource { return fieldbasics.Products() },
+	"forms/field-basics/2":          order(fieldbasics.OrderNumberForm),
+	"forms/field-basics/3":          product(fieldbasics.NameSectionForm),
+	"forms/field-basics/4":          customer(fieldbasics.InlinePhoneForm),
+	"forms/field-basics/5":          customer(fieldbasics.PhonePlaceholderForm),
+	"forms/field-basics/6":          product(fieldbasics.StockHelpForm),
+	"forms/field-basics/7":          order(fieldbasics.ShippingCountryHintForm),
+	"forms/field-basics/8":          order(fieldbasics.StoreNumberForm),
+	"forms/field-basics/9":          product(fieldbasics.PriceHintForm),
+	"forms/field-basics/11":         product(fieldbasics.PublicNameForm),
+	"forms/field-basics/12":         product(fieldbasics.SKUCountForm),
+	"forms/field-basics/13":         customer(fieldbasics.NameForm),
+	"forms/field-basics/14":         order(fieldbasics.NumberOnCreateForm),
+	"forms/field-basics/15":         category(fieldbasics.UnmarkedNameForm),
+	"forms/field-basics/21":         product(fieldbasics.DisabledSKUForm),
+	"forms/field-basics/22":         order(fieldbasics.CustomerOnCreateForm),
+	"forms/field-basics/23":         order(fieldbasics.PaidTotalForm),
+	"forms/field-basics/25":         order(fieldbasics.SpannedForm),
+	"forms/field-basics/26":         order(fieldbasics.FullRowNotesForm),
+	"forms/field-basics/27":         order(fieldbasics.TotalOnTheRightForm),
+	"forms/field-basics/28":         order(fieldbasics.TotalFirstForm),
+	"forms/field-basics/30":         product(fieldbasics.GeneratedSlugForm),
+	"forms/form-actions/4":          product(formactions.SlugForm),
+	"forms/form-actions/5":          product(formactions.SKUForm),
+	"forms/key-value/1":             func() resource { return keyvalue.Products() },
+	"forms/key-value/3":             product(keyvalue.FixedSpecificationsForm),
+	"forms/markdown-editor/1":       func() resource { return markdowneditor.Orders() },
+	"forms/markdown-editor/3":       order(markdowneditor.NotesWithoutTablesForm),
+	"forms/markdown-editor/5":       order(markdowneditor.PhotographedNotesForm),
+	"forms/slider/1":                func() resource { return slider.Customers() },
+	"forms/slider/4":                product(slider.StockLevelsForm),
+	"forms/tags-input/1":            func() resource { return tagsinput.Customers() },
+	"forms/tags-input/3":            product(tagsinput.KeywordsForm),
+	"forms/tags-input/5":            customer(tagsinput.HashTagsForm),
+	"forms/tags-input/6":            customer(tagsinput.CustomerTagsForm),
+	"forms/tags-input/7":            customer(tagsinput.ColoredTagsForm),
+	"forms/tags-input/9":            customer(tagsinput.OrderedTagsForm),
+	"forms/tags-input/10":           customer(tagsinput.MovableTagsForm),
+	"forms/text-input/1":            func() resource { return textinput.Customers() },
+	"forms/text-input/17":           order(textinput.NumberForm),
+	"forms/text-input/18":           product(textinput.UnitsForm),
+	"forms/text-input/19":           customer(textinput.EmailIconForm),
+	"forms/text-input/20":           customer(textinput.CountryIconForm),
+	"forms/text-input/23":           product(textinput.GeneratedSlugForm),
+	"forms/text-input/24":           product(textinput.DollarsForm),
+	"forms/toggle/1":                func() resource { return toggle.Products() },
+	"forms/toggle/5":                product(toggle.StarredForm),
+	"forms/toggle/6":                product(toggle.ColoredForm),
+	"forms/toggle/7":                product(toggle.LabelAboveForm),
+	"forms/validation/2":            order(validation.ShippedAtForm),
+	"layouts/grid-and-flex/1":       func() resource { return gridandflex.Products() },
+	"layouts/grid-and-flex/2":       product(gridandflex.NameAndSKUForm),
+	"layouts/grid-and-flex/3":       customer(gridandflex.CustomerForm),
+	"layouts/grid-and-flex/4":       product(gridandflex.DetailsBesideStatusForm),
+	"tables/filter-basics/1":        orderTable(filterbasics.OrdersTable),
+	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
+	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
+	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
+	"tables/relationship-columns/4": customerTable(relationshipcolumns.OrdersTable),
+	"tables/relationship-columns/5": productTable(relationshipcolumns.EverSoldTable),
+	"tables/relationship-columns/6": customerTable(relationshipcolumns.SpentTable),
+	"tables/relationship-columns/7": customerTable(relationshipcolumns.AverageOrderTable),
+	"tables/tabs/1":                 func() resource { return tabs.Orders() },
+	"tables/tabs/4":                 orderTable(tabs.AllFirstTable),
+}
+
+// inputScenes builds the fields of each previewed Go sample over an input
+// struct, by its ID, as the modal of an action on orders holds them.
+var inputScenes = map[string]func() resource{
+	"forms/text-input/7": inputForm(textinput.RevealableFields),
+}
+
+// pageScenes holds each previewed Go sample of a whole page, by its ID.
+var pageScenes = map[string]pageScene{
+	"resources/edit-page/5": {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
+	"resources/edit-page/7": {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/view-page/1": {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
+	"resources/view-page/3": {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
+}
+
+// pageScene is a sample's resource, which the test registers alone in
+// Shop's panel to serve its page on Shop's seed, with the resource's path and
+// the member of the scene's record that its URL names.
+type pageScene struct {
+	resource func() halogen.AnyResource
+	path     string
+	key      string
 }
 
 // resource is what a scene reads of a sample's resource.
@@ -123,18 +211,76 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 			case strings.HasPrefix(id, "tables/"):
 				part, built, want = "table", declared.Table, scene.Resource.Table
 			}
-			got, err := json.Marshal(built)
+			compare(t, part, built, want)
+		})
+	}
+}
+
+// compare fails t unless built, written as JSON, is want, the part of the
+// Rust scene that it draws.
+func compare(t *testing.T, part string, built, want any) {
+	t.Helper()
+	got, err := json.Marshal(built)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drawn any
+	if err := json.Unmarshal(got, &drawn); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(drawn, want) {
+		wanted, _ := json.Marshal(want)
+		t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
+	}
+}
+
+func TestEachPreviewedPageDrawsItsRustScene(t *testing.T) {
+	for id, sample := range pageScenes {
+		t.Run(id, func(t *testing.T) {
+			var scene struct {
+				ResourcePage  string         `json:"resourcePage"`
+				Resource      any            `json:"resource"`
+				HeaderActions any            `json:"headerActions"`
+				Record        map[string]any `json:"record"`
+			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+				panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).Resources(sample.resource())
+				options.Packages = []laravel.Package{react.New(), panel}
+			}))
+			admin := client.Create(factories.User)
+			at := fmt.Sprintf("/admin/%s/%v", sample.path, scene.Record[sample.key])
+			if scene.ResourcePage == "edit" {
+				at += "/edit"
+			}
+			page := client.ActingAs(&admin).Get(at)
+			compare(t, "resource", page.Prop[any]("resource"), scene.Resource)
+			compare(t, "header actions", page.Prop[any]("headerActions"), scene.HeaderActions)
+		})
+	}
+}
+
+// An input struct's fields have no record and no resource, so the Rust scene
+// draws them as an empty Create form in the resource's default columns, which
+// an action's modal doesn't carry: the test compares the fields alone.
+func TestEachPreviewedInputSampleDrawsItsRustFields(t *testing.T) {
+	for id, build := range inputScenes {
+		t.Run(id, func(t *testing.T) {
+			r := build()
+			if err := r.Boot(); err != nil {
+				t.Fatal(err)
+			}
+			declared, err := r.Declared(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
-			var drawn any
-			if err := json.Unmarshal(got, &drawn); err != nil {
-				t.Fatal(err)
+			var scene struct {
+				Form struct {
+					Components any `json:"components"`
+				} `json:"form"`
 			}
-			if !reflect.DeepEqual(drawn, want) {
-				wanted, _ := json.Marshal(want)
-				t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
-			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			compare(t, "fields", declared.Table.RecordActions[0].Action.Schema, scene.Form.Components)
 		})
 	}
 }
@@ -154,7 +300,9 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 		for _, match := range region.FindAllSubmatch(source, -1) {
 			id := string(match[1])
 			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil {
-				if _, ok := scenes[id]; !ok {
+				_, ok := scenes[id]
+				_, input := inputScenes[id]
+				if _, page := pageScenes[id]; !ok && !input && !page {
 					t.Errorf("%s holds the region %s, whose Rust sample has a scene, which scenes doesn't build", path, id)
 				}
 			}
@@ -179,33 +327,78 @@ func read(t *testing.T, path string, value any) {
 	}
 }
 
+// category returns the resource of a sample's form of a category.
+func category(build func(c *models.Category) *form.Form) func() resource {
+	return func() resource {
+		return halogen.NewResource[models.Category, models.User]().
+			Policy(halogen.Policy[models.Category, models.User]{
+				ViewAny: policies.ViewAnyCategories,
+				Create:  policies.CreateCategory,
+				Update:  policies.UpdateCategory,
+				Delete:  policies.DeleteCategory,
+			}).
+			Form(build).
+			Table(func(c *models.Category) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
+	}
+}
+
+// customers returns the resource of customers, under the shop's policies,
+// that a sample completes.
+func customers() *halogen.Resource[models.Customer, models.User] {
+	return halogen.NewResource[models.Customer, models.User]().
+		Policy(halogen.Policy[models.Customer, models.User]{
+			ViewAny: policies.ViewAnyCustomers,
+			Create:  policies.CreateCustomer,
+			Update:  policies.UpdateCustomer,
+			Delete:  policies.DeleteCustomer,
+		})
+}
+
 // customer returns the resource of a sample's form of a customer.
 func customer(build func(c *models.Customer) *form.Form) func() resource {
 	return func() resource {
-		return halogen.NewResource[models.Customer, models.User]().
-			Policy(halogen.Policy[models.Customer, models.User]{
-				ViewAny: policies.ViewAnyCustomers,
-				Create:  policies.CreateCustomer,
-				Update:  policies.UpdateCustomer,
-				Delete:  policies.DeleteCustomer,
-			}).
+		return customers().
 			Form(build).
 			Table(func(c *models.Customer) *table.Table { return table.New(table.NewTextColumn(&c.Name)) })
 	}
 }
 
+// customerTable returns the resource of a sample's table of customers.
+func customerTable(build func(c *models.Customer) *table.Table) func() resource {
+	return func() resource {
+		return customers().
+			Form(func(c *models.Customer) *form.Form { return form.New(form.NewTextInput(&c.Name)) }).
+			Table(build)
+	}
+}
+
+// products returns the resource of products, under the shop's policies,
+// that a sample completes.
+func products() *halogen.Resource[models.Product, models.User] {
+	return halogen.NewResource[models.Product, models.User]().
+		Policy(halogen.Policy[models.Product, models.User]{
+			ViewAny: policies.ViewAnyProducts,
+			Create:  policies.CreateProduct,
+			Update:  policies.UpdateProduct,
+			Delete:  policies.DeleteProduct,
+		})
+}
+
 // product returns the resource of a sample's form of a product.
 func product(build func(p *models.Product) *form.Form) func() resource {
 	return func() resource {
-		return halogen.NewResource[models.Product, models.User]().
-			Policy(halogen.Policy[models.Product, models.User]{
-				ViewAny: policies.ViewAnyProducts,
-				Create:  policies.CreateProduct,
-				Update:  policies.UpdateProduct,
-				Delete:  policies.DeleteProduct,
-			}).
+		return products().
 			Form(build).
 			Table(func(p *models.Product) *table.Table { return table.New(table.NewTextColumn(&p.Name)) })
+	}
+}
+
+// productTable returns the resource of a sample's table of products.
+func productTable(build func(p *models.Product) *table.Table) func() resource {
+	return func() resource {
+		return products().
+			Form(func(p *models.Product) *form.Form { return form.New(form.NewTextInput(&p.Name)) }).
+			Table(build)
 	}
 }
 
@@ -248,4 +441,28 @@ func order(build func(o *models.Order) *form.Form) func() resource {
 			Form(build).
 			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
 	}
+}
+
+// inputForm returns the resource of orders whose record action's modal holds
+// a sample's fields over an input struct I.
+func inputForm[I any](build func(in *I) []form.Component) func() resource {
+	return orderActions(action.NewRecordAction(fields[I]{build: build}))
+}
+
+// fields is an action whose modal holds the fields that build returns over
+// an input struct I.
+type fields[I any] struct {
+	build func(in *I) []form.Component
+}
+
+func (f fields[I]) Definition(d *action.Definition[models.Order, I]) *action.Definition[models.Order, I] {
+	return d.Schema(f.build)
+}
+
+func (fields[I]) Authorize(context.Context, *models.User, *models.Order) error {
+	return nil
+}
+
+func (fields[I]) Handle(context.Context, *models.Order, *models.User, I) (*action.Result, error) {
+	return action.Success(""), nil
 }

@@ -1,0 +1,9 @@
+<aside class="meetup-card">
+    <p>Meetup</p>
+    <h3>{{.Title}}</h3>
+    {{if .Cancelled}}
+    <p>Called off</p>
+    {{else}}
+    <p><time datetime="{{.StartsAt}}">{{.When}}</time>{{if .Place}} · {{.Place}}{{end}}</p>
+    {{end}}
+</aside>

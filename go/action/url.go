@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -18,6 +20,7 @@ type URLAction[M any] struct {
 
 	url       func(record *M) string
 	visible   func(record *M) bool
+	allows    func(ctx context.Context) error
 	newTab    bool
 	labelText string
 }
@@ -49,6 +52,15 @@ func (a *URLAction[M]) VisibleFunc(visible func(record *M) bool) *URLAction[M] {
 	return a
 }
 
+// VisibleFor shows the action only to the users whom ability allows, a
+// policy's function without a record, such as the users who may add what
+// its page creates.
+func (a *URLAction[M]) VisibleFor[U any](ability func() auth.Ability[U]) *URLAction[M] {
+	a.allows = func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }
+
+	return a
+}
+
 // OpenURLInNewTab opens the URL in a new tab.
 func (a *URLAction[M]) OpenURLInNewTab() *URLAction[M] {
 	a.newTab = true
@@ -74,6 +86,10 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	}
 	if a.visible != nil {
 		action.Visible = func(_ context.Context, record any) bool { return a.visible(record.(*M)) }
+	}
+	if a.allows != nil {
+		allows := a.allows
+		action.Authorize = func(ctx context.Context, _ any) error { return allows(ctx) }
 	}
 	a.apply(&action.Schema, a.labelText)
 

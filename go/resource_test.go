@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
@@ -182,6 +183,75 @@ func TestAResourceRefusesAPolicyThatLeavesOutAnAbility(t *testing.T) {
 	}
 }
 
+// archive and sweep are fixtures of misuse: a record action and an action
+// that runs on no record, whose key bindings the page, the panel or the
+// form already takes.
+type archive struct{ binding action.KeyBinding }
+
+func (a archive) Definition(d *action.Definition[entry, struct{}]) *action.Definition[entry, struct{}] {
+	return d.KeyBindings(a.binding)
+}
+
+func (archive) Authorize(context.Context, *user, *entry) error { return nil }
+
+func (archive) Handle(context.Context, *entry, *user, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+type sweep struct{ binding action.KeyBinding }
+
+func (s sweep) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.KeyBindings(s.binding)
+}
+
+func (sweep) Authorize(context.Context, *user) error { return nil }
+
+func (sweep) Handle(context.Context, *user, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+func TestAResourceRefusesKeyBindingsThatClashOnAPage(t *testing.T) {
+	p := action.NewKeyBinding(action.KeyP)
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		RecordActions(action.NewRecordAction(archive{p})).
+		IndexHeaderActions(action.NewResourceAction(sweep{p})).
+		CreateHeaderActions(action.NewResourceAction(sweep{action.NewKeyBinding(action.KeyS).Primary()})).
+		EditHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyEnter)})).
+		ViewHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyK).Primary()})).
+		ToolbarActions(action.NewResourceAction(sweep{p})).
+		Boot()
+	for _, want := range []string{
+		"its list's actions archive and sweep both bind p: give each its own",
+		"its create page's sweep action binds mod+s, which saves the form: give it another key",
+		"its edit page's archive action binds enter, which also presses the focused button",
+		"its View page's archive action binds mod+k, which opens the command palette: give it another key",
+		"its toolbar's sweep action has key bindings, which no shortcut runs",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the resource boots without %q: %v", want, err)
+		}
+	}
+}
+
+func TestAResourceRefusesAnActionWhereThePageHasNoRecordForIt(t *testing.T) {
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		RecordActions(action.NewResourceAction(sweep{action.NewKeyBinding(action.KeyX)})).
+		IndexHeaderActions(action.NewRecordAction(archive{action.NewKeyBinding(action.KeyY)})).
+		Boot()
+	for _, want := range []string{
+		"its record actions hold the sweep action, which runs on no record: show it in a page's header actions or in ToolbarActions",
+		"its list's header actions hold the archive action, which runs on a record, and the page has none",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the resource boots without %q: %v", want, err)
+		}
+	}
+}
+
 func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel(t *testing.T) {
 	outside := ""
 	err := halogen.NewResource[entry, user]().
@@ -198,6 +268,16 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 		}
+	}
+}
+
+func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) }).
+		Boot()
+	if want := "its table's column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
 }
 

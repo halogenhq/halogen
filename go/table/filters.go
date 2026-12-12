@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -32,21 +33,36 @@ type Filter interface {
 	bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	// adjustment returns what the bound filter changes for each request.
 	adjustment() bind.TableAdjustment
+	// key returns the key that Name sets, or "" for the default.
+	key() string
 }
 
 // filter is what every filter shares: its column, its label, from a
 // catalog or not, and the props that its renderer reads.
 type filter struct {
 	ptr      any
+	name     string
 	label    string
 	labelKey *i18n.Label
 	props    []prop
 }
 
+func (f *filter) key() string { return f.name }
+
 // adjustment returns the filter's label from a catalog, which reads in each
 // request's locale.
 func (f *filter) adjustment() bind.TableAdjustment {
 	return bind.TableAdjustment{Part: bind.TableFilter, Label: messageOf(f.labelKey)}
+}
+
+// columnOf returns column when the filter keeps a column of its own, or ""
+// for one that keeps a relationship or a query.
+func columnOf(own bool, column string) string {
+	if !own {
+		return ""
+	}
+
+	return column
 }
 
 // prop is a prop of a filter's schema, in the order its setter set it.
@@ -81,7 +97,6 @@ func (f *filter) schema(component, name, label string) (schema.Filter, error) {
 type TernaryFilter struct {
 	filter
 
-	name  string
 	query *bind.Callback
 	scope func(ctx context.Context, query any, value bool) (any, error)
 }
@@ -102,7 +117,7 @@ func NewTernaryFilter[V any](field *V) *TernaryFilter {
 //
 //	table.NewQueryTernaryFilter("has_comments").QueryFunc(hasComments)
 func NewQueryTernaryFilter(name string) *TernaryFilter {
-	return &TernaryFilter{name: name}
+	return &TernaryFilter{filter: filter{name: name}}
 }
 
 // QueryFunc sets the query of a filter that NewQueryTernaryFilter returns:
@@ -115,6 +130,23 @@ func (f *TernaryFilter) QueryFunc[M any, U any](narrow func(query *model.Builder
 	f.scope = func(ctx context.Context, query any, value bool) (any, error) {
 		return narrow(query.(*model.Builder[M]), auth.User[U](ctx), value), nil
 	}
+
+	return f
+}
+
+// Name sets the filter's key in the query string, ?filter[name]=, in place
+// of its column's name.
+func (f *TernaryFilter) Name(name string) *TernaryFilter {
+	f.name = name
+
+	return f
+}
+
+// AlwaysVisible shows the filter whatever the user chooses. Once one of a
+// table's filters is always visible, each of the others shows as the user
+// adds it from an "Add filter" menu, or while it filters the list.
+func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
+	f.set("alwaysOn", true)
 
 	return f
 }
@@ -200,6 +232,7 @@ func (f *TernaryFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, err
 	filter, err := f.schema("TernaryFilter", field.Column, label)
 	bound := bind.Filter{
 		Name:    field.Column,
+		Column:  field.Column,
 		Default: defaultOf(f.props),
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			keep, ok := choice(value)
@@ -299,12 +332,42 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 	return f
 }
 
+// Name sets the filter's key in the query string, ?filter[name]=, in place
+// of its column's name.
+func (f *SelectFilter) Name(name string) *SelectFilter {
+	f.name = name
+
+	return f
+}
+
+// AlwaysVisible shows the filter whatever the user chooses. Once one of a
+// table's filters is always visible, each of the others shows as the user
+// adds it from an "Add filter" menu, or while it filters the list.
+func (f *SelectFilter) AlwaysVisible() *SelectFilter {
+	f.set("alwaysOn", true)
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *SelectFilter) Label[T i18n.Words](label T) *SelectFilter {
 	f.label, f.labelKey = wordsOf(label)
 
 	return f
+}
+
+// EnumOptions offers values, such as each constant of an enum type,
+// labelled by their Label method, as form.Select's EnumOptions does:
+//
+//	table.NewSelectFilter(&p.Stage).EnumOptions(models.StageDraft, models.StagePublished)
+func (f *SelectFilter) EnumOptions[E form.Labeled](values ...E) *SelectFilter {
+	options := make([]schema.SelectOption, len(values))
+	for i, value := range values {
+		options[i] = form.Option(fmt.Sprint(value), value.Label())
+	}
+
+	return f.Options(options...)
 }
 
 // Options sets the options, in the order the filter shows them.
@@ -425,6 +488,7 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 	options := f.options
 	bound := bind.Filter{
 		Name:     name,
+		Column:   columnOf(f.relationship == nil, column),
 		Default:  defaultOf(f.props),
 		Preloads: f.preloads(),
 		Constrain: func(_ context.Context, value schema.FilterValue) ([]bind.Constraint, error) {

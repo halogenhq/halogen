@@ -18,6 +18,11 @@ type Category struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
+	// Color is the shelf's accent on the store's pages, as a CSS color.
+	Color *string `json:"color"`
+	// Image is the path of the shelf's banner on the public disk.
+	Image *string `json:"image"`
+
 	Parent        *Category `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
 	Products      []Product `json:"products,omitzero" model:"has_many"`
 	ProductsCount *int64    `json:"products_count,omitzero" model:"count"`
@@ -119,9 +124,15 @@ type Product struct {
 	// store downloads it under.
 	Manual     *string `json:"manual"`
 	ManualName *string `json:"manual_name"`
+	// Images are the paths of the product's photos on the public disk, the
+	// first the cover on the store's pages.
+	Images *db.JSON[[]string] `json:"images"`
 
-	Category *Category `json:"category,omitzero" model:"belongs_to"`
-	Tags     []Tag     `json:"tags,omitzero" model:"belongs_to_many"`
+	Category   *Category   `json:"category,omitzero" model:"belongs_to"`
+	Tags       []Tag       `json:"tags,omitzero" model:"belongs_to_many"`
+	OrderItems []OrderItem `json:"order_items,omitzero" model:"has_many"`
+	// OrderItemsExists is whether any order holds the product.
+	OrderItemsExists *bool `json:"order_items_exists,omitzero" model:"exists=order_items"`
 }
 
 // RouteKeyName names a product in its URLs by its slug.

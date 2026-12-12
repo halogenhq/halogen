@@ -93,7 +93,8 @@ func resourceNames(t testing.TB) []any {
 			return table.New(table.NewTextColumn(&p.Path))
 		}).
 		RecordActions().
-		ToolbarActions()
+		ToolbarActions().
+		WithoutStickyFormActions()
 	if err := resource.Boot(); err != nil {
 		t.Fatal(err)
 	}

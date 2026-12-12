@@ -35,6 +35,22 @@ func NewDateFilter[V any](field *V) *DateFilter {
 	return &DateFilter{filter: filter{ptr: field}}
 }
 
+// Name sets the filter's key in the query string, ?filter[name]=, in place
+// of its column's name.
+func (f *DateFilter) Name(name string) *DateFilter {
+	f.name = name
+
+	return f
+}
+
+// AlwaysVisible shows the filter whatever the user chooses, as a select
+// filter's AlwaysVisible does.
+func (f *DateFilter) AlwaysVisible() *DateFilter {
+	f.set("alwaysOn", true)
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its column's name
 // gives: words, or a catalog's label, which reads in the request's locale.
 func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
@@ -64,14 +80,15 @@ func (f *DateFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, error)
 	days := held == reflect.TypeFor[date.Date]()
 	switch {
 	case !days && held != reflect.TypeFor[time.Time]():
-		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter keeps a %s column, which only a time.Time or a date.Date column is", field.Column, field.Type)
+		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter keeps its column, whose type %s is neither a time.Time nor a date.Date", field.Column, field.Type)
 	case days && f.time:
 		return schema.Filter{}, bind.Filter{}, fmt.Errorf("the %s date filter takes no time: its column holds dates, so drop Time", field.Column)
 	}
 	filter, err := f.schema("DateFilter", field.Column, cmpLabel(f.label, field))
 	withTime := f.time
 	bound := bind.Filter{
-		Name: field.Column,
+		Name:   field.Column,
+		Column: field.Column,
 		Constrain: func(ctx context.Context, value schema.FilterValue) ([]bind.Constraint, error) {
 			text, until, ok := strings.Cut(value.Value, "..")
 			if !ok {

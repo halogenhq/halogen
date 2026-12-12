@@ -76,6 +76,7 @@ type field[F any] struct {
 	// stores joined, which its default is a value of.
 	defaultWire       reflect.Type
 	unique            bool
+	distinct          bool
 	uniqueWhere       any
 	rules             []validation.Rule
 	columnRules       []func(probe *bind.Probe) (validation.Rule, error)
@@ -89,6 +90,10 @@ type field[F any] struct {
 	afterStateUpdated func(ctx context.Context, state *State) error
 	hooks             stateHooks
 	problems          []error
+	// needsValue is whether the column takes no empty value, as a number
+	// that isn't a pointer, so that a page that writes the field without a
+	// default requires it.
+	needsValue bool
 }
 
 func newField[F any](self F, ptr any) field[F] {
@@ -389,6 +394,17 @@ func (f *field[F]) Unique() F {
 	return f.self
 }
 
+// Distinct requires a value that no other item of the repeater or builder
+// holding the field has, such as a speaker's GitHub handle. The error marks
+// the later of two items alike. A toggle or checkbox may be on in one item at
+// most, and each option of a multiple choice may be chosen in one item at
+// most. Blank values don't count.
+func (f *field[F]) Distinct() F {
+	f.distinct = true
+
+	return f.self
+}
+
 // Rules adds Laravel for Go's validation rules, which run on the value that
 // the request sends for the field after the field's own:
 //
@@ -403,6 +419,14 @@ func (f *field[F]) Rules(rules ...validation.Rule) F {
 // value of the field's column.
 func (f *field[F]) setDefault(value any) {
 	f.defaultValue, f.hasDefault = value, true
+}
+
+// defaultUnlessSet sets value, the empty value of a list or a map, as the
+// default of a field that sets neither a Default nor a DefaultFunc.
+func (f *field[F]) defaultUnlessSet(value any) {
+	if !f.hasDefault && f.defaultFunc == nil {
+		f.setDefault(value)
+	}
 }
 
 // DefaultFunc sets the value that the create page starts with to what fill
@@ -442,9 +466,20 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		label = column.Label()
 	}
 	hiddenOn := f.hiddenOnAll()
-	required := f.required || (len(f.requiredOn) > 0 && !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
-		return !slices.Contains(f.requiredOn, operation)
-	}))
+	requiredOn := slices.Clone(f.requiredOn)
+	if f.required {
+		requiredOn = operations
+	}
+	if f.needsValue && !f.hasDefault && f.defaultFunc == nil {
+		for _, operation := range operations {
+			if !slices.Contains(hiddenOn, operation) && !slices.Contains(f.disabledOn, operation) && !f.disabled && !f.readOnly {
+				requiredOn = appendNew(requiredOn, operation)
+			}
+		}
+	}
+	required := !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
+		return !slices.Contains(requiredOn, operation)
+	})
 	disabled := f.disabled || !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
 		return !slices.Contains(f.disabledOn, operation)
 	})
@@ -460,7 +495,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		HintColor:   f.hintColor,
 	}
 	if !required {
-		base.RequiredOn = f.requiredOn
+		base.RequiredOn = requiredOn
 	}
 	if disabled {
 		base.Disabled = new(true)
@@ -563,10 +598,6 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		problems = append(problems, err)
 	}
 	base.Live = f.live.wire(f.afterStateUpdated != nil)
-	requiredOn := f.requiredOn
-	if f.required {
-		requiredOn = operations
-	}
 	unwritten := slices.Concat(hiddenOn, f.disabledOn)
 	if f.disabled || f.readOnly {
 		unwritten = operations
@@ -588,6 +619,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Default:      base.Default,
 		DefaultFunc:  defaultFunc,
 		Unique:       f.unique,
+		Distinct:     f.distinct,
 		UniqueWhere:  f.uniqueWhere,
 		VisibleFor:   f.visibleFor,
 		EditableFor:  f.editableFor,

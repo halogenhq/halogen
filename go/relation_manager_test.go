@@ -1,11 +1,13 @@
 package halogen_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -14,10 +16,11 @@ import (
 // pickers have no title to show.
 
 type shelf struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Books []book `json:"books,omitzero" model:"has_many"`
-	Pins  []pin  `json:"pins,omitzero" model:"has_many"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Books  []book `json:"books,omitzero" model:"has_many"`
+	Pins   []pin  `json:"pins,omitzero" model:"has_many"`
+	Plaque *pin   `json:"plaque,omitzero" model:"has_one"`
 }
 
 type book struct {
@@ -53,11 +56,15 @@ func TestAPanelRefusesAManagerWhoseLinksDontFitItsRelation(t *testing.T) {
 	pins := halogen.NewRelationManager[user](func(s *shelf) *[]pin { return &s.Pins }).
 		RecordActions(action.NewDissociateAction())
 
-	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf, pins), books()))
+	plaque := halogen.NewHasOneRelationManager[user](func(s *shelf) **pin { return &s.Plaque }).
+		RecordActions(action.NewDetachAction())
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf, pins, plaque), books()))
 	for _, want := range []string{
 		"its attach action links through a join table, which the books relation, a has_many, has none of: use action.NewAssociateAction",
 		"its detach action links through a join table, which the books relation, a has_many, has none of: use action.NewDissociateAction",
 		"it can't dissociate a record: its foreign key shelf_id holds no NULL",
+		"its detach action links through a join table, which the plaque relation, a has_one, has none of: use action.NewDissociateAction",
 	} {
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
@@ -92,5 +99,114 @@ func TestAResourceRefusesAManagerAddedTwice(t *testing.T) {
 	err := shelves(bookshelf(), halogen.NewRelationGroup("Shelved", bookshelf())).Boot()
 	if err == nil || !strings.Contains(err.Error(), "the relation manager of books is added twice: add it once") {
 		t.Errorf("a manager added twice boots with %v", err)
+	}
+}
+
+// photo is the input of a modal that uploads a file, which only a resource's
+// own record and header actions take.
+type photo struct {
+	Path string `json:"path"`
+}
+
+type photograph struct{}
+
+func (photograph) Definition(d *action.Definition[book, photo]) *action.Definition[book, photo] {
+	return d.Schema(func(in *photo) []form.Component { return []form.Component{form.NewFileUpload(&in.Path)} })
+}
+
+func (photograph) Authorize(context.Context, *user, *book) error { return nil }
+
+func (photograph) Handle(context.Context, *book, *user, photo) (*action.Result, error) {
+	return nil, nil
+}
+
+type relabel struct{}
+
+func (relabel) Definition(d *action.Definition[shelf, photo]) *action.Definition[shelf, photo] {
+	return d.Schema(func(in *photo) []form.Component { return []form.Component{form.NewFileUpload(&in.Path)} })
+}
+
+func (relabel) Authorize(context.Context, *user, *shelf) error { return nil }
+
+func (relabel) Handle(context.Context, *shelf, *user, photo) error { return nil }
+
+func TestAResourceRefusesUploadsInABulkActionsModal(t *testing.T) {
+	err := shelves().ToolbarActions(action.NewBulkAction(relabel{})).Boot()
+	if want := "its toolbar actions hold the relabel action, whose modal uploads files: a bulk action takes no uploads, only a record or header action does"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a bulk action that uploads boots with %v", err)
+	}
+}
+
+func TestAPanelRefusesUploadsInAManagersModal(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) }).
+		RecordActions(action.NewRecordAction(photograph{}))
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	if want := "the admin panel's shelves resource's books relation manager: its photograph action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+// retitle is a form action of a book's form, which only a resource's own
+// create and edit forms run.
+type retitle struct{}
+
+func (retitle) Definition(d *action.Definition[book, struct{}]) *action.Definition[book, struct{}] {
+	return d
+}
+
+func (retitle) Authorize(context.Context, *user, *book) error { return nil }
+
+func (retitle) Handle(context.Context, *form.State, *book, *user) (*action.Result, error) {
+	return action.None(), nil
+}
+
+// guess is a form action of the photograph modal's input.
+type guess struct{}
+
+func (guess) Definition(d *action.Definition[photo, struct{}]) *action.Definition[photo, struct{}] {
+	return d
+}
+
+func (guess) Authorize(context.Context, *user, *photo) error { return nil }
+
+func (guess) Handle(context.Context, *form.State, *photo, *user) (*action.Result, error) {
+	return action.None(), nil
+}
+
+// caption is a record action whose modal shows a form action, which no
+// route runs.
+type caption struct{}
+
+func (caption) Definition(d *action.Definition[book, photo]) *action.Definition[book, photo] {
+	return d.Schema(func(in *photo) []form.Component {
+		return []form.Component{form.NewTextInput(&in.Path).SuffixAction(action.NewFormAction(guess{}))}
+	})
+}
+
+func (caption) Authorize(context.Context, *user, *book) error { return nil }
+
+func (caption) Handle(context.Context, *book, *user, photo) (*action.Result, error) {
+	return nil, nil
+}
+
+func TestAResourceRefusesAFormActionInAnActionsModal(t *testing.T) {
+	err := books().RecordActions(action.NewRecordAction(caption{})).Boot()
+	if want := "the caption action's modal can't run the form actions guess: only a resource's create and edit forms run them"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("a modal with a form action boots with %v", err)
+	}
+}
+
+func TestAPanelRefusesAFormActionInAManagersForm(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Form(func(b *book) *form.Form {
+			return form.New(form.NewTextInput(&b.Title).Required().SuffixAction(action.NewFormAction(retitle{})))
+		}).
+		Table(func(b *book) *table.Table { return table.New(table.NewTextColumn(&b.Title)) })
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
+	if want := "the admin panel's shelves resource's books relation manager: its form can't run the form actions retitle: only a resource's create and edit forms run them"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

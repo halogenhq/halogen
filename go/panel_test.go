@@ -140,3 +140,54 @@ func TestAPanelRefusesAResourceWithNoTableOrAnIDThatIsntKebabCase(t *testing.T) 
 		}
 	}
 }
+
+// note is a fixture of a model's required columns: its title and its
+// words take no empty value, and the others are a pointer, a timestamp and
+// a column with a database default.
+type note struct {
+	ID        int64   `json:"id"`
+	Title     string  `json:"title"`
+	Words     int     `json:"words"`
+	Summary   *string `json:"summary"`
+	Pinned    bool    `json:"pinned" db:",default"`
+	CreatedAt string  `json:"created_at"`
+}
+
+func TestAResourceRefusesAFormThatACreateCouldSubmitWithoutARequiredColumn(t *testing.T) {
+	notes := func(build func(n *note) *form.Form) *halogen.Resource[note, user] {
+		return halogen.NewResource[note, user]().
+			Policy(open[note]()).
+			Form(build).
+			Table(func(n *note) *table.Table { return table.New(table.NewTextColumn(&n.Title)) })
+	}
+	for want, build := range map[string]func(n *note) *form.Form{
+		"a create could leave out title, whose column the model requires": func(n *note) *form.Form {
+			return form.New(form.NewTextInput(&n.Title), form.NewTextInput(&n.Words))
+		},
+		"a create could leave out title, words, whose column the model requires": func(n *note) *form.Form {
+			hidden := form.Field(&n.Pinned).IsTrue()
+			return form.New(form.NewToggle(&n.Pinned), form.NewTextInput(&n.Title).Required().HiddenWhen(hidden), form.NewTextInput(&n.Words).HiddenOn(halogen.OperationCreate))
+		},
+	} {
+		if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(notes(build))); !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+
+	// Boot alone draws a form of a field or two, as a docs sample's.
+	if err := notes(func(n *note) *form.Form { return form.New(form.NewTextInput(&n.Title)) }).Boot(); err != nil {
+		t.Errorf("a sample's form fails its boot: %v", err)
+	}
+	complete := notes(func(n *note) *form.Form {
+		return form.New(
+			form.NewTextInput(&n.Title).Required(),
+			form.NewTextInput(&n.Words).HiddenOn(halogen.OperationCreate).Default(0),
+			form.NewTextInput(&n.Summary),
+			form.NewToggle(&n.Pinned),
+			form.NewTextInput(&n.CreatedAt),
+		)
+	})
+	if message := boot(t, halogen.NewPanel("admin", everyone()).Resources(complete)); strings.Contains(message, "a create could leave out") {
+		t.Errorf("a form that gives each required column a value fails: %s", message)
+	}
+}

@@ -1,8 +1,9 @@
 // Package admin is The Forge's admin panel, where the magazine's staff run
-// its titles: the newsroom's posts, sections and tags, as far as Halogen's Go
-// edition declares them. The coverage map in the module's README names what
-// the Rust edition's panel has that this one doesn't yet, with the phase that
-// brings it.
+// its titles: the newsroom's posts, sections and tags, the meetups and their
+// venues, the newsletter's readers and issues, and the staff, as far as
+// Halogen's Go edition declares them. The coverage map in the module's README
+// names what the Rust edition's panel has that this one doesn't yet, with the
+// task that brings it.
 package admin
 
 import (
@@ -48,9 +49,37 @@ func Panel() *halogen.Panel[models.User] {
 			}
 			return *u.Timezone
 		}).
+		// A writer's covers that wait for a save stay on the private disk,
+		// and abandoned drafts can't fill the newsroom's disk.
+		FilesDisk("local").
+		MaxPendingUploadBytes(64*1024*1024).
 		Translations("vi", vi).
 		LocaleFunc(locale).
-		Resources(Posts(), Categories(), Tags(), Staff())
+		UnsavedChangesAlerts().
+		NavigationGroups(desks()...).
+		NavigationItems(sidebarItems()...).
+		UserMenuItems(userMenuLinks()...).
+		Resources(newsroom()...)
+}
+
+// newsroom returns the panel's resources in the sidebar's order, each at its
+// desk: the posts first in the Newsroom, with the categories that file them
+// under their item, the tags, which lead the sidebar, the meetups and their
+// venues at Events, the subscribers and the newsletter's issues at Audience,
+// and the staff in Administration.
+func newsroom() []halogen.AnyResource {
+	posts := Posts().NavigationIcon("newspaper").NavigationGroup(deskNewsroom).NavigationSort(1)
+
+	return []halogen.AnyResource{
+		posts,
+		Categories().NavigationIcon("folder").NavigationGroup(deskNewsroom).NavigationSort(3).NavigationParentItem(posts),
+		Tags().NavigationIcon("tags"),
+		Meetups().NavigationIcon("calendar-days").NavigationGroup(deskEvents).NavigationSort(1),
+		Venues().NavigationIcon("map-pin").NavigationGroup(deskEvents).NavigationSort(2),
+		Subscribers().NavigationIcon("mail").NavigationGroup(deskAudience).NavigationSort(1),
+		Issues().NavigationIcon("send").NavigationGroup(deskAudience).NavigationSort(2),
+		Staff().NavigationIcon("users").NavigationGroup(deskAdministration),
+	}
 }
 
 // locale returns the staff member's language, or else a guest's browser's

@@ -205,8 +205,8 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	case multiple:
 		own = []validation.Rule{rule.List, t.rule()}
 	}
-	if multiple && !t.hasDefault {
-		t.setDefault([]string{})
+	if multiple {
+		t.defaultUnlessSet([]string{})
 	}
 	resolved, err := t.resolve(probe, own...)
 	if err != nil {

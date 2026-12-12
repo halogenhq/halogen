@@ -28,8 +28,8 @@ type Column struct {
 	Props map[string]jsontext.Value `json:",embed"`
 }
 
-// BuiltinComponent is a component that Halogen ships, a field or a layout, with typed props, which
-// the renderer tells apart by its "component". It holds one of its fields.
+// BuiltinComponent is a component that Halogen ships, a field, a layout or an entry, with typed
+// props, which the renderer tells apart by its "component". It holds one of its fields.
 type BuiltinComponent struct {
 	Checkbox        *Checkbox
 	CheckboxList    *CheckboxList
@@ -37,6 +37,7 @@ type BuiltinComponent struct {
 	ColorPicker     *ColorPicker
 	DateRangePicker *DateRangePicker
 	DateTimePicker  *DateTimePicker
+	FileUpload      *FileUpload
 	Hidden          *Hidden
 	KeyValue        *KeyValue
 	Radio           *Radio
@@ -49,6 +50,11 @@ type BuiltinComponent struct {
 	Toggle          *Toggle
 	ToggleButtons   *ToggleButtons
 	TreeSelect      *TreeSelect
+
+	Builder        *Builder
+	MarkdownEditor *MarkdownEditor
+	Repeater       *Repeater
+	RichEditor     *RichEditor
 
 	Callout       *Callout
 	EmptyState    *EmptyState
@@ -66,6 +72,14 @@ type BuiltinComponent struct {
 	Text          *TextPrime
 	UnorderedList *UnorderedList
 	Wizard        *Wizard
+
+	CodeEntry       *CodeEntry
+	ColorEntry      *ColorEntry
+	IconEntry       *IconEntry
+	ImageEntry      *ImageEntry
+	KeyValueEntry   *KeyValueEntry
+	RepeatableEntry *RepeatableEntry
+	TextEntry       *TextEntry
 }
 
 // ComponentOf converts a built-in into the open component that a form carries.
@@ -94,6 +108,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "DateRangePicker", b.DateRangePicker)
 	case b.DateTimePicker != nil:
 		return encodeTagged(enc, "DateTimePicker", b.DateTimePicker)
+	case b.FileUpload != nil:
+		return encodeTagged(enc, "FileUpload", b.FileUpload)
 	case b.Hidden != nil:
 		return encodeTagged(enc, "Hidden", b.Hidden)
 	case b.KeyValue != nil:
@@ -118,6 +134,14 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "ToggleButtons", b.ToggleButtons)
 	case b.TreeSelect != nil:
 		return encodeTagged(enc, "TreeSelect", b.TreeSelect)
+	case b.Builder != nil:
+		return encodeTagged(enc, "Builder", b.Builder)
+	case b.MarkdownEditor != nil:
+		return encodeTagged(enc, "MarkdownEditor", b.MarkdownEditor)
+	case b.Repeater != nil:
+		return encodeTagged(enc, "Repeater", b.Repeater)
+	case b.RichEditor != nil:
+		return encodeTagged(enc, "RichEditor", b.RichEditor)
 	case b.Callout != nil:
 		return encodeTagged(enc, "Callout", b.Callout)
 	case b.EmptyState != nil:
@@ -150,6 +174,20 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "UnorderedList", b.UnorderedList)
 	case b.Wizard != nil:
 		return encodeTagged(enc, "Wizard", b.Wizard)
+	case b.CodeEntry != nil:
+		return encodeTagged(enc, "CodeEntry", b.CodeEntry)
+	case b.ColorEntry != nil:
+		return encodeTagged(enc, "ColorEntry", b.ColorEntry)
+	case b.IconEntry != nil:
+		return encodeTagged(enc, "IconEntry", b.IconEntry)
+	case b.ImageEntry != nil:
+		return encodeTagged(enc, "ImageEntry", b.ImageEntry)
+	case b.KeyValueEntry != nil:
+		return encodeTagged(enc, "KeyValueEntry", b.KeyValueEntry)
+	case b.RepeatableEntry != nil:
+		return encodeTagged(enc, "RepeatableEntry", b.RepeatableEntry)
+	case b.TextEntry != nil:
+		return encodeTagged(enc, "TextEntry", b.TextEntry)
 	default:
 		return errEmptyUnion
 	}
@@ -180,6 +218,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "DateTimePicker":
 		*b = BuiltinComponent{DateTimePicker: new(DateTimePicker)}
 		return decodeTagged(value, b.DateTimePicker)
+	case "FileUpload":
+		*b = BuiltinComponent{FileUpload: new(FileUpload)}
+		return decodeTagged(value, b.FileUpload)
 	case "Hidden":
 		*b = BuiltinComponent{Hidden: new(Hidden)}
 		return decodeTagged(value, b.Hidden)
@@ -216,6 +257,18 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "TreeSelect":
 		*b = BuiltinComponent{TreeSelect: new(TreeSelect)}
 		return decodeTagged(value, b.TreeSelect)
+	case "Builder":
+		*b = BuiltinComponent{Builder: new(Builder)}
+		return decodeTagged(value, b.Builder)
+	case "MarkdownEditor":
+		*b = BuiltinComponent{MarkdownEditor: new(MarkdownEditor)}
+		return decodeTagged(value, b.MarkdownEditor)
+	case "Repeater":
+		*b = BuiltinComponent{Repeater: new(Repeater)}
+		return decodeTagged(value, b.Repeater)
+	case "RichEditor":
+		*b = BuiltinComponent{RichEditor: new(RichEditor)}
+		return decodeTagged(value, b.RichEditor)
 	case "Callout":
 		*b = BuiltinComponent{Callout: new(Callout)}
 		return decodeTagged(value, b.Callout)
@@ -264,6 +317,27 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "Wizard":
 		*b = BuiltinComponent{Wizard: new(Wizard)}
 		return decodeTagged(value, b.Wizard)
+	case "CodeEntry":
+		*b = BuiltinComponent{CodeEntry: new(CodeEntry)}
+		return decodeTagged(value, b.CodeEntry)
+	case "ColorEntry":
+		*b = BuiltinComponent{ColorEntry: new(ColorEntry)}
+		return decodeTagged(value, b.ColorEntry)
+	case "IconEntry":
+		*b = BuiltinComponent{IconEntry: new(IconEntry)}
+		return decodeTagged(value, b.IconEntry)
+	case "ImageEntry":
+		*b = BuiltinComponent{ImageEntry: new(ImageEntry)}
+		return decodeTagged(value, b.ImageEntry)
+	case "KeyValueEntry":
+		*b = BuiltinComponent{KeyValueEntry: new(KeyValueEntry)}
+		return decodeTagged(value, b.KeyValueEntry)
+	case "RepeatableEntry":
+		*b = BuiltinComponent{RepeatableEntry: new(RepeatableEntry)}
+		return decodeTagged(value, b.RepeatableEntry)
+	case "TextEntry":
+		*b = BuiltinComponent{TextEntry: new(TextEntry)}
+		return decodeTagged(value, b.TextEntry)
 	default:
 		return fmt.Errorf("schema: %q is no built-in component that Go types", name)
 	}
@@ -272,8 +346,10 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // BuiltinColumn is a column that Halogen ships, with typed props, which the renderer tells apart by
 // its "component". It holds one of its fields.
 type BuiltinColumn struct {
-	IconColumn *IconColumn
-	TextColumn *TextColumn
+	ColorColumn *ColorColumn
+	IconColumn  *IconColumn
+	ImageColumn *ImageColumn
+	TextColumn  *TextColumn
 }
 
 // ColumnOf converts a built-in into the open column that a table carries.
@@ -290,8 +366,12 @@ func ColumnOf(builtin BuiltinColumn) (Column, error) {
 // MarshalJSONTo writes the built-in's props with its "component".
 func (b BuiltinColumn) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
+	case b.ColorColumn != nil:
+		return encodeTagged(enc, "ColorColumn", b.ColorColumn)
 	case b.IconColumn != nil:
 		return encodeTagged(enc, "IconColumn", b.IconColumn)
+	case b.ImageColumn != nil:
+		return encodeTagged(enc, "ImageColumn", b.ImageColumn)
 	case b.TextColumn != nil:
 		return encodeTagged(enc, "TextColumn", b.TextColumn)
 	default:
@@ -306,9 +386,15 @@ func (b *BuiltinColumn) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	switch name {
+	case "ColorColumn":
+		*b = BuiltinColumn{ColorColumn: new(ColorColumn)}
+		return decodeTagged(value, b.ColorColumn)
 	case "IconColumn":
 		*b = BuiltinColumn{IconColumn: new(IconColumn)}
 		return decodeTagged(value, b.IconColumn)
+	case "ImageColumn":
+		*b = BuiltinColumn{ImageColumn: new(ImageColumn)}
+		return decodeTagged(value, b.ImageColumn)
 	case "TextColumn":
 		*b = BuiltinColumn{TextColumn: new(TextColumn)}
 		return decodeTagged(value, b.TextColumn)

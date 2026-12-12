@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -152,6 +153,40 @@ func TestASaveOfTheTagsAloneMovesTheVersionThatUpdatedAtGives(t *testing.T) {
 
 // onDesk returns the test client of The Forge with the desk beside its
 // admin panel.
+func TestASaveOfALivePostSaysThatReadersSeeItAndStaysOnTheEditPage(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	// The admin reads the panel in English.
+	admin := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "admin")
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := func(published bool) (models.Post, *webtest.Response) {
+		// Without a cover, whose license the partial save would have to send.
+		post, err := model.Query[models.Post]().WhereEq("publication_id", forge.ID).WhereEq("published", published).WhereNull("cover").OrderBy("id").First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
+		page := admin.From(edit+"/edit").
+			PatchJSON(edit, map[string]any{"title": post.Title, "excerpt": "The teaser that a ready post needs."}).
+			AssertRedirect(edit+"/edit").
+			AssertFlash("toasts.0.title", "Post saved").
+			AssertFlash("toasts.0.status", "success").
+			AssertFlash("toasts.0.actions.0.label", "View").
+			// The request's host, which httptest's requests name example.com.
+			AssertFlash("toasts.0.actions.0.url", "http://example.com"+edit)
+
+		return post, page
+	}
+
+	live, page := saved(true)
+	page.AssertFlash("toasts.0.body", live.Title+" is live: readers see this version now.")
+	draft, page := saved(false)
+	page.AssertFlash("toasts.0.body", draft.Title)
+}
+
 func onDesk(t *testing.T) *laraveltest.Client {
 	return tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, desk())

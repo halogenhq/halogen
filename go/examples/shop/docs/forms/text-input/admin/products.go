@@ -47,7 +47,7 @@ func BoxesForm(p *models.Product) *form.Form {
 
 // UnitsForm shows the unit after the stock.
 func UnitsForm(p *models.Product) *form.Form {
-	return form.New(form.NewTextInput(&p.Stock).Required().Suffix("units"))
+	return form.New(form.NewTextInput(&p.Stock).Suffix("units"))
 }
 
 //#endregion forms/text-input/18
