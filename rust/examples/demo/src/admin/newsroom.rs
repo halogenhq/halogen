@@ -1,6 +1,6 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
-/// dashboard's filter and the details under the global search's results. Its English messages are the
-/// catalog's fallback.
+/// dashboard's filter, the details under the global search's results, the posts' shelves and the
+/// comments' titles. Its English messages are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/newsroom/en.json"),
@@ -23,4 +23,12 @@ pub enum Newsroom {
     Date,
     #[key("search.meetup")]
     Meetup,
+    #[key("posts.subheading")]
+    PostsSubheading,
+    #[key("posts.archived")]
+    ArchivedPosts,
+    #[key("posts.archived_subheading")]
+    ArchivedPostsSubheading,
+    #[key("comments.title")]
+    CommentTitle,
 }

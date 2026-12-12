@@ -6,15 +6,18 @@ use halogen::action::{
 };
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
+use halogen::i18n::Catalog;
 use halogen::table::{
     DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
     TableDensity, TextColumn, TrashedFilter,
 };
 use halogen::widgets::ListUrl;
 use halogen::{Badge, Color, Icon};
+use laravel::db::Builder;
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use crate::admin::navigation::Desk;
+use crate::admin::newsroom::Newsroom;
 use crate::events::CommentPosted;
 use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, User};
 
@@ -32,6 +35,23 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, Us
     soft_deletes = Comment::deleted_at
 )]
 impl CommentResource {
+    /// A comment reads with its post, which its title names.
+    fn query(query: Builder<Comment>, _user: Option<&User>) -> Builder<Comment> {
+        query.with(Comment::post)
+    }
+
+    /// "Comment by Ada on Rust in the kernel": a reader's name alone doesn't tell one comment from
+    /// another, in a delete's confirmation or a bulk action's outcome. A comment read without its
+    /// post, as a save leaves it, goes by its reader's name.
+    fn record_title(comment: &Comment) -> String {
+        match comment.post.try_loaded() {
+            Some(post) => {
+                Newsroom::CommentTitle.message_with(&[("author", &comment.author_name), ("post", &post.title)])
+            }
+            None => comment.author_name.clone(),
+        }
+    }
+
     /// The comments on the title's posts waiting for a moderator.
     async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
         Self::pending_badge(user).await
