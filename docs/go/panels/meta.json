@@ -3,6 +3,7 @@
   "pages": [
     "---Guides---",
     "branding",
+    "layout",
     "errors",
     "time-zones",
     "---Reference---",

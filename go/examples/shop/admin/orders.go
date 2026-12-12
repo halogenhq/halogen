@@ -1,6 +1,10 @@
 package admin
 
 import (
+	"context"
+
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
@@ -57,6 +61,13 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 						MaxTime("20:00").
 						MinutesStep(30).
 						HelperText("When the customer is home to take the parcel."),
+					form.NewHidden(&o.UserID).FillOnCreateFunc(func(ctx context.Context) (*int64, error) {
+						return &auth.User[models.User](ctx).ID, nil
+					}),
+					form.NewRadio(&o.ShippingMethod).
+						EnumOptions(models.ShippingMethodStandard, models.ShippingMethodExpress, models.ShippingMethodPickup).
+						Default(models.ShippingMethodStandard),
+					form.NewCheckbox(&o.GiftWrap).HelperText("Ships without its prices on the packing slip."),
 					form.NewTextarea(&o.Notes).Rows(3).ColumnSpanFull(),
 				),
 				form.NewSection("Status").WithoutGrow().Schema(

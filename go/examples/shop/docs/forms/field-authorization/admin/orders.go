@@ -1,0 +1,124 @@
+// Package admin holds the forms/field-authorization examples for Go Shop.
+package admin
+
+//#region forms/field-authorization/1
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"shop/models"
+	"shop/policies"
+)
+
+func setsStatus() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleAdmin)
+	}
+}
+
+// Orders returns the shop's order resource.
+func Orders() *halogen.Resource[models.Order, models.User] {
+	return halogen.NewResource[models.Order, models.User]().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		Form(func(o *models.Order) *form.Form {
+			return form.New(
+				form.NewTextInput(&o.Number).Required().MaxLength(20).Unique(),
+				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required(),
+				form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
+				form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
+				form.NewDateTimePicker(&o.PlacedAt).Required(),
+				form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).Default(models.OrderStatusPending).EditableFor(setsStatus),
+				form.NewDateTimePicker(&o.ShippedAt).VisibleFor(setsStatus),
+			)
+		}).
+		Table(func(o *models.Order) *table.Table {
+			return table.New(table.NewTextColumn(&o.Number).Searchable())
+		})
+}
+
+//#endregion forms/field-authorization/1
+
+//#region forms/field-authorization/2
+
+// Shipment builds the order form.
+func Shipment(o *models.Order) *form.Form {
+	return form.New(
+		form.NewDateTimePicker(&o.ShippedAt).VisibleFor(setsStatus),
+	)
+}
+
+//#endregion forms/field-authorization/2
+
+//#region forms/field-authorization/3
+
+// StatusSection builds the order form.
+func StatusSection(o *models.Order) *form.Form {
+	return form.New(
+		form.NewSection("Status").VisibleFor(setsStatus).Schema(
+			form.NewToggleButtons(&o.Status).EnumOptions(models.OrderStatuses...).Default(models.OrderStatusPending),
+			form.NewDateTimePicker(&o.ShippedAt),
+		),
+	)
+}
+
+//#endregion forms/field-authorization/3
+
+//#region forms/field-authorization/4
+
+// Placement builds the order form.
+func Placement(o *models.Order) *form.Form {
+	return form.New(
+		form.NewHidden(&o.PlacedAt).FillOnCreateFunc(func(ctx context.Context) (time.Time, error) {
+			return date.Now(ctx).UTC(), nil
+		}),
+	)
+}
+
+//#endregion forms/field-authorization/4
+
+//#region forms/field-authorization/5
+
+// LockDeliveredOrders returns the shop's order resource.
+func LockDeliveredOrders() *halogen.Resource[models.Order, models.User] {
+	return halogen.NewResource[models.Order, models.User]().
+		Policy(halogen.Policy[models.Order, models.User]{
+			ViewAny: policies.ViewAnyOrders,
+			Create:  policies.CreateOrder,
+			Update:  policies.UpdateOrder,
+			Delete:  policies.DeleteOrder,
+		}).
+		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
+		Form(func(o *models.Order) *form.Form {
+			return form.New(
+				form.NewTextInput(&o.Number).Required().MaxLength(20).Unique(),
+				form.NewSelect(&o.CustomerID).Relationship(&o.Customer, "name").Required(),
+				form.NewTextInput(&o.Total).Prefix("$").Required().MinValue(0),
+				form.NewTextInput(&o.ShippingCountry).Required().MaxLength(100),
+				form.NewDateTimePicker(&o.PlacedAt).Required(),
+			)
+		}).
+		Table(func(o *models.Order) *table.Table {
+			return table.New(table.NewTextColumn(&o.Number).Searchable())
+		}).
+		FormLockedFunc(func(ctx context.Context, order *models.Order) (string, error) {
+			if order.Status == models.OrderStatusDelivered {
+				return "This order has been delivered, so it can't change.", nil
+			}
+			return "", nil
+		})
+}
+
+//#endregion forms/field-authorization/5
