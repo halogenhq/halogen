@@ -51,7 +51,11 @@ impl FormValue for Location {
     type Input = Self;
 
     fn decode(value: Value) -> Option<Self> {
-        serde_json::from_value(value).ok()
+        // serde reads a struct from a list too, which the picker never sends.
+        match value {
+            Value::Object(_) => serde_json::from_value(value).ok(),
+            _ => None,
+        }
     }
 
     fn encode(input: Self) -> Value {
