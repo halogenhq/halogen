@@ -24,7 +24,7 @@ import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/re
 import { createElement, lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HostElement } from '@/components/host-element';
-import { renderHooksOn } from '@/components/render-hook';
+import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
 import { loadHostComponent, type CustomPage } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
@@ -214,13 +214,12 @@ void createInertiaApp({
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
         const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
-        // The page waits for its render hooks' custom elements and components too, so that they paint with it rather
-        // than push it down as they load; one whose props the page asks for later waits for them anyway.
+        // Heading hooks paint with the heading even when their props arrive on a partial reload.
         const modules = hasModules
             ? loadAssetModules(page?.props.panel?.assetModules ?? []).then(() =>
                   Promise.all(
                       (page ? renderHooksOn(page) : [])
-                          .filter((item) => item.propsKey == null)
+                          .filter((item) => item.propsKey == null || needsHeadingProps(item))
                           .map((item) =>
                               registeredElement(item.component)
                                   ? defineHalogenElement(item.component)

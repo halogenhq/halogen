@@ -3,6 +3,7 @@ import type { NavigationGroup, Panel } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { TenantMenuPlaceholder } from '@/components/app-sidebar';
@@ -13,6 +14,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     usePage: vi.fn(),
     // The document's title is the app's, which the layout renders none of without one.
     Head: () => null,
+    WhenVisible: ({ children }: { children: ReactNode }) => children,
 }));
 
 /** The newsroom's desk, with Categories under Posts. */
@@ -77,6 +79,27 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+});
+
+describe('a heading with a computed render hook', () => {
+    it('keeps the skip link working while the heading waits for its notice', () => {
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        const { rerender } = renderLayout('/admin/categories/1/edit', {
+            renderHooks: [{ hook: 'pageHeaderHeadingAfter', component: 'notice', propsKey: 'notice', props: null }],
+        });
+        expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['renderHookProps'] }));
+        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+        fireEvent.click(screen.getByRole('link', { name: 'Skip to content' }));
+        expect(document.activeElement?.getAttribute('aria-busy')).toBe('true');
+        const page = vi.mocked(usePage).mock.results.at(-1)?.value;
+        vi.mocked(usePage).mockReturnValue({ ...page, props: { ...page.props, renderHookProps: {} } });
+        rerender(
+            <AppLayout title="Categories">
+                <p>Content</p>
+            </AppLayout>,
+        );
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    });
 });
 
 describe('the sidebar', () => {
