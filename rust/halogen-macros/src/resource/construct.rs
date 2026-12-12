@@ -111,10 +111,26 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
         names(&marks.tab),
         names(&marks.ternary),
     );
+    // A configurable resource builds each registration with its configuration, and `new` the one of
+    // the configuration's `Default`.
+    let (new, build) = match &args.configuration {
+        Some(configuration) => (
+            quote! {
+                /// The resource registered with its configuration's `Default`, as `Panel::resource`
+                /// adds it.
+                pub fn new() -> Self {
+                    Self::with_configuration(::core::default::Default::default())
+                }
+            },
+            quote!(pub fn with_configuration(configuration: #configuration) -> Self),
+        ),
+        None => (TokenStream::new(), quote!(pub fn new() -> Self)),
+    };
     quote! {
         impl #resource {
             #resource_items
             #scoped_query
+            #new
 
             /// Builds the form and table, and notes what keeps the resource from booting, which
             /// the panel reports: a form field whose column isn't written as `Model::field`,
@@ -122,7 +138,7 @@ pub(super) fn constructor(parts: Constructor) -> TokenStream {
             /// looked up, a create that could leave a required column without a value (see
             /// `Form::check`), a cursor-paginated table that can be sorted by a nullable
             /// column, which a cursor can't hold, and the like.
-            pub fn new() -> Self {
+            #build {
                 let mut problems: ::std::vec::Vec<::std::string::String> = ::std::vec::Vec::new();
                 let form = Self::form(::halogen::form::Form::new());
                 let columns: &[&str] = &[

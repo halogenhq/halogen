@@ -101,8 +101,9 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
         }
 
         /// The record that a create, when `created`, or an update saved: its route key, which the
-        /// page redirects to, what the user may now do to it, its title, and the page and the
-        /// toast that the resource's hooks choose.
+        /// page redirects to, what the user may now do to it, its title, the one that the resource's
+        /// `record_title` gives the record as saved or else its title attribute's value, and the page
+        /// and the toast that the resource's hooks choose.
         async fn saved(
             user: &#user,
             record: &ResourceModel,
@@ -119,7 +120,8 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
                 key: route_key(&attributes)?,
                 model_key: attributes[<ResourceModel as ::laravel::model::Model>::META.key.name()].clone(),
                 can: abilities(::core::option::Option::Some(user), record, scope).await?,
-                title: title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()])),
+                title: own_title(record)
+                    .or_else(|| title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()]))),
                 redirect,
                 notification,
             })

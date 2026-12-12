@@ -76,7 +76,7 @@ use self::list::{pages, sorting};
 use self::methods::Marks;
 use self::mode::resource_mode;
 use self::navigation::{Navigation, simple_and_cluster};
-use self::page_methods::page_methods;
+use self::page_methods::{page_methods, record_titles};
 use self::projection::Projection;
 use self::query::queries;
 use self::records::{RecordWrites, delete_record_write, record_writes};
@@ -283,8 +283,37 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     // A save's changes and a conflict's record take those of the related records too.
     let extended_mut = (!many.is_empty() || !has_many.is_empty()).then(|| quote!(mut));
 
-    let labels = resource_labels(declaration)?;
-    let after_save = AfterSave::of(declaration, &labels)?;
+    let built_labels = resource_labels(declaration)?;
+    // Where no registration is at hand, as in the typed URLs, a configurable resource's labels are
+    // those of its configuration's `Default`, which `Panel::resource` registers.
+    let (labels, built_labels, labels_of) = match &args.configuration {
+        Some(configuration) => (
+            quote!(labels_of(&<#configuration as ::core::default::Default>::default())),
+            quote!(labels_of(&configuration)),
+            quote_spanned! {configuration.span()=>
+                /// The resource's labels in the registration that `configuration` configures.
+                fn labels_of(configuration: &#configuration) -> ::halogen::macro_support::Labels {
+                    #built_labels
+                }
+
+                const _: fn() = || {
+                    fn is_configuration<T: ::halogen::ResourceConfiguration>() {}
+                    is_configuration::<#configuration>();
+                };
+            },
+        ),
+        None => (built_labels.clone(), built_labels, TokenStream::new()),
+    };
+    // A save redirects under the slug of the registration that it came through, which `saved` has
+    // in its scope.
+    let saved_labels = match &args.configuration {
+        Some(configuration) => quote!({
+            let declared: #configuration = ::core::default::Default::default();
+            labels_of(scope.0.unwrap_or(&declared))
+        }),
+        None => labels.clone(),
+    };
+    let after_save = AfterSave::of(declaration, &saved_labels)?;
     let navigation = Navigation::of(declaration)?;
     let record_title_attribute = record_title_attribute(args.record_title_attribute.as_ref());
     let transactions = Transactions::of(
@@ -321,7 +350,8 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     let delete_record_write = delete_record_write(declaration, &lifecycle, model_delete);
 
     let construct_fields = &mode.construct_fields;
-    let construct_fields = quote!(#construct_fields infolist, export, import, problems,);
+    let configuration_field = args.configuration.as_ref().map(|_| quote!(configuration,));
+    let construct_fields = quote!(#construct_fields infolist, export, import, problems, #configuration_field);
     let projection = if args.without_projection {
         Projection::whole(&construct_fields)
     } else {
@@ -352,7 +382,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         filter_relationship_options: &filters.options,
         capabilities: &capabilities.methods,
         create_action_write: &saving.create_action_write,
-        page_methods: &page_methods(declaration, &title_column),
+        page_methods: &page_methods(declaration, &title_column)?,
     };
     let check_version = version.check(
         &transactions.lock_versioned,
@@ -417,7 +447,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         columns: &columns,
         relationship_keys: &relationship_keys,
         rule_columns: &rule_columns,
-        labels: &labels,
+        labels: &built_labels,
         action_lists: &action_lists,
         construct: &construct,
     });
@@ -455,6 +485,8 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     let sort_columns = sort_columns(model, table, &table_columns);
     let items = [
         tenancy.items,
+        labels_of,
+        record_titles(declaration)?,
         constructor,
         write_impls,
         mode.items,
@@ -498,7 +530,13 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         resource_impls,
     ];
     let action_fields = &mode.action_fields;
-    let fields = quote!(#action_fields #attributes_fields);
+    let configuration_field = args.configuration.as_ref().map(|configuration| {
+        quote! {
+            /// The configuration of the resource's registration.
+            configuration: #configuration,
+        }
+    });
+    let fields = quote!(#action_fields #attributes_fields #configuration_field);
     expansion(declaration, &block, &fields, &row_structs, &items)
 }
 
@@ -817,6 +855,94 @@ mod tests {
                 TokenStream::new()
             )
             .contains("nested resource")
+        );
+    }
+
+    #[test]
+    fn a_simple_resource_has_no_create_or_edit_page_header() {
+        let simple = |extra: TokenStream| {
+            expand(
+                quote!(model = Tag, policy = TagPolicy, simple),
+                quote!(
+                    impl TagResource {
+                        fn form(form: Form<Tag>) -> Form<Tag> {
+                            form
+                        }
+
+                        fn table(table: Table<Tag>) -> Table<Tag> {
+                            table
+                        }
+
+                        #extra
+                    }
+                ),
+            )
+        };
+        let tokens = simple(TokenStream::new()).unwrap().to_string();
+        assert!(
+            !tokens.contains("add :: < :: halogen :: action :: ViewAction >"),
+            "{tokens}"
+        );
+        for hook in ["create_header_actions", "edit_header_actions"] {
+            let name = quote::format_ident!("{hook}");
+            let error = simple(quote!(
+                fn #name(actions: Actions<Self>) -> Actions<Self> {
+                    actions
+                }
+            ))
+            .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "a simple resource creates and edits its records in its list's modals, which have no header, so \
+                     it has no `{hook}`: remove it, or remove `simple` to give the records their own pages"
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn a_configurable_resource_builds_each_registration_with_its_configuration() {
+        let post = |args: TokenStream| {
+            expand(
+                quote!(model = Post, policy = PostPolicy, #args),
+                quote!(
+                    impl PostResource {
+                        fn form(form: Form<Post>) -> Form<Post> {
+                            form
+                        }
+
+                        fn table(table: Table<Post>) -> Table<Post> {
+                            table
+                        }
+                    }
+                ),
+            )
+        };
+        let tokens = post(quote!(configuration = Shelf)).unwrap().to_string();
+        for code in [
+            "pub fn with_configuration (configuration : Shelf) -> Self",
+            "Self :: with_configuration (:: core :: default :: Default :: default ())",
+            "fn labels_of (configuration : & Shelf)",
+            "pub fn configured_url (configuration : & Shelf",
+            "struct Scope < 'a > (:: core :: option :: Option < & 'a Shelf >)",
+            ":: halogen :: ResourceConfiguration :: has_create_page (& self . configuration)",
+        ] {
+            assert!(tokens.contains(code), "{code} in {tokens}");
+        }
+        let tokens = post(TokenStream::new()).unwrap().to_string();
+        assert!(!tokens.contains("with_configuration"), "{tokens}");
+
+        let error = post(quote!(
+            configuration = Shelf,
+            parent = AuthorResource,
+            parent_relationship = Post::user
+        ))
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("a nested resource lives under its parent record's pages")
         );
     }
 }

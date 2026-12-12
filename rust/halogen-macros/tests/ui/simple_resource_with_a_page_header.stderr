@@ -1,0 +1,13 @@
+error: a simple resource creates and edits its records in its list's modals, which have no header, so it has no `edit_header_actions`: remove it, or remove `simple` to give the records their own pages
+  --> tests/ui/simple_resource_with_a_page_header.rs:19:8
+   |
+19 |     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+   |        ^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `CategoryPolicy` and `User`
+ --> tests/ui/simple_resource_with_a_page_header.rs:6:25
+  |
+6 | use support::{Category, CategoryPolicy, User};
+  |                         ^^^^^^^^^^^^^^  ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default

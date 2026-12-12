@@ -34,7 +34,7 @@ use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::Desk;
 use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
-use self::resources::PostResource;
+use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
     AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OauthClient, PostPolicy,
@@ -203,6 +203,8 @@ pub fn panel() -> Panel<User> {
         .dashboard::<dashboard::AdminDashboard>()
         .dashboard::<dashboard::AudienceDashboard>()
         .resource::<resources::PostResource>()
+        // The archive: the posts published more than 90 days ago, beside the whole shelf.
+        .configured_resource(PostResource::with_configuration(Shelf::Archived))
         .resource::<resources::CommentResource>()
         .resource::<resources::CategoryResource>()
         .resource::<resources::TagResource>()

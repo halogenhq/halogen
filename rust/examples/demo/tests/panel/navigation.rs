@@ -1,7 +1,7 @@
 //! The sidebar: the magazine's four desks with their sorted items, the panel's own items, the Activity
-//! page's item under Administration (T53.5), Categories under Posts (T50.7), the Website cluster's one
-//! item (T50.3), the resources left out of it, the items each role may see (T23.1), the Calendar's
-//! badge and the sidebar's collapsed state (T23.6).
+//! page's item under Administration (T53.5), Categories under Posts (T50.7), the archive of posts
+//! beside them (T50.6), the Website cluster's one item (T50.3), the resources left out of it, the
+//! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6).
 
 use app::admin::resources::TagResource;
 use app::models::Role;
@@ -42,7 +42,16 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     assert_eq!(
         sidebar(&page),
         json!([
-            ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments", "Media"]],
+            [
+                "Newsroom",
+                [
+                    ["Posts", ["Categories"]],
+                    "Archived posts",
+                    "New post",
+                    "Comments",
+                    "Media"
+                ]
+            ],
             ["Events", ["Meetups", "Venues", "Calendar"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             [
@@ -61,11 +70,12 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.0.items.0.sort", 1)
         .equals("panel.navigation.0.items.0.children.0.url", "/admin/forge/categories")
         .equals("panel.navigation.0.items.0.children.0.icon", "folder")
+        .equals("panel.navigation.0.items.1.url", "/admin/forge/archived-posts")
         .equals(
-            "panel.navigation.0.items.1.url",
+            "panel.navigation.0.items.2.url",
             "http://localhost/admin/forge/posts/create",
         )
-        .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
+        .missing("panel.navigation.0.items.2.shouldOpenUrlInNewTab")
         .equals("panel.navigation.3.items.1.url", "/admin/forge/website")
         .equals("panel.navigation.3.items.1.icon", "globe")
         .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
@@ -86,7 +96,10 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Author,
             json!([
-                ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments"]],
+                [
+                    "Newsroom",
+                    [["Posts", ["Categories"]], "Archived posts", "New post", "Comments"]
+                ],
                 ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff", "Website"]],
@@ -95,7 +108,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Contributor,
             json!([
-                ["Newsroom", ["Posts", "New post", "Comments"]],
+                ["Newsroom", ["Posts", "Archived posts", "New post", "Comments"]],
                 ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
@@ -104,7 +117,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Moderator,
             json!([
-                ["Newsroom", [["Posts", ["Categories"]], "Comments"]],
+                ["Newsroom", [["Posts", ["Categories"]], "Archived posts", "Comments"]],
                 ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Overview", "Subscribers", "Issues"]],
             ]),

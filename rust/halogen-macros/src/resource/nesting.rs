@@ -71,8 +71,8 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
             true => (quote!(simple_url), quote!(true)),
             false => (quote!(url), quote!(false)),
         };
-        return Nesting {
-            scope_items: quote! {
+        let scope_items = match &args.configuration {
+            None => quote! {
                 /// A resource reaches its records through its `query` alone.
                 #[derive(Clone, Copy, Default)]
                 struct Scope<'a>(::core::marker::PhantomData<&'a ()>);
@@ -92,6 +92,30 @@ pub(super) fn nesting(args: &Args, context: &Context) -> Nesting {
                     narrow(ResourceModel::query(), user.into())
                 }
             },
+            Some(configuration) => quote! {
+                /// A configurable resource reaches its records through its `query` with the configuration
+                /// of its registration, and with the configuration's `Default` where no registration
+                /// is at hand.
+                #[derive(Clone, Copy, Default)]
+                struct Scope<'a>(::core::option::Option<&'a #configuration>);
+
+                impl #resource {
+                    fn current_scope(&self) -> Scope<'_> {
+                        Scope(::core::option::Option::Some(&self.configuration))
+                    }
+                }
+
+                /// The records that the user, or a guest with `None`, may reach through the resource.
+                fn scoped<'u>(
+                    user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                    scope: Scope<'_>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    narrow_in(ResourceModel::query(), user.into(), scope)
+                }
+            },
+        };
+        return Nesting {
+            scope_items,
             urls: quote! {
                 /// The URL of one of the resource's pages in the panel `Admin`, as in
                 /// `PostResource::url(ResourcePage::Edit(&post.id))`.

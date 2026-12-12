@@ -169,9 +169,9 @@ pub trait ResourceIdentity<U>: Send + Sync {
     fn route_key_of<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>>;
 
     /// The title of `record`, a record of the resource's model: what the resource's `record_title`
-    /// gives it, which the record carries under [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else
-    /// the value of its `record_title_attribute`, or its route key. A record of another model is a
-    /// `500`.
+    /// hook gives it, which the pages' records carry under
+    /// [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else the value of its
+    /// `record_title_attribute`, or its route key. A record of another model is a `500`.
     fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
         let _ = record;
         Err(laravel::abort(500))
@@ -623,8 +623,9 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
 
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
-    /// one but a simple resource, which creates in its list's modal, and a store-backed resource
-    /// whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
+    /// one but a simple resource, which creates in its list's modal, a registration whose
+    /// [`ResourceConfiguration`](crate::ResourceConfiguration) creates no records, and a store-backed
+    /// resource whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
     fn has_create_page(&self) -> bool {
         true
     }

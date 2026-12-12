@@ -12,6 +12,7 @@ mod moderation;
 mod queue;
 mod realtime;
 mod saved_views;
+mod titles;
 mod trash;
 mod undo;
 mod website;

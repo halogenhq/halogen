@@ -72,6 +72,9 @@ pub(crate) struct Args {
     pub simple: bool,
     /// The `#[halogen::cluster]` that the resource joins, `WebsiteCluster` in `cluster = WebsiteCluster`.
     pub cluster: Option<Path>,
+    /// The `ResourceConfiguration` that each registration of the resource is built with, `Shelf` in
+    /// `configuration = Shelf`.
+    pub configuration: Option<Path>,
     /// The panel's global search of the resource's records, which `globally_searchable_attributes`
     /// opts into.
     pub global_search: Option<GlobalSearchArgs>,
@@ -123,7 +126,7 @@ impl Args {
     pub(crate) fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version, mut input) = (None, None, None, None, None);
         let (mut parent, mut parent_relationship): (Option<Path>, Option<Expr>) = (None, None);
-        let (mut simple, mut cluster) = (false, None);
+        let (mut simple, mut cluster, mut configuration) = (false, None, None);
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut autosave, mut soft_deletes): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
@@ -210,6 +213,9 @@ impl Args {
             }
             if meta.path.is_ident("cluster") {
                 return set(&mut cluster, &meta);
+            }
+            if meta.path.is_ident("configuration") {
+                return set(&mut configuration, &meta);
             }
             if meta.path.is_ident("tenant") {
                 return set(&mut tenant, &meta);
@@ -338,7 +344,8 @@ impl Args {
                  `navigation_parent_item`, `navigation_active_icon`, `navigation`, `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
                  `without_version_check`, `without_activity_log`, `discussions`, `max_content_width`, `without_sticky_form_actions`, \
                  `autosave`, `input`, \
-                 `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `globally_searchable_attributes`, \
+                 `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `configuration`, \
+                 `globally_searchable_attributes`, \
                  `global_search_results_limit`, `global_search_sort`, `split_global_search_terms`, `tenant`, \
                  `tenant_ownership_relationship`, `without_tenant_scope` or `requires_tenant_subscription`",
             ))
@@ -430,6 +437,13 @@ impl Args {
                 "a nested resource's records have their own create and edit pages: remove `simple`",
             ));
         }
+        if let (Some(parent), Some(_)) = (&parent, &configuration) {
+            return Err(syn::Error::new_spanned(
+                parent,
+                "a nested resource lives under its parent record's pages, which the panel registers once: remove \
+                 `configuration`",
+            ));
+        }
         Ok(Self {
             model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
@@ -461,6 +475,7 @@ impl Args {
             soft_deletes,
             simple,
             cluster,
+            configuration,
             global_search,
             tenancy: TenancyArgs {
                 requires_tenant_subscription,
@@ -835,13 +850,14 @@ const STORE_USAGE: &str = "expected `#[halogen::resource(store = MediaStore, pol
 
 /// The arguments of a resource over a model that a store-backed resource has no use for, with what
 /// each needs.
-const MODEL_ARGUMENTS: [(&str, &str); 13] = [
+const MODEL_ARGUMENTS: [(&str, &str); 14] = [
     ("version", "a model's version column"),
     ("input", "a model's write hooks"),
     ("parent", "a model's relation to its parent"),
     ("parent_relationship", "a model's relation to its parent"),
     ("soft_deletes", "a model's deletion time"),
     ("simple", "a model's list modals"),
+    ("configuration", "a model's query scope"),
     ("database_transactions", "a model's database transaction"),
     ("without_projection", "a model's serialized record"),
     ("discussions", "a model's records"),

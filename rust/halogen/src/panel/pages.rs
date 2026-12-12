@@ -109,14 +109,18 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Adds `resource`, a resource built with a configuration value, as
-    /// `.configured_resource(PostResource::with(Shelf::Archived))` adds the posts again, under the slug,
-    /// labels and query scope that the configuration gives them, beside those that
-    /// [`resource`](Self::resource) adds. Each registration has its own pages, navigation item and
-    /// URLs, which the resource's `url_for(config, page)` links to.
+    /// Adds `resource`, a resource built with a [`ResourceConfiguration`](crate::ResourceConfiguration),
+    /// as `.configured_resource(PostResource::with_configuration(Shelf::Archived))` adds the posts
+    /// again, under the slug, labels, query scope and create page that the configuration gives them,
+    /// beside those that [`resource`](Self::resource) adds with the configuration's `Default`. Each
+    /// registration has its own pages, navigation item and URLs, which the resource's
+    /// `configured_url(&Shelf::Archived, page)` links to. The first registration of a type stands for
+    /// it where the type names it: a navigation item of
+    /// [`NavigationItem::resource`](crate::NavigationItem::resource), a relationship, and the global
+    /// search, which searches its records once.
     ///
     /// The panel fails to boot as with [`resource`](Self::resource), and when the configuration's
-    /// slug is another registration's.
+    /// slug is another registration's or isn't in kebab case.
     pub fn configured_resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         self.checks.resource(short_name::<R>(), &resource);
         // The first registration of a type stands for it, as `NavigationItem::resource::<R>()` names it.

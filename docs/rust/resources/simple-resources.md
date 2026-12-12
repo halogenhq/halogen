@@ -14,7 +14,7 @@ filament: Simple resource
 
 Keep the list visible while users create and edit short records in modals.
 
-Start with a [resource](index.md), or generate one with `make:halogen-resource Category --simple`. Use full record pages when the form and related work need more space.
+Start with a [resource](index.md), or generate one with `make:halogen-resource Category --simple`. Use full record pages when the form and the work around a record need more space.
 
 ## Declare modal editing
 
@@ -63,7 +63,7 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-**New category**, **Edit** and row clicks open the modal. The View page remains available, while standalone Create and Edit paths return `404`.
+**New category**, **Edit** and row clicks open the modal. The View page remains available, while the Create and Edit paths return `404`.
 
 ## Link directly to a form
 
@@ -74,13 +74,19 @@ impl CategoryResource {
 
 Search, filters and pagination may remain in the URL. Closing the form removes its modal query value. Typed `ResourcePage` links select these URLs automatically.
 
-A direct visit loads List and modal data together. Opening a form from List requests only modal data and loads form code when needed.
+A direct visit loads the list and the modal's data together. Opening a form from the list requests only the modal's data and loads the form's code when needed.
 
 ## Retain the resource checks
 
-Modals use the manager form path with resource rules, typed values, hooks and events. Edit carries a version for conflicts. A `form_locked` reason makes fields read-only.
+Modals use the manager form path with the resource's rules, typed values, hooks and events. Edit carries a version for conflicts. A `form_locked` reason makes the fields read-only.
 
-Successful saves close the modal, flash the configured message and reload rows without losing table state. Invalid input keeps it open. Modals save through their buttons and don't autosave. Page redirect preferences don't apply because the list remains the destination.
+A successful save closes the modal, flashes the configured message and reloads the rows without losing the table's state. Invalid input keeps the modal open. Modals save through their buttons and don't autosave. Page redirect preferences don't apply, because the list remains the destination.
+
+## Keep record actions in the rows
+
+The create and edit modals have no header, so a simple resource has no page header for them. Declaring `create_header_actions` or `edit_header_actions` on a simple resource is a compile error that names the function and suggests removing it, or removing `simple` to give the records their own pages. The edit page's default View and Delete actions aren't offered either.
+
+Put a record's actions in `record_actions`, which the rows show, and the list's own actions in `index_header_actions`. The View page keeps its header, which `view_header_actions` declares.
 
 ## Use a slide-over
 
@@ -136,10 +142,9 @@ fn table(table: Table<Category>) -> Table<Category> {
 # fn main() {}
 ```
 
-Otherwise the control clears the form for another entry. `EditAction::save_with` can replace a modal write while retaining validation, hooks and version checks; [replacement writes](replacing-writes.md) describes its signature.
+Otherwise the control clears the form for another entry. `EditAction::save_with` can replace a modal write while keeping validation, hooks and version checks; [replacement writes](replacing-writes.md) describes its signature.
 
 Test both modal query links and denied submissions. A hidden trigger doesn't prevent a user from constructing a URL.
-
 
 ## See also
 

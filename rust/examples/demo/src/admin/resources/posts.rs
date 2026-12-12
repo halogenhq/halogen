@@ -12,6 +12,7 @@ use halogen::form::{
 use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
+use halogen::schema::PageHeading;
 use halogen::table::{
     Alignment, CheckboxColumn, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid,
     FiltersLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode,
@@ -19,13 +20,13 @@ use halogen::table::{
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
-    Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
-    SubNavigation, Width,
+    Color, HasColor, HasDescription, HasIcon, HasOptions, HeadingPage, Icon, Notification, NotificationAction,
+    ResourceConfiguration, ResourcePage, Status, SubNavigation, Width,
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::storage;
-use laravel::time::{Timestamp, civil};
+use laravel::time::{Dates, Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -54,6 +55,36 @@ pub struct ReadingTime {
     pub max: Option<i32>,
 }
 
+/// The shelves that the staff panel lists posts on: every post, and the archive, the posts published
+/// more than 90 days ago, which editors go back to for corrections and search updates. A post starts
+/// on the whole shelf, so the archive creates none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shelf {
+    #[default]
+    All,
+    Archived,
+}
+
+impl ResourceConfiguration for Shelf {
+    fn slug(&self) -> Option<&str> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some("archived-posts"),
+        }
+    }
+
+    fn plural_model_label(&self) -> Option<Label> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some(Newsroom::ArchivedPosts.into()),
+        }
+    }
+
+    fn has_create_page(&self) -> bool {
+        *self == Self::All
+    }
+}
+
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
 /// writer co-edit a post, so each save counts in `lock_version`, and talk it over in its review thread,
 /// where a mention notifies only those who may read the post. Its list is the widest, so its pages
@@ -73,13 +104,34 @@ pub struct ReadingTime {
     record_title_attribute = Post::title,
     max_content_width = Width::Full,
     autosave = Duration::from_secs(5),
-    globally_searchable_attributes = [Post::title, Post::excerpt]
+    globally_searchable_attributes = [Post::title, Post::excerpt],
+    configuration = Shelf
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
-    /// calendar and the global search keep to it too.
-    pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
-        query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)))
+    /// calendar and the global search keep to it too. The archive holds the posts published more
+    /// than 90 days ago.
+    pub fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post> {
+        let query = query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)));
+        match shelf {
+            Shelf::All => query,
+            Shelf::Archived => query
+                .filter(Post::published.eq(true))
+                .filter(Post::published_at.lt(Timestamp::now().minus(90.days()))),
+        }
+    }
+
+    /// The list says which shelf it shows under its title.
+    fn page_heading(page: HeadingPage<'_, Post>, _user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+        let subheading = match (page, shelf) {
+            (HeadingPage::Index, Shelf::All) => Some(Newsroom::PostsSubheading.message()),
+            (HeadingPage::Index, Shelf::Archived) => Some(Newsroom::ArchivedPostsSubheading.message()),
+            _ => None,
+        };
+        Ok(PageHeading {
+            subheading,
+            ..PageHeading::default()
+        })
     }
 
     /// The details of a post that the global search finds: who wrote it and where it runs, which tell

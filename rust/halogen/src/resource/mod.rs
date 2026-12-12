@@ -3,6 +3,7 @@
 
 mod additions;
 mod capabilities;
+mod configuration;
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
@@ -25,6 +26,7 @@ pub use self::capabilities::{
     ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema,
     ResourceTenancy, ResourceWrites,
 };
+pub use self::configuration::{ResourceConfiguration, configured_labels};
 use crate::Notification;
 use crate::form::{FieldAccess, FormData};
 use crate::i18n::Label;
@@ -37,20 +39,30 @@ use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, TAB, read_filter_
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A page of a resource whose heading [`ResourceNavigation::page_heading`] sets.
-#[derive(Clone, Copy)]
-pub enum HeadingPage<'a> {
+/// A page of a resource whose heading [`ResourceNavigation::page_heading`] sets, with the record of
+/// the edit and View pages: erased for the panel, and a record of the resource's model `M` for its
+/// `page_heading` hook, as `HeadingPage<'_, Post>`.
+pub enum HeadingPage<'a, M: ?Sized + 'a = dyn Any + Send + Sync> {
     /// The list.
     Index,
     /// The create page.
     Create,
-    /// The edit page of the record, a record of the resource's model.
-    Edit(&'a (dyn Any + Send + Sync)),
-    /// The View page of the record, a record of the resource's model.
-    View(&'a (dyn Any + Send + Sync)),
+    /// The edit page of the record.
+    Edit(&'a M),
+    /// The View page of the record.
+    View(&'a M),
 }
 
-impl fmt::Debug for HeadingPage<'_> {
+// Written out, as a derive would bound `M` by `Clone`.
+impl<M: ?Sized> Clone for HeadingPage<'_, M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<M: ?Sized> Copy for HeadingPage<'_, M> {}
+
+impl<M: ?Sized> fmt::Debug for HeadingPage<'_, M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Index => "Index",
