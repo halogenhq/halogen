@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/routing"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -78,17 +77,6 @@ func (r *Resource[M, U]) viewState(ctx context.Context, state schema.TableState)
 	}
 
 	return kept, nil
-}
-
-// savedViewRoutes registers the routes that save, change and delete a
-// user's views of the resource's list, under its slug.
-func (p *Panel[U]) savedViewRoutes(route *routing.Router, pages *resourcePages[U]) {
-	if p.savedViews == nil {
-		return
-	}
-	route.Post("/saved-views", pages.storeView).Name("saved-views.store")
-	route.Patch("/saved-views/{view}", pages.updateView).Name("saved-views.update")
-	route.Delete("/saved-views/{view}", pages.destroyView).Name("saved-views.destroy")
 }
 
 // storeView saves the list's state as a view of the user's:
@@ -289,7 +277,7 @@ func (pg *resourcePages[U]) defaultView(r *web.Request, table schema.Table) (*we
 	if err != nil || state.Query == "" {
 		return nil, err
 	}
-	index, err := panelURL(r, slug, "index")
+	index, err := pageURL(r, pg.resource, "index", "")
 	if err != nil {
 		return nil, err
 	}

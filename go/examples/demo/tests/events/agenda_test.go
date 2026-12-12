@@ -99,3 +99,12 @@ func subURLs(items []schema.SubNavigationItem) []string {
 
 	return found
 }
+
+func TestEachMeetupKeepsItsOwnDefaultAgendaView(t *testing.T) {
+	client := tests.New(t)
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor").WithoutRedirects()
+	const agenda = "/admin/forge/meetups/6/agenda-items"
+	halogentest.ResourceAt(agenda).SaveView(t, editor.From(agenda), halogentest.View{Name: "Talks", Query: "search=web", IsDefault: true}).AssertFound()
+	editor.Get(agenda).AssertRedirect(agenda + "?search=web")
+	halogentest.AssertSavedViewMissing(t, editor.Get("/admin/forge/meetups/7/agenda-items").AssertOK(), "Talks")
+}

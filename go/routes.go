@@ -110,6 +110,11 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, resolve func(r *web.Reque
 	route.Post("/form-actions/{action}", handle((*resourcePages[U]).formAction)).Name("form-actions")
 	route.Post("/bulk-actions/{action}", handle((*resourcePages[U]).bulkAction)).Name("bulk-actions").Middleware(precognitive)
 	route.Post("/actions/{action}", handle((*resourcePages[U]).resourceAction)).Name("resource-actions").Middleware(precognitive)
+	if p.savedViews != nil {
+		route.Post("/saved-views", handle((*resourcePages[U]).storeView)).Name("saved-views.store")
+		route.Patch("/saved-views/{view}", handle((*resourcePages[U]).updateView)).Name("saved-views.update")
+		route.Delete("/saved-views/{view}", handle((*resourcePages[U]).destroyView)).Name("saved-views.destroy")
+	}
 	route.Post("/reorderings", handle((*resourcePages[U]).reorderings)).Name("reorderings")
 	route.Patch("/{record}/columns/{column}", handle((*resourcePages[U]).updateColumn)).Name("columns.update")
 	route.Get("/fields/{field}/options", handle((*resourcePages[U]).fieldOptions)).Name("fields.options")
@@ -140,7 +145,6 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, resolve func(r *web.Reque
 	}
 	route.Post("/", pages.store).Name("store").Middleware(precognitive)
 	route.Get("/{record}", pages.show).Name("show")
-	p.savedViewRoutes(route, pages)
 	p.transferRoutes(route, pages)
 	p.childRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
