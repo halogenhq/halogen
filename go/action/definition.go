@@ -32,6 +32,7 @@ type Definition[M, I any] struct {
 
 	name                 string
 	requiresConfirmation bool
+	confirmPassword      bool
 	schema               func(in *I) []form.Component
 	visible              func(record *M) bool
 	disabled             func(record *M) bool
@@ -72,6 +73,12 @@ func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 func (d *Definition[M, I]) RequiresConfirmation() *Definition[M, I] {
 	d.requiresConfirmation = true
 
+	return d
+}
+
+// RequiresPasswordConfirmation requires a recent identity check before the action runs.
+func (d *Definition[M, I]) RequiresPasswordConfirmation() *Definition[M, I] {
+	d.confirmPassword = true
 	return d
 }
 
@@ -309,6 +316,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Schema: schema.Action{
 			Name:                           name,
 			RequiresConfirmation:           d.requiresConfirmation,
+			RequiresPasswordConfirmation:   flagOn(d.confirmPassword),
 			DeselectRecordsAfterCompletion: flagOn(d.deselect),
 			InModal:                        flagOn(d.inModal),
 			RequiresVersion:                flagOn(d.requiresVersion),

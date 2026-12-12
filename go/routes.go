@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"strings"
@@ -8,6 +9,9 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/schema"
 )
 
 // routes registers the panel's routes under its path, each named
@@ -47,9 +51,18 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			route.Post("/"+p.loginSlug(), p.login)
 			p.passwordResetRoutes(route)
 		})
-		signedIn := route.Middleware(web.MiddlewareFunc(p.authenticate), web.MiddlewareFunc(p.admit))
+		signedIn := route.Middleware(p.MembersOnly(p.authenticate), p.MembersOnly(p.admit))
 		signedIn.Post("/logout", p.logout).Name("logout")
 		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
+		p.MountAccounts(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accounts.AccountRoutes[U]{
+			Path: p.path, Login: p.path + "/" + p.loginSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
+			Access: p.access, MFA: p.mfa, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
+			Trans: p.trans, Throttled: p.throttled, Render: render, PasswordField: p.newPasswordSchema,
+			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
+			LoginFailed: func(r *web.Request, login string) { dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()}) },
+			Lockout:     func(r *web.Request, login string) { dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()}) },
+			Notify:      func(ctx context.Context, toast schema.Notification) { (&Notification{toast: toast}).send(ctx) },
+		})
 		p.extensionRoutes(route, member)
 		p.accountRoutes(route, member)
 		if p.tenancy == nil {
@@ -84,6 +97,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		}
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
+		p.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
 		route.Prefix("/" + slug).Name(dotted(slug) + ".").Group(func(route *routing.Router) {
 			p.recordRoutes(route, func(*web.Request) (*resourcePages[U], error) { return pages, nil }, pages)
 			p.nestedRoutes(route, resource)
