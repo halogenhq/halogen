@@ -35,7 +35,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 						Schema(
 							form.NewTextInput(&p.Price).Prefix("$").Required().MinValue(0),
 							form.NewTextInput(&p.SKU).Required().MaxLength(32).Unique(),
-							form.NewTextInput(&p.Stock).Required().MinValue(0).Suffix("units"),
+							form.NewTextInput(&p.Stock).MinValue(0).Suffix("units"),
 						),
 				),
 			)

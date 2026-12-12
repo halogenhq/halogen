@@ -1,7 +1,7 @@
 // Package scenes holds the Go samples of the docs to the Rust edition's
-// scenes: what each previewed sample builds with Go's builders, a form, a
-// table or a record action, is that part of the Rust scene of the same ID,
-// which stands for both editions.
+// scenes: what each previewed sample builds with Go's builders, a form, the
+// fields of an input struct, a table or a record action, is that part of the
+// Rust scene of the same ID, which stands for both editions.
 package scenes
 
 import (
@@ -91,6 +91,12 @@ var scenes = map[string]func() resource{
 	"tables/query-filter/4":      orderTable(queryfilter.OrdersTable),
 }
 
+// inputScenes builds the fields of each previewed Go sample over an input
+// struct, by its ID, as the modal of an action on orders holds them.
+var inputScenes = map[string]func() resource{
+	"forms/text-input/7": inputForm(textinput.RevealableFields),
+}
+
 // resource is what a scene reads of a sample's resource.
 type resource interface {
 	Boot() error
@@ -123,18 +129,50 @@ func TestEachPreviewedSampleDrawsItsRustScene(t *testing.T) {
 			case strings.HasPrefix(id, "tables/"):
 				part, built, want = "table", declared.Table, scene.Resource.Table
 			}
-			got, err := json.Marshal(built)
+			compare(t, part, built, want)
+		})
+	}
+}
+
+// compare fails t unless built, written as JSON, is want, the part of the
+// Rust scene that it draws.
+func compare(t *testing.T, part string, built, want any) {
+	t.Helper()
+	got, err := json.Marshal(built)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drawn any
+	if err := json.Unmarshal(got, &drawn); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(drawn, want) {
+		wanted, _ := json.Marshal(want)
+		t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
+	}
+}
+
+// An input struct's fields have no record and no resource, so the Rust scene
+// draws them as an empty Create form in the resource's default columns, which
+// an action's modal doesn't carry: the test compares the fields alone.
+func TestEachPreviewedInputSampleDrawsItsRustFields(t *testing.T) {
+	for id, build := range inputScenes {
+		t.Run(id, func(t *testing.T) {
+			r := build()
+			if err := r.Boot(); err != nil {
+				t.Fatal(err)
+			}
+			declared, err := r.Declared(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
-			var drawn any
-			if err := json.Unmarshal(got, &drawn); err != nil {
-				t.Fatal(err)
+			var scene struct {
+				Form struct {
+					Components any `json:"components"`
+				} `json:"form"`
 			}
-			if !reflect.DeepEqual(drawn, want) {
-				wanted, _ := json.Marshal(want)
-				t.Errorf("the Go sample's %s isn't the Rust scene's\n got: %s\nwant: %s", part, got, wanted)
-			}
+			read(t, filepath.Join(previews, id+".json"), &scene)
+			compare(t, "fields", declared.Table.RecordActions[0].Action.Schema, scene.Form.Components)
 		})
 	}
 }
@@ -154,7 +192,8 @@ func TestEachRegionWithARustSceneHasOne(t *testing.T) {
 		for _, match := range region.FindAllSubmatch(source, -1) {
 			id := string(match[1])
 			if _, err := os.Stat(filepath.Join(previews, id+".json")); err == nil {
-				if _, ok := scenes[id]; !ok {
+				_, ok := scenes[id]
+				if _, input := inputScenes[id]; !ok && !input {
 					t.Errorf("%s holds the region %s, whose Rust sample has a scene, which scenes doesn't build", path, id)
 				}
 			}
@@ -248,4 +287,28 @@ func order(build func(o *models.Order) *form.Form) func() resource {
 			Form(build).
 			Table(func(o *models.Order) *table.Table { return table.New(table.NewTextColumn(&o.Number)) })
 	}
+}
+
+// inputForm returns the resource of orders whose record action's modal holds
+// a sample's fields over an input struct I.
+func inputForm[I any](build func(in *I) []form.Component) func() resource {
+	return orderActions(action.NewRecordAction(fields[I]{build: build}))
+}
+
+// fields is an action whose modal holds the fields that build returns over
+// an input struct I.
+type fields[I any] struct {
+	build func(in *I) []form.Component
+}
+
+func (f fields[I]) Definition(d *action.Definition[models.Order, I]) *action.Definition[models.Order, I] {
+	return d.Schema(f.build)
+}
+
+func (fields[I]) Authorize(context.Context, *models.User, *models.Order) error {
+	return nil
+}
+
+func (fields[I]) Handle(context.Context, *models.Order, *models.User, I) (*action.Result, error) {
+	return action.Success(""), nil
 }
