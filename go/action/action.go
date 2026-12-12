@@ -205,6 +205,7 @@ func (a *FormAction[M, U]) BindFormAction(probe *bind.Probe) (bind.FormAction, e
 		Model:     reflect.TypeFor[M](),
 		User:      reflect.TypeFor[U](),
 		RateLimit: bound.RateLimit,
+		Denied:    bound.Denied,
 		Authorize: func(ctx context.Context, record any) error {
 			typed, _ := record.(*M)
 			return a.action.Authorize(ctx, auth.User[U](ctx), typed)

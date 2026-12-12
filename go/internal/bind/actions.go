@@ -247,6 +247,9 @@ type FormAction struct {
 	Modal func(ctx context.Context, record any) (schema.ActionModal, error)
 	// RateLimit is how often one user may run the action, nil for always.
 	RateLimit *rate.Limit
+	// Denied is how the page shows the action to a user whom its Authorize
+	// denies.
+	Denied Denied
 	// Section is the built-in that the action is in a section's footer, the
 	// one that saves the section alone.
 	Section schema.SectionAction

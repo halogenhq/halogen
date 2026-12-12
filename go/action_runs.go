@@ -917,7 +917,8 @@ func (pg *resourcePages[U]) reach(ctx context.Context, operation schema.Operatio
 // formActionStates returns what each of the form's actions that run on the
 // server is for the user on operation's page, by name: an action beside a
 // field that the page doesn't show them is left out, and so is one whose
-// Authorize denies them.
+// Authorize denies them, unless it shows the denial's message as a tooltip
+// or a toast.
 func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Operation, record any) (map[string]schema.RecordActionState, error) {
 	states := map[string]schema.RecordActionState{}
 	lists, ok := pg.resource.(actionLists)
@@ -932,16 +933,25 @@ func (pg *resourcePages[U]) formActionStates(r *web.Request, operation schema.Op
 		if !action.IsServer() || (action.Field != "" && !reach.isShown(action.Field)) {
 			continue
 		}
+		state := schema.RecordActionState{}
 		if action.Authorize != nil {
-			allowed, err := isAllowed(action.Authorize(r, record))
+			denial, err := denialOf(action.Authorize(r, record))
 			if err != nil {
 				return nil, err
 			}
-			if !allowed {
-				continue
+			if denial != nil {
+				message, ok := denialMessage(denial)
+				switch {
+				case ok && action.Denied == bind.DeniedTooltip:
+					state = schema.RecordActionState{Disabled: new(true), Tooltip: &message}
+				case ok && action.Denied == bind.DeniedNotification:
+					state = schema.RecordActionState{AuthorizationNotification: &message}
+				default:
+					continue
+				}
 			}
 		}
-		states[action.Schema.Name] = schema.RecordActionState{}
+		states[action.Schema.Name] = state
 	}
 
 	return states, nil
