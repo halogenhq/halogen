@@ -127,6 +127,7 @@ cases! {
     nested_bulk_action => "nested/bulk-action",
     nested_cell_write => "nested/cell-write",
     nested_other_parent => "nested/other-parent",
+    lists_select_column_relationship => "lists/select-column-relationship",
     lists_cell_write_row => "lists/cell-write-row",
     lists_reorderings => "lists/reorderings",
 }

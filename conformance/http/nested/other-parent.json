@@ -4,6 +4,10 @@
     "persona": "editor",
     "steps": [
         {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
             "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items/19", "inertia": true },
             "response": { "status": 404 }
         },
