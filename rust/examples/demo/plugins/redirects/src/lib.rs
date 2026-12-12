@@ -28,6 +28,7 @@ mod resource;
 mod tests;
 
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use halogen::events::{RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::schema::PageComponent;
@@ -137,10 +138,13 @@ where
     /// transaction.
     fn services(&self, app: &mut Registrar) {
         app.migrations().add(migrations());
+        // Read once: a write event can run deep in a request, as a sync queue's import chunk does.
+        let posts: Arc<str> = R::default().identity().slug().into();
+        let (created, deleted) = (posts.clone(), posts.clone());
         app.events()
-            .listen_at_dispatch(keep_old_post_links::<U, R>)
-            .listen_at_dispatch(reserve_old_links::<U, R>)
-            .listen_at_dispatch(forget_deleted_posts::<U, R>);
+            .listen_at_dispatch(move |event: Event<RecordUpdated>| keep_old_post_links::<R>(posts.clone(), event))
+            .listen_at_dispatch(move |event: Event<RecordCreated>| reserve_old_links::<R>(created.clone(), event))
+            .listen_at_dispatch(move |event: Event<RecordDeleted>| forget_deleted_posts(deleted.clone(), event));
     }
 
     fn register(&self, panel: Panel<U, P>, config: &RedirectsConfig) -> Panel<U, P> {
@@ -244,19 +248,10 @@ impl HookComponent for RedirectsNotice {
     type Props = RedirectsNoticeProps;
 }
 
-/// Whether `resource`, a write event's, is the slug of the posts' resource `R`.
-fn is_posts<U, R: Resource<U> + Default>(resource: &str) -> bool {
-    R::default().identity().slug() == resource
-}
-
 /// Keeps the old link of a post whose title, and with it its slug, a save of the panel changed, in
-/// the save's transaction.
-pub async fn keep_old_post_links<U, R>(event: Event<RecordUpdated>) -> laravel::Result<()>
-where
-    U: RedirectsUser,
-    R: PostLinks + Resource<U>,
-{
-    if !is_posts::<U, R>(&event.resource) {
+/// the save's transaction. `posts` is the slug of the posts' resource.
+pub async fn keep_old_post_links<R: PostLinks>(posts: Arc<str>, event: Event<RecordUpdated>) -> laravel::Result<()> {
+    if event.resource != *posts {
         return Ok(());
     }
     let Some(title) = event.change(R::TITLE_FIELD) else {
@@ -272,13 +267,10 @@ where
     Ok(())
 }
 
-/// Refuses a new post a link that leads elsewhere, in the save's transaction.
-pub async fn reserve_old_links<U, R>(event: Event<RecordCreated>) -> laravel::Result<()>
-where
-    U: RedirectsUser,
-    R: PostLinks + Resource<U>,
-{
-    if !is_posts::<U, R>(&event.resource) {
+/// Refuses a new post a link that leads elsewhere, in the save's transaction. `posts` is the slug of
+/// the posts' resource.
+pub async fn reserve_old_links<R: PostLinks>(posts: Arc<str>, event: Event<RecordCreated>) -> laravel::Result<()> {
+    if event.resource != *posts {
         return Ok(());
     }
     match event.change(R::TITLE_FIELD).and_then(|title| title.new.as_str()) {
@@ -289,13 +281,10 @@ where
 
 /// Forgets the old links that the plugin kept for a post that the panel deleted, in the delete's
 /// transaction. An editor's redirect to the post stays, which the editors' notice then counts.
-pub async fn forget_deleted_posts<U, R>(event: Event<RecordDeleted>) -> laravel::Result<()>
-where
-    U: RedirectsUser,
-    R: PostLinks + Resource<U>,
-{
+/// `posts` is the slug of the posts' resource.
+pub async fn forget_deleted_posts(posts: Arc<str>, event: Event<RecordDeleted>) -> laravel::Result<()> {
     match event.key.as_i64() {
-        Some(post_id) if is_posts::<U, R>(&event.resource) => {
+        Some(post_id) if event.resource == *posts => {
             Redirect::query().filter(Redirect::post_id.eq(post_id)).delete().await?;
             Ok(())
         }

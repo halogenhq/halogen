@@ -4,9 +4,9 @@ error[E0277]: a date component can't show a column of type `String`
 9 |         TextColumn::new(Post::title).date(),
   |                                      ^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
   |
-  = help: the trait `DateTime` is not implemented for `String`
+  = help: the trait `halogen::DateTime` is not implemented for `String`
   = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
-help: the following other types implement trait `DateTime`
+help: the following other types implement trait `halogen::DateTime`
  --> src/model_column.rs
   |
   | impl DateTime for Timestamp {
@@ -36,9 +36,9 @@ error[E0277]: a date component can't show a column of type `bool`
 10 |         TextColumn::new(Post::published).since(),
    |                                          ^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
    |
-   = help: the trait `DateTime` is not implemented for `bool`
+   = help: the trait `halogen::DateTime` is not implemented for `bool`
    = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
-help: the following other types implement trait `DateTime`
+help: the following other types implement trait `halogen::DateTime`
   --> src/model_column.rs
    |
    | impl DateTime for Timestamp {

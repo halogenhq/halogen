@@ -691,7 +691,10 @@ impl QueuedImport {
                 cells: &row,
             };
             let imported = ImportedRow { import: &self.id, line };
-            let written = write_row(&panel, resource, importer, &related, user, &row, Some(imported)).await;
+            let written = crate::macro_support::boxed(|| {
+                write_row(&panel, resource, importer, &related, user, &row, Some(imported))
+            })
+            .await;
             if let Err(error) = written {
                 failures.push(Failure {
                     error: reason(&panel, &error),

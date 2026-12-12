@@ -110,14 +110,10 @@ async fn a_resources_channel_follows_its_policy(app: Application) -> laravel::Re
         "{grant}"
     );
 
-    // A cluster's resource is named by its slug, its `/` written `;`.
+    // A plugin's resource follows its own policy: the Redirects plugin's lets editors read the links.
     let author = staff(Role::Author).await?;
-    subscribe(&app, &author, &channel("website;redirects"))
-        .await
-        .assert_forbidden();
-    subscribe(&app, &editor, &channel("website;redirects"))
-        .await
-        .assert_ok();
+    subscribe(&app, &author, &channel("redirects")).await.assert_forbidden();
+    subscribe(&app, &editor, &channel("redirects")).await.assert_ok();
     subscribe(&app, &editor, &channel("unknown")).await.assert_forbidden();
     Ok(())
 }

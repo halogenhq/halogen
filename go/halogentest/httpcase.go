@@ -411,11 +411,12 @@ func (r *request) build(root, version string) (*http.Request, error) {
 		request.Header.Set("X-Inertia", "true")
 		request.Header.Set("X-Requested-With", "XMLHttpRequest")
 		request.Header.Set("Accept", "text/html, application/xhtml+xml")
-		if r.Method == http.MethodGet {
-			sent := cmpOr(r.Version, version)
-			if sent == "" {
-				return nil, fmt.Errorf("an Inertia visit before any page: start the case with a full visit")
-			}
+		// The client sends its version with every request, and a redirect it follows is a visit.
+		sent := cmpOr(r.Version, version)
+		if sent == "" && (r.Method == http.MethodGet || r.FollowRedirects) {
+			return nil, fmt.Errorf("an Inertia visit before any page: start the case with a full visit")
+		}
+		if sent != "" {
 			request.Header.Set("X-Inertia-Version", sent)
 		}
 	}

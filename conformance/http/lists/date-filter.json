@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A date filter keeps the records in a range of which either end may be open: the approved comments received since 2000 are all of them, and none was received before.",
+    "description": "A date filter keeps the records in a range of which either end may be open: the comments queue, which pages by cursor as it scrolls, fills its first page of ten with the approved comments received since 2000, and none was received before.",
     "persona": "moderator",
     "steps": [
         {
@@ -12,7 +12,26 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "total": 100, "$etc": true }, "$etc": true }
+                "props": {
+                    "records": {
+                        "data": [
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true },
+                            { "$etc": true }
+                        ],
+                        "per_page": 10,
+                        "prev_cursor": null,
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
             }
         },
         {
@@ -25,7 +44,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Index",
-                "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+                "props": { "records": { "data": [], "next_cursor": null, "$etc": true }, "$etc": true }
             }
         }
     ]

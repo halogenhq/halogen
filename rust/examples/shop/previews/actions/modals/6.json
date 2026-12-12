@@ -20,6 +20,7 @@
             ],
             "modalSubmitActionLabel": "Add to stock",
             "modalWidth": "2xl",
+            "hasRecordModal": true,
             "extraFooterActions": [
                 {
                     "name": "restock-and-activate",

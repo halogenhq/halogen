@@ -476,13 +476,13 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
 }
 
 #[laravel::test]
-async fn the_venues_own_query_counts_the_meetups_booked_there(app: Application) -> laravel::Result<()> {
+async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
     create!(Meetup::factory() { title: "Go night", venue: &loft }).await?;
-    let counted =
-        Queries::matching(|sql| sql.contains("from venues") && sql.contains("count(") && names(sql, "meetups"));
+    // laravel-rust counts a relation of the records it finds in one query, grouped by the venue.
+    let counted = Queries::matching(|sql| names(sql, "meetups") && sql.contains("count(") && sql.contains("group by"));
 
     app.halogen()
         .tenant(&forge)
@@ -493,7 +493,11 @@ async fn the_venues_own_query_counts_the_meetups_booked_there(app: Application) 
         .equals("resource.infolist.components.7.name", "meetups_count")
         .equals("resource.infolist.components.7.label", "Meetups booked")
         .equals("record.meetups_count", 2);
-    assert_eq!(counted.count(), 1, "the select that finds the venue counts its meetups");
+    assert_eq!(
+        counted.count(),
+        1,
+        "one query counts the venue's meetups with the record"
+    );
     Ok(())
 }
 

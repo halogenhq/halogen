@@ -780,27 +780,41 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 /// through the resource: the request's tenant's, when a tenant owns them, of its `query`, which
 /// `narrow_hook` calls. A configurable resource's `narrow_in` narrows it for the registration of a
 /// `Scope`, and its `narrow` for the configuration's `Default`. `scoped_query_of` narrows a query in
-/// a `Scope`, as a related resource's scope bounds the records that a write may choose.
+/// a `Scope`, as a related resource's scope bounds the records that a write may choose and a widget on
+/// a nested resource's page counts its parent record's records alone.
 fn narrow_items(args: &Args, user: &syn::Path, narrow_hook: &TokenStream) -> TokenStream {
     match &args.configuration {
-        None => quote! {
-            fn narrow(
-                query: ::laravel::db::Builder<ResourceModel>,
-                user: ::core::option::Option<&#user>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                let query = tenant_scope(query);
-                #narrow_hook
-            }
+        None => {
+            let scoped = match (&args.parent, &args.parent_relationship) {
+                (Some(_), Some(_)) => quote! {
+                    match scope.0 {
+                        ::core::option::Option::Some(parent) => under_parent(narrow(query, user), parent),
+                        ::core::option::Option::None => narrow(query, user),
+                    }
+                },
+                _ => quote! {
+                    let _ = scope;
+                    narrow(query, user)
+                },
+            };
+            quote! {
+                fn narrow(
+                    query: ::laravel::db::Builder<ResourceModel>,
+                    user: ::core::option::Option<&#user>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    let query = tenant_scope(query);
+                    #narrow_hook
+                }
 
-            fn scoped_query_of(
-                query: ::laravel::db::Builder<ResourceModel>,
-                user: ::core::option::Option<&#user>,
-                scope: Scope<'_>,
-            ) -> ::laravel::db::Builder<ResourceModel> {
-                let _ = scope;
-                narrow(query, user)
+                fn scoped_query_of(
+                    query: ::laravel::db::Builder<ResourceModel>,
+                    user: ::core::option::Option<&#user>,
+                    scope: Scope<'_>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
+                    #scoped
+                }
             }
-        },
+        }
         Some(configuration) => quote! {
             fn narrow(
                 query: ::laravel::db::Builder<ResourceModel>,
