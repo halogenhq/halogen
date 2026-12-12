@@ -274,7 +274,7 @@ func widgetSchema(ctx context.Context, widget bind.Widget, run bind.WidgetRun) s
 
 // widgetData returns widget's data for run, as JSON, from the cache when
 // the widget keeps it there: per user, filters, page, record, the widget's
-// own query and tenant.
+// own query, the list's query and tenant.
 func (p *Panel[U]) widgetData(ctx context.Context, widget bind.Widget, run bind.WidgetRun) (jsontext.Value, error) {
 	resolve := func(ctx context.Context) (jsontext.Value, error) {
 		data, err := widget.Content(ctx, run)
@@ -290,11 +290,15 @@ func (p *Panel[U]) widgetData(ctx context.Context, widget bind.Widget, run bind.
 	if err != nil {
 		return nil, err
 	}
+	list, err := json.Marshal(run.TableQuery)
+	if err != nil {
+		return nil, err
+	}
 	tenant := ""
 	if current, ok := tenantOf(ctx); ok {
 		tenant = fmt.Sprint(current.key)
 	}
-	hash := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s", filters, auth.ID(ctx), run.Page, run.RecordKey, run.Query.Encode(), tenant, p.id))
+	hash := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s", filters, auth.ID(ctx), run.Page, run.RecordKey, run.Query.Encode(), list, tenant, p.id))
 	key := "halogen:widget:" + widget.Type.PkgPath() + "." + widget.Type.Name() + ":" + hex.EncodeToString(hash[:8])
 
 	return cache.Flexible(ctx, key, widget.Fresh, widget.Stale, resolve)
