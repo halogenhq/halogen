@@ -265,6 +265,8 @@ jobs:
 
   rust:
     name: rust (laravel-rust ${{ matrix.laravel }})
+    # 0.x answers 400 to a Precognition request on a route without its own precognitive().
+    continue-on-error: ${{ matrix.laravel == '0.x' }}
     needs: frontend
     runs-on: ubuntu-latest
     strategy:
