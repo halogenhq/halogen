@@ -1,8 +1,10 @@
 import { errorId, type FieldProps, type TimePicker } from '@halogenhq/core';
+import { controlState } from '@/components/fields/control-state';
 import { TimeControl } from '@/components/fields/date-time-picker';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 
 /**
  * A time of day, `HH:MM:SS`, or with `withoutSeconds`, `HH:MM`, which no time zone shifts. The designed input types and
@@ -34,7 +36,7 @@ export function TimePickerField(props: FieldProps<TimePicker>) {
                     onBlur={onBlur}
                     aria-invalid={!!error}
                     aria-describedby={ariaDescribedBy}
-                    className="w-fit dark:scheme-dark"
+                    className={cn('w-fit dark:scheme-dark', controlState({ readOnly, disabled }))}
                 />
             ) : (
                 <TimeControl

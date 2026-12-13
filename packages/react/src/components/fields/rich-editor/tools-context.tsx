@@ -2,6 +2,7 @@ import type { MergeTag, RichEditorBlock, RichEditorTool, TextColor } from '@halo
 import { useEditorState, type Editor } from '@tiptap/react';
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { fieldSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -143,6 +144,7 @@ function LinkPopover({
                             placeholder={t('forms.fields.editor.link_placeholder')}
                             value={link?.href ?? ''}
                             onChange={(event) => onHrefChange(event.target.value)}
+                            className={fieldSurface}
                         />
                     </Field>
                     <div className="flex justify-end gap-2">

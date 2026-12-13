@@ -3,11 +3,13 @@ import { http } from '@inertiajs/react';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { ChevronDownIcon, ChevronRightIcon, XIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -68,14 +70,20 @@ export function TreeSelectField({
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
-                                className="w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger dark:bg-input/30"
+                                className={cn(
+                                    'w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger',
+                                    controlState({ disabled }),
+                                )}
                             />
                         }
                     >
-                        <span className={chosen === null ? 'truncate text-muted-foreground' : 'truncate'}>{label}</span>
-                        <ChevronDownIcon
-                            className={clearable ? 'me-7 text-muted-foreground' : 'text-muted-foreground'}
-                        />
+                        {/* The clear button sits between the label and the chevron. */}
+                        <span
+                            className={cn('truncate', chosen === null && 'text-muted-foreground', clearable && 'pe-7')}
+                        >
+                            {label}
+                        </span>
+                        {!disabled && <ChevronDownIcon className="text-muted-foreground" />}
                     </PopoverTrigger>
                     <PopoverContent align="start" className="max-h-80 w-(--anchor-width) overflow-y-auto p-1">
                         {options.failed ? (
