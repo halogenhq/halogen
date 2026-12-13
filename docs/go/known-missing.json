@@ -235,11 +235,6 @@
       "reason": "relationship repeaters need T70.14, themes and standalone plugins T70.40 and panel domains and passkeys T70.41"
     },
     {
-      "page": "reference/routes",
-      "phase": "P70",
-      "reason": "typed links to another panel and panel-wide middleware need T70.41"
-    },
-    {
       "page": "resources/activity-log",
       "phase": "P70",
       "reason": "halogen:install lacks activity log migration generation and ActivityURL cannot target another panel (T70.41)"
