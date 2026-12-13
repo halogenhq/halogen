@@ -1,0 +1,30 @@
+/**
+ * The `{{ name }}` widget, a custom element that every renderer hosts in the page's grid. The panel sets the widget's
+ * schema and what its `CustomWidget` shows, as `data`, as its properties, again on each render, and the element renders
+ * into its light DOM, where the panel's theme styles it.
+ *
+ * @typedef {import('@halogenhq/core').HalogenWidgetElement<import('{{ types }}').{{ props }}>} Widget
+ */
+class {{ name }} extends HTMLElement {
+    /** @type {Widget['data'] | undefined} */
+    #data;
+
+    /** @param {Widget['data']} data */
+    set data(data) {
+        this.#data = data;
+        this.#render();
+    }
+
+    connectedCallback() {
+        this.#render();
+    }
+
+    #render() {
+        if (!this.isConnected || !this.#data) return;
+        const card = this.querySelector('pre') ?? this.appendChild(document.createElement('pre'));
+        card.className = 'rounded-lg border bg-card p-6 text-sm';
+        card.textContent = JSON.stringify(this.#data);
+    }
+}
+
+customElements.define('{{ tag }}', {{ name }});

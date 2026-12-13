@@ -56,20 +56,29 @@ const panelDir = "admin"
 // the panels that it lists in laravel.Options.Packages, which
 // halogen:doctor checks.
 func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Command {
+	infos := func() []halogen.PanelInfo {
+		infos := make([]halogen.PanelInfo, 0, len(panels))
+		for _, panel := range panels {
+			infos = append(infos, panel.Info())
+		}
+		return infos
+	}
+
 	return []laravel.Command{
 		&Install{},
 		&MakePanel{},
-		&Stubs{},
+		&Stubs{panels: infos},
 		&MakeResource{},
 		&MakeAction{},
 		&MakeRelationManager{},
 		&MakeExporter{},
 		&MakeImporter{},
-		&MakePage{},
+		&MakePage{panels: infos},
 		&MakeCluster{},
 		&MakeWidget{},
-		&MakeComponent{},
-		&MakePlugin{},
+		&MakeComponent{panels: infos},
+		&MakePlugin{panels: infos},
+		&MakeTheme{panels: infos},
 		&MakeUser[U]{},
 		&Doctor[U]{panels: panels},
 		&Prune[U]{panels: panels},

@@ -1,0 +1,62 @@
+package {{.Package}}_test
+
+import (
+	"cmp"
+	"context"
+	"os"
+	"strconv"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/db"{{if .Migration}}
+	"go.laravel.com/db/mysql"{{end}}
+	"go.laravel.com/db/postgres"
+	"go.laravel.com/db/sqlite"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"{{.RendererImport}}"
+
+	{{.Package}} "{{.ModulePath}}"
+)
+
+// user is the tests' user, whom the panel lets in.
+type user struct {
+	ID int64
+}
+
+func (u user) AuthIdentifier() string  { return strconv.FormatInt(u.ID, 10) }
+func (user) AuthPassword() string      { return "" }
+func (user) AuthRememberToken() string { return "" }
+
+// panel returns a panel with the plugin, on the renderer that the plugin's
+// tests check it on.
+func panel() *halogen.Panel[user] {
+	return halogen.NewPanel[user]("admin", func(context.Context, *user) error { return nil }).
+		Renderer({{.Renderer}}).
+		Plugins({{.Package}}.New[user]())
+}
+
+// newApp returns an application with the panel, on SQLite in memory or on
+// the database that DATABASE_URL names{{if .Migration}}, with the plugin's tables{{end}}.
+func newApp(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	t.Helper()
+	with = append([]laraveltest.Option{
+		laraveltest.Env(map[string]string{"DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}),
+		laraveltest.RefreshDatabase,
+	}, with...)
+
+	return laraveltest.New(t, laravel.Options{
+		Drivers:  []db.Driver{sqlite.Driver, postgres.Driver{{if .Migration}}, mysql.Driver{{end}}},
+		Packages: []laravel.Package{{"{"}}{{.Renderer}}, panel()},
+	}, with...)
+}
+
+func TestThePluginBoots(t *testing.T) {
+	halogentest.AssertPanelBoots(t, panel())
+}
+
+func TestThePanelServesThePluginsModule(t *testing.T) {
+	newApp(t).Get("/vendor/{{.ID}}/{{.Kebab}}.js").AssertOK()
+}

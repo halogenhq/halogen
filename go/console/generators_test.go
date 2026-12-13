@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -9,6 +10,9 @@ import (
 
 	"go.laravel.com"
 	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 )
 
 // operator is the user type of the generators' application.
@@ -19,14 +23,24 @@ func (operator) AuthPassword() string      { return "" }
 func (operator) AuthRememberToken() string { return "" }
 
 // application returns a client of an application whose base path is a new
-// module, app, and the path.
+// module, app, and the path, with the admin panel, which the fixture
+// renderer draws.
 func application(t *testing.T) (*laraveltest.Client, string) {
+	t.Helper()
+	panel := halogen.NewPanel[operator]("admin", func(context.Context, *operator) error { return nil }).Renderer(halogentest.NewFixtureRenderer())
+
+	return applicationOf(t, Commands(panel))
+}
+
+// applicationOf returns a client of an application with commands whose base
+// path is a new module, app, and the path.
+func applicationOf(t *testing.T, commands []laravel.Command) (*laraveltest.Client, string) {
 	t.Helper()
 	base := t.TempDir()
 	if err := os.WriteFile(filepath.Join(base, "go.mod"), []byte("module app\n\ngo 1.27\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	client := laraveltest.New(t, laravel.Options{Commands: Commands[operator]()}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base}))
+	client := laraveltest.New(t, laravel.Options{Commands: commands}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base}))
 
 	return client, base
 }
@@ -80,9 +94,10 @@ func TestStubsCopiesTheTemplatesThatTheGeneratorsPrefer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	count := strconv.Itoa(len(names) + len(halogentest.NewFixtureRenderer().Stubs()))
 
 	client.Command("halogen:stubs").AssertSuccessful().
-		AssertErrorOutputContains("Copied " + strconv.Itoa(len(names)) + " templates to stubs/halogen. The `make:halogen-*` commands write from them.")
+		AssertErrorOutputContains("Copied " + count + " templates to stubs/halogen. The `make:halogen-*` commands write from them.")
 	client.Command("halogen:stubs").AssertSuccessful().
 		AssertErrorOutputContains("stubs/halogen has every template already. Pass --force to replace them with Halogen's.")
 
@@ -92,8 +107,14 @@ func TestStubsCopiesTheTemplatesThatTheGeneratorsPrefer(t *testing.T) {
 	}
 	client.Command("make:halogen-plugin Redirects").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/plugins/redirects.go"), "// The application's own.")
+	field := filepath.Join(base, "stubs/halogen/component.field.js.stub")
+	if err := os.WriteFile(field, []byte("// The application's field.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("make:halogen-component MapPicker").AssertSuccessful()
+	assertHolds(t, read(t, base, "resources/js/halogen/components/map-picker.js"), "// The application's field.")
 
-	client.Command("halogen:stubs -F").AssertSuccessful().AssertErrorOutputContains("Copied " + strconv.Itoa(len(names)) + " templates")
+	client.Command("halogen:stubs -F").AssertSuccessful().AssertErrorOutputContains("Copied " + count + " templates")
 	if strings.Contains(read(t, base, "stubs/halogen/plugin.go.stub"), "The application's own.") {
 		t.Error("--force kept the application's template")
 	}
@@ -105,7 +126,8 @@ func TestMakePageWritesACustomPageAndItsPropsSchema(t *testing.T) {
 	client.Command("make:halogen-page ReportsPage --custom").AssertSuccessful().
 		AssertErrorOutputContains("Page created at `admin/reports.go`.").
 		AssertErrorOutputContains("Its props' schema created at `resources/js/halogen/reports.schema.json`.").
-		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel.")
+		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel, and load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions.js\").Pages(\"Reports\"))`.").
+		AssertErrorOutputContains("Registered Reports in `resources/js/halogen-extensions.ts`.")
 	assertHolds(t, read(t, base, "admin/reports.go"),
 		"type ReportsProps struct{}",
 		`func (ReportsPage) Component() string { return "Reports" }`,
@@ -115,41 +137,10 @@ func TestMakePageWritesACustomPageAndItsPropsSchema(t *testing.T) {
 	)
 	assertHolds(t, read(t, base, "resources/js/halogen/reports.schema.json"), `"title": "ReportsProps"`, "What the `Reports` component receives")
 
+	assertHolds(t, read(t, base, "resources/js/halogen/pages/reports.js"), "The `Reports` page.")
+	assertHolds(t, read(t, base, "resources/js/halogen-extensions.ts"), "registerHalogenPage('Reports', () => import('./halogen/pages/reports'));")
+
 	client.Command("make:halogen-page Reports --custom").AssertFailed().AssertErrorOutputContains("`admin/reports.go` is there already")
-	client.Command("make:halogen-page Settings").AssertFailed().AssertErrorOutputContains("make:halogen-page writes a custom page: pass --custom")
-}
-
-func TestMakeComponentWritesAnEntryOrARenderHook(t *testing.T) {
-	client, base := application(t)
-
-	client.Command("make:halogen-component rating-stars --entry").AssertSuccessful().
-		AssertErrorOutputContains("Use it as `RatingStars(&p.Field)` in an infolist.")
-	assertHolds(t, read(t, base, "admin/rating_stars.go"),
-		`"halogenhq.dev/halogen/entries"`,
-		"func RatingStars[V any](field *V) *entries.CustomEntry {",
-		`entries.NewCustomEntry(field, "RatingStars").Props(RatingStarsProps{})`,
-	)
-	client.Command("make:halogen-component DeadlineBanner --hook").AssertSuccessful()
-	assertHolds(t, read(t, base, "admin/deadline_banner.go"),
-		`"app/models"`,
-		"func DeadlineBanner(hook schema.RenderHook) *halogen.RenderHook[models.User] {",
-	)
-	assertHolds(t, read(t, base, "resources/js/halogen/deadline-banner.schema.json"), `"title": "DeadlineBannerProps"`)
-
-	client.Command("make:halogen-component MapPicker").AssertFailed().AssertErrorOutputContains("pass --entry or --hook")
-}
-
-func TestMakePluginWritesAPluginBuiltForThisSchema(t *testing.T) {
-	client, base := application(t)
-
-	client.Command("make:halogen-plugin seo-tools").AssertSuccessful().
-		AssertErrorOutputContains("List it with `.Plugins(plugins.SeoTools{})` on the panel.")
-	assertHolds(t, read(t, base, "admin/plugins/seo_tools.go"),
-		"package plugins",
-		`func (SeoTools) ID() string { return "seo-tools" }`,
-		"func (SeoTools) Schema() int { return 1 }",
-		"func (SeoTools) Register(*halogen.Panel[models.User]) {}",
-	)
 }
 
 func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
@@ -178,9 +169,60 @@ func TestInstallKeepsTheUsersNotificationsWithNotifications(t *testing.T) {
 	assertHolds(t, string(migration), "func createNotificationsTable(ctx context.Context) error", `table.ForeignID("user_id").Constrained().CascadeOnDelete()`)
 
 	client.Command("halogen:install --renderer example.com/renderer --notifications").AssertSuccessful().
-		AssertErrorOutputContains("Show the notifications with `.DatabaseNotifications(Notifications)` in `admin/panel.go`.").
+		AssertErrorOutputContains("Give the panel its store with `.DatabaseNotifications(Notifications)` in `admin/panel.go`.").
 		AssertErrorOutputContains("The notifications are at `admin/database_notifications.go` already.").
-		AssertErrorOutputContains("The notifications' table has its migration at `database/migrations/")
+		AssertErrorOutputContains("The notifications table has its migration at `database/migrations/")
+}
+
+func TestInstallWritesEachStoreWithItsMigration(t *testing.T) {
+	client, base := application(t)
+	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "models/user.go"), []byte("package models\n\ntype User struct {\n\tID string\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client.Command("halogen:install --renderer example.com/renderer --saved-views --activity-log --discussions --collaboration --imports").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/saved_views.go`.").
+		AssertErrorOutputContains("Run: createSavedViewsTable}").
+		AssertErrorOutputContains("Run: createActivityLogTable}").
+		AssertErrorOutputContains("Run: createDiscussionMessagesTable}").
+		AssertErrorOutputContains("Run: createCollaborationDraftsTable}").
+		AssertErrorOutputContains("Run: createImportedRowsTable}").
+		AssertErrorOutputContains("_create_workflow_tables\", Run: workflow.CreateTables}` to `All`").
+		AssertErrorOutputContains("`Packages: []laravel.Package{renderer.New(), admin.Discussions, admin.Panel()}`")
+	assertHolds(t, read(t, base, "admin/panel.go"),
+		"Renderer(renderer.New()).\n\t\tSavedViews(SavedViews).\n\t\tActivityLog(ActivityLog).\n\t\tDiscussions(Discussions).\n\t\tCollaborationDrafts(CollaborationDrafts)\n}",
+		"after renderer.New() and\n// Discussions.",
+	)
+	assertHolds(t, read(t, base, "admin/saved_views.go"), `var SavedViews = savedviews.New("saved_views")`)
+	assertHolds(t, read(t, base, "admin/activity_log.go"), `"app/models"`, `var ActivityLog = activitylog.New[models.User]("activity_log")`)
+	assertHolds(t, read(t, base, "admin/discussions.go"), `var Discussions = discussions.New[models.User]("halogen_discussion_messages")`)
+	assertHolds(t, read(t, base, "admin/collaboration_drafts.go"), `var CollaborationDrafts = collaboration.New("halogen_collaboration_drafts")`)
+	migration := func(table string) string {
+		found, err := filepath.Glob(filepath.Join(base, "database/migrations/*_create_"+table+"_table.go"))
+		if err != nil || len(found) != 1 {
+			t.Fatalf("the migrations of %s are %v", table, found)
+		}
+		source, err := os.ReadFile(found[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(source)
+	}
+	assertHolds(t, migration("saved_views"), `table.String("user_id").Constrained().CascadeOnDelete()`)
+	assertHolds(t, migration("activity_log"), `table.String("user_id").Nullable().Constrained().NullOnDelete()`)
+	assertHolds(t, migration("halogen_discussion_messages"), `Name("halogen_discussion_messages_context_index")`)
+	assertHolds(t, migration("halogen_collaboration_drafts"), `db.Exec(ctx, "ALTER TABLE halogen_collaboration_drafts MODIFY state longblob NOT NULL")`)
+	assertHolds(t, migration("imported_rows"), `table.Primary("import_id", "line")`)
+
+	if err := os.WriteFile(filepath.Join(base, "database/migrations/migrations.go"), []byte("package migrations\n\nvar All = []db.Migration{{Run: workflow.CreateTables}}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("halogen:install --renderer example.com/renderer --imports").AssertSuccessful().
+		AssertErrorOutputContains("The workflow tables have their migration in `database/migrations/migrations.go` already.").
+		AssertErrorOutputContains("The imported_rows table has its migration at `database/migrations/")
 }
 
 func TestMakeResourceWritesItsSmokeAndSnapshotTests(t *testing.T) {

@@ -16,6 +16,14 @@ type PanelInfo struct {
 	ID        string
 	Path      string
 	BrandName string
+	// Renderer is the renderer that draws the panel, nil for none.
+	Renderer Renderer
+}
+
+// Info returns the panel's identity, mount point and renderer as its
+// builder has them, which the generators read the renderer from.
+func (p *Panel[U]) Info() PanelInfo {
+	return PanelInfo{ID: p.id, Path: p.path, BrandName: p.brandName, Renderer: p.renderer}
 }
 
 // PluginBooter is a plugin with work to do after the panel passes its checks.
@@ -42,7 +50,7 @@ func (p *Panel[U]) OnBoot(boot func(PanelInfo) error) *Panel[U] {
 }
 
 func (p *Panel[U]) bootExtensions() error {
-	info := PanelInfo{ID: p.id, Path: p.path, BrandName: p.brandName}
+	info := p.Info()
 	for _, plugin := range p.checks.plugins {
 		if b, ok := plugin.value.(PluginBooter); ok {
 			if err := b.Boot(info); err != nil {

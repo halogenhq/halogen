@@ -1,0 +1,73 @@
+package {{.Package}}
+
+import (
+	"context"
+	"errors"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/tenancy"
+
+	"{{.Module}}/models"
+	"{{.Module}}/policies"
+)
+
+// {{.Tenant}}Profile is what the profile edits of the current {{.TenantTitle}}.
+type {{.Tenant}}Profile struct {
+	Name string `json:"name"`
+}
+
+// {{.Page}} returns the current {{.TenantTitle}}'s profile, at
+// {tenant}/{{.TenantSlug}} beside the user's own profile, which the tenant
+// menu links to for a user whom the policy's Update{{.Tenant}} lets edit
+// it. Add the {{.TenantTitle}}'s other columns to {{.Tenant}}Profile, the
+// form, the mount and the update. List it with
+// `.TenantProfile({{.Page}}())` on the panel.
+func {{.Page}}() *halogen.Page[{{.Tenant}}Profile, models.User] {
+	return halogen.NewPage[{{.Tenant}}Profile, models.User]("{{.TenantHeadline}} profile", edit{{.Tenant}}).
+		Slug("{{.TenantSlug}}").
+		Form(func(p *{{.Tenant}}Profile) *form.Form {
+			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))
+		}).
+		MountFunc(func(ctx context.Context, _ *models.User) (*{{.Tenant}}Profile, error) {
+			tenant, err := current{{.Tenant}}(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return &{{.Tenant}}Profile{Name: tenant.Name}, nil
+		}).
+		SubmitFunc(func(ctx context.Context, _ *models.User, profile {{.Tenant}}Profile) (*halogen.Notification, error) {
+			tenant, err := current{{.Tenant}}(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return nil, model.Update(ctx, &tenant, db.Values{"name": profile.Name})
+		})
+}
+
+// edit{{.Tenant}} lets in the users whom the policy lets update the
+// current {{.TenantTitle}}.
+func edit{{.Tenant}}() auth.Ability[models.User] {
+	return func(ctx context.Context, user *models.User) error {
+		tenant, err := current{{.Tenant}}(ctx)
+		if err != nil {
+			return err
+		}
+		return policies.Update{{.Tenant}}(&tenant)(ctx, user)
+	}
+}
+
+// current{{.Tenant}} returns the {{.TenantTitle}} that the request's URL
+// names, which the panel checked the user belongs to.
+func current{{.Tenant}}(ctx context.Context) (models.{{.Tenant}}, error) {
+	key, ok := tenancy.Key[{{.TenantKey}}](ctx)
+	if !ok {
+		return models.{{.Tenant}}{}, errors.New("the {{.TenantTitle}} profile reads the {{.TenantTitle}} of the request's URL")
+	}
+
+	return model.Find[models.{{.Tenant}}](ctx, key)
+}

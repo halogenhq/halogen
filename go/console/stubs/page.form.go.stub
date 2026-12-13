@@ -1,0 +1,33 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+
+	"{{.Module}}/models"
+)
+
+// {{.Name}} is what the {{.Title}} page edits.
+type {{.Name}} struct {
+	Title string `json:"title"`
+}
+
+// {{.Page}} returns the {{.Title}} page, a schema page whose form its mount
+// fills and its submit saves, which needs no Node. Add the page's fields to
+// {{.Name}} and the form, read them in the mount and write them in the
+// submit. List it with `.Pages({{.Page}}())` on the panel.
+func {{.Page}}() *halogen.Page[{{.Name}}, models.User] {
+	return halogen.NewPage[{{.Name}}, models.User]("{{.Title}}", viewPanel).
+		Form(func(p *{{.Name}}) *form.Form {
+			return form.New(form.NewTextInput(&p.Title).Required().MaxLength(255))
+		}).
+		MountFunc(func(context.Context, *models.User) (*{{.Name}}, error) {
+			return &{{.Name}}{Title: "{{.Title}}"}, nil
+		}).
+		// A nil notification is the panel's "Saved.".
+		SubmitFunc(func(context.Context, *models.User, {{.Name}}) (*halogen.Notification, error) {
+			return nil, nil
+		})
+}

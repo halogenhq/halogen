@@ -1,0 +1,24 @@
+package plugins_test
+
+import (
+	"context"
+	"testing"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"{{.RendererImport}}"
+
+	"{{.Module}}/{{.Package}}/plugins"
+	"{{.Module}}/models"
+)
+
+// Test{{.Plugin}}Boots fails on what would stop a panel with the {{.Title}}
+// plugin from booting: its ID and schema version, its asset module and the
+// components that the module registers, and anything else it adds.
+func Test{{.Plugin}}Boots(t *testing.T) {
+	panel := halogen.NewPanel[models.User]("{{.ID}}", func(context.Context, *models.User) error { return nil }).
+		Renderer({{.Renderer}}).
+		Plugins(plugins.{{.Plugin}}{})
+
+	halogentest.AssertPanelBoots(t, panel)
+}

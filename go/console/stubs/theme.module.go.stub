@@ -1,0 +1,35 @@
+// Package {{.Package}} is the {{.Title}} theme of Halogen panels: a stylesheet
+// of overrides of the design tokens, which a panel links after its
+// renderer's stylesheet, so that each of its tokens wins over the
+// renderer's. The module embeds the stylesheet and its fonts, so that an
+// application installs the theme with go get, with no Node.
+package {{.Package}}
+
+import (
+	"embed"
+	"io/fs"
+)
+
+//go:embed all:dist
+var dist embed.FS
+
+// Theme is the {{.Title}} theme.
+type Theme struct{}
+
+// New returns the theme.
+func New() Theme {
+	return Theme{}
+}
+
+// ID returns the theme's ID, which names the namespace that the panel
+// serves its files under, /vendor/{{.ID}}/.
+func (Theme) ID() string { return "{{.ID}}" }
+
+// Assets returns the theme's files: theme.css and the fonts that it links
+// by URLs relative to it.
+func (Theme) Assets() fs.FS {
+	// fs.Sub fails only on a path that isn't valid, which this one is.
+	files, _ := fs.Sub(dist, "dist")
+
+	return files
+}

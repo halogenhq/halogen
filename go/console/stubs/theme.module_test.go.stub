@@ -1,0 +1,19 @@
+package {{.Package}}_test
+
+import (
+	"io/fs"
+	"strings"
+	"testing"
+
+	{{.Package}} "{{.ModulePath}}"
+)
+
+func TestTheModuleEmbedsTheStylesheet(t *testing.T) {
+	css, err := fs.ReadFile({{.Package}}.New().Assets(), "theme.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(css), ":root") {
+		t.Errorf("theme.css sets no token under :root:\n%s", css)
+	}
+}
