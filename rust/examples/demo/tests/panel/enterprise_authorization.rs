@@ -13,6 +13,7 @@ use halogen::ai::oauth::enterprise::{
     AssertionRequest, EnterpriseGrant, EnterpriseIdentities, JWT_BEARER, Refusal, RefusalError, exchange,
 };
 use halogen::events::{AiClientAuthorized, AiGrantRefused};
+use halogen::mcp::Tool;
 use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
 use jsonwebtoken::jwk::Jwk;
@@ -274,7 +275,17 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         "the client asks the IdP again instead"
     );
     let access_token = tokens["access_token"].as_str().unwrap();
-    call(&app, &minh, access_token).await.assert_ok();
+    app.halogen()
+        .mcp(&minh)
+        .token(access_token)
+        .tools()
+        .await
+        .assert_listed([
+            Tool::DescribeResources,
+            Tool::ListRecords,
+            Tool::GetRecord,
+            Tool::SearchRecords,
+        ]);
 
     // Minh's profile lists the connection, marked with the identity provider, and Revoke stops it.
     let access = app
