@@ -17,9 +17,9 @@ use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, Exposure, FormRecord, HeadingPage, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders,
-    ParentRecord, RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourceAbility, SavedRecord,
-    TableActions, TableQuery, Update,
+    BoxFuture, ExposedSchema, Exposure, FormRecord, FoundRecord, HeadingPage, IndexRecords, Labels, Narrowing,
+    PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering,
+    ResourceAbility, SavedRecord, TableActions, TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
@@ -400,6 +400,17 @@ pub trait ResourceSchema<U>: Send + Sync {
         static CLOSED: Exposure = Exposure::none();
         &CLOSED
     }
+
+    /// The resource as a client outside the panel's pages reads and writes it for `user`, through
+    /// an interface that opens `exposure`: its fields, filters, sorts, search and pages, the JSON
+    /// Schemas of what a create and an update take, and the actions that `exposure` opens with
+    /// theirs, from the typed form, table and actions, without the fields that `user` may not see
+    /// and those that `exposure` keeps out. A `404` by default, as for a relation manager, whose
+    /// records are reached through its owner's resource.
+    fn exposed_schema<'a>(&'a self, user: &'a U, exposure: &'a Exposure) -> BoxFuture<'a, ExposedSchema> {
+        let _ = (user, exposure);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
 }
 
 /// A resource's reads of its records, and of the options that it offers to relationships.
@@ -467,6 +478,18 @@ pub trait ResourceReads<U>: Send + Sync {
     fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
         let _ = record;
         Ok(None)
+    }
+
+    /// The attributes `names` of `record`, a record of the resource's model, as the model serializes
+    /// them, such as the foreign keys through which a client outside the panel's pages follows a
+    /// record to its related ones. None by default. A record of another model is a `500`.
+    fn record_attributes(
+        &self,
+        record: &(dyn Any + Send + Sync),
+        names: &[&str],
+    ) -> laravel::Result<Map<String, Value>> {
+        let _ = (record, names);
+        Ok(Map::new())
     }
 
     /// The key of the first record of `user`'s query scope whose column `column` holds `value`, which
@@ -1044,6 +1067,20 @@ pub trait ResourceGlobalSearch<U>: Send + Sync {
     ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
         let _ = (user, search, parent);
         Box::pin(async { Ok(None) })
+    }
+
+    /// The records that `search` finds for `user` as [`search`](Self::search) finds them, by route
+    /// key, for a client outside the panel's pages, which searches no model column of `withheld`,
+    /// since a match would tell its value. None by default, as for a nested resource, whose records
+    /// such a client reaches under their parent.
+    fn search_records<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+        withheld: &'a [&'static str],
+    ) -> BoxFuture<'a, Vec<FoundRecord>> {
+        let _ = (user, search, withheld);
+        Box::pin(async { Ok(Vec::new()) })
     }
 }
 

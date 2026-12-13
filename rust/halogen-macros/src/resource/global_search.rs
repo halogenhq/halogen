@@ -429,6 +429,50 @@ pub(super) fn global_search(
             ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
                 #body
             }
+
+            fn search_records<'a>(
+                &'a self,
+                user: &'a #user,
+                search: &'a str,
+                withheld: &'a [&'static str],
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::halogen::macro_support::FoundRecord>> {
+                ::std::boxed::Box::pin(async move {
+                    let global = #resource::global_search_of();
+                    let slug = ::halogen::ResourceIdentity::<#user>::slug(self);
+                    let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
+                    if !::halogen::ResourceAuthorization::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
+                        return ::core::result::Result::Ok(::std::vec::Vec::new());
+                    }
+                    let table = global.table(self.table.for_user(::core::option::Option::Some(user)).await?.withholding(withheld));
+                    let columns = global.columns_for(&table);
+                    if columns.is_empty() || table.search_terms(search).is_empty() {
+                        return ::core::result::Result::Ok(::std::vec::Vec::new());
+                    }
+                    let scope = self.current_scope();
+                    let builder = scoped(user, scope);
+                    let builder = trashed_scope(builder, ::core::option::Option::None);
+                    let builder = global_searched(builder, &table, &global, &columns, search).await?;
+                    let builder = #modify.limit(global.limit());
+                    let records = trace.query(builder.get()).await?;
+                    let mut found = ::std::vec::Vec::new();
+                    for record in &records {
+                        let reaches = (#has_view
+                            && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed())
+                            || allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed();
+                        if !reaches {
+                            continue;
+                        }
+                        let title: ::std::string::String = #title;
+                        let details: ::std::vec::Vec<(::halogen::i18n::Label, ::std::string::String)> = #details;
+                        found.push(::halogen::macro_support::FoundRecord {
+                            key: route_key(&to_json(record)?)?,
+                            title,
+                            details: details.into_iter().map(|(label, value)| (label.text(), value)).collect(),
+                        });
+                    }
+                    ::core::result::Result::Ok(found)
+                })
+            }
         },
     };
     let methods = quote! {

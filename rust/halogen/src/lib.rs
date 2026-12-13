@@ -104,11 +104,12 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    ColumnValues, CreateWrite, DeleteWrite, Exposure, HeadingPage, ModelResource, PanelColumn, ParentRecord,
-    RecordAbility, RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility,
-    ResourceActions, ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceConfiguration,
-    ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
-    ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
+    ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ExposedAction, ExposedField, ExposedSchema, Exposure,
+    FoundRecord, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage, ReplacedCreate,
+    ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAdditions,
+    ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
+    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
+    ResourceWrites, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};

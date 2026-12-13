@@ -175,7 +175,7 @@ mod tests {
         Slider, TextInput,
     };
     use crate::model_column::ModelColumn;
-    use crate::model_column::fixtures::Post;
+    use crate::model_column::fixtures::{Post, User};
     use crate::options::fixtures::Status;
 
     #[test]
@@ -340,6 +340,19 @@ mod tests {
 
         let nullable = Select::new(Post::BODY).options([("a", "A")]);
         assert_takes(&schema_of(nullable), &[json!("a"), Value::Null], &[json!("b")]);
+    }
+
+    #[test]
+    fn a_relationship_select_takes_the_related_record_s_key_and_lists_no_options() {
+        let author = Select::relationship(Post::ID, User::NAME);
+        let schema = schema_of(author);
+        assert_eq!(schema.as_value()["type"], "integer");
+        assert!(
+            schema.get("oneOf").is_none() && schema.get("enum").is_none(),
+            "the related resource's scope chooses the options, for each user: {}",
+            schema.as_value()
+        );
+        assert_takes(&schema, &[json!(12)], &[json!("Ada"), json!(1.5)]);
     }
 
     /// A speaker of a talk, an item of `Post::speakers`.

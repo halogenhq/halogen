@@ -55,6 +55,15 @@ pub(super) fn exposures(declaration: &Declaration) -> syn::Result<TokenStream> {
                     ));
                 }
             }
+            let deletes = ::halogen::ai::AiAccess::allows(exposure, &::halogen::ai::Operation::Delete);
+            let delete = <::halogen::action::DeleteAction as ::halogen::action::ActionName>::NAME;
+            if deletes && ![&record_actions, &edit_actions, &view_actions].into_iter().any(|actions| actions.find(delete).is_ok()) {
+                problems.push(::std::format!(
+                    "{}'s `{hook}` opens deleting a record, which the resource doesn't run: show `DeleteAction` in \
+                     `record_actions` or a record page's header actions",
+                    ::core::stringify!(#resource),
+                ));
+            }
             for name in exposure.bulk_actions() {
                 if toolbar_actions.find(name).is_err() {
                     problems.push(::std::format!(
@@ -95,8 +104,10 @@ pub(super) fn check_manager(declaration: &Declaration) -> syn::Result<()> {
     Ok(())
 }
 
-/// The `ResourceSchema` methods that hand out what the resource opens.
-pub(super) fn methods() -> TokenStream {
+/// The methods that hand out what the resource opens, and what a client outside the panel's pages
+/// reads of it: its schema from the typed form, table and actions, and its records' attributes that
+/// link to related records.
+pub(super) fn methods(user: &syn::Path) -> TokenStream {
     quote! {
         fn mcp_access(&self) -> &::halogen::Exposure {
             &self.mcp
@@ -104,6 +115,41 @@ pub(super) fn methods() -> TokenStream {
 
         fn api_access(&self) -> &::halogen::Exposure {
             &self.api
+        }
+
+        fn exposed_schema<'a>(
+            &'a self,
+            user: &'a #user,
+            exposure: &'a ::halogen::Exposure,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::ExposedSchema> {
+            ::std::boxed::Box::pin(async move {
+                let records = [
+                    &self.record_actions,
+                    &self.index_actions,
+                    &self.create_actions,
+                    &self.edit_actions,
+                    &self.view_actions,
+                ];
+                let actions = ::halogen::macro_support::ExposedActions {
+                    records: &records,
+                    toolbar: &self.toolbar_actions,
+                };
+                ::halogen::macro_support::exposed_schema(&self.form, &self.table, actions, user, exposure).await
+            })
+        }
+
+        fn record_attributes(
+            &self,
+            record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            names: &[&str],
+        ) -> ::laravel::Result<::halogen::json::Map<::std::string::String, Value>> {
+            let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+            let mut attributes = match to_json(record)? {
+                Value::Object(attributes) => attributes,
+                _ => ::halogen::json::Map::new(),
+            };
+            attributes.retain(|name, _| names.contains(&name.as_str()));
+            ::core::result::Result::Ok(attributes)
         }
     }
 }

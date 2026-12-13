@@ -4,6 +4,7 @@
 mod additions;
 mod capabilities;
 mod configuration;
+pub(crate) mod exposed;
 mod exposure;
 
 use std::any::{Any, TypeId, type_name};
@@ -29,6 +30,9 @@ pub use self::capabilities::{
 };
 pub(crate) use self::configuration::bind_registration;
 pub use self::configuration::{ResourceConfiguration, configured_labels, registration_slug};
+pub use self::exposed::{
+    ActionTarget, ExposedAction, ExposedActions, ExposedField, ExposedSchema, FoundRecord, exposed_schema,
+};
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
 use crate::Notification;
@@ -590,7 +594,8 @@ pub type Abilities = Vec<&'static str>;
 
 /// What a table widget keeps of its resource's list: the records that its query narrows the list's
 /// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
-/// The list itself narrows nothing, but to reload the rows of some of its records.
+/// The list itself narrows nothing, but to reload the rows of some of its records. A client outside
+/// the panel's pages reads the list without the columns that its interface keeps out.
 #[derive(Default)]
 pub struct Narrowing {
     query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
@@ -598,6 +603,9 @@ pub struct Narrowing {
     of_widget: bool,
     lazy_states: LazyStates,
     keys: Option<Vec<String>>,
+    withheld: Vec<&'static str>,
+    max_per_page: Option<u64>,
+    of_client: bool,
 }
 
 impl Narrowing {
@@ -608,6 +616,9 @@ impl Narrowing {
             of_widget: true,
             lazy_states: LazyStates::Inline,
             keys: None,
+            withheld: Vec::new(),
+            max_per_page: None,
+            of_client: false,
         }
     }
 
@@ -629,6 +640,30 @@ impl Narrowing {
             keys: Some(keys),
             ..Self::default()
         }
+    }
+
+    /// The list as a client outside the panel's pages reads it, such as an MCP client: at most
+    /// `max_per_page` records a page, without the model columns `withheld`, which its interface keeps
+    /// out (see [`Table::withholding`](crate::table::Table::withholding)), and without the
+    /// summaries, which it doesn't ask for.
+    pub(crate) fn of_client(withheld: Vec<&'static str>, max_per_page: u64) -> Self {
+        Self {
+            withheld,
+            max_per_page: Some(max_per_page),
+            of_client: true,
+            ..Self::default()
+        }
+    }
+
+    /// The page size that the list reads of the table's `size`: at most the client's most.
+    pub fn per_page(&self, size: u64) -> u64 {
+        self.max_per_page.map_or(size, |most| size.min(most))
+    }
+
+    /// The model columns that the list withholds whoever reads it, as
+    /// [`Table::withholding`](crate::table::Table::withholding) leaves them out.
+    pub fn withheld(&self) -> &[&'static str] {
+        &self.withheld
     }
 
     /// `query`, a query of the resource's model, narrowed.
@@ -656,7 +691,7 @@ impl Narrowing {
     /// Whether the list reads its columns' summaries: a table widget shows none, a page that asks for
     /// the lazy columns' values alone reads nothing else, and neither does a reload of some rows.
     pub fn should_summarize(&self) -> bool {
-        !self.of_widget && self.lazy_states != LazyStates::Loaded && self.keys.is_none()
+        !self.of_widget && !self.of_client && self.lazy_states != LazyStates::Loaded && self.keys.is_none()
     }
 
     /// Where the list's rows find the values of the table's lazy columns.
@@ -674,6 +709,9 @@ impl fmt::Debug for Narrowing {
             .field("of_widget", &self.of_widget)
             .field("lazy_states", &self.lazy_states)
             .field("keys", &self.keys)
+            .field("withheld", &self.withheld)
+            .field("max_per_page", &self.max_per_page)
+            .field("of_client", &self.of_client)
             .finish()
     }
 }
