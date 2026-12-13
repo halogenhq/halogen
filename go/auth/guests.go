@@ -115,15 +115,19 @@ func (a *Accounts[U, P]) GuestList(page schema.ResourcesIndexProps, lazy inertia
 	return a.Render(string(schema.PageComponentResourcesIndex), page, lazy)
 }
 
-// GuestView gives the record page its infolist and lazy sections alone.
-func (a *Accounts[U, P]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries func(*web.Request, any, *schema.ResourcesViewProps, inertia.Props) error) *web.Response {
+// GuestView gives a guest the record's View page with its infolist and lazy
+// sections alone, or, for a resource without an infolist, with the form
+// that form fills, read-only, with no action.
+func (a *Accounts[U, P]) GuestView(r *web.Request, record any, attributes schema.ResourceRecord, entries func(*web.Request, any, *schema.ResourcesViewProps, inertia.Props) error, form func(*web.Request, any, inertia.Props) error) *web.Response {
 	page := schema.ResourcesViewProps{Record: attributes, CanView: true, ActionStates: map[string]schema.RecordActionState{}}
 	lazy := inertia.Props{}
 	if err := entries(r, record, &page, lazy); err != nil {
 		return web.Fail(err)
 	}
 	if lazy["resource"] == nil {
-		return web.Abort(403)
+		if err := form(r, record, lazy); err != nil {
+			return web.Fail(err)
+		}
 	}
 	return a.Render(string(schema.PageComponentResourcesView), page, lazy)
 }

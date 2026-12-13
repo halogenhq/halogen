@@ -481,3 +481,33 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
 }
+
+func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	guests := func() auth.GuestAbility[staffer] {
+		return func(_ context.Context, s *staffer) error { return auth.Allow(s == nil) }
+	}
+	denied := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return auth.Deny("") } }
+	resource := halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
+		Policy(halogen.Policy[clipping, staffer]{
+			GuestViewAny: guests,
+			GuestView:    func(*clipping) auth.GuestAbility[staffer] { return guests() },
+			ViewAny:      denied, Create: denied,
+			Update: func(*clipping) auth.Ability[staffer] { return denied() }, Delete: func(*clipping) auth.Ability[staffer] { return denied() },
+		}).
+		WithoutCreatePage().WithoutEditPage().RecordActions().
+		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("public", func(context.Context, *staffer) error { return nil }).Renderer(renderer).GuestAccess().Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	page := client.NewBrowser().Get("/public/clippings/hanoi.png").AssertOK().
+		AssertProp("auth.user", nil).
+		AssertProp("record.note", "Old Quarter").
+		AssertProp("resource.form.components.0.name", "note").
+		AssertProp("headerActions", []any{})
+	if actions := page.Prop[[]any]("resource.table.recordActions"); len(actions) != 0 {
+		t.Errorf("a guest's View page offers %v", actions)
+	}
+}

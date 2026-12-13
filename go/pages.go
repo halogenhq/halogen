@@ -554,7 +554,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if pg.panel.IsGuestRead(r) {
-		return pg.panel.GuestView(r, record, attributes, pg.viewEntries)
+		return pg.panel.GuestView(r, record, attributes, pg.viewEntries, pg.guestForm)
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {

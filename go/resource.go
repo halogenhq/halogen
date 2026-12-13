@@ -1691,7 +1691,7 @@ func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbi
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
 	}
-	if accounts.IsGuest(ctx) && (ability != schema.RecordAbilityView || !r.hasInfolist()) {
+	if accounts.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}
 	if r.policy.GuestView != nil && ability == schema.RecordAbilityView {
@@ -1725,4 +1725,29 @@ func authorizeWith[U any](ctx context.Context, ability func() auth.Ability[U]) e
 	}
 
 	return auth.Authorize(ctx, ability())
+}
+
+// guestOptionLabels returns the labels of the records that record's
+// relationship selects hold, as OptionLabels gives them, but those of a
+// related model whose resource lists returns false for, as the related
+// resource's policy denies a guest its list.
+func (r *Resource[M, U]) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
+	labels, err := r.OptionLabels(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	for _, input := range r.inputs {
+		if _, ok := labels[input.Field.Column]; !ok || input.Related == nil {
+			continue
+		}
+		allowed, err := lists(input.Related)
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			delete(labels, input.Field.Column)
+		}
+	}
+
+	return labels, nil
 }
