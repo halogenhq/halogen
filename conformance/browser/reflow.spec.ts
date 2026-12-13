@@ -120,7 +120,7 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
  * - the page wider than the window, and the top bar's controls that end past it;
  * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
  * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
- *   segment whose value runs out of it;
+ *   segment whose value runs out of it or that is wider than its value;
  * - a form's field wider than the box it sits in;
  * - the inputs of one row of a form's grid that start at different heights.
  * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
@@ -247,6 +247,28 @@ function layout(page: Page) {
         for (const segment of document.querySelectorAll('[data-slot="time-input-segment"], [data-slot="date-input-segment"]')) {
             if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
                 findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
+            }
+        }
+        // An input keeps the width of its `size` whatever it holds, which spreads a time's segments apart.
+        const context = document.createElement('canvas').getContext('2d')!;
+        for (const segment of document.querySelectorAll(
+            '[data-slot="time-input-segment"]:not([data-type="literal"]), [data-slot="date-input-segment"]:not([data-type="literal"])',
+        )) {
+            if (!shown(segment)) continue;
+            const text =
+                segment instanceof HTMLInputElement ? segment.value || segment.placeholder : (segment.textContent ?? '');
+            const style = getComputedStyle(segment);
+            context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const px = (value: string) => Number.parseFloat(value) || 0;
+            const fits =
+                context.measureText(text).width +
+                px(style.paddingLeft) +
+                px(style.paddingRight) +
+                px(style.borderLeftWidth) +
+                px(style.borderRightWidth);
+            const width = segment.getBoundingClientRect().width;
+            if (width > Math.max(px(style.minWidth), fits) + 2) {
+                findings.push(`"${text}" sits in a segment ${Math.round(width - fits)}px wider than it`);
             }
         }
 
