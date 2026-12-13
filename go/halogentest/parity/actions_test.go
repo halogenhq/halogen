@@ -442,9 +442,13 @@ func managerCase(t testing.TB, name string, header []halogen.ActionItem, rows []
 		if err != nil {
 			t.Fatal(err)
 		}
-		bound.Action.LabelCreate("post")
+		key, replace := bound.Action.LabelKey, bound.Action.LabelReplace
+		if bound.Action.Builtin == bind.BuiltinCreate && key != "" {
+			// The manager words its Create for the related records' model.
+			key, replace = "resources.actions.new", map[string]string{"label": "post"}
+		}
 		action := bound.Action.Schema
-		action.Label = i18n.Replace(translator.Message(i18n.English, bound.Action.LabelKey), bound.Action.LabelReplace)
+		action.Label = i18n.Replace(translator.Message(i18n.English, key), replace)
 		shown.Table.HeaderActions = append(shown.Table.HeaderActions, schema.ActionItem{Action: &action})
 	}
 	listed["resource"] = shown
