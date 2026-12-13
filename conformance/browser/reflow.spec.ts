@@ -460,6 +460,23 @@ test("the comment queue's status and time sit level with each comment", async ({
     expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
 });
 
+// WebKit lays a fieldset's legend out as an item of the fieldset's flex column, where a stretched legend would take
+// the border's whole top edge with it.
+test("a contained fieldset's legend is as wide as its text, so the border runs on beside it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await logIn(page, 'test@example.com');
+    await page.goto('/admin/forge/venues/create');
+    const address = page.getByRole('group', { name: 'Address', exact: true });
+    const [legend, text] = await address.evaluate((fieldset) => {
+        const own = fieldset.querySelector(':scope > legend')!;
+        const range = document.createRange();
+        range.selectNodeContents(own);
+        const padding = Number.parseFloat(getComputedStyle(own).paddingInlineStart) * 2;
+        return [own.getBoundingClientRect().width, range.getBoundingClientRect().width + padding];
+    });
+    expect(legend - text, "the legend's box ends with its text").toBeLessThanOrEqual(1);
+});
+
 // The variants that P72's details hold in, each with the density's control height and its small one.
 const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
     [

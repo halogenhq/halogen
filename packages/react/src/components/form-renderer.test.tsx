@@ -519,6 +519,8 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
         renderForm({ published: false, title: 'A', views: 3 }, schema);
         const stats = screen.getByRole('group', { name: 'Stats' });
         expect(stats.tagName).toBe('FIELDSET');
+        // WebKit would stretch the legend across the flex column, and the border's gap for it with it.
+        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('w-fit');
         expect(screen.getByLabelText('Views')).toHaveProperty('value', '3');
     });
 });
