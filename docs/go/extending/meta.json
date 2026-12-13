@@ -5,6 +5,8 @@
     "---Guides---",
     "custom-elements",
     "render-hooks",
+    "renderer-integration",
+    "generators",
     "---Reference---",
     "asset-modules"
   ]

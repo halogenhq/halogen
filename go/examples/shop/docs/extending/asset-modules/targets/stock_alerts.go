@@ -16,6 +16,8 @@ import (
 //go:embed all:stock_alerts/dist
 var dist embed.FS
 
+// bundle is the plugin's modules, which the panel serves at
+// /vendor/stock-alerts/.
 var bundle, _ = fs.Sub(dist, "stock_alerts/dist")
 
 // react is the notice as a React component, which a React panel loads.
@@ -37,10 +39,13 @@ func elements() *halogen.AssetModule {
 // StockAlerts ships its notice both ways.
 type StockAlerts struct{}
 
+// ID returns the plugin's ID.
 func (StockAlerts) ID() string { return "stock-alerts" }
 
+// Schema returns the schema version that its modules were built for.
 func (StockAlerts) Schema() int { return 1 }
 
+// Register adds both modules.
 func (StockAlerts) Register(panel *halogen.Panel[models.User]) {
 	panel.AssetModules(react(), elements())
 }

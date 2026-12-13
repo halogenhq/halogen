@@ -55,14 +55,6 @@
       "phase": "P70"
     },
     {
-      "page": "extending/generators",
-      "phase": "P70"
-    },
-    {
-      "page": "extending/renderer-integration",
-      "phase": "P70"
-    },
-    {
       "page": "extending/themes",
       "phase": "P70",
       "reason": "halogentest has no AssertThemeConforms, which its \"Check the theme\" section runs (T70.41)"
