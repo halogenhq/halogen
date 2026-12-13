@@ -38,6 +38,15 @@ describe('the colour map', () => {
         }
     });
 
+    // The registry's outline variant sets its own dark border and hover, which a light-only boundary loses to.
+    it("keeps an outlined control's boundary and hover in its colour in dark mode", () => {
+        for (const [color, roles] of Object.entries(COLOR_CLASSES)) {
+            expect(roles.outline.split(' ')).toEqual(
+                expect.arrayContaining([`dark:border-${color}`, `dark:hover:bg-${color}-subtle`]),
+            );
+        }
+    });
+
     it("gives a chart's series its colour's mark, or else the palette's next in turn", () => {
         expect(chartColor('success', 3)).toBe('var(--success)');
         expect(chartColor(null, 1)).toBe(CHART_PALETTE[1]);
