@@ -48,7 +48,8 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -
 ///
 /// # Errors
 ///
-/// Fails when two representations of the panel's resources define one schema name differently.
+/// Fails when two host types of the panel's resources, their representations and inputs, define one
+/// schema name differently.
 pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<OpenApi> {
     let mut components = Components::default();
     components.security_schemes.insert(
@@ -99,10 +100,15 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
             ..Default::default()
         });
         let record = record_schema(slug, access, &mut components)?;
+        let input = access
+            .input_schema()
+            .map(|schema| hoisted(slug, schema, &mut components))
+            .transpose()?;
         let described = Described {
             slug,
             base: &base,
             record: &record,
+            input: input.as_ref(),
             is_nested: resource.identity().parent_model().is_some(),
         };
         described.add(&**resource, access, &mut paths);
@@ -193,6 +199,8 @@ struct Described<'a> {
     slug: &'a str,
     base: &'a str,
     record: &'a Schema,
+    /// The input that the resource's writes take in place of the form's, if any.
+    input: Option<&'a Schema>,
     is_nested: bool,
 }
 
@@ -214,8 +222,8 @@ impl Described<'_> {
                 .filter(|field| !access.excluded_fields().contains(&field.name()))
         };
         let every = FieldAccess::default();
-        let input = |operation| match access.input {
-            Some(_) => Schema::from(true),
+        let input = |operation| match self.input {
+            Some(schema) => schema.clone(),
             None => fields_json_schema(fields(), operation, &every, true),
         };
         if access.creates {
@@ -223,7 +231,9 @@ impl Described<'_> {
             insert(paths, base.to_owned(), |item| item.post = Some(self.create(body)));
         }
         if access.updates {
-            let body = input(Write::Edit);
+            // An update saves the fields that it sends alone, so none is required.
+            let mut body = input(Write::Edit);
+            body.remove("required");
             insert(paths, record.clone(), |item| item.patch = Some(self.update(body)));
         }
         if access.deletes {
@@ -498,11 +508,17 @@ fn outcomes() -> Value {
 }
 
 /// The schema of the records of the resource `slug`: the representation that its `ApiAccess`
-/// answers with, whose definitions join the document's, or the projection's open object.
+/// answers with, or the projection's open object.
 fn record_schema(slug: &str, access: &Exposure, components: &mut Components) -> laravel::Result<Schema> {
-    let Some(mut schema) = access.representation_schema() else {
-        return Ok(reference("Record"));
-    };
+    match access.representation_schema() {
+        Some(schema) => hoisted(slug, schema, components),
+        None => Ok(reference("Record")),
+    }
+}
+
+/// `schema`, a host type's root schema of the resource `slug`, as the document holds it: its
+/// definitions joined to the document's schemas, and its references pointed there.
+fn hoisted(slug: &str, mut schema: Schema, components: &mut Components) -> laravel::Result<Schema> {
     if let Some(root) = schema.as_object_mut() {
         root.remove("$schema");
         if let Some(Value::Object(definitions)) = root.remove("$defs") {
@@ -513,8 +529,8 @@ fn record_schema(slug: &str, access: &Exposure, components: &mut Components) -> 
                 match components.schemas.get(&name) {
                     Some(other) if *other != definition => {
                         return Err(laravel::Error::msg(format!(
-                            "the API's representation of `{slug}` defines the schema `{name}` otherwise than another \
-                             representation does: give the types distinct names"
+                            "the API's types of `{slug}` define the schema `{name}` otherwise than another type \
+                             does: give the types distinct names"
                         )));
                     }
                     _ => {

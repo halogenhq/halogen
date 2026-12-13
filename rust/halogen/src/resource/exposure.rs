@@ -132,6 +132,12 @@ impl Exposure {
         self.input.map(|input| (input.decode)(values))
     }
 
+    /// The JSON Schema 2020-12 of the input that a write takes in place of the form's, or none when
+    /// it takes the form's.
+    pub fn input_schema(&self) -> Option<schemars::Schema> {
+        self.input.map(|input| (input.schema)())
+    }
+
     pub(crate) fn push_action(&mut self, name: &'static str) {
         push(&mut self.actions, name);
     }
@@ -225,11 +231,12 @@ where
     Ok(serde_json::to_value(T::from(record))?)
 }
 
-/// A host's input type that a write takes in place of the form's, and how it maps to the form's
-/// values.
+/// A host's input type that a write takes in place of the form's: how it maps to the form's values,
+/// and its JSON Schema.
 #[derive(Clone, Copy)]
 pub(crate) struct InputMapping {
     decode: fn(Values) -> laravel::Result<Values>,
+    schema: fn() -> schemars::Schema,
 }
 
 impl InputMapping {
@@ -240,6 +247,7 @@ impl InputMapping {
     {
         Self {
             decode: |values| Ok(I::decode(values)?.into().into_values()),
+            schema: I::json_schema,
         }
     }
 }
@@ -293,6 +301,14 @@ mod tests {
     impl Input for NewNote {
         fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
             Ok(serde_json::from_value(Value::Object(values))?)
+        }
+
+        fn json_schema() -> schemars::Schema {
+            schemars::json_schema!({
+                "type": "object",
+                "properties": { "heading": { "type": "string" } },
+                "required": ["heading"],
+            })
         }
     }
 
@@ -365,7 +381,12 @@ mod tests {
         let mut exposure = Exposure::none();
         let values = Map::from_iter([("heading".to_owned(), json!("Hello"))]);
         assert!(exposure.form_values(values.clone()).is_none());
+        assert!(exposure.input_schema().is_none());
         exposure.input = Some(InputMapping::of::<Note, NewNote>());
+        assert_eq!(
+            exposure.input_schema().unwrap().get("required"),
+            Some(&json!(["heading"]))
+        );
         assert_eq!(
             exposure.form_values(values).unwrap().unwrap(),
             Map::from_iter([("title".to_owned(), json!("Hello"))])

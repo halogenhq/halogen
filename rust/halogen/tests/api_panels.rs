@@ -187,7 +187,7 @@ impl BookResource {
     }
 
     fn api() -> ApiAccess<Self> {
-        ApiAccess::read().create().description("The catalog's books.")
+        ApiAccess::read().create().update().description("The catalog's books.")
     }
 }
 
@@ -491,12 +491,25 @@ async fn the_openapi_document_is_openapi_3_1_of_what_the_api_opens(app: Applicat
     let books = &document["paths"]["/books"];
     assert!(books["get"].is_object() && books["post"].is_object(), "{books:#}");
     assert!(
-        document["paths"]["/books/{key}"]["patch"].is_null(),
-        "the API opens no update"
+        document["paths"]["/books/{key}"]["delete"].is_null(),
+        "the API opens no delete"
     );
     let written = &books["post"]["requestBody"]["content"]["application/json"]["schema"];
     let form = BookResource::form(Form::new()).json_schema(Operation::Create, &Default::default());
     assert_eq!(*written, form.to_value(), "the MCP server's write schema");
+    let update = &document["paths"]["/books/{key}"]["patch"]["requestBody"]["content"]["application/json"]["schema"];
+    assert!(
+        update["required"].is_null(),
+        "an update saves the fields it sends alone: {update:#}"
+    );
+    let update = jsonschema::validator_for(update).expect("the update's schema compiles");
+    assert!(update.is_valid(&json!({ "title": "Dune" })), "a partial update");
+    assert!(!update.is_valid(&json!({ "title": 1984 })), "a title of another type");
+    let create = jsonschema::validator_for(written).expect("the create's schema compiles");
+    assert!(
+        !create.is_valid(&json!({ "title": "Dune" })),
+        "a create without its ISBN"
+    );
     assert_eq!(
         books["get"]["responses"]["401"],
         json!({ "$ref": "#/components/responses/Problem" })
