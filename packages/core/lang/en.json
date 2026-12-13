@@ -844,7 +844,6 @@
     "table.filters.add": "Add filter",
     "table.filters.show": "Show filters",
     "table.filters.hide": "Hide filters",
-    "table.filters.count": "Filters (:count)",
     "table.filters.query_builder.empty": "No rules yet. A rule keeps the records that match it.",
     "table.filters.query_builder.add_rule": "Add rule",
     "table.filters.query_builder.add_or": "Add “or” groups",

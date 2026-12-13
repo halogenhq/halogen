@@ -232,7 +232,7 @@ describe('FilterTrigger', () => {
                 <p>Form</p>
             </FilterTrigger>,
         );
-        const trigger = screen.getByRole('button', { name: 'Filters (1)' });
+        const trigger = screen.getByRole('button', { name: 'Filters 1' });
         // P72 audits 1 and 3: the count is text after the label, and the button is one control high.
         expect(trigger.querySelector('.filter-count')?.textContent).toBe('1');
         expect(trigger.className.split(' ')).toContain('h-control');

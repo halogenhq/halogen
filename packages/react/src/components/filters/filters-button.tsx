@@ -29,18 +29,15 @@ export function FiltersButton({
     const t = useTranslator();
     const active = Object.keys(values).length;
     return (
-        <Button
-            variant="outline"
-            className={cn('h-control', className)}
-            aria-label={active > 0 ? t('table.filters.count', { count: active }) : undefined}
-            {...props}
-        >
+        <Button variant="outline" className={cn('h-control', className)} {...props}>
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
             {t('table.filters.label')}
+            {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops the space. */}
             {active > 0 && (
-                <span className="filter-count" aria-hidden="true">
-                    {active}
-                </span>
+                <>
+                    {' '}
+                    <span className="filter-count">{active}</span>
+                </>
             )}
         </Button>
     );

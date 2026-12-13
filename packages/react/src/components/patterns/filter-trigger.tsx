@@ -37,16 +37,16 @@ export function FilterTrigger({
     return (
         <div className={cn('flex min-w-0 flex-col gap-2', className)}>
             <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={onOpenChange}>
-                <PopoverTrigger
-                    render={<Button variant="outline" className="h-control self-start" />}
-                    aria-label={count ? t('table.filters.count', { count }) : label}
-                >
+                <PopoverTrigger render={<Button variant="outline" className="h-control self-start" />}>
                     <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
                     {label}
+                    {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops
+                        the space. */}
                     {count > 0 && (
-                        <span className="filter-count" aria-hidden="true">
-                            {count}
-                        </span>
+                        <>
+                            {' '}
+                            <span className="filter-count">{count}</span>
+                        </>
                     )}
                 </PopoverTrigger>
                 <PopoverContent align="start" className="responsive-dialog w-80">
