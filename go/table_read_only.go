@@ -112,3 +112,16 @@ func (pg *resourcePages[U]) refuseReadOnly(r *web.Request, action string, run ta
 
 	return web.Errorf(http.StatusForbidden, "Forbidden")
 }
+
+// refusingReadOnly runs handler, which starts the action on no record, unless
+// refuseReadOnly refuses it, as an export from a list that is read-only for
+// the user and whose pages' headers don't offer it.
+func (pg *resourcePages[U]) refusingReadOnly(action string, handler web.Handler) web.Handler {
+	return func(r *web.Request) *web.Response {
+		if err := pg.refuseReadOnly(r, action, runNoRecord); err != nil {
+			return web.Fail(err)
+		}
+
+		return handler(r)
+	}
+}

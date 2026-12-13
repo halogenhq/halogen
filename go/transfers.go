@@ -217,7 +217,7 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]
 	}
 	handle := pages.transferHandler(false)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", handle(transfers[U].storeExport)).Name("store")
+		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle(transfers[U].storeExport))).Name("store")
 		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")
 	})
 	p.recordPageRoutes(route, pages, handle(transfers[U].downloadExport))
