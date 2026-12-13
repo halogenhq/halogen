@@ -167,6 +167,13 @@ describe('ActionButton', () => {
         expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('border-danger');
     });
 
+    it('draws an outline on the control surface, as the panel draws its own', () => {
+        render(<ActionButton appearance="outline">Export</ActionButton>);
+        const classes = screen.getByRole('button', { name: 'Export' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
+        expect(classes).not.toContain('bg-background');
+    });
+
     it('carries the frozen hooks of its appearance and its colour', () => {
         render(
             <ActionButton color="danger" appearance="outline">
