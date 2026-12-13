@@ -35,6 +35,7 @@ func (e Entry) bindWithin(probe *bind.Probe, outer visibility) (schema.Component
 	component, props, err := e.binder.BindEntry(probe, bind.EntryPlace{
 		HiddenOn:   outer.hiddenOn,
 		VisibleFor: outer.visibleFor,
+		VisibleOn:  outer.visibleOn,
 		Lazy:       outer.lazy,
 		Infolist:   outer.infolist,
 	})

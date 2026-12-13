@@ -7,6 +7,8 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/storage"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -117,4 +119,37 @@ func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testin
 	if want := "header action 1 is a record action, which only an infolist's section shows"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
+}
+
+func TestAViewPageLeavesOutTheLayoutsAndTheMissingImagesOfItsRecord(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}, {Name: "hue.png"}}},
+		versions:  map[string]string{},
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	resource := clippingResource(store).WithoutCreatePage().RecordActions().EditHeaderActions().ViewHeaderActions().
+		Infolist(func(c *clipping) *infolist.Infolist {
+			return infolist.New(
+				infolist.NewImageEntry(&c.Name).Decorative().Disk("public").CheckFileExistence(),
+				form.NewSection("Caption").VisibleFunc(func(c *clipping) bool { return c.Note != "" }).Schema(infolist.NewTextEntry(&c.Note)),
+			)
+		})
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}, laraveltest.FakeDisk("public"))
+	ctx := client.Context()
+	if err := storage.Use("public").Put(ctx, "hanoi.png", []byte("png")); err != nil {
+		t.Fatal(err)
+	}
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings/hanoi.png").AssertOK().
+		AssertProp("record.note", "Old Quarter").
+		AssertProp("resource.infolist.components.1.heading", "Caption").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Where("record.name", func(url string) bool { return strings.HasSuffix(url, "hanoi.png") }).Etc()
+		})
+	editor.Get("/admin/clippings/hue.png").AssertOK().
+		AssertProp("record.name", nil).
+		AssertPropMissing("record.note").
+		AssertPropMissing("resource.infolist.components.1")
 }

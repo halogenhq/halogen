@@ -125,7 +125,7 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 		return shown, nil
 	}
 	infolist := r.entries.infolist
-	adjustments, err := headerActions(ctx, infolist.Adjustments, record, suffix)
+	adjustments, err := recordAdjustments(ctx, infolist.Adjustments, record, suffix)
 	if err != nil {
 		return shown, err
 	}
@@ -160,12 +160,17 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 	return shown, nil
 }
 
-// headerActions returns adjustments with the headerActions of each section
-// that shows record actions in its header, as record offers them to the
-// user on ctx.
-func headerActions(ctx context.Context, adjustments []bind.Adjustment, record any, resolve recordActions) ([]bind.Adjustment, error) {
+// recordAdjustments returns adjustments with what record changes of the
+// infolist for the user on ctx: without each layout whose VisibleFunc
+// doesn't hold on it, and with the headerActions of each section that shows
+// record actions in its header, as record offers them to the user.
+func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, record any, resolve recordActions) ([]bind.Adjustment, error) {
 	resolved := slices.Clone(adjustments)
 	for _, adjustment := range adjustments {
+		if adjustment.VisibleOn != nil && !adjustment.VisibleOn(record) {
+			resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, VisibleFor: func(context.Context) (bool, error) { return false, nil }})
+			continue
+		}
 		if len(adjustment.Header) == 0 {
 			continue
 		}
@@ -205,16 +210,20 @@ func (r *Resource[M, U]) lazyEntries(ctx context.Context, record any, section st
 // statesOf returns the states of the entries among all that the lazy
 // section section holds, or that no lazy section holds when it is "", on
 // record's page of operation, but the hidden ones. It loads the
-// relationships that they read first.
+// relationships that they read and the aggregates that they show first.
 func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.Entry, hidden map[string]bool, operation schema.Operation, section string) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	var shown []bind.Entry
 	var relations []bind.Relation
+	var aggregates []bind.Aggregate
 	for _, entry := range all {
 		if entry.Lazy != section || hidden[entry.Name] || entry.IsHiddenOn(operation) {
 			continue
 		}
 		shown = append(shown, entry)
+		if entry.Aggregate != nil {
+			aggregates = append(aggregates, *entry.Aggregate)
+		}
 		for _, relation := range entry.Relations {
 			if !slices.ContainsFunc(relations, func(loaded bind.Relation) bool { return loaded.Name == relation.Name }) {
 				relations = append(relations, relation)
@@ -226,6 +235,9 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 	}
 	stored := record.(*M)
 	if err := loadRelations(ctx, stored, relations); err != nil {
+		return states, err
+	}
+	if err := r.entryAggregates(ctx, stored, aggregates); err != nil {
 		return states, err
 	}
 

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -86,6 +87,10 @@ type scopedResource interface {
 	// reached reports for each of records, which a relationship loaded,
 	// whether the user may reach it.
 	reached(ctx context.Context, records []any) ([]bool, error)
+	// scopedRows returns the rows of the records that the user may reach,
+	// outside the trash, of the model's scope method named scope, if any,
+	// and their key column.
+	scopedRows(ctx context.Context, scope string) (*db.Query, string)
 }
 
 // modelType returns the resource's model.

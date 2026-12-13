@@ -416,3 +416,67 @@ func TestARepeatableEntrysChildrenAndHeadersReadInTheRequestsLocale(t *testing.T
 		t.Errorf("the entry in vi has the children %+v and the table %+v", children, table)
 	}
 }
+
+// desk is a fixture of aggregate entries: a desk's posts, whose count and
+// newest ID it holds where the View page loads them.
+type desk struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Posts       []post `json:"posts,omitzero" model:"has_many"`
+	PostsCount  *int64 `json:"posts_count,omitzero" model:"count"`
+	PostsSumID  *int64 `json:"posts_sum_id,omitzero" model:"sum=posts.id"`
+	PostsExists *bool  `json:"posts_exists,omitzero" model:"exists=posts"`
+}
+
+func TestAnAggregateEntryShowsTheFieldThatItsRelationshipFills(t *testing.T) {
+	probe, d := bind.NewProbe[desk]()
+	bound, err := entries.New(
+		entries.NewCountTextEntry(&d.Posts).Label("Posts"),
+		entries.NewSumTextEntry(&d.Posts, "id"),
+		entries.NewExistsTextEntry(&d.Posts),
+	).BindInfolist(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"posts_count", "posts_sum_id", "posts_exists"} {
+		entry := bound.Entries[i]
+		if entry.Name != want || entry.Aggregate == nil || entry.Aggregate.Relation.Name != "posts" {
+			t.Errorf("entry %d is %+v", i, entry)
+		}
+	}
+
+	probe, d = bind.NewProbe[desk]()
+	_, err = form.New(entries.NewCountTextEntry(&d.Posts)).BindForm(probe)
+	wantProblem(t, err, "the posts_count entry aggregates related records, which the View page loads with its record")
+	probe, d = bind.NewProbe[desk]()
+	_, err = entries.New(entries.NewAvgTextEntry(&d.Posts, "rating")).BindInfolist(probe)
+	wantProblem(t, err, "rating")
+}
+
+func TestALayoutShownByTheRecordHidesItsEntriesOnTheOthers(t *testing.T) {
+	bound, err := infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(form.NewSection("Cover").
+			VisibleFunc(func(p *post) bool { return p.Cover != nil }).
+			Schema(entries.NewTextEntry(&p.Title), entries.NewImageEntry(&p.Cover).Decorative().Disk("public").CheckFileExistence()))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cover := "covers/rust.jpg"
+	for _, entry := range bound.Entries {
+		if entry.VisibleOn == nil || entry.VisibleOn(&post{}) || !entry.VisibleOn(&post{Cover: &cover}) {
+			t.Errorf("the %s entry shows on a post without a cover", entry.Name)
+		}
+	}
+	if len(bound.Adjustments) != 1 || bound.Adjustments[0].VisibleOn == nil {
+		t.Errorf("the section's adjustments are %+v", bound.Adjustments)
+	}
+
+	probe, p := bind.NewProbe[post]()
+	_, err = form.New(form.NewSection("Cover").VisibleFunc(func(*post) bool { return true }).Schema(form.NewTextInput(&p.Title))).BindForm(probe)
+	wantProblem(t, err, "VisibleFunc shows it by the record that the View page shows")
+	_, err = infolist(t, func(p *post) *entries.Infolist {
+		return entries.New(entries.NewImageEntry(&p.Cover).Decorative().CheckFileExistence())
+	})
+	wantProblem(t, err, "checks its images' files, which it reads from no disk")
+}

@@ -25,6 +25,10 @@ type Adjustment struct {
 	// VisibleFor, when set, reports whether the user on ctx sees the
 	// component, which the form leaves out with everything in it otherwise.
 	VisibleFor func(ctx context.Context) (bool, error)
+	// VisibleOn, when set, reports whether an infolist's component shows on
+	// the record that the View page shows, which leaves it out with
+	// everything in it otherwise.
+	VisibleOn func(record any) bool
 	// Props, when set, returns the props that the component takes for the
 	// request on ctx, or none.
 	Props func(ctx context.Context) (map[string]any, error)
