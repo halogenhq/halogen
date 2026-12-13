@@ -159,9 +159,16 @@ func (p *Panel[U]) activityRoute(route *routing.Router) {
 	}
 }
 
-// ActivityURL returns the current panel's Activity page, optionally filtered by actors.
+// ActivityURL returns the URL of the Activity page of the request's panel on
+// ctx, filtered by actors when it names any.
 func ActivityURL(ctx context.Context, actors ...auth.Authenticatable) (string, error) {
 	location, err := panelURL(ctx, activitySlug, "index")
+
+	return withActors(location, actors), err
+}
+
+// withActors returns location, an Activity page's URL, filtered by actors.
+func withActors(location string, actors []auth.Authenticatable) string {
 	for i, actor := range actors {
 		if i == 0 {
 			location += "?"
@@ -170,7 +177,8 @@ func ActivityURL(ctx context.Context, actors ...auth.Authenticatable) (string, e
 		}
 		location += "filter[user_id][]=" + url.QueryEscape(actor.AuthIdentifier())
 	}
-	return location, err
+
+	return location
 }
 
 func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, props schema.ResourcesViewProps, lazy inertia.Props) *web.Response {

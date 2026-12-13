@@ -1119,7 +1119,7 @@ func (pg *resourcePages[U]) redirect(r *web.Request, verb, key string) *web.Resp
 
 // routeName returns the name of the resource's route verb.
 func (pg *resourcePages[U]) routeName(verb string) string {
-	name, _ := routeOf(pg.resource)
+	name, _, _ := routeOf(pg.resource)
 
 	return pg.panel.routeName(name, verb)
 }
@@ -1127,7 +1127,7 @@ func (pg *resourcePages[U]) routeName(verb string) string {
 // routeParams returns params, the parameters of a route of the resource,
 // after the tenant's and a nested resource's parent record's.
 func (pg *resourcePages[U]) routeParams(ctx context.Context, params ...any) []any {
-	_, before := routeOf(pg.resource)
+	_, before, _ := routeOf(pg.resource)
 
 	return routeParams(ctx, append(before, params...)...)
 }

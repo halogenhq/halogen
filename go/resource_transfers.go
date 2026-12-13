@@ -8,7 +8,7 @@ import (
 )
 
 func resourceOrigin[U auth.Authenticatable](r *web.Request, p *Panel[U], res AnyResource) origin {
-	name, params := routeOf(res)
+	name, params, _ := routeOf(res)
 	at := originOf(r, p, name)
 	if len(params) > 0 {
 		at.Parent = r.PathValue("parent")

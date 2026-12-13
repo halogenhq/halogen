@@ -709,6 +709,13 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 	if err != nil {
 		return "", err
 	}
+
+	return r.filled(location, fill)
+}
+
+// filled returns location, a create page's URL, with the query string of
+// the values that fill sets.
+func (r *Resource[M, U]) filled(location string, fill []func(data *FormData[M])) (string, error) {
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
 		return location, err
