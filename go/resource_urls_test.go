@@ -33,6 +33,7 @@ func (markAsShipped) Handle(context.Context, *post, *staffer, struct{}) (*action
 type links struct {
 	posts *halogen.Resource[post, staffer]
 	fresh func() *halogen.Resource[post, staffer]
+	filed func() *halogen.Resource[post, staffer]
 }
 
 func (links) Component() string                         { return "Links" }
@@ -58,8 +59,12 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 	if err != nil {
 		return nil, err
 	}
+	filed, err := l.filed().ViewURL(ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
 
-	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh, "filled": filled}, nil
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh, "filled": filled, "filed": filed}, nil
 }
 
 type archivePost struct{}
@@ -78,8 +83,14 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 			RecordActions(action.NewRecordAction(markAsShipped{}))
 	}
+	desk := halogen.NewCluster("Desk")
+	// The archive's URLs are under its cluster's path, which a boot gives.
+	archive := func() *halogen.Resource[post, staffer] {
+		return build().Slug("archive").PluralModelLabel("archived posts").Cluster(desk)
+	}
 	posts := build()
-	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts, build})).
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts, archive()).
+		CustomPages(halogen.NewCustomPage(links{posts, build, archive})).
 		AssetModules(testModule(renderer).Pages("Links"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
@@ -89,7 +100,8 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 		AssertProp("props.run", "http://example.com/admin/posts/12/actions/ship").
 		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
 		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/ship").
-		AssertProp("props.filled", "http://example.com/admin/posts/create?fill%5Btitle%5D=Shipped")
+		AssertProp("props.filled", "http://example.com/admin/posts/create?fill%5Btitle%5D=Shipped").
+		AssertProp("props.filed", "http://example.com/admin/desk/archive/12")
 }
 
 func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {

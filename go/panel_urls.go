@@ -57,7 +57,7 @@ func (r *Resource[M, U]) EditURLIn(ctx context.Context, panel *Panel[U], record 
 	if r.withoutEdit {
 		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
 	}
-	key, err := r.RouteKey(record)
+	key, err := r.bootedKey(record)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +68,7 @@ func (r *Resource[M, U]) EditURLIn(ctx context.Context, panel *Panel[U], record 
 // ViewURLIn returns the URL of record's View page in panel, which may be
 // another than the request's on ctx.
 func (r *Resource[M, U]) ViewURLIn(ctx context.Context, panel *Panel[U], record *M) (string, error) {
-	key, err := r.RouteKey(record)
+	key, err := r.bootedKey(record)
 	if err != nil {
 		return "", err
 	}

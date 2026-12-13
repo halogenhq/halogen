@@ -760,15 +760,8 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 }
 
 // filled returns location, a create page's URL, with the query string of
-// the values that fill sets. The resource boots first, so one that a
-// function builds afresh knows its form's fields as well.
+// the values that fill sets.
 func (r *Resource[M, U]) filled(location string, fill []func(data *FormData[M])) (string, error) {
-	if len(fill) == 0 {
-		return location, nil
-	}
-	if err := r.Boot(); err != nil {
-		return "", err
-	}
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
 		return location, err
@@ -787,7 +780,7 @@ func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error)
 	if r.withoutEdit {
 		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
 	}
-	key, err := r.RouteKey(record)
+	key, err := r.bootedKey(record)
 	if err != nil {
 		return "", err
 	}
@@ -798,7 +791,7 @@ func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error)
 // ViewURL returns the URL of record's View page in the panel of the request
 // on ctx, under its tenant.
 func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error) {
-	key, err := r.RouteKey(record)
+	key, err := r.bootedKey(record)
 	if err != nil {
 		return "", err
 	}
@@ -1146,6 +1139,17 @@ func (r *Resource[M, U]) Labels() Labels {
 // resource's URLs: the model's RouteKeyName, or its ID's column.
 func (r *Resource[M, U]) RouteKeyName() string {
 	return r.routeKey
+}
+
+// bootedKey returns RouteKey's segment once the resource has booted, which
+// reads the key's column, so a resource that a function builds afresh gives
+// the URLs of the one that the panel lists.
+func (r *Resource[M, U]) bootedKey(record *M) (string, error) {
+	if err := r.Boot(); err != nil {
+		return "", err
+	}
+
+	return r.RouteKey(record)
 }
 
 // RouteKey returns the record's segment in the resource's URLs.

@@ -54,8 +54,13 @@ func pageURL(ctx context.Context, resource AnyResource, verb, key string) (strin
 }
 
 // resourcePageURL returns pageURL's URL of resource through route, which
-// builds the URL of a route of a panel.
+// builds the URL of a route of a panel. The resource boots first, so one
+// that a function builds afresh takes its cluster's and its parent's place
+// in the URL as the one that the panel lists does.
 func resourcePageURL(route func(slug, verb string, params ...any) (string, error), resource AnyResource, verb, key string) (string, error) {
+	if err := resource.Boot(); err != nil {
+		return "", err
+	}
 	name, params, err := routeOf(resource)
 	if err != nil {
 		return "", err
