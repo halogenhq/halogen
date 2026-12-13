@@ -6,6 +6,9 @@
     "create-page",
     "edit-page",
     "view-page",
-    "widgets"
+    "authorization",
+    "scoping",
+    "widgets",
+    "stale-saves"
   ]
 }

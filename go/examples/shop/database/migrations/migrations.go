@@ -223,6 +223,8 @@ func indexTheListsAndRelations(ctx context.Context) error {
 
 //#endregion tutorial/ship/3
 
+//#region resources/stale-saves/1
+
 func addLockVersionToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
 		// Counts an order's saves, so that two of the team saving it within
@@ -230,6 +232,8 @@ func addLockVersionToOrdersTable(ctx context.Context) error {
 		table.BigInteger("lock_version").Default(0)
 	})
 }
+
+//#endregion resources/stale-saves/1
 
 func createTagsTable(ctx context.Context) error {
 	return schema.Create(ctx, "tags", func(table *schema.Blueprint) {
