@@ -60,3 +60,9 @@ func TestThePluginConforms(t *testing.T) {
 func TestThePanelServesThePluginsModule(t *testing.T) {
 	newApp(t).Get("/vendor/{{.ID}}/{{.Kebab}}.js").AssertOK()
 }
+
+func TestThePluginInstallsItsSettings(t *testing.T) {
+	if config := {{.Package}}.ConfigOf(newApp(t).Context()); config == nil {
+		t.Error("the application has no settings of the plugin")
+	}
+}

@@ -23,7 +23,7 @@ The panel installs the rest: the plugin's settings{{ readme_installs }}, once fo
 
 ## Configuration
 
-`Install` reads each field of `Config` from an environment variable of its own, such as `{{ env }}_ENABLED`.
+`Install` reads each field of `Config` from an environment variable of its own, such as `{{ env }}_ENABLED`, into the application's services. The settings hold for every panel of the application, and `{{ package }}.ConfigOf(ctx)` returns them.
 {{ readme_database }}
 ## Compatibility
 

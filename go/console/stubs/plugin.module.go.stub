@@ -6,6 +6,7 @@
 package {{.Package}}
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 
@@ -29,20 +30,23 @@ var bundle, _ = fs.Sub(dist, "dist")
 
 // Config is the plugin's settings of the deployment, which Install reads
 // from the application's environment, each field from a variable of its
-// own, such as {{.Env}}_ENABLED.
+// own, such as {{.Env}}_ENABLED, for every panel of the application.
 type Config struct{}
 
 // configFrom reads the plugin's settings from env, a field such as Enabled
 // from env.Bool("{{.Env}}_ENABLED", true).
-func configFrom(*config.Env) Config {
-	return Config{}
+func configFrom(*config.Env) *Config {
+	return &Config{}
+}
+
+// ConfigOf returns the plugin's settings of ctx's application.
+func ConfigOf(ctx context.Context) *Config {
+	return laravel.ServicesOf[*Config](ctx)
 }
 
 // Plugin is the {{.Title}} plugin of panels whose users are U. Its setters
 // hold what an application decides in code for one panel.
-type Plugin[U auth.Authenticatable] struct {
-	config Config
-}
+type Plugin[U auth.Authenticatable] struct{}
 
 // New returns the plugin, which a panel lists with Plugins.
 func New[U auth.Authenticatable]() *Plugin[U] {
@@ -58,10 +62,11 @@ func (*Plugin[U]) ID() string { return "{{.ID}}" }
 func (*Plugin[U]) Schema() int { return {{.Schema}} }
 
 // Install reads the plugin's settings from the application's environment
-{{- if .Migration}} and adds its migrations to the application's{{end}},
+// into its services, which ConfigOf reads
+{{- if .Migration}}, and adds its migrations to the application's{{end}},
 // once for the application, whichever of its panels list the plugin.
-func (p *Plugin[U]) Install(app *laravel.Registrar) error {
-	p.config = configFrom(app.Env())
+func (*Plugin[U]) Install(app *laravel.Registrar) error {
+	app.Services(configFrom(app.Env()))
 {{- if .Migration}}
 	app.Migrations(migrations.All...)
 {{- end}}
