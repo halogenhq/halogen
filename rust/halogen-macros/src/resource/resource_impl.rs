@@ -126,6 +126,9 @@ const CAPABILITIES: [Capability; 13] = [
             "header_widgets",
             "footer_widgets",
             "live_events",
+            "mcp_access",
+            "api_access",
+            "exposed_schema",
         ],
     ),
     Capability::of(
@@ -140,6 +143,7 @@ const CAPABILITIES: [Capability; 13] = [
             "lazy_entries",
             "expansion",
             "record_version",
+            "record_attributes",
             "find_key",
             "existing_keys",
             "relationship_options",
@@ -235,7 +239,7 @@ const CAPABILITIES: [Capability; 13] = [
     Capability::of(
         "global_search",
         "ResourceGlobalSearch",
-        &["global_search_sort", "search", "search_nested"],
+        &["global_search_sort", "search", "search_nested", "search_records"],
     )
     .optional(),
     Capability {

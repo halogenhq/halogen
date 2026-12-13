@@ -8,6 +8,7 @@ use halogen::form::{
     CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
     Textarea,
 };
+use halogen::mcp::McpAccess;
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{Color, HasOptions, Icon, SubNavigation};
@@ -294,5 +295,11 @@ impl StaffResource {
     /// newsroom keeps current on a page of their own, and what their role may do in the panel.
     fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
         pages.view().edit().page::<ContactDetailsPage>().page::<AccessPage>()
+    }
+
+    /// An AI client reads who works at the newsroom, never the token of the magazine's own API that an
+    /// admin sees on a colleague's profile.
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read().without_fields([User::api_token])
     }
 }

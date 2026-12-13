@@ -1,0 +1,396 @@
+//! What a resource opens to the panel's clients outside its pages: AI clients through its MCP
+//! server, and scripts through its HTTP API. Each is declared on its own, so opening a record to one
+//! never opens it to the other (S-PR-03).
+
+use std::any::Any;
+use std::fmt;
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use crate::Input;
+use crate::ai::{AiAccess, Operation};
+use crate::form::FormData;
+
+type Values = Map<String, Value>;
+
+/// What a resource opens to one of the panel's interfaces for clients outside its pages, as
+/// [`McpAccess`](crate::mcp::McpAccess) and [`ApiAccess`](crate::api::ApiAccess) declare it: its
+/// operations, its actions and bulk actions by wire name, its relation managers by relation, and the
+/// fields kept out of every answer. A call is checked against it before the credential's grant and
+/// the user's policies (see [`ai::can`](crate::ai::can)), so it never widens what a user may do.
+///
+/// [`ResourceSchema::mcp_access`](crate::ResourceSchema::mcp_access) and
+/// [`ResourceSchema::api_access`](crate::ResourceSchema::api_access) hand it out.
+#[derive(Clone)]
+pub struct Exposure {
+    pub(crate) reads: bool,
+    pub(crate) creates: bool,
+    pub(crate) updates: bool,
+    pub(crate) deletes: bool,
+    pub(crate) actions: Vec<&'static str>,
+    pub(crate) bulk_actions: Vec<&'static str>,
+    pub(crate) relation_managers: Vec<&'static str>,
+    pub(crate) excluded_fields: Vec<&'static str>,
+    pub(crate) description: Option<String>,
+    pub(crate) representation: Option<Representation>,
+    pub(crate) input: Option<InputMapping>,
+}
+
+impl Exposure {
+    /// Nothing open.
+    pub(crate) const fn none() -> Self {
+        Self {
+            reads: false,
+            creates: false,
+            updates: false,
+            deletes: false,
+            actions: Vec::new(),
+            bulk_actions: Vec::new(),
+            relation_managers: Vec::new(),
+            excluded_fields: Vec::new(),
+            description: None,
+            representation: None,
+            input: None,
+        }
+    }
+
+    /// The records' reads alone.
+    pub(crate) const fn read() -> Self {
+        let mut exposure = Self::none();
+        exposure.reads = true;
+        exposure
+    }
+
+    /// Whether the resource opens anything at all: a resource that doesn't is left out of what the
+    /// interface describes.
+    pub fn is_open(&self) -> bool {
+        self.reads
+            || self.creates
+            || self.updates
+            || self.deletes
+            || self.has_actions()
+            || !self.relation_managers.is_empty()
+    }
+
+    /// Whether it opens an action or a bulk action.
+    pub fn has_actions(&self) -> bool {
+        !self.actions.is_empty() || !self.bulk_actions.is_empty()
+    }
+
+    /// The wire names of the actions that it opens, which run on one record or on none.
+    pub fn actions(&self) -> &[&'static str] {
+        &self.actions
+    }
+
+    /// The wire names of the bulk actions that it opens.
+    pub fn bulk_actions(&self) -> &[&'static str] {
+        &self.bulk_actions
+    }
+
+    /// The relations whose managers it opens.
+    pub fn relation_managers(&self) -> &[&'static str] {
+        &self.relation_managers
+    }
+
+    /// The columns of the fields that it keeps out of every answer, whoever asks, and that a client
+    /// may then never search, filter, sort or aggregate either, since a match would tell their value.
+    pub fn excluded_fields(&self) -> &[&'static str] {
+        &self.excluded_fields
+    }
+
+    /// What the resource is for, in the words that a client reads.
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
+    }
+
+    /// `record`'s representation as the host's type replaces the pages' projection with, or none
+    /// when the resource keeps the projection.
+    ///
+    /// # Errors
+    ///
+    /// Fails with a `500` when `record` isn't one of the resource's model's records, or when the
+    /// representation doesn't serialize.
+    pub fn represent(&self, record: &(dyn Any + Send + Sync)) -> Option<laravel::Result<Value>> {
+        self.representation
+            .map(|representation| (representation.serialize)(record))
+    }
+
+    /// The JSON Schema 2020-12 of the representation that replaces the pages' projection, or none
+    /// when the resource keeps the projection.
+    pub fn representation_schema(&self) -> Option<schemars::Schema> {
+        self.representation.map(|representation| (representation.schema)())
+    }
+
+    /// The form's values that a write's input `values` maps to, when the resource takes its own
+    /// input in place of the form's, or none when it takes the form's.
+    ///
+    /// # Errors
+    ///
+    /// Fails when `values` don't decode as the input.
+    pub fn form_values(&self, values: Values) -> Option<laravel::Result<Values>> {
+        self.input.map(|input| (input.decode)(values))
+    }
+
+    /// The JSON Schema 2020-12 of the input that a write takes in place of the form's, or none when
+    /// it takes the form's.
+    pub fn input_schema(&self) -> Option<schemars::Schema> {
+        self.input.map(|input| (input.schema)())
+    }
+
+    pub(crate) fn push_action(&mut self, name: &'static str) {
+        push(&mut self.actions, name);
+    }
+
+    pub(crate) fn push_bulk_action(&mut self, name: &'static str) {
+        push(&mut self.bulk_actions, name);
+    }
+
+    pub(crate) fn push_relation_manager(&mut self, relationship: &'static str) {
+        push(&mut self.relation_managers, relationship);
+    }
+
+    pub(crate) fn exclude_fields(&mut self, columns: Vec<&'static str>) {
+        for column in columns {
+            push(&mut self.excluded_fields, column);
+        }
+    }
+}
+
+fn push(names: &mut Vec<&'static str>, name: &'static str) {
+    if !names.contains(&name) {
+        names.push(name);
+    }
+}
+
+impl fmt::Debug for Exposure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Exposure")
+            .field("reads", &self.reads)
+            .field("creates", &self.creates)
+            .field("updates", &self.updates)
+            .field("deletes", &self.deletes)
+            .field("actions", &self.actions)
+            .field("bulk_actions", &self.bulk_actions)
+            .field("relation_managers", &self.relation_managers)
+            .field("excluded_fields", &self.excluded_fields)
+            .field("description", &self.description)
+            .field("has_representation", &self.representation.is_some())
+            .field("has_input", &self.input.is_some())
+            .finish()
+    }
+}
+
+impl AiAccess for Exposure {
+    /// A client describes a resource that opens anything, and lists, reads and searches its records
+    /// when it opens reads.
+    fn allows(&self, operation: &Operation<'_>) -> bool {
+        match operation {
+            Operation::Describe => self.is_open(),
+            Operation::List | Operation::Read | Operation::Search => self.reads,
+            Operation::Create => self.creates,
+            Operation::Update => self.updates,
+            Operation::Delete => self.deletes,
+            Operation::Action(name) => self.actions.iter().any(|action| action == name),
+            Operation::BulkAction(name) => self.bulk_actions.iter().any(|action| action == name),
+        }
+    }
+}
+
+/// A host type that answers for a record in place of the pages' projection: how it serializes a
+/// record of the model, and its JSON Schema.
+#[derive(Clone, Copy)]
+pub(crate) struct Representation {
+    serialize: fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value>,
+    schema: fn() -> schemars::Schema,
+}
+
+impl Representation {
+    /// The representation `T`, built from a record of `M`.
+    pub(crate) fn of<M, T>() -> Self
+    where
+        M: Send + Sync + 'static,
+        T: Serialize + schemars::JsonSchema + for<'a> From<&'a M>,
+    {
+        Self {
+            serialize: represent::<M, T>,
+            schema: || {
+                schemars::SchemaGenerator::new(schemars::generate::SchemaSettings::draft2020_12())
+                    .into_root_schema_for::<T>()
+            },
+        }
+    }
+}
+
+fn represent<M, T>(record: &(dyn Any + Send + Sync)) -> laravel::Result<Value>
+where
+    M: Send + Sync + 'static,
+    T: Serialize + for<'a> From<&'a M>,
+{
+    let record = record.downcast_ref::<M>().ok_or_else(|| laravel::abort(500))?;
+    Ok(serde_json::to_value(T::from(record))?)
+}
+
+/// A host's input type that a write takes in place of the form's: how it maps to the form's values,
+/// and its JSON Schema.
+#[derive(Clone, Copy)]
+pub(crate) struct InputMapping {
+    decode: fn(Values) -> laravel::Result<Values>,
+    schema: fn() -> schemars::Schema,
+}
+
+impl InputMapping {
+    /// The input `I`, which turns into the form's state of `M`.
+    pub(crate) fn of<M, I>() -> Self
+    where
+        I: Input + Into<FormData<M>>,
+    {
+        Self {
+            decode: |values| Ok(I::decode(values)?.into().into_values()),
+            schema: I::json_schema,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::Deserialize;
+    use serde_json::json;
+
+    use super::*;
+
+    struct Note {
+        title: String,
+        fee: i64,
+    }
+
+    /// What a script reads of a note: its title, never its fee.
+    #[derive(Serialize)]
+    struct NoteSummary {
+        title: String,
+    }
+
+    impl From<&Note> for NoteSummary {
+        fn from(note: &Note) -> Self {
+            Self {
+                title: note.title.clone(),
+            }
+        }
+    }
+
+    impl schemars::JsonSchema for NoteSummary {
+        fn schema_name() -> std::borrow::Cow<'static, str> {
+            "NoteSummary".into()
+        }
+
+        fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+            schemars::json_schema!({
+                "type": "object",
+                "properties": { "title": { "type": "string" } },
+                "required": ["title"],
+            })
+        }
+    }
+
+    /// A script's note, which it titles alone.
+    #[derive(Serialize, Deserialize)]
+    struct NewNote {
+        heading: String,
+    }
+
+    impl Input for NewNote {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            Ok(serde_json::from_value(Value::Object(values))?)
+        }
+
+        fn json_schema() -> schemars::Schema {
+            schemars::json_schema!({
+                "type": "object",
+                "properties": { "heading": { "type": "string" } },
+                "required": ["heading"],
+            })
+        }
+    }
+
+    impl From<NewNote> for FormData<Note> {
+        fn from(note: NewNote) -> Self {
+            Self::from_values(Map::from_iter([("title".to_owned(), Value::String(note.heading))]))
+        }
+    }
+
+    #[test]
+    fn reads_open_every_read_and_nothing_else() {
+        let exposure = Exposure::read();
+        for operation in [Operation::Describe, Operation::List, Operation::Read, Operation::Search] {
+            assert!(exposure.allows(&operation), "{operation:?}");
+        }
+        for operation in [
+            Operation::Create,
+            Operation::Update,
+            Operation::Delete,
+            Operation::Action("publish"),
+            Operation::BulkAction("publish"),
+        ] {
+            assert!(!exposure.allows(&operation), "{operation:?}");
+        }
+        assert!(!Exposure::none().is_open());
+        assert!(!Exposure::none().allows(&Operation::Describe));
+    }
+
+    #[test]
+    fn an_action_opens_by_its_wire_name_and_where_it_runs() {
+        let mut exposure = Exposure::none();
+        exposure.push_action("send-issue");
+        exposure.push_action("send-issue");
+        assert_eq!(exposure.actions(), ["send-issue"]);
+        assert!(exposure.is_open());
+        assert!(
+            exposure.allows(&Operation::Describe),
+            "the client learns the action's input"
+        );
+        assert!(exposure.allows(&Operation::Action("send-issue")));
+        assert!(!exposure.allows(&Operation::BulkAction("send-issue")));
+        assert!(!exposure.allows(&Operation::List));
+    }
+
+    #[test]
+    fn a_representation_answers_for_the_record_with_its_schema() {
+        let mut exposure = Exposure::read();
+        assert!(exposure.represent(&()).is_none(), "the projection answers by default");
+        exposure.representation = Some(Representation::of::<Note, NoteSummary>());
+        let note = Note {
+            title: "Rust in production".to_owned(),
+            fee: 300,
+        };
+        assert_eq!(note.fee, 300);
+        assert_eq!(
+            exposure.represent(&note).unwrap().unwrap(),
+            json!({ "title": "Rust in production" })
+        );
+        assert_eq!(exposure.represent(&"another model").unwrap().unwrap_err().status(), 500);
+        let schema = exposure.representation_schema().unwrap();
+        assert_eq!(
+            schema.get("$schema"),
+            Some(&json!("https://json-schema.org/draft/2020-12/schema"))
+        );
+        assert_eq!(schema.get("required"), Some(&json!(["title"])));
+    }
+
+    #[test]
+    fn an_input_maps_to_the_form_s_values() {
+        let mut exposure = Exposure::none();
+        let values = Map::from_iter([("heading".to_owned(), json!("Hello"))]);
+        assert!(exposure.form_values(values.clone()).is_none());
+        assert!(exposure.input_schema().is_none());
+        exposure.input = Some(InputMapping::of::<Note, NewNote>());
+        assert_eq!(
+            exposure.input_schema().unwrap().get("required"),
+            Some(&json!(["heading"]))
+        );
+        assert_eq!(
+            exposure.form_values(values).unwrap().unwrap(),
+            Map::from_iter([("title".to_owned(), json!("Hello"))])
+        );
+        assert!(exposure.form_values(Map::new()).unwrap().is_err());
+    }
+}

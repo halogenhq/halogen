@@ -1,11 +1,13 @@
 use std::borrow::Cow;
 use std::marker::PhantomData;
 
+use serde_json::json;
+
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
 use super::rich_editor::Content;
 use crate::branding::css_length;
 use crate::form::rules::text_rules;
-use crate::form::{Field, field};
+use crate::form::{Field, field, json_schema};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, MarkdownEditorTool};
 
@@ -72,8 +74,10 @@ impl<M> MarkdownEditor<M> {
         let mut storage = FileStorage::default();
         storage.set_disk("public".to_owned());
         storage.set_visibility(FileVisibility::Public);
+        let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.set_json_schema(|| json_schema::schema(json!({ "type": "string", "contentMediaType": "text/markdown" })));
         let mut editor = Self {
-            field: Field::of(&column, <C::Value as Text>::NULLABLE),
+            field,
             toolbar_buttons: DEFAULT_TOOLBAR.iter().map(|group| group.to_vec()).collect(),
             attachments: Upload {
                 storage,

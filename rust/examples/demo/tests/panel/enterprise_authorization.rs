@@ -13,12 +13,13 @@ use halogen::ai::oauth::enterprise::{
     AssertionRequest, EnterpriseGrant, EnterpriseIdentities, JWT_BEARER, Refusal, RefusalError, exchange,
 };
 use halogen::events::{AiClientAuthorized, AiGrantRefused};
+use halogen::mcp::Tool;
+use halogen::testing::McpResponse;
 use halogen::testing::prelude::*;
 use jsonwebtoken::jwk::Jwk;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use laravel::event;
 use laravel::http::client;
-use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use p256::pkcs8::EncodePrivateKey;
 
@@ -118,12 +119,9 @@ async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User
     .await
 }
 
-/// Calls the MCP server with `token`.
-async fn call(app: &Application, token: &str) -> TestResponse {
-    app.post("/admin/mcp")
-        .token(token)
-        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
-        .await
+/// Lists the MCP server's tools as `user`'s client with `token`.
+async fn call(app: &Application, user: &User, token: &str) -> McpResponse {
+    app.halogen().mcp(user).token(token).call("tools/list", json!({})).await
 }
 
 #[laravel::test(app = with_identity_provider)]
@@ -277,7 +275,17 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         "the client asks the IdP again instead"
     );
     let access_token = tokens["access_token"].as_str().unwrap();
-    call(&app, access_token).await.assert_status(501);
+    app.halogen()
+        .mcp(&minh)
+        .token(access_token)
+        .tools()
+        .await
+        .assert_listed([
+            Tool::DescribeResources,
+            Tool::ListRecords,
+            Tool::GetRecord,
+            Tool::SearchRecords,
+        ]);
 
     // Minh's profile lists the connection, marked with the identity provider, and Revoke stops it.
     let access = app
@@ -297,6 +305,6 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         .from("http://localhost/admin/forge/profile")
         .await
         .assert_redirect_back();
-    call(&app, access_token).await.assert_status(401);
+    call(&app, &minh, access_token).await.assert_status(401);
     Ok(())
 }

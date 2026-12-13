@@ -102,7 +102,7 @@ pub(super) fn queued(resource: &Ident, user: &syn::Path) -> Queued {
             &'a self,
             user: &'a #user,
             run: ::halogen::action::QueuedRun,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::queue::BatchId> {
             ::std::boxed::Box::pin(async move {
                 (&Notifies(user)).can_send()?;
                 let run = match run.kind() {
@@ -126,7 +126,8 @@ pub(super) fn queued(resource: &Ident, user: &syn::Path) -> Queued {
                         run: ::core::clone::Clone::clone(&run),
                     })
                     .await?;
-                ::halogen::macro_support::follow_run(user, &run, batch).await
+                ::halogen::macro_support::follow_run(user, &run, batch).await?;
+                ::core::result::Result::Ok(batch)
             })
         }
     };

@@ -1,8 +1,10 @@
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
+use laravel::db::Json;
 use serde_json::{Map, Value};
 
-use crate::form::{Field, field};
+use crate::form::{Field, FormValue, field};
 use crate::model_column::{ModelColumn, TextMap};
 use crate::schema;
 
@@ -50,6 +52,7 @@ impl<M> KeyValue<M> {
         C::Value: TextMap,
     {
         let mut field = Field::of(&column, <C::Value as TextMap>::NULLABLE);
+        field.set_json_schema(<Json<BTreeMap<String, String>> as FormValue>::json_schema);
         field.set_default(Value::Object(Map::new()));
         Self {
             field,

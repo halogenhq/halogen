@@ -1,0 +1,233 @@
+//! The comment queue through the newsroom's MCP server, under The Forge: a moderator's agent deletes
+//! spam once she confirms it, and approves every pending comment but a few in one call, with each
+//! comment's outcome.
+
+use app::admin::resources::CommentResource;
+use app::models::{Comment, CommentStatus, Post, Role};
+use halogen::ai::Scope;
+use halogen::events::Origin;
+use halogen::mcp::Tool;
+use halogen::testing::McpResponse;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+use serde_json::{Value, json};
+
+use crate::support::{forge, pending_comment, staff};
+
+#[laravel::test]
+async fn a_moderator_s_agent_deletes_a_comment_once_she_confirms_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let spam = pending_comment(&post).await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&moderator)
+        .scopes([Scope::Read, Scope::Delete]);
+
+    let asked = mcp
+        .tool(Tool::DeleteRecord, json!({ "resource": "comments", "key": spam.id }))
+        .await;
+    let message = asked.assert_input_required();
+    assert!(
+        message.starts_with(&format!("Delete “Comment by {} on ", spam.author_name)) && message.ends_with("”?"),
+        "the confirmation names the comment by its title: {message}"
+    );
+    assert!(
+        Comment::find(spam.id).await?.is_some(),
+        "nothing is deleted before she answers"
+    );
+
+    mcp.accept(&asked)
+        .await
+        .assert_ok()
+        .assert_structured(json!({ "resource": "comments", "deleted": true }));
+    assert!(
+        Comment::find_or_fail(spam.id).await?.deleted_at.is_some(),
+        "the comment waits in the trash"
+    );
+    app.halogen()
+        .tenant(&forge)
+        .assert_activity_logged::<CommentResource>(
+            spam.id,
+            |entry| matches!(&entry.origin, Origin::Mcp { client, .. } if client == "MCP client"),
+        )
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_declined_or_cancelled_delete_deletes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let comment = pending_comment(&post).await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&moderator)
+        .scopes([Scope::Read, Scope::Delete]);
+    let arguments = json!({ "resource": "comments", "key": comment.id });
+
+    let asked = mcp.tool(Tool::DeleteRecord, arguments.clone()).await;
+    asked.assert_input_required();
+    mcp.decline(&asked).await.assert_tool_error("cancelled");
+    let asked = mcp.tool(Tool::DeleteRecord, arguments).await;
+    asked.assert_input_required();
+    mcp.cancel(&asked).await.assert_tool_error("cancelled");
+    assert!(Comment::find(comment.id).await?.is_some());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_forged_expired_reused_or_borrowed_confirmation_deletes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let (first, second) = (pending_comment(&post).await?, pending_comment(&post).await?);
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&moderator)
+        .scopes([Scope::Read, Scope::Delete]);
+    let accept = json!({ "confirm": { "action": "accept", "content": { "confirm": true } } });
+    let retry = |key: Value, state: &str| {
+        json!({
+            "name": "delete-record",
+            "arguments": { "resource": "comments", "key": key },
+            "inputResponses": accept,
+            "requestState": state,
+        })
+    };
+    let error = |response: &McpResponse| {
+        let result = response.assert_ok().result();
+        assert_eq!(result["isError"], true, "{result}");
+        result["structuredContent"]["error"].clone()
+    };
+
+    let forged = mcp.call("tools/call", retry(json!(first.id), "forged")).await;
+    assert_eq!(error(&forged), "invalid_confirmation");
+
+    // A confirmation of one comment's delete deletes no other.
+    let asked = mcp
+        .tool(Tool::DeleteRecord, json!({ "resource": "comments", "key": first.id }))
+        .await;
+    asked.assert_input_required();
+    let borrowed = mcp
+        .call("tools/call", retry(json!(second.id), &asked.request_state()))
+        .await;
+    assert_eq!(error(&borrowed), "invalid_confirmation");
+    assert!(Comment::find(second.id).await?.is_some());
+
+    // A confirmation runs its call once.
+    mcp.accept(&asked).await.assert_ok();
+    let first_again = pending_comment(&post).await?;
+    let reused = mcp.accept(&asked).await;
+    reused.assert_tool_error("invalid_confirmation");
+    assert!(Comment::find(first_again.id).await?.is_some());
+
+    // Five minutes later, the user's answer comes too late.
+    let asked = mcp
+        .tool(Tool::DeleteRecord, json!({ "resource": "comments", "key": second.id }))
+        .await;
+    asked.assert_input_required();
+    app.travel(6.minutes());
+    mcp.accept(&asked).await.assert_tool_error("invalid_confirmation");
+    assert!(Comment::find(second.id).await?.is_some());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_client_without_form_elicitation_is_refused_the_delete(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let comment = pending_comment(&post).await?;
+    let arguments = json!({ "resource": "comments", "key": comment.id });
+
+    // The trash takes a deleted comment back from its toast, so the panel has no modal that asks
+    // first, which a client that opens URLs alone could send the moderator to.
+    for capabilities in [json!({}), json!({ "elicitation": { "url": {} } })] {
+        app.halogen()
+            .tenant(&forge)
+            .mcp(&moderator)
+            .scopes([Scope::Read, Scope::Delete])
+            .capabilities(capabilities)
+            .tool(Tool::DeleteRecord, arguments.clone())
+            .await
+            .assert_tool_error("confirmation_unavailable");
+    }
+    assert!(Comment::find(comment.id).await?.is_some());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderator_approves_every_pending_comment_but_two_in_one_call(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().recycle(&forge).create().await?;
+    let mut pending = Vec::new();
+    for _ in 0..5 {
+        pending.push(pending_comment(&post).await?);
+    }
+    let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
+    let held = [pending[0].id, pending[1].id];
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&moderator)
+        .scopes([Scope::Read, Scope::Actions]);
+
+    let ran = mcp
+        .tool(
+            Tool::RunAction,
+            json!({
+                "resource": "comments",
+                "action": "approve-selected",
+                "selection": { "all": true, "read": "pending", "except": held },
+            }),
+        )
+        .await;
+    ran.assert_ok()
+        .assert_structured(json!({ "action": "approve-selected" }));
+    let outcomes = ran.structured()["outcomes"].clone();
+    let keys: Vec<Value> = outcomes
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|outcome| outcome["key"].clone())
+        .collect();
+    assert_eq!(keys.len(), 3, "{outcomes}");
+    for comment in &pending[2..] {
+        assert!(keys.contains(&json!(comment.id.to_string())), "{outcomes}");
+        assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
+    }
+    assert!(
+        outcomes
+            .as_array()
+            .into_iter()
+            .flatten()
+            .all(|outcome| outcome["outcome"] == "succeeded"),
+        "{outcomes}"
+    );
+    for key in held {
+        assert_eq!(Comment::find_or_fail(key).await?.status, CommentStatus::Pending);
+    }
+    assert_eq!(Comment::find_or_fail(spam.id).await?.status, CommentStatus::Spam);
+
+    // A selection names a tab of the list, never a column that the list doesn't filter by.
+    mcp.tool(
+        Tool::RunAction,
+        json!({
+            "resource": "comments",
+            "action": "approve-selected",
+            "selection": { "all": true, "filters": { "status": "pending" } },
+        }),
+    )
+    .await
+    .assert_tool_error("invalid");
+    Ok(())
+}

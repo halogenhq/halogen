@@ -244,6 +244,11 @@ impl<M: 'static> TableFilter<M> for QueryBuilder<M> {
         &self.filter
     }
 
+    /// `false`: a tree of rules is the builder's own, which JSON Schema doesn't describe.
+    fn json_schema(&self) -> schemars::Schema {
+        schemars::Schema::from(false)
+    }
+
     /// The rules' constraints, all of which must hold, or `None` for a tree that the builder
     /// rejects, or that holds no rule.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {

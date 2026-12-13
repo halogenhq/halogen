@@ -354,7 +354,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
                         #add_changes
                         #add_child_changes
-                        let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                        let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                         let key = key_value(&record)?;
                         ::halogen::macro_support::boxed(|| {
                             ::laravel::event::dispatch(::halogen::events::RecordCreated {
@@ -362,6 +362,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                                 resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                 key,
                                 actor,
+                                origin,
                                 changes,
                             })
                         })
@@ -443,7 +444,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #add_changes
                         #add_child_changes
                         if !changes.is_empty() {
-                            let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                             let key = key_value(&record)?;
                             ::halogen::macro_support::boxed(|| {
                                 ::laravel::event::dispatch(::halogen::events::RecordUpdated {
@@ -451,6 +452,7 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                                     resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
                                     key,
                                     actor,
+                                    origin,
                                     changes,
                                 })
                             })

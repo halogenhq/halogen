@@ -1,0 +1,36 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The panel's MCP server takes a JSON-RPC message by POST alone, as MCP's stateless streamable HTTP transport does: it keeps no session, so a GET for a stream and a DELETE that ends one answer 405. A page of another site gets a 403 before any credential is read, and a client without a credential gets MCP's challenge, which leads it to the protected resource's metadata, never the login page.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/mcp" },
+            "response": { "status": 405 }
+        },
+        {
+            "request": { "method": "DELETE", "path": "/admin/mcp" },
+            "response": { "status": 405 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "headers": { "origin": "https://evil.test" },
+                "json": { "jsonrpc": "2.0", "id": 1, "method": "tools/list" }
+            },
+            "response": { "status": 403 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/mcp",
+                "json": { "jsonrpc": "2.0", "id": 1, "method": "tools/list" }
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/mcp\", scope=\"read\""
+                }
+            }
+        }
+    ]
+}

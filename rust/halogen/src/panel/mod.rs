@@ -20,7 +20,7 @@ use std::any::TypeId;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use laravel::auth::{Ability, Authenticatable};
@@ -32,9 +32,11 @@ use serde::Serialize;
 pub use self::abilities::{AbilitySubject, AuthorizeWith, PanelAbility, PolicyAbility};
 pub(crate) use self::abilities::{BoxAuthorizeWith, before};
 pub(crate) use self::mounted::{CURRENT, CURRENT_URL, Panels, current, current_id, current_name};
+pub(crate) use self::pages::PageActionRunner;
 pub use self::provider::HalogenServiceProvider;
 use crate::activity_log::ActivityLog;
 use crate::ai::{AccessTokens, Mcp, Oauth};
+use crate::api::Api;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::SocialLogin;
@@ -237,6 +239,14 @@ pub struct AnyPanel<U> {
     pub(crate) mcp: Option<Mcp>,
     /// The tables of the panel's authorization server, which [`oauth_store`](Panel::oauth_store) names.
     pub(crate) oauth: Option<Oauth<U>>,
+    /// The panel's HTTP API's settings, which [`api`](Panel::api) turns it on with.
+    pub(crate) api: Option<Api>,
+    /// The API's OpenAPI document, built once the panel serves it.
+    pub(crate) openapi: Arc<OnceLock<String>>,
+    /// Whether the panel has pages, a login and a renderer, unless [`without_ui`](Panel::without_ui).
+    pub(crate) has_ui: bool,
+    /// The header actions of the panel's pages, by page, which the API runs by name.
+    pub(crate) page_actions: Vec<PageActionRunner<U>>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -432,6 +442,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             access_tokens: None,
             mcp: None,
             oauth: None,
+            api: None,
+            openapi: Arc::default(),
+            has_ui: true,
+            page_actions: Vec::new(),
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),

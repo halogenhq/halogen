@@ -15,10 +15,10 @@ use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::http::PanelUser;
 use crate::mail::DiscussionEmail;
-use crate::origin::Origin;
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;
 use crate::schema;
+use crate::workplace::Workplace;
 
 /// The channel of the discussions' notifications. It stores each in the user's database
 /// notifications, as [`Database`](crate::Database) does, once it has checked, as the queue
@@ -301,7 +301,7 @@ async fn reachable<U: PanelUser>(
     // wouldn't reach: the discussion is read under the tenant that the user belongs to.
     let stored = context::stored(panel, user, context_type, key);
     let context = match tenant {
-        Some(tenant) => Origin::of(panel, Some(tenant)).scope(stored).await?,
+        Some(tenant) => Workplace::of(panel, Some(tenant)).scope(stored).await?,
         None => stored.await?,
     };
     Ok(context.map(|context| (context, segment)))

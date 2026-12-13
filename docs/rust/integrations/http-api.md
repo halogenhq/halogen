@@ -1,156 +1,223 @@
 ---
 title: Serve an HTTP API
-description: Expose selected resource operations through a JSON API with scoped credentials, version preconditions, custom representations and OpenAPI documentation.
+description: Open chosen resource operations to scripts as JSON over HTTP, with personal access tokens, ETag preconditions, problem details and an OpenAPI document.
 type: how-to
 related:
   - shared/http-api
   - integrations/access
-  - integrations/mcp-server
   - testing/http-api
+  - integrations/mcp-server
 prerequisites:
   - integrations
+  - concepts/three-doors
 roadmap: [P59]
 ---
 
-Expose selected resource operations to scripts while keeping the resource's access and write rules. Configure [bearer credentials](access.md) and read [interface boundaries](index.md) before registering endpoints.
+A shipping script calls `GET /admin/api/orders?read=pending`, marks the orders it packed as shipped with one `POST`, and corrects an order's notes with a `PATCH` that carries the order's `ETag`. It acts as the member of the team whose [personal access token](access.md) it sends, under that member's policies, and reaches only what each resource opens to the API. The [HTTP API reference](../../shared/http-api.md) defines every request and response; this page declares them.
 
 ## Enable the API
 
-Register the panel API:
+Turn the API on in the panel, beside the personal access tokens that scripts authenticate with:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::api::Api;
 use halogen_react::React;
 
-use crate::admin::resources::{OrderResource, ProductResource};
-use crate::models::User;
+use crate::admin::resources::{CustomerResource, OrderResource};
+use crate::models::{AccessToken, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
-        .resource::<OrderResource>()
-        .resource::<ProductResource>()
+        .access_tokens::<AccessToken>()
         .api(Api::new())
+        .resource::<OrderResource>()
+        .resource::<CustomerResource>()
 }
 ```
 
-`Panel::api` registers its routes under `{panel}/api` among the panel's own routes, without sessions, CSRF or Inertia. Missing credentials receive an authentication challenge. The API is a separate door from the browser's routes and the [MCP server](mcp-server.md), into the same access boundary: each resource opens to scripts only what it declares, and its policies decide each request. The shared [HTTP API reference](../../shared/http-api.md) defines requests, responses and errors.
+`Panel::api` serves `{panel}/api`, or `{panel}/{tenant}/api` in a panel with tenants. Its routes run their own middleware: a throttle of 600 calls a minute per address, a 4 MB body limit and the resource server, without the panel's session, CSRF check or Inertia. Each resource answers under its own path, `/admin/api/orders` and `/admin/api/orders/{key}`, with `/actions/{action}` and `/{key}/relationships/{relation}` below it. Every other path under `/api` is a `404` problem, never the login page.
 
-## Expose resource operations
+The API takes personal access tokens alone. The panel's OAuth server issues its tokens for the [MCP server](mcp-server.md), bound to that server's URL (RFC 8707), so none of them works here. A panel that keeps no personal access tokens fails the boot check:
 
-Open each resource explicitly:
+```text
+its API takes personal access tokens, which the panel keeps none of: add `.access_tokens::<S>()`, with the model that `halogen:install --ai` writes
+```
+
+A request without a working token is a `401` with `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/admin/api", scope="read"`, and the metadata at that URL names the API and its scopes.
+
+## Open a resource's operations
+
+A resource opens nothing to the API until its `fn api` says so, since an API call asks no one for consent:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::api::ApiAccess;
 
-use crate::admin::actions::MarkSelectedAsShipped;
+use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+use crate::admin::relation_managers::ItemsRelationManager;
 use crate::models::Order;
 
-fn api() -> ApiAccess<Self> {
-    ApiAccess::read()
-        .bulk_action::<MarkSelectedAsShipped>()
-        .without_fields([Order::notes])
+impl OrderResource {
+    /// The warehouse's script reads the orders, corrects their notes and ships them.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+            .update()
+            .action::<MarkAsShipped>()
+            .bulk_action::<MarkSelectedAsShipped>()
+            .relation_manager::<ItemsRelationManager>()
+            .without_fields([Order::user_id])
+            .description("The customers' orders, which the warehouse ships.")
+    }
 }
 ```
 
-`ApiAccess::none` is the default. `read` opens lists and records; `create`, `update` and `delete` open individual writes. Typed action and relationship-manager registrations expose only those operations. MCP exposure is independent of API exposure.
+| Setter | Opens |
+|---|---|
+| `ApiAccess::none()` | Nothing, as without `fn api` |
+| `ApiAccess::read()` | `GET` of the list and of each record |
+| `create()`, `update()`, `delete()` | `POST`, `PATCH` and `DELETE` |
+| `action::<A>()`, `bulk_action::<A>()` | `POST .../actions/{action}` for that action |
+| `relation_manager::<M>()` | `POST` and `DELETE .../{key}/relationships/{relation}` |
+| `without_fields([..])` | Nothing: keeps the columns out of every answer, search, filter, sort and sum, an admin's included |
+| `description("..")` | Nothing: describes the resource in the OpenAPI document |
 
-`without_fields` narrows results for every user. User field authorization and query scopes still apply.
+An operation that the resource doesn't open is a `404`, the answer of a resource that opens nothing, and a method that a path never takes is a `405` with `Allow`. Opening a resource to the API opens nothing to the MCP server, and `McpAccess` opens nothing here. An action, a bulk action or a relation manager that the resource doesn't declare fails the boot check, naming both. So does a resource that opens anything under the slug `actions`, `runs` or `search`, which the API's own paths take.
 
-## Define a stable representation
+The token's scopes narrow each call: `read` for reads, `write` for creates, updates and relationships, `delete` for deletes, `actions` for actions. A missing scope is a `403` whose `WWW-Authenticate` names it (`error="insufficient_scope"`). The user's policies then decide each record, as on the pages.
 
-Default lists and reads follow table and View projections. To decouple an integration from page layout, select a serializable representation with its schema:
+## Read lists and records
 
-```rust,ignore {title="src/admin/resources/products.rs"}
-use halogen::api::ApiAccess;
+`GET /admin/api/orders` reads the list as the table does, with the query string the panel's lists take: `search`, `sort=-total`, `filter[name]`, `page` or `cursor`, `per_page` up to 50, `group`, `read` for one of the table's tabs by name, and `summaries=true`. Each part must be one that the list offers the user, so an unknown filter, sort, group or tab is a `422` that names the parameter. The body is the framework's paginator, as `paginate` serializes it, with the rows of the table's projection in `data`, `groups` beside them when the page is grouped and `summaries` when the script asks for them.
 
-use crate::api::ProductFeedItem;
+`GET /admin/api/orders/10263` reads the order as its View page projects it, without the fields that `without_fields` keeps out. Its version token is its `ETag`, a strong, opaque tag; a read with `If-None-Match` that names it is a `304` with no body. A key outside the user's scope is a `404`, and an order whose policy denies `view` a `403`.
 
-fn api() -> ApiAccess<Self> {
-    ApiAccess::read().representation::<ProductFeedItem>()
-}
+## Write with the record's version
+
+`PATCH /admin/api/orders/10263` saves the body's fields alone through the resource's own update path, with its policy's `update`, the form's rules, its hooks and transaction, and its write events with the API as their origin, which the activity log reads as "via the API". The script sends the `ETag` it read:
+
+```shell
+curl -X PATCH https://shop.example.com/admin/api/orders/10263 \
+  -H "Authorization: Bearer $SHOP_API_TOKEN" \
+  -H 'If-Match: "WyIxMDI2MyIsM10"' \
+  -H "Content-Type: application/json" \
+  -d '{"notes": "Leave at the door"}'
 ```
 
-A custom `input::<I>` maps typed input into form state. Both shapes are validated. Representations and input cannot expand record scope or policy access.
+Without `If-Match` the write is a `428`. With a tag of another version, nothing is written and the answer is a `412` whose `record` holds the order as it is now, with its `ETag`, which the script reads before it tries again. `If-Match: *` writes whatever the version, as RFC 9110 defines it. A resource built `without_version_check` sends no `ETag` and takes no `If-Match`. Invalid input is a `422` whose errors point at the body's fields with JSON Pointers, `/shipping_country`, and a field that the write doesn't take, an excluded one included, is a `422` at its own pointer.
 
-## Run an exposed action
+`POST /admin/api/orders` creates through the resource's own create and answers `201` with the order, its `ETag` and its URL in `Location`. `DELETE` deletes as `DeleteAction` does, into the trash of a resource that soft-deletes, under the same preconditions as `PATCH`, and answers `204`.
 
-A resource action request includes selection and input. Use keys from the resource's documented route-key representation:
+## Run actions
+
+`POST /admin/api/orders/actions/{action}` runs an action that `ApiAccess` opens, with `selection` and `input`:
 
 ```shell
 curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-shipped \
   -H "Authorization: Bearer $SHOP_API_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"selection": {"keys": ["10263", "10264"]}, "input": {}}'
+  -d '{"selection": {"all": true, "read": "processing", "except": ["10270"]}, "input": {}}'
 ```
 
-Queued work returns `202` and a progress location. Only its initiating user may read the run; others receive `404`. Resource-free actions and global search require separate registration on `Api`.
+A bulk action takes `{ "keys": [..] }`, or `{ "all": true }` with the list's `filters`, `search` and `read` and the keys it leaves out in `except`, resolved as the table's "select all" resolves them, up to its `max_selectable_records`. A record action takes one key, and an action of the resource as a whole none. The action authorizes each record, validates its input and keeps to its rate limit as in its modal, and the answer lists one outcome per selected record, `succeeded`, `rejected`, `failed` or `notAttempted` with its reason, beside the action's data. Invalid input points under `/input`, and a selection the list can't resolve under `/selection`.
 
-## Supply write preconditions
+An action that [requires the version](../resources/stale-saves.md#cover-other-edit-paths) needs `If-Match` with the record's `ETag`, as a `PATCH` does; a bulk one takes one tag per selected record, so it takes keys rather than `all`. The call is the script's confirmation: an action's `requires_confirmation` asks the people in the panel, never a script. An action that answers with a file is a `406`.
 
-Send the record's ETag as `If-Match` for updates, deletes and versioned actions. Missing preconditions return `428`; stale preconditions return `412` without writing. Validation and authorization still run through resource handlers.
+## Follow a queued run
+
+A [queued action](../actions/queued-actions.md) answers `202 Accepted` once its run is checked, with the run's URL in `Location`, `{panel}/api/runs/{id}`. `GET` there reads `{ "id", "action", "status", "progress" }`, its status `queued`, `finished` or `cancelled`, and once it ends, its outcome on each record in `records`. Only the user who started the run reads it, in the panel and under the tenant it runs in: anyone else's call is a `404`, and so is a run that started over a day ago.
+
+## Link related records
+
+`POST /admin/api/orders/10263/relationships/items` with `{ "keys": [..], "input": {..} }` links records through the relation manager's attach or associate, whichever it offers the user, with the join row's values of its attach form in `input`, and answers `204`. `DELETE` with `{ "keys": [..] }` unlinks them through its detach or dissociate and answers each record's outcome. The manager checks the order's `update` and the related resource's policy as on the order's edit page.
+
+## Shape what scripts read and write
+
+The table's and the View page's projections follow the pages. When an integration needs a shape that a change to a page leaves alone, give it a type of its own:
+
+```rust,ignore {title="src/admin/resources/products.rs"}
+use halogen::api::ApiAccess;
+
+use crate::api::{ProductFeedItem, PriceUpdate};
+
+impl ProductResource {
+    /// The marketplace feed reads its own shape and writes prices alone.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
+            .update()
+            .representation::<ProductFeedItem>()
+            .input::<PriceUpdate>()
+    }
+}
+```
+
+`representation::<T>()` answers for each record with `T: Serialize + JsonSchema + From<&Product>`, whose JSON Schema describes it in the OpenAPI document. `input::<I>()` takes `I: Input + Into<FormData<Product>>` for writes, and the form's rules still validate the state it turns into. Neither reaches a record outside the user's scope or a field that the policy hides.
 
 ## Serve a panel without pages
 
-Use an API-only panel when no browser UI is needed:
+A panel that only scripts or agents call needs no pages:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::api::Api;
 
 use crate::admin::resources::{OrderResource, ProductResource};
-use crate::models::User;
+use crate::models::{AccessToken, User};
 use crate::policies::AdminPolicy;
 
-pub fn panel() -> Panel<User> {
+pub fn integrations() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .path("integrations")
         .without_ui()
+        .access_tokens::<AccessToken>()
+        .api(Api::new())
         .resource::<OrderResource>()
         .resource::<ProductResource>()
-        .api(Api::new())
 }
 ```
 
-`without_ui` registers no login, root view, assets or Inertia middleware. It requires MCP or API and rejects page, widget and navigation registrations. Resources can supply representations and typed input without page builders.
+`without_ui` registers no login, root view, asset or Inertia route. A panel without UI that serves neither the API nor the MCP server fails the boot check, and so does one with a page, a widget, a navigation item or a renderer, which only a browser opens. Its resources declare their representation and input as above, and need no form or table.
 
-## Apply tenant boundaries
+## Tenants and nested resources
 
-Tenant endpoints use `{panel}/{tenant}/api`. Membership and tenant scope apply before record lookup. Another tenant's key returns `404`. Nested resources additionally require their authorized parent context.
+In a panel with [tenants](../tenancy/index.md) the API answers under each tenant, `/admin/{tenant}/api`, after the panel's membership check, and a record of another tenant is a `404`. A [nested resource](../resources/nested-resources.md) answers under its parent's records alone, `{panel}/api/{parent}/{parent_key}/{resource}`: the parent's scope and `view` come first, and a record under another parent is a `404`.
 
-## Limit requests and record their origin
+## Limits and origin
 
-`Api::rate_limit` bounds calls per credential and user. The activity log and authorization-denial events identify API origin. Choose resource grants that fit the integration rather than distributing an unrestricted admin credential.
+`Api::rate_limit(Limit::per_minute(300))` bounds the calls of each token and of each user across their tokens, 120 a minute by default, and `Api::write_rate_limit` the writes and actions among them, 30 by default. A call over either is a `429` problem with `Retry-After`. A call that a policy denies dispatches `AuthorizationDenied` with the origin `Api`, and each write's events carry the token's name as their client.
+
+`Api::search()` serves the panel's global search at `GET /admin/api/search?search=`, over the resources whose reads are open, and `Api::action::<A>()` serves a page's header action at `POST /admin/api/actions/{action}`.
 
 ## Export the API description
 
-`GET {panel}/api/openapi.json` serves an OpenAPI 3.1 document of the exposed resources. The `halogen:openapi` command writes the same document from the booted application, for client generation and CI:
+`GET {panel}/api/openapi.json` serves an OpenAPI 3.1 document of what the panel opens: each resource's operations, their parameters, the JSON Schemas 2020-12 of their records and inputs from the same builders that the MCP server describes them with, the problem details of their errors and the bearer scheme. The `halogen:openapi` command writes the same document from the booted application, for a client generator or a check in CI:
 
 ```shell
 laravel halogen:openapi
 ```
 
-The [protocol reference](../../shared/http-api.md#openapi) supplies the document's endpoint and error contract.
+The [HTTP API reference](../../shared/http-api.md#openapi) describes the document.
 
-## Test an API request
+## Test the API
 
-Create a client under the integration user's scope:
+`app.halogen().api(&user)` is a client over the panel's API that creates the user's token:
 
 ```rust,ignore {title="tests/api.rs"}
 app.halogen()
     .api(&staff)
     .scopes([Scope::Read])
-    .get::<OrderResource>(&order.number)
+    .get::<OrderResource>("10263")
     .await
     .assert_ok();
 ```
 
-[Test the HTTP API](../testing/http-api.md) covers validation problems, preconditions, queued responses and denied records.
+[Test the HTTP API](../testing/http-api.md) asserts problems, preconditions and queued runs.
 
 ## See also
 
+- Reference: [HTTP API requests and responses](../../shared/http-api.md)
+- How-to: [Give clients access](access.md)
+- Testing: [Test the HTTP API](../testing/http-api.md)
+- Explanation: [One panel, three interfaces](../concepts/three-doors.md)
 - How-to: [Serve an MCP server](mcp-server.md)
-- How-to: [Scope records](../resources/scoping.md)
-- Reference: [Console commands](../reference/commands.md)
-- Explanation: [The life of a write](../concepts/writes.md)

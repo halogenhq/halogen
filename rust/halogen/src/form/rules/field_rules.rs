@@ -2,15 +2,19 @@
 //! and the rules of its own that `laravel::validation` doesn't have.
 
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
+use schemars::Schema;
+use serde_json::{Map, Value};
 
 use super::{RuleKind, attribute};
 use crate::form::Operation;
+use crate::form::json_schema::{ULID, anchored, array_of, one_of, type_of, typed};
 use crate::schema::InputMode;
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
 /// declared with their kinds, the messages and the name that replace the rules' own, and the client
-/// hints for the rules, which the field's schema carries. `Rules` can't be read back or serialized
-/// (laravel/rust-framework#369), so the hints are kept beside the rules they mirror.
+/// hints for the rules, which the field's schema and its JSON Schema carry. `Rules` can't be read
+/// back or serialized (laravel/rust-framework#369), so the hints are kept beside the rules they
+/// mirror.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
@@ -26,6 +30,15 @@ pub(crate) struct FieldRules {
     input_mode: Option<InputMode>,
     /// Where `rules` holds the options' rule, which new options replace.
     options: Option<usize>,
+    /// The options that the field allows, by the text the browser sends, with their labels, and
+    /// whether the field holds a list of them.
+    choices: Option<(Vec<(String, String)>, bool)>,
+    /// The keywords of the field's JSON Schema that its rules give and its browser hints don't, such
+    /// as `format` or `minimum`.
+    keywords: Map<String, Value>,
+    /// The patterns of the field's JSON Schema that its browser hints don't carry, such as a phone
+    /// number's.
+    json_patterns: Vec<String>,
     /// The rules of each item of a list, such as a tags input's `tag_rules`.
     pub(super) each: Vec<Rule>,
     /// The `regex` patterns that don't compile, with why, which [`Form::check`] reports.
@@ -95,9 +108,44 @@ impl FieldRules {
         self.distinct = true;
     }
 
-    /// Adds a rule of the kind `kind`.
+    /// Adds a rule of the kind `kind`, with the format or the pattern that its kind gives the field's
+    /// JSON Schema.
     pub(crate) fn add(&mut self, kind: RuleKind, rule: Rule) {
+        let format = match kind {
+            RuleKind::Email => Some("email"),
+            RuleKind::Url => Some("uri"),
+            RuleKind::Uuid => Some("uuid"),
+            RuleKind::Ipv4 => Some("ipv4"),
+            RuleKind::Ipv6 => Some("ipv6"),
+            _ => None,
+        };
+        if let Some(format) = format {
+            self.keywords.insert("format".into(), format.into());
+        }
+        if kind == RuleKind::Ulid {
+            self.json_patterns.push(ULID.to_owned());
+        }
         self.rules.push((Some(kind), rule));
+    }
+
+    /// Adds a rule of the kind `kind` that gives the field's JSON Schema `keyword`, such as a
+    /// `max_value`'s `maximum`, in place of an earlier one.
+    pub(crate) fn add_with_keyword(&mut self, kind: RuleKind, rule: Rule, keyword: &str, value: Value) {
+        self.json_keyword(keyword, value);
+        self.add(kind, rule);
+    }
+
+    /// Gives the field's JSON Schema `keyword`, in place of an earlier one, for a rule that its
+    /// field checks on its own, such as a slider's bounds.
+    pub(crate) fn json_keyword(&mut self, keyword: &str, value: Value) {
+        self.keywords.insert(keyword.to_owned(), value);
+    }
+
+    /// Adds a rule of the kind `kind` whose value its JSON Schema matches whole against `pattern`,
+    /// which the browser doesn't check, as a phone number's.
+    pub(crate) fn add_with_json_pattern(&mut self, kind: RuleKind, rule: Rule, pattern: &str) {
+        self.json_patterns.push(pattern.to_owned());
+        self.add(kind, rule);
     }
 
     /// Adds a rule of the field's `rule(..)`, which has no kind.
@@ -225,9 +273,12 @@ impl FieldRules {
         self.add(RuleKind::Integer, Rule::custom(Numeric::Integer));
     }
 
-    /// Allows only the options' `values`, or with `list`, only lists of them, for a `Select` or a
-    /// `Radio`, in place of the options that an earlier call allowed.
-    pub(crate) fn one_of_options(&mut self, values: Vec<String>, list: bool) {
+    /// Allows only the options, each a value as the browser sends it and its label, or with `list`,
+    /// only lists of them, for a `Select` or a `Radio`, in place of the options that an earlier call
+    /// allowed.
+    pub(crate) fn one_of_options(&mut self, options: Vec<(String, String)>, list: bool) {
+        let values = options.iter().map(|(value, _)| value.clone()).collect();
+        self.choices = Some((options, list));
         let rule = (Some(RuleKind::OneOf), Rule::custom(OneOfOptions { values, list }));
         match self.options {
             Some(index) => self.rules[index] = rule,
@@ -236,6 +287,61 @@ impl FieldRules {
                 self.rules.push(rule);
             }
         }
+    }
+
+    /// `base`, the JSON Schema of the field's value, with what its rules allow of it: their options in
+    /// place of its values, each by its JSON value, then their lengths, patterns, formats and
+    /// bounds. A pattern matches the whole value, as the rules' checks do.
+    pub(crate) fn json_schema(&self, base: Schema) -> Schema {
+        let mut schema = match &self.choices {
+            Some((choices, list)) => {
+                let kind = match list {
+                    true => base.get("items").and_then(|items| Schema::try_from(items.clone()).ok()),
+                    false => Some(base.clone()),
+                };
+                let kind = kind.as_ref().and_then(type_of).map(str::to_owned);
+                let mut options = match choices.is_empty() {
+                    true => Schema::try_from(serde_json::json!({ "enum": [] })).expect("an enum is a schema"),
+                    false => one_of(
+                        choices
+                            .iter()
+                            .map(|(text, label)| (typed(text, kind.as_deref()), label.clone())),
+                    ),
+                };
+                if let Some(kind) = kind {
+                    options.insert("type".into(), kind.into());
+                }
+                match list {
+                    true => array_of(options),
+                    false => options,
+                }
+            }
+            None => base,
+        };
+        if let Some(max) = self.max_length {
+            schema.insert("maxLength".into(), max.into());
+        }
+        if let Some(min) = self.min_length {
+            schema.insert("minLength".into(), min.into());
+        }
+        let patterns: Vec<&String> = self.patterns.iter().chain(&self.json_patterns).collect();
+        match &patterns[..] {
+            [] => {}
+            [pattern] => {
+                schema.insert("pattern".into(), anchored(pattern).into());
+            }
+            patterns => {
+                let all = patterns
+                    .iter()
+                    .map(|pattern| serde_json::json!({ "pattern": anchored(pattern) }))
+                    .collect();
+                schema.insert("allOf".into(), Value::Array(all));
+            }
+        }
+        for (keyword, value) in &self.keywords {
+            schema.insert(keyword.clone(), value.clone());
+        }
+        schema
     }
 
     /// `required` when `required` is set, then the declared rules, each with the message that

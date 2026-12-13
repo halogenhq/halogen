@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laravel::inertia::ScrollMetadata;
 use serde_json::Value;
 
-use crate::events::FieldChange;
+use crate::events::{FieldChange, Origin};
 use crate::resource::BoxFuture;
 
 /// The activity log's table, which the host's model implements with
@@ -36,11 +36,13 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
     fn prune(panel: &str, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 }
 
-/// An entry to write: who did what to which record of which panel.
+/// An entry to write: who did what to which record of which panel, and through what.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewActivity {
     /// The actor's key, as JSON: `null` without one.
     pub user: Value,
+    /// Where the write comes from: the panel's pages, or a client that acts as the actor.
+    pub origin: Origin,
     /// The panel's path, such as `/admin`.
     pub panel: String,
     /// The record's resource, by slug.
@@ -102,6 +104,8 @@ pub struct StoredActivity<U> {
     pub id: String,
     /// The user who did it, when they still exist.
     pub actor: Option<U>,
+    /// Where it comes from.
+    pub origin: Origin,
     /// The record's resource, by slug.
     pub resource: Option<String>,
     /// The record's primary key, as text.

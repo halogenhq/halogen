@@ -490,7 +490,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 return ::core::result::Result::Ok(result);
             }
             let ran = async {
-                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
                 let key = key_value(record)?;
                 ::halogen::macro_support::keep_undo_version(slug, &key, || current_version(resource, record))?;
                 ::laravel::event::dispatch(::halogen::events::ActionRan {
@@ -498,6 +498,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                     resource: ::std::string::String::from(slug),
                     key,
                     actor,
+                    origin,
                     action: action.name().into(),
                     changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
                 })
@@ -546,6 +547,10 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             /// The built-in actions that run without a place of their own, such as the Restore under
             /// a delete's toast.
             hidden_actions: ::halogen::action::Actions<#resource>,
+            /// What the resource opens to the panel's MCP server.
+            mcp: ::halogen::Exposure,
+            /// What the resource opens to the panel's HTTP API.
+            api: ::halogen::Exposure,
         },
         construct_fields: quote!(
             record_actions,
@@ -559,6 +564,8 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             footer_widgets,
             sub_navigation,
             hidden_actions: #hidden_actions,
+            mcp,
+            api,
         ),
         table_actions_schema: quote! {
             record_actions: resource.record_actions.to_schema(),
@@ -669,7 +676,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 // as a change of author, may have taken it out of the user's reach.
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
-                if action.requires_version() {
+                if action.requires_version() || version.is_some() {
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }

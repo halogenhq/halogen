@@ -1171,7 +1171,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             before: &ResourceModel,
             record: &ResourceModel,
         ) -> ::laravel::Result<()> {
-            let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
             let slug = scope.related.identity().slug();
             let key = key_value(record)?;
             ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(record))?;
@@ -1180,6 +1180,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 resource: ::std::string::String::from(slug),
                 key,
                 actor,
+                origin,
                 action: ::std::string::String::from(action),
                 changes: related_changes(scope, before, record)?,
             })
@@ -1444,7 +1445,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                if action.requires_version() {
+                if action.requires_version() || version.is_some() {
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }

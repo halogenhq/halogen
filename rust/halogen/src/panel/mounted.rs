@@ -50,7 +50,12 @@ struct Mounted {
     files: PanelFiles,
     doctor: PanelDoctor,
     discussions: Option<PanelDiscussions>,
+    /// The OpenAPI document of the panel's API, when it has one.
+    openapi: Option<OpenApiDocument>,
 }
+
+/// Builds the OpenAPI document of a panel's API as JSON.
+pub(crate) type OpenApiDocument = Arc<dyn Fn() -> laravel::Result<String> + Send + Sync>;
 
 impl Panels {
     /// Adds `panel`, or says why it can't share the application with the panels before it: one of
@@ -88,6 +93,11 @@ impl Panels {
             files: PanelFiles::of(&panel),
             doctor: PanelDoctor::of(&panel),
             discussions: PanelDiscussions::of(&panel),
+            openapi: panel.api.is_some().then(|| {
+                let panel = Arc::clone(&panel);
+                Arc::new(move || Ok(serde_json::to_string_pretty(&crate::api::openapi::document(&panel)?)?))
+                    as OpenApiDocument
+            }),
             plugins: panel.installed_plugins.clone(),
             panel,
         });
@@ -106,6 +116,15 @@ impl Panels {
         panels
             .iter()
             .map(|panel| (panel.key.id, panel.doctor.clone()))
+            .collect()
+    }
+
+    /// The OpenAPI document of each panel with an API, by the panel's ID, in the order they booted.
+    pub(crate) fn openapi(&self) -> Vec<(&'static str, OpenApiDocument)> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels
+            .iter()
+            .filter_map(|panel| Some((panel.key.id, Arc::clone(panel.openapi.as_ref()?))))
             .collect()
     }
 

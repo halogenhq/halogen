@@ -12,7 +12,7 @@ use laravel::inertia::{self, Props};
 use laravel::time::{Timestamp, ToSpan, ZonedDateTime};
 
 use super::oauth::ConnectedClient;
-use super::{Grant, PersonalAccessToken, Scope};
+use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
 use crate::Resource;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
@@ -67,10 +67,15 @@ pub(crate) struct Offer {
 }
 
 impl Offer {
-    /// What `user` may grant. A resource that the policy's `view_any` lets them list offers
-    /// [`Scope::Read`], and one whose `create` lets them write offers the other three, so that a user
-    /// who only reads, as a viewer does, is offered Read alone. Each call still runs under the user's
-    /// policies, record by record, whatever the token grants.
+    /// What `user` may grant, within what each resource opens to the interfaces that the panel
+    /// serves and that a token authenticates, its MCP server's ([`McpAccess`](crate::mcp::McpAccess))
+    /// and its API's ([`ApiAccess`](crate::api::ApiAccess)): a resource that opens anything to one of
+    /// them and whose policy's `view_any` lets the user list it is offered, with [`Scope::Read`] when
+    /// one opens its reads, and the writes, relationships, deletes and actions that one opens when
+    /// its `create` lets them write, so that a user who only reads, as a viewer does, is offered Read
+    /// alone. A scope offered for one interface opens nothing on the other, which checks its own
+    /// access on every call, and each call still runs under the user's policies, record by record,
+    /// whatever the token grants.
     ///
     /// # Errors
     ///
@@ -83,12 +88,34 @@ impl Offer {
             .iter()
             .filter(|resource| resource.identity().parent_model().is_none())
         {
-            if !resource.authorization().can_view_any(Some(user)).await? {
+            let schema = resource.schema();
+            let accesses: Vec<_> = [
+                panel.mcp.is_some().then(|| schema.mcp_access()),
+                panel.api.is_some().then(|| schema.api_access()),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|access| access.is_open())
+            .collect();
+            if accesses.is_empty() || !resource.authorization().can_view_any(Some(user)).await? {
                 continue;
             }
-            scopes.insert(Scope::Read);
-            if resource.authorization().can_create(user).await? {
-                scopes.extend([Scope::Write, Scope::Delete, Scope::Actions]);
+            let opens = |operation: Operation<'_>| accesses.iter().any(|access| access.allows(&operation));
+            if opens(Operation::List) {
+                scopes.insert(Scope::Read);
+            }
+            let writes = [
+                (
+                    Scope::Write,
+                    opens(Operation::Create)
+                        || opens(Operation::Update)
+                        || accesses.iter().any(|access| !access.relation_managers().is_empty()),
+                ),
+                (Scope::Delete, opens(Operation::Delete)),
+                (Scope::Actions, accesses.iter().any(|access| access.has_actions())),
+            ];
+            if writes.iter().any(|(_, opens)| *opens) && resource.authorization().can_create(user).await? {
+                scopes.extend(writes.into_iter().filter(|(_, opens)| *opens).map(|(scope, _)| scope));
             }
             resources.push(AiResourceOption {
                 value: resource.identity().slug().to_owned(),

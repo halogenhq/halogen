@@ -1,7 +1,7 @@
 //! The contract's checks of what a feature test receives, with the `contract-checks` feature: every
 //! page's props, its flash and its errors, and the JSON that the test kit reads (the global search,
-//! a form's state, a select's options and option form, an upload's token and a JSON request's
-//! validation errors), each validated against Halogen's contract (`halogen_schema::contract`), so that
+//! a form's state, a select's options and option form, an upload's token, a JSON request's
+//! validation errors and the HTTP API's problems), each validated against Halogen's contract (`halogen_schema::contract`), so that
 //! a backend that drifts from the wire fails its host's tests. Without the feature, nothing is checked.
 
 use serde_json::Value;
@@ -34,6 +34,8 @@ pub(crate) enum Wire {
     UploadToken,
     /// The errors of a `422` to a JSON request.
     ValidationErrorResponse,
+    /// An error of the panel's HTTP API.
+    Problem,
 }
 
 /// Panics when `value` isn't what the contract describes as `wire`, naming the test, `what` the value
@@ -105,6 +107,7 @@ fn check(wire: &Wire, value: &Value) -> Result<(), (String, Vec<String>)> {
         Wire::OptionForm => "schema.schema.json#/$defs/OptionForm".to_owned(),
         Wire::UploadToken => "uploads.schema.json#/$defs/UploadToken".to_owned(),
         Wire::ValidationErrorResponse => "errors.schema.json#/$defs/ValidationErrorResponse".to_owned(),
+        Wire::Problem => "errors.schema.json#/$defs/Problem".to_owned(),
     };
     let validator = Arc::clone(
         VALIDATORS

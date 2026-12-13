@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::api::ApiAccess;
 use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
@@ -11,6 +12,7 @@ use halogen::form::{
 };
 use halogen::i18n::{Catalog, Label};
 use halogen::import::{ImportAction, ImportColumn};
+use halogen::mcp::McpAccess;
 use halogen::rich_content::Mentions;
 use halogen::schema::PageHeading;
 use halogen::table::{
@@ -861,6 +863,23 @@ impl PostResource {
     /// The export sits with the selection's actions, as it exports what the list above it selects.
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
         actions.add_export().add::<PublishSelected>().add::<DeleteBulkAction>()
+    }
+
+    /// An editor asks an AI client to triage the review desk: it reads the posts, assigns the editor
+    /// where the model's hooks allow it, and publishes the ready ones. Writers' fees never reach an AI
+    /// client, even an admin's.
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+            .description("The magazine's articles, from a writer's draft through review to publication.")
+            .update()
+            .action::<Publish>()
+            .without_fields([Post::fee])
+    }
+
+    /// The newsroom's weekly digest script lists the week's published posts by category, and its
+    /// search-engine script rewrites a post's SEO title, both without the writers' fees.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read().update().without_fields([Post::fee])
     }
 
     /// The week's output sits above the list it counts; a post's own pages are about the post.

@@ -174,39 +174,80 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// the one that the user chose in the user menu, when it has messages, or else the panel's. While
     /// maintenance holds the request, the resolvers here see no user.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
+        let user = match self.locale_resolver {
+            Some(_) => request_user::<U>(request).await?,
+            None => None,
+        };
+        Ok(self.locale_of(request, user.as_ref()))
+    }
+
+    /// The locale of `request` by `user`, as [`resolve_locale`](Self::resolve_locale) picks it.
+    fn locale_of(&self, request: &Request, user: Option<&U>) -> &str {
         let chosen = match &self.locale_resolver {
-            Some(resolve) => resolve(request, request_user::<U>(request).await?.as_ref()),
+            Some(resolve) => resolve(request, user),
             None => i18n::chosen_locale(request).filter(|locale| self.translator.offered_locale(locale).is_some()),
         };
         if let Some(locale) = chosen.and_then(|locale| self.translator.negotiate(&locale)) {
-            return Ok(locale);
+            return locale;
         }
-        Ok(self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK))
+        self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK)
     }
 
     /// The time zone of `request`: the one that [`timezone_with`](Self::timezone_with) picks for
     /// its user, when it is a zone, or else the panel's.
     pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
+        let user = match self.timezone_resolver {
+            Some(_) => request_user::<U>(request).await?,
+            None => None,
+        };
+        Ok(self.timezone_of(user.as_ref()))
+    }
+
+    /// The time zone of `user`'s requests, as [`resolve_timezone`](Self::resolve_timezone) picks it.
+    fn timezone_of(&self, user: Option<&U>) -> String {
         if let Some(resolve) = &self.timezone_resolver
-            && let Some(user) = request_user::<U>(request).await?
-            && let Some(zone) = resolve(&user).filter(|zone| i18n::zone_problem(zone).is_none())
+            && let Some(user) = user
+            && let Some(zone) = resolve(user).filter(|zone| i18n::zone_problem(zone).is_none())
         {
-            return Ok(zone);
+            return zone;
         }
-        Ok(self.timezone.to_string())
+        self.timezone.to_string()
     }
 
     /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
     /// [`formatting_locale_with`](Self::formatting_locale_with) picks, when it is a language tag,
     /// or else the panel's, or else `locale`.
     pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
-        if let Some(resolve) = &self.formatting_locale_resolver {
-            let user = request_user::<U>(request).await?;
-            if let Some(tag) = resolve(request, user.as_ref()).filter(|tag| i18n::tag_problem(tag).is_none()) {
-                return Ok(tag);
-            }
+        let user = match self.formatting_locale_resolver {
+            Some(_) => request_user::<U>(request).await?,
+            None => None,
+        };
+        Ok(self.formatting_locale_of(request, user.as_ref(), locale))
+    }
+
+    /// The formatting locale of `request` by `user`, as
+    /// [`resolve_formatting_locale`](Self::resolve_formatting_locale) picks it.
+    fn formatting_locale_of(&self, request: &Request, user: Option<&U>, locale: &str) -> String {
+        if let Some(resolve) = &self.formatting_locale_resolver
+            && let Some(tag) = resolve(request, user).filter(|tag| i18n::tag_problem(tag).is_none())
+        {
+            return tag;
         }
-        Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
+        self.formatting_locale.as_deref().unwrap_or(locale).to_owned()
+    }
+
+    /// Keeps the panel's name and URL in the context of a request that a credential authenticated as
+    /// `user`, with the locale, the formatting locale and the time zone that the panel picks for
+    /// them, as [`SetLocale`](crate::http::middleware::SetLocale) keeps them for a page's request.
+    pub(crate) fn enter_as(&self, request: &Request, user: &U) {
+        laravel::context::add_hidden(super::CURRENT, self.name());
+        if let Ok(url) = (self.root)() {
+            laravel::context::add_hidden(super::CURRENT_URL, url);
+        }
+        let locale = self.locale_of(request, Some(user));
+        i18n::set_locale(locale);
+        i18n::set_formatting_locale(&self.formatting_locale_of(request, Some(user), locale));
+        i18n::set_timezone(&self.timezone_of(Some(user)));
     }
 
     /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
@@ -617,6 +658,10 @@ impl<U> Clone for AnyPanel<U> {
             access_tokens: self.access_tokens.clone(),
             mcp: self.mcp.clone(),
             oauth: self.oauth.clone(),
+            api: self.api.clone(),
+            openapi: Arc::clone(&self.openapi),
+            has_ui: self.has_ui,
+            page_actions: self.page_actions.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),

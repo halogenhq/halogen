@@ -3,6 +3,7 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::export::{Csv, ExportAction, ExportBulkAction, Xlsx};
 use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
 use halogen::import::{ImportAction, ImportColumn};
+use halogen::mcp::McpAccess;
 use halogen::table::{
     DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
     SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
@@ -283,6 +284,11 @@ impl SubscriberResource {
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add::<AudienceGrowth>().add::<SubscribersByStatus>()
+    }
+
+    /// Readers' personal data stays out of AI clients, whoever connects them.
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::none()
     }
 }
 

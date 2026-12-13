@@ -470,6 +470,28 @@ fn a_column_that_another_column_shows_isnt_withheld() {
 }
 
 #[test]
+fn a_column_kept_out_of_a_client_leaves_however_many_columns_show_it() {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::TITLE)
+                .sortable()
+                .searchable()
+                .description(Post::BODY),
+            TextColumn::new(Post::BODY).sortable().searchable(),
+            TextColumn::new(Post::RATING).sortable(),
+        ))
+        .default_sort(Post::BODY, SortDirection::Desc)
+        .filters([TernaryFilter::new(Post::BODY), TernaryFilter::new(Post::RATING)])
+        .withholding(&["body"]);
+    assert!(table.is_withheld("body"));
+    assert_eq!(names(&table.to_schema().columns), [json!("rating")]);
+    assert_eq!(names(&table.to_schema().filters), [json!("rating")]);
+    assert_eq!(table.sort_names(), ["rating"]);
+    assert!(table.searchable_columns().is_empty());
+    assert_eq!(table.constraints(on([("body", "1")])), []);
+}
+
+#[test]
 fn computed_columns_compute_their_states_and_sort_by_their_columns() {
     let table = Table::<Post>::new().columns((
         TextColumn::new(Post::TITLE),
@@ -890,4 +912,75 @@ struct Publish;
 
 impl ActionName for Publish {
     const NAME: &'static str = "publish";
+}
+
+#[test]
+fn the_filters_schema_describes_each_filter_a_client_may_send() {
+    use crate::form::json_schema::testing::assert_takes;
+    use crate::options::fixtures::Status;
+
+    let table = Table::<Post>::new().filters((
+        TernaryFilter::new(Post::PUBLISHED)
+            .true_label("Live")
+            .false_label("Draft"),
+        SelectFilter::new(Post::VIEWS)
+            .options([(1, "Few"), (100, "Many")])
+            .multiple(),
+        SelectFilter::new(Post::BODY)
+            .options([(Status::Draft, "Draft")])
+            .has_empty_option(),
+        SelectFilter::relationship(Post::user, User::NAME),
+        DateFilter::new(Post::CREATED_AT).time(),
+        TrashedFilter::new(),
+        QueryFilter::new("mine"),
+        QueryBuilder::new(),
+    ));
+    let schema = table.filters_json_schema();
+    let properties = schema.get("properties").and_then(Value::as_object).unwrap();
+    assert_eq!(
+        properties.keys().collect::<Vec<_>>(),
+        ["published", "views", "body", "user", "created_at", "trashed", "mine"]
+    );
+    assert_eq!(properties["published"]["title"], json!("Published"));
+    assert_eq!(
+        properties["published"]["oneOf"][0],
+        json!({ "const": true, "title": "Live" })
+    );
+    assert_takes(
+        &schema,
+        &[
+            json!({}),
+            json!({
+                "published": false,
+                "views": [1, 100],
+                "body": "__empty",
+                "user": 3,
+                "created_at": "2026-01-01T09:00..",
+                "trashed": true,
+                "mine": true,
+            }),
+            json!({ "body": "draft", "created_at": "..2026-01-31" }),
+        ],
+        &[
+            json!({ "views": [2] }),
+            json!({ "views": 1 }),
+            json!({ "body": "published" }),
+            json!({ "created_at": "2026-01-01" }),
+            json!({ "created_at": "yesterday..today" }),
+            json!({ "mine": false }),
+            json!({ "query_builder": [] }),
+        ],
+    );
+    for value in [json!([1, 100]), json!("2026-01-01T09:00..")] {
+        assert!(FilterValue::from_json(&value).is_some());
+    }
+    assert_eq!(
+        table
+            .filters
+            .iter()
+            .find(|filter| filter.filter().name() == "views")
+            .unwrap()
+            .constraint(&FilterValue::from_json(&json!([1, 100])).unwrap()),
+        Some(Constraint::In("views", vec![json!(1), json!(100)]))
+    );
 }

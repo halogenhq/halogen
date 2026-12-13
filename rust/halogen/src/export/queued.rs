@@ -45,9 +45,9 @@ use serde_json::Value;
 use super::{ExportAction, ExportRequest, ExportedColumn, Sheet};
 use crate::form::disk;
 use crate::http::PanelUser;
-use crate::origin::Origin;
 use crate::relation_manager::{Managed, reach};
 use crate::schema::Status;
+use crate::workplace::Workplace;
 use crate::{Notification, NotificationAction};
 
 /// The directory of a files disk that holds the users' exported files and the failed rows of their
@@ -96,7 +96,7 @@ pub struct QueuedExport {
     /// The panel and the tenant of the request that asked for the export, which its jobs and its
     /// callback enter.
     #[serde(default)]
-    origin: Origin,
+    workplace: Workplace,
     /// The relation manager whose records it exports, of a record of `resource`, for a manager's.
     #[serde(default)]
     manager: Option<Managed>,
@@ -121,7 +121,7 @@ impl QueuedExport {
             format: format.to_owned(),
             ranges: 0,
             disk,
-            origin: Origin::current(),
+            workplace: Workplace::current(),
             manager,
         }
     }
@@ -133,7 +133,7 @@ impl QueuedExport {
 
     /// The directory of the export's files: its user's under the panel and the tenant that they asked in.
     fn directory(&self) -> String {
-        origin_owner(&self.owner, &self.origin)
+        workplace_owner(&self.owner, &self.workplace)
     }
 
     /// What the export's files are kept and reached under: the resource's slug, or a relation
@@ -148,7 +148,7 @@ impl QueuedExport {
     ///
     /// [`ResourceExports::queue_export`]: crate::ResourceExports::queue_export
     pub async fn plan<U: PanelUser>(self, user: &U) -> laravel::Result<()> {
-        let panel = self.origin.authorize(user).await?;
+        let panel = self.workplace.authorize(user).await?;
         let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
         let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
         exports.queue_export_batch(user, self).await
@@ -157,7 +157,7 @@ impl QueuedExport {
     /// Writes the part of the job `chunk` as `user`, as [`plan`](Self::plan) reaches the export's
     /// resource or relation manager.
     pub async fn write_chunk<U: PanelUser>(&self, user: &U, chunk: u64) -> laravel::Result<()> {
-        let panel = self.origin.authorize(user).await?;
+        let panel = self.workplace.authorize(user).await?;
         let resource = reach(&panel, user, &self.resource, self.manager.as_ref()).await?;
         let exports = resource.exports().ok_or_else(|| laravel::abort(404))?;
         exports.export_chunk(user, self, chunk).await
@@ -271,7 +271,7 @@ impl QueuedExport {
         &self,
         action: &ExportAction<M>,
     ) -> laravel::Result<Notification> {
-        self.origin.enter();
+        self.workplace.enter();
         let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
         let mut written = 0;
@@ -303,7 +303,7 @@ impl QueuedExport {
 
     /// The notification that tells the user who asked for the export that it failed.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
-        self.origin.enter();
+        self.workplace.enter();
         let panel = crate::panel::current::<U>().await?;
         Ok(Notification::new(panel.trans("exports.failed.title", &[]))
             .body(panel.trans("exports.failed.body", &[]))
@@ -372,12 +372,12 @@ pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
     hex(&serde_json::to_string(&user.auth_id()).unwrap_or_default())
 }
 
-/// The directory of the files that `owner` exports or imports under `origin`, the panel and the
+/// The directory of the files that `owner` exports or imports in `workplace`, the panel and the
 /// tenant of the request that asks: their own directory, then one of the panel's URL and the tenant's
 /// key, so that a download through another panel or under another tenant, which the user may still
 /// reach, finds nothing.
-pub(crate) fn origin_owner(owner: &str, origin: &Origin) -> String {
-    format!("{owner}/{}", hex(&origin.place()))
+pub(crate) fn workplace_owner(owner: &str, workplace: &Workplace) -> String {
+    format!("{owner}/{}", hex(&workplace.key()))
 }
 
 /// What the files that a user exports or imports through the resource `resource` are kept under:
@@ -423,7 +423,7 @@ mod tests {
             format: "csv".to_owned(),
             ranges: 3,
             disk: None,
-            origin: Origin::default(),
+            workplace: Workplace::default(),
             manager: None,
         };
         assert_eq!(export.chunks(), 3);

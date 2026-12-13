@@ -55,7 +55,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let groups = if search.is_empty() {
         Vec::new()
     } else {
-        groups(&panel, &user, &search).await?
+        groups(&panel, &user, &search, searched(&panel), true).await?
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(groups)).into_response())
 }
@@ -65,7 +65,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
 const MAX_LENGTH: usize = 1_000;
 
 /// The query string's `search`, trimmed and cut to [`MAX_LENGTH`] characters.
-fn search(query: &str) -> String {
+pub(crate) fn search(query: &str) -> String {
     form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "search")
         .map(|(_, value)| value.trim().chars().take(MAX_LENGTH).collect::<String>())
@@ -73,14 +73,17 @@ fn search(query: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The groups of the panel's searchable resources that find a record for `user`, in their order.
-async fn groups<U: PanelUser>(
+/// The groups of `resources`, of the panel's searchable resources in their order, that find a
+/// record for `user`, then with `with_providers`, the groups of the panel's providers.
+pub(crate) async fn groups<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     search: &str,
+    resources: Vec<&Arc<dyn Resource<U>>>,
+    with_providers: bool,
 ) -> laravel::Result<Vec<GlobalSearchResultGroup>> {
     let deadline = Instant::now() + BUDGET;
-    let found = task::map(searched(panel), CONCURRENCY, async |resource: &Arc<dyn Resource<U>>| {
+    let found = task::map(resources, CONCURRENCY, async |resource: &Arc<dyn Resource<U>>| {
         let Some(searchable) = resource.global_search() else {
             return Ok(None);
         };
@@ -107,6 +110,7 @@ async fn groups<U: PanelUser>(
     let providers = panel
         .global_search
         .as_ref()
+        .filter(|_| with_providers)
         .map(|search| search.providers.as_slice())
         .unwrap_or_default();
     let provided = task::map(providers.iter(), CONCURRENCY, async |provider| -> laravel::Result<_> {
@@ -141,7 +145,7 @@ async fn groups<U: PanelUser>(
 /// resource without one at 0, and then as the panel registered them. A resource that the panel
 /// registers more than once, with a configuration, is searched in its first registration alone, so
 /// that a record shows once.
-fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
+pub(crate) fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
     let mut resources: Vec<_> = panel
         .resources
         .iter()

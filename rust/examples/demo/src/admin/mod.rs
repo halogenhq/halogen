@@ -13,6 +13,7 @@ pub mod resources;
 pub mod widgets;
 
 use halogen::ai::Mcp;
+use halogen::api::Api;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
@@ -33,7 +34,7 @@ use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
-use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
+use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
@@ -179,9 +180,12 @@ pub fn panel() -> Panel<User> {
         .access_tokens::<AccessToken>()
         // Staff connect Claude and ChatGPT to the newsroom's MCP server, which acts as them within what they allow on
         // the consent page, and revoke a client from their account. A client that predates metadata documents
-        // registers itself.
-        .mcp(Mcp::new().oauth().dynamic_client_registration())
+        // registers itself. An admin's agent purges the page cache from Settings, once the admin confirms it.
+        .mcp(Mcp::new().oauth().dynamic_client_registration().action::<PurgeCache>())
         .oauth_store::<OauthClient>()
+        // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
+        // staff member's personal access token.
+        .api(Api::new())
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())
