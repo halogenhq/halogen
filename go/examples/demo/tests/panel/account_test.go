@@ -226,18 +226,19 @@ func TestTheVerificationPromptSendsTwoLinksAMinute(t *testing.T) {
 	mail.AssertQueuedTimes[auth.VerificationEmail](2)
 }
 
-// loginForm returns the names and headings of the login form's components.
+// loginForm returns the names, headings and text of the login form's components.
 func loginForm(t *testing.T) string {
 	t.Helper()
 	form := tests.New(t).Get("/admin/login").AssertOK().Prop[struct {
 		Components []struct {
 			Name    string `json:"name"`
+			Heading string `json:"heading"`
 			Content string `json:"content"`
 		} `json:"components"`
 	}]("form")
 	var shown []string
 	for _, component := range form.Components {
-		shown = append(shown, component.Name+component.Content)
+		shown = append(shown, component.Name+component.Heading+component.Content)
 	}
 
 	return strings.Join(shown, ",")
