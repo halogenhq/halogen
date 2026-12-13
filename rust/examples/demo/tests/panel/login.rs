@@ -54,8 +54,11 @@ async fn the_login_form_shows_the_staff_notice_above_its_fields(app: Application
         .component("Halogen/Auth/Login")
         .equals("url", "http://localhost/admin/login")
         .equals("requestPasswordResetUrl", "http://localhost/admin/forgot-password")
-        .equals("form.components.0.component", "Callout")
-        .equals("form.components.0.heading", "For The Forge's staff")
+        .equals("form.components.0.component", "Text")
+        .equals(
+            "form.components.0.content",
+            "For The Forge's staff: new colleagues set their password from the link in their invitation.",
+        )
         .equals("form.components.1.name", "email")
         .equals("form.components.1.autocomplete", "username")
         .equals("form.components.2.name", "password")

@@ -2,6 +2,7 @@
 
 use halogen::Status;
 use halogen::auth::{Login, LoginFields};
+use halogen::form::prime::Text;
 use halogen::form::{Callout, Form};
 
 use crate::models::User;
@@ -26,9 +27,9 @@ impl Login for StaffLogin {
                 .description(notice)
                 .status(Status::Warning),));
         }
-        form.components((Callout::new("For The Forge's staff")
-            .description("New colleagues set their password from the link in their invitation.")
-            .status(Status::Info),))
+        form.components((Text::new(
+            "For The Forge's staff: new colleagues set their password from the link in their invitation.",
+        ),))
             .components(fields)
     }
 }

@@ -230,14 +230,14 @@ func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) 
 	form := tests.New(t).Get("/admin/login").AssertOK().Prop[struct {
 		Components []struct {
 			Name    string `json:"name"`
-			Heading string `json:"heading"`
+			Content string `json:"content"`
 		} `json:"components"`
 	}]("form")
 	var shown []string
 	for _, component := range form.Components {
-		shown = append(shown, component.Name+component.Heading)
+		shown = append(shown, component.Name+component.Content)
 	}
-	if got := strings.Join(shown, ","); got != "For The Forge's staff,email,password,remember" {
+	if got := strings.Join(shown, ","); got != "For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
 		t.Errorf("the login's form is %s", got)
 	}
 }
