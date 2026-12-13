@@ -27,7 +27,7 @@ export default function AuthLayout({ title, description, children }: LayoutProps
             <Card
                 data-halogen-card=""
                 data-halogen-auth-card=""
-                className={`w-full ${MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm']}`}
+                className={`auth-card w-full ${MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm']}`}
             >
                 <CardHeader>
                     <CardTitle>

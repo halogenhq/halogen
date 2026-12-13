@@ -31,5 +31,8 @@ describe('AuthLayout', () => {
         expect(lead.tagName).toBe('P');
         expect(lead.className).toBe('page-description');
         expect(lead.closest('[data-halogen-auth-card]')).not.toBeNull();
+        expect(lead.closest('[data-halogen-auth-card]')?.classList, "inset by a section's padding").toContain(
+            'auth-card',
+        );
     });
 });

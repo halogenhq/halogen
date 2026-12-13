@@ -26,6 +26,7 @@
 @import './patterns/fields.css';
 @import './patterns/toast.css';
 @import './patterns/tab-row.css';
+@import './patterns/auth-card.css';
 
 @custom-variant dark (&:is(.dark *));
 
