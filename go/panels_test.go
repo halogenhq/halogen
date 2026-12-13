@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,12 +12,14 @@ import (
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/navigation"
@@ -42,7 +45,7 @@ func TestTwoPanelsOfOneUserServeTheirOwnRoutesSideBySide(t *testing.T) {
 	client.ActingAs(&member{ID: 2}).Get("/write").AssertOK().AssertProp("panel.path", "/write")
 }
 
-func TestTheFrameworkRefusesTwoPanelsWithOneIDOrOnePath(t *testing.T) {
+func TestTwoPanelsWithOneIDOrOnePathOnOneHostAreRefused(t *testing.T) {
 	panel := func(id string) *halogen.Panel[member] {
 		return halogen.NewPanel(id, func(context.Context, *member) error { return nil }).Renderer(halogentest.NewFixtureRenderer())
 	}
@@ -51,7 +54,11 @@ func TestTheFrameworkRefusesTwoPanelsWithOneIDOrOnePath(t *testing.T) {
 		want   string
 	}{
 		"one ID":   {[]laravel.Package{panel("admin"), panel("admin")}, "halogen-admin is already taken by another package"},
-		"one path": {[]laravel.Package{panel("admin"), panel("staff").Path("/admin")}, "/admin/login"},
+		"one path": {[]laravel.Package{panel("admin"), panel("staff").Path("/admin")}, "halogen: the panels admin and staff are both at /admin: give each its own path or domain"},
+		"one host": {
+			[]laravel.Package{panel("staff").Path("/").Domain("admin.example.com"), panel("readers").Path("/").Domain("Admin.Example.com")},
+			"halogen: the panels staff and readers are both at / on admin.example.com: give each its own path or domain",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := laravel.New(laravel.Options{Packages: append([]laravel.Package{halogentest.NewFixtureRenderer()}, test.panels...)})
@@ -205,4 +212,87 @@ func TestASchemaPagesItemTakesItsOwnLabelAndBadge(t *testing.T) {
 		t.Errorf("the page's item reads %q", label)
 	}
 	page.ReloadOnly("navigationBadges").AssertOK().AssertProp("navigationBadges", map[string]any{"/admin/preferences": map[string]any{"label": "new"}})
+}
+
+func TestPanelsOnTwoHostsShareAPathAndNameTheirHost(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	staff := halogen.NewPanel("staff", func(context.Context, *member) error { return nil }).Renderer(renderer).Path("/").Domain("admin.example.com")
+	readers := halogen.NewPanel("readers", func(context.Context, *member) error { return nil }).Renderer(renderer).Path("/").Domain("readers.example.com")
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, staff, readers}})
+
+	if got := client.Route("halogen.staff.login"); got != "http://admin.example.com/login" {
+		t.Errorf("the staff's login is at %s", got)
+	}
+	guest := client.NewBrowser().WithoutRedirects()
+	guest.Get("http://admin.example.com/login").AssertOK().AssertProp("panel.path", "/")
+	guest.Get("http://readers.example.com/login").AssertOK().AssertProp("panel.loginUrl", "http://readers.example.com/login")
+	guest.Get("http://readers.example.com/").AssertRedirect("http://readers.example.com/login")
+	guest.Get("/login").AssertNotFound()
+}
+
+func TestAPanelOnAHostOfItsOwnLinksItsPagesThereFromAnyHost(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	write := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).Domain("write.example.com")
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, write}})
+
+	client.NewBrowser().WithoutRedirects().Get("http://write.example.com/write").AssertRedirect("http://write.example.com/write/login")
+	client.NewBrowser().Get("/write/login").AssertNotFound()
+	if got := client.Route("halogen.write.dashboard"); got != "http://write.example.com/write" {
+		t.Errorf("the dashboard is at %s", got)
+	}
+}
+
+func TestADomainThatIsntAHostIsRefused(t *testing.T) {
+	for _, domain := range []string{"", "https://write.example.com", "write.example.com/admin", "write.example.com:8080", "{panel}.example.com"} {
+		message := boot(t, halogen.NewPanel("write", everyone()).Domain(domain))
+		if want := fmt.Sprintf("halogen: the write panel: its domain %q isn't a host, such as write.example.com", domain); !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+}
+
+// marked returns middleware that sets the header name on every response.
+func marked(name string) web.Middleware {
+	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		return next(r).WithHeader(name, "yes")
+	})
+}
+
+func TestThePanelsMiddlewareRunsOnEveryRouteAndItsAuthMiddlewareOnMembersRoutes(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).
+		Middleware(marked("X-Panel"), middleware.CacheHeaders{Private: true, NoCache: true}).
+		AuthMiddleware(marked("X-Member"), middleware.CacheHeaders{Private: true, NoStore: true})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+
+	client.NewBrowser().Get("/write/login").AssertOK().
+		AssertHeader("X-Panel", "yes").
+		AssertHeaderMissing("X-Member").
+		AssertHeader("Cache-Control", "private, no-cache")
+	client.ActingAs(&member{ID: 1}).Get("/write").AssertOK().
+		AssertHeader("X-Panel", "yes").
+		AssertHeader("X-Member", "yes").
+		AssertHeader("Cache-Control", "private, no-store")
+}
+
+// byline is a sign-up form's input.
+type byline struct {
+	Email string `json:"email"`
+}
+
+func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	register := func(context.Context, byline, string) (*member, error) { return &member{ID: 9}, nil }
+	panel := halogen.NewPanel("write", func(context.Context, *member) error { return nil }).Renderer(renderer).
+		Registration(factors.NewRegistration(func(b *byline) *form.Form { return form.New(form.NewTextInput(&b.Email)) }, register)).
+		RegistrationRouteSlug("sign-up")
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+
+	guest := client.NewBrowser()
+	guest.Get("/write/sign-up").AssertOK().AssertProp("url", "http://example.com/write/sign-up")
+	guest.Get("/write/register").AssertNotFound()
+	guest.Get("/write/login").AssertOK().AssertProp("registrationUrl", "http://example.com/write/sign-up")
+	if message := boot(t, halogen.NewPanel("write", everyone()).RegistrationRouteSlug("sign up")); !strings.Contains(message, `the login page's slug "sign up" isn't one path segment`) {
+		t.Errorf("the boot error doesn't refuse the slug:\n%s", message)
+	}
 }

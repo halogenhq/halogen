@@ -213,7 +213,7 @@ func (p *Panel[U]) recordDiscussion(ctx context.Context, resource AnyResource, k
 		return nil, err
 	}
 	tenant, _ := tenantOf(ctx)
-	channel, _ := recordChannel(p.path, tenant.Segment, slug, record.Key)
+	channel, _ := recordChannel(p.channelPath(), tenant.Segment, slug, record.Key)
 
 	return &discussionContext{
 		contextType: slug,
@@ -265,7 +265,7 @@ func (p *Panel[U]) pageDiscussion(ctx context.Context, page discussedPage, key s
 		title:       page.pageTitle(),
 		link:        link,
 		url:         link + "/discussion",
-		channel:     resourceChannel(p.path, tenant.Segment, slug),
+		channel:     resourceChannel(p.channelPath(), tenant.Segment, slug),
 		canPost:     true,
 		canModerate: canModerate,
 	}, nil

@@ -384,7 +384,7 @@ func (p *Panel[U]) relay(ctx context.Context, document Document, update []byte) 
 		relayed.Update = new(base64.StdEncoding.EncodeToString(update))
 	}
 	tenant, _ := tenantOf(ctx)
-	channel := broadcast.Private(collaborationChannel(p.path, tenant.Segment, document.Resource, document.Key, document.Field))
+	channel := broadcast.Private(collaborationChannel(p.channelPath(), tenant.Segment, document.Resource, document.Key, document.Field))
 	if err := broadcast.From(ctx).SendNow(ctx, channel, collaborationUpdated, relayed); err != nil {
 		laravel.Report(ctx, err)
 	}

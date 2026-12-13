@@ -1,14 +1,13 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"time"
-
-	"go.laravel.com/urls"
 )
 
 // defaultTimebox is the timebox unless the panel's Timebox sets one: above
@@ -27,6 +26,7 @@ type accountOptions struct {
 	loginSlug                  string
 	requestPasswordResetSlug   string
 	resetPasswordSlug          string
+	registrationSlug           string
 	timebox                    time.Duration
 	withoutRevealablePasswords bool
 	emailVerification          bool
@@ -53,6 +53,14 @@ func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
 // password, reset-password unless set: the link opens {panel}/{slug}/{token}.
 func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
 	p.account.resetPasswordSlug = p.accountSlug(slug)
+
+	return p
+}
+
+// RegistrationRouteSlug sets the path segment of the sign-up page that
+// Registration offers, register unless set.
+func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
+	p.account.registrationSlug = p.accountSlug(slug)
 
 	return p
 }
@@ -109,7 +117,7 @@ func (p *Panel[U]) loginPath() string {
 
 // loginURL returns the URL of loginPath.
 func (p *Panel[U]) loginURL(ctx context.Context) string {
-	return urls.To(ctx, p.loginPath())
+	return p.ownURL(ctx, p.loginPath())
 }
 
 // loginProblems returns the settings that need the panel's own login page
@@ -172,7 +180,12 @@ func (p *Panel[U]) resetPasswordSlug() string {
 // accountSlugs returns the path segments of the panel's account pages,
 // which no resource or page may take.
 func (p *Panel[U]) accountSlugs() []string {
-	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug()}
+	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug(), p.registrationSlug()}
+}
+
+// registrationSlug returns the path segment of the sign-up page.
+func (p *Panel[U]) registrationSlug() string {
+	return cmp.Or(p.account.registrationSlug, "register")
 }
 
 // accountProblems returns what keeps the account pages from working.

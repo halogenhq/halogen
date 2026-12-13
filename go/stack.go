@@ -92,8 +92,8 @@ func (p *Panel[U]) panelPath() string {
 // panel: the Content Security Policy with the request's nonce, the
 // application's session, which the session's lock holds from before
 // StartSession reads it, the user's guard, the request's locale and time
-// zone, Inertia, the root view's data, the request's toasts and the CSRF
-// check.
+// zone, Inertia, the root view's data, the request's toasts, the CSRF
+// check, and last the panel's own Middleware.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
 	if !p.sessionLock.without {
@@ -127,7 +127,7 @@ func (p *Panel[U]) stack() web.Stack {
 		stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 	}
 
-	return stack
+	return append(stack, p.serving.middleware...)
 }
 
 // rootView gives the root view what it reads beside the page, and the

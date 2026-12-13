@@ -78,6 +78,7 @@ type Panel[U auth.Authenticatable] struct {
 	checks                bootChecks
 	extensions            panelExtensions
 	look                  panelLook[U]
+	serving               panelServing
 
 	// What Register sets up.
 	web     *laravel.Middleware
@@ -256,6 +257,9 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
+		return err
+	}
+	if err := p.mountProblem(app.Config()); err != nil {
 		return err
 	}
 	if p.notifications.store != nil && !p.notifications.store.IsRegistered() {

@@ -181,7 +181,7 @@ func (p *Panel[U]) redirectIntended(r *web.Request) *web.Response {
 
 // emailVerificationURL returns the prompt's URL.
 func (p *Panel[U]) emailVerificationURL(ctx context.Context) string {
-	return urls.To(ctx, p.path+"/verify-email")
+	return p.ownURL(ctx, p.path+"/verify-email")
 }
 
 // mayUsePanel returns whether the panel's checks past its access ability

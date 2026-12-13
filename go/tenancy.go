@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
@@ -387,17 +386,6 @@ func (p *Panel[U]) tenantGroup(member *routing.Router, register func(route *rout
 		group = member.Domain(p.tenantOptions.domain)
 	}
 	group.Middleware(append([]web.Middleware{web.MiddlewareFunc(p.identifyTenant)}, p.tenantOptions.middleware...)...).Group(register)
-}
-
-// ownURL returns the URL of path, a path of the panel's own, such as its
-// login page's: on APP_URL's host with a tenant domain, since the request
-// may be on a tenant's, and else on the request's.
-func (p *Panel[U]) ownURL(ctx context.Context, path string) string {
-	if p.tenancy != nil && p.tenantOptions.domain != "" {
-		return config.From(ctx).App.URL + path
-	}
-
-	return urls.To(ctx, path)
 }
 
 // redirectAcross answers with a redirect to url, which an Inertia visit
