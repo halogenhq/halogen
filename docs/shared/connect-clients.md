@@ -1,6 +1,6 @@
 ---
 title: "Connect an MCP client"
-description: Connect an MCP client to a panel endpoint using individual OAuth consent or a scoped bearer token.
+description: Connect Claude, ChatGPT, VS Code, Claude Code or another MCP client to a panel with OAuth consent or a scoped personal access token.
 type: how-to
 related:
   - shared/mcp-tools
@@ -11,63 +11,65 @@ prerequisites:
 roadmap: [P55]
 ---
 
-Connect an MCP client to the panel's HTTP endpoint so its tools act with your identity and the access you grant.
+Connect an MCP client to a panel, so that its tools act as you, within the access that you grant it and never beyond what you may do yourself.
 
-Before connecting, configure the [MCP server](../rust/integrations/mcp-server.md) and choose the exposed resources. Use an address reachable from the environment where the client runs. A hosted client needs reachable HTTPS; a local client can reach an endpoint available to its machine or container.
+Before you connect, turn on the panel's [MCP server](../rust/integrations/mcp-server.md) and choose what each resource opens. The client needs an address that it can reach: a hosted assistant reaches the panel over public HTTPS, and a local client reaches any address that its machine or container reaches. The server is experimental, outside 1.0's compatibility promise.
 
 ## Find the endpoint
 
-The endpoint is the panel URL followed by `/mcp`, for example `https://shop.example.com/admin/mcp`. A tenant endpoint includes its segment, such as `https://shop.example.com/admin/north-shop/mcp`. The account's AI-access section provides the corresponding address.
+The endpoint is the panel's URL followed by `/mcp`, such as `https://shop.example.com/admin/mcp`. A panel with tenants also answers under each tenant, such as `https://shop.example.com/admin/north-shop/mcp`, where the client reaches that tenant's records alone, and only when you belong to it. The AI access section of your account shows the panel's endpoint.
 
-## Choose authentication
+## Choose how the client signs in
 
-Use [OAuth](../rust/integrations/oauth.md) when the panel and client support browser sign-in and scoped consent. Each person signs in as themselves and approves the requested operations. A client can request wider consent when an operation needs an additional scope.
+Connect with [OAuth](../rust/integrations/oauth.md) when the panel and the client support it: you sign in to the panel in your browser and approve the client and the scopes it asks for on the consent page. The connection is made for the panel's endpoint, and its token works under each of your tenants' endpoints too. A client that later needs another scope asks for your consent again.
 
-For clients accepting authorization headers, create a [personal token](../rust/integrations/access.md). Begin with read access and the resources you need. Configure the full header value `Bearer <token>`. Keep its secret in the client's credential store or environment, outside committed project files.
+A client that takes an `Authorization` header connects with a [personal access token](../rust/integrations/access.md). Create one from your account with the read scope and the resources that the client needs, then give the client the whole header value, `Bearer <token>`. Keep the token in the client's credential store or its environment, never in a file that a repository holds.
 
-A fixed shared credential makes all callers act as its owner. Separate credentials preserve individual policy checks and audit identity.
+Give each person their own credential. A credential that a team shares makes every call its owner's, so neither the policies nor the activity log tell who asked.
 
-## Add the remote server
+## Add the server to the client
 
-In the client's MCP server configuration, select a remote HTTP connection and enter the endpoint. Choose its OAuth connection flow or supply the bearer header. Configuration formats differ by client; use the client's maintained instructions rather than copying one client's keys into another.
+Each client adds a remote MCP server in its own settings, and each words them differently, so follow the client's own instructions for a remote server over HTTP:
 
-| Client environment | Check |
-|---|---|
-| Hosted assistant | The service can reach the HTTPS endpoint and workspace policy permits custom servers |
-| Local terminal client | The process environment has the credential and network access |
-| Editor or remote workspace | The extension's execution host, including its container, can reach the endpoint |
+| Client | Runs | Signs in with |
+|---|---|---|
+| Claude, ChatGPT | On the service, as a connector of the app | OAuth |
+| Claude Code | On your machine, in a terminal | OAuth, or the header |
+| VS Code | In the editor or its remote workspace | OAuth, or the header |
+| Another client | Where it runs | Whichever it supports |
 
-Complete the browser consent flow for OAuth. Review the displayed resource set and scopes before approving. Client approval preferences don't replace the server's confirmation of destructive operations.
+A hosted assistant needs the panel reachable from its service, and its workspace may have to allow custom servers. A local client needs the credential in its own environment. An editor's extension runs on its execution host, which may be a container or a remote machine that must reach the endpoint itself.
 
-## Verify a read
+## Check a read
 
-Ask the client to describe the reachable resources. It should call `describe-resources`; then request a small page of orders through `list-records`. The tool arguments are:
+Ask the client to describe what it reaches. It calls `describe-resources`, then reads a short page of orders with `list-records`:
 
 ```json
 { "resource": "orders", "per_page": 10 }
 ```
 
-A resource absent from the result can be outside the credential's grant, excluded from MCP exposure or unavailable under policy. Empty records don't imply the client can read another tenant.
+A resource that the answer leaves out is outside the credential's grant, closed to AI clients, or one that your policies don't let you read. A list that is empty under one tenant tells nothing about another's.
 
-## Verify confirmation
+## Check a confirmation
 
-Use a non-production record to check an exposed destructive operation. The server must request confirmation before execution. Declining must leave the record intact. Clients with form elicitation retry with signed state after acceptance; other supported clients open the panel's confirmation URL.
+On a record that doesn't matter, ask the client to delete it or to run an action that can't be undone. The server asks you to confirm first, in a form that the client shows and that names what changes, and nothing runs until you accept. Declining leaves the record as it was. A client that shows no form but opens links sends you to the panel's own confirmation instead, where the action runs once you confirm it there, and a client that does neither is refused. A client's own setting that approves its tools without asking never skips the server's confirmation.
 
-## Troubleshoot connection failures
+## Troubleshoot
 
 | Symptom | Check |
 |---|---|
-| HTTP 401 | Header format, token expiry or revocation, or expired OAuth connection |
-| HTTP 403 with insufficient scope | Obtain the required grant; resource policies still apply |
-| No write tools | Credential scopes and resource exposure |
-| Connection timeout | Reachability from the client's actual host, HTTPS and firewall |
-| Confirmation unavailable | Client elicitation or panel-link support |
+| HTTP `401` | The header's format, and whether the token or the OAuth connection expired or was revoked |
+| HTTP `403` with `insufficient_scope` | The scope that the error names: grant it, and your policies still apply |
+| HTTP `404` under a tenant | That you belong to the tenant in the endpoint |
+| No write or action tools | The credential's scopes and what each resource opens |
+| `confirmation_unavailable` | The client's support for MCP 2026-07-28 and its elicitation |
+| A timeout | That the client's own host reaches the endpoint, over HTTPS when it is hosted |
 
-Revoke credentials from AI access when a client is disconnected permanently or a secret is exposed. A connection check shouldn't require broadening a grant beyond the intended task.
+Revoke a credential from your account's AI access when you disconnect a client for good, or when its secret may have leaked. A check of the connection never needs a wider grant than the task.
 
 ## See also
 
-- Reference: [MCP tools and confirmation](mcp-tools.md)
-- How-to: [Manage access](../rust/integrations/access.md)
-- How-to: [Configure OAuth](../rust/integrations/oauth.md)
-- Testing: [Test MCP](../rust/testing/mcp.md)
+- Reference: [MCP tools, results and confirmation](mcp-tools.md)
+- How-to: [Manage client access](../rust/integrations/access.md)
+- How-to: [Connect clients with OAuth](../rust/integrations/oauth.md)
+- Testing: [Test the MCP server](../rust/testing/mcp.md)

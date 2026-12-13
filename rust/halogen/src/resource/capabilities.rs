@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use laravel::auth::Access;
 use laravel::pagination::Paginator;
+use laravel::queue::BatchId;
 use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
@@ -944,10 +945,10 @@ pub trait ResourceActions<U>: Send + Sync {
     }
 
     /// Queues `run`, a queued action's run that the request checked, as a batch of the resource's or
-    /// the relation manager's own jobs (see [`QueuedActions`](crate::action::QueuedActions)), and
-    /// follows it among `user`'s runs. A `404` by default, as for a declaration generic over the
-    /// panel's user, which a queue can't restore a job of.
-    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, ()> {
+    /// the relation manager's own jobs (see [`QueuedActions`](crate::action::QueuedActions)), follows
+    /// it among `user`'s runs, and answers the batch's ID. A `404` by default, as for a declaration
+    /// generic over the panel's user, which a queue can't restore a job of.
+    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, BatchId> {
         let _ = (user, run);
         Box::pin(async { Err(laravel::abort(404)) })
     }

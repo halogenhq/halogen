@@ -606,6 +606,7 @@ pub struct Narrowing {
     withheld: Vec<&'static str>,
     max_per_page: Option<u64>,
     of_client: bool,
+    client_summaries: bool,
 }
 
 impl Narrowing {
@@ -619,6 +620,7 @@ impl Narrowing {
             withheld: Vec::new(),
             max_per_page: None,
             of_client: false,
+            client_summaries: false,
         }
     }
 
@@ -645,7 +647,7 @@ impl Narrowing {
     /// The list as a client outside the panel's pages reads it, such as an MCP client: at most
     /// `max_per_page` records a page, without the model columns `withheld`, which its interface keeps
     /// out (see [`Table::withholding`](crate::table::Table::withholding)), and without the
-    /// summaries, which it doesn't ask for.
+    /// summaries unless it asks for them with [`summarizing`](Self::summarizing).
     pub(crate) fn of_client(withheld: Vec<&'static str>, max_per_page: u64) -> Self {
         Self {
             withheld,
@@ -688,10 +690,20 @@ impl Narrowing {
         self.keys.as_deref()
     }
 
-    /// Whether the list reads its columns' summaries: a table widget shows none, a page that asks for
-    /// the lazy columns' values alone reads nothing else, and neither does a reload of some rows.
+    /// The client's list with its columns' summaries, of the columns that it reads.
+    pub(crate) fn summarizing(mut self) -> Self {
+        self.client_summaries = true;
+        self
+    }
+
+    /// Whether the list reads its columns' summaries: a table widget shows none, a client only when it
+    /// asks for them, a page that asks for the lazy columns' values alone reads nothing else, and
+    /// neither does a reload of some rows.
     pub fn should_summarize(&self) -> bool {
-        !self.of_widget && !self.of_client && self.lazy_states != LazyStates::Loaded && self.keys.is_none()
+        !self.of_widget
+            && (!self.of_client || self.client_summaries)
+            && self.lazy_states != LazyStates::Loaded
+            && self.keys.is_none()
     }
 
     /// Where the list's rows find the values of the table's lazy columns.
@@ -712,6 +724,7 @@ impl fmt::Debug for Narrowing {
             .field("withheld", &self.withheld)
             .field("max_per_page", &self.max_per_page)
             .field("of_client", &self.of_client)
+            .field("client_summaries", &self.client_summaries)
             .finish()
     }
 }

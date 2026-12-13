@@ -966,6 +966,11 @@
     "widgets.filters.apply": "Áp dụng",
     "widgets.filters.reset": "Đặt lại",
 
+    "mcp.confirmation.run": ":action?",
+    "mcp.confirmation.record": ":action :record?",
+    "mcp.confirmation.records.other": ":action :count :label: :records?",
+    "mcp.confirmation.field": "Xác nhận",
+    "mcp.confirmation.in_panel": ":message Hãy xác nhận trong trang quản trị, nơi thao tác này chạy.",
     "ai.title": "Truy cập AI",
     "ai.description": "Cho phép các ứng dụng AI như Claude thao tác thay bạn trong bảng quản trị này, trong phạm vi bạn cấp và không bao giờ vượt quá những gì bạn được làm.",
     "ai.record_description": "Các mã truy cập và ứng dụng AI mà công cụ AI dùng để thao tác thay người dùng này.",

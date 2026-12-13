@@ -952,7 +952,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
     }
 
     /// The action's schema with its label in the request's locale.
-    fn localized_schema(&self) -> schema::Action {
+    pub(crate) fn localized_schema(&self) -> schema::Action {
         definition::localized(self.schema.clone(), self.label.as_ref())
     }
 

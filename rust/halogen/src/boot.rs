@@ -582,6 +582,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                     "it lets clients register without an authorization server: add `.oauth()` to its `Mcp`".to_owned(),
                 );
             }
+            problems.extend(self.page_action_problems("its MCP server opens", &mcp.actions));
         }
         if has_oauth && self.oauth.is_none() {
             problems.push(
@@ -595,6 +596,40 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                 "it names the OAuth server's tables, but no MCP server turns OAuth on: add `.mcp(Mcp::new().oauth())`"
                     .to_owned(),
             );
+        }
+        problems
+    }
+
+    /// The page actions of `names`, which an interface such as the API serves, that no page of the
+    /// panel runs, or that several pages run, so that the interface can't tell which page's checks
+    /// apply.
+    fn page_action_problems(&self, interface: &str, names: &[&'static str]) -> Vec<String> {
+        let mut problems = Vec::new();
+        for name in names {
+            let pages: Vec<&str> = self
+                .page_actions
+                .iter()
+                .filter(|runner| (runner.names)(self).iter().any(|action| action == name))
+                .filter_map(|runner| {
+                    let page = self.pages.iter().find(|page| page.page_type() == runner.page)?;
+                    Some(page.slug())
+                })
+                .collect();
+            match pages.as_slice() {
+                [] => problems.push(format!(
+                    "{interface} the action `{name}`, which no page of the panel runs: add it to a page's header \
+                     actions, or drop `.action::<A>()`"
+                )),
+                [_] => {}
+                pages => problems.push(format!(
+                    "{interface} the action `{name}`, which the pages {} all run: keep it in one page's header",
+                    pages
+                        .iter()
+                        .map(|page| format!("`{page}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+            }
         }
         problems
     }
@@ -682,32 +717,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
                 ));
             }
         }
-        for name in &api.actions {
-            let pages: Vec<&str> = self
-                .page_actions
-                .iter()
-                .filter(|runner| (runner.names)(self).iter().any(|action| action == name))
-                .filter_map(|runner| {
-                    let page = self.pages.iter().find(|page| page.page_type() == runner.page)?;
-                    Some(page.slug())
-                })
-                .collect();
-            match pages.as_slice() {
-                [] => problems.push(format!(
-                    "its API serves the action `{name}`, which no page of the panel runs: add it to a page's header \
-                     actions, or drop `.action::<A>()`"
-                )),
-                [_] => {}
-                pages => problems.push(format!(
-                    "its API serves the action `{name}`, which the pages {} all run: keep it in one page's header",
-                    pages
-                        .iter()
-                        .map(|page| format!("`{page}`"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )),
-            }
-        }
+        problems.extend(self.page_action_problems("its API serves", &api.actions));
         if api.has_search && !self.has_ui {
             problems.push(
                 "its API searches the records with the global search, whose results lead to pages that a panel \

@@ -262,7 +262,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// The action's schema with its label in the request's locale.
-    pub(super) fn localized_schema(&self) -> schema::Action {
+    pub(crate) fn localized_schema(&self) -> schema::Action {
         definition::localized(self.schema.clone(), self.label.as_ref())
     }
 

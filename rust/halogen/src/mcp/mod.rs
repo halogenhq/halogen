@@ -10,8 +10,11 @@
 //! 1.0's compatibility promise until it moves onto it (D60).
 
 mod access;
+mod confirmation;
+mod context;
 mod limits;
 mod server;
+mod tasks;
 mod tools;
 mod transport;
 

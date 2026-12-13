@@ -346,3 +346,47 @@ fn opening_what_a_resource_doesn_t_have_fails_the_boot() {
          it in `relation_managers` or `record_sub_navigation`"
     );
 }
+
+#[laravel::test]
+async fn an_editor_s_agent_purges_the_website_s_cache_once_she_confirms_it(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mcp = app.halogen().mcp(&editor).scopes([Scope::Read, Scope::Actions]);
+    let generation = async || laravel::cache::get::<i64>(app::admin::pages::PAGE_CACHE_GENERATION).await;
+    let before = generation().await?;
+
+    mcp.tools().await.assert_listed([Tool::RunAction]);
+    mcp.tool(Tool::DescribeResources, json!({}))
+        .await
+        .assert_ok()
+        .assert_structured(json!({ "panelActions": [{ "name": "purge-cache", "confirms": true }] }));
+    let asked = mcp.tool(Tool::RunAction, json!({ "action": "purge-cache" })).await;
+    assert_eq!(asked.assert_input_required(), "Purge the website's cache?");
+    assert_eq!(generation().await?, before, "nothing runs before she answers");
+
+    mcp.accept(&asked)
+        .await
+        .assert_ok()
+        .assert_structured(json!({ "resource": null, "action": "purge-cache", "outcomes": [] }));
+    assert_eq!(generation().await?, Some(before.unwrap_or_default() + 1));
+
+    // An action of the panel's pages asks for actions over every resource, which a token narrowed
+    // to the staff lacks.
+    let narrowed = app
+        .halogen()
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Actions])
+        .only::<StaffResource>();
+    narrowed
+        .tool(Tool::RunAction, json!({ "action": "purge-cache" }))
+        .await
+        .assert_status(403);
+    // A viewer's agent is refused by the page's own check.
+    let viewer = staff(Role::Viewer).await?;
+    app.halogen()
+        .mcp(&viewer)
+        .scopes([Scope::Read, Scope::Actions])
+        .tool(Tool::RunAction, json!({ "action": "purge-cache" }))
+        .await
+        .assert_tool_error("forbidden");
+    Ok(())
+}
