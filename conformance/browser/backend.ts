@@ -19,7 +19,7 @@ const backends = {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
         // `go build` names the binary after the module.
         console: fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url)),
-        catalogs: fileURLToPath(new URL('../../go/examples/demo/admin/lang/halogen', import.meta.url)),
+        catalogs: fileURLToPath(new URL('../../go/examples/demo/resources/lang/halogen', import.meta.url)),
         // P54's AI access and its OAuth consent come to Go with wave G12, and T70.55 empties this list.
         missing: [
             /^\S+ ai-access\.spec\.ts /,
