@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -96,7 +97,10 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
 			)
 		}).
-		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewEditAction(), action.NewDeleteAction()).
+		// Most meetups come back monthly, so an organiser plans the next
+		// one from this one: the same meetup a month later, without this
+		// month's slides.
+		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
 }
 
@@ -161,4 +165,27 @@ func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State)
 
 		return nil
 	}
+}
+
+// nextMonth copies a meetup a month later, through the create form's
+// validation, hooks and events.
+func nextMonth() *action.ReplicateAction {
+	later := func(at *time.Time) *time.Time {
+		if at == nil {
+			return nil
+		}
+		next := at.AddDate(0, 1, 0)
+		return &next
+	}
+
+	return action.NewReplicateAction().
+		Label("Duplicate as next month's meetup").
+		ModalDescription("The copy starts a month later, without this meetup's slides and agenda.").
+		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames} }).
+		MutateRecordDataFunc(func(data *halogen.FormData[models.Meetup], meetup *models.Meetup) {
+			copied := data.Record()
+			data.Set(&copied.StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
+			data.Set(&copied.EndsAt, later(meetup.EndsAt))
+			data.Set(&copied.RegistrationClosesAt, later(meetup.RegistrationClosesAt))
+		})
 }
