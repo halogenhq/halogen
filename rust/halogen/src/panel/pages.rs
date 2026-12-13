@@ -7,16 +7,19 @@ use std::sync::Arc;
 
 use laravel::auth::Authenticatable;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
-use super::{HomeUrl, Panel, Profile};
+use super::{AnyPanel, HomeUrl, Panel, Profile};
+use crate::ActionResult;
 use crate::boot::short_name;
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::http::PanelUser;
-use crate::page::{AnyPage, Page, PageOptions, Registered};
+use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered};
 use crate::panel_id::PanelId;
-use crate::resource::Resource;
+use crate::resource::exposed::ExposedAction;
+use crate::resource::{BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::schema::Icon;
 use crate::widgets::{Widget, WidgetOptions, Widgets};
@@ -181,6 +184,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         self.bind(format!("the page `{}`", short_name::<P>()));
         self.pages.push(Arc::new(page));
+        self.page_actions.push(PageActionRunner::of::<P>());
         self
     }
 
@@ -244,6 +248,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         self.bind(format!("the page `{}`", short_name::<P>()));
         self.pages.push(Arc::new(page));
+        self.page_actions.push(PageActionRunner::of::<P>());
         self
     }
 
@@ -275,6 +280,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             self.dashboard = Some(Arc::clone(&dashboard) as Arc<dyn AnyDashboard<U>>);
         }
         self.pages.push(dashboard);
+        self.page_actions.push(PageActionRunner::of::<D>());
         self
     }
 
@@ -346,4 +352,91 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self.widgets.push(widget);
         self
     }
+}
+
+/// The header actions of a page of the panel, as the panel's HTTP API names and runs them without the
+/// page's type, which [`Api::action`](crate::api::Api::action) serves.
+pub(crate) struct PageActionRunner<U> {
+    /// The page's type.
+    pub(crate) page: TypeId,
+    /// The names of the actions in the page's header.
+    pub(crate) names: fn(&AnyPanel<U>) -> Vec<String>,
+    /// Runs the action of a name for a user with its input, under the page's access check and the
+    /// action's, in the page's transaction.
+    pub(crate) run: RunPageAction<U>,
+    /// The action of a name as a client outside the panel's pages runs it, for a user whom the
+    /// page's access check lets in.
+    pub(crate) exposed: ExposePageAction<U>,
+}
+
+/// Runs the header action of a name of a page for a user with its input.
+pub(crate) type RunPageAction<U> =
+    for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str, Map<String, Value>) -> BoxFuture<'a, ActionResult>;
+
+/// The header action of a name of a page as a client outside the panel's pages runs it.
+pub(crate) type ExposePageAction<U> = for<'a> fn(&'a AnyPanel<U>, &'a U, &'a str) -> BoxFuture<'a, ExposedAction>;
+
+impl<U> Clone for PageActionRunner<U> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<U> Copy for PageActionRunner<U> {}
+
+impl<U: PanelUser> PageActionRunner<U> {
+    /// The runner of the page `P`'s header actions.
+    fn of<P: PanelPage<User = U>>() -> Self {
+        Self {
+            page: TypeId::of::<P>(),
+            names: names::<P>,
+            run: run::<P>,
+            exposed: exposed::<P>,
+        }
+    }
+}
+
+/// The names of the page `P`'s header actions.
+fn names<P: PanelPage>(panel: &AnyPanel<P::User>) -> Vec<String> {
+    let Ok((_, actions)) = panel.find_page_actions::<P>() else {
+        return Vec::new();
+    };
+    actions
+        .to_schema()
+        .iter()
+        .flat_map(crate::schema::ActionItem::actions)
+        .map(|action| action.name.clone())
+        .collect()
+}
+
+/// The action `name` in the page `P`'s header as a client outside the panel's pages runs it, once
+/// the page lets `user` in.
+fn exposed<'a, P: PanelPage>(
+    panel: &'a AnyPanel<P::User>,
+    user: &'a P::User,
+    name: &'a str,
+) -> BoxFuture<'a, ExposedAction> {
+    Box::pin(async move {
+        let (page, actions) = panel.find_page_actions::<P>()?;
+        page.authorize(user).await?.authorize()?;
+        actions.exposed(user, name).await
+    })
+}
+
+/// Runs the action `name` in the page `P`'s header for `user`, as the page's own route does.
+fn run<'a, P: PanelPage>(
+    panel: &'a AnyPanel<P::User>,
+    user: &'a P::User,
+    name: &'a str,
+    input: Map<String, Value>,
+) -> BoxFuture<'a, ActionResult> {
+    Box::pin(async move {
+        let (page, actions) = panel.find_page_actions::<P>()?;
+        page.authorize(user).await?.authorize()?;
+        P::transaction(
+            panel.database_transactions,
+            Box::pin(actions.run(user, page.slug(), name, input)),
+        )
+        .await
+    })
 }

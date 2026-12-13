@@ -1,9 +1,11 @@
 use std::any::Any;
 use std::marker::PhantomData;
 
+use schemars::Schema;
+
 use super::custom::{FilterForm, Indicator, InputForm};
 use crate::action::Input;
-use crate::form::Form;
+use crate::form::{Form, json_schema};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter_modifiers};
 
@@ -171,6 +173,14 @@ impl<M: 'static> TableFilter<M> for QueryFilter<M> {
 
     fn form(&self) -> Option<&dyn FilterForm> {
         self.form.as_deref().map(|form| form as &dyn FilterForm)
+    }
+
+    /// Its form's fields, or `true` for the checkbox that turns it on.
+    fn json_schema(&self) -> Schema {
+        match &self.form {
+            Some(form) => form.json_schema(),
+            None => json_schema::schema(serde_json::json!({ "const": true })),
+        }
     }
 }
 

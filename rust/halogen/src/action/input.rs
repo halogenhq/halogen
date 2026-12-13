@@ -1,11 +1,13 @@
 use std::marker::PhantomData;
 
 use laravel::validation::InvalidInput;
+use schemars::Schema;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
 use crate::ModelColumn;
+use crate::form::json_schema;
 
 /// What an action's modal collects, which its `handle` receives, or an item of a
 /// [`Repeater`](crate::form::Repeater). Derive it on a struct with named fields, beside serde's
@@ -33,12 +35,39 @@ pub trait Input: Serialize + DeserializeOwned + Send + 'static {
     fn from_query(values: Map<String, Value>) -> Map<String, Value> {
         values
     }
+
+    /// The JSON Schema 2020-12 of the values that [`decode`](Self::decode) takes: the derive's is an
+    /// object of the fields, each by its type's
+    /// [`FormValue::json_schema`](crate::form::FormValue::json_schema), requiring those that serde
+    /// can't leave out, and closed to any other. Any object by default.
+    fn json_schema() -> Schema {
+        json_schema::schema(serde_json::json!({ "type": "object" }))
+    }
 }
 
 impl Input for () {
     fn decode(_values: Map<String, Value>) -> laravel::Result<Self> {
         Ok(())
     }
+
+    fn json_schema() -> Schema {
+        json_schema::object(Map::new(), Vec::new(), true)
+    }
+}
+
+/// The JSON Schema of a derived input: an object of `fields`, each its name, its schema and whether
+/// the input requires it, closed to any other.
+pub fn input_json_schema(fields: Vec<(&'static str, Schema, bool)>) -> Schema {
+    let required = fields
+        .iter()
+        .filter(|(_, _, required)| *required)
+        .map(|(name, ..)| *name)
+        .collect();
+    let properties = fields
+        .into_iter()
+        .map(|(name, schema, _)| (name.to_owned(), schema.to_value()))
+        .collect();
+    json_schema::object(properties, required, true)
 }
 
 /// A typed key of the input `S`, such as `PublishInput::published_at`, which `#[derive(halogen::Input)]`

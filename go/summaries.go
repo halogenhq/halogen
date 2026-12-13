@@ -136,7 +136,12 @@ func summarize[M any](ctx context.Context, matching *model.Builder[M], summaries
 			case schema.SummaryKindSum:
 				selection("sum("+value+")", alias, reflect.TypeFor[*string]())
 			case schema.SummaryKindAverage:
-				selection("avg("+value+")", alias, reflect.TypeFor[*string]())
+				operand := value
+				// MySQL and MariaDB round integer AVG to four decimal places by default.
+				if summary.Integer && (dialect == db.MySQL || dialect == db.MariaDB) {
+					operand = "cast(" + value + " as double)"
+				}
+				selection("avg("+operand+")", alias, reflect.TypeFor[*string]())
 			case schema.SummaryKindRange:
 				selection("min("+value+")", alias+"_min", reflect.PointerTo(summary.Type))
 				selection("max("+value+")", alias+"_max", reflect.PointerTo(summary.Type))

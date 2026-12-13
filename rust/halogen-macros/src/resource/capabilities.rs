@@ -1,7 +1,8 @@
 //! The capabilities that a resource adds to its records' pages, each the `Resource` methods and the
-//! items of a feature of its own: the export and the import, saved views, AI access, the activity
-//! log, discussions, queued actions, the global search and the reordering. A relation manager's tab
-//! has none of them but its queued actions and the global search's check.
+//! items of a feature of its own: the export and the import, saved views, AI access, what it opens
+//! to the panel's clients, the activity log, discussions, queued actions, the global search and the
+//! reordering. A relation manager's tab has none of them but its queued actions and the global
+//! search's check.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -46,6 +47,7 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
     } = export_code(declaration, exchange);
     let share_views_method = is_resource.then(|| crate::saved_view::share_views_method(user));
     let revoke_ai_access_method = is_resource.then(|| crate::access_token::revoke_ai_access_method(user));
+    let exposure_methods = is_resource.then(|| super::exposure::methods(user));
     let activity_methods =
         (is_resource && !args.without_activity_log).then(|| crate::activity_log::resource_methods(user));
     let discussion_methods = (is_resource && args.discussions).then(|| crate::discussion::resource_methods(user));
@@ -85,6 +87,7 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
             #ability_method
             #share_views_method
             #revoke_ai_access_method
+            #exposure_methods
             #activity_methods
             #discussion_methods
             #export_method

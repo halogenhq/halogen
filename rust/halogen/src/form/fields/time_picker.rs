@@ -5,7 +5,7 @@ use laravel::time::civil;
 use laravel::validation::{self, InputValue, Message, Rule, RuleError, ValidationRule};
 
 use super::date_time_picker::{OnSteps, Steps, Unit};
-use crate::form::{Field, FormDefaults, RuleKind, field};
+use crate::form::{Field, FormDefaults, FormValue, RuleKind, field};
 use crate::model_column::{ModelColumn, Time};
 use crate::schema;
 
@@ -46,8 +46,10 @@ impl<M> TimePicker<M> {
         C: ModelColumn<M>,
         C::Value: Time,
     {
+        let mut field = Field::of(&column, <C::Value as Time>::NULLABLE);
+        field.set_json_schema(<civil::Time as FormValue>::json_schema);
         Self {
-            field: Field::of(&column, <C::Value as Time>::NULLABLE),
+            field,
             seconds: None,
             native: false,
             min_time: None,

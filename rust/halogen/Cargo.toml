@@ -38,6 +38,10 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 form_urlencoded = "1"
 jsonschema = { workspace = true, optional = true }
+# `halogen::json::Schema`: a field's, a filter's and an input's JSON Schema, a JSON value that names no derive, and
+# the schema of a host type that a resource's HTTP API answers with (`ApiAccess::representation`), on the major that
+# rmcp's tools describe their inputs with.
+schemars.workspace = true
 percent-encoding = "2"
 # Reads the host's model structs for `make:halogen-resource --generate`.
 syn = { version = "2", features = ["full", "visit"], optional = true }
@@ -101,6 +105,12 @@ jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust
 # resolver, so that the fetch refuses a private, loopback or link-local address, and waits out the auth pages'
 # timebox.
 tokio = { version = "1.54.1", default-features = false, features = ["net", "time"] }
+# The HTTP API's OpenAPI 3.1 document, whose Schema Object holds a schemars 1 schema as it is, keywords and boolean
+# schemas included; without its axum integration. Its schemars 1 line has no release but alphas, so the pin is exact.
+aide = { version = "=0.16.0-alpha.4", default-features = false }
+# The panel's MCP server, on the streamable HTTP transport's stateless JSON mode, until laravel-rust ships its own
+# (U33): its tools are data, so without the `macros` that `#[tool]` needs.
+rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]
@@ -110,6 +120,8 @@ features = ["laravel-rust/database-postgres"]
 # A driver for the crate's own tests, which the host picks in an application.
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"
+# Checks the JSON Schemas of fields, filters and inputs against the 2020-12 meta-schema, and values against them.
+jsonschema.workspace = true
 # The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests.
 p256 = { version = "0.14.0", features = ["pkcs8"] }
 # The timebox's tests, on a paused clock, and the warning it logs.

@@ -1,4 +1,5 @@
 use halogen::action::{BulkActions, DeleteBulkAction};
+use halogen::api::ApiAccess;
 use halogen::export::ExportAction;
 use halogen::form::{Form, TextInput, TimePicker, Toggle};
 use halogen::i18n::Label;
@@ -78,5 +79,11 @@ impl AgendaItemResource {
 
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add_with::<AgendaOverview>(|widget| widget.on(WidgetPage::Index))
+    }
+
+    /// The venue's screen shows the evening's programme as the editors confirm it, read under its
+    /// meetup with a staff member's token.
+    fn api() -> ApiAccess<Self> {
+        ApiAccess::read()
     }
 }

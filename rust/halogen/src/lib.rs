@@ -12,6 +12,7 @@
 pub mod action;
 pub mod activity_log;
 pub mod ai;
+pub mod api;
 pub mod auth;
 mod boot;
 mod branding;
@@ -37,12 +38,12 @@ pub mod import;
 #[doc(hidden)]
 pub mod macro_support;
 pub mod mail;
+pub mod mcp;
 mod model_column;
 mod model_database;
 mod navigation;
 mod notification;
 mod options;
-mod origin;
 mod page;
 mod panel;
 mod panel_id;
@@ -63,6 +64,7 @@ mod theme;
 mod trace;
 mod url;
 pub mod widgets;
+mod workplace;
 
 pub use action::{
     Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
@@ -102,11 +104,12 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    ColumnValues, CreateWrite, DeleteWrite, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility,
-    RecordLessPage, ReplacedCreate, ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions,
-    ResourceActivityLog, ResourceAdditions, ResourceAuthorization, ResourceConfiguration, ResourceDiscussions,
-    ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads,
-    ResourceSchema, ResourceTenancy, ResourceWrites, SaveWrite, SoftDeletes,
+    ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ExposedAction, ExposedField, ExposedSchema, Exposure,
+    FoundRecord, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage, ReplacedCreate,
+    ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAdditions,
+    ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
+    ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,
+    ResourceWrites, SaveWrite, SoftDeletes,
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
@@ -120,6 +123,10 @@ pub mod json {
     /// For the `Serialize` impls of the row structs that `#[halogen::resource]` generates.
     pub use serde::{Serialize, Serializer};
     pub use serde_json::{Map, from_str, from_value, to_value};
+
+    /// The JSON Schema 2020-12 of a value that a write takes or a read returns, as a field's, a
+    /// filter's and an input's `json_schema` give it: inline, without `$schema` or `$ref`.
+    pub use schemars::Schema;
 
     // An alias rather than a re-export: re-exporting the enum makes its `String` variant visible,
     // and compiler errors then spell `String` as `std::string::String`.

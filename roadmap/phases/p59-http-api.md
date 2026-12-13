@@ -1,6 +1,6 @@
 # P59: HTTP API and API-only panels
 
-- **Status:** todo
+- **Status:** in progress
 - **Effort:** about 12 d (estimate)
 - **Source:** `roadmap/research/filament-spec-2026-12-05.md` (sections 3.1, 3.2, 3.5 and 3.6); Filament's `specification/` at `bc124d5`: `panels-and-resources.md` (§ Panels, § Authentication and panel access, § Tenancy, § Nested resources) and `actions.md` (§ Errors and input mapping, § Results and response mapping, § Ongoing work, § Boundaries to preserve); D55
 
@@ -12,13 +12,14 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T59.1 | **The panel's API and API-only panels (S-PR-01, S-PR-02, S-PR-08).** See the notes below. | `rust/halogen/src/api/{mod,routes,auth}.rs` (new), `rust/halogen/src/{panel,routes,boot}.rs` | todo |
-| T59.2 | **Opt-in exposure and representation (S-PR-03, S-IX-03, S-IX-04).** See the notes below. | `rust/halogen/src/api/access.rs` (new), `rust/halogen/src/resource.rs`, `rust/halogen-macros/src/resource.rs` | todo |
-| T59.3 | **Reads (S-PR-17, S-PR-33, S-RD-07, S-RD-09, S-RD-14, S-RD-15).** See the notes below. | `rust/halogen/src/api/handlers/{index,show}.rs` (new) | todo |
-| T59.4 | **Writes and actions (S-IX-05, S-PR-37, S-AC-18, S-AC-23).** See the notes below. | `rust/halogen/src/api/handlers/{store,update,destroy,action_runs,relationships,runs}.rs` (new), `rust/halogen/src/api/problem.rs` (new) | todo |
-| T59.5 | **The OpenAPI 3.1 document (S-SC-07, S-IX-02).** See the notes below. | `rust/halogen/src/api/openapi.rs` (new), `rust/halogen/src/console/openapi.rs` (new), `rust/halogen/Cargo.toml` | todo |
-| T59.6 | **Search and panel actions (S-PR-24, S-AC-01).** `Api::search()` serves `GET {panel}/api/search?search=`, P12's query and authorization over the resources the credential reaches with `ApiAccess::read()`, configured apart from MCP's `search-records`. `Api::action::<A>()` serves a page or panel action that belongs to no resource at `POST {panel}/api/actions/{action}`, with its own authorization. | `rust/halogen/src/api/handlers/{search,panel_actions}.rs` (new) | todo |
-| T59.7 | **Test kit, docs and demo (D35).** See the notes below. | `rust/halogen/src/testing/api.rs` (new), `rust/halogen/src/testing.rs`, `rust/halogen/docs/api.md` (new), `rust/examples/demo/src/admin/{mod,resources/*}.rs`, `rust/examples/demo/tests/{comments,posts,panel}/api.rs` (new), `rust/examples/demo/README.md` | todo |
+| T59.1 | **The panel's API and API-only panels (S-PR-01, S-PR-02, S-PR-08).** See the notes below. | `rust/halogen/src/api/{mod,routes,auth}.rs` (new), `rust/halogen/src/{panel,routes,boot}.rs` | blocked: OAuth access tokens for the API (the authorization server issues them for the MCP server's URL alone) and credentials limited to some tenants (P55 T55.8) aren't built |
+| T59.2 | **Opt-in exposure and representation (S-PR-03, S-IX-03, S-IX-04).** See the notes below. | `rust/halogen/src/api/access.rs` (new), `rust/halogen/src/resource.rs`, `rust/halogen-macros/src/resource.rs` | blocked: a resource with no form or table (S-IX-04) isn't built, since `#[halogen::resource]` requires both and the input reaches the model through the form's fields |
+| T59.3 | **Reads (S-PR-17, S-PR-33, S-RD-07, S-RD-09, S-RD-14, S-RD-15).** See the notes below. | `rust/halogen/src/api/handlers/{index,show}.rs` (new) | done |
+| T59.4 | **Writes and actions (S-IX-05, S-PR-37, S-AC-18, S-AC-23).** See the notes below. | `rust/halogen/src/api/handlers/{store,update,destroy,action_runs,relationships,runs}.rs` (new), `rust/halogen/src/api/problem.rs` (new) | done |
+| T59.5 | **The OpenAPI 3.1 document (S-SC-07, S-IX-02).** See the notes below. | `rust/halogen/src/api/openapi.rs` (new), `rust/halogen/src/console/openapi.rs` (new), `rust/halogen/Cargo.toml` | done |
+| T59.6 | **Search and panel actions (S-PR-24, S-AC-01).** `Api::search()` serves `GET {panel}/api/search?search=`, P12's query and authorization over the resources the credential reaches with `ApiAccess::read()`, configured apart from MCP's `search-records`. `Api::action::<A>()` serves a page or panel action that belongs to no resource at `POST {panel}/api/actions/{action}`, with its own authorization. | `rust/halogen/src/api/handlers/{search,panel_actions}.rs` (new) | done |
+| T59.7 | **Test kit, docs and demo (D35).** See the notes below. | `rust/halogen/src/testing/api.rs` (new), `rust/halogen/src/testing.rs`, `rust/halogen/docs/api.md` (new), `rust/examples/demo/src/admin/{mod,resources/*}.rs`, `rust/examples/demo/tests/{comments,posts,panel}/api.rs` (new), `rust/examples/demo/README.md` | done |
+| T59.8 | **What wave Y5 left open.** See the notes below. | `rust/halogen/src/{routes,panel}.rs`, `rust/halogen/src/ai/account.rs`, `contract/v1/pages.schema.json`, `rust/halogen/src/api/{openapi,handlers/panel_actions}.rs`, `rust/halogen/src/resource/exposed.rs`, `conformance/http/case.schema.json` | todo |
 
 **T59.1 notes**
 - **Opt in per panel.** `Panel::api(Api::new())` serves `{panel}/api/..` under the panel's own middleware stack (AGENTS.md: never `web()`), without the session, CSRF or Inertia, and authenticates a bearer credential through P54's resource server: a personal access token or an OAuth access token, with P54 T54.1's scopes narrowing what the user may do. A request without one is a `401` with `WWW-Authenticate`, never a redirect to the login page.
@@ -56,6 +57,14 @@
   - **Issues:** `.action::<SendIssue>()`, queued (P39), answered `202` and followed at its run URL.
   - **Subscribers:** `ApiAccess::none()`, the default.
   - **Not placed:** API-only and agent-only panels (`without_ui`). The Forge's staff work in `/admin` and its contributors in `/write`, and no client of the magazine needs a panel without pages, so the crate's tests cover it.
+
+**T59.8 notes**
+- **Tokens without an MCP server:** the account page's token routes exist only in a panel with `mcp(..)` (`AiRoutes::has_account` in `rust/halogen/src/routes.rs`), and `AiAccessState.mcpUrl` is a required string in `contract/v1/pages.schema.json`, so a panel with an API alone can't create tokens in its pages. The contract change makes the URL optional and the routes follow the API too.
+- **A panel action of no page:** `Api::action::<A>()` runs a page's header action, and no page-free panel action type exists, so a panel without UI has nothing for it to run (the boot reports it).
+- **The OpenAPI document's records:** a record's response is the representation's schema or the contract's open `ResourceRecord`, where T55.3's read projections (the list's rows, the View page's record) could describe them (`record_schema` in `rust/halogen/src/api/openapi.rs`). An action's input is an open object, since the action's JSON Schema depends on the user's field visibility and the document is built once per panel.
+- **A representation's list:** a list of a resource with `ApiAccess::representation::<T>()` loads each row's record by key to build `T`, up to 50 queries a page, since the list's query yields projected rows rather than models (`Exposed::page`).
+- **The success bodies in the contract:** the paginator with groups and summaries, an action's `{ records, data }` and a run's `{ id, action, status, progress, records }` are described in the OpenAPI document alone, over the contract's `RecordGroup`, `TableSummaries`, `RecordOutcome` and `Outcome`; whether they join `contract/v1` is decided before T70.41 ports them.
+- **HTTP cases with a credential:** `conformance/http/case.schema.json` has session personas alone, so no authenticated API behaviour is an HTTP case yet (see P55 T55.10).
 
 **Acceptance**
 - A resource without `api()` has no route, and one with `.read()` refuses `POST` (feature test).

@@ -1088,7 +1088,7 @@ fn without_actions(table: &mut schema::Table) {
 /// What an action that a request runs works on, which tells the pages besides the table that may
 /// offer it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Run {
+pub(crate) enum Run {
     /// One record, as a row's action or the record pages' header actions do.
     Record,
     /// No record, as a toolbar's action or a page's header actions do.
@@ -1100,7 +1100,7 @@ pub(super) enum Run {
 /// Refuses with a `403` a run of `action`, which works on `run`, when the table of `resource` is
 /// read-only for `user` and no page besides the table offers the action: the record pages' headers
 /// for a record's action, and every page's header for one that runs on no record.
-pub(super) async fn refuse_read_only<U: PanelUser>(
+pub(crate) async fn refuse_read_only<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
     action: &str,

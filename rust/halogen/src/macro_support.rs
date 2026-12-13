@@ -9,7 +9,7 @@
 
 pub use crate::action::bulk::{BULK_CHUNK, BulkOutcome, BulkRun};
 pub use crate::action::form_action::{FormActionEntry, form_actions_problem};
-pub use crate::action::input::{InputOf, Normalize, decode_input};
+pub use crate::action::input::{InputOf, Normalize, decode_input, input_json_schema};
 pub use crate::action::queued::{TimeBudget, finish_run, follow_run, queued_actions, run_chunk};
 pub use crate::action::undo::keep_version as keep_undo_version;
 pub use crate::auth::app_authentication::remaining_recovery_codes;
@@ -21,10 +21,10 @@ pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, 
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
-    RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, bound_slug,
-    configured_labels, decode_key, edit_attributes, index_attributes, nested_parent, parse_key, registration_slug,
-    version_token,
+    Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
+    PageHeader, PageHeaders, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord,
+    TableActions, TableQuery, Update, bound_slug, configured_labels, decode_key, edit_attributes, exposed_schema,
+    index_attributes, nested_parent, parse_key, registration_slug, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
@@ -42,7 +42,7 @@ use laravel::auth::Authenticatable;
 use serde_json::{Map, Value};
 
 use crate::Resource;
-use crate::events::PANEL;
+use crate::events::{Origin, PANEL};
 use crate::form::{FieldAccess, Form, FormData, FormValue, Operation, OptionFormGrant};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
@@ -67,11 +67,11 @@ pub fn offers_impersonation<R: crate::ModelResource>(places: &[&crate::action::A
     places.iter().any(|actions| actions.offers_impersonation())
 }
 
-/// The panel and the actor of a write by `user`, which the write events that the generated code
-/// dispatches carry.
-pub fn origin<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value)> {
+/// The panel, the actor and the origin of a write by `user`, which the write events that the
+/// generated code dispatches carry.
+pub fn written_by<U: Authenticatable>(user: &U) -> laravel::Result<(String, Value, Origin)> {
     let panel = laravel::context::get_hidden(PANEL).unwrap_or_default();
-    Ok((panel, serde_json::to_value(user.auth_id())?))
+    Ok((panel, serde_json::to_value(user.auth_id())?, Origin::current()))
 }
 
 /// What `user` may do of `ability`, a resource's or a schema page's policy method: what the request's

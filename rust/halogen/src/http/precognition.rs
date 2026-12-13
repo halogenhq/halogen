@@ -129,6 +129,19 @@ impl Precognition {
     }
 }
 
+/// Runs `run` as a Precognition request would, authorized and validated without a write, for a
+/// caller that checks a run before it asks the user to confirm it, as the MCP server does: `Ok` when
+/// the run would go on, and its error otherwise.
+pub(crate) async fn check<T>(run: impl Future<Output = laravel::Result<T>>) -> laravel::Result<()> {
+    laravel::context::add_hidden(KEY, Precognition { only: None });
+    let result = run.await;
+    laravel::context::forget_hidden(KEY);
+    match result {
+        Err(error) if error.status() == StatusCode::NO_CONTENT => Ok(()),
+        result => result.map(drop),
+    }
+}
+
 /// The answer to a Precognition request whose save `result` is: `204` with
 /// `Precognition-Success: true` when the save stopped valid, with the state that a step's
 /// `after_validation` changed, and its error otherwise.

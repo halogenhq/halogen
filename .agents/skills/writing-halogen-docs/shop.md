@@ -14,7 +14,7 @@ This inventory describes the Rust app; read the app's source for exact declarati
 
 The panel registers `OrderResource`, `CustomerResource`, `ProductResource`, `CategoryResource`, `OrderItemResource` and `TagResource`. Categories and tags are simple resources that edit in modals, and order items sit under their order. Orders have status tabs, a row and a bulk shipping action, a View page with an infolist and an items relation manager. Products have a View page too.
 
-`ProfilePage` holds `AiAccess`. The panel registers `access_tokens::<AccessToken>()`, `oauth_store::<OauthClient>()` and `Mcp::new().oauth()`, and its MCP resource server authenticates each credential and answers `501` to an authenticated call. The panel turns on password resets and email-change verification. Users can turn on an authenticator app with recovery codes, email codes or passkeys as a second factor. `DatabaseNotification` keeps the bell's notifications. `StockAlerts` places a custom element at the sidebar's end and gives admins an authenticated CSV download of the low-stock products.
+`ProfilePage` holds `AiAccess`. The panel registers `access_tokens::<AccessToken>()`, `oauth_store::<OauthClient>()` and `Mcp::new().oauth()`, so its MCP server at `/admin/mcp` answers the tool calls of an AI client that holds a personal access token or an OAuth token of the panel's authorization server. No resource declares `fn mcp`, so each opens its reads to AI clients, the default, and none declares `fn api`, and the panel serves no HTTP API. The panel turns on password resets and email-change verification. Users can turn on an authenticator app with recovery codes, email codes or passkeys as a second factor. `DatabaseNotification` keeps the bell's notifications. `StockAlerts` places a custom element at the sidebar's end and gives admins an authenticated CSV download of the low-stock products.
 
 The running panel has no tenant. The tenancy guides declare their panels over `Store`, `Coupon`, `Supplier` and `Subscription`. The activity, discussion and collaborative-draft models store what their guides' samples need.
 
@@ -40,7 +40,7 @@ Source: `src/models/access_token.rs`.
 
 ### `ActivityEntry`
 
-Source: `src/models/activity_entry.rs`.
+Source: `src/models/activity_entry.rs`. `origin` holds the door that a write came through, the panel's pages, an AI client through the MCP server, the API or the assistant, which a timeline words as "Olivia Martin via Claude".
 
 | Column | Type |
 |---|---|
@@ -52,6 +52,7 @@ Source: `src/models/activity_entry.rs`.
 | `event` | `String` |
 | `batch` | `Option<String>` |
 | `tenant` | `Option<String>` |
+| `origin` | `Option<Json<Origin>>` |
 | `changes` | `Json<Vec<FieldChange>>` |
 | `created_at` | `Timestamp` |
 

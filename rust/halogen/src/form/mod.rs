@@ -6,6 +6,7 @@ mod expr;
 pub(crate) mod field;
 pub(crate) mod fields;
 pub(crate) mod input;
+pub(crate) mod json_schema;
 mod layouts;
 pub(crate) mod live;
 mod rules;
@@ -85,6 +86,7 @@ pub use text::{Slot, Text};
 use std::any::Any;
 use std::collections::BTreeMap;
 
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use crate::action::form_action::FormActionEntry;
@@ -326,6 +328,41 @@ impl<M: 'static> Form<M> {
             .collect()
     }
 
+    /// The JSON Schema 2020-12 of the input that `operation` writes for a user with `access`, which a
+    /// client that writes without the panel's pages, such as an MCP client, fills in: an object of
+    /// the fields that `operation`'s page lets them change, each by [`Field::json_schema`], extra
+    /// inputs among them, closed to any other key, and requiring those that the page requires.
+    /// `FieldAccess::default()` gives every user's shape.
+    ///
+    /// It leaves out what such a client can't send: a file upload, which
+    /// [`required_uploads`](Self::required_uploads) names when the page requires it, a current
+    /// password, and a field that the server fills on create.
+    pub fn json_schema(&self, operation: Operation, access: &FieldAccess) -> Schema {
+        self.object_json_schema(operation, access, true)
+    }
+
+    /// [`json_schema`](Self::json_schema), closed to other keys when `closed`, which a list's item
+    /// isn't, since a has-many repeater's item holds its record's key too.
+    pub(crate) fn object_json_schema(&self, operation: Operation, access: &FieldAccess, closed: bool) -> Schema {
+        fields_json_schema(self.fields(), operation, access, closed)
+    }
+
+    /// The file uploads that `operation`'s page requires of a user with `access`, which
+    /// [`json_schema`](Self::json_schema) leaves out, so that a client that writes without the
+    /// panel's pages can't make that write.
+    pub fn required_uploads(&self, operation: Operation, access: &FieldAccess) -> Vec<&'static str> {
+        self.fillable(operation, access)
+            .filter(|field| field.is_file_upload() && field.is_required_on(operation))
+            .map(Field::name)
+            .collect()
+    }
+
+    /// The fields that `operation`'s page lets a user with `access` change, but a current password
+    /// and a field that the server fills on create.
+    fn fillable<'a>(&'a self, operation: Operation, access: &'a FieldAccess) -> impl Iterator<Item = &'a Field> {
+        fillable(self.fields(), operation, access)
+    }
+
     /// The input that `operation` writes, as [`resolve`](Self::resolve) keeps it.
     #[cfg(test)]
     pub(crate) fn dehydrate(
@@ -425,6 +462,41 @@ impl<M: 'static> Form<M> {
         let access = self.access(user).await?;
         Ok((self.to_schema_for(&access), access))
     }
+}
+
+/// [`Form::json_schema`] of the form whose fields are `fields`, as a resource's schema hands them
+/// out without the form's type, closed to other keys when `closed`.
+pub(crate) fn fields_json_schema<'a>(
+    fields: impl Iterator<Item = &'a Field>,
+    operation: Operation,
+    access: &'a FieldAccess,
+    closed: bool,
+) -> Schema {
+    let mut properties = Map::new();
+    let mut required = Vec::new();
+    for field in fillable(fields, operation, access).filter(|field| !field.is_file_upload()) {
+        properties.insert(field.name().into(), field.json_schema_for(operation, access).to_value());
+        if field.is_required_on(operation) {
+            required.push(field.name());
+        }
+    }
+    json_schema::object(properties, required, closed)
+}
+
+/// Those of `fields` that `operation`'s page lets a user with `access` change, but a current
+/// password and a field that the server fills on create.
+fn fillable<'a>(
+    fields: impl Iterator<Item = &'a Field>,
+    operation: Operation,
+    access: &'a FieldAccess,
+) -> impl Iterator<Item = &'a Field> {
+    fields.filter(move |field| {
+        field.is_writable_on(operation)
+            && !access.is_hidden(field.name())
+            && !access.is_read_only(field.name())
+            && !field.is_current_password()
+            && !field.is_filled_on_create()
+    })
 }
 
 /// What one user may do with a form's fields, as [`Form::access`] finds it: the fields that

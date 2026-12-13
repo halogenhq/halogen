@@ -73,7 +73,7 @@ pub use action::{
     Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, BulkOutcome,
     DropdownPlacement, IconPosition, Outcome, RecordActionState, RecordOutcome, SlideOverPosition,
 };
-pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityPage};
+pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityOrigin, ActivityOriginKind, ActivityPage};
 pub use ai::{AiScope, ConsentResource, ConsentScope, OauthAuthorizeProps, OauthClientInfo};
 pub use color::Color;
 pub use components::*;

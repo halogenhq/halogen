@@ -11,14 +11,16 @@ use laravel::numeric::Decimal;
 use laravel::str::{Ulid, Uuid};
 use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
+use schemars::Schema;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::fields::repeater::item_fields;
 use super::fields::repeater_relationship::ItemKeys;
 use super::fields::tree_select::nests_under;
+use super::json_schema::{ULID, array_of, nullable, schema, string_matching, string_of};
 use super::state::Reach;
 use super::{Field, Form, Operation};
 use crate::Resource;
@@ -58,6 +60,13 @@ pub trait FormValue: Send + 'static {
     /// Text that isn't one is left for [`decode`](Self::decode) to reject.
     fn from_query(value: Value) -> Value {
         value
+    }
+
+    /// The JSON Schema 2020-12 of the JSON that [`decode`](Self::decode) takes and
+    /// [`encode`](Self::encode) sends, which a client that writes without the panel's pages, such as
+    /// an MCP client, fills in. Any value by default.
+    fn json_schema() -> Schema {
+        Schema::from(true)
     }
 }
 
@@ -107,6 +116,10 @@ impl FormValue for String {
     fn encode(input: String) -> Value {
         Value::String(input)
     }
+
+    fn json_schema() -> Schema {
+        schema(json!({ "type": "string" }))
+    }
 }
 
 impl FormValue for bool {
@@ -118,6 +131,10 @@ impl FormValue for bool {
 
     fn encode(input: bool) -> Value {
         Value::Bool(input)
+    }
+
+    fn json_schema() -> Schema {
+        schema(json!({ "type": "boolean" }))
     }
 
     fn from_query(value: Value) -> Value {
@@ -138,6 +155,11 @@ impl FormValue for Timestamp {
 
     fn encode(input: Timestamp) -> Value {
         Value::String(input.to_string())
+    }
+
+    /// RFC 3339 with an offset, such as `2026-10-05T19:30:00Z`.
+    fn json_schema() -> Schema {
+        string_of("date-time")
     }
 }
 
@@ -165,6 +187,18 @@ macro_rules! numbers {
                     Some(number) if value.is_string() => Self::encode(number),
                     _ => value,
                 }
+            }
+
+            /// An integer within the type's bounds, those that a JavaScript number holds exactly.
+            fn json_schema() -> Schema {
+                let mut integer = json!({ "type": "integer" });
+                let (min, max) = (<$ty>::MIN as i128, <$ty>::MAX as i128);
+                for (keyword, bound) in [("minimum", min), ("maximum", max)] {
+                    if bound.unsigned_abs() <= u128::from(MAX_SAFE_INTEGER) {
+                        integer[keyword] = json!(bound as i64);
+                    }
+                }
+                schema(integer)
             }
         })*
     };
@@ -196,6 +230,10 @@ macro_rules! floats {
                     _ => value,
                 }
             }
+
+            fn json_schema() -> Schema {
+                schema(json!({ "type": "number" }))
+            }
         })*
     };
 }
@@ -218,6 +256,11 @@ impl FormValue for Decimal {
     fn encode(input: Decimal) -> Value {
         Value::String(input.to_string())
     }
+
+    /// Its digits, as it sends them.
+    fn json_schema() -> Schema {
+        string_matching(r"-?[0-9]+(?:\.[0-9]+)?")
+    }
 }
 
 /// A value sent as its text, such as a UUID key or an IP address.
@@ -233,11 +276,50 @@ macro_rules! texts {
             fn encode(input: $ty) -> Value {
                 Value::String(input.to_string())
             }
+
+            fn json_schema() -> Schema {
+                <$ty as TextSchema>::text_schema()
+            }
         })*
     };
 }
 
 texts!(Uuid, Ulid, IpAddr, Ipv4Addr, Ipv6Addr);
+
+/// The JSON Schema of a value that its text stands for, which `texts!` decodes.
+trait TextSchema {
+    fn text_schema() -> Schema;
+}
+
+impl TextSchema for Uuid {
+    fn text_schema() -> Schema {
+        string_of("uuid")
+    }
+}
+
+impl TextSchema for Ulid {
+    fn text_schema() -> Schema {
+        string_matching(ULID)
+    }
+}
+
+impl TextSchema for IpAddr {
+    fn text_schema() -> Schema {
+        schema(json!({ "type": "string", "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }] }))
+    }
+}
+
+impl TextSchema for Ipv4Addr {
+    fn text_schema() -> Schema {
+        string_of("ipv4")
+    }
+}
+
+impl TextSchema for Ipv6Addr {
+    fn text_schema() -> Schema {
+        string_of("ipv6")
+    }
+}
 
 /// The form sends the plaintext, and the column's setter hashes it. A password bcrypt can't hash is
 /// a field error here, because the setter's error names no field.
@@ -250,6 +332,11 @@ impl FormValue for PasswordHash {
 
     fn encode(input: Password) -> Value {
         Value::String(input.as_str().to_owned())
+    }
+
+    /// The plaintext, which no read returns.
+    fn json_schema() -> Schema {
+        schema(json!({ "type": "string", "writeOnly": true }))
     }
 }
 
@@ -266,6 +353,10 @@ impl FormValue for civil::Date {
 
     fn encode(input: civil::Date) -> Value {
         Value::String(input.to_string())
+    }
+
+    fn json_schema() -> Schema {
+        string_of("date")
     }
 }
 
@@ -298,6 +389,11 @@ impl FormValue for civil::Time {
     fn encode(input: civil::Time) -> Value {
         Value::String(input.strftime("%H:%M:%S").to_string())
     }
+
+    /// What `is_time` takes, by a pattern: JSON Schema's `time` format requires an offset.
+    fn json_schema() -> Schema {
+        string_matching(TIME)
+    }
 }
 
 /// A date and a time of day, sent as `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS`, with a stored
@@ -322,7 +418,15 @@ impl FormValue for civil::DateTime {
     fn encode(input: civil::DateTime) -> Value {
         Value::String(input.strftime("%Y-%m-%dT%H:%M:%S").to_string())
     }
+
+    /// A date and a time without an offset, which JSON Schema's `date-time` format requires.
+    fn json_schema() -> Schema {
+        string_matching(&format!("[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}T{TIME}"))
+    }
 }
+
+/// The times of day that [`is_time`] takes, as a pattern.
+const TIME: &str = r"[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,9})?)?";
 
 /// Whether `text` is a time of day as `HH:MM`, `HH:MM:SS` or `HH:MM:SS.fffffffff`, with nothing
 /// after it. The fraction is what a stored time with sub-second precision serializes to, which a
@@ -362,6 +466,10 @@ impl FormValue for Json<BTreeMap<String, String>> {
                 .map(|(key, text)| (key, Value::String(text)))
                 .collect(),
         )
+    }
+
+    fn json_schema() -> Schema {
+        schema(json!({ "type": "object", "additionalProperties": { "type": "string" } }))
     }
 }
 
@@ -404,6 +512,10 @@ impl<T: FormValue> FormValue for Option<T> {
             value => T::from_query(value),
         }
     }
+
+    fn json_schema() -> Schema {
+        nullable(T::json_schema())
+    }
 }
 
 /// A list sent as a JSON array, each item decoded as `T`.
@@ -431,6 +543,10 @@ impl<T: FormValue> FormValue for Vec<T> {
             item => Value::Array(vec![T::from_query(item)]),
         }
     }
+
+    fn json_schema() -> Schema {
+        array_of(T::json_schema())
+    }
 }
 
 /// A JSON column that holds a list, as laravel-rust stores one.
@@ -450,6 +566,10 @@ impl<T: FormValue> FormValue for Json<Vec<T>> {
     fn from_query(value: Value) -> Value {
         Vec::<T>::from_query(value)
     }
+
+    fn json_schema() -> Schema {
+        Vec::<T>::json_schema()
+    }
 }
 
 /// A JSON column that holds a pair, such as a range slider's low and high ends, sent as a JSON array
@@ -465,6 +585,11 @@ impl<T: FormValue> FormValue for Json<[T; 2]> {
 
     fn encode(input: Self::Input) -> Value {
         Value::Array(input.0.into_iter().map(T::encode).collect())
+    }
+
+    fn json_schema() -> Schema {
+        let item = T::json_schema();
+        schema(json!({ "type": "array", "prefixItems": [item, item], "minItems": 2, "maxItems": 2 }))
     }
 }
 

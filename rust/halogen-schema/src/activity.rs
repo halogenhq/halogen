@@ -25,6 +25,29 @@ pub enum ActivityKind {
     Security,
 }
 
+/// What acted as the actor of an entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ActivityOriginKind {
+    /// An AI client, through the panel's MCP server.
+    Mcp,
+    /// A client of the panel's HTTP API.
+    Api,
+    /// The panel's assistant.
+    Assistant,
+}
+
+/// Where an entry comes from, when it isn't the panel's own pages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActivityOrigin {
+    /// What the client is.
+    pub kind: ActivityOriginKind,
+    /// The client's name, such as `Claude`, for an MCP or an API client.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<String>,
+}
+
 /// A field that an entry changed, as the viewer may see it now.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -61,6 +84,10 @@ pub struct ActivityEntry {
     /// The user who wrote, ran or did it, when the account still exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor: Option<PanelUser>,
+    /// Where the entry comes from, when it isn't the panel's own pages: a client that acted as the
+    /// actor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<ActivityOrigin>,
     /// The slug of the record's resource, when the entry has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<String>,
@@ -145,5 +172,25 @@ mod tests {
         assert_eq!(entry["kind"], "bulkAction");
         assert_eq!(entry["batchSize"], 20);
         assert_eq!(entry["changes"][0]["masked"], true);
+    }
+
+    #[test]
+    fn an_entry_names_the_client_that_acted_as_its_actor() {
+        let entry = round_trip(ActivityEntry {
+            origin: Some(ActivityOrigin {
+                kind: ActivityOriginKind::Mcp,
+                client: Some("Claude".into()),
+            }),
+            ..ActivityEntry::default()
+        });
+        assert_eq!(entry["origin"], json!({ "kind": "mcp", "client": "Claude" }));
+        let assistant = round_trip(ActivityEntry {
+            origin: Some(ActivityOrigin {
+                kind: ActivityOriginKind::Assistant,
+                client: None,
+            }),
+            ..ActivityEntry::default()
+        });
+        assert_eq!(assistant["origin"], json!({ "kind": "assistant" }));
     }
 }

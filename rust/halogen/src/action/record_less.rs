@@ -7,11 +7,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::{self, Authorization, Denied, RecordFn, UserBadgeFn};
-use super::run::{check_modal, modal_for, modal_upload_rules, throttle, validate_with_files};
+use super::run::{check_modal, input_json_schema, modal_for, modal_upload_rules, throttle, validate_with_files};
 use super::url::{ResourceUrlAction, UserUrlFn};
 use super::{ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships};
 use crate::Badge;
@@ -98,6 +99,8 @@ pub struct RecordLessAction<U> {
     url: Option<Box<UserUrlFn<U>>>,
     /// The ability that lets a user see a URL action, which has no `authorize` of its own.
     ability: Option<BoxAbility<U>>,
+    /// Whether the action destroys or unlinks what it runs on (see [`ActionDefinition::destructive`]).
+    destructive: bool,
 }
 
 impl<U> std::fmt::Debug for RecordLessAction<U> {
@@ -163,6 +166,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             runner: None,
             url: Some(url),
             ability: parts.ability,
+            destructive: false,
         }
     }
 
@@ -209,6 +213,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
             runner: None,
             url: None,
             ability: None,
+            destructive: definition.destructive,
         };
         (action, definition.form)
     }
@@ -224,6 +229,26 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         &self.schema.name
     }
 
+    /// Whether the action destroys or unlinks what it runs on (see [`ActionDefinition::destructive`]).
+    pub fn is_destructive(&self) -> bool {
+        self.destructive
+    }
+
+    /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
+    /// `user` may change (see [`Form::json_schema`]), or the action's input's own without a modal
+    /// (see [`Input::json_schema`]). `None` for an action that doesn't run at its resource's or its
+    /// page's endpoint: the list's `export` and `import`, and a URL action.
+    ///
+    /// # Errors
+    ///
+    /// When a field's policy method fails.
+    pub async fn input_json_schema(&self, user: &U) -> laravel::Result<Option<Schema>> {
+        match &self.runner {
+            Some(runner) => Ok(Some(runner.input_json_schema(user).await?)),
+            None => Ok(None),
+        }
+    }
+
     /// The action's type, a built-in action's name, or the call that built a URL action.
     pub(super) fn source(&self) -> &str {
         &self.source
@@ -237,7 +262,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     }
 
     /// The action's schema with its label in the request's locale.
-    pub(super) fn localized_schema(&self) -> schema::Action {
+    pub(crate) fn localized_schema(&self) -> schema::Action {
         definition::localized(self.schema.clone(), self.label.as_ref())
     }
 
@@ -390,6 +415,9 @@ pub(super) trait Runner<U>: Send + Sync {
 
     fn modal_for<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
 
+    /// The JSON Schema of the input that a run by `user` takes.
+    fn input_json_schema<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Schema>;
+
     fn run<'a>(
         &'a self,
         user: &'a U,
@@ -413,6 +441,10 @@ impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
 
     fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
         Box::pin(modal_for(self.form.as_ref(), user))
+    }
+
+    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
+        Box::pin(input_json_schema(self.form.as_ref(), user))
     }
 
     fn run<'a>(

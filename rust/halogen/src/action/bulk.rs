@@ -8,6 +8,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::Access;
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::actions::{assert_new, find_record_less, record_less_states};
@@ -15,7 +16,7 @@ use super::builtin::assert_not_builtin;
 use super::definition::{self, RecordFn};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
-use super::run::{assert_no_uploads, check_modal, modal_for, throttle, validate};
+use super::run::{assert_no_uploads, check_modal, input_json_schema, modal_for, throttle, validate};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_same_panel, overlaps, shows_in,
@@ -863,6 +864,7 @@ pub struct BulkRecordAction<R: ModelResource> {
     requires_version: bool,
     undoable: bool,
     queued: bool,
+    destructive: bool,
     runner: Box<dyn BulkRunner<R>>,
 }
 
@@ -874,6 +876,7 @@ impl<R: ModelResource> std::fmt::Debug for BulkRecordAction<R> {
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
+            .field("destructive", &self.destructive)
             .finish_non_exhaustive()
     }
 }
@@ -933,6 +936,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            destructive: definition.destructive,
             runner,
         }
     }
@@ -948,7 +952,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
     }
 
     /// The action's schema with its label in the request's locale.
-    fn localized_schema(&self) -> schema::Action {
+    pub(crate) fn localized_schema(&self) -> schema::Action {
         definition::localized(self.schema.clone(), self.label.as_ref())
     }
 
@@ -963,6 +967,23 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// [`ActionDefinition::requires_version`]).
     pub fn requires_version(&self) -> bool {
         self.requires_version
+    }
+
+    /// Whether the action destroys or unlinks the records it runs on (see
+    /// [`ActionDefinition::destructive`]).
+    pub fn is_destructive(&self) -> bool {
+        self.destructive
+    }
+
+    /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
+    /// `user` may change (see [`Form::json_schema`]), or the action's input's own without a modal
+    /// (see [`Input::json_schema`]).
+    ///
+    /// # Errors
+    ///
+    /// When a field's policy method fails.
+    pub async fn input_json_schema(&self, user: &R::User) -> laravel::Result<Schema> {
+        self.runner.input_json_schema(user).await
     }
 
     /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
@@ -1159,6 +1180,8 @@ trait BulkRunner<R: ModelResource>: Send + Sync {
 
     fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>>;
 
+    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema>;
+
     fn prepare<'a>(
         &'a self,
         user: &'a R::User,
@@ -1225,6 +1248,10 @@ impl<A: BulkAction<R>, R: ModelResource> BulkRunner<R> for Typed<A, R> {
         Box::pin(modal_for(self.form.as_ref(), user))
     }
 
+    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
+        Box::pin(input_json_schema(self.form.as_ref(), user))
+    }
+
     fn prepare<'a>(
         &'a self,
         user: &'a R::User,
@@ -1269,6 +1296,10 @@ impl<A: BulkCollectionAction<R>, R: ModelResource> BulkRunner<R> for Collected<A
 
     fn modal_for<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Option<Vec<schema::Component>>> {
         Box::pin(modal_for(self.form.as_ref(), user))
+    }
+
+    fn input_json_schema<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, Schema> {
+        Box::pin(input_json_schema(self.form.as_ref(), user))
     }
 
     fn prepare<'a>(

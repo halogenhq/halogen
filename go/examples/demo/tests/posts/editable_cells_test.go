@@ -2,7 +2,6 @@ package posts
 
 import (
 	"context"
-	"net/url"
 	"strconv"
 	"testing"
 
@@ -20,7 +19,8 @@ import (
 // post's row, which a cell's write sends.
 func rowVersion(t *testing.T, browser *webtest.Client, post models.Post) *schema.RecordVersion {
 	t.Helper()
-	list := browser.Get("/admin/forge/posts?" + url.Values{"search": {post.Title}}.Encode())
+	// InnoDB's full-text index cannot find the draft until the transaction commits.
+	list := browser.Get("/admin/forge/posts?sort=-id").AssertOK()
 
 	return halogentest.TableRecordVersion(t, list, post.ID)
 }

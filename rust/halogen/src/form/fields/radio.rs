@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::select::as_text;
+use super::select::{as_text, labelled};
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
@@ -61,8 +61,10 @@ impl<M, V: FormValue> Radio<M, V> {
             !V::LIST,
             "the `{name}` radio chooses one value, but its column holds a list: use a multiple select"
         );
+        let mut field = Field::of(&column, V::NULLABLE);
+        field.set_json_schema(V::json_schema);
         Self {
-            field: Field::of(&column, V::NULLABLE),
+            field,
             options: Vec::new(),
             descriptions: BTreeMap::new(),
             boolean: false,
@@ -251,12 +253,9 @@ impl<M, V> Radio<M, V> {
     /// disabled ones.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
-        let values = self
-            .values()
-            .into_iter()
-            .filter(|value| !disabled.contains(value))
-            .collect();
-        self.field.rules_mut().one_of_options(values, false);
+        let values = self.values().into_iter().filter(|value| !disabled.contains(value));
+        let allowed = labelled(values, &self.options);
+        self.field.rules_mut().one_of_options(allowed, false);
     }
 
     /// The options' values, which a `boolean` radio without options has as `true` and `false`.

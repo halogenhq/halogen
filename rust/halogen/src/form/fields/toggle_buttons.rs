@@ -7,6 +7,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::radio::choice;
+use super::select::labelled;
 use crate::form::{Field, FormValue, List, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
@@ -64,6 +65,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
         V: Serialize + DeserializeOwned,
     {
         let mut field = Field::of(&column, V::NULLABLE);
+        field.set_json_schema(V::json_schema);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
         }
@@ -344,12 +346,9 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
     /// disabled ones.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
-        let values = self
-            .values()
-            .into_iter()
-            .filter(|value| !disabled.contains(value))
-            .collect();
-        self.field.rules_mut().one_of_options(values, self.multiple);
+        let values = self.values().into_iter().filter(|value| !disabled.contains(value));
+        let allowed = labelled(values, &self.options);
+        self.field.rules_mut().one_of_options(allowed, self.multiple);
     }
 
     /// The value of the option `value`, which a `what`, such as a color, is for.

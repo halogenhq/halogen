@@ -34,8 +34,10 @@ impl<M, V: FormValue> Hidden<M, V> {
         C: ModelColumn<M, Value = V>,
         V: Serialize,
     {
+        let mut field = Field::of(&column, V::NULLABLE);
+        field.set_json_schema(V::json_schema);
         Self {
-            field: Field::of(&column, V::NULLABLE),
+            field,
             model: PhantomData,
         }
     }

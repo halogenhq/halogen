@@ -5,8 +5,8 @@
 //! managers, the admins' impersonation of a writer, the role that an admin changes once they
 //! confirmed it's them, and the staff's AI access: the personal access tokens that each creates on
 //! their profile and that an admin revokes from a colleague's Staff page, the AI clients that staff
-//! connect to the newsroom's MCP server with OAuth, and the Access page, which shows what a
-//! member's role may do of every ability that the panel checks.
+//! connect to the newsroom's MCP server with OAuth, what those clients read of the staff, and the
+//! Access page, which shows what a member's role may do of every ability that the panel checks.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -21,6 +21,7 @@ mod impersonation;
 mod invitations;
 mod list;
 mod live_validation;
+mod mcp;
 mod oauth;
 mod relation_managers;
 mod roles;

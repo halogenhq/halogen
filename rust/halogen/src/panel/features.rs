@@ -1,5 +1,6 @@
 //! The panel's features that each panel turns on or tunes: database notifications, the activity log,
-//! global search, saved views, collaboration drafts, access tokens, AI access and toasts' position.
+//! global search, saved views, collaboration drafts, access tokens, AI access, the HTTP API, a panel
+//! without pages and toasts' position.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,6 +14,7 @@ use crate::activity_log::{ActivityLog, ActivityLogStore};
 use crate::ai::oauth::OauthStore;
 use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
 use crate::ai::{AccessTokenStore, AccessTokens, Mcp, Oauth};
+use crate::api::Api;
 use crate::collaboration::CollaborationDraftStore;
 use crate::collaboration::drafts::Drafts;
 use crate::database_notifications::{DatabaseNotificationStore, store};
@@ -299,10 +301,54 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`Mcp::oauth`], an OAuth access token, each within its grant. The route has no session and no
     /// CSRF token: the resource server authenticates each request, and answers a client without a
     /// credential with MCP's `401` challenge rather than the login page. The protected resource's
-    /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`.
+    /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`. Each resource opens
+    /// what its [`McpAccess`](crate::mcp::McpAccess) declares, its reads by default.
+    ///
+    /// **Experimental:** the [server](crate::mcp) stays outside 1.0's compatibility promise until it
+    /// moves onto laravel-rust's own MCP (D60). The tokens, OAuth and the scopes are stable.
     pub fn mcp(mut self, mcp: Mcp) -> Self {
         self.checks.sets("mcp");
         self.mcp = Some(mcp);
+        self
+    }
+
+    /// Serves the panel's HTTP API at `{panel}/api`, or in a panel with tenants under each tenant at
+    /// `{panel}/{tenant}/api`, with `api`'s settings, such as `Api::new().search()`, through which
+    /// scripts act as the panel's users with a [personal access token](Panel::access_tokens), within
+    /// its scopes and the user's policies. Its routes have no session, no CSRF token and no Inertia:
+    /// a request without a credential gets a `401` challenge as a problem, never the login page. Each
+    /// resource opens what its [`ApiAccess`](crate::api::ApiAccess) declares, nothing by default, and
+    /// `GET {panel}/api/openapi.json` describes it.
+    ///
+    /// The panel fails to boot when it keeps no personal access tokens, which the API takes.
+    pub fn api(mut self, api: Api) -> Self {
+        self.checks.sets("api");
+        self.api = Some(api);
+        self
+    }
+
+    /// Serves the panel without pages: no login, no renderer, no assets, no root view and no
+    /// Inertia, only its [HTTP API](Self::api), its [MCP server](Self::mcp) or both, for a panel
+    /// that scripts and AI clients call alone. Its resources keep their policies and scopes, and
+    /// declare what they answer and take with
+    /// [`ApiAccess::representation`](crate::api::ApiAccess::representation) and
+    /// [`ApiAccess::input`](crate::api::ApiAccess::input).
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .without_ui()
+    ///     .resource::<OrderResource>()
+    ///     .access_tokens::<AccessToken>()
+    ///     .api(Api::new())
+    /// ```
+    ///
+    /// The panel fails to boot when it serves neither, and with a renderer, a page, a dashboard, a
+    /// widget, a navigation item or group, or a login page or another of the pages that a browser
+    /// opens.
+    pub fn without_ui(mut self) -> Self {
+        self.checks.sets("ui");
+        self.has_ui = false;
+        self.login = None;
         self
     }
 

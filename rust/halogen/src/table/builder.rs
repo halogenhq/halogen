@@ -539,6 +539,36 @@ impl<M: 'static> Table<M> {
         Ok(table)
     }
 
+    /// The table without the model columns `columns` at all, as a client outside the panel's pages
+    /// reads it when [`McpAccess::without_fields`](crate::mcp::McpAccess::without_fields) keeps them
+    /// out: their columns, and any column that describes its records with one of them, leave the
+    /// rows, the search, the sorts, the filters, the groups and the summaries, even where another
+    /// column shows them, since a match or an aggregate would tell their values.
+    pub fn withholding(mut self, columns: &[&'static str]) -> Self {
+        if columns.is_empty() {
+            return self;
+        }
+        self.columns.retain(|column| {
+            let column = column.column();
+            !columns.contains(&column.name()) && column.description().is_none_or(|name| !columns.contains(&name))
+        });
+        for &name in columns {
+            if !self.withheld.contains(&name) {
+                self.withheld.push(name);
+            }
+        }
+        self.filters = self
+            .filters
+            .iter()
+            .map(|filter| {
+                filter
+                    .without_columns(&|name| columns.contains(&name))
+                    .unwrap_or_else(|| Arc::clone(filter))
+            })
+            .collect();
+        self
+    }
+
     /// Searches for the search as a whole, where it is split into words by default, each of which
     /// must match. Splitting finds "rust release" in "Release notes for Rust", at the cost of a
     /// condition per word, which a large table may feel.

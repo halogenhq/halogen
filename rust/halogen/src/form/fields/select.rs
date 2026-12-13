@@ -274,8 +274,9 @@ impl<M, V: FormValue> Select<M, V> {
     /// first 50 countries whose name holds it. It runs on the server, so it may query the database or
     /// another service, and the page asks the panel's field-options endpoint for them.
     ///
-    /// The select labels its chosen values with the `option_label_with` that the returned select
-    /// offers, which the edit page and every save need, so the panel fails to boot without it.
+    /// The select labels its chosen values with
+    /// [`option_label_with`](Select#method.option_label_with), which the edit page and every save
+    /// need, so the panel fails to boot without it.
     ///
     /// # Panics
     ///
@@ -485,6 +486,7 @@ impl<M, V: FormValue, R> Select<M, V, R> {
     }
 
     fn with_field(mut field: Field) -> Self {
+        field.set_json_schema(V::json_schema);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
             field.set_max_items_for_processing(Some(MAX_ITEMS_FOR_PROCESSING));
@@ -554,9 +556,12 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         V: List,
     {
         self.min_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MinItems, Rule::min_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MinItems,
+            Rule::min_items(count as usize),
+            "minItems",
+            count.into(),
+        );
         self
     }
 
@@ -567,9 +572,12 @@ impl<M, V: FormValue, R> Select<M, V, R> {
         V: List,
     {
         self.max_items = Some(count);
-        self.field
-            .rules_mut()
-            .add(RuleKind::MaxItems, Rule::max_items(count as usize));
+        self.field.rules_mut().add_with_keyword(
+            RuleKind::MaxItems,
+            Rule::max_items(count as usize),
+            "maxItems",
+            count.into(),
+        );
         self
     }
 
@@ -727,12 +735,13 @@ impl<M, V, R> Select<M, V, R> {
     /// disabled ones. A select whose options are set to none allows no value.
     fn allow_options(&mut self) {
         let disabled = self.disabled_values();
-        let values = self
-            .values()
-            .into_iter()
-            .filter(|value| !disabled.contains(value))
-            .collect();
-        self.field.rules_mut().one_of_options(values, self.multiple);
+        let values = self.values().into_iter().filter(|value| !disabled.contains(value));
+        let options = self
+            .options
+            .iter()
+            .chain(self.option_groups.iter().flat_map(|group| &group.options));
+        let allowed = labelled(values, options);
+        self.field.rules_mut().one_of_options(allowed, self.multiple);
     }
 
     fn to_builtin(&self) -> schema::Select {
@@ -1244,6 +1253,25 @@ pub(super) fn as_text(value: Value) -> Option<String> {
         Value::Number(number) => Some(number.to_string()),
         _ => None,
     }
+}
+
+/// Each of `values` with the label of its option among `options`, as a field's rules allow them: a
+/// value without an option, as a boolean field's `true`, has none.
+pub(super) fn labelled<'a>(
+    values: impl IntoIterator<Item = String>,
+    options: impl IntoIterator<Item = &'a SelectOption>,
+) -> Vec<(String, String)> {
+    let labels: BTreeMap<&str, &str> = options
+        .into_iter()
+        .map(|option| (option.value.as_str(), option.label.as_str()))
+        .collect();
+    values
+        .into_iter()
+        .map(|value| {
+            let label = labels.get(value.as_str()).copied().unwrap_or_default().to_owned();
+            (value, label)
+        })
+        .collect()
 }
 
 #[cfg(test)]

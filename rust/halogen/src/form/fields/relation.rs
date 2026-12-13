@@ -2,11 +2,13 @@ use std::any::type_name;
 use std::collections::HashSet;
 
 use laravel::validation::InvalidInput;
-use serde_json::Value;
+use schemars::Schema;
+use serde_json::{Value, json};
 
 use super::checkbox_list::CheckboxList;
 use super::select::{Select, as_text};
 use crate::Resource;
+use crate::form::json_schema::{array_of, schema};
 use crate::form::{Field, Form, FormValue, List};
 use crate::model_column::{HasKey, HasQuery, HasRelation, KeyOf, ModelColumn, Searchable};
 use crate::resource::RecordOptions;
@@ -265,6 +267,10 @@ impl FormValue for RelatedKeys {
 
     fn encode(keys: Vec<String>) -> Value {
         Value::Array(keys.into_iter().map(Value::String).collect())
+    }
+
+    fn json_schema() -> Schema {
+        array_of(schema(json!({ "type": ["string", "integer"] })))
     }
 }
 

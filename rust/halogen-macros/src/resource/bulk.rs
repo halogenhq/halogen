@@ -70,7 +70,7 @@ pub(crate) fn bulk_items(
             record: &ResourceModel,
         ) -> ::laravel::Result<()> {
             let _ = (resource, scope);
-            let (panel, actor) = ::halogen::macro_support::origin(user)?;
+            let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
             let key = key_value(record)?;
             ::halogen::macro_support::keep_undo_version(slug, &key, || #version)?;
             ::laravel::event::dispatch(::halogen::events::BulkActionRan {
@@ -78,6 +78,7 @@ pub(crate) fn bulk_items(
                 resource: ::std::string::String::from(slug),
                 key,
                 actor,
+                origin,
                 action: ::std::string::String::from(action),
                 changes: #changes,
             })

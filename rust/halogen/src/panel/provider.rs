@@ -12,6 +12,7 @@ use serde::Serialize;
 
 use super::Panel;
 use super::mounted::Panels;
+use crate::api::problem::{self, ApiPaths};
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::panel_id::PanelId;
@@ -65,6 +66,12 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         // every problem at once.
         if panel.check().is_err() {
             return;
+        }
+        // Every error of a request to the API, a middleware's and the router's included, is a problem.
+        if panel.api.is_some() {
+            let paths = ApiPaths::of(&panel);
+            app.errors()
+                .respond(move |response, error, request| problem::respond(&paths, response, error, request));
         }
         if let Some(renderer) = panel.renderer {
             // The namespace that `vendor_asset` hashes the bundle's files under, which the renderer's

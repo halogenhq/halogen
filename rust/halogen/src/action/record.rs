@@ -5,6 +5,7 @@ use std::any::{TypeId, type_name};
 use std::borrow::Cow;
 use std::marker::PhantomData;
 
+use schemars::Schema;
 use serde_json::{Map, Value};
 
 use super::builtin::{Replica, ReplicateAction, ViewAction, assert_not_builtin};
@@ -55,6 +56,8 @@ pub struct RecordAction<R: ModelResource> {
     undoable: bool,
     /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
     queued: bool,
+    /// Whether the action destroys or unlinks its record (see [`ActionDefinition::destructive`]).
+    destructive: bool,
     /// The write that [`EditAction::save_with`] or [`DeleteAction::delete_with`] puts in place of the model's.
     write: Option<super::builtin::ReplacedWrite<R>>,
     /// Whether the action is [`ImpersonateAction`], which the panel's boot checks against its
@@ -71,6 +74,7 @@ impl<R: ModelResource> std::fmt::Debug for RecordAction<R> {
             .field("requires_version", &self.requires_version)
             .field("undoable", &self.undoable)
             .field("queued", &self.queued)
+            .field("destructive", &self.destructive)
             .finish_non_exhaustive()
     }
 }
@@ -185,6 +189,7 @@ impl<R: ModelResource> RecordAction<R> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            destructive: definition.destructive,
             write,
             impersonates: TypeId::of::<A>() == TypeId::of::<ImpersonateAction>(),
         }
@@ -230,6 +235,7 @@ impl<R: ModelResource> RecordAction<R> {
             requires_version: false,
             undoable: false,
             queued: false,
+            destructive: false,
             write: None,
             impersonates: false,
         }
@@ -255,7 +261,7 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// The action's schema as every record shows it, with its label in the request's locale.
-    pub(super) fn localized_schema(&self) -> schema::Action {
+    pub(crate) fn localized_schema(&self) -> schema::Action {
         super::definition::localized(self.schema.clone(), self.label.as_ref())
     }
 
@@ -514,6 +520,26 @@ impl<R: ModelResource> RecordAction<R> {
         self.requires_version
     }
 
+    /// Whether the action destroys or unlinks its record (see [`ActionDefinition::destructive`]).
+    pub fn is_destructive(&self) -> bool {
+        self.destructive
+    }
+
+    /// The JSON Schema 2020-12 of the input that a run by `user` takes: the modal's fields that
+    /// `user` may change (see [`Form::json_schema`](crate::form::Form::json_schema)), or the action's
+    /// input's own without a modal (see [`Input::json_schema`](super::Input::json_schema)). `None`
+    /// for a URL action, which opens a page rather than running.
+    ///
+    /// # Errors
+    ///
+    /// When a field's policy method fails.
+    pub async fn input_json_schema(&self, user: &R::User) -> laravel::Result<Option<Schema>> {
+        match &self.kind {
+            Kind::Run(runner, _) => Ok(Some(runner.input_json_schema(user).await?)),
+            Kind::Url(..) => Ok(None),
+        }
+    }
+
     /// What the copy of the built-in [`ReplicateAction`] leaves out and changes, which its
     /// resource creates through the create form, rather than [`run`](Self::run).
     pub fn replica(&self) -> Option<&Replica<R::Model>> {
@@ -557,17 +583,18 @@ impl<R: ModelResource> RecordAction<R> {
 }
 
 impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
-    /// Refuses a run of an action that requires the record's version when `sent`, the version that
-    /// the page showed, isn't `current`, the locked record's: a `409` whose message, "The post
-    /// changed since you opened it.", names the record by `model_label`, and which the page shows as
-    /// a danger toast. A run that sends no version, or of an action that requires none, passes.
+    /// Refuses a run when `sent`, the version that the page or a client read, isn't `current`, the
+    /// locked record's: a `409` whose message, "The post changed since you opened it.", names the
+    /// record by `model_label`, and which the page shows as a danger toast. The page sends a version
+    /// for an action that requires it, and an API client for any delete that its `If-Match` names. A
+    /// run that sends no version passes.
     pub async fn check_version(
         &self,
         sent: Option<&str>,
         current: Option<&Value>,
         model_label: &str,
     ) -> laravel::Result<()> {
-        let (true, Some(sent)) = (self.requires_version, sent) else {
+        let Some(sent) = sent else {
             return Ok(());
         };
         if current.is_some_and(|current| version_text(current) == sent) {

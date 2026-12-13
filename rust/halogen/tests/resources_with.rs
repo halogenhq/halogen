@@ -211,7 +211,7 @@ impl ShredderPolicy {
     }
 }
 
-#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts")]
+#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts", view = true)]
 impl DraftResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -233,7 +233,7 @@ impl ArchiveResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", without_create_page, without_edit_page)]
+#[halogen::resource(store = Notes, policy = ShredderPolicy, user = User, slug = "shredder", view = true, without_create_page, without_edit_page)]
 impl ShredderResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
