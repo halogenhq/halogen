@@ -1,11 +1,7 @@
 import type { FormDataConvertible, PageProps } from '@inertiajs/core';
 import type { Flash, SharedProps, Width } from './contract.gen';
 
-/**
- * The props of a built-in field, which a plugin's field also takes: its built-in's props, its value in the form store
- * and the `onChange` that writes it, the id of its control, the ids that describe the control (its helper text and its
- * error), its error, and whether conditions disable it.
- */
+// A plugin's field takes the props of a built-in one.
 export type FieldProps<C> = {
     component: C;
     value: FormDataConvertible;
@@ -32,10 +28,8 @@ export type LayoutProps<Node = unknown> = {
 };
 
 // Every page's props are the shared ones and its own, so the shared props stand for any page's as Inertia's `PageProps`.
-/**
- * A page's props as the browser holds them. Inertia keeps a once prop, such as a resource page's `resource`, from the
- * visit that sent it, so the page has it though a later visit, which the contract describes, leaves it out.
- */
+// Inertia keeps a once prop, such as a resource page's `resource`, from the visit that sent it, so the page has it
+// though a later visit leaves it out.
 export type WithOnceProps<P, K extends keyof P> = P & { [Key in K]-?: NonNullable<P[Key]> };
 
 declare module '@inertiajs/core' {

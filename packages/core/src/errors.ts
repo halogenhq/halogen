@@ -14,7 +14,6 @@ const statuses: Record<number, { title: MessageKey; description: MessageKey }> =
     503: { title: 'errors.service_unavailable', description: 'errors.descriptions.service_unavailable' },
 };
 
-/** The heading and the human message of an error's status. */
 export function describeError(t: Translator, status: number): { title: string; description: string } {
     const { title, description } = statuses[status] ?? {
         title: 'errors.error',
@@ -28,18 +27,10 @@ export function errorDescription(t: Translator, { status, message }: PageError):
     return (status === 403 || status === 410) && message ? message : describeError(t, status).description;
 }
 
-/**
- * The statuses that the server answers before the panel's page sees the request, with a page of its own or none: a
- * method the route doesn't take, a body over its limit, a request that waited too long for another of its session,
- * and one that timed out or came while the application is down for maintenance. The page stays, with what the user
- * entered.
- */
+// The server answers these before the panel's page sees the request, so the page stays, with what the user entered.
 const refusedBeforePanel = [405, 413, 423, 503];
 
-/**
- * The toast of a visit that the server refused before the panel saw it, in the panel's wording of its status or else
- * Halogen's, or none when the panel leaves such failures to Inertia's error dialog.
- */
+// None when the panel leaves such failures to Inertia's error dialog.
 export function refusalToast(panel: Panel | undefined, t: Translator, status: number): Notification | undefined {
     if (!panel || panel.withoutErrorNotifications || !refusedBeforePanel.includes(status)) return undefined;
     const worded = panel.errorNotifications?.[status];

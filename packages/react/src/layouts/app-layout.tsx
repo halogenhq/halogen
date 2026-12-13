@@ -29,36 +29,11 @@ const ShortcutSheet = lazy(() =>
     import('@/components/shortcut-sheet').then((module) => ({ default: module.ShortcutSheet })),
 );
 
-/** The id of the page's content, which the skip link leads to. Field ids are column names, so it is prefixed. */
+// Field ids are column names, so the skip link's target is prefixed.
 const CONTENT_ID = 'halogen-content';
 
-/**
- * The persistent layout of the panel's pages: the sidebar stays mounted across visits. Each page passes its title, its
- * heading when it differs, the line under the heading, its breadcrumbs, header actions and its own content width
- * through its `layout` property, which the page header pattern draws. A skip link leads past the sidebar and the top
- * bar to the page's heading, where the focus also lands after a visit. The render hooks of the document and the
- * content render here, and those of the sidebar in `AppSidebar`.
- *
- * The panel places its navigation (`navigationPlace`): in the sidebar; in the topbar, with the sidebar opening over
- * the page below its breakpoint alone; or nowhere, without a sidebar. A panel without the topbar heads the content
- * with the breadcrumbs, after the sidebar's toggle. The sidebar opens or rests on its rail on the first paint as its
- * cookie says, which the server shares as `panel.sidebar.isCollapsed`.
- *
- * The root carries the panel's density (`data-halogen-density`), whose tokens size every control, row and gap below
- * it. The content is a container that keeps to the middle, no wider than the page's width or the panel's (the
- * `--content-width` token unless set), with the page's padding and the gap between its regions from the tokens, while
- * the top bar spans the window. Every flex column down to the content is `min-w-0`, so that a wide table scrolls in its
- * own box rather than widening the page.
- *
- * A visit to another page that the server hasn't answered after a moment swaps the page it leaves for a skeleton of a
- * page's header and content, which the content marks busy, until the next page lands.
- *
- * The layout listens for the page's keyboard shortcuts, which open the command palette and the sheet of shortcuts, as
- * the top bar's search field opens the palette too, and remembers the records that the user opens, which the palette
- * offers. Under the top bar, a banner shows while another user acts as the logged-in one, with "Stop impersonating"
- * (`ImpersonationBanner`), another while the browser is offline, and a visit that the network fails toasts with a Retry
- * button (`NetworkStatus`).
- */
+// The sidebar stays mounted across visits, and the focus lands on the page's heading after one. Every flex column down
+// to the content is `min-w-0`, so a wide table scrolls in its own box rather than widening the page.
 export default function AppLayout({
     title,
     heading: headingText,
@@ -227,14 +202,12 @@ export default function AppLayout({
     );
 }
 
-/** Whether a visit to another page has run long enough that the layout shows a skeleton in the place of the page. */
 function useSlowVisit() {
     const [slow, setSlow] = useState(false);
     useEffect(() => watchSlowVisits(setSlow), []);
     return slow;
 }
 
-/** The skeleton of a page's header and content, in the places of the first paint's shell, which names its wait. */
 function PageSkeleton() {
     const t = useTranslator();
     return (
@@ -247,17 +220,14 @@ function PageSkeleton() {
     );
 }
 
-/** The sidebar of a panel with its navigation in the topbar, which opens over the page below its breakpoint alone. */
+// With the navigation in the topbar, the sidebar opens over the page below its breakpoint alone.
 function MobileSidebar() {
     const { overPage } = useShellSidebar();
     return overPage ? <AppSidebar /> : null;
 }
 
-/**
- * The breadcrumbs at the head of the page's header, where the topbar holds the navigation or the panel has no topbar,
- * then after the toggle of the sidebar, which a sidebar that never collapses has only where it opens over the page, and
- * a panel without navigation, which has no sidebar, never has.
- */
+// A sidebar that never collapses has its toggle only where it opens over the page, and a panel without navigation has
+// none.
 function ContentBreadcrumbs({
     title,
     breadcrumbs,
@@ -279,11 +249,8 @@ function ContentBreadcrumbs({
     );
 }
 
-/**
- * The panel's own shortcuts: the global search's key bindings, ⌘K or Ctrl+K unless set, which open the command
- * palette, and `?`, which opens the sheet of the shortcuts. A component of its own, so that the shortcuts that the
- * page's rows declare as they mount don't render the layout again.
- */
+// A component of its own, so that the shortcuts that the page's rows declare as they mount don't render the layout
+// again.
 function KeyboardShortcuts({
     openPalette,
     openSheet,
