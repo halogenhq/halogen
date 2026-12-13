@@ -17,7 +17,6 @@ export default function AuthLayout({ title, description, children }: LayoutProps
         >
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />
-            {/* The brand starts where the card's title does, in a column as wide as the card. */}
             <div
                 className={cn(
                     'flex w-full flex-col items-start gap-region',
