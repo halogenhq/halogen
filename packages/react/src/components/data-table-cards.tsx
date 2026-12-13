@@ -134,13 +134,13 @@ function Placed({
                         // width rather than to their longest word.
                         <div
                             data-column={title.name}
-                            className="min-w-0 grow basis-48 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 grow font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
                     )}
                     {badge && (
-                        <div data-column={badge.name} className="ms-auto shrink-0">
+                        <div data-column={badge.name} className="shrink-0">
                             <span className="sr-only">{badge.label}: </span>
                             {cell(badge, record)}
                         </div>

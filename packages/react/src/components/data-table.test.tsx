@@ -287,6 +287,10 @@ describe('cards', () => {
         expect(title.parentElement!.className).toContain('flex-wrap');
         expect(title.className).toContain('wrap-break-word');
         expect(title.className).not.toContain('wrap-anywhere');
+        // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
+        // its end beside the actions.
+        expect(title.className).not.toMatch(/(^|\s)basis-/);
+        expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
