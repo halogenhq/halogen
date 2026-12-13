@@ -41,6 +41,7 @@ const pageShow = "Halogen/Pages/Show"
 //		SubmitFor(policies.UpdateSettings)
 type Page[D any, U auth.Authenticatable] struct {
 	title           string
+	titleLabel      *i18n.Label
 	slug            string
 	in              *Cluster
 	subheading      string
@@ -88,10 +89,13 @@ type pageNavigation struct {
 	label   func(ctx context.Context) string
 }
 
-// NewPage returns a schema page titled title, at the slug that the naming
-// rule gives the title, which the users whom access allows open.
-func NewPage[D any, U auth.Authenticatable](title string, access func() auth.Ability[U]) *Page[D, U] {
-	return &Page[D, U]{title: title, slug: Kebab(title), access: access}
+// NewPage returns a schema page titled title, words or a catalog's label,
+// which reads in the request's locale, at the slug that the naming rule
+// gives the title's words, which the users whom access allows open.
+func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
+	words, label := wordsOf(title)
+
+	return &Page[D, U]{title: words, titleLabel: label, slug: Kebab(words), access: access}
 }
 
 // Slug serves the page at slug under the panel, in place of its title's.
@@ -140,9 +144,10 @@ func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
 	return pg
 }
 
-// NavigationGroup puts the page's item in the sidebar's group labeled label.
-func (pg *Page[D, U]) NavigationGroup(label string) *Page[D, U] {
-	pg.navigation.group = label
+// NavigationGroup puts the page's item in the sidebar's group labeled
+// label: words, or a catalog's label.
+func (pg *Page[D, U]) NavigationGroup[T i18n.Words](label T) *Page[D, U] {
+	pg.navigation.group, _ = wordsOf(label)
 
 	return pg
 }
@@ -238,7 +243,7 @@ type badgedPage interface {
 // a *Page.
 type PanelPage[U auth.Authenticatable] interface {
 	pageSlug() string
-	pageTitle() string
+	pageTitle(ctx context.Context) string
 	pageIcon() schema.Icon
 	boot() error
 	allows(ctx context.Context) error
@@ -265,7 +270,14 @@ func (pg *Page[D, U]) uploadInputs() []bind.Input {
 	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
 }
 
-func (pg *Page[D, U]) pageTitle() string { return pg.title }
+// pageTitle returns the page's title in the locale of ctx.
+func (pg *Page[D, U]) pageTitle(ctx context.Context) string {
+	if pg.titleLabel != nil {
+		return pg.titleLabel.Message(ctx)
+	}
+
+	return pg.title
+}
 
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
 
@@ -335,7 +347,7 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 		return navigationEntry{}, false, err
 	}
 	url := base + "/" + pg.path()
-	label := pg.title
+	label := pg.pageTitle(ctx)
 	if pg.navigation.label != nil {
 		label = pg.navigation.label(ctx)
 	}
@@ -419,7 +431,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	page := schema.Page{
 		Slug:         pg.path(),
-		Title:        pg.title,
+		Title:        pg.pageTitle(r),
 		Form:         form,
 		HasSubmit:    new(pg.submit != nil && denial == nil),
 		SubmitDenial: denial,
@@ -474,7 +486,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		props.SubNavigation = items
-		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(p.base(r)), {Title: props.Page.Title}}
+		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(r, p.base(r)), {Title: props.Page.Title}}
 		if widgets == nil {
 			widgets = inertia.Props{}
 		}
@@ -753,7 +765,7 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 	}
 	url := base + "/" + p.profile.pageSlug()
 
-	return schema.MenuItem{Label: p.profile.pageTitle(), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
+	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
 }
 
 // sidebarPages returns the panel's pages but its profile, which leads the

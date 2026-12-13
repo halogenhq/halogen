@@ -860,7 +860,7 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
 	declared, err := pg.resource.Declared(r)
 	if c := clusterOf(pg.resource); c != nil && err == nil {
-		declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(pg.panel.base(r))}, declared.Breadcrumbs...)
+		declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(r, pg.panel.base(r))}, declared.Breadcrumbs...)
 	}
 
 	return declared, err

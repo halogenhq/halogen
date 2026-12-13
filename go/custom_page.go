@@ -196,9 +196,10 @@ func (c *RegisteredPage[U]) NavigationIcon(icon schema.Icon) *RegisteredPage[U] 
 }
 
 // NavigationGroup puts the page's item in the sidebar's group labeled
-// label, which the panel's NavigationGroups declares.
-func (c *RegisteredPage[U]) NavigationGroup(label string) *RegisteredPage[U] {
-	c.navigation.group = label
+// label, words or a catalog's label, which the panel's NavigationGroups
+// declares.
+func (c *RegisteredPage[U]) NavigationGroup[T i18n.Words](label T) *RegisteredPage[U] {
+	c.navigation.group, _ = wordsOf(label)
 
 	return c
 }
@@ -465,7 +466,7 @@ func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		props.SubNavigation = items
-		props.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(p.base(r)), {Title: props.Title}}
+		props.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(r, p.base(r)), {Title: props.Title}}
 		maps.Copy(lazy, badges)
 	}
 

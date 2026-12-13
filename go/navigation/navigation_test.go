@@ -18,7 +18,7 @@ func (u user) AuthPassword() string      { return "" }
 func (u user) AuthRememberToken() string { return "" }
 
 func TestACollapsedGroupFoldsAway(t *testing.T) {
-	group := navigation.NewGroup("Administration").Icon("settings").Collapsed().Schema()
+	group := navigation.NewGroup("Administration").Icon("settings").Collapsed().Schema(context.Background())
 
 	if *group.Label != "Administration" || group.Icon != "settings" || !*group.Collapsible || !*group.Collapsed || group.Items == nil {
 		t.Fatalf("the group is %+v", group)
@@ -71,11 +71,11 @@ func TestAGroupAddedTwiceKeepsItsPlaceAndTakesTheItemsOfBoth(t *testing.T) {
 	if len(groups) != 2 || groups[0].Label() != "Newsroom" || groups[1].Label() != "Shop" {
 		t.Fatalf("the groups are %+v", groups)
 	}
-	if merged := groups[0].Schema(); merged.Icon != "newspaper" || merged.Collapsible == nil || merged.Collapsed != nil {
+	if merged := groups[0].Schema(context.Background()); merged.Icon != "newspaper" || merged.Collapsible == nil || merged.Collapsed != nil {
 		t.Errorf("the merged group is %+v", merged)
 	}
 	// The host's group stays as it declared it.
-	if declared := newsroom.Schema(); declared.Icon != "" || declared.Collapsible != nil {
+	if declared := newsroom.Schema(context.Background()); declared.Icon != "" || declared.Collapsible != nil {
 		t.Errorf("the declared group became %+v", declared)
 	}
 }

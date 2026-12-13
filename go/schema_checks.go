@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
@@ -26,7 +27,7 @@ type declaredSchema struct {
 func (p *Panel[U]) declaredSchemas(booted map[AnyResource]bool) []declaredSchema {
 	declared := []declaredSchema{{fmt.Sprintf("the %s panel", p.id), p.shell.brand}}
 	for _, group := range p.shell.groups {
-		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label()), group.Schema()})
+		declared = append(declared, declaredSchema{fmt.Sprintf("the %s panel's %s navigation group", p.id, group.Label()), group.Schema(context.Background())})
 	}
 	for i, resource := range p.resources {
 		withSchema, ok := resource.(interface{ declaredSchema() any })

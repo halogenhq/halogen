@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -38,15 +39,16 @@ import (
 type RecordPage[D, M any, U auth.Authenticatable] struct {
 	page         *Page[D, U]
 	label        string
+	labelKey     *i18n.Label
 	mount        func(ctx context.Context, user *U, record *M) (*D, error)
 	submit       func(ctx context.Context, user *U, record *M, data D) (*Notification, error)
 	submitAccess func(record *M) auth.Ability[U]
 	access       func(record *M) auth.Ability[U]
 }
 
-// NewRecordPage returns the record page titled title, at the slug that the
-// naming rule gives the title.
-func NewRecordPage[D, M any, U auth.Authenticatable](title string) *RecordPage[D, M, U] {
+// NewRecordPage returns the record page titled title, words or a catalog's
+// label, at the slug that the naming rule gives the title's words.
+func NewRecordPage[D, M any, U auth.Authenticatable, T i18n.Words](title T) *RecordPage[D, M, U] {
 	rp := &RecordPage[D, M, U]{}
 	rp.page = NewPage[D, U](title, func() auth.Ability[U] {
 		return func(context.Context, *U) error { return nil }
@@ -63,9 +65,9 @@ func (rp *RecordPage[D, M, U]) Slug(slug string) *RecordPage[D, M, U] {
 }
 
 // NavigationLabel sets the text of the page's item in the record's
-// sub-navigation, in place of its title.
-func (rp *RecordPage[D, M, U]) NavigationLabel(label string) *RecordPage[D, M, U] {
-	rp.label = label
+// sub-navigation, in place of its title: words, or a catalog's label.
+func (rp *RecordPage[D, M, U]) NavigationLabel[T i18n.Words](label T) *RecordPage[D, M, U] {
+	rp.label, rp.labelKey = wordsOf(label)
 
 	return rp
 }
@@ -184,20 +186,24 @@ func recordOf[M any](ctx context.Context) *M {
 type anyRecordPage[U auth.Authenticatable] interface {
 	pageSlug() string
 	recordForm() recordForm
-	pageTitle() string
+	pageTitle(ctx context.Context) string
 	pageIcon() schema.Icon
-	navigationLabel() string
+	navigationLabel(ctx context.Context) string
 	bootFor() error
 	allowsOn(ctx context.Context, record any) (bool, error)
 	showOn(p *Panel[U], r *web.Request, record any) *web.Response
 	updateOn(p *Panel[U], r *web.Request, record any) *web.Response
 }
 
-func (rp *RecordPage[D, M, U]) pageSlug() string      { return rp.page.slug }
-func (rp *RecordPage[D, M, U]) pageTitle() string     { return rp.page.title }
-func (rp *RecordPage[D, M, U]) pageIcon() schema.Icon { return rp.page.navigation.icon }
-func (rp *RecordPage[D, M, U]) navigationLabel() string {
-	return cmp.Or(rp.label, rp.page.title)
+func (rp *RecordPage[D, M, U]) pageSlug() string                     { return rp.page.slug }
+func (rp *RecordPage[D, M, U]) pageTitle(ctx context.Context) string { return rp.page.pageTitle(ctx) }
+func (rp *RecordPage[D, M, U]) pageIcon() schema.Icon                { return rp.page.navigation.icon }
+func (rp *RecordPage[D, M, U]) navigationLabel(ctx context.Context) string {
+	if rp.labelKey != nil {
+		return rp.labelKey.Message(ctx)
+	}
+
+	return cmp.Or(rp.label, rp.page.pageTitle(ctx))
 }
 
 func (rp *RecordPage[D, M, U]) bootFor() error {
@@ -356,7 +362,7 @@ func (pg *resourcePages[U]) recordPage(r *web.Request, record, slug string, upda
 	if err := pg.resource.Authorize(r, schema.RecordAbilityView, found); err != nil {
 		return web.Fail(err)
 	}
-	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle())
+	frame, err := pg.recordFrame(r, found, record, slug, page.pageTitle(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -392,7 +398,7 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 	path := labels.Slug + "/" + url.PathEscape(key)
 	crumbs := slices.Clone(declared.Breadcrumbs)
 	if c := clusterOf(pg.resource); c != nil {
-		crumbs = append([]schema.Breadcrumb{c.crumb(base)}, crumbs...)
+		crumbs = append([]schema.Breadcrumb{c.crumb(r, base)}, crumbs...)
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: labels.NavigationLabel, URL: new(base + "/" + labels.Slug)})
 	recordTitle, err := titleOf(pg.resource, record)

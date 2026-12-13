@@ -356,3 +356,43 @@ func TestATranslatedModelLabelNeedsItsPluralAndItsNavigationLabel(t *testing.T) 
 		t.Errorf("a plural in words boots with %v", err)
 	}
 }
+
+func TestPageTitlesClustersGroupsAndMenuItemsReadACatalogInTheRequestsLocale(t *testing.T) {
+	words := i18n.NewCatalog("newsroom", "desk", "website", "settings", "help").
+		Messages("en", []byte(`{"desk": "Desk", "website": "Website", "settings": "Settings", "help": "Help"}`)).
+		Messages("vi", []byte(`{"desk": "Bàn biên tập", "website": "Trang web", "settings": "Cài đặt", "help": "Trợ giúp"}`))
+	allowed := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	website := halogen.NewCluster(words.Label("website"))
+	settings := halogen.NewPage[preferences, staffer](words.Label("settings"), allowed).
+		Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) }).
+		Cluster(website)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).
+			NavigationGroups(navigation.NewGroup(words.Label("desk"))).
+			Resources(lister("articles", anyone).NavigationGroup(words.Label("desk"))).
+			Pages(preferences, settings).
+			UserMenuItems(navigation.NewMenuItem[staffer](words.Label("help")).URL("https://help.example"))
+	})
+
+	page := as(1).Get("/admin/website/settings").AssertOK().
+		AssertProp("page.title", "Cài đặt").
+		AssertProp("breadcrumbs.0.title", "Trang web")
+	groups := page.Prop[[]schema.NavigationGroup]("panel.navigation")
+	var labels []string
+	for _, group := range groups {
+		if group.Label != nil {
+			labels = append(labels, *group.Label)
+		}
+		for _, item := range group.Items {
+			labels = append(labels, item.Label)
+		}
+	}
+	for _, want := range []string{"Bàn biên tập", "Trang web"} {
+		if !slices.Contains(labels, want) {
+			t.Errorf("the sidebar reads %q, without %q", labels, want)
+		}
+	}
+	if menu := page.Prop[schema.UserMenu]("panel.userMenu"); !strings.Contains(fmt.Sprint(menu), "Trợ giúp") {
+		t.Errorf("the user menu is %+v", menu)
+	}
+}

@@ -185,7 +185,7 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (AnyRe
 		bound.declared.Breadcrumbs = append(bound.declared.Breadcrumbs, schema.Breadcrumb{Title: title, URL: new(base + "/" + path)})
 	}
 	if c := clusterOf(parent); c != nil {
-		bound.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(base)}, bound.declared.Breadcrumbs...)
+		bound.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.declared.Breadcrumbs...)
 	}
 
 	return &bound, nil
