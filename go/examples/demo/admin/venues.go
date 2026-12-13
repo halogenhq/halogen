@@ -28,6 +28,9 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 			Delete:  policies.DeleteVenue,
 		}).
 		Form(venueForm).
+		// A venue's page is mostly about the meetups held there, so their
+		// list comes with the page.
+		RelationManagers(venueMeetups().Eager()).
 		Infolist(func(v *models.Venue) *entries.Infolist {
 			// The address beside the capacity, and the city beside the
 			// phone: an entry spans both columns unless it takes one.
@@ -180,4 +183,38 @@ func venueForm(v *models.Venue) *form.Form {
 			Label("Location").
 			ColumnSpanFull(),
 	).Columns(2)
+}
+
+// venueMeetups is the meetups held at a venue. Its View page shows them
+// read-only; its edit page books another meetup there.
+func venueMeetups() *halogen.RelationManager[models.Venue, models.Meetup, models.User] {
+	return halogen.NewRelationManager[models.User](func(v *models.Venue) *[]models.Meetup { return &v.Meetups }).
+		Icon("calendar-days").
+		RecordTitleAttribute(func(m *models.Meetup) *string { return &m.Title }).
+		Form(func(m *models.Meetup) *form.Form {
+			return form.New(
+				form.NewTextInput(&m.Title).Required().MaxLength(255),
+				form.NewSelect(&m.Kind).Options(form.Option("talk", "Talk"), form.Option("workshop", "Workshop"), form.Option("social", "Social")).Required(),
+				form.NewDateTimePicker(&m.StartsAt).Required().Timezone(meetupZone),
+			)
+		}).
+		Table(func(m *models.Meetup) *table.Table {
+			return table.New(
+				table.NewIconColumn(&m.Kind).Label("Kind").
+					Icons(
+						table.ValueIcon(models.MeetupKindTalk, "presentation"),
+						table.ValueIcon(models.MeetupKindWorkshop, "hammer"),
+						table.ValueIcon(models.MeetupKindSocial, "coffee"),
+					).
+					Colors(
+						table.ValueColor(models.MeetupKindTalk, schema.ColorInfo),
+						table.ValueColor(models.MeetupKindWorkshop, schema.ColorWarning),
+						table.ValueColor(models.MeetupKindSocial, schema.ColorSuccess),
+					),
+				table.NewTextColumn(&m.Title).Searchable(),
+				table.NewTextColumn(&m.StartsAt).DateTime().Sortable(),
+				table.NewTextColumn(&m.ReservedSeats).Label("Reserved").Numeric(0),
+			).DefaultSort(&m.StartsAt, table.SortDirectionDesc)
+		}).
+		RecordActions(action.NewEditAction(), action.NewDeleteAction())
 }
