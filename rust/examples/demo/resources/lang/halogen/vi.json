@@ -529,6 +529,7 @@
     "forms.fields.select.move_up": "Chuyển :label lên",
     "forms.fields.select.move_down": "Chuyển :label xuống",
     "forms.fields.select.create_option": "Tạo bản ghi cho :label",
+    "forms.fields.select.create_option_named": "Tạo “:query”",
     "forms.fields.select.edit_option": "Sửa bản ghi đã chọn cho :label",
     "forms.fields.select.option_form_failed": "Không tải được biểu mẫu.",
     "forms.fields.select.showing": "Đang hiện :count trên :total, hãy gõ để tìm",

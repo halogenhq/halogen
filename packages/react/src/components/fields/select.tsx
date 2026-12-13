@@ -15,6 +15,7 @@ import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     Affixes,
     Chips,
+    isLocked,
     labelOf,
     listData,
     Options,
@@ -78,6 +79,7 @@ export type Choice = {
     required: boolean;
     clearable: boolean;
     disabled: boolean;
+    readOnly: boolean;
     placeholder?: string;
     invalid: boolean;
     describedBy?: string;
@@ -133,6 +135,7 @@ export function SelectField(props: Props) {
         required,
         clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
         disabled: disabled || !!dependent?.loading,
+        readOnly: !!component.readOnly,
         placeholder: placeholder ?? undefined,
         invalid: !!error,
         describedBy: ariaDescribedBy,
@@ -159,9 +162,10 @@ export function SelectField(props: Props) {
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
             url: `${props.optionsUrl}/fields/${field}/option-form`,
-            create: !!component.createOptionForm && !disabled,
-            edit: !!component.editOptionForm && !disabled,
+            create: !!component.createOptionForm && !disabled && !component.readOnly,
+            edit: !!component.editOptionForm && !disabled && !component.readOnly,
             label: component.label,
+            titleAttribute: relationship?.titleAttribute,
         },
     };
 
@@ -310,13 +314,13 @@ export type SingleProps = { choice: Choice; value: string | null; onChange: (key
 
 export type ListProps = { choice: Choice; value: string[]; onChange: (keys: string[]) => void };
 
-/**
- * A select, which a nullable column clears with the button beside its value. Like the plain multiple select, it keeps
- * the focus on its trigger while its list is open, as WAI-ARIA's select-only combobox does, with `virtualFocus`.
- */
+// A nullable column's select clears with the button between its value and its chevron, which UI SDK keeps beside the
+// trigger, since a button can't hold another. Like the plain multiple select, it keeps the focus on its trigger while
+// its list is open, as WAI-ARIA's select-only combobox does, with `virtualFocus`.
 function PlainSingle({ choice, value, onChange }: SingleProps) {
     const t = useTranslator();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
+    const clears = choice.clearable && !isLocked(choice);
 
     return (
         <SelectRoot
@@ -327,14 +331,15 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             placeholder={choice.placeholder ?? (choice.clearable ? '—' : undefined)}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
             <div className="relative">
-                <Trigger choice={choice} className={choice.clearable && value !== null ? 'pe-14' : undefined}>
-                    <SelectValue />
+                <Trigger choice={choice}>
+                    <SelectValue className={clears && value !== null ? 'pe-7' : undefined} />
                 </Trigger>
-                {choice.clearable && (
+                {clears && (
                     <SelectClear
                         aria-label={t('actions.clear')}
                         render={
@@ -371,6 +376,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             placeholder={choice.placeholder}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
@@ -395,6 +401,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
@@ -420,6 +427,7 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
