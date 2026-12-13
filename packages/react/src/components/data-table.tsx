@@ -366,12 +366,21 @@ function ListTable({
     };
     // A record can be selected when it allows one of the table's bulk actions, or any record of a selectable table
     // whose page offers an action that reads the selection.
-    const readers = actionsOf(resource.table.recordActions).filter((action) => action.selectedRecordsField);
+    const rowActions = actionsOf(resource.table.recordActions);
+    const readers = rowActions.filter((action) => action.selectedRecordsField);
     const readsSelection =
         resource.table.selectable === true &&
         records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
     const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
+    // The render hooks of each row's actions, which share the actions' cell.
+    const hasRowHooks =
+        useRenderHook('tableRecordActionsBefore').length + useRenderHook('tableRecordActionsAfter').length > 0;
+    // The actions' column, pinned at the table's edge, stays out while no row of the page has anything to put in it.
+    const showsActions =
+        records.data.length > 0 &&
+        (hasRowHooks ||
+            records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
     const { [TAB]: tabValue, ...filters } = query.filters;
     const tabs = resource.table.tabs ?? [];
     const tab = typeof tabValue === 'string' ? tabValue : (resource.table.defaultTab ?? tabs[0]?.name);
@@ -565,9 +574,11 @@ function ListTable({
         state: {
             sorting,
             // The rows set their selection, expansion and actions aside while they move.
-            columnVisibility: reordering
-                ? { ...layout.columnVisibility, [SELECT]: false, [EXPAND]: false, [ACTIONS]: false }
-                : layout.columnVisibility,
+            columnVisibility: {
+                ...layout.columnVisibility,
+                ...(reordering && { [SELECT]: false, [EXPAND]: false }),
+                ...((reordering || !showsActions) && { [ACTIONS]: false }),
+            },
             columnOrder: layout.columnOrder,
             columnPinning,
             columnSizing: layout.columnSizing,
@@ -641,9 +652,6 @@ function ListTable({
         [resource.table.recordActions],
     );
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
-    // The render hooks of each row's actions, which share the actions' cell.
-    const hasRowHooks =
-        useRenderHook('tableRecordActionsBefore').length + useRenderHook('tableRecordActionsAfter').length > 0;
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };

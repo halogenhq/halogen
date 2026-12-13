@@ -215,6 +215,22 @@ describe('the table’s chrome', () => {
         expect(second.classList).not.toContain('hover:bg-inset');
     });
 
+    // Its pinned edge would otherwise draw an empty strip at the card's end.
+    it('leaves the actions column out of a page whose rows have no action to show, or that has no rows', () => {
+        const heads = (table: HTMLElement) =>
+            within(table)
+                .getAllByRole('columnheader')
+                .map((head) => head.textContent);
+        expect(heads(renderTable(undefined, {}, { recordActions: {} }))).not.toContain(t('table.actions.label'));
+        cleanup();
+
+        const empty = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        expect(heads(renderTable(undefined, {}, { records: empty }))).not.toContain(t('table.actions.label'));
+        cleanup();
+
+        expect(heads(renderTable())).toContain(t('table.actions.label'));
+    });
+
     it('moves the actions before the checkboxes, or between them and the columns', () => {
         const before = within(renderTable('beforeCells')).getAllByRole('columnheader');
         expect(before[0].textContent).toBe(t('table.actions.label'));
