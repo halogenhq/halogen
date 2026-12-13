@@ -1,8 +1,7 @@
 /*
- * The page header: the breadcrumbs, then the title and its description beside the header's actions, which a toolbar
- * holds and moves into its "More" menu as the header narrows. The header is a container, so the actions sit under the
- * title only when the header itself is narrow, beside a docked sidebar as on a phone, and at its end once it holds
- * both, where they share the row with the title in proportion to what each needs.
+ * The page header: the breadcrumbs, the title and its description beside the actions, then the page's filters. The
+ * header is a container, so the actions sit under the title while the header is narrow and at the row's end once it
+ * holds both.
  */
 
 @utility page-header {
@@ -21,7 +20,7 @@
 
     @container (width >= 32rem) {
         flex-direction: row;
-        align-items: flex-end;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 1rem;
 
@@ -51,14 +50,13 @@
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--muted-foreground);
+    text-wrap: pretty;
 }
 
 /*
- * The header's actions: the whole width under the title, and beside it a share of the row that never depends on how
- * many actions fit, so that the toolbar inside measures the room the header gives it rather than its own content. Only
- * the toolbar grows: what a render hook puts beside it keeps its own width, and the page's own controls, such as its
- * Discussion button, sit inside the toolbar, beside its actions. A confirmation opens in place among these children,
- * so the rules name the toolbar's group and never reach open `[popover]` content.
+ * The actions take a share of the row that doesn't depend on how many fit, so the toolbar inside measures the room the
+ * header gives it. Beside the title they are as tall as its first line, which centres a shorter control on it. The
+ * rules name the toolbar's group, so they never reach a confirmation that opens in place among these children.
  */
 @utility page-header-actions {
     display: flex;
@@ -74,9 +72,20 @@
     @container (width >= 32rem) {
         flex: 1 1 40%;
         justify-content: flex-end;
+        min-height: var(--text-xl--line-height);
+
+        @variant sm {
+            min-height: var(--text-page-title--line-height);
+        }
 
         & > [role='group'] {
             justify-content: flex-end;
         }
     }
+}
+
+/* The page's filters, across the header's whole width under the title and its actions. */
+@utility page-header-filters {
+    min-width: 0;
+    padding-top: 0.5rem;
 }

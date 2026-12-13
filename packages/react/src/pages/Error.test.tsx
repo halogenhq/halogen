@@ -18,15 +18,14 @@ const drafts: NavigationGroup[] = [
     { items: [{ label: 'My drafts', url: '/write/forge/drafts', activePattern: '/write/forge/drafts*' }] },
 ];
 
-function renderError(panel: Record<string, unknown>, user: object | null) {
-    vi.mocked(usePage).mockReturnValue({
-        props: {
-            panel: { path: '/admin', locale: 'en', brandName: 'The Forge', loginUrl: '/admin/login', ...panel },
-            auth: { user },
-            translations,
-        },
-    } as unknown as ReturnType<typeof usePage>);
-    render(<ErrorPage error={{ status: 404, message: '' }} />);
+function renderError(panel: Record<string, unknown>, user: object | null, error = { status: 404, message: '' }) {
+    const props = {
+        panel: { path: '/admin', locale: 'en', brandName: 'The Forge', loginUrl: '/admin/login', ...panel },
+        auth: { user },
+        translations,
+    };
+    vi.mocked(usePage).mockReturnValue({ props } as unknown as ReturnType<typeof usePage>);
+    return { ...render(<ErrorPage error={error} />), layout: ErrorPage.layout({ ...props, error } as never) };
 }
 
 describe('the error page', () => {
@@ -43,6 +42,21 @@ describe('the error page', () => {
             { id: 2, name: 'Bao' },
         );
         expect(screen.getByRole('link', { name: 'Go to My drafts' }).getAttribute('href')).toBe('/write/forge/drafts');
+    });
+
+    it("says a member's message under the panel's title, with only the ways on in the page", () => {
+        const error = { status: 403, message: 'Only editors publish posts.' };
+        const { container, layout } = renderError({ navigation: drafts }, { id: 1, name: 'Ada' }, error);
+        expect(layout).toMatchObject({ title: 'Forbidden', description: 'Only editors publish posts.' });
+        expect(container.textContent).toBe('Go to Dashboard');
+        expect(container.firstElementChild?.classList).not.toContain('justify-center');
+    });
+
+    it("says a guest's message on a page of its own, centred", () => {
+        const { container } = renderError({}, null, { status: 410, message: 'The link expired.' });
+        expect(screen.getByRole('heading', { level: 1, name: 'Expired' })).toBeTruthy();
+        expect(screen.getByText('The link expired.').className).toBe('page-description');
+        expect(container.querySelector('main')?.classList).toContain('text-center');
     });
 
     it('offers a guest the login', () => {

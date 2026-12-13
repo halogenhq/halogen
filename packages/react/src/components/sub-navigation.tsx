@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { NavBadge } from '@/components/nav-main';
 import { RenderHook } from '@/components/render-hook';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useScrollEdges } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
@@ -32,49 +32,52 @@ export function SubNavigation({ items, children }: Props) {
     const active = items.find((item) => item.isActive)?.url ?? null;
     const label = t('layout.sub_navigation');
     return (
-        <Tabs
-            value={active}
-            activation="manual"
-            orientation={column ? 'vertical' : 'horizontal'}
+        <div
             data-halogen-sub-navigation={position}
             className={cn(
-                'min-w-0 gap-region',
-                column && 'items-start',
-                position === 'end' && 'data-vertical:flex-row-reverse',
+                'flex min-w-0 gap-region',
+                column ? 'items-start' : 'flex-col',
+                column && position === 'end' && 'flex-row-reverse',
             )}
         >
             <nav aria-label={label} className={cn('min-w-0', column && 'w-56 shrink-0')}>
                 <RenderHook hook="subNavigationBefore" />
-                <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
-                    {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
-                    <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
-                        <TabsList variant="line" aria-label={label} className={cn(column ? 'w-full' : 'justify-start')}>
-                            {items.map((item) => (
-                                <TabsTrigger
-                                    key={item.url}
-                                    value={item.url}
-                                    aria-current={item.isActive ? 'page' : undefined}
-                                    render={<Link href={item.url} />}
-                                    className="flex-none group-data-vertical/tabs:min-h-nav-item"
-                                >
-                                    {item.icon && <Icon name={item.icon} aria-hidden="true" />}
-                                    {item.label}
-                                    {badges?.[item.url] && <NavBadge badge={badges[item.url]} />}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
+                {/* The page stays outside the tabs' root, whose orientation the registry's tab lists in it would take. */}
+                <Tabs
+                    value={active}
+                    activation="manual"
+                    orientation={column ? 'vertical' : 'horizontal'}
+                    className="flex-col"
+                >
+                    <div ref={edges} className={cn('relative', !column && ['tab-row', FADE.start, FADE.end])}>
+                        {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
+                        <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
+                            <TabsList
+                                variant="line"
+                                aria-label={label}
+                                className={cn(column ? 'w-full' : 'justify-start')}
+                            >
+                                {items.map((item) => (
+                                    <TabsTrigger
+                                        key={item.url}
+                                        value={item.url}
+                                        aria-current={item.isActive ? 'page' : undefined}
+                                        render={<Link href={item.url} />}
+                                        className="flex-none group-data-vertical/tabs:min-h-nav-item"
+                                    >
+                                        {item.icon && <Icon name={item.icon} aria-hidden="true" />}
+                                        {item.label}
+                                        {badges?.[item.url] && <NavBadge badge={badges[item.url]} />}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                        </div>
                     </div>
-                </div>
+                </Tabs>
                 <RenderHook hook="subNavigationAfter" />
             </nav>
-            {active ? (
-                <TabsContent value={active} className="min-w-0 text-base">
-                    {children}
-                </TabsContent>
-            ) : (
-                <div className="min-w-0 flex-1">{children}</div>
-            )}
-        </Tabs>
+            <div className="min-w-0 flex-1">{children}</div>
+        </div>
     );
 }
 

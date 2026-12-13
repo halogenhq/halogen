@@ -9,7 +9,7 @@
 // in one row while they fit; the Calendar holds a phone's width with its month, its links and its days (B17); the
 // comment queue's status and time sit level with each comment (U19); and the details that P72 polished hold in both
 // modes, at 1440 px in both densities and at 390 px with touch: one control height in a list's header and toolbar and
-// a small one in its pager, the current page in the accent fill, the table on the card under a muted head, a row's
+// a small one in its pager, the current page in the row's hover fill, the table on the card under a muted head, a row's
 // action in the text colour, badges as small rectangles, line tabs, Filters and labelled actions without a primary fill
 // or an icon, a record's tabs above its form and taken by the keyboard as tabs, a plain description, a select's clear
 // in one place, number fields as wide as their kind, fields on the card, no cards in a View's card, a quiet sidebar,
@@ -555,11 +555,14 @@ test.describe("the panel's details hold (P72)", () => {
             expect(Object.keys(paging).length, 'the pager has controls').toBeGreaterThan(0);
             expect(other(paging, variant.small), `the pager's controls are ${variant.small} px`).toEqual([]);
 
-            // Audit 1: the current page is marked by the muted fill and its weight, never by the primary.
+            // Audit 1: the current page is marked by the row's hover fill, which shows on the page, and its weight,
+            // never by the primary.
             const current = pager.getByRole('button', { name: /^Page 1\b/ }).first();
             if (await current.isVisible()) {
                 await expect(current).toHaveAttribute('aria-current', 'page');
-                expect(await surface(current), 'the current page takes the accent fill').toBe(await token(page, 'accent'));
+                expect(await surface(current), "the current page takes the row's hover fill").toBe(
+                    await token(page, 'row-hover'),
+                );
                 expect(await style(current, 'font-weight'), 'and the semibold weight').toBe('600');
             }
 

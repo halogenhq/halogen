@@ -43,3 +43,9 @@ it("keeps the selection bar's edge inside its control height", () => {
     expect(bar).toContain('box-shadow: inset 0 0 0 1px');
     expect(bar).not.toMatch(/(^|\s)border:/);
 });
+
+// A line tab's label starts where the content does, and the room it pulls into holds the bar and the focus ring.
+it('pulls a row of line tabs back to its first label', async () => {
+    const css = await compiled('tab-row', 'tab-row');
+    expect(css).toContain('margin-inline-start: calc(-3px - 1px - 0.375rem);');
+});

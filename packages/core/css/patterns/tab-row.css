@@ -1,0 +1,9 @@
+/*
+ * A row of line tabs whose first label starts at the content's edge: it pulls back by the list's padding (3 px), the
+ * tab's border (1 px) and its padding (0.375rem), which stay as room for the selected tab's bar and the focus ring.
+ * Put it on the element that scrolls the row, so the room it pulls into stays inside the scroller.
+ */
+
+@utility tab-row {
+    margin-inline-start: calc(-3px - 1px - 0.375rem);
+}

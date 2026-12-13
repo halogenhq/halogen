@@ -7,6 +7,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { SubNavigation } from '@/components/sub-navigation';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const layout = vi.hoisted(() => ({
     position: undefined as SubNavigationPosition | undefined,
@@ -88,12 +89,33 @@ describe('SubNavigation', () => {
         expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
     });
 
-    it('holds the page in the panel that the open tab names', () => {
-        renderTags();
-        const panel = screen.getByRole('tabpanel', { name: 'Tags' });
-        expect(within(panel).getByText('The tags')).toBeTruthy();
-        expect(screen.getByRole('tab', { selected: true }).getAttribute('aria-controls')).toBe(panel.id);
-    });
+    // Tailwind's `group-data-*/tabs:` variants match any ancestor, so a tab list in the page would take the route tabs'
+    // orientation beside its own: a vertical list's bar shrank to a dot, and a horizontal one stacked under a column.
+    it.each([
+        ['top', 1440, 'vertical'],
+        [undefined, 1440, 'horizontal'],
+    ] as const)(
+        'keeps the page outside the %s tabs, so the tab lists in it keep their own %s orientation',
+        (set, width, inner) => {
+            layout.position = set;
+            windowWidth(width);
+            render(
+                <SubNavigation items={pages}>
+                    <Tabs defaultValue="profile" orientation={inner}>
+                        <TabsList variant="line" aria-label="Sections">
+                            <TabsTrigger value="profile">Profile</TabsTrigger>
+                        </TabsList>
+                    </Tabs>
+                </SubNavigation>,
+            );
+            const routes = screen.getByRole('tablist', { name: 'Pages' }).closest('[data-slot="tabs"]')!;
+            const sections = screen.getByRole('tablist', { name: 'Sections' });
+            expect(routes.contains(sections)).toBe(false);
+            expect(sections.parentElement!.parentElement!.closest('[data-slot="tabs"]')).toBeNull();
+            expect(screen.queryByRole('tabpanel', { name: 'Tags' })).toBeNull();
+            expect(screen.getByRole('tab', { selected: true, name: 'Tags' }).hasAttribute('aria-controls')).toBe(false);
+        },
+    );
 
     it.each([
         [undefined, 1440, 'start', 'vertical'],
@@ -136,6 +158,19 @@ describe('SubNavigation', () => {
         expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Tags');
         await user.keyboard('{Enter}');
         expect(visit).toHaveBeenCalledWith('http://localhost/admin/posts/4/comments', expect.anything());
+    });
+
+    it("starts a row's first label at the page's edge, and a column's where its column does", () => {
+        layout.position = 'top';
+        const { unmount } = renderTags();
+        const row = screen.getByRole('navigation', { name: 'Pages' }).querySelector('.relative')!;
+        expect(row.className.split(' ')).toContain('tab-row');
+        unmount();
+        layout.position = 'start';
+        windowWidth(1440);
+        renderTags();
+        const column = screen.getByRole('navigation', { name: 'Pages' }).querySelector('.relative')!;
+        expect(column.className.split(' ')).not.toContain('tab-row');
     });
 
     it('fades the edge of its row where tabs scroll out of view (UX-053)', () => {

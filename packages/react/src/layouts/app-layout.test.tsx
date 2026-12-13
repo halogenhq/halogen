@@ -152,10 +152,9 @@ describe('the sidebar', () => {
         );
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
         const menu = await within(sidebar).findByRole('button', { name: /The Anvil/ });
-        // The brand row above shows the logo, so the trigger shows the tenant's avatar on the rail alone.
+        // The brand row above shows the logo, so the open sidebar's trigger names the tenant alone.
         expect(within(sidebar).getByRole('button', { name: 'The Anvil' })).toBe(menu);
-        expect(menu.querySelector('[data-slot="avatar"]')?.className).toMatch(/(^|\s)hidden(\s|$)/);
-        expect(menu.querySelector('[data-slot="avatar"]')?.className).toContain('group-data-[collapsible=icon]:flex');
+        expect(menu.querySelector('[data-slot="avatar"]')).toBeNull();
         expect(menu.className).toMatch(/(^|\s)h-12(\s|$)/);
         const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
         expect(
@@ -227,6 +226,36 @@ describe('the sidebar', () => {
         expect(label.textContent).toBe('4Comments awaiting review');
         const link = screen.getByRole('link', { name: 'Comments' });
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
+    });
+
+    it("dots a count on the rail in its tone, and a group's menu in its most urgent count's", () => {
+        const badges = {
+            '/admin/posts': { label: '12' },
+            '/admin/categories': { label: '2', color: 'danger' },
+            '/admin/comments': { label: '4', color: 'warning' },
+        };
+        const dots = (container: HTMLElement) =>
+            [...container.querySelectorAll<HTMLElement>('span[aria-hidden="true"].size-2')].map((dot) => dot.className);
+        const flat = renderLayout('/admin/posts', { sidebar: { isCollapsed: true } } as Partial<Panel>, null, {
+            navigationBadges: badges,
+        });
+        const [posts, comments] = dots(flat.container);
+        for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
+        expect(posts).toContain('text-sidebar-muted');
+        expect(comments).toContain('text-warning-text');
+        expect(`${posts} ${comments}`).not.toContain('bg-primary');
+        cleanup();
+
+        const menu = renderLayout(
+            '/admin/posts',
+            {
+                sidebar: { isCollapsed: true },
+                navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper' })),
+            } as Partial<Panel>,
+            null,
+            { navigationBadges: badges },
+        );
+        expect(dots(menu.container)).toEqual([expect.stringContaining('text-danger-text')]);
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {

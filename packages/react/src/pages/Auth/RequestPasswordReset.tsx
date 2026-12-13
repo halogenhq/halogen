@@ -10,11 +10,7 @@ import type { LayoutProps } from '@/types';
 
 type Props = AuthRequestPasswordResetProps;
 
-/**
- * Asks for a link to reset a forgotten password, through the form that the page builds. The answer is the same toast
- * whether or not an account matches, so that the page doesn't tell who has one. "Back to login" is a link, styled as
- * one.
- */
+// The answer is the same toast whether or not an account matches, so that the page doesn't tell who has one.
 export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
     const t = useTranslator();
     const store = useFormStore(form.components, 'create');

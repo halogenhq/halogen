@@ -75,7 +75,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                 className={
                     vertical
                         ? 'shrink-0'
-                        : 'max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
+                        : 'tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
                 }
             >
                 {tabs.map(({ tab, errors, count }) => {

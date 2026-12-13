@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translator } from './i18n';
-import { refusedWriteToasts } from './errors';
+import { errorDescription, refusedWriteToasts } from './errors';
 
 describe('refusedWriteToasts', () => {
     const t = translator({
@@ -40,5 +40,21 @@ describe('refusedWriteToasts', () => {
         expect(refusedWriteToasts({ status: 500, data: '<html>' }, t)).toEqual([
             { status: 'danger', title: 'Server error', body: 'Please try again.' },
         ]);
+    });
+});
+
+describe('errorDescription', () => {
+    const t = translator({
+        translations: {
+            'errors.descriptions.forbidden': 'You may not open this page.',
+            'errors.descriptions.not_found': 'It is gone.',
+        },
+    });
+
+    it("says a 403's and a 410's own message, and any other status's description", () => {
+        expect(errorDescription(t, { status: 403, message: 'Only editors publish.' })).toBe('Only editors publish.');
+        expect(errorDescription(t, { status: 410, message: 'The link expired.' })).toBe('The link expired.');
+        expect(errorDescription(t, { status: 403, message: '' })).toBe('You may not open this page.');
+        expect(errorDescription(t, { status: 404, message: 'Not Found' })).toBe('It is gone.');
     });
 });

@@ -1368,11 +1368,14 @@ describe('the list’s quiet chrome', () => {
         const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
         const current = within(pager).getByRole('button', { name: 'Page 2' });
         expect(current.getAttribute('aria-current')).toBe('page');
-        expect(classes(current)).toEqual(expect.arrayContaining(['bg-accent', 'font-semibold', 'text-foreground']));
+        expect(classes(current)).toEqual(
+            expect.arrayContaining(['bg-(--row-hover)', 'font-semibold', 'text-foreground']),
+        );
         expect(classes(current)).not.toContain('bg-primary');
+        expect(classes(current), 'the accent barely shows on the page').not.toContain('bg-accent');
         const other = within(pager).getByRole('button', { name: 'Page 1' });
         expect(other.hasAttribute('aria-current')).toBe(false);
-        expect(classes(other)).not.toContain('bg-accent');
+        expect(classes(other)).not.toContain('bg-(--row-hover)');
         expect(classes(other)).toEqual(expect.arrayContaining(['h-control-sm', 'min-w-control-sm']));
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('h-control-sm');
     });

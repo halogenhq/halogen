@@ -148,26 +148,24 @@ describe("a host's page that doesn't render", () => {
         const layout = await missingPage('ReportsPage', ['/build/missing-extensions.js']);
 
         expect(layout.title).toBe('Not found');
-        expect(
-            screen.getByText(
-                "ReportsPage can't show, since the asset module /build/missing-extensions.js failed to load.",
-            ),
-        ).toBeTruthy();
+        expect(layout.description).toBe(
+            "ReportsPage can't show, since the asset module /build/missing-extensions.js failed to load.",
+        );
         expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toBeTruthy();
     });
 
     it('names the page that no asset module registers', async () => {
-        await missingPage('ReportsPage', []);
+        const layout = await missingPage('ReportsPage', []);
 
-        expect(screen.getByText('No asset module registers ReportsPage, since the panel loads none.')).toBeTruthy();
+        expect(layout.description).toBe('No asset module registers ReportsPage, since the panel loads none.');
     });
 
     it('says when the code of a registered page fails to load', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         registerHalogenPage('BrokenPage', () => Promise.reject(new Error('404')));
-        await missingPage('BrokenPage', []);
+        const layout = await missingPage('BrokenPage', []);
 
-        expect(screen.getByText('The code of BrokenPage failed to load. Reload the page to try again.')).toBeTruthy();
+        expect(layout.description).toBe('The code of BrokenPage failed to load. Reload the page to try again.');
     });
 });
 

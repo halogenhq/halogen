@@ -245,11 +245,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     );
 }
 
-// The registry's input sits in a filled box; this one keeps a field's plain boundary and surface.
+// The registry's input sits in a filled box of a fixed height; this one keeps a field's plain boundary, surface and
+// the density's control height.
 function SearchInput({ placeholder }: { placeholder: string }) {
     return (
         <div className="p-1 pb-0">
-            <InputGroup className="dark:bg-transparent">
+            <InputGroup className="h-control dark:bg-transparent">
                 <InputGroupAddon>
                     <SearchIcon aria-hidden="true" />
                 </InputGroupAddon>
