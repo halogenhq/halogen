@@ -63,6 +63,7 @@ type PasswordReset struct {
 // route named password.reset, so one panel of an application resets
 // passwords.
 func (p *Panel[U]) PasswordReset() *Panel[U] {
+	p.checks.sets("PasswordReset")
 	p.passwordReset = true
 
 	return p

@@ -7,12 +7,14 @@ import (
 	"go.laravel.com/auth"
 )
 
-// PanelAbility identifies a check on a resource or page in a panel.
+// PanelAbility is an ability that a panel checks: what it guards, and the
+// policy ability that decides it.
 type PanelAbility struct {
-	Subject     string
-	Name        string
-	TakesRecord bool
-	Page        bool
+	// Subject is the slug of the resource or the page that it guards.
+	Subject string
+	// Page is whether it guards a page.
+	Page bool
+	PolicyAbility
 }
 
 type abilityCheck[U any] struct {
@@ -29,14 +31,15 @@ func (p *Panel[U]) Abilities() []PanelAbility {
 	return result
 }
 
-// Allows evaluates a listed ability for user, returning nil for an unknown or record-specific check.
+// Allows evaluates a listed ability for user, after the panel's AuthorizeFunc
+// hooks, returning nil for an unknown or record-specific check.
 func (p *Panel[U]) Allows(ctx context.Context, user *U, ability PanelAbility) (*bool, error) {
 	if ability.TakesRecord {
 		return nil, nil
 	}
 	for _, item := range p.abilityChecks() {
 		if item.ability == ability {
-			allowed, err := isAllowed(item.check(ctx, user))
+			allowed, err := isAllowed(p.grant(ability.PolicyAbility, item.check)(ctx, user))
 			return &allowed, err
 		}
 	}
@@ -56,7 +59,7 @@ func (p *Panel[U]) abilityChecks() []abilityCheck[U] {
 		}
 	}
 	for _, pg := range p.customPages {
-		result = append(result, abilityCheck[U]{PanelAbility{Subject: pg.slug, Page: true, Name: pg.component + "Page::authorize"}, pg.authorize})
+		result = append(result, abilityCheck[U]{PanelAbility{Subject: pg.slug, Page: true, PolicyAbility: pg.ability()}, pg.ownAuthorize})
 	}
 	return result
 }
@@ -65,17 +68,34 @@ func (p *Panel[U]) abilityChecks() []abilityCheck[U] {
 func (pg *Page[D, U]) AccessAbility(name string) *Page[D, U] { pg.abilityName = name; return pg }
 
 func (pg *Page[D, U]) pageCheck() abilityCheck[U] {
+	return abilityCheck[U]{PanelAbility{Subject: pg.path(), Page: true, PolicyAbility: pg.ability()}, pg.access()}
+}
+
+// ability returns the page's access ability, as the inventory names it.
+func (pg *Page[D, U]) ability() PolicyAbility {
 	name := pg.abilityName
 	if name == "" {
 		name = pg.title + "::authorize"
 	}
-	return abilityCheck[U]{PanelAbility{Subject: pg.path(), Page: true, Name: name}, pg.access()}
+
+	return PolicyAbility{Name: name}
+}
+
+// ability returns the custom page's Authorize, as the inventory names it.
+func (c *RegisteredPage[U]) ability() PolicyAbility {
+	return PolicyAbility{Name: c.component + "Page::authorize"}
+}
+
+// ability returns the policy's ability name, such as update, as the
+// inventory names it, which takes a record when takesRecord.
+func (r *Resource[M, U]) ability(name string, takesRecord bool) PolicyAbility {
+	return PolicyAbility{Name: reflect.TypeFor[M]().Name() + "Policy::" + name, TakesRecord: takesRecord}
 }
 
 func (r *Resource[M, U]) resourceChecks() []abilityCheck[U] {
 	var result []abilityCheck[U]
 	add := func(name string, check auth.Ability[U]) {
-		result = append(result, abilityCheck[U]{PanelAbility{Subject: r.labels.Slug, Name: reflect.TypeFor[M]().Name() + "Policy::" + name, TakesRecord: check == nil}, check})
+		result = append(result, abilityCheck[U]{PanelAbility{Subject: r.labels.Slug, PolicyAbility: r.ability(name, check == nil)}, check})
 	}
 	add("view_any", r.policy.ViewAny())
 	add("create", r.policy.Create())

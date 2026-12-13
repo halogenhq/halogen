@@ -288,6 +288,7 @@ const sessionLockDefault = 10 * time.Second
 // the next request of its session in. A lock shorter than a second stops
 // the boot.
 func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
+	p.checks.sets("SessionLock")
 	if lock < time.Second {
 		p.checks.problem(fmt.Errorf("its SessionLock(%s) is shorter than a second, the least that a cache lock lasts: give it one or more", lock))
 	}
@@ -302,6 +303,7 @@ func (p *Panel[U]) SessionLock(lock time.Duration) *Panel[U] {
 // which the renderer sends a visit once more. A wait of zero answers at
 // once, and a negative one stops the boot.
 func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
+	p.checks.sets("SessionLockWait")
 	if wait < 0 {
 		p.checks.problem(fmt.Errorf("its SessionLockWait(%s) is negative: wait zero or more", wait))
 	}
@@ -314,6 +316,7 @@ func (p *Panel[U]) SessionLockWait(wait time.Duration) *Panel[U] {
 // outside the panel: each writes back the whole session it read, so of two
 // that overlap, the one that ends last undoes what the other wrote.
 func (p *Panel[U]) WithoutSessionLock() *Panel[U] {
+	p.checks.sets("WithoutSessionLock")
 	p.sessionLock.without = true
 
 	return p

@@ -329,9 +329,11 @@ func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Re
 	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
 		return err
 	}
-	declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar])
+	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar]); err != nil {
+		return err
+	}
 
-	return err
+	return r.declareAdditions(ctx, declared)
 }
 
 // boundActions returns the resource's actions in place.

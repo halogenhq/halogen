@@ -21,6 +21,9 @@ type ActionTarget struct {
 	Probe *Probe
 	Model reflect.Type
 	User  reflect.Type
+	// Resource is the resource that a panel adds an action of every
+	// resource to, nil for a resource's own actions.
+	Resource any
 }
 
 // ActionItem is an action or a group of actions, one of its fields set.
@@ -185,6 +188,10 @@ type Action struct {
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
 	Authorize func(ctx context.Context, record any) error
+	// Ability is the ability of the resource's policy that an action that
+	// the panel adds to every resource needs, which the panel checks before
+	// its Authorize, "" for a resource's own action.
+	Ability string
 	// Inputs are the fields of the action's modal, which Prepare validates
 	// and whose files a run stores.
 	Inputs []Input

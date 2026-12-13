@@ -33,12 +33,22 @@ type Accounts[U auth.Authenticatable, P any] struct {
 	guests, impersonation, changeEmail bool
 	providers                          []*Provider
 	link                               func(context.Context, *social.Profile) (*U, error)
+	sets                               func(setting string)
 	AccountRoutes[U]
 }
 
-// NewAccounts gives panel the default three-hour confirmation window.
-func NewAccounts[U auth.Authenticatable, P any](panel P) Accounts[U, P] {
-	return Accounts[U, P]{panel: panel, timeout: 3 * time.Hour}
+// NewAccounts gives panel the default three-hour confirmation window. sets,
+// if not nil, notes each setting of one value that a setter sets, such as
+// Registration, which the panel's boot holds its plugins to.
+func NewAccounts[U auth.Authenticatable, P any](panel P, sets func(setting string)) Accounts[U, P] {
+	return Accounts[U, P]{panel: panel, timeout: 3 * time.Hour, sets: sets}
+}
+
+// set notes that a setter sets setting.
+func (a *Accounts[U, P]) set(setting string) {
+	if a.sets != nil {
+		a.sets(setting)
+	}
 }
 
 // AccountRoutes connects account handlers to the panel's login and page services.
@@ -173,7 +183,11 @@ func (page *Registration[U]) check(login string) error {
 }
 
 // Registration offers sign-up on the panel's login page.
-func (a *Accounts[U, P]) Registration(page *Registration[U]) P { a.registration = page; return a.panel }
+func (a *Accounts[U, P]) Registration(page *Registration[U]) P {
+	a.set("Registration")
+	a.registration = page
+	return a.panel
+}
 
 // RegistrationURL returns the sign-up link for the login page.
 func (a *Accounts[U, P]) RegistrationURL(ctx context.Context) schema.Nullable[string] {

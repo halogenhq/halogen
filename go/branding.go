@@ -40,6 +40,7 @@ type panelLook[U any] struct {
 // Favicon sets the icon of the panel's pages in the browser's tab, at url,
 // such as /favicon.svg.
 func (p *Panel[U]) Favicon(url string) *Panel[U] {
+	p.checks.sets("Favicon")
 	p.look.favicon = url
 
 	return p
@@ -48,6 +49,7 @@ func (p *Panel[U]) Favicon(url string) *Panel[U] {
 // TouchIcon sets the icon that a phone shows for the panel on its home
 // screen, at url, such as /apple-touch-icon.png, a 180 px square PNG.
 func (p *Panel[U]) TouchIcon(url string) *Panel[U] {
+	p.checks.sets("TouchIcon")
 	p.look.touchIcon = url
 
 	return p
@@ -57,6 +59,7 @@ func (p *Panel[U]) TouchIcon(url string) *Panel[U] {
 // brand name, the panel's path, the TouchIcon and the ThemeColor, so that the
 // panel installs as an app of its own.
 func (p *Panel[U]) Manifest() *Panel[U] {
+	p.checks.sets("Manifest")
 	p.look.manifest = true
 
 	return p
@@ -66,6 +69,7 @@ func (p *Panel[U]) Manifest() *Panel[U] {
 // as a phone's status bar, in light and dark mode:
 // halogen.NewThemeColor("#f8f9fb").Dark("#0d0e11"), the page's own.
 func (p *Panel[U]) ThemeColor(color *ThemeColor) *Panel[U] {
+	p.checks.sets("ThemeColor")
 	p.look.themeColor = color
 	if color != nil {
 		for _, problem := range color.problems {
@@ -80,6 +84,7 @@ func (p *Panel[U]) ThemeColor(color *ThemeColor) *Panel[U] {
 // user menu: schema.ThemeModeSystem, which follows the system's color
 // scheme, unless set.
 func (p *Panel[U]) DefaultThemeMode(mode schema.ThemeMode) *Panel[U] {
+	p.checks.sets("DefaultThemeMode")
 	p.look.defaultMode = mode
 
 	return p
@@ -88,6 +93,7 @@ func (p *Panel[U]) DefaultThemeMode(mode schema.ThemeMode) *Panel[U] {
 // WithoutDarkMode shows every page light, without the user menu's theme
 // choice.
 func (p *Panel[U]) WithoutDarkMode() *Panel[U] {
+	p.checks.sets("DefaultThemeMode")
 	p.look.defaultMode, p.look.withoutSwitcher = schema.ThemeModeLight, true
 
 	return p
@@ -95,6 +101,7 @@ func (p *Panel[U]) WithoutDarkMode() *Panel[U] {
 
 // ForceDarkMode shows every page dark, without the user menu's theme choice.
 func (p *Panel[U]) ForceDarkMode() *Panel[U] {
+	p.checks.sets("DefaultThemeMode")
 	p.look.defaultMode, p.look.withoutSwitcher = schema.ThemeModeDark, true
 
 	return p
@@ -103,6 +110,7 @@ func (p *Panel[U]) ForceDarkMode() *Panel[U] {
 // WithoutThemeSwitcher leaves the theme choice out of the user menu, so that
 // every page has the DefaultThemeMode, whatever a user chose before.
 func (p *Panel[U]) WithoutThemeSwitcher() *Panel[U] {
+	p.checks.sets("WithoutThemeSwitcher")
 	p.look.withoutSwitcher = true
 
 	return p
@@ -111,17 +119,20 @@ func (p *Panel[U]) WithoutThemeSwitcher() *Panel[U] {
 // Font sets the panel's text in font instead of Inter:
 // halogen.NewFont("Lexend").URL("/fonts/lexend.css").
 func (p *Panel[U]) Font(font *Font) *Panel[U] {
+	p.checks.sets("Font")
 	return p.setFont(0, font)
 }
 
 // MonoFont sets code, slugs and other monospaced text in font instead of
 // JetBrains Mono.
 func (p *Panel[U]) MonoFont(font *Font) *Panel[U] {
+	p.checks.sets("MonoFont")
 	return p.setFont(1, font)
 }
 
 // SerifFont sets the theme's serif font, the system's serif unless set.
 func (p *Panel[U]) SerifFont(font *Font) *Panel[U] {
+	p.checks.sets("SerifFont")
 	return p.setFont(2, font)
 }
 
@@ -137,6 +148,7 @@ func (p *Panel[U]) setFont(kind int, font *Font) *Panel[U] {
 // Colors replaces the default theme's colors with those that colors derives
 // from brand colors.
 func (p *Panel[U]) Colors(colors *Colors) *Panel[U] {
+	p.checks.sets("Colors")
 	p.look.colors = colors
 	if colors != nil {
 		for _, problem := range colors.problems {
@@ -154,6 +166,7 @@ func (p *Panel[U]) Colors(colors *Colors) *Panel[U] {
 // which joins the panel's Inertia version. The panel fails to boot when the
 // public directory has no file there.
 func (p *Panel[U]) Theme(url string) *Panel[U] {
+	p.checks.sets("Theme")
 	if !strings.HasPrefix(url, "/") || strings.HasPrefix(url, "//") || strings.ContainsAny(url, "?#") {
 		p.checks.problem(fmt.Errorf("the theme %q isn't a path of the public directory, such as /build/halogen/theme.css, whose file the panel hashes: compile it there", url))
 	}
@@ -166,6 +179,7 @@ func (p *Panel[U]) Theme(url string) *Panel[U] {
 // one that their stored portrait's path gives, or nil for their initials.
 // Without it, the panel shows their avatar_url attribute.
 func (p *Panel[U]) UserAvatarFunc(avatar func(user *U) *string) *Panel[U] {
+	p.checks.sets("UserAvatarFunc")
 	p.look.userAvatar = avatar
 
 	return p
@@ -575,7 +589,7 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "appearance", string(choice))
 	inertia.ViewData(r, "modules", modules)
 	inertia.ViewData(r, "stylesheet", stylesheet)
-	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(stylesheets))
+	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(append(p.themeLinks(r), stylesheets...)))
 	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
 	inertia.ViewData(r, "preloads", func(component string) []string {
 		files := p.assets.bundle.preloads(component)

@@ -306,7 +306,7 @@ func (pg *Page[D, U]) boot() error {
 
 // allows returns nil when the user on ctx may open the page.
 func (pg *Page[D, U]) allows(ctx context.Context) error {
-	return authorizeWith(ctx, pg.access)
+	return authorizeWith(ctx, grantedWith(ctx, pg.ability(), pg.access))
 }
 
 // submitDenial returns the message of the denial that keeps the user on ctx
@@ -434,7 +434,9 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		FileURLs:  schema.FileURLs{},
 		IsProfile: p.profile == PanelPage[U](pg),
 	}
-	p.profileFactors(r, &props)
+	if err := p.profileFactors(r, &props); err != nil {
+		return web.Fail(err)
+	}
 	if data != nil {
 		record, err := pg.record(data, access)
 		if err != nil {
@@ -666,6 +668,7 @@ func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
 // user's password, which asks for the current one and logs the user out of
 // their other sessions.
 func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
+	p.checks.sets("Profile")
 	p.profile = page
 
 	return p.Pages(page)

@@ -35,6 +35,11 @@ type Panel[U auth.Authenticatable] struct {
 	discussions           panelDiscussions[U]
 	collaboration         panelCollaboration
 	palette               searchPalette
+	searchProviders       []GlobalSearchProvider[U]
+	grants                []func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)
+	resourcesFuncs        []func(resource ResourceIdentity, additions *ResourceAdditions[U]) *ResourceAdditions[U]
+	additions             map[AnyResource]*boundAdditions[U]
+	presets               []*Theme
 	id                    string
 	path                  string
 	brandName             string
@@ -70,6 +75,7 @@ type Panel[U auth.Authenticatable] struct {
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
 	mfa                   *factors.MultiFactorAuthentication[U]
+	factorActions         map[string][]*bind.Action
 	passwordReset         bool
 	account               accountOptions
 	customPages           []*RegisteredPage[U]
@@ -97,7 +103,7 @@ type Panel[U auth.Authenticatable] struct {
 // access denies gets its denial.
 func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[U] {
 	p := &Panel[U]{id: id, path: "/" + id, loginField: "email", access: access, encryptHistory: true}
-	p.Accounts = factors.NewAccounts[U](p)
+	p.Accounts = factors.NewAccounts[U](p, p.checks.sets)
 	p.shell.clusterTarget = p.clusterTarget
 
 	return p
@@ -105,6 +111,7 @@ func NewPanel[U auth.Authenticatable](id string, access auth.Ability[U]) *Panel[
 
 // Path serves the panel at path, such as /admin, in place of /id.
 func (p *Panel[U]) Path(path string) *Panel[U] {
+	p.checks.sets("Path")
 	p.path = "/" + strings.Trim(path, "/")
 
 	return p
@@ -113,6 +120,7 @@ func (p *Panel[U]) Path(path string) *Panel[U] {
 // BrandName sets the name at the top of the panel, which is the application's
 // name, APP_NAME, unless set.
 func (p *Panel[U]) BrandName(name string) *Panel[U] {
+	p.checks.sets("BrandName")
 	p.brandName = name
 
 	return p
@@ -121,6 +129,7 @@ func (p *Panel[U]) BrandName(name string) *Panel[U] {
 // LoginField sets the user's attribute that they log in with, "email" unless
 // set.
 func (p *Panel[U]) LoginField(field string) *Panel[U] {
+	p.checks.sets("LoginField")
 	p.loginField = field
 
 	return p
@@ -134,6 +143,7 @@ func (p *Panel[U]) LoginField(field string) *Panel[U] {
 // Without it, the panel shows the user's name attribute, or else their
 // login.
 func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
+	p.checks.sets("UserNameFunc")
 	p.userName = name
 
 	return p
@@ -143,6 +153,7 @@ func (p *Panel[U]) UserNameFunc(name func(user *U) string) *Panel[U] {
 // renderer's package constructs, which the application also lists as a
 // package.
 func (p *Panel[U]) Renderer(renderer Renderer) *Panel[U] {
+	p.checks.sets("Renderer")
 	p.renderer = renderer
 
 	return p
@@ -182,6 +193,7 @@ func (p *Panel[U]) DatabaseTransactions() *Panel[U] {
 // once it creates a record, its edit page unless set. A resource's
 // CreatePageRedirectFunc overrides it.
 func (p *Panel[U]) ResourceCreatePageRedirect(page RedirectPage) *Panel[U] {
+	p.checks.sets("ResourceCreatePageRedirect")
 	p.createPageRedirect = page
 
 	return p
@@ -191,6 +203,7 @@ func (p *Panel[U]) ResourceCreatePageRedirect(page RedirectPage) *Panel[U] {
 // it saves a record, the edit page unless set. A resource's
 // EditPageRedirectFunc overrides it.
 func (p *Panel[U]) ResourceEditPageRedirect(page RedirectPage) *Panel[U] {
+	p.checks.sets("ResourceEditPageRedirect")
 	p.editPageRedirect = page
 
 	return p
@@ -205,6 +218,7 @@ func (p *Panel[U]) ResourceEditPageRedirect(page RedirectPage) *Panel[U] {
 // Each request gets its panel's, so a resource that two panels share takes
 // each one's.
 func (p *Panel[U]) FormDefaults(defaults *FormDefaults) *Panel[U] {
+	p.checks.sets("FormDefaults")
 	p.formDefaults = defaults.settings
 
 	return p
@@ -248,14 +262,18 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 	return d
 }
 
-// Register installs the panel in an application: its routes, under its own
-// middleware stack, and its root view. It fails with every problem of the
+// Register installs the panel in an application: what its plugins install,
+// its routes, under its own middleware stack, and its root view, then boots
+// its plugins. It fails with every problem of the
 // panel's configuration, such as a field that isn't a column of its
 // resource's model or two resources with one slug, so that the application
 // fails when it starts rather than on a request. Laravel may call it more
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
+		return err
+	}
+	if err := p.installPlugins(app); err != nil {
 		return err
 	}
 	if p.notifications.store != nil && !p.notifications.store.IsRegistered() {
@@ -294,6 +312,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	p.listenForActivity(app)
 	p.schedulePrune(app)
 	p.registerTransfers(app)
+	p.rememberOrder(app.Config())
 
 	return p.bootExtensions()
 }
@@ -358,6 +377,7 @@ func (p *Panel[U]) problems() []error {
 		problems = append(problems, p.ownershipProblems(resource, owner)...)
 	}
 	problems = append(problems, p.wireParentOwners(booted)...)
+	problems = append(problems, p.bindAdditions(booted)...)
 	for i, page := range p.customPages {
 		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
 		for _, problem := range page.boot() {
@@ -435,6 +455,7 @@ func (p *Panel[U]) managerProblems(booted map[AnyResource]bool) []error {
 // brand name in the sidebar and on the login page. The brand name stays its
 // text alternative and the page titles' suffix.
 func (p *Panel[U]) BrandLogo(url string) *Panel[U] {
+	p.checks.sets("BrandLogo")
 	p.shell.brand.BrandLogo = &url
 
 	return p
@@ -443,6 +464,7 @@ func (p *Panel[U]) BrandLogo(url string) *Panel[U] {
 // DarkModeBrandLogo shows the logo at url in dark mode instead of the
 // BrandLogo.
 func (p *Panel[U]) DarkModeBrandLogo(url string) *Panel[U] {
+	p.checks.sets("DarkModeBrandLogo")
 	p.shell.brand.DarkModeBrandLogo = &url
 
 	return p
@@ -450,6 +472,7 @@ func (p *Panel[U]) DarkModeBrandLogo(url string) *Panel[U] {
 
 // BrandLogoHeight sets the logo's height, a CSS length such as 2rem.
 func (p *Panel[U]) BrandLogoHeight(height string) *Panel[U] {
+	p.checks.sets("BrandLogoHeight")
 	p.shell.brand.BrandLogoHeight = &height
 
 	return p
@@ -458,6 +481,7 @@ func (p *Panel[U]) BrandLogoHeight(height string) *Panel[U] {
 // BrandLogoCollapsed shows the logo at url, such as a square mark, while
 // the sidebar is collapsed to its icons.
 func (p *Panel[U]) BrandLogoCollapsed(url string) *Panel[U] {
+	p.checks.sets("BrandLogoCollapsed")
 	p.shell.brand.BrandLogoCollapsed = &url
 
 	return p
@@ -466,6 +490,7 @@ func (p *Panel[U]) BrandLogoCollapsed(url string) *Panel[U] {
 // Density sets how much room the panel's controls, rows and sections take,
 // comfortable unless set.
 func (p *Panel[U]) Density(density schema.Density) *Panel[U] {
+	p.checks.sets("Density")
 	p.shell.brand.Density = density
 
 	return p
@@ -473,6 +498,7 @@ func (p *Panel[U]) Density(density schema.Density) *Panel[U] {
 
 // MaxContentWidth sets how wide the pages' content grows.
 func (p *Panel[U]) MaxContentWidth(width schema.Width) *Panel[U] {
+	p.checks.sets("MaxContentWidth")
 	p.shell.brand.MaxContentWidth = width
 
 	return p
@@ -481,6 +507,7 @@ func (p *Panel[U]) MaxContentWidth(width schema.Width) *Panel[U] {
 // SimplePageMaxContentWidth sets how wide the content of a page outside the
 // panel's layout grows, such as the login page's.
 func (p *Panel[U]) SimplePageMaxContentWidth(width schema.Width) *Panel[U] {
+	p.checks.sets("SimplePageMaxContentWidth")
 	p.shell.brand.SimplePageMaxContentWidth = width
 
 	return p
@@ -526,6 +553,7 @@ func (p *Panel[U]) WithoutTopbar() *Panel[U] {
 // SubNavigationPosition sets where a record's pages show their
 // sub-navigation.
 func (p *Panel[U]) SubNavigationPosition(position schema.SubNavigationPosition) *Panel[U] {
+	p.checks.sets("SubNavigationPosition")
 	p.shell.brand.SubNavigationPosition = position
 
 	return p
@@ -534,6 +562,7 @@ func (p *Panel[U]) SubNavigationPosition(position schema.SubNavigationPosition) 
 // UserMenuPosition sets where the user menu shows, at the end of the bar
 // above the page unless set.
 func (p *Panel[U]) UserMenuPosition(position schema.UserMenuPosition) *Panel[U] {
+	p.checks.sets("UserMenuPosition")
 	p.shell.menuPosition = position
 
 	return p

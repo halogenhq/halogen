@@ -60,6 +60,7 @@ type catalog struct {
 // <html lang dir> follows the locale, and the catalog's layout.direction
 // message sets the direction, ltr or rtl.
 func (p *Panel[U]) Locale(locale string) *Panel[U] {
+	p.checks.sets("Locale")
 	p.languages.locale = locale
 
 	return p
@@ -77,6 +78,7 @@ func (p *Panel[U]) Locale(locale string) *Panel[U] {
 //		return r.Header.Get("Accept-Language"), nil
 //	})
 func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, error)) *Panel[U] {
+	p.checks.sets("LocaleFunc")
 	p.languages.localeFunc = locale
 
 	return p
@@ -112,6 +114,7 @@ func (p *Panel[U]) Locales(locales ...string) *Panel[U] {
 //		return model.Update(ctx, user, db.Values{"locale": locale})
 //	})
 func (p *Panel[U]) OnLocaleChanged(save func(ctx context.Context, user *U, locale string) error) *Panel[U] {
+	p.checks.sets("OnLocaleChanged")
 	p.languages.onLocaleChanged = save
 
 	return p
@@ -153,6 +156,7 @@ func (p *Panel[U]) Catalog(catalog i18n.AnyCatalog) *Panel[U] {
 // set. A host's code reads the request's zone with [i18n.Timezone]. The
 // panel fails to boot when zone isn't a zone of the IANA database.
 func (p *Panel[U]) Timezone(zone string) *Panel[U] {
+	p.checks.sets("Timezone")
 	p.languages.timezone = zone
 
 	return p
@@ -164,6 +168,7 @@ func (p *Panel[U]) Timezone(zone string) *Panel[U] {
 //
 //	panel.Timezone("Asia/Ho_Chi_Minh").TimezoneFunc(func(user *models.User) string { return user.Timezone })
 func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
+	p.checks.sets("TimezoneFunc")
 	p.languages.timezoneFunc = zone
 
 	return p
@@ -177,6 +182,7 @@ func (p *Panel[U]) TimezoneFunc(zone func(user *U) string) *Panel[U] {
 // reads the request's with [i18n.FormattingLocale]. The panel fails to boot
 // when locale isn't a BCP 47 language tag, such as vi_VN.
 func (p *Panel[U]) FormattingLocale(locale string) *Panel[U] {
+	p.checks.sets("FormattingLocale")
 	p.languages.formattingLocale = locale
 
 	return p
@@ -187,6 +193,7 @@ func (p *Panel[U]) FormattingLocale(locale string) *Panel[U] {
 // language tag, gets the panel's FormattingLocale, or else the request's
 // locale.
 func (p *Panel[U]) FormattingLocaleFunc(locale func(r *web.Request, user *U) (string, error)) *Panel[U] {
+	p.checks.sets("FormattingLocaleFunc")
 	p.languages.formattingLocaleFunc = locale
 
 	return p

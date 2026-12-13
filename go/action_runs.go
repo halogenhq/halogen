@@ -97,11 +97,15 @@ func (r *Resource[M, U]) matchingKeys(ctx context.Context, query schema.TableQue
 // placed returns the resource's actions in place, or the defaults of a
 // resource that declares none of its own.
 func (pg *resourcePages[U]) placed(place actionPlace) []bind.ActionItem {
+	placed := defaultActions()[place]
 	if lists, ok := pg.resource.(actionLists); ok {
-		return lists.boundActions(place)
+		placed = lists.boundActions(place)
+	}
+	if added := pg.panel.addedTo(pg.resource); added != nil && pg.manager == nil {
+		placed = slices.Concat(placed, added.actions[place])
 	}
 
-	return defaultActions()[place]
+	return placed
 }
 
 // recordAction returns the action named name that a record offers on the

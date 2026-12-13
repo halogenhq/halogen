@@ -50,6 +50,7 @@ type panelNotifications struct {
 // then stores one. The bell reloads the count every 30 seconds unless
 // DatabaseNotificationsPollingInterval sets another interval.
 func (p *Panel[U]) DatabaseNotifications(notifications *databasenotifications.Notifications) *Panel[U] {
+	p.checks.sets("DatabaseNotifications")
 	p.notifications.store = notifications
 
 	return p
@@ -59,6 +60,7 @@ func (p *Panel[U]) DatabaseNotifications(notifications *databasenotifications.No
 // unread count of the users' notifications, 30 seconds unless set. The panel
 // fails to register when interval is shorter than a millisecond.
 func (p *Panel[U]) DatabaseNotificationsPollingInterval(interval time.Duration) *Panel[U] {
+	p.checks.sets("DatabaseNotificationsPollingInterval")
 	p.notifications.pollingInterval, p.notifications.withoutPolling = interval, false
 
 	return p
@@ -76,6 +78,7 @@ func (p *Panel[U]) WithoutDatabaseNotificationsPolling() *Panel[U] {
 // notifications sits: in the header above the page, its place unless set,
 // or in the sidebar, above the user menu.
 func (p *Panel[U]) DatabaseNotificationsPosition(position schema.DatabaseNotificationsPosition) *Panel[U] {
+	p.checks.sets("DatabaseNotificationsPosition")
 	p.notifications.position = position
 
 	return p
@@ -85,6 +88,7 @@ func (p *Panel[U]) DatabaseNotificationsPosition(position schema.DatabaseNotific
 // of the page, at its start, center or end, which follow the writing
 // direction. They show at the bottom end unless set.
 func (p *Panel[U]) NotificationsPosition(position schema.NotificationsPosition) *Panel[U] {
+	p.checks.sets("NotificationsPosition")
 	p.notifications.toasts = position
 
 	return p

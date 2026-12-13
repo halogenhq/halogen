@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -16,16 +17,35 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-func (p *Panel[U]) profileFactors(r *web.Request, props *schema.PagesShowProps) {
-	if props.IsProfile && p.mfa != nil {
-		props.MultiFactorAuthentication = schema.NewNullable(p.mfa.State(auth.User[U](r)))
+func (p *Panel[U]) profileFactors(r *web.Request, props *schema.PagesShowProps) error {
+	if !props.IsProfile || p.mfa == nil {
+		return nil
 	}
+	state, err := p.factorState(r, auth.User[U](r))
+	props.MultiFactorAuthentication = schema.NewNullable(state)
+
+	return err
+}
+
+// factorState returns what the user's profile and the set-up page show of
+// their second factors, the host's and the plugins' own providers among
+// them.
+func (p *Panel[U]) factorState(ctx context.Context, user *U) (schema.MultiFactorAuthenticationState, error) {
+	state := p.mfa.State(user)
+	providers, err := p.factorStates(ctx, user)
+	state.Providers = providers
+
+	return state, err
 }
 
 func (p *Panel[U]) showSetup(r *web.Request) *web.Response {
 	user := auth.User[U](r)
+	state, err := p.factorState(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props := schema.AuthSetUpRequiredMultiFactorAuthenticationProps{
-		MultiFactorAuthentication: p.mfa.State(user),
+		MultiFactorAuthentication: state,
 		ContinueURL:               schema.Null[string](),
 	}
 	if p.mfa.IsEnabled(user) {

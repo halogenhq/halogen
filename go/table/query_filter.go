@@ -266,23 +266,7 @@ func (f *QueryFilter) bind(*bind.Probe) (schema.Filter, bind.Filter, error) {
 			if err != nil || !ok {
 				return nil, err
 			}
-			probe := bound.probe(input)
-			var chips []schema.FilterIndicator
-			for _, indicator := range indicators(input) {
-				chip := schema.FilterIndicator{Label: indicator.label}
-				if indicator.removable {
-					chip.Removable = new(true)
-				}
-				if indicator.field != nil {
-					field, err := probe.Resolve(indicator.field)
-					if err != nil {
-						return nil, fmt.Errorf("the %s filter's indicator %q: %w", name, indicator.label, err)
-					}
-					chip.Field = new(field.Column)
-				}
-				chips = append(chips, chip)
-			}
-			return chips, nil
+			return chips(name, indicators(input), bound.probe(input))
 		}
 	}
 
@@ -410,6 +394,28 @@ func memberType(t reflect.Type, key string) reflect.Type {
 	}
 
 	return nil
+}
+
+// chips returns the schema of the filter name's indicators, whose fields
+// probe resolves.
+func chips(name string, indicators []*Indicator, probe *bind.Probe) ([]schema.FilterIndicator, error) {
+	var chips []schema.FilterIndicator
+	for _, indicator := range indicators {
+		chip := schema.FilterIndicator{Label: indicator.label}
+		if indicator.removable {
+			chip.Removable = new(true)
+		}
+		if indicator.field != nil {
+			field, err := probe.Resolve(indicator.field)
+			if err != nil {
+				return nil, fmt.Errorf("the %s filter's indicator %q: %w", name, indicator.label, err)
+			}
+			chip.Field = new(field.Column)
+		}
+		chips = append(chips, chip)
+	}
+
+	return chips, nil
 }
 
 // Indicator is a chip above the list that says what a query filter with a

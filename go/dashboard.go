@@ -48,6 +48,7 @@ type Dashboard[U auth.Authenticatable, F any] struct {
 	filters           func(probe *bind.Probe, f *F) (bind.Form, error)
 	widgets           []WidgetItem
 	actions           []ActionItem
+	without           []string
 
 	booted       bool
 	bootErr      error
@@ -183,6 +184,7 @@ func (d *Dashboard[U, F]) HeaderActions(items ...ActionItem) *Dashboard[U, F] {
 type DashboardPage[U auth.Authenticatable] interface {
 	boot() error
 	isHome() bool
+	leftOut() []string
 	path() string
 	routes(route *routing.Router, panel *Panel[U])
 	show(r *web.Request, panel *Panel[U]) *web.Response
@@ -345,6 +347,7 @@ func (d *Dashboard[U, F]) authorize(ctx context.Context) error {
 // builds, which HomeURLFunc takes. The panel fails to boot when a dashboard
 // is its home.
 func (p *Panel[U]) HomeURL(url string) *Panel[U] {
+	p.checks.sets("HomeURL")
 	p.home = &homeURL[U]{url: url, setter: "HomeURL"}
 
 	return p
@@ -360,6 +363,7 @@ func (p *Panel[U]) HomeURL(url string) *Panel[U] {
 //		return admin.Orders().IndexURL(ctx)
 //	})
 func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, error)) *Panel[U] {
+	p.checks.sets("HomeURLFunc")
 	p.home = &homeURL[U]{build: url, setter: "HomeURLFunc"}
 
 	return p
@@ -434,7 +438,7 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 		return web.Fail(err)
 	}
 	if d.isHome() {
-		extra, err := panel.widgetProps(r, panel.homeWidgets(widgets), bind.WidgetRun{}, lazy)
+		extra, err := panel.widgetProps(r, panel.homeWidgets(widgets, d.without), bind.WidgetRun{}, lazy)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -480,11 +484,11 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 }
 
 // homeWidgets returns the panel's widgets that its home dashboard shows
-// after own: those that own doesn't list.
-func (p *Panel[U]) homeWidgets(own []bind.Widget) []bind.Widget {
+// after own: those that own doesn't list and without doesn't name.
+func (p *Panel[U]) homeWidgets(own []bind.Widget, without []string) []bind.Widget {
 	var added []bind.Widget
 	for _, widget := range p.boundWidgets {
-		if !slices.ContainsFunc(own, func(mine bind.Widget) bool { return mine.Name == widget.Name }) {
+		if !slices.ContainsFunc(own, func(mine bind.Widget) bool { return mine.Name == widget.Name }) && !slices.Contains(without, widget.Name) {
 			added = append(added, widget)
 		}
 	}
@@ -751,7 +755,7 @@ func (p *Panel[U]) dashboardProblems() []error {
 	}
 	p.boundWidgets = bound
 
-	return problems
+	return append(problems, p.leftOutProblems()...)
 }
 
 // base returns the path of the panel's pages for the request: the panel's

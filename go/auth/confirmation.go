@@ -60,6 +60,7 @@ func IsPasswordConfirmed(ctx context.Context) bool {
 
 // PasswordConfirmation sets how long a user's confirmation remains valid.
 func (a *Accounts[U, P]) PasswordConfirmation(timeout time.Duration) P {
+	a.set("PasswordConfirmation")
 	a.timeout = timeout
 	return a.panel
 }

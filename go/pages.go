@@ -206,11 +206,13 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		return indexRows{}, err
 	}
 	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
+	keys := make([]string, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
 		key, err := pg.resource.RouteKey(row)
 		if err != nil {
 			return indexRows{}, err
 		}
+		keys = append(keys, key)
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
@@ -226,6 +228,11 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 	}
 	if err := pg.labelCells(r, listing.Records); err != nil {
 		return indexRows{}, err
+	}
+	if rows := recordRows(listing.Records); len(rows) == len(keys) {
+		if err := pg.addedValues(r, rows, keys); err != nil {
+			return indexRows{}, err
+		}
 	}
 	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
 		return indexRows{}, err

@@ -62,6 +62,7 @@ const quotaLock = 30 * time.Second
 // bucket's policy, which the panel can't read, decides whether its files
 // are public.
 func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
+	p.checks.sets("FilesDisk")
 	p.filesDisk = disk
 
 	return p
@@ -145,6 +146,7 @@ func isPublicDisk(filesystems config.Filesystems, name string, depth int) bool {
 // waiting for a save, within their day: an upload past it is a 422 until the
 // user saves or the prune deletes the others.
 func (p *Panel[U]) MaxPendingUploadBytes(bytes int64) *Panel[U] {
+	p.checks.sets("MaxPendingUploadBytes")
 	p.maxPendingUploadBytes = bytes
 
 	return p
@@ -1296,15 +1298,7 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 	if len(r.list.Images) == 0 {
 		return nil
 	}
-	var rows []schema.ResourceRecord
-	switch {
-	case records.Paginator != nil:
-		rows = records.Paginator.Data
-	case records.Simple != nil:
-		rows = records.Simple.Data
-	case records.Cursor != nil:
-		rows = records.Cursor.Data
-	}
+	rows := recordRows(*records)
 	for _, row := range rows {
 		var key any
 		_ = json.Unmarshal(row[r.routeKey], &key)

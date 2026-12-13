@@ -27,7 +27,7 @@ type reorderer interface {
 // the list loaded, and writes nothing then. A key that names no record of
 // the scope is a 404.
 func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
-	if err := authorizeWith(req, r.policy.Reorder); err != nil {
+	if err := authorizeWith(req, grantedWith(req, r.ability("reorder", false), r.policy.Reorder)); err != nil {
 		return false, err
 	}
 	order := r.list.Reorder
