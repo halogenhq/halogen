@@ -1,5 +1,6 @@
 import {
     describeError,
+    errorDescription,
     isMember,
     matches,
     navigationItems,
@@ -9,30 +10,25 @@ import {
 } from '@halogenhq/core';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
 type Props = Omit<ErrorProps, keyof SharedProps> & {
-    /** What the page says in place of its status's message, as for a host's page that doesn't render. */
+    // What the page says in place of its status's message, as for a host's page that doesn't render.
     description?: string;
 };
 
-/**
- * The page of a visit that failed, such as to a record that doesn't exist or a page the policy denies. A member of the
- * panel sees it inside the panel's layout, under breadcrumbs to the sidebar's item that the URL belongs to; anyone
- * else on a page of its own. A `403` shows the policy's message, and a `410` what expired, both written for the user.
- * Go back returns where the user came from, and a logged-in user, a member or not, also has a link to the panel's
- * home, named by what it leads to, which a page opened in a new tab offers alone; a guest is offered the login.
- */
-export default function Error({ error, description: own }: Props) {
+// A member sees the page inside the panel's layout, whose header says the message; anyone else on a page of its own.
+// A page opened in a new tab has no way back, so a logged-in user also has a link to the panel's home, and a guest the
+// login.
+export default function Error({ error, description }: Props) {
     const props = usePage().props;
     const t = useTranslator();
-    const { title, description } = describeError(t, error.status);
+    const { title } = describeError(t, error.status);
     const member = isMember(props);
-    const message =
-        own ?? ((error.status === 403 || error.status === 410) && error.message ? error.message : description);
     const actions = (
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className={cn('flex flex-wrap gap-2', !member && 'justify-center')}>
             {window.history.length > 1 && (
                 <Button variant="outline" onClick={() => window.history.back()}>
                     {t('errors.actions.back')}
@@ -50,14 +46,7 @@ export default function Error({ error, description: own }: Props) {
         </div>
     );
 
-    if (member) {
-        return (
-            <div className="flex flex-col items-start gap-region">
-                <p className="page-description">{message}</p>
-                {actions}
-            </div>
-        );
-    }
+    if (member) return actions;
 
     return (
         <main
@@ -68,29 +57,32 @@ export default function Error({ error, description: own }: Props) {
             <div className="flex max-w-md flex-col items-center gap-1">
                 <p className="text-label text-muted-foreground">{error.status}</p>
                 <h1 className="page-title">{title}</h1>
-                <p className="page-description">{message}</p>
+                <p className="page-description">{description ?? errorDescription(t, error)}</p>
             </div>
             {actions}
         </main>
     );
 }
 
-/**
- * What the panel's home is called: the navigation's item that it leads to, such as a portal's drafts, the dashboard
- * when the panel's home is its own, or else the panel.
- */
+// The navigation's item that the panel's home leads to, such as a portal's drafts, the dashboard when the home is the
+// panel's own, or else the panel.
 function homeLabel({ panel }: SharedProps, t: ReturnType<typeof useTranslator>) {
     if (!panel.homeUrl) return t('pages.dashboard.title');
     const item = navigationItems(panel.navigation ?? []).find((candidate) => candidate.url === panel.homeUrl);
     return item?.label ?? panel.brandName;
 }
 
-/** A member's error page in the panel's layout, with the sidebar's item of the URL, such as Posts, before the error. */
+// A member's error page sits under the sidebar's item of the URL, such as Posts.
 Error.layout = (props: Props & SharedProps): LayoutProps => {
-    const { title } = describeError(translator(props), props.error.status);
+    const t = translator(props);
+    const { title } = describeError(t, props.error.status);
     const url = window.location.pathname + window.location.search;
     const item = navigationItems(props.panel?.navigation ?? []).find(
         (candidate) => candidate.url !== url && matches(candidate.activePattern, url),
     );
-    return { title, breadcrumbs: item ? [{ title: item.label, href: item.url }, { title }] : [{ title }] };
+    return {
+        title,
+        description: props.description ?? errorDescription(t, props.error),
+        breadcrumbs: item ? [{ title: item.label, href: item.url }, { title }] : [{ title }],
+    };
 };

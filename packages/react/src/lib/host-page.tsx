@@ -100,12 +100,9 @@ export async function hostPage(name: string): Promise<ComponentType> {
 async function missingPage(name: string, isBroken: boolean): Promise<ComponentType> {
     const { default: ErrorPage } = await pages['Halogen/Error']();
     const error = { status: 404, message: '' };
-    return Object.assign(
-        () => {
-            const { props } = usePage();
-            const description = describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
-            return <ErrorPage error={error} description={description} />;
-        },
-        { layout: (props: SharedProps) => ErrorPage.layout({ ...props, error }) },
-    );
+    const describe = (props: SharedProps) =>
+        describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
+    return Object.assign(() => <ErrorPage error={error} description={describe(usePage().props)} />, {
+        layout: (props: SharedProps) => ErrorPage.layout({ ...props, error, description: describe(props) }),
+    });
 }

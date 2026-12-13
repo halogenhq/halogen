@@ -1,6 +1,6 @@
 import type { Page, PageProps } from '@inertiajs/core';
 import { translator, type MessageKey, type Translator } from './i18n';
-import type { ErrorProps, Notification, Panel } from './contract.gen';
+import type { ErrorProps, Notification, PageError, Panel } from './contract.gen';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
@@ -21,6 +21,11 @@ export function describeError(t: Translator, status: number): { title: string; d
         description: 'errors.descriptions.error',
     };
     return { title: t(title), description: t(description) };
+}
+
+// A `403` says the policy's message and a `410` what expired, each written for the user; any other status says its own.
+export function errorDescription(t: Translator, { status, message }: PageError): string {
+    return (status === 403 || status === 410) && message ? message : describeError(t, status).description;
 }
 
 /**
@@ -47,8 +52,8 @@ export function refusalToast(panel: Panel | undefined, t: Translator, status: nu
 export function refusedWriteToasts({ status, data }: { status: number; data: unknown }, t: Translator): Notification[] {
     const page = typeof data === 'object' && data !== null ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
     if (page.flash?.toasts?.length) return page.flash.toasts;
-    const { title, description } = describeError(page.props?.translations ? translator(page.props) : t, status);
-    const message = page.props?.error?.message;
-    const body = (status === 403 || status === 410) && message ? message : description;
+    const words = page.props?.translations ? translator(page.props) : t;
+    const { title } = describeError(words, status);
+    const body = errorDescription(words, { status, message: page.props?.error?.message ?? '' });
     return [{ status: 'danger', title, body }];
 }
