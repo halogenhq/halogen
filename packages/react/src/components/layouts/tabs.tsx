@@ -68,10 +68,16 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             data-contained={contained || undefined}
             className={cn(contained && 'section-card gap-4 p-section data-vertical:flex-row')}
         >
-            {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. */}
+            {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. The selected
+                tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
             <TabsList
+                variant="line"
                 aria-label={t('forms.layouts.tabs')}
-                className={vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}
+                className={
+                    vertical
+                        ? 'shrink-0'
+                        : 'max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
+                }
             >
                 {tabs.map(({ tab, errors, count }) => {
                     const badge = tab.badge ?? (count !== undefined ? String(count) : undefined);

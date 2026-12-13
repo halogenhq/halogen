@@ -174,7 +174,7 @@ export function MarkdownEditorField(props: Props) {
                     controlState({ readOnly, disabled }),
                 )}
             >
-                <TabsList className="h-9 w-full justify-start rounded-none border-b border-input px-1">
+                <TabsList variant="line" className="h-9 w-full justify-start border-b border-border px-1">
                     <TabsTrigger value="write" className="flex-none px-2">
                         {t('forms.fields.editor.write')}
                     </TabsTrigger>

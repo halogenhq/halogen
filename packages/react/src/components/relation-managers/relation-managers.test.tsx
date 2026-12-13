@@ -49,6 +49,7 @@ describe('RelationManagers', () => {
         render(<RelationManagers tabs={[posts, reviews]} resource={resource} record={record} />);
         expect(screen.getByRole('tab', { name: /^Posts\s*12$/ }).getAttribute('aria-selected')).toBe('true');
         expect(screen.getByRole('tab', { name: /^Reviews\s*3\s*Awaiting review$/ })).toBeTruthy();
+        expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe('line');
         expect(screen.queryByRole('heading')).toBeNull();
     });
 

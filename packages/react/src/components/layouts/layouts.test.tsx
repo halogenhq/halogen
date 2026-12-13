@@ -68,6 +68,8 @@ describe('TabsLayout', () => {
     it('opens a tab, which the URL then names, and keeps every tab mounted', async () => {
         render(<Form schema={tabs} overrides={{}} />);
         expect((await screen.findByRole('tab', { name: 'Profile' })).getAttribute('aria-selected')).toBe('true');
+        // The panel's one tab style: a bar under the selected tab rather than a segmented fill.
+        expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe('line');
         expect(screen.getByLabelText('Recovery code').closest('[hidden]')).not.toBeNull();
 
         fireEvent.click(screen.getByRole('tab', { name: 'Recovery' }));
