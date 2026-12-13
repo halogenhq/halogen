@@ -469,6 +469,17 @@ describe('table options', () => {
         );
     });
 
+    it("pins the record's title column where it has no link of its own, and links the row from the next", () => {
+        const table = renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), copyable: true }, column('status', 'Status')],
+        } as Partial<Resource['table']>);
+        const heads = within(table).getAllByRole('columnheader');
+        expect(heads.map((head) => head.textContent).slice(1, 3)).toEqual(['Title', 'Status']);
+        expect(heads[1].dataset.pinned).toBe('start');
+        const [first] = within(table).getAllByRole('row').slice(1);
+        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
+    });
+
     it('keeps a row’s link in its next column where its title links to a URL of its own', () => {
         const linked = [{ ...data[0], [CELL_STATES]: { title: { url: 'https://partners.example/rust' } } }, data[1]];
         const table = renderTable(undefined, {}, { records: { ...records, data: linked } as unknown as Records });

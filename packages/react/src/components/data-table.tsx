@@ -429,10 +429,13 @@ function ListTable({
     const linkColumn = linkColumns[0];
     // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
-    // scrolls through, so it scrolls with them.
+    // scrolls through, so it scrolls with them. The title is the record's title column where the table shows it,
+    // which keeps its place though another column holds the row's link, as a copyable title does.
     const narrow = useIsBelow('sm');
     const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
-    const title = !narrow && linkColumn && !layout.pinned.includes(linkColumn) ? linkColumn : undefined;
+    const titleColumn =
+        shownColumns.find((column) => column.name === resource.recordTitleAttribute)?.name ?? linkColumn;
+    const title = !narrow && titleColumn && !layout.pinned.includes(titleColumn) ? titleColumn : undefined;
     // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts
     // out, and a table with a columns layout lays its records out as cards at every width.
     const columnsLayout = resource.table.columnsLayout ?? [];
