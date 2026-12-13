@@ -34,3 +34,22 @@
         padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     }
 }
+
+/*
+ * A modal, an action's dialog or confirmation: its buttons sit on the dialog's own surface, spaced by its padding and
+ * gap, rather than in the registry's filled band across the bottom edge. A body that scrolls on its own
+ * (`data-body-scrolls`) keeps the band's line, without its fill, as the edge above the buttons. A class and an attribute
+ * outweigh the registry's single classes.
+ */
+@utility modal {
+    & :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) {
+        background-color: transparent;
+    }
+
+    &:not([data-body-scrolls]) :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) {
+        margin: 0;
+        border-top-width: 0;
+        border-radius: 0;
+        padding: 0;
+    }
+}

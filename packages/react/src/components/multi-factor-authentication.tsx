@@ -404,7 +404,7 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
             <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
-                <AlertDialogContent data-halogen-modal="">
+                <AlertDialogContent data-halogen-modal="" className="modal">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('auth.multi_factor.passkey.remove_heading', { name: removing?.name ?? '' })}

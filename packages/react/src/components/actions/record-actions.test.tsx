@@ -479,7 +479,7 @@ describe('RecordActions', () => {
         expect(dialog.querySelector('.section-card')).toBeNull();
     });
 
-    it("warns with an icon in a danger action's confirmation alone, in the action's colour (U16)", async () => {
+    it("warns with an icon in a danger action's confirmation alone, drawn in its colour beside the heading (U16)", async () => {
         vi.spyOn(router, 'post').mockImplementation(() => {});
         renderActions([publish], { publish: {} });
         await act(async () => {
@@ -487,17 +487,37 @@ describe('RecordActions', () => {
         });
         const confirmation = await screen.findByRole('alertdialog');
         expect(confirmation.querySelector('[data-slot="alert-dialog-media"], svg[aria-hidden]')).toBeNull();
+        // The registry's filled band under the buttons gives way to the dialog's own surface.
+        expect(confirmation.classList).toContain('modal');
         cleanup();
 
         renderActions([destroy], { delete: {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const media = (await screen.findByRole('alertdialog')).querySelector('[data-slot="alert-dialog-media"]');
-        expect(media?.className).toContain('bg-danger-subtle');
-        expect(media?.querySelector('svg')).not.toBeNull();
-        // The header's columns start beside the icon rather than share the wider dialog's width (UX-077).
-        expect(media?.parentElement?.className).toContain('sm:has-data-[slot=alert-dialog-media]:justify-start');
+        const warning = await screen.findByRole('alertdialog');
+        expect(warning.querySelector('[data-slot="alert-dialog-media"], .rounded-full')).toBeNull();
+        const icon = within(warning).getByRole('heading').querySelector('svg');
+        expect(icon?.getAttribute('aria-hidden')).toBe('true');
+        expect(icon?.getAttribute('class')).toContain('text-danger-text');
+    });
+
+    it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {
+        const sticky = { ...changeAuthor, slideOver: false, stickyModalFooter: true };
+        renderActions([sticky], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.classList).toContain('modal');
+        expect(dialog.hasAttribute('data-body-scrolls')).toBe(true);
+        cleanup();
+
+        renderActions([{ ...changeAuthor, slideOver: false }], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        expect((await screen.findByRole('dialog')).hasAttribute('data-body-scrolls')).toBe(false);
     });
 
     it("shows an action's form in a dialog from sm up and in a bottom sheet below it (U16)", async () => {
