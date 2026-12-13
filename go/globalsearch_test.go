@@ -1,10 +1,16 @@
 package halogen_test
 
 import (
+	"context"
+	"slices"
 	"strings"
 	"testing"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -18,5 +24,59 @@ func TestGlobalSearchReportsEveryInvalidSettingAtBoot(t *testing.T) {
 	err := resource.Boot()
 	if err == nil || !strings.Contains(err.Error(), "GloballySearchableAttributes") || !strings.Contains(err.Error(), "GlobalSearchResultsLimit") {
 		t.Fatalf("expected the foreign pointer and the invalid limit, got %v", err)
+	}
+}
+
+// unsafeHelp answers every search with a result that links to a script.
+type unsafeHelp struct{}
+
+func (unsafeHelp) ID() string                   { return "unsafe-help" }
+func (unsafeHelp) Label(context.Context) string { return "Unsafe help" }
+func (unsafeHelp) Results(context.Context, *member, string) ([]halogen.GlobalSearchResult, error) {
+	return []halogen.GlobalSearchResult{
+		{Title: "Script", URL: "javascript:alert(1)"},
+		{Title: "Linked script", URL: "/help/linked", Actions: []halogen.GlobalSearchAction{{Name: "open", Label: "Open", URL: "javascript:alert(1)"}}},
+		{Title: "Safe", URL: "/help/safe"},
+	}, nil
+}
+
+func TestAProvidersResultsComeAsAGroupOfTheirOwnAfterTheResources(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	help := halogentest.NewFakeGlobalSearchProvider[member]("help-center", "Help center").Result("Writing a post", "/help/posts")
+	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+		GlobalSearchProviders(help, unsafeHelp{}).
+		GlobalSearchKeyBindings("mod+k", "/")
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	editor := client.ActingAs(&member{ID: 1})
+
+	editor.Get("/admin").AssertOK().AssertProp("panel.globalSearch.keyBindings", "mod+k /")
+	help.AssertNothingSearched(t)
+	groups := halogentest.AssertGlobalSearch(t, halogentest.GlobalSearch(editor.Client, "/admin", "  post "))
+	if got := halogentest.GlobalSearchProviders(groups); !slices.Equal(got, []string{"help-center", "unsafe-help"}) {
+		t.Errorf("the providers' groups are %v", got)
+	}
+	halogentest.AssertGlobalSearchProviderResults(t, groups, "help-center", "Writing a post")
+	halogentest.AssertGlobalSearchProviderResults(t, groups, "unsafe-help", "Safe")
+	help.AssertSearched(t, "post")
+}
+
+func TestAPanelRefusesProvidersThatItCantSearchWith(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone()).
+		GlobalSearchProviders(
+			halogentest.NewFakeGlobalSearchProvider[user]("Help Center", "Help"),
+			halogentest.NewFakeGlobalSearchProvider[user]("docs", "Docs"),
+			halogentest.NewFakeGlobalSearchProvider[user]("docs", "Docs"),
+		).
+		WithoutGlobalSearch().
+		GlobalSearchKeyBindings())
+	for _, want := range []string{
+		`halogen: the admin panel's global search provider ID "Help Center" isn't in kebab case, such as help-center`,
+		`halogen: the admin panel has two global search providers with the ID "docs": give each its own`,
+		`halogen: the admin panel's global search provider "docs" searches in a panel without a global search: drop WithoutGlobalSearch`,
+		"halogen: the admin panel's global search needs a key binding that opens the palette: give GlobalSearchKeyBindings one, such as mod+k",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
 	}
 }
