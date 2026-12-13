@@ -32,6 +32,21 @@ type shell struct {
 	CollapsedWidth string
 	WithNavigation bool
 	WithTopbar     bool
+	// Login is the login page's form, which the shell draws as a plain form
+	// that logs in before the bundle runs, or nil on another page.
+	Login *shellLogin
+}
+
+// shellLogin is the login page's form as the shell draws it: where it
+// posts, its title, the login field with its label, its type, its default
+// and the error that a refused login gives it, the password's and "Remember
+// me"'s labels and the button's.
+type shellLogin struct {
+	URL, Title                   string
+	Field, FieldLabel, FieldType string
+	Default, Error               string
+	PasswordLabel, RememberLabel string
+	PasswordDefault, SubmitLabel string
 }
 
 // shellGroup is a group of the navigation as the shell paints it.
@@ -57,6 +72,9 @@ func shellOf(component string, props map[string]any) shell {
 		return painted
 	case strings.HasPrefix(component, "Halogen/Auth/"), strings.HasPrefix(component, "Halogen/OAuth/"):
 		painted.Kind = "auth"
+		if component == string(schema.PageComponentAuthLogin) && ok {
+			painted.Login = loginOf(props, panel.LoginField, translations)
+		}
 		return painted
 	}
 
@@ -97,6 +115,73 @@ func shellOf(component string, props map[string]any) shell {
 	painted.Groups = append([]shellGroup{first}, labelled...)
 
 	return painted
+}
+
+// loginOf returns the login page's form with props, of the panel whose
+// login field is field: each field labeled as the page's form labels it, or
+// else as the catalog does, and the login's error from the page's errors,
+// which Inertia took from the session as it built the page.
+func loginOf(props map[string]any, field string, translations map[string]string) *shellLogin {
+	var page struct {
+		URL    string         `json:"url"`
+		Errors map[string]any `json:"errors"`
+		Form   struct {
+			Components []struct {
+				Name    string `json:"name"`
+				Label   string `json:"label"`
+				Default any    `json:"default"`
+			} `json:"components"`
+		} `json:"form"`
+	}
+	if encoded, err := json.Marshal(props); err != nil || json.Unmarshal(encoded, &page) != nil {
+		return nil
+	}
+	login := &shellLogin{
+		URL:           page.URL,
+		Title:         translations["auth.login.title"],
+		Field:         field,
+		FieldLabel:    translations["auth.login.fields.email"],
+		FieldType:     "email",
+		PasswordLabel: translations["auth.login.fields.password"],
+		RememberLabel: translations["auth.login.fields.remember"],
+		SubmitLabel:   translations["auth.login.actions.login"],
+	}
+	if field != "email" {
+		login.FieldLabel, login.FieldType = strings.ReplaceAll(field, "_", " "), "text"
+		if login.FieldLabel != "" {
+			login.FieldLabel = strings.ToUpper(login.FieldLabel[:1]) + login.FieldLabel[1:]
+		}
+	}
+	for _, component := range page.Form.Components {
+		var label *string
+		switch component.Name {
+		case field:
+			label = &login.FieldLabel
+			if component.Default != nil {
+				login.Default = fmt.Sprint(component.Default)
+			}
+		case "password":
+			label = &login.PasswordLabel
+			if component.Default != nil {
+				login.PasswordDefault = fmt.Sprint(component.Default)
+			}
+		case "remember":
+			label = &login.RememberLabel
+		}
+		if label != nil && component.Label != "" {
+			*label = component.Label
+		}
+	}
+	switch message := page.Errors[field].(type) {
+	case string:
+		login.Error = message
+	case []any:
+		if len(message) > 0 {
+			login.Error = fmt.Sprint(message[0])
+		}
+	}
+
+	return login
 }
 
 // itemLabels returns the labels of items and their children, in order.

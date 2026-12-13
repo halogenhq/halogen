@@ -1,10 +1,12 @@
 package form
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -17,6 +19,8 @@ type Callout struct {
 
 	heading        string
 	description    string
+	headingKey     *i18n.Label
+	descriptionKey *i18n.Label
 	status         halogen.Status
 	icon           schema.Icon
 	color          schema.Color
@@ -24,19 +28,21 @@ type Callout struct {
 	footerActions  []Action
 }
 
-// NewCallout returns a notice headed by heading:
+// NewCallout returns a notice headed by heading, words or a catalog's
+// label, which reads in the request's locale:
 //
 //	form.NewCallout("Saving publishes the post").Status(halogen.StatusWarning).VisibleWhen(form.Field(&p.Published).IsTrue())
-func NewCallout(heading string) *Callout {
-	c := &Callout{heading: heading}
+func NewCallout[T i18n.Words](heading T) *Callout {
+	c := &Callout{}
+	c.heading, c.headingKey = wordsOf(heading)
 	c.self = c
 
 	return c
 }
 
-// Description sets the text below the heading.
-func (c *Callout) Description(description string) *Callout {
-	c.description = description
+// Description sets the text below the heading: words, or a catalog's label.
+func (c *Callout) Description[T i18n.Words](description T) *Callout {
+	c.description, c.descriptionKey = wordsOf(description)
 
 	return c
 }
@@ -90,7 +96,7 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
 	}
 
-	return builtin(schema.BuiltinComponent{Callout: &schema.Callout{
+	component, inputs, err := builtin(schema.BuiltinComponent{Callout: &schema.Callout{
 		Visibility:     shown.schema(),
 		Color:          c.color,
 		ColumnOrder:    c.columnOrder,
@@ -103,6 +109,21 @@ func (c *Callout) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		ControlActions: controlActions,
 		FooterActions:  footerActions,
 	}}, nil, err, controlErr, footerErr)
+	if c.headingKey != nil || c.descriptionKey != nil {
+		heading, description := c.headingKey, c.descriptionKey
+		outer.adjusting.mark(&component, bind.Adjustment{Props: func(ctx context.Context) (map[string]any, error) {
+			props := map[string]any{}
+			if heading != nil {
+				props["heading"] = heading.Message(ctx)
+			}
+			if description != nil {
+				props["description"] = description.Message(ctx)
+			}
+			return props, nil
+		}})
+	}
+
+	return component, inputs, err
 }
 
 // EmptyState is a placeholder among a form's components for something that

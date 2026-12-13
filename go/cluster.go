@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -28,15 +29,23 @@ type Cluster struct {
 	slug       string
 	label      string
 	breadcrumb string
-	icon       schema.Icon
-	group      string
-	sort       *int64
+	// The catalog's labels of the title, the label and the breadcrumb,
+	// which a request reads in its locale.
+	titleKey, labelKey, breadcrumbKey *i18n.Label
+	icon                              schema.Icon
+	group                             string
+	sort                              *int64
 }
 
-// NewCluster returns the cluster titled title, at the slug that the naming
-// rule gives the title.
-func NewCluster(title string) *Cluster {
-	return &Cluster{title: title, slug: Kebab(title)}
+// NewCluster returns the cluster titled title, words or a catalog's label,
+// which reads in the request's locale, at the slug that the naming rule
+// gives the title's words.
+func NewCluster[T i18n.Words](title T) *Cluster {
+	c := &Cluster{}
+	c.title, c.titleKey = wordsOf(title)
+	c.slug = Kebab(c.title)
+
+	return c
 }
 
 // Slug serves the cluster and its members under slug, in place of its
@@ -48,9 +57,9 @@ func (c *Cluster) Slug(slug string) *Cluster {
 }
 
 // NavigationLabel sets the text of the cluster's item in the sidebar, in
-// place of its title.
-func (c *Cluster) NavigationLabel(label string) *Cluster {
-	c.label = label
+// place of its title: words, or a catalog's label.
+func (c *Cluster) NavigationLabel[T i18n.Words](label T) *Cluster {
+	c.label, c.labelKey = wordsOf(label)
 
 	return c
 }
@@ -63,9 +72,9 @@ func (c *Cluster) NavigationIcon(icon schema.Icon) *Cluster {
 }
 
 // NavigationGroup puts the cluster's item in the sidebar's group labeled
-// label.
-func (c *Cluster) NavigationGroup(label string) *Cluster {
-	c.group = label
+// label: words, or a catalog's label.
+func (c *Cluster) NavigationGroup[T i18n.Words](label T) *Cluster {
+	c.group, _ = wordsOf(label)
 
 	return c
 }
@@ -79,16 +88,27 @@ func (c *Cluster) NavigationSort(sort int) *Cluster {
 }
 
 // Breadcrumb sets the breadcrumb that its members' pages start with, in
-// place of its title.
-func (c *Cluster) Breadcrumb(label string) *Cluster {
-	c.breadcrumb = label
+// place of its title: words, or a catalog's label.
+func (c *Cluster) Breadcrumb[T i18n.Words](label T) *Cluster {
+	c.breadcrumb, c.breadcrumbKey = wordsOf(label)
 
 	return c
 }
 
-// navigationLabel returns the text of the cluster's item.
-func (c *Cluster) navigationLabel() string {
-	return cmp.Or(c.label, c.title)
+// navigationLabel returns the text of the cluster's item, in the locale of
+// ctx.
+func (c *Cluster) navigationLabel(ctx context.Context) string {
+	return cmp.Or(message(ctx, c.label, c.labelKey), message(ctx, c.title, c.titleKey))
+}
+
+// message returns words, or the catalog's label's message in the locale of
+// ctx when there is one.
+func message(ctx context.Context, words string, label *i18n.Label) string {
+	if label != nil {
+		return label.Message(ctx)
+	}
+
+	return words
 }
 
 // path returns the path of the member at slug: {cluster}/{slug}.
@@ -97,9 +117,11 @@ func (c *Cluster) path(slug string) string {
 }
 
 // crumb returns the breadcrumb that its members' pages under base start
-// with, which leads to the cluster.
-func (c *Cluster) crumb(base string) schema.Breadcrumb {
-	return schema.Breadcrumb{Title: cmp.Or(c.breadcrumb, c.title), URL: new(base + "/" + c.slug)}
+// with, in the locale of ctx, which leads to the cluster.
+func (c *Cluster) crumb(ctx context.Context, base string) schema.Breadcrumb {
+	title := cmp.Or(message(ctx, c.breadcrumb, c.breadcrumbKey), message(ctx, c.title, c.titleKey))
+
+	return schema.Breadcrumb{Title: title, URL: new(base + "/" + c.slug)}
 }
 
 // clusterMember is a resource or a page that joins a cluster.
@@ -308,7 +330,7 @@ func (p *Panel[U]) clusterTarget(c *Cluster, base string) navigationTarget {
 		url := base + "/" + c.slug
 
 		return navigationEntry{group: c.group, target: c, item: schema.NavigationItem{
-			Label:         c.navigationLabel(),
+			Label:         c.navigationLabel(ctx),
 			URL:           url,
 			ActivePattern: url + "*",
 			Icon:          c.icon,
@@ -324,7 +346,7 @@ func (p *Panel[U]) clusterProblems() []error {
 	var problems []error
 	clusters := p.clusters()
 	for i, c := range clusters {
-		if c.navigationLabel() == "" {
+		if c.navigationLabel(context.Background()) == "" {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's cluster at %q has an empty label: give NewCluster a title", p.id, c.slug))
 		}
 		if !IsKebab(c.slug) {
@@ -358,7 +380,7 @@ func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *Panel[U], page sche
 			return web.Fail(err)
 		}
 		page.SubNavigation = items
-		page.Breadcrumbs = []schema.Breadcrumb{d.in.crumb(p.base(r)), {Title: d.title}}
+		page.Breadcrumbs = []schema.Breadcrumb{d.in.crumb(r, p.base(r)), {Title: message(r, d.title, d.titleKey)}}
 		if lazy == nil {
 			lazy = inertia.Props{}
 		}

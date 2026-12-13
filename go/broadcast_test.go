@@ -16,6 +16,8 @@ func TestTheChannelsNameThePanelItsTenantTheResourceAndTheRecord(t *testing.T) {
 		{"/admin", "forge", "posts", "halogen.admin.forge.posts"},
 		{"/", "", "posts", "halogen.root.posts"},
 		{"/team/admin", "", "website/redirects", "halogen.team;admin.website;redirects"},
+		{"write.example.com/admin", "", "posts", "halogen.write.example.com;admin.posts"},
+		{"admin.example.com/", "forge", "posts", "halogen.admin.example.com;root.forge.posts"},
 	} {
 		if got := resourceChannel(c.path, c.tenant, c.slug); got != c.want {
 			t.Errorf("the channel of %s's %s under %q is %s, not %s", c.path, c.slug, c.tenant, got, c.want)

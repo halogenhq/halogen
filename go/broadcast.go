@@ -158,7 +158,8 @@ func (b *panelBroadcasting) liveTable(table *schema.Table) {
 // no channel of its own, each under the write's tenant in a panel with
 // tenants.
 type RecordsChanged struct {
-	// Panel is the panel's path, such as /admin.
+	// Panel is the panel's path, such as /admin, after its domain when it
+	// has one, as write.example.com/admin.
 	Panel string `json:"panel"`
 	// Tenant is the segment of the tenant that the write was under, its slug
 	// in the panel's URLs, such as forge, in a panel with tenants.
@@ -210,10 +211,16 @@ func recordChannel(path, tenant, slug, key string) (string, bool) {
 }
 
 // panelSegment returns the panel's part of its channels' names: its path
-// without its slashes, admin for /admin, and root for a panel at /, then
-// under a tenant the tenant's segment, admin.forge.
+// without its slashes, admin for /admin, and root for a panel at /, after
+// its domain and ; when path, as channelPath gives it, has one, as
+// write.example.com;admin, then under a tenant the tenant's segment,
+// admin.forge.
 func panelSegment(path, tenant string) string {
+	domain, path, _ := strings.Cut(path, "/")
 	panel := cmp.Or(channelSegment(path), "root")
+	if domain != "" {
+		panel = domain + ";" + panel
+	}
 	if tenant != "" {
 		return panel + "." + tenant
 	}
@@ -272,7 +279,7 @@ func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor
 	if ctx.Value(panelKey{}) != any(p) {
 		return nil
 	}
-	changed := RecordsChanged{Panel: p.path, Resource: resource, Key: wireKey(key), Actor: wireKey(actor), Deleted: deleted}
+	changed := RecordsChanged{Panel: p.channelPath(), Resource: resource, Key: wireKey(key), Actor: wireKey(actor), Deleted: deleted}
 	if tenant, ok := tenantOf(ctx); ok {
 		changed.Tenant = &tenant.Segment
 	}
@@ -321,11 +328,18 @@ func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
 // writes of its records arrive, and the channels of the host's events that
 // its list follows.
 func (p *Panel[U]) resourceListeners(ctx context.Context, resource AnyResource) []liveListener {
+	return p.listenersAt(ctx, resource, resource.Labels().Slug)
+}
+
+// listenersAt returns resourceListeners' listeners of resource at slug,
+// such as a nested resource's under one parent record, whose writes there
+// arrive on its channel at that slug.
+func (p *Panel[U]) listenersAt(ctx context.Context, resource AnyResource, slug string) []liveListener {
 	if !p.broadcasting.isConnected() {
 		return nil
 	}
 	tenant, _ := tenantOf(ctx)
-	listeners := []liveListener{{broadcast.Private(resourceChannel(p.path, tenant.Segment, resource.Labels().Slug)), RecordsChanged{}}}
+	listeners := []liveListener{{broadcast.Private(resourceChannel(p.channelPath(), tenant.Segment, slug)), RecordsChanged{}}}
 	for _, followed := range liveEventsOf(resource) {
 		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.Segment)
 		listeners = append(listeners, liveListener{broadcast.Private(channel), followed.Event})
@@ -371,7 +385,7 @@ func (p *Panel[U]) liveRecord(ctx context.Context, resource AnyResource, record 
 		return nil, "", err
 	}
 	tenant, _ := tenantOf(ctx)
-	channel, ok := recordChannel(p.path, tenant.Segment, resource.Labels().Slug, fmt.Sprint(key))
+	channel, ok := recordChannel(p.channelPath(), tenant.Segment, resource.Labels().Slug, fmt.Sprint(key))
 	if !ok {
 		return nil, "", nil
 	}
@@ -496,7 +510,7 @@ func (p *Panel[U]) channels() *routing.Channels {
 	if p.tenancy != nil {
 		tenant = channelTenant
 	}
-	prefix := "halogen." + panelSegment(p.path, tenant)
+	prefix := "halogen." + panelSegment(p.channelPath(), tenant)
 	channels.Private[U](prefix+".{resource}", func(r *web.Request, _ *U) (bool, error) {
 		if !isCurrentTenant(r) {
 			return false, nil
@@ -527,7 +541,7 @@ func (p *Panel[U]) channels() *routing.Channels {
 	channels.Private[U]("halogen-user.{user}", func(r *web.Request, user *U) (bool, error) {
 		return (*user).AuthIdentifier() == r.PathValue("user"), nil
 	})
-	channels.Private[U](collaborationChannel(p.path, tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ *U) (bool, error) {
+	channels.Private[U](collaborationChannel(p.channelPath(), tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ *U) (bool, error) {
 		return p.mayJoinChannel(r)
 	})
 	for _, channel := range p.followedChannels() {

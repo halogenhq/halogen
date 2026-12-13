@@ -61,6 +61,8 @@ type SourceTable[R any, U auth.Authenticatable] struct {
 	key     string
 	list    bind.Table
 	problem error
+	// title words each row's title, as a store resource's RecordTitleFunc.
+	title func(row *R) string
 }
 
 // NewSourceTable builds a table over rows of R. Every paginated sort ends with the key.
@@ -175,6 +177,11 @@ func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name s
 			return Listing{}, err
 		}
 		rows[i] = list.Row(row, attrs, columns)
+		if t.title != nil {
+			if rows[i][schema.RecordTitle], err = json.Marshal(t.title(row)); err != nil {
+				return Listing{}, err
+			}
+		}
 		listing.Rows[i] = row
 	}
 	if page.Total != nil {

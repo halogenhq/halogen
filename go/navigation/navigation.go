@@ -25,15 +25,33 @@ import (
 // Group is a group of the sidebar, which items join by its label, and which
 // shows in the order that the panel declares its groups.
 type Group struct {
-	label       string
-	icon        schema.Icon
-	collapsible bool
-	collapsed   bool
+	label        string
+	catalogLabel *i18n.Label
+	icon         schema.Icon
+	collapsible  bool
+	collapsed    bool
 }
 
-// NewGroup returns the group labeled label.
-func NewGroup(label string) *Group {
-	return &Group{label: label}
+// NewGroup returns the group labeled label: words, or a catalog's label,
+// which reads in the request's locale. An item joins it by the same words
+// or label:
+//
+//	navigation.NewGroup(newsroom.Label(DeskNewsroom))
+func NewGroup[T i18n.Words](label T) *Group {
+	g := &Group{}
+	g.label, g.catalogLabel = wordsOf(label)
+
+	return g
+}
+
+// wordsOf returns words as they read at boot, a catalog's label's message
+// in en, with the label that a request reads in its locale.
+func wordsOf[T i18n.Words](words T) (string, *i18n.Label) {
+	if label, ok := any(words).(i18n.Label); ok {
+		return label.Message(context.Background()), &label
+	}
+
+	return any(words).(string), nil
 }
 
 // Icon sets the icon beside the group's label.
@@ -58,15 +76,22 @@ func (g *Group) Collapsed() *Group {
 	return g
 }
 
-// Label returns the group's label, which its items name.
+// Label returns the group's label as it reads at boot, which its items
+// name.
 func (g *Group) Label() string {
 	return g.label
 }
 
-// Schema returns the group as the sidebar receives it, with no items yet.
-func (g *Group) Schema() schema.NavigationGroup {
+// Schema returns the group as the sidebar receives it in the locale of ctx,
+// with no items yet.
+func (g *Group) Schema(ctx context.Context) schema.NavigationGroup {
+	label := g.label
+	if g.catalogLabel != nil {
+		label = g.catalogLabel.Message(ctx)
+	}
+
 	return schema.NavigationGroup{
-		Label:       new(g.label),
+		Label:       new(label),
 		Icon:        g.icon,
 		Collapsible: flag(g.collapsible),
 		Collapsed:   flag(g.collapsed),
@@ -101,11 +126,7 @@ type Item[U any] struct {
 //	navigation.NewItem[models.User](portal.Label(PortalMeetups))
 func NewItem[U any, T i18n.Words](label T) *Item[U] {
 	item := &Item[U]{}
-	if catalog, ok := any(label).(i18n.Label); ok {
-		item.label, item.catalogLabel = catalog.Message(context.Background()), &catalog
-	} else {
-		item.label = any(label).(string)
-	}
+	item.label, item.catalogLabel = wordsOf(label)
 
 	return item
 }
@@ -126,6 +147,15 @@ func NewResourceItem[U any](resource any) *Item[U] {
 // open it. A page that WithoutNavigation leaves out has no item to show.
 func NewPageItem[U any](page any) *Item[U] {
 	return &Item[U]{target: page}
+}
+
+// NewClusterItem returns the item of cluster, a *halogen.Cluster that the
+// panel's resources or pages join, which leads to the first member that the
+// user may open: with the cluster's navigation label, icon, group and sort
+// unless the item sets its own, and shown only to the users who may open one
+// of its members.
+func NewClusterItem[U any](cluster any) *Item[U] {
+	return &Item[U]{target: cluster}
 }
 
 // URL sets where the item leads, such as another site.
@@ -162,9 +192,10 @@ func (i *Item[U]) ActiveIcon(icon schema.Icon) *Item[U] {
 	return i
 }
 
-// Group puts the item in the group labeled label.
-func (i *Item[U]) Group(label string) *Item[U] {
-	i.group = label
+// Group puts the item in the group labeled label: words, or a catalog's
+// label.
+func (i *Item[U]) Group[T i18n.Words](label T) *Item[U] {
+	i.group, _ = wordsOf(label)
 
 	return i
 }
@@ -393,14 +424,15 @@ func (b *Builder[U]) All() iter.Seq2[string, *Item[U]] {
 // MenuItem is an item of the user menu: a link, or an action that runs
 // for the user.
 type MenuItem[U any] struct {
-	label   string
-	url     string
-	urlFunc func(ctx context.Context, user *U) (string, error)
-	icon    schema.Icon
-	color   schema.Color
-	newTab  bool
-	visible func() auth.Ability[U]
-	action  MenuAction
+	label        string
+	catalogLabel *i18n.Label
+	url          string
+	urlFunc      func(ctx context.Context, user *U) (string, error)
+	icon         schema.Icon
+	color        schema.Color
+	newTab       bool
+	visible      func() auth.Ability[U]
+	action       MenuAction
 }
 
 // MenuAction is an action of the user menu, as action.NewUserMenuAction
@@ -409,10 +441,13 @@ type MenuAction interface {
 	BindMenuAction(target bind.ActionTarget) (*bind.Action, error)
 }
 
-// NewMenuItem returns the user menu's link labeled label, which leads
-// nowhere until URL or URLFunc sets where.
-func NewMenuItem[U any](label string) *MenuItem[U] {
-	return &MenuItem[U]{label: label}
+// NewMenuItem returns the user menu's link labeled label, words or a
+// catalog's label, which leads nowhere until URL or URLFunc sets where.
+func NewMenuItem[U any, T i18n.Words](label T) *MenuItem[U] {
+	item := &MenuItem[U]{}
+	item.label, item.catalogLabel = wordsOf(label)
+
+	return item
 }
 
 // NewActionMenuItem returns the user menu's item that runs action for the
@@ -507,7 +542,12 @@ func (m *MenuItem[U]) Resolve(ctx context.Context) (schema.MenuItem, bool, error
 		return schema.MenuItem{}, false, err
 	}
 
-	return schema.MenuItem{Label: m.label, URL: &url, Icon: m.icon, Color: m.color, ShouldOpenURLInNewTab: flag(m.newTab)}, true, nil
+	label := m.label
+	if m.catalogLabel != nil {
+		label = m.catalogLabel.Message(ctx)
+	}
+
+	return schema.MenuItem{Label: label, URL: &url, Icon: m.icon, Color: m.color, ShouldOpenURLInNewTab: flag(m.newTab)}, true, nil
 }
 
 // leadsTo returns url, or where urlFunc leads the user on ctx, whom a guest

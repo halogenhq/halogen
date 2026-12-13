@@ -35,10 +35,12 @@ type nesting[M any] struct {
 	ownerKey   string
 	field      []int
 	// What a request binds: the parent record, its route key, and the
-	// resource's own slug, under the record's path in a bound one's.
-	key    string
-	record any
-	slug   string
+	// resource's own slug, under the record's path in a bound one's. Under
+	// names the route key alone, or why it can't, unnamed.
+	key     string
+	record  any
+	slug    string
+	unnamed error
 }
 
 // ParentResource nests the resource under the records of parent, through
@@ -183,7 +185,7 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (AnyRe
 		bound.declared.Breadcrumbs = append(bound.declared.Breadcrumbs, schema.Breadcrumb{Title: title, URL: new(base + "/" + path)})
 	}
 	if c := clusterOf(parent); c != nil {
-		bound.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(base)}, bound.declared.Breadcrumbs...)
+		bound.declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(ctx, base)}, bound.declared.Breadcrumbs...)
 	}
 
 	return &bound, nil
@@ -191,13 +193,54 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (AnyRe
 
 // nestedRoute returns the name of the nested resource's routes under its
 // parent's, and the parent record's route key, which a bound resource's
-// URLs name, or false for a resource that nests under none.
-func (r *Resource[M, U]) nestedRoute() (string, string, bool) {
-	if r.nested == nil || r.nested.key == "" {
-		return "", "", false
+// URLs name, or false for a resource that nests under none, and why Under
+// couldn't name the parent record.
+func (r *Resource[M, U]) nestedRoute() (string, string, bool, error) {
+	if r.nested == nil {
+		return "", "", false, nil
+	}
+	if r.nested.unnamed != nil {
+		return "", "", false, r.nested.unnamed
+	}
+	if r.nested.key == "" {
+		return "", "", false, fmt.Errorf("halogen: the %s resource's URLs are under a record of the %s resource: name it with Under", r.labels.Slug, r.nested.parent.Labels().Slug)
 	}
 
-	return r.nested.parent.Labels().Slug + "/" + r.nested.slug, r.nested.key, true
+	return r.nested.parent.Labels().Slug + "/" + r.nested.slug, r.nested.key, true, nil
+}
+
+// Under returns the nested resource with its URLs under parent, a record of
+// the resource that it nests under, for a link from outside its parent
+// record's pages, such as a meetup's agenda from the calendar:
+//
+//	agenda.Under(&meetup).IndexURL(ctx)
+//
+// Its URLs fail when the resource nests under no resource of P.
+func (r *Resource[M, U]) Under[P any](parent *P) *Resource[M, U] {
+	bound := *r
+	if r.nested == nil {
+		bound.nested = &nesting[M]{unnamed: fmt.Errorf("halogen: the %s resource nests under no resource: drop Under", r.labels.Slug)}
+		return &bound
+	}
+	nested := *r.nested
+	bound.nested = &nested
+	if !nested.isParent(reflect.TypeFor[P]()) {
+		nested.unnamed = fmt.Errorf("halogen: the %s resource nests under the %s resource, whose records aren't %s", r.labels.Slug, nested.parent.Labels().Slug, reflect.TypeFor[P]())
+		return &bound
+	}
+	nested.key, nested.unnamed = "", nil
+	key, err := nested.parent.RouteKey(parent)
+	nested.key, nested.slug, nested.unnamed = key, r.labels.Slug, err
+
+	return &bound
+}
+
+// isParent reports whether model is the model of the records that the
+// resource nests under.
+func (n *nesting[M]) isParent(model reflect.Type) bool {
+	typed, ok := n.parent.(interface{ modelType() reflect.Type })
+
+	return ok && typed.modelType() == model
 }
 
 // columnValue returns the value of record's field of column.

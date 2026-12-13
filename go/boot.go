@@ -81,6 +81,7 @@ func (p *Panel[U]) Check() error {
 	problems = append(problems, p.factorProblems()...)
 	problems = append(problems, p.AccountProblems(p.tenancy != nil, p.loginField)...)
 	problems = append(problems, p.extensionProblems()...)
+	problems = append(problems, p.globalSearchProblems()...)
 	for _, problem := range p.languages.boot() {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}

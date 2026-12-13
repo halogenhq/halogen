@@ -140,15 +140,6 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	return action
 }
 
-// LabelCreate words a relation manager's Create for its related records'
-// model, "New post", unless its definition sets a label.
-func (a *Action) LabelCreate(model string) {
-	if a.Builtin != BuiltinCreate || a.LabelKey == "" {
-		return
-	}
-	a.LabelKey, a.LabelReplace = "resources.actions.new", map[string]string{"label": model}
-}
-
 // Action is an action bound to its resource: its schema, and what the panel
 // runs of it. A record is a pointer to the resource's model, as an any.
 type Action struct {

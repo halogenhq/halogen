@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -59,9 +60,10 @@ func (r *Resource[M, U]) NavigationActiveIcon(icon schema.Icon) *Resource[M, U] 
 }
 
 // NavigationGroup puts the resource's item in the sidebar's group labeled
-// label, which the panel's NavigationGroups declares.
-func (r *Resource[M, U]) NavigationGroup(label string) *Resource[M, U] {
-	r.navigation.group = label
+// label, words or a catalog's label, which the panel's NavigationGroups
+// declares.
+func (r *Resource[M, U]) NavigationGroup[T i18n.Words](label T) *Resource[M, U] {
+	r.navigation.group, _ = wordsOf(label)
 
 	return r
 }

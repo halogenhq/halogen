@@ -611,8 +611,15 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	if _, ok := m.bound[resource]; ok {
 		return nil
 	}
+	labels := resource.labels
 	for _, item := range m.headerSet {
-		item.Action.LabelCreate(resource.labels.ModelLabel)
+		// A Create whose definition sets no label says "New <model label>",
+		// in the request's locale.
+		if item.Action.Builtin == bind.BuiltinCreate && item.Action.LabelKey != "" {
+			item.Action.LabelKey, item.Action.LabelFunc = "", func(ctx context.Context) string {
+				return translate(ctx, "resources.actions.new", map[string]string{"label": labels.In(ctx).ModelLabel})
+			}
+		}
 	}
 	inner := *m.declared
 	inner.labels, inner.activitySource = resource.labels, resource

@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
@@ -33,22 +35,24 @@ import (
 //
 //	halogen.NewDashboard[models.User, AudienceFilters]("audience").Title("Audience")
 type Dashboard[U auth.Authenticatable, F any] struct {
-	in                *Cluster
-	slug              string
-	title             string
-	navigationLabel   string
-	navigationIcon    schema.Icon
-	navigationGroup   string
-	navigationSort    *int64
-	withoutNavigation bool
-	persistFilters    bool
-	filtersInModal    bool
-	columns           schema.Responsive[int]
-	visible           func(ctx context.Context) error
-	filters           func(probe *bind.Probe, f *F) (bind.Form, error)
-	widgets           []WidgetItem
-	actions           []ActionItem
-	without           []string
+	in              *Cluster
+	slug            string
+	title           string
+	navigationLabel string
+	// The catalog's labels of the title and the navigation label.
+	titleKey, navigationLabelKey *i18n.Label
+	navigationIcon               schema.Icon
+	navigationGroup              string
+	navigationSort               *int64
+	withoutNavigation            bool
+	persistFilters               bool
+	filtersInModal               bool
+	columns                      schema.Responsive[int]
+	visible                      func(ctx context.Context) error
+	filters                      func(probe *bind.Probe, f *F) (bind.Form, error)
+	widgets                      []WidgetItem
+	actions                      []ActionItem
+	without                      []string
 
 	booted       bool
 	bootErr      error
@@ -64,17 +68,18 @@ func NewDashboard[U auth.Authenticatable, F any](slug string) *Dashboard[U, F] {
 }
 
 // Title sets the dashboard's title, which its page and its sidebar item
-// show. The home dashboard's defaults to the catalog's Dashboard.
-func (d *Dashboard[U, F]) Title(title string) *Dashboard[U, F] {
-	d.title = title
+// show: words, or a catalog's label, which reads in the request's locale.
+// The home dashboard's defaults to the catalog's Dashboard.
+func (d *Dashboard[U, F]) Title[T i18n.Words](title T) *Dashboard[U, F] {
+	d.title, d.titleKey = wordsOf(title)
 
 	return d
 }
 
 // NavigationLabel sets the text of the dashboard's sidebar item, its title
-// unless set.
-func (d *Dashboard[U, F]) NavigationLabel(label string) *Dashboard[U, F] {
-	d.navigationLabel = label
+// unless set: words, or a catalog's label.
+func (d *Dashboard[U, F]) NavigationLabel[T i18n.Words](label T) *Dashboard[U, F] {
+	d.navigationLabel, d.navigationLabelKey = wordsOf(label)
 
 	return d
 }
@@ -86,10 +91,10 @@ func (d *Dashboard[U, F]) NavigationIcon(icon schema.Icon) *Dashboard[U, F] {
 	return d
 }
 
-// NavigationGroup places the dashboard's sidebar item in the group labelled
-// group.
-func (d *Dashboard[U, F]) NavigationGroup(group string) *Dashboard[U, F] {
-	d.navigationGroup = group
+// NavigationGroup places the dashboard's sidebar item in the group labeled
+// group: words, or a catalog's label.
+func (d *Dashboard[U, F]) NavigationGroup[T i18n.Words](group T) *Dashboard[U, F] {
+	d.navigationGroup, _ = wordsOf(group)
 
 	return d
 }
@@ -216,7 +221,7 @@ func (d *Dashboard[U, F]) Declared(ctx context.Context) (schema.Dashboard, error
 	if err := d.boot(); err != nil {
 		return schema.Dashboard{}, err
 	}
-	declared := schema.Dashboard{Title: d.title, Columns: d.columns, Widgets: []schema.Widget{}}
+	declared := schema.Dashboard{Title: message(ctx, d.title, d.titleKey), Columns: d.columns, Widgets: []schema.Widget{}}
 	if len(d.form.Schema.Components) > 0 {
 		declared.Filters = new(d.form.Schema)
 	}
@@ -704,10 +709,7 @@ func (d *Dashboard[U, F]) navigationEntry(ctx context.Context, base string) (nav
 		return navigationEntry{}, false, err
 	}
 	url := base + d.path()
-	label := d.navigationLabel
-	if label == "" {
-		label = d.title
-	}
+	label := cmp.Or(message(ctx, d.navigationLabel, d.navigationLabelKey), message(ctx, d.title, d.titleKey))
 
 	return navigationEntry{group: d.navigationGroup, item: schema.NavigationItem{
 		Label:         label,

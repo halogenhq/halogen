@@ -44,7 +44,35 @@ import (
 //	halogentest.AssertTenantIsolation(t, client, "admin", admin.Posts(), editor, forge, &anvilPost)
 func AssertTenantIsolation[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, ownTenant *T, other *M) {
 	t.Helper()
+	assertIsolation(newTenantKit(t, client, panel, resource, user, ownTenant), other)
+}
+
+// StoredRecords reads the records that a record store keeps, past every
+// scope, the other tenants' too, which AssertStoreTenantIsolation compares
+// before and after its requests.
+type StoredRecords[M any] interface {
+	// Stored returns the record whose route key is key, or nil.
+	Stored(ctx context.Context, key string) (*M, error)
+	// StoredCount returns how many records the store keeps.
+	StoredCount(ctx context.Context) (int, error)
+}
+
+// AssertStoreTenantIsolation is AssertTenantIsolation over a resource whose
+// records a store keeps, which stored reads past its scope, in place of a
+// model's table.
+//
+//	halogentest.AssertStoreTenantIsolation(t, client, "desk", pitches, stored, editor, forge, &anvilPitch)
+func AssertStoreTenantIsolation[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], stored StoredRecords[M], user *U, ownTenant *T, other *M) {
+	t.Helper()
 	kit := newTenantKit(t, client, panel, resource, user, ownTenant)
+	kit.store = stored
+	assertIsolation(kit, other)
+}
+
+// assertIsolation runs AssertTenantIsolation's requests of kit on other.
+func assertIsolation[M any, U auth.Authenticatable, T any](kit *tenantKit[M, U, T], other *M) {
+	t := kit.t
+	t.Helper()
 	record := kit.other(other)
 	count := kit.count()
 
@@ -123,6 +151,9 @@ type tenantKit[M any, U auth.Authenticatable, T any] struct {
 	tenant   *T
 	user     *U
 	browser  *webtest.Client
+	// store reads a store resource's records, in place of the model's
+	// table.
+	store StoredRecords[M]
 }
 
 func newTenantKit[M any, U auth.Authenticatable, T any](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, ownTenant *T) *tenantKit[M, U, T] {
@@ -162,6 +193,13 @@ func (k *tenantKit[M, U, T]) base() string {
 // count returns how many records of the resource's model the database holds, past every scope.
 func (k *tenantKit[M, U, T]) count() int {
 	k.t.Helper()
+	if k.store != nil {
+		count, err := k.store.StoredCount(k.client.Context())
+		if err != nil {
+			k.t.Fatalf("the %s records can't be counted: %v", k.slug, err)
+		}
+		return count
+	}
 	count, err := model.Query[M]().Count(k.client.Context())
 	if err != nil {
 		k.t.Fatalf("the %s records can't be counted: %v", k.slug, err)
@@ -214,24 +252,37 @@ func (k *tenantKit[M, U, T]) other(record *M) otherRecord {
 		}
 	}
 
-	return otherRecord{key: key, primary: fmt.Sprint(primary), title: title, stored: k.stored(primary), forged: values}
+	return otherRecord{key: key, primary: fmt.Sprint(primary), title: title, stored: k.stored(key, primary), forged: values}
 }
 
-// stored returns the stored record whose key is primary, as JSON, or "" when there is none.
-func (k *tenantKit[M, U, T]) stored(primary any) string {
+// stored returns the stored record whose route key is key and whose key is
+// primary, as JSON, or "" when there is none.
+func (k *tenantKit[M, U, T]) stored(key string, primary any) string {
 	k.t.Helper()
-	column, err := bind.KeyColumn(reflect.TypeFor[M]())
-	if err != nil {
-		k.t.Fatal(err)
+	var found *M
+	if k.store != nil {
+		record, err := k.store.Stored(k.client.Context(), key)
+		if err != nil {
+			k.t.Fatalf("the %s record can't be read: %v", k.slug, err)
+		}
+		found = record
+	} else {
+		column, err := bind.KeyColumn(reflect.TypeFor[M]())
+		if err != nil {
+			k.t.Fatal(err)
+		}
+		records, err := model.Query[M]().WhereEq(column, primary).Get(k.client.Context())
+		if err != nil {
+			k.t.Fatalf("the %s record can't be read: %v", k.slug, err)
+		}
+		if len(records) > 0 {
+			found = &records[0]
+		}
 	}
-	records, err := model.Query[M]().WhereEq(column, primary).Get(k.client.Context())
-	if err != nil {
-		k.t.Fatalf("the %s record can't be read: %v", k.slug, err)
-	}
-	if len(records) == 0 {
+	if found == nil {
 		return ""
 	}
-	encoded, err := json.Marshal(records[0], json.Deterministic(true))
+	encoded, err := json.Marshal(found, json.Deterministic(true))
 	if err != nil {
 		k.t.Fatal(err)
 	}
@@ -242,7 +293,7 @@ func (k *tenantKit[M, U, T]) stored(primary any) string {
 // unchanged asserts that the record is as it was stored before the requests, after step.
 func (k *tenantKit[M, U, T]) unchanged(record otherRecord, step string) {
 	k.t.Helper()
-	if now := k.stored(record.primary); now != record.stored {
+	if now := k.stored(record.key, record.primary); now != record.stored {
 		k.t.Fatalf("under another tenant, the %s changed the %s record %s: it was %s, and is %s", step, k.slug, record.key, record.stored, now)
 	}
 }
@@ -472,4 +523,19 @@ func describe(response *webtest.Response) string {
 	}
 
 	return fmt.Sprint(response.Status)
+}
+
+// InTenant returns ctx inside panel under tenant, a pointer to a record of
+// the panel's tenants, as the panel's InTenant does, for a test of code that
+// no request runs, such as a resource's ScopedQuery or URLs:
+//
+//	ctx := halogentest.InTenant(t, client.Context(), admin, &forge)
+func InTenant[U auth.Authenticatable](t testing.TB, ctx context.Context, panel *halogen.Panel[U], tenant any) context.Context {
+	t.Helper()
+	scoped, err := panel.InTenant(ctx, tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return scoped
 }

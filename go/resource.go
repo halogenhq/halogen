@@ -142,12 +142,20 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// withoutCreate keeps a registration that creates nothing from offering
 	// a create.
 	withoutCreate bool
-	// withoutView keeps a registration from showing its records' View page.
+	// withoutView keeps a registration from showing its records' View page,
+	// and withoutEdit its edit page.
 	withoutView bool
+	withoutEdit bool
 	// store, when set, keeps the resource's records in place of a model's
 	// table.
-	records *recordStore[M, U]
-	heading func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
+	records       *recordStore[M, U]
+	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
+	recordHeading func(context.Context, Operation, *U, *M) (schema.PageHeading, error)
+	// titleFunc words each record's title in place of its title attribute.
+	titleFunc func(record *M) string
+	// pluralSet and navigationSet are whether the host set the plural and
+	// the navigation label, which a catalog's label doesn't derive.
+	pluralSet, navigationSet bool
 
 	// What Boot resolves, once.
 	booted       bool
@@ -227,6 +235,22 @@ func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 	return r
 }
 
+// WithoutEditPage leaves out the records' edit page, such as a store's that
+// keeps files it can't change: its route and its save answer a 404, the
+// list and the View page offer no Edit action, a create goes to the View
+// page or the list, and EditURL fails. A resource that lists EditAction
+// fails to boot.
+func (r *Resource[M, U]) WithoutEditPage() *Resource[M, U] {
+	r.withoutEdit = true
+
+	return r
+}
+
+// hasEditPage reports whether the resource's records have an edit page.
+func (r *Resource[M, U]) hasEditPage() bool {
+	return !r.withoutEdit
+}
+
 // ModelLabel sets the name of one record, such as "product": words, or a
 // catalog's label, which reads in the request's locale:
 //
@@ -241,6 +265,7 @@ func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
 // words, or a catalog's label.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
 	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
+	r.pluralSet = true
 
 	return r
 }
@@ -249,6 +274,7 @@ func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U]
 // navigation, such as "Products": words, or a catalog's label.
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
 	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
+	r.navigationSet = true
 
 	return r
 }
@@ -346,6 +372,19 @@ func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
 // its title.
 func (r *Resource[M, U]) RecordTitleAttribute[V any](field func(p *M) *V) *Resource[M, U] {
 	r.title = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+
+	return r
+}
+
+// RecordTitleFunc words each record's title from what it holds, for a
+// resource whose title isn't one attribute, such as a comment's "Comment by
+// Ada on Rust 2027", in place of its RecordTitleAttribute: the title of its
+// edit and View pages, its breadcrumbs and browser tab, the confirmations
+// and toasts that name it, and its global search results. The list and the
+// record pages send it with each record. A relation manager's records keep
+// their own resource's titles.
+func (r *Resource[M, U]) RecordTitleFunc(title func(record *M) string) *Resource[M, U] {
+	r.titleFunc = title
 
 	return r
 }
@@ -596,6 +635,9 @@ func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool
 // recordTitle returns record's title, its record title attribute's value as
 // text, and "" for a resource without one.
 func (r *Resource[M, U]) recordTitle(record any) (string, error) {
+	if r.titleFunc != nil {
+		return r.titleFunc(record.(*M)), nil
+	}
 	if r.titleColumn == "" {
 		return "", nil
 	}
@@ -709,6 +751,13 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 	if err != nil {
 		return "", err
 	}
+
+	return r.filled(location, fill)
+}
+
+// filled returns location, a create page's URL, with the query string of
+// the values that fill sets.
+func (r *Resource[M, U]) filled(location string, fill []func(data *FormData[M])) (string, error) {
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
 		return location, err
@@ -724,6 +773,9 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 // on ctx, under its tenant, or of a simple resource's list that opens its
 // edit modal.
 func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
+	if r.withoutEdit {
+		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
+	}
 	key, err := r.RouteKey(record)
 	if err != nil {
 		return "", err
@@ -886,6 +938,12 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	if !IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
+	}
+	if r.labels.catalog.model != nil && !r.pluralSet {
+		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))
+	}
+	if r.labels.catalog.plural != nil && !r.navigationSet {
+		problems = append(problems, errors.New("its plural model label from a catalog derives no navigation label: give NavigationLabel too"))
 	}
 	if r.in != nil {
 		r.labels.Slug = r.in.path(r.labels.Slug)
@@ -1218,8 +1276,15 @@ func (r *Resource[M, U]) includingTrash(ctx context.Context) *model.Builder[M] {
 // ScopedQuery returns the query of the records that the user on ctx reaches
 // through the resource in the request's panel, under its tenant, as its
 // list starts from them, for a badge's count or a custom page's own query.
-func (r *Resource[M, U]) ScopedQuery(ctx context.Context) *model.Builder[M] {
-	return r.scoped(ctx)
+// The records of a resource that tenants own are those of ctx's tenant
+// alone, so it fails outside a tenant, as in a command that no request
+// started: enter one with the panel's InTenant.
+func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], error) {
+	if _, ok := tenantOf(ctx); !ok && r.ownedBy != nil {
+		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.labels.Slug)
+	}
+
+	return r.scoped(ctx), nil
 }
 
 // scope returns the query of the records that the user may reach in ctx's
@@ -1230,10 +1295,15 @@ func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
 
 // narrow returns builder narrowed to the records that the user may reach in
 // ctx's request through the resource, of all owners for a relation
-// manager's.
+// manager's, and to none of a resource that tenants own outside a tenant.
 func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
-	if tenant, ok := tenantOf(ctx); ok {
+	tenant, ok := tenantOf(ctx)
+	switch {
+	case ok:
 		builder = r.tenantScope(builder, tenant.Key)
+	case r.ownedBy != nil:
+		// Tenants own the records, and ctx is under none of them.
+		builder = builder.WhereRaw("1 = 0")
 	}
 	if r.query != nil {
 		builder = r.query(builder, auth.User[U](ctx))
@@ -1436,6 +1506,9 @@ func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Que
 			return nil, err
 		}
 		(*data)[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
+		if err := r.addTitle((*data)[i], &items[i]); err != nil {
+			return nil, err
+		}
 	}
 	rows := make([]any, len(items))
 	for i := range items {
@@ -1515,6 +1588,9 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 	if err != nil {
 		return nil, err
 	}
+	if err := r.addTitle(attributes, stored); err != nil {
+		return nil, err
+	}
 	// A save compares the stored record's version, whatever the page shows.
 	version, err := r.versionOf(stored, attributes)
 	if err != nil {
@@ -1545,6 +1621,18 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 	attributes["version"] = jsontext.Value(encoded)
 
 	return attributes, nil
+}
+
+// addTitle adds the title that the resource's RecordTitleFunc gives record
+// to attributes, which a page sends of it, under schema.RecordTitle.
+func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record *M) error {
+	if r.titleFunc == nil {
+		return nil
+	}
+	encoded, err := json.Marshal(r.titleFunc(record))
+	attributes[schema.RecordTitle] = encoded
+
+	return err
 }
 
 // editAttributes returns the record's route key, its title attribute and its
@@ -1603,7 +1691,7 @@ func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbi
 	if ability == schema.RecordAbilityView && r.withoutView {
 		return auth.DenyAsNotFound()
 	}
-	if accounts.IsGuest(ctx) && (ability != schema.RecordAbilityView || !r.hasInfolist()) {
+	if accounts.IsGuest(ctx) && ability != schema.RecordAbilityView {
 		return auth.Deny("Forbidden")
 	}
 	if r.policy.GuestView != nil && ability == schema.RecordAbilityView {
@@ -1638,4 +1726,29 @@ func authorizeWith[U any](ctx context.Context, ability func() auth.Ability[U]) e
 	}
 
 	return auth.Authorize(ctx, ability())
+}
+
+// guestOptionLabels returns the labels of the records that record's
+// relationship selects hold, as OptionLabels gives them, but those of a
+// related model whose resource lists returns false for, as the related
+// resource's policy denies a guest its list.
+func (r *Resource[M, U]) guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error) {
+	labels, err := r.OptionLabels(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	for _, input := range r.inputs {
+		if _, ok := labels[input.Field.Column]; !ok || input.Related == nil {
+			continue
+		}
+		allowed, err := lists(input.Related)
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			delete(labels, input.Field.Column)
+		}
+	}
+
+	return labels, nil
 }

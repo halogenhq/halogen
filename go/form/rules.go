@@ -86,7 +86,12 @@ func (f *field[F]) ValidationMessage(kind RuleKind, message string) F {
 	return f.self
 }
 
-// UniqueIn checks a model column, ignoring the record being edited on its record page.
+// UniqueIn requires a value that no record of the model M holds in the
+// column that column points to, ignoring the record that a record page
+// edits, such as a sign-up's email among the users'. In a panel with
+// tenants, it checks the request's tenant's records alone when a resource
+// of the panel that tenants own keeps M's records, as that resource's own
+// Unique does.
 func (f *field[F]) UniqueIn[M, V any](column func(*M) *V) F {
 	return f.UniqueInWhere(column, nil)
 }
@@ -105,7 +110,11 @@ func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model
 		}
 		return rule.Func(func(ctx context.Context, v validation.Field) error {
 			record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
-			return unique.Ignore(record).Validate(ctx, v)
+			checked := unique
+			if tenant, ok := bind.TenantUnique(ctx, reflect.TypeFor[M]()).(func(*model.Builder[M]) *model.Builder[M]); ok {
+				checked = checked.WhereGroup(tenant)
+			}
+			return checked.Ignore(record).Validate(ctx, v)
 		}), nil
 	})
 	return f.self

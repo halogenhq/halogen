@@ -561,7 +561,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if pg.panel.IsGuestRead(r) {
-		return pg.panel.GuestView(r, record, attributes, pg.viewEntries)
+		return pg.panel.GuestView(r, record, attributes, pg.viewEntries, pg.guestForm)
 	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
@@ -595,6 +595,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
+	if props.Heading, err = pg.recordHeading(r, OperationView, record); err != nil {
+		return web.Fail(err)
+	}
 	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
 		return web.Fail(err)
 	}
@@ -614,7 +617,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 // are lazy props, which a partial reload that asks for none of them leaves
 // unread.
 func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
-	if pg.resource.IsSimple() {
+	if pg.resource.IsSimple() || !hasEditPage(pg.resource) {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	trace := newTrace(pg.resource, "edit")
@@ -690,6 +693,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
+	if page.Heading, err = pg.recordHeading(r, OperationEdit, record); err != nil {
+		return web.Fail(err)
+	}
 	live, presence, err := pg.panel.liveRecord(r, pg.resource, record, attributes)
 	if err != nil {
 		return web.Fail(err)
@@ -733,6 +739,9 @@ func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.Opt
 // save that another save overtook writes nothing, and goes back to its page
 // with the conflict flash, which the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
+	if !hasEditPage(pg.resource) {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
 	trace := newTrace(pg.resource, "update")
 	record, err := pg.find(r, trace)
 	if err != nil {
@@ -858,7 +867,7 @@ func (pg *resourcePages[U]) schemaProp(r *web.Request) (*inertia.Prop, error) {
 func (pg *resourcePages[U]) declared(r *web.Request) (schema.Resource, error) {
 	declared, err := pg.resource.Declared(r)
 	if c := clusterOf(pg.resource); c != nil && err == nil {
-		declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(pg.panel.base(r))}, declared.Breadcrumbs...)
+		declared.Breadcrumbs = append([]schema.Breadcrumb{c.crumb(r, pg.panel.base(r))}, declared.Breadcrumbs...)
 	}
 
 	return declared, err
@@ -1101,7 +1110,7 @@ func (pg *resourcePages[U]) savedRedirect(r *web.Request, record any, created, s
 	if err != nil {
 		return web.Fail(err)
 	}
-	verb := savedRoute(page, canView, canUpdate)
+	verb := savedRoute(page, canView, canUpdate && hasEditPage(pg.resource))
 	if verb == "index" {
 		return pg.redirect(r, verb, "")
 	}
@@ -1126,7 +1135,7 @@ func (pg *resourcePages[U]) redirect(r *web.Request, verb, key string) *web.Resp
 
 // routeName returns the name of the resource's route verb.
 func (pg *resourcePages[U]) routeName(verb string) string {
-	name, _ := routeOf(pg.resource)
+	name, _, _ := routeOf(pg.resource)
 
 	return pg.panel.routeName(name, verb)
 }
@@ -1134,7 +1143,7 @@ func (pg *resourcePages[U]) routeName(verb string) string {
 // routeParams returns params, the parameters of a route of the resource,
 // after the tenant's and a nested resource's parent record's.
 func (pg *resourcePages[U]) routeParams(ctx context.Context, params ...any) []any {
-	_, before := routeOf(pg.resource)
+	_, before, _ := routeOf(pg.resource)
 
 	return routeParams(ctx, append(before, params...)...)
 }

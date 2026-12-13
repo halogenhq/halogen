@@ -22,6 +22,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
 )
@@ -92,8 +93,8 @@ func (p *Panel[U]) panelPath() string {
 // panel: the Content Security Policy with the request's nonce, the
 // application's session, which the session's lock holds from before
 // StartSession reads it, the user's guard, the request's locale and time
-// zone, Inertia, the root view's data, the request's toasts and the CSRF
-// check.
+// zone, Inertia, the root view's data, the request's toasts, the CSRF
+// check, and last the panel's own Middleware.
 func (p *Panel[U]) stack() web.Stack {
 	session, csrf := sessionStack(p.web)
 	if !p.sessionLock.without {
@@ -127,7 +128,7 @@ func (p *Panel[U]) stack() web.Stack {
 		stack = append(stack, web.MiddlewareFunc(p.expirePage(csrf)))
 	}
 
-	return stack
+	return append(stack, p.serving.middleware...)
 }
 
 // rootView gives the root view what it reads beside the page, and the
@@ -138,6 +139,7 @@ func (p *Panel[U]) rootView(r *web.Request, next web.Next) *web.Response {
 	p.rootViewData(r)
 
 	ctx := validate.WithChosen(context.WithValue(r.Context(), panelKey{}, requestPanel(p)), chosenIn)
+	ctx = bind.WithTenantUnique(ctx, p.tenantUnique)
 	if p.tenancy != nil {
 		ctx = tenant.WithRouting(ctx, p.tenantRouting())
 	}

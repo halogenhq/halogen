@@ -12,7 +12,6 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/auth"
 	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
@@ -23,8 +22,9 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// GlobalSearchGroup is a resource's or a provider's nonempty group in the
-// command palette, which names the one or the other.
+// GlobalSearchGroup is a nonempty group of the command palette: a
+// resource's records, under its navigation label, or a provider's results,
+// under its label. It names the one or the other.
 type GlobalSearchGroup struct {
 	Resource string               `json:"resource,omitzero"`
 	Provider string               `json:"provider,omitzero"`
@@ -297,6 +297,9 @@ func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSe
 		}
 	}
 	if verb == "edit" {
+		if r.withoutEdit {
+			return nil, nil
+		}
 		if ok, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
 			return nil, err
 		}
@@ -340,11 +343,13 @@ func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSe
 	return result, nil
 }
 
-type searchPalette struct {
+type searchPalette[U any] struct {
 	disabled     bool
 	withoutSplit bool
 	debounce     *time.Duration
-	bindings     string
+	// bindings is nil unless set.
+	bindings  []string
+	providers []GlobalSearchProvider[U]
 }
 
 // WithoutGlobalSearch leaves the records out of the command palette.
@@ -369,10 +374,13 @@ func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
 	return p
 }
 
-// GlobalSearchKeyBindings sets the shortcuts that open the command palette.
+// GlobalSearchKeyBindings sets the shortcuts that open the command palette,
+// mod+k unless set, such as GlobalSearchKeyBindings("mod+k", "/"). The panel
+// fails to boot without one, since the palette is how the keyboard reaches
+// the panel's pages.
 func (p *Panel[U]) GlobalSearchKeyBindings(keys ...string) *Panel[U] {
 	p.checks.sets("GlobalSearchKeyBindings")
-	p.palette.bindings = strings.Join(keys, " ")
+	p.palette.bindings = append([]string{}, keys...)
 	return p
 }
 
@@ -380,14 +388,14 @@ func (p *Panel[U]) paletteOptions() *schema.GlobalSearch {
 	if p.palette.disabled {
 		return nil
 	}
-	searched := len(p.searchProviders) > 0 || slices.ContainsFunc(p.resources, func(resource AnyResource) bool {
-		search, ok := resource.(ResourceGlobalSearch)
-		if !ok {
-			return false
+	searched := len(p.palette.providers) > 0
+	for _, resource := range p.resources {
+		if search, ok := resource.(ResourceGlobalSearch); ok {
+			if _, enabled := search.GlobalSearchOrder(); enabled {
+				searched = true
+			}
 		}
-		_, enabled := search.GlobalSearchOrder()
-		return enabled
-	})
+	}
 	if !searched {
 		return nil
 	}
@@ -395,7 +403,7 @@ func (p *Panel[U]) paletteOptions() *schema.GlobalSearch {
 	if p.palette.debounce != nil {
 		delay = *p.palette.debounce
 	}
-	return &schema.GlobalSearch{Debounce: delay.Milliseconds(), KeyBindings: cmp.Or(p.palette.bindings, "mod+k")}
+	return &schema.GlobalSearch{Debounce: delay.Milliseconds(), KeyBindings: cmp.Or(strings.Join(p.palette.bindings, " "), "mod+k")}
 }
 
 func (p *Panel[U]) searchRoute(route *routing.Router) {
@@ -437,7 +445,8 @@ func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearc
 	slices.SortStableFunc(targets, func(a, b target) int { return cmp.Compare(a.order, b.order) })
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	groups := make([]GlobalSearchGroup, len(targets)+len(p.searchProviders))
+	providers := p.searchProviders()
+	groups := make([]GlobalSearchGroup, len(targets)+len(providers))
 	failures := make([]error, len(groups))
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
@@ -454,12 +463,11 @@ func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearc
 			groups[i] = GlobalSearchGroup{Resource: t.labels.Slug, Label: t.labels.In(ctx).NavigationLabel, Results: results}
 		})
 	}
-	user := auth.User[U](ctx)
-	for i, provider := range p.searchProviders {
+	for i, provider := range providers {
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			group, err := providerGroup(ctx, provider, user, text)
+			group, err := providerGroup(ctx, provider, text)
 			if ctx.Err() == context.DeadlineExceeded {
 				slog.WarnContext(ctx, "Global search timed out", "provider", provider.ID())
 				return

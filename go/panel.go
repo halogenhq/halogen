@@ -34,8 +34,7 @@ type Panel[U auth.Authenticatable] struct {
 	activity              panelActivity[U]
 	discussions           panelDiscussions[U]
 	collaboration         panelCollaboration
-	palette               searchPalette
-	searchProviders       []GlobalSearchProvider[U]
+	palette               searchPalette[U]
 	grants                []func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)
 	resourcesFuncs        []func(resource ResourceIdentity, additions *ResourceAdditions[U]) *ResourceAdditions[U]
 	additions             map[AnyResource]*boundAdditions[U]
@@ -84,6 +83,7 @@ type Panel[U auth.Authenticatable] struct {
 	checks                bootChecks
 	extensions            panelExtensions
 	look                  panelLook[U]
+	serving               panelServing
 
 	// What Register sets up.
 	web     *laravel.Middleware
@@ -271,6 +271,9 @@ func (d *FormDefaults) LiveValidation() *FormDefaults {
 // than once, and each call sets the panel up the same way.
 func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := p.Check(); err != nil {
+		return err
+	}
+	if err := p.mountProblem(app.Config()); err != nil {
 		return err
 	}
 	if err := p.installPlugins(app); err != nil {

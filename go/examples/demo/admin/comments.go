@@ -31,7 +31,11 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		NavigationGroup(deskNewsroom).NavigationIcon("message-square").NavigationSort(2).
 		NavigationBadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
-			n, err := comments.ScopedQuery(ctx).WhereEq("status", models.CommentStatusPending).Count(ctx)
+			pending, err := comments.ScopedQuery(ctx)
+			if err != nil {
+				return nil, err
+			}
+			n, err := pending.WhereEq("status", models.CommentStatusPending).Count(ctx)
 			if err != nil || n == 0 {
 				return nil, err
 			}

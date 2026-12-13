@@ -98,6 +98,11 @@ func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Re
 func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	defaults := defaultActions()
+	if r.withoutEdit {
+		// The defaults open no edit page that the resource leaves out.
+		defaults[placeRecord] = []bind.ActionItem{{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)}}
+		defaults[placeEditHeader], defaults[placeViewHeader] = nil, nil
+	}
 	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
 	var problems []error
 	for place := range places {
@@ -116,6 +121,9 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 		}
 		seen := map[string]bool{}
 		for _, action := range bind.Actions(r.actions.bound[place]) {
+			if r.withoutEdit && action.Builtin == bind.BuiltinEdit {
+				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
+			}
 			if problem := placeProblem(place, action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}

@@ -29,7 +29,7 @@ func (pg *Page[D, U]) HeaderActions(items ...ActionItem) *Page[D, U] {
 // HeadingFunc sets the page's heading for the user and the data that its
 // mount gave them, nil without one, in place of its title.
 func (pg *Page[D, U]) HeadingFunc(heading func(user *U, data *D) string) *Page[D, U] {
-	pg.heading = heading
+	pg.heading = func(_ context.Context, user *U, data *D) string { return heading(user, data) }
 
 	return pg
 }
@@ -294,7 +294,7 @@ func (pg *Page[D, U]) formActionStates(r *web.Request, operation schema.Operatio
 func (pg *Page[D, U]) showParts(p *Panel[U], r *web.Request, data *D, operation schema.Operation, props *schema.PagesShowProps) (inertia.Props, error) {
 	user, page := auth.User[U](r), &props.Page
 	if pg.heading != nil {
-		page.Title = pg.heading(user, data)
+		page.Title = pg.heading(r, user, data)
 	}
 	if pg.subheadingFunc != nil {
 		if subheading := pg.subheadingFunc(user, data); subheading != "" {

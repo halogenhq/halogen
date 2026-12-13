@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -130,21 +131,93 @@ func (unstar) Definition(d *action.Definition[clipping, struct{}]) *action.Defin
 	return d.Undoable()
 }
 
-func TestAStoreResourceRefusesAnActionThatLocksItsRecordsRow(t *testing.T) {
+// archiveClippings is a bulk action whose run writes every clipping or
+// none.
+type archiveClippings struct{}
+
+func (archiveClippings) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Atomic()
+}
+
+func (archiveClippings) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (archiveClippings) Handle(context.Context, *clipping, *staffer, struct{}) error { return nil }
+
+func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T) {
 	store := editableClippings{clippings: clippings{}, versions: map[string]string{}}
 	err := clippingResource(store).WithoutViewPage().WithoutCreatePage().
 		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(unstar{}), action.NewEditAction()).
+		ToolbarActions(action.NewBulkAction(archiveClippings{})).
 		EditHeaderActions().
 		Boot()
 	if err == nil {
 		t.Fatal("the resource booted")
 	}
-	for _, name := range []string{"star", "unstar"} {
-		want := "whose row its " + name + " action locks to compare the record's version or to undo its run: remove its RequiresVersion and Undoable"
+	for _, want := range []string{
+		"its store's records have no model's table, whose row its unstar action reads to undo its run: remove its Undoable",
+		"its store has no transaction, which its archive-clippings bulk action's Atomic writes every record or none in: remove its Atomic",
+	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, err)
 		}
 	}
+	if strings.Contains(err.Error(), "its star action") {
+		t.Errorf("the boot refuses an action that RequiresVersion:\n%s", err)
+	}
+}
+
+// renote is a bulk action that notes each clipping it runs on, as the list
+// showed it.
+type renote struct{ store editableClippings }
+
+func (renote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.RequiresVersion()
+}
+
+func (renote) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (r renote) Handle(_ context.Context, c *clipping, _ *staffer, _ struct{}) error {
+	for i := range r.store.rows {
+		if r.store.rows[i].Name == c.Name {
+			r.store.rows[i].Note = "Seen"
+		}
+	}
+
+	return nil
+}
+
+func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}, {Name: "hue.png", Note: "Citadel"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024", "hue.png": "3:2048"},
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
+			RecordActions(action.NewEditAction(), action.NewRecordAction(star{})).EditHeaderActions().
+			ToolbarActions(action.NewBulkAction(renote{store})))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.toolbarActions.0.name", "renote")
+	editor.From("/admin/clippings").PostJSON("/admin/clippings/bulk-actions/renote", map[string]any{
+		"keys":     []string{"hanoi.png", "hue.png", "halong.png"},
+		"versions": map[string]string{"hanoi.png": "7:1024", "hue.png": "2:2048"},
+		"input":    map[string]any{},
+	}).AssertOK()
+	if store.rows[0].Note != "Seen" || store.rows[1].Note != "Citadel" {
+		t.Errorf("the run noted %+v", store.rows)
+	}
+	store.rows[0].Note = "Old Quarter"
+	editor.From("/admin/clippings").PostJSON("/admin/clippings/bulk-actions/renote", map[string]any{"all": true, "input": map[string]any{}}).AssertOK()
+	if store.rows[0].Note != "Old Quarter" {
+		t.Errorf("a run on every matching clipping noted %+v", store.rows)
+	}
+
+	stale := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=2%3A2048", map[string]any{}).AssertOK()
+	halogentest.AssertNotified(t, stale, halogen.StatusDanger, "The clipping changed since you opened it.")
+	current := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=3%3A2048", map[string]any{}).AssertOK()
+	halogentest.AssertNotNotified(t, current)
 }
 
 // listedClippings lists no clippings, and does nothing else.
@@ -287,4 +360,154 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 	}
 	client.Disk("public").AssertExists(*rows[0].Path)
 	client.Disk("public").AssertMissing(first)
+}
+
+func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordTitleFunc(func(c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
+			RecordHeadingFunc(func(_ context.Context, operation halogen.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
+				if operation == halogen.OperationView {
+					return schema.PageHeading{Subheading: new("Seen in " + c.Note), Breadcrumb: new("Seen")}, nil
+				}
+				return schema.PageHeading{}, nil
+			}))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings").AssertOK().AssertProp("records.data.0.$title", "Clipping hanoi.png of Old Quarter")
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().
+		AssertProp("record.$title", "Clipping hanoi.png of Old Quarter").
+		AssertPropMissing("heading")
+	editor.Get("/admin/clippings/hanoi.png").AssertOK().
+		AssertProp("record.$title", "Clipping hanoi.png of Old Quarter").
+		AssertProp("heading.subheading", "Seen in Old Quarter").
+		AssertProp("heading.breadcrumb", "Seen")
+}
+
+// clippingNote is the note of a clipping that its record page edits.
+type clippingNote struct {
+	Note string `json:"note"`
+}
+
+func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	note := halogen.NewRecordPage[clippingNote, clipping, staffer]("Note").
+		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
+			return &clippingNote{Note: c.Note}, nil
+		}).
+		SubmitFunc(func(_ context.Context, _ *staffer, c *clipping, data clippingNote) (*halogen.Notification, error) {
+			store.rows[0].Note = data.Note
+			store.versions[c.Name] = "8:1024"
+			return nil, nil
+		}).
+		VisibleFor(func(*clipping) auth.Ability[staffer] {
+			return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
+		}).
+		HeadingFunc(func(_ *staffer, c *clipping, data *clippingNote) string {
+			return "Note on " + c.Name + ": " + data.Note
+		})
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(halogen.NewSubNavigation[clipping, staffer]().View().Edit().Page(note)))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+	const page = "/admin/clippings/hanoi.png/note"
+
+	editor.Get(page).AssertOK().
+		AssertProp("page.title", "Note on hanoi.png: Old Quarter").
+		AssertProp("record.version", "7:1024").
+		AssertProp("subNavigation.2.url", page)
+	reader := client.ActingAs(&staffer{ID: 2})
+	reader.Get(page).AssertForbidden()
+	if items := reader.Get("/admin/clippings/hanoi.png").AssertOK().Prop[[]schema.SubNavigationItem]("subNavigation"); len(items) != 2 {
+		t.Errorf("a staffer whom the page denies sees %+v", items)
+	}
+
+	editor.From(page).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "6:1024"}).
+		AssertOK().
+		AssertFlash("conflict.theirs.note", "Old Quarter").
+		AssertFlash("conflict.version", "7:1024")
+	if store.rows[0].Note != "Old Quarter" {
+		t.Errorf("a stale save wrote %q", store.rows[0].Note)
+	}
+	editor.From(page).WithoutRedirects().PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"}).AssertRedirectContains(page)
+	if store.rows[0].Note != "Hoàn Kiếm" {
+		t.Errorf("the save wrote %q", store.rows[0].Note)
+	}
+}
+
+// foundClippings lists and finds its clippings, and changes none.
+type foundClippings struct{ clippings }
+
+func (c foundClippings) Find(_ context.Context, key string, _ *staffer) (*clipping, error) {
+	for _, row := range c.rows {
+		if row.Name == key {
+			return &row, nil
+		}
+	}
+
+	return nil, nil
+}
+
+func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewViewAction()))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.recordActions.0.name", "view")
+	view := editor.Get("/admin/clippings/hanoi.png").AssertOK()
+	if actions := view.Prop[[]schema.ActionItem]("headerActions"); len(actions) != 0 {
+		t.Errorf("the View page offers %+v", actions)
+	}
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertNotFound()
+	editor.PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).AssertNotFound()
+
+	err := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewEditAction()).Boot()
+	if want := "its record actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
+}
+
+func TestAGuestSeesTheFormReadOnlyOfAResourceWithoutAnInfolist(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	guests := func() auth.GuestAbility[staffer] {
+		return func(_ context.Context, s *staffer) error { return auth.Allow(s == nil) }
+	}
+	denied := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return auth.Deny("") } }
+	resource := halogen.NewStoreResource(store, func(c *clipping) *string { return &c.Name }).
+		Policy(halogen.Policy[clipping, staffer]{
+			GuestViewAny: guests,
+			GuestView:    func(*clipping) auth.GuestAbility[staffer] { return guests() },
+			ViewAny:      denied, Create: denied,
+			Update: func(*clipping) auth.Ability[staffer] { return denied() }, Delete: func(*clipping) auth.Ability[staffer] { return denied() },
+		}).
+		WithoutCreatePage().WithoutEditPage().RecordActions().
+		Form(func(c *clipping) *form.Form { return form.New(form.NewTextInput(&c.Note)) }).
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Sortable()) })
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("public", func(context.Context, *staffer) error { return nil }).Renderer(renderer).GuestAccess().Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	page := client.NewBrowser().Get("/public/clippings/hanoi.png").AssertOK().
+		AssertProp("auth.user", nil).
+		AssertProp("record.note", "Old Quarter").
+		AssertProp("resource.form.components.0.name", "note").
+		AssertProp("headerActions", []any{})
+	if actions := page.Prop[[]any]("resource.table.recordActions"); len(actions) != 0 {
+		t.Errorf("a guest's View page offers %v", actions)
+	}
 }
