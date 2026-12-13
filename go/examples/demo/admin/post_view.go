@@ -60,12 +60,12 @@ func postInfolist(p *models.Post) *entries.Infolist {
 		// write it, in đồng as Vietnam writes them, whatever the admin's
 		// language.
 		entries.NewTextEntry(&p.Fee).Money("VND").Locale("vi-VN").Placeholder("No fee").VisibleFor(policies.ViewFee),
-		form.NewSection("Publishing").Schema(
+		// The editor publishes the post from the heading of when it runs.
+		form.NewSection("Publishing").HeaderActions(entries.HeaderAction[Publish]()).Schema(
 			entries.NewTextEntry(&p.PublishedAt).
 				Since().
 				DateTimeTooltip().
-				Placeholder("Not published").
-				SuffixAction[Publish](),
+				Placeholder("Not published"),
 			entries.NewTextEntry(&p.ExpiresOn).Date().Placeholder("Never"),
 			entries.NewTextEntry(&p.ReadingTime).Numeric(0).Suffix(" min").Placeholder("Not timed"),
 		),
