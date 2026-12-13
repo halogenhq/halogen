@@ -77,6 +77,23 @@ impl<M: 'static> Table<M> {
             .map(|filter| &**filter)
     }
 
+    /// What a query may sort the table by: its sortable columns and its default sort's levels, but
+    /// those on a withheld column, as the list's own query keeps them.
+    pub(crate) fn sort_names(&self) -> Vec<&'static str> {
+        let mut names: Vec<&'static str> = Vec::new();
+        let sorted = self
+            .iter_columns()
+            .filter(|column| column.is_sortable())
+            .map(Column::name)
+            .chain(self.shown_default_sort().map(|level| level.name));
+        for name in sorted {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
     /// The levels of the table's default sort, but those on a withheld column.
     pub(super) fn shown_default_sort(&self) -> impl Iterator<Item = &DefaultLevel> {
         self.default_sort

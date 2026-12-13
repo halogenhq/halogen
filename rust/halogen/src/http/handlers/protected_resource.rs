@@ -29,6 +29,6 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let mcp = panel.mcp.as_ref().ok_or_else(|| laravel::abort(404))?;
     match resource_server::authenticate(&panel, mcp, &request).await? {
         Err(refusal) => Ok(refusal),
-        Ok(_caller) => Ok(mcp::serve(&panel, request).await),
+        Ok(caller) => mcp::serve(panel.erased(), caller, request).await,
     }
 }

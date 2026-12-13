@@ -5,7 +5,10 @@ use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
 use serde_json::{Map, Value, json};
 
 use super::{TestAccessToken, TestPanel};
+use crate::Resource;
+use crate::ai::Scope;
 use crate::http::PanelUser;
+use crate::mcp::Tool;
 
 /// The protocol version that the client speaks: the newest that the server's SDK knows, which
 /// carries it in each request's headers and `_meta`.
@@ -17,8 +20,12 @@ const PROTOCOL_VERSION: &str = "2026-07-28";
 /// and `_meta` with the method.
 ///
 /// ```ignore
-/// let mcp = app.halogen().mcp(&editor);
-/// mcp.discover().await.assert_ok();
+/// let mcp = app.halogen().mcp(&editor).scopes([Scope::Read, Scope::Write]);
+/// mcp.tools().await.assert_listed([Tool::ListRecords, Tool::UpdateRecord]);
+/// mcp.tool(Tool::ListRecords, json!({ "resource": "posts" }))
+///     .await
+///     .assert_ok()
+///     .assert_structured(json!({ "resource": "posts" }));
 /// mcp.call("tools/call", json!({ "name": "unknown" })).await.assert_error_code(-32602);
 /// ```
 ///
@@ -58,6 +65,33 @@ impl<'a, U: PanelUser, T> TestMcp<'a, U, T> {
     pub fn token(mut self, token: impl Into<String>) -> Self {
         *self.token.get_mut().unwrap_or_else(PoisonError::into_inner) = Some(token.into());
         self
+    }
+
+    /// Grants the client's personal access token `scopes` in place of [`Scope::Read`] alone, such
+    /// as `[Scope::Read, Scope::Write]`.
+    pub fn scopes(self, scopes: impl IntoIterator<Item = Scope>) -> Self {
+        self.pending_token(|token| token.scopes(scopes))
+    }
+
+    /// Narrows the client's personal access token to the resource `R`, beside any other that `only`
+    /// names (see [`TestAccessToken::only`]).
+    pub fn only<R: Resource<U> + Default>(self) -> Self {
+        self.pending_token(TestAccessToken::only::<R>)
+    }
+
+    fn pending_token(mut self, change: impl FnOnce(TestAccessToken<'a, U, T>) -> TestAccessToken<'a, U, T>) -> Self {
+        let pending = self.pending.get_mut().unwrap_or_else(PoisonError::into_inner);
+        *pending = pending.take().map(change);
+        self
+    }
+
+    /// Calls `tool` with `arguments`, `tools/call`, and reads its result.
+    pub async fn tool(&self, tool: Tool, arguments: Value) -> McpToolResult {
+        McpToolResult {
+            response: self
+                .call("tools/call", json!({ "name": tool.name(), "arguments": arguments }))
+                .await,
+        }
     }
 
     /// The JSON-RPC request of `method` with `params`, with MCP's headers, the client's token and
@@ -229,6 +263,142 @@ impl McpTools {
     /// The tools' names, in the server's order.
     pub fn names(&self) -> &[String] {
         &self.names
+    }
+
+    /// Asserts that the server lists each of `tools`.
+    #[track_caller]
+    pub fn assert_listed(&self, tools: impl IntoIterator<Item = Tool>) -> &Self {
+        for tool in tools {
+            assert!(
+                self.names.iter().any(|name| name == tool.name()),
+                "expected `{}` among the tools, got {:?}",
+                tool.name(),
+                self.names
+            );
+        }
+        self
+    }
+
+    /// Asserts that the server lists none of `tools`.
+    #[track_caller]
+    pub fn assert_not_listed(&self, tools: impl IntoIterator<Item = Tool>) -> &Self {
+        for tool in tools {
+            assert!(
+                !self.names.iter().any(|name| name == tool.name()),
+                "expected no `{}` among the tools, got {:?}",
+                tool.name(),
+                self.names
+            );
+        }
+        self
+    }
+
+    /// The definition of `tool` as the server lists it, with its input and output schemas.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the server doesn't list it.
+    #[track_caller]
+    pub fn definition(&self, tool: Tool) -> Value {
+        self.result()
+            .get("tools")
+            .and_then(Value::as_array)
+            .and_then(|tools| tools.iter().find(|listed| listed["name"] == tool.name()).cloned())
+            .unwrap_or_else(|| panic!("the server lists no `{}`: {:?}", tool.name(), self.names))
+    }
+}
+
+/// The result of a [`TestMcp`] tool call, which derefs to the JSON-RPC response.
+#[derive(Debug)]
+pub struct McpToolResult {
+    response: McpResponse,
+}
+
+impl McpToolResult {
+    /// Asserts that the tool answered without an error.
+    #[track_caller]
+    pub fn assert_ok(&self) -> &Self {
+        self.response.assert_ok();
+        let result = self.response.result();
+        assert_eq!(
+            result.get("isError"),
+            Some(&Value::Bool(false)),
+            "expected the tool's answer, got {result}"
+        );
+        self
+    }
+
+    /// Asserts that the tool answered the tool error `code`, such as `not_found`, `forbidden`,
+    /// `invalid`, `stale` or `rate_limited`, which the model reads and corrects itself from.
+    #[track_caller]
+    pub fn assert_tool_error(&self, code: &str) -> &Self {
+        self.response.assert_ok();
+        let result = self.response.result();
+        assert!(
+            result.get("isError") == Some(&Value::Bool(true))
+                && result.pointer("/structuredContent/error").and_then(Value::as_str) == Some(code),
+            "expected the tool error `{code}`, got {result}"
+        );
+        self
+    }
+
+    /// Asserts that the result's `structuredContent` holds `expected`, with any other keys, as
+    /// `assert_json` reads a body.
+    #[track_caller]
+    pub fn assert_structured(&self, expected: Value) -> &Self {
+        self.response
+            .assert_json(json!({ "result": { "structuredContent": expected } }));
+        self
+    }
+
+    /// Asserts that `text`, such as a record's value, comes in the result's text block only within
+    /// the boundary that marks the application's untrusted data.
+    #[track_caller]
+    pub fn assert_untrusted(&self, text: &str) -> &Self {
+        let content = self.text();
+        let inside = content
+            .lines()
+            .skip_while(|line| !line.starts_with("<untrusted-data-"))
+            .skip(1)
+            .take_while(|line| !line.starts_with("</untrusted-data-"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            inside.contains(text),
+            "expected `{text}` within the untrusted data, got {content}"
+        );
+        assert_eq!(
+            content.matches(text).count(),
+            inside.matches(text).count(),
+            "expected `{text}` nowhere but within the untrusted data, got {content}"
+        );
+        self
+    }
+
+    /// The result's `structuredContent`.
+    #[track_caller]
+    pub fn structured(&self) -> Value {
+        let mut result = self.response.result();
+        result["structuredContent"].take()
+    }
+
+    /// The result's text block.
+    #[track_caller]
+    pub fn text(&self) -> String {
+        let result = self.response.result();
+        result
+            .pointer("/content/0/text")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("expected a text block, got {result}"))
+            .to_owned()
+    }
+}
+
+impl Deref for McpToolResult {
+    type Target = McpResponse;
+
+    fn deref(&self) -> &McpResponse {
+        &self.response
     }
 }
 

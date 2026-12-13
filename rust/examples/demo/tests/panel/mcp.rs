@@ -1,20 +1,33 @@
 //! The newsroom's MCP server, `/admin/mcp`, past its resource server: what it tells an AI client about
-//! itself, the tools it lists to the caller alone, MCP's own checks of each request, and the misuse
-//! of a resource's MCP and API access that fails at boot.
+//! itself, the tools it lists to the caller alone and the resources they reach at the panel's own
+//! URL, the scope that a narrowed token steps up to, the calls a minute that it lets in, the span of
+//! each call, MCP's own checks of each request, and the misuse of a resource's MCP and API access that
+//! fails at boot.
+
+use std::collections::BTreeMap;
+use std::fmt::Debug;
+use std::sync::{Arc, Mutex};
 
 use app::admin::actions::{Publish, PublishSelected};
 use app::admin::relation_managers::CommentsRelationManager;
+use app::admin::resources::StaffResource;
 use app::models::{Post, PostPolicy, Role, User};
+use halogen::ai::Scope;
 use halogen::api::ApiAccess;
 use halogen::form::{Form, TextInput};
-use halogen::mcp::McpAccess;
+use halogen::mcp::{McpAccess, Tool};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Panel, any_user};
 use halogen_react::React;
 use laravel::http::Method;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id};
+use tracing::{Dispatch, Subscriber};
+use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 
 use crate::boot_check::boot_report;
 use crate::support::staff;
@@ -59,10 +72,184 @@ async fn the_tools_list_is_the_caller_s_own_and_no_cache_keeps_it(app: Applicati
     let editor = staff(Role::Editor).await?;
 
     let tools = app.halogen().mcp(&editor).tools().await;
-    assert!(tools.names().is_empty(), "{:?}", tools.names());
+    assert_eq!(
+        tools.names(),
+        ["describe-resources", "list-records", "get-record", "search-records"],
+        "a read token lists the read tools, in their order"
+    );
     let result = tools.result();
     assert_eq!(result["ttlMs"], 0);
     assert_eq!(result["cacheScope"], "private");
+    let listing = tools.definition(Tool::ListRecords);
+    assert_eq!(listing["inputSchema"]["additionalProperties"], false);
+    assert_eq!(listing["inputSchema"]["properties"]["per_page"]["maximum"], 50);
+    assert_eq!(
+        listing["annotations"],
+        json!({ "readOnlyHint": true, "openWorldHint": false })
+    );
+    assert_eq!(listing["outputSchema"]["type"], "object");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_viewer_s_client_lists_the_read_tools_alone(app: Application) -> laravel::Result<()> {
+    let viewer = staff(Role::Viewer).await?;
+
+    app.halogen()
+        .mcp(&viewer)
+        .scopes(Scope::ALL)
+        .tools()
+        .await
+        .assert_listed([
+            Tool::DescribeResources,
+            Tool::ListRecords,
+            Tool::GetRecord,
+            Tool::SearchRecords,
+        ])
+        .assert_not_listed([Tool::CreateRecord, Tool::UpdateRecord, Tool::DeleteRecord]);
+    Ok(())
+}
+
+/// The titles' records belong to The Forge or The Anvil, so the panel's own URL, outside both, reaches
+/// the newsroom's shared records alone: its staff, meetups and venues.
+#[laravel::test]
+async fn outside_a_title_the_tools_reach_the_newsroom_s_shared_records_alone(app: Application) -> laravel::Result<()> {
+    let admin = staff(Role::Admin).await?;
+    let mcp = app.halogen().mcp(&admin);
+
+    let described = mcp.tool(Tool::DescribeResources, json!({})).await;
+    described.assert_ok();
+    let slugs: Vec<String> = described.structured()["resources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|resource| resource["resource"].as_str().map(str::to_owned))
+        .collect();
+    assert!(slugs.contains(&"staff".to_owned()), "{slugs:?}");
+    for slug in ["posts", "comments", "subscribers", "issues"] {
+        assert!(!slugs.contains(&slug.to_owned()), "{slug} in {slugs:?}");
+        mcp.tool(Tool::ListRecords, json!({ "resource": slug }))
+            .await
+            .assert_tool_error("not_found");
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_narrowed_to_the_staff_steps_up_for_another_resource(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mcp = app.halogen().mcp(&editor).only::<StaffResource>();
+
+    mcp.tool(Tool::DescribeResources, json!({}))
+        .await
+        .assert_ok()
+        .assert_structured(json!({ "resources": [{ "resource": "staff" }] }));
+    let refused = mcp.tool(Tool::ListRecords, json!({ "resource": "venues" })).await;
+    refused.assert_status(403);
+    let challenge = refused.header("www-authenticate").unwrap_or_default();
+    assert!(
+        challenge.contains("error=\"insufficient_scope\"") && challenge.contains("scope=\"read:venues\""),
+        "{challenge}"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_121st_call_in_a_minute_waits(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mcp = app.halogen().mcp(&editor);
+    app.freeze_time();
+
+    for _ in 0..120 {
+        mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" }))
+            .await
+            .assert_ok();
+    }
+    let refused = mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" })).await;
+    refused.assert_tool_error("rate_limited");
+    let wait = refused.structured()["retryAfter"].as_u64().unwrap_or_default();
+    assert!(wait >= 1, "{wait}");
+    assert!(
+        refused.text().contains(&format!("try again in {wait} seconds")),
+        "{}",
+        refused.text()
+    );
+
+    // Listing the tools doesn't count, and the limit gives calls back as time passes.
+    mcp.tools().await.assert_ok();
+    app.travel(1.minute());
+    mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" }))
+        .await
+        .assert_ok();
+    Ok(())
+}
+
+/// A span's name, with its attributes as text.
+type Recorded = (String, BTreeMap<String, String>);
+
+/// The spans that open.
+#[derive(Clone, Default)]
+struct Spans(Arc<Mutex<Vec<Recorded>>>);
+
+impl<S: Subscriber> Layer<S> for Spans {
+    fn on_new_span(&self, attributes: &Attributes<'_>, _: &Id, _: Context<'_, S>) {
+        let mut fields = Fields::default();
+        attributes.record(&mut fields);
+        let name = attributes.metadata().name().to_owned();
+        self.0.lock().unwrap().push((name, fields.0));
+    }
+}
+
+#[derive(Default)]
+struct Fields(BTreeMap<String, String>);
+
+impl Visit for Fields {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.0.insert(field.name().to_owned(), value.to_owned());
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        self.0.insert(field.name().to_owned(), format!("{value:?}"));
+    }
+}
+
+#[laravel::test]
+async fn each_call_opens_a_span_of_its_tool_and_resource_without_its_arguments(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let secret = "Embargoed hire";
+    let spans = Spans::default();
+    let recorder = Dispatch::new(tracing_subscriber::registry().with(spans.clone()));
+    // As in the posts' spans: a second dispatcher keeps Halogen's spans on for this test's thread.
+    let _second = Dispatch::new(tracing_subscriber::registry());
+    let _default = tracing::dispatcher::set_default(&recorder);
+
+    app.halogen()
+        .mcp(&editor)
+        .tool(Tool::ListRecords, json!({ "resource": "staff", "search": secret }))
+        .await
+        .assert_ok();
+    let recorded = std::mem::take(&mut *spans.0.lock().unwrap());
+    let calls: Vec<&BTreeMap<String, String>> = recorded
+        .iter()
+        .filter(|(name, _)| name == "halogen.mcp")
+        .map(|(_, fields)| fields)
+        .collect();
+    assert_eq!(calls.len(), 1, "{recorded:?}");
+    assert_eq!(calls[0].get("halogen.tool").map(String::as_str), Some("list-records"));
+    assert_eq!(calls[0].get("halogen.resource").map(String::as_str), Some("staff"));
+    assert!(
+        !recorded
+            .iter()
+            .any(|(_, fields)| fields.values().any(|value| value.contains(secret))),
+        "{recorded:?}"
+    );
+    // The list's own stages run inside the call, as in the panel.
+    assert!(
+        recorded.iter().any(|(name, fields)| name == "halogen.query"
+            && fields.get("halogen.resource").map(String::as_str) == Some("staff"))
+    );
     Ok(())
 }
 

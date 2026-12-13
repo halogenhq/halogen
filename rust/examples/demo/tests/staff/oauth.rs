@@ -1,7 +1,8 @@
 //! The newsroom's MCP server, `/admin/mcp`, as a protected resource, and its OAuth 2.1 server: the
 //! challenges and metadata that lead an AI client to the consent page, where Linh Tran (Admin) connects
-//! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, and the
-//! revocations that stop a client's token at its next call.
+//! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, the
+//! revocations that stop a client's token at its next call, and the client's registered name, which
+//! its calls carry as their origin.
 
 use app::admin::profile::ProfilePage;
 use std::time::Duration;
@@ -9,7 +10,8 @@ use std::time::Duration;
 use app::models::{OauthClient, OauthToken, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthStore, OauthTokenRow};
 use halogen::ai::{Grant, Oauth};
-use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated};
+use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
+use halogen::mcp::Tool;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, assert_security_event};
 use laravel::event;
@@ -566,5 +568,25 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
             .assert_ok();
     }
     call(&app, &linh, access_token).await.assert_status(401);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_connected_client_s_calls_carry_its_registered_name(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let moderator = staff(Role::Moderator).await?;
+    let (_, tokens) = connect(&app, &moderator, "read").await;
+    let access_token = tokens["access_token"].as_str().unwrap();
+
+    // A moderator's role reads no staff list, whichever client asks.
+    app.halogen()
+        .mcp(&moderator)
+        .token(access_token)
+        .tool(Tool::ListRecords, json!({ "resource": "staff" }))
+        .await
+        .assert_tool_error("forbidden");
+    assert_security_event::<AuthorizationDenied>(&events, |event| {
+        event.actor == json!(moderator.id) && matches!(&event.origin, Origin::Mcp { client, .. } if client == "Claude")
+    });
     Ok(())
 }

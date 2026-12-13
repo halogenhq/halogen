@@ -251,7 +251,7 @@ pub(super) fn sorting(
             scope: Scope<'_>,
         ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
             let user = user.into();
-            let table = &resource.table.for_user(user).await?;
+            let table = &resource.table.for_user(user).await?.withholding(narrowing.withheld());
             let query = client_query(table, query);
             let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
             #index_names
@@ -279,7 +279,7 @@ pub(super) fn sorting(
             let matching = eager(narrowing.narrow(matching), &loaded, &trash);
             let sort = Sort::of(table, &query, trash)?;
             let builder = in_order(::core::clone::Clone::clone(&matching), &sort);
-            let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
+            let per_page = narrowing.limit().unwrap_or_else(|| narrowing.per_page(table.per_page(query.per_page)));
             // The framework serializes the paginator, around the projected records.
             let mut scroll = ::core::option::Option::None;
             let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
