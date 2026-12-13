@@ -301,7 +301,7 @@ describe('cards', () => {
         expect(title.className).not.toContain('wrap-anywhere');
         // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
         // its end beside the actions.
-        expect(title.className).not.toMatch(/(^|\s)basis-/);
+        expect(title.className).not.toMatch(/(^|\s)(basis-|grow)/);
         expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
     });
 

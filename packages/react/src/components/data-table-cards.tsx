@@ -135,7 +135,7 @@ function Placed({
                         // width rather than to their longest word.
                         <div
                             data-column={title.name}
-                            className="min-w-0 grow font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
