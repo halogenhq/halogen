@@ -303,6 +303,22 @@ describe('cards', () => {
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
     });
 
+    // A table selects its page from its header's checkbox, which cards have no header to hold.
+    it('selects every card of the page from a labelled checkbox above them', async () => {
+        onPhone();
+        renderTable();
+        const page = await screen.findByRole('checkbox', { name: t('table.selection.select_page') });
+        expect(page.compareDocumentPosition(screen.getByRole('list', { name: 'Posts' }))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        await act(async () => {
+            fireEvent.click(screen.getByText(t('table.selection.select_page')));
+        });
+        for (const row of screen.getAllByRole('checkbox', { name: t('table.selection.select_row') }))
+            expect(row.getAttribute('aria-checked')).toBe('true');
+        expect(page.getAttribute('aria-checked')).toBe('true');
+    });
+
     it('lets a badge move under a long title rather than narrow it (UX-039)', async () => {
         onPhone();
         renderTable(undefined, {

@@ -132,7 +132,7 @@ export function ExpandCell({ record }: { record: ResourceRecord }) {
     return use(RowsContext)!.expandToggle(record);
 }
 
-type SelectableTable = {
+export type SelectableTable = {
     getIsAllPageRowsSelected: () => boolean;
     getIsSomePageRowsSelected: () => boolean;
     toggleAllPageRowsSelected: (value?: boolean) => void;
@@ -144,12 +144,14 @@ type SelectableRow = {
     toggleSelected: (value?: boolean) => void;
 };
 
-export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
+// With `id`, a label of its own names it.
+export function SelectPageCheckbox({ table, id }: { table: SelectableTable; id?: string }) {
     const t = useTranslator();
     const all = table.getIsAllPageRowsSelected();
     return (
         <Checkbox
-            aria-label={t('table.selection.select_page')}
+            id={id}
+            aria-label={id ? undefined : t('table.selection.select_page')}
             checked={all || (table.getIsSomePageRowsSelected() && 'indeterminate')}
             onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
         />

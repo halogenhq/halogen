@@ -124,6 +124,11 @@ const DataTableCards = lazy(() =>
         default: module.DataTableCards,
     })),
 );
+const SelectCardsPage = lazy(() =>
+    import('@/components/data-table-cards').then((module) => ({
+        default: module.SelectCardsPage,
+    })),
+);
 const RowExpansion = lazy(() =>
     import('@/components/data-table-expansion').then((module) => ({
         default: module.RowExpansion,
@@ -1022,6 +1027,7 @@ function ListTable({
                     <RowsContext value={rowsContext}>
                         {rows.length ? (
                             <Suspense fallback={cardsLoading}>
+                                {selectable && <SelectCardsPage table={table} />}
                                 {runs.map((run, index) => (
                                     <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                                         {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}
