@@ -253,16 +253,6 @@
       "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
     },
     {
-      "page": "realtime/collaborative-editing",
-      "phase": "P70",
-      "reason": "halogen:install --collaboration needs to generate the draft migration (T70.41)"
-    },
-    {
-      "page": "realtime/discussions",
-      "phase": "P70",
-      "reason": "halogen:install --discussions needs to generate the discussion migration (T70.41)"
-    },
-    {
       "page": "reference/boot-configuration",
       "phase": "P70",
       "reason": "panel domains and boot checks for panels sharing a path on the same host need T70.41"
