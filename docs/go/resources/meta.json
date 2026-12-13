@@ -8,7 +8,10 @@
     "view-page",
     "authorization",
     "scoping",
+    "simple-resources",
     "widgets",
-    "stale-saves"
+    "stale-saves",
+    "soft-deletes",
+    "linking"
   ]
 }

@@ -67,6 +67,8 @@ import (
 	notificationoptions "shop/docs/notifications/reference/notifications"
 	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
+	simpleresources "shop/docs/resources/simple-resources/admin"
+	softdeletes "shop/docs/resources/soft-deletes/admin"
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
@@ -315,12 +317,14 @@ var inputScenes = map[string]func() resource{
 
 // pageScenes holds each previewed Go sample of a whole page, by its ID.
 var pageScenes = map[string]pageScene{
-	"resources/edit-page/5": {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
-	"resources/edit-page/7": {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
-	"resources/index/2":     {func() halogen.AnyResource { return resources.Customers() }, "customers", ""},
-	"resources/view-page/1": {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
-	"resources/view-page/3": {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
-	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
+	"resources/edit-page/5":        {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
+	"resources/edit-page/7":        {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/index/2":            {func() halogen.AnyResource { return resources.Customers() }, "customers", ""},
+	"resources/simple-resources/1": {func() halogen.AnyResource { return simpleresources.Categories() }, "categories", ""},
+	"resources/soft-deletes/3":     {func() halogen.AnyResource { return softdeletes.Customers() }, "customers", ""},
+	"resources/view-page/1":        {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
+	"resources/view-page/3":        {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/view-page/4":        {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
 // widgetScenes builds the content of each previewed Go sample of a widget,

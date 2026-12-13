@@ -1,8 +1,8 @@
 // Package policies says what each member of the shop's team may do: the
 // whole team enters the admin panel, reads the catalog and the store's
 // settings, looks after the customers and takes and ships their orders, and
-// an admin alone changes the catalog and the settings and deletes a customer
-// or an order.
+// an admin alone changes the catalog and the settings, deletes a customer or
+// an order, and restores a customer from the trash or deletes one for good.
 package policies
 
 //#region tutorial/set-up/8
@@ -138,6 +138,8 @@ func DeleteTag(*models.Tag) auth.Ability[models.User] {
 	return keepsCatalog
 }
 
+//#region resources/soft-deletes/2
+
 //#region tutorial/customers/2
 
 // ViewAnyCustomers lets the whole team list the customers.
@@ -167,6 +169,30 @@ func DeleteCustomer(*models.Customer) auth.Ability[models.User] {
 }
 
 //#endregion tutorial/customers/2
+
+// RestoreCustomer lets an admin take a customer out of the trash.
+func RestoreCustomer(*models.Customer) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleAdmin {
+			return nil
+		}
+
+		return auth.Deny("Only an admin restores a customer.")
+	}
+}
+
+// ForceDeleteCustomer lets an admin delete a customer for good.
+func ForceDeleteCustomer(*models.Customer) auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if user.Role == models.RoleAdmin {
+			return nil
+		}
+
+		return auth.Deny("Only an admin deletes a customer for good.")
+	}
+}
+
+//#endregion resources/soft-deletes/2
 
 //#region tables/saved-views/4
 
