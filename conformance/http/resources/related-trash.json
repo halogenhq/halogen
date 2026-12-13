@@ -4,7 +4,7 @@
     "persona": "admin",
     "steps": [
         {
-            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "search": "Rust 1.92 in practice" } },
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "search": "\"Rust 1.92 in practice\"" } },
             "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "records": { "data": [{ "id": 1, "comments_count": 5, "$etc": true }], "$etc": true }, "$etc": true } }
         },
         {
@@ -12,7 +12,7 @@
             "response": { "status": 302, "redirect": "/admin/forge/comments" }
         },
         {
-            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "search": "Rust 1.92 in practice" } },
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "search": "\"Rust 1.92 in practice\"" } },
             "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "records": { "data": [{ "id": 1, "comments_count": 4, "$etc": true }], "$etc": true }, "$etc": true } }
         }
     ]
