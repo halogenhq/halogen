@@ -3,6 +3,7 @@ package action
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"go.laravel.com/auth"
 
@@ -21,6 +22,7 @@ type URLAction[M any] struct {
 	url       func(ctx context.Context, record *M) (string, error)
 	visible   func(record *M) bool
 	allows    func(ctx context.Context) error
+	allowsFor reflect.Type
 	newTab    bool
 	labelText string
 }
@@ -67,7 +69,7 @@ func (a *URLAction[M]) VisibleFunc(visible func(record *M) bool) *URLAction[M] {
 // policy's function without a record, such as the users who may add what
 // its page creates.
 func (a *URLAction[M]) VisibleFor[U any](ability func() auth.Ability[U]) *URLAction[M] {
-	a.allows = func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }
+	a.allows, a.allowsFor = func(ctx context.Context) error { return auth.Authorize(ctx, ability()) }, reflect.TypeFor[U]()
 
 	return a
 }
@@ -87,6 +89,9 @@ func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, er
 	}
 	if a.url == nil {
 		return bind.ActionItem{}, fmt.Errorf("the %s action has no URL: set it with URLFunc", name)
+	}
+	if a.allowsFor != nil && target.User != nil && a.allowsFor != target.User {
+		return bind.ActionItem{}, fmt.Errorf("the %s action's VisibleFor allows a *%s, but the panel's users are %s: write the ability over *%s", name, a.allowsFor.Name(), target.User.Name(), target.User.Name())
 	}
 	action := &bind.Action{
 		Kind:   bind.ActionURL,

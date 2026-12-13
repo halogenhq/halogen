@@ -41,6 +41,13 @@ func TestAURLActionShowsToTheUsersWhomItsAbilityAllows(t *testing.T) {
 	if err := item.Action.Authorize(auth.WithUser(t.Context(), &editor{}), record); err == nil {
 		t.Error("a user whom the ability denies sees the action")
 	}
+	_, err = NewURLAction[clip]("Open clip").
+		URLFunc(func(_ context.Context, c *clip) (string, error) { return c.URL, nil }).
+		VisibleFor(edits).
+		BindAction(bind.ActionTarget{Model: reflect.TypeFor[clip](), User: reflect.TypeFor[comment]()})
+	if want := "the open-clip action's VisibleFor allows a *editor, but the panel's users are comment: write the ability over *comment"; err == nil || err.Error() != want {
+		t.Errorf("an ability over another user binds with %v", err)
+	}
 }
 
 func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
