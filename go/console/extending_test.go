@@ -97,7 +97,7 @@ func TestMakePluginWritesAPluginWithItsModuleAndItsTest(t *testing.T) {
 
 	client.Command("make:halogen-plugin seo-tools").AssertSuccessful().
 		AssertErrorOutputContains("Created `admin/plugins/seo_tools/dist/seo-tools.js`.").
-		AssertErrorOutputContains("Created `admin/plugins/seo_tools_test.go`, whose TestSeoToolsBoots fails on what would stop a panel with the plugin from booting.").
+		AssertErrorOutputContains("Created `admin/plugins/seo_tools_test.go`, whose TestSeoToolsConforms fails on what keeps the plugin from conforming with the panel's renderer.").
 		AssertErrorOutputContains("List it with `.Plugins(plugins.SeoTools{})` on the panel.")
 	assertHolds(t, read(t, base, "admin/plugins/seo_tools.go"),
 		"package plugins",
@@ -114,7 +114,7 @@ func TestMakePluginWritesAPluginWithItsModuleAndItsTest(t *testing.T) {
 		"package plugins_test",
 		`"app/admin/plugins"`,
 		"Plugins(plugins.SeoTools{})",
-		"halogentest.AssertPanelBoots(t, panel)",
+		`halogentest.AssertPluginConforms(t, panel, "seo-tools", os.DirFS("../../resources/js/halogen"))`,
 	)
 
 	client.Command("make:halogen-plugin Uptime --element").AssertSuccessful().
@@ -153,7 +153,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		`func (*Plugin[U]) ID() string { return "acme-halogen-link-checker" }`,
 		"func (p *Plugin[U]) Install(app *laravel.Registrar) error {",
 		"app.Migrations(migrations.All...)",
-		`module := halogen.NewEmbeddedAssetModule(renderer("fixture"), "acme-halogen-link-checker", bundle, "link-checker.js").Schema(1)`,
+		`module := halogen.NewEmbeddedAssetModule(halogen.RendererID("fixture"), "acme-halogen-link-checker", bundle, "link-checker.js").Schema(1)`,
 		"func (*Plugin[U]) Register(panel *halogen.Panel[U]) {",
 		"from env.Bool(\"LINK_CHECKER_ENABLED\", true)",
 	)
@@ -162,6 +162,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 		`linkchecker "github.com/acme/acme-halogen-link-checker/go"`,
 		"Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},",
 		`newApp(t).Get("/vendor/acme-halogen-link-checker/link-checker.js").AssertOK()`,
+		`halogentest.AssertPluginConforms(t, panel(), "acme-halogen-link-checker", os.DirFS("resources/js/halogen"))`,
 	)
 	migrations, err := filepath.Glob(filepath.Join(base, root+"go/migrations/*_create_link_checker_table.go"))
 	if err != nil || len(migrations) != 1 {

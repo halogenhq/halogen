@@ -53,8 +53,8 @@ func newApp(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	}, with...)
 }
 
-func TestThePluginBoots(t *testing.T) {
-	halogentest.AssertPanelBoots(t, panel())
+func TestThePluginConforms(t *testing.T) {
+	halogentest.AssertPluginConforms(t, panel(), "{{.ID}}", os.DirFS("resources/js/halogen"))
 }
 
 func TestThePanelServesThePluginsModule(t *testing.T) {

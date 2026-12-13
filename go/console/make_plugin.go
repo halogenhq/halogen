@@ -151,7 +151,7 @@ func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin
 	if err := write(base, test, "plugin_test.go.stub", data); err != nil {
 		return err
 	}
-	c.Successf("Created `%s`, whose Test%sBoots fails on what would stop a panel with the plugin from booting.", filepath.ToSlash(test), p.name)
+	c.Successf("Created `%s`, whose Test%sConforms fails on what keeps the plugin from conforming with the panel's renderer.", filepath.ToSlash(test), p.name)
 	c.Infof("List it with `.Plugins(plugins.%s{})` on the panel.", p.name)
 	if !m.element {
 		c.Warnf("Build the plugin's components for %s into `%s`, register each in `%s` with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.ID(), dist, bundle)

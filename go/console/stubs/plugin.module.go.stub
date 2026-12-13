@@ -26,16 +26,6 @@ var dist embed.FS
 // panel serves at /vendor/{{.ID}}/. fs.Sub fails only on a path that isn't
 // valid, which this one is.
 var bundle, _ = fs.Sub(dist, "dist")
-{{- if not .Element}}
-
-// renderer names the renderer that the asset module is built for by its ID,
-// so that the plugin compiles no renderer's package into an application
-// that draws its panels with another.
-type renderer string
-
-// ID returns the renderer's ID.
-func (r renderer) ID() string { return string(r) }
-{{- end}}
 
 // Config is the plugin's settings of the deployment, which Install reads
 // from the application's environment, each field from a variable of its
@@ -82,7 +72,7 @@ func (p *Plugin[U]) Install(app *laravel.Registrar) error {
 // Register adds what the plugin brings to panel with the panel's own
 // setters, such as Resources, CustomPages and RenderHooks.
 func (*Plugin[U]) Register(panel *halogen.Panel[U]) {
-	module := halogen.NewEmbeddedAssetModule({{if .Element}}halogen.CustomElements{}{{else}}renderer("{{.RendererID}}"){{end}}, "{{.ID}}", bundle, "{{.Kebab}}.js").Schema({{.Schema}})
+	module := halogen.NewEmbeddedAssetModule({{if .Element}}halogen.CustomElements{}{{else}}halogen.RendererID("{{.RendererID}}"){{end}}, "{{.ID}}", bundle, "{{.Kebab}}.js").Schema({{.Schema}})
 {{- if .Element}}
 	panel.
 		RenderHooks(halogen.NewRenderHook[U](schema.RenderHookSidebarNavEnd, "{{.Plugin}}Notice").Props(NoticeProps{})).
