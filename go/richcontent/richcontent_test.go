@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen/schema"
@@ -147,5 +148,37 @@ func TestARendererReplacesBlocksAndMergeTags(t *testing.T) {
 	}
 	if want := `<p><span data-color="red" style="color:light-dark(#dc2626, #f87171)">red</span></p>`; got != want {
 		t.Errorf("got %s\nwant %s", got, want)
+	}
+}
+
+func TestAPluginsElementsNodesAndMarksStayInTheContent(t *testing.T) {
+	callouts := Plugin{
+		Name:     "callouts",
+		Elements: map[string][]string{"aside": {"data-tone"}},
+		Nodes:    map[string][]string{"callout": {"tone"}},
+		Marks:    map[string][]string{"spoiler": {"reveal"}},
+	}
+	rules := &Rules{Plugins: []Plugin{callouts}}
+
+	html := SanitizeHTML(`<aside data-tone="warning" onclick="steal()">Mind the gap</aside><marquee>gone</marquee>`, rules)
+	if want := `<aside data-tone="warning">Mind the gap</aside>gone`; html != want {
+		t.Errorf("the HTML keeps %q, not %q", html, want)
+	}
+	if html := SanitizeHTML(`<aside data-tone="warning">Mind the gap</aside>`, nil); strings.Contains(html, "aside") {
+		t.Errorf("an editor without the plugin keeps %q", html)
+	}
+
+	document := SanitizeDocument(map[string]any{"type": "doc", "content": []any{
+		map[string]any{"type": "callout", "attrs": map[string]any{"tone": "warning", "onclick": "steal()", "nested": map[string]any{}}, "content": []any{
+			map[string]any{"type": "text", "text": "Mind the gap", "marks": []any{map[string]any{"type": "spoiler", "attrs": map[string]any{"reveal": true}}}},
+		}},
+		map[string]any{"type": "marquee"},
+	}}, rules)
+	encoded, err := json.Marshal(document, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"content":[{"attrs":{"tone":"warning"},"content":[{"marks":[{"attrs":{"reveal":true},"type":"spoiler"}],"text":"Mind the gap","type":"text"}],"type":"callout"}],"type":"doc"}`; string(encoded) != want {
+		t.Errorf("the document keeps %s, not %s", encoded, want)
 	}
 }

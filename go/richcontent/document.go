@@ -161,9 +161,14 @@ func sanitizeNode(node map[string]any, depth int, rules *Rules) map[string]any {
 		}
 		attrs["id"] = id
 	default:
-		if !slices.Contains(blocks, kind) {
+		if slices.Contains(blocks, kind) {
+			break
+		}
+		allowed, ok := rules.pluginAttributes(kind, func(p Plugin) map[string][]string { return p.Nodes })
+		if !ok {
 			return nil
 		}
+		attrs = scalarAttributes(given, allowed)
 	}
 	if len(attrs) > 0 {
 		clean["attrs"] = attrs
@@ -211,8 +216,30 @@ func sanitizeMark(mark map[string]any, rules *Rules) map[string]any {
 		}
 		return map[string]any{"type": "textColor", "attrs": map[string]any{"data-color": color}}
 	}
+	allowed, ok := rules.pluginAttributes(kind, func(p Plugin) map[string][]string { return p.Marks })
+	if !ok {
+		return nil
+	}
+	clean := map[string]any{"type": kind}
+	if kept := scalarAttributes(attrs, allowed); len(kept) > 0 {
+		clean["attrs"] = kept
+	}
 
-	return nil
+	return clean
+}
+
+// scalarAttributes returns the attributes of given that allowed names,
+// whose values are strings, numbers or booleans.
+func scalarAttributes(given map[string]any, allowed []string) map[string]any {
+	kept := map[string]any{}
+	for _, name := range allowed {
+		switch value := given[name].(type) {
+		case string, float64, bool:
+			kept[name] = value
+		}
+	}
+
+	return kept
 }
 
 // IsBlankDocument reports whether node, a document or one of its nodes,
