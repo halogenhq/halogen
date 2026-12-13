@@ -7,6 +7,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { TenantMenu } from '@/components/tenant-menu';
+import { SidebarProvider } from '@/components/ui/sidebar';
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
@@ -33,7 +34,17 @@ const anvil: TenantItem = { name: 'The Anvil', url: 'https://example.com/admin/a
 
 function renderMenu(
     tenant: PanelTenant | undefined,
-    { tenants, renderHooks = [] }: { tenants?: TenantItem[]; renderHooks?: RenderHookComponent[] } = {},
+    {
+        tenants,
+        renderHooks = [],
+        placement = 'topbar',
+        rail = false,
+    }: {
+        tenants?: TenantItem[];
+        renderHooks?: RenderHookComponent[];
+        placement?: 'sidebar' | 'topbar';
+        rail?: boolean;
+    } = {},
 ) {
     vi.mocked(usePage).mockReturnValue({
         url: '/admin/forge/posts',
@@ -45,7 +56,8 @@ function renderMenu(
             tenants,
         },
     } as unknown as ReturnType<typeof usePage>);
-    return render(<TenantMenu placement="topbar" />);
+    const menu = <TenantMenu placement={placement} />;
+    return render(placement === 'sidebar' ? <SidebarProvider defaultOpen={!rail}>{menu}</SidebarProvider> : menu);
 }
 
 function open() {
@@ -87,6 +99,20 @@ describe('the tenant menu', () => {
             expect(reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['tenants'], preserveErrors: true })),
         );
         expect(within(menu).getByLabelText('Loading')).toBeTruthy();
+    });
+
+    it("stands for the tenant by its initials on the rail, never by an avatar that repeats the brand's logo", () => {
+        const tenant = { ...forge, label: undefined, avatarUrl: '/storage/logos/forge.svg' };
+        const { unmount } = renderMenu(tenant, { placement: 'sidebar', rail: true });
+        const avatar = screen.getByRole('button', { name: 'The Forge' }).querySelector('[data-slot="avatar"]')!;
+        expect(avatar.querySelector('img')).toBeNull();
+        expect(avatar.textContent).toBe('TF');
+        unmount();
+
+        renderMenu(tenant, { placement: 'sidebar' });
+        expect(screen.getByRole('button', { name: 'The Forge' }).textContent, 'the open sidebar names it alone').toBe(
+            'The Forge',
+        );
     });
 
     it("lists the user's other tenants, then the host's items, the profile, the billing and the registration", async () => {

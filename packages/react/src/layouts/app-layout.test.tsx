@@ -152,10 +152,9 @@ describe('the sidebar', () => {
         );
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
         const menu = await within(sidebar).findByRole('button', { name: /The Anvil/ });
-        // The brand row above shows the logo, so the trigger shows the tenant's avatar on the rail alone.
+        // The brand row above shows the logo, so the open sidebar's trigger names the tenant alone.
         expect(within(sidebar).getByRole('button', { name: 'The Anvil' })).toBe(menu);
-        expect(menu.querySelector('[data-slot="avatar"]')?.className).toMatch(/(^|\s)hidden(\s|$)/);
-        expect(menu.querySelector('[data-slot="avatar"]')?.className).toContain('group-data-[collapsible=icon]:flex');
+        expect(menu.querySelector('[data-slot="avatar"]')).toBeNull();
         expect(menu.className).toMatch(/(^|\s)h-12(\s|$)/);
         const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
         expect(
