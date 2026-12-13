@@ -205,6 +205,8 @@ export type EmbeddedTable = {
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
     runner: ActionRunner;
+    // The embedding page's own actions for the table, as a relation manager's header actions, before Filters and View.
+    actions?: ReactNode;
 };
 
 type Props = {
@@ -950,6 +952,7 @@ function ListTable({
                     {reorderable && (
                         <ReorderToggle reordering={reordering} onToggle={setReordering} inTableOrder={inTableOrder} />
                     )}
+                    {embedded?.actions}
                     {hasFilters && (
                         <div
                             className={cn(
