@@ -117,6 +117,10 @@ type Input struct {
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload.
 	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// SearchResults is whether a select's Options are what the server finds
+	// as the user types, of no relationship, whose OptionLabels a write's
+	// chosen values must be among.
+	SearchResults bool
 	// Wire, when set, is the type that the request's value binds to in
 	// place of the column's, such as the list of tags that a text column
 	// stores joined.

@@ -114,3 +114,92 @@ func TestAListOfChoicesTakesNoChoice(t *testing.T) {
 		}
 	}
 }
+
+// zones are the time zones that a select finds as the user types.
+var zones = []schema.SelectOption{form.Option("Asia/Ho_Chi_Minh", "Ho Chi Minh City"), form.Option("Europe/Berlin", "Berlin")}
+
+func searchZones(_ context.Context, search string) ([]schema.SelectOption, error) {
+	var found []schema.SelectOption
+	for _, zone := range zones {
+		if strings.Contains(zone.Label, search) {
+			found = append(found, zone)
+		}
+	}
+	return found, nil
+}
+
+func labelZones(_ context.Context, values []string) ([]schema.SelectOption, error) {
+	var labelled []schema.SelectOption
+	for _, zone := range zones {
+		for _, value := range values {
+			if zone.Value == value {
+				labelled = append(labelled, zone)
+			}
+		}
+	}
+	return labelled, nil
+}
+
+func TestASelectFindsItsOptionsAsTheUserTypesAndLabelsItsValues(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewSelect(&s.Status).SearchResultsFunc(searchZones).OptionLabelsFunc(labelZones))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(mustJSON(t, bound.Schema.Components)); !strings.Contains(got, `"searchable":true`) || !strings.Contains(got, `"searchResults":true`) {
+		t.Errorf("the select doesn't search the server: %s", got)
+	}
+	input := bound.Inputs[0]
+	found, err := input.Options(t.Context(), bind.OptionsQuery{Search: "Berlin"})
+	if err != nil || len(found) != 1 || found[0].Value != "Europe/Berlin" {
+		t.Errorf("a search for Berlin finds %v, %v", found, err)
+	}
+	if !input.SearchResults || input.Related != nil {
+		t.Errorf("the select's input is %+v", input)
+	}
+
+	for want, build := range map[string]func(s *story) *form.Form{
+		"finds its options with SearchResultsFunc and labels none of its values: add OptionLabelsFunc": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).SearchResultsFunc(searchZones))
+		},
+		"labels values with OptionLabelsFunc, which only the options of SearchResultsFunc need": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).OptionLabelsFunc(labelZones))
+		},
+		"disables options, which SearchResultsFunc finds as the user types": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).SearchResultsFunc(searchZones).OptionLabelsFunc(labelZones).DisabledOptions("Europe/Berlin"))
+		},
+		"needs one source of options": func(s *story) *form.Form {
+			return form.New(form.NewSelect(&s.Status).Options(form.Option("draft", "Draft")).SearchResultsFunc(searchZones).OptionLabelsFunc(labelZones))
+		},
+	} {
+		if _, err := bindForm(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %q: %v", want, err)
+		}
+	}
+}
+
+func TestADependentSelectOffersNothingWhileAParentHasNoValue(t *testing.T) {
+	called := false
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(
+			form.NewTextInput(&s.Title),
+			form.NewSelect(&s.Status).OptionsFunc(func(context.Context, []string) ([]schema.SelectOption, error) {
+				called = true
+				return []schema.SelectOption{form.Option("draft", "Draft")}, nil
+			}, &s.Title),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, parents := range [][]string{nil, {""}} {
+		found, err := bound.Inputs[1].Options(t.Context(), bind.OptionsQuery{Parents: parents})
+		if err != nil || len(found) > 0 || called {
+			t.Errorf("a parent of %q offers %v, %v, and calls the function: %v", parents, found, err, called)
+		}
+	}
+	if found, _ := bound.Inputs[1].Options(t.Context(), bind.OptionsQuery{Parents: []string{"Rust"}}); len(found) != 1 {
+		t.Errorf("a parent with a value offers %v", found)
+	}
+}
