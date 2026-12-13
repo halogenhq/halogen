@@ -47,7 +47,10 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
+            <InputGroup
+                aria-disabled={disabled || undefined}
+                className={cn('h-control', controlState({ readOnly, disabled }))}
+            >
                 <InputGroupAddon align="inline-start">
                     <ColorPickerRoot
                         value={color ?? START[format]}

@@ -74,7 +74,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const suffixText = symbol?.side === 'end' ? symbol.symbol : suffix;
     const hasActions = useHasAffixActions(prefixActions, suffixActions);
     const listId = datalist?.length ? `${id}-suggestions` : undefined;
-    const box = cn(controlState({ readOnly, disabled }), fieldWidth(component));
+    const box = cn('h-control', controlState({ readOnly, disabled }), fieldWidth(component));
 
     const input = {
         id,

@@ -2,7 +2,7 @@ import { colorClass, errorId, type FieldProps, type SplitKey, type TagsInput } f
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
-import { controlState } from '@/components/fields/control-state';
+import { chipsBox, controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { ChipRemove } from '@/components/patterns/chip-remove';
@@ -77,7 +77,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                 disabled={disabled}
                 readOnly={readOnly ?? undefined}
             >
-                <ComboboxChips ref={anchor} className={controlState({ readOnly, disabled })}>
+                <ComboboxChips ref={anchor} className={cn(chipsBox, controlState({ readOnly, disabled }))}>
                     <ComboboxValue>
                         {(chosen: string[]) => {
                             const move = (index: number, to: number) => {

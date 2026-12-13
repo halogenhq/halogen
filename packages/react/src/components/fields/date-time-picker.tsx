@@ -248,12 +248,10 @@ export function calendarProps(component: DateTimePicker, zone: string) {
     };
 }
 
-/**
- * The box of a typed input, as the registry's `Input` draws it at its input height, with its focus and invalid rings,
- * so that it lines up with the text inputs and selects of its row.
- */
+// The registry's `Input` box with its focus and invalid rings, so that it lines up with the text inputs and selects of its
+// row.
 export const INPUT =
-    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
+    'h-control w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
 
 // Each segment takes the focus in turn, so the box draws the input's ring while one of them has it. A segment grows to
 // its text from a 24 px target, which holds two tabular digits and lets the day period, such as PM or CH, take more.
@@ -330,7 +328,7 @@ export function TimeControl(props: TimeControlProps) {
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
                     className={cn(
-                        'w-full max-w-field-time tabular-nums dark:hover:bg-transparent',
+                        'w-full max-w-field-time tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >
@@ -433,6 +431,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
     const box = cn(
+        'h-control',
         controlState({ readOnly, disabled }),
         withoutTime ? 'max-w-(--input-width)' : 'max-w-field-date-time',
     );

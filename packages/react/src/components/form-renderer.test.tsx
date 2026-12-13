@@ -353,12 +353,12 @@ describe('FormRenderer layout', () => {
         // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
         expect(heading('Slug').className).toContain('flex-wrap');
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
-        // A date's input is as high as a text input and an affixed one.
+        // A date's input is as high as a text input and an affixed one, the density's control height.
         const date = await screen.findByLabelText('Published at');
-        expect(date.className).toMatch(/(^|\s)h-8(\s|$)/);
-        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(date.className).toMatch(/(^|\s)h-control(\s|$)/);
+        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-control(\s|$)/);
         expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
-            /(^|\s)h-8(\s|$)/,
+            /(^|\s)h-control(\s|$)/,
         );
     });
 

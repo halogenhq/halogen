@@ -304,8 +304,7 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
-/** A row as tall as an input, the registry's `h-8`, or a coarse pointer's control height. */
-const CONTROL_ROW = 'flex h-8 items-center pointer-coarse:h-(--control-h)';
+const CONTROL_ROW = 'flex h-control items-center';
 
 /**
  * A column's header, at the column's width. The width is its minimum too, and a column without one keeps the

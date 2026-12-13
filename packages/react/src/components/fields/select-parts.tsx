@@ -3,7 +3,7 @@ import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/comb
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
-import { controlState, groupControlState } from '@/components/fields/control-state';
+import { chipsBox, controlState, groupControlState } from '@/components/fields/control-state';
 import type { Choice, ListProps } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
 import { ChipRemove } from '@/components/patterns/chip-remove';
@@ -54,7 +54,7 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
             className={cn(
-                'w-full dark:hover:bg-transparent',
+                'w-full data-[size=default]:h-control dark:hover:bg-transparent',
                 controlState(choice),
                 isLocked(choice) && '[&>svg:last-child]:hidden',
                 className,
@@ -100,7 +100,7 @@ export function SearchInput({
 }) {
     const t = useTranslator();
     return (
-        <InputGroup className={controlState(choice)}>
+        <InputGroup className={cn('h-control', controlState(choice))}>
             <ComboboxInput
                 id={choice.id}
                 disabled={choice.disabled}
@@ -147,7 +147,7 @@ export function Chips({
     const t = useTranslator();
     const locked = isLocked(choice);
     return (
-        <ComboboxChips ref={anchor} className={controlState(choice)}>
+        <ComboboxChips ref={anchor} className={cn(chipsBox, controlState(choice))}>
             <ComboboxValue>
                 {(chosen: string[]) =>
                     chosen.map((key) => (
