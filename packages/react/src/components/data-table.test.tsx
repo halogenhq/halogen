@@ -1039,6 +1039,15 @@ describe('the selection bar', () => {
         expect(within(bar).getByText('1 selected')).not.toBeNull();
         expect(within(bar).getByRole('button', { name: 'Delete selected' })).not.toBeNull();
         expect(screen.queryByRole('textbox', { name: t('table.search') })).toBeNull();
+        // The bar pads its controls, which take the small height, so they stay inside its edge.
+        const small = (name: string) =>
+            within(bar)
+                .getByRole('button', { name, hidden: true })
+                .className.split(' ')
+                .some((c) => c.endsWith('-control-sm'));
+        expect(small('Delete selected')).toBe(true);
+        expect(small(t('actions.more'))).toBe(true);
+        expect(small(t('table.selection.clear'))).toBe(true);
 
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();

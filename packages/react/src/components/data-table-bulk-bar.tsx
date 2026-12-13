@@ -187,12 +187,12 @@ export function DataTableBulkBar({
         total <= maxSelectableRecords &&
         table.getIsAllPageRowsSelected();
 
-    /** An action of the toolbar, as a button in its row at the row's height, and an item of its "More" menu. */
+    // A toolbar's action is the row's height, and a bulk action the small one, which the selection bar pads.
     const actionItem = (action: Action, state: RecordActionState, bulk: boolean): ToolbarItem => ({
         key: action.name,
         control: (
             <ActionTrigger
-                action={{ ...action, size: action.size ?? 'md' }}
+                action={{ ...action, size: action.size ?? (bulk ? 'sm' : 'md') }}
                 state={state}
                 view="button"
                 bulk={bulk}

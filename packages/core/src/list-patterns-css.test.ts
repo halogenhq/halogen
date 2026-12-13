@@ -43,3 +43,10 @@ it("keeps the selection bar's edge inside its control height", () => {
     expect(bar).toContain('box-shadow: inset 0 0 0 1px');
     expect(bar).not.toMatch(/(^|\s)border:/);
 });
+
+// Its controls are the small height, so the padding keeps them off the edge in both densities.
+it("pads the selection bar's controls off its edge", () => {
+    const bar = utility(pattern('selection-bar'), 'selection-bar');
+    expect(bar).toMatch(/@apply [^;]*\bpy-0\.5\b/);
+    expect(bar).toMatch(/@apply [^;]*\bpe-0\.5\b/);
+});
