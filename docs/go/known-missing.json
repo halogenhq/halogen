@@ -52,7 +52,8 @@
     },
     {
       "page": "extending/custom-components",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "CustomColumn has none of TextColumn's Tooltip, TooltipFunc, Description, DescriptionFunc, SearchableIndividually, WithoutGlobalSearch and WithoutSearchFolding, which its \"Add a column\" section sets on the stock bar (T70.25)"
     },
     {
       "page": "extending/themes",
