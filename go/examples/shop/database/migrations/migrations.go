@@ -285,6 +285,7 @@ func addDeliveryToOrdersTable(ctx context.Context) error {
 		table.Boolean("gift_wrap").Default(false)
 		table.Time("deliver_after").Nullable()
 		table.ForeignID("user_id").Nullable().References("users").NullOnDelete()
+		table.Index("user_id")
 	})
 }
 
@@ -317,6 +318,7 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 func addPositionToCategoriesTable(ctx context.Context) error {
 	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
 		table.Integer("position").Default(0)
+		table.Index("position")
 	})
 }
 

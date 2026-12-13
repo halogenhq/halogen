@@ -63,9 +63,11 @@
 // [AssertRecordAllowed] and [AssertRecordForbidden] read the abilities that a list grants each
 // record, [AssertBulkActionVisible] and [AssertBulkActionHidden] its toolbar's actions, and
 // [AssertHeaderActionVisible], [AssertHeaderActionHidden] and [AssertActionHasLabel] the header's
-// actions of a list, an edit page or a View page. [AssertNotified], [AssertNotNotified] and
-// [AssertActionHalted] read the toasts that the page that followed a write or an action's run
-// shows:
+// actions of a list, an edit page or a View page. [AssertPageActionVisible],
+// [AssertPageActionHidden], [AssertPageActionEnabled] and [AssertPageActionDisabled] read the
+// header's actions of a schema page, a custom page or a dashboard. [AssertNotified],
+// [AssertNotNotified] and [AssertActionHalted] read the toasts that the page that followed a write
+// or an action's run shows:
 //
 //	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
 //	halogentest.AssertHeaderActionVisible(t, page, "publish")

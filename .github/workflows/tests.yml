@@ -768,19 +768,23 @@ jobs:
           tar -xzf "$archive" --strip-components=1 -C "$HOME/.cargo/bin" "${archive%.tar.gz}/cargo-deny"
       - run: cargo deny check advisories licenses sources
 
-  # Every scenario of the browser suite, conformance/browser, in Chromium against the Rust Forge on each production
-  # engine, the screenshots included, which the Playwright config serves on port 8001 over a fresh
-  # `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs in Docker; the
-  # baselines were rendered by its arm64 build, as on an Apple silicon Mac, so every leg runs on arm64 too. The engines'
-  # releases are the bench's.
+  # Every scenario of the browser suite, conformance/browser, in Chromium against each Forge on each production engine,
+  # the screenshots included, which the Playwright config serves on port 8001 over a fresh `migrate:fresh --seed`.
+  # HALOGEN_BACKEND chooses the Forge: the Rust one, built for the leg's engine, or the Go one, whose one build serves
+  # every engine and whose public/build is the Rust Forge's theme and asset module. Both Forges compare with the same
+  # baselines. The screenshots come from Playwright's Linux image, which the config runs in Docker; the baselines were
+  # rendered by its arm64 build, as on an Apple silicon Mac, so every leg runs on arm64 too. The engines' releases are
+  # the bench's.
   e2e:
-    name: e2e on ${{ matrix.name }}
+    # The Rust legs keep the names that the required checks know.
+    name: e2e on ${{ matrix.engine.name }}${{ matrix.backend == 'go' && ' (Go)' || '' }}
     needs: frontend
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
-        include:
+        backend: [rust, go]
+        engine:
           - name: PostgreSQL 18
             feature: postgres
             postgres: postgres:18
@@ -795,13 +799,15 @@ jobs:
             mysql: mariadb:11.8
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_demo
+          # Laravel for Go's driver creates the file and turns WAL on itself, so its URL takes no options.
           - name: SQLite
             feature: sqlite
             url: sqlite:///tmp/halogen_e2e.sqlite?mode=rwc&journal_mode=wal
+            go-url: sqlite:///tmp/halogen_e2e.sqlite
     services:
       # A leg's engine runs as a service, and an empty image starts none.
       postgres:
-        image: ${{ matrix.postgres || '' }}
+        image: ${{ matrix.engine.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
@@ -814,47 +820,70 @@ jobs:
           --health-retries 10
       # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
       mysql:
-        image: ${{ matrix.mysql || '' }}
+        image: ${{ matrix.engine.mysql || '' }}
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: halogen_demo
         ports:
           - 3306:3306
         options: >-
-          --health-cmd "${{ matrix.health }}"
+          --health-cmd "${{ matrix.engine.health }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: ${{ matrix.url }}
+      HALOGEN_BACKEND: ${{ matrix.backend }}
+      DATABASE_URL: ${{ matrix.backend == 'go' && matrix.engine.go-url || matrix.engine.url }}
     defaults:
       run:
         working-directory: conformance/browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
-        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build
+        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
         working-directory: .
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
           path: rust
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.backend == 'go'
+        with:
+          name: go-copies
+          path: go
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: npm
-      - run: rustup default stable
+      - if: matrix.backend == 'rust'
+        run: rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: matrix.backend == 'rust'
         with:
           workspaces: rust -> target
-          key: ${{ matrix.feature }}
+          key: ${{ matrix.engine.feature }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The Rust Forge, which the browser suite runs against by default (`HALOGEN_BACKEND`).
-      - run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
+      - if: matrix.backend == 'rust'
+        run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.engine.feature }} --locked
         working-directory: rust
-      - name: Give the demo its .env and an APP_KEY
+      - name: Give the Rust Forge its .env and an APP_KEY
+        if: matrix.backend == 'rust'
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
         working-directory: rust/examples/demo
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.backend == 'go'
+        with:
+          go-version-file: go/go.mod
+          check-latest: true
+          cache-dependency-path: go/**/go.sum
+      # `go build` writes ./demo, the console that backend.ts names.
+      - if: matrix.backend == 'go'
+        run: go build
+        working-directory: go/examples/demo
+      - name: Give the Go Forge its .env and an APP_KEY
+        if: matrix.backend == 'go'
+        run: cp .env.example .env && ./demo key:generate
+        working-directory: go/examples/demo
       # The browser suite is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
         working-directory: .

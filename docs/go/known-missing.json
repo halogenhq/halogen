@@ -550,28 +550,16 @@
     {
       "page": "testing/accounts",
       "phase": "P70",
-      "reason": "passkey challenges and test helpers for starting with a confirmed password or an impersonated user need T70.41"
-    },
-    {
-      "page": "testing/actions",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "passkeys need T70.41, and Go Shop's second factors, which its challenge's sample passes, T70.35"
     },
     {
       "page": "testing/assistant",
       "phase": "P56"
     },
     {
-      "page": "testing/events-and-notifications",
-      "phase": "P70"
-    },
-    {
-      "page": "testing/exports-and-imports",
-      "phase": "P70"
-    },
-    {
       "page": "testing/extensions",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "Go Shop's Stock alerts plugin, which its plugin samples check, needs T70.40"
     },
     {
       "page": "testing/http-api",
@@ -584,27 +572,12 @@
     {
       "page": "testing/pages-and-widgets",
       "phase": "P70",
-      "reason": "assertions for disabled page actions and their tooltips, render hook props and record page helpers need T70.11"
+      "reason": "the record pages' requests and a page form's live fields and uploads are untested in Go Shop (T70.43)"
     },
     {
       "page": "testing/reference",
       "phase": "P70",
-      "reason": "plugin and custom second-factor fakes need T70.40 and global search provider fakes and passkey helpers need T70.41"
-    },
-    {
-      "page": "testing/set-up",
-      "phase": "P70",
-      "reason": "generated action and page tests need T70.41 and generated plugin tests need T70.40"
-    },
-    {
-      "page": "testing/smoke-tests",
-      "phase": "P70",
-      "reason": "the smoke assertion for a nested resource under a parent record needs T70.11"
-    },
-    {
-      "page": "testing/tenancy",
-      "phase": "P70",
-      "reason": "the test kit lacks a tenant scope for code outside a request and AssertTenantIsolation over record stores (T70.41)"
+      "reason": "the stand-in of an export format and the passkey helpers need T70.41"
     },
     {
       "page": "users-and-access/customize-auth-pages",
