@@ -153,8 +153,41 @@ describe('StatsOverviewWidget', () => {
         expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
     });
 
-    it('shows its empty state when it has no figures', () => {
+    it('lays out every tile alike, with a sparkline at the end of the value row rather than under the tile', () => {
+        render(
+            <StatsOverviewWidget
+                data={{
+                    stats: [
+                        {
+                            label: 'New subscribers',
+                            value: 38,
+                            chart: [1, 3, 2],
+                            comparison: { change: 0.1, days: 30 },
+                        },
+                        { label: 'Upcoming meetups', value: 3 },
+                    ],
+                }}
+            />,
+        );
+        const value = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
+        expect(value('New subscribers').tagName).toBe('DD');
+        expect(value('New subscribers').firstElementChild?.textContent).toBe('38');
+        expect(value('New subscribers').querySelector('svg')).not.toBeNull();
+        expect(value('Upcoming meetups').tagName).toBe('DD');
+        expect(value('Upcoming meetups').firstElementChild?.textContent).toBe('3');
+        expect(value('Upcoming meetups').querySelector('svg')).toBeNull();
+        for (const tile of document.querySelectorAll('[data-halogen-stat]')) {
+            expect(tile.querySelector('svg:not(dd svg, dt svg)')).toBeNull();
+        }
+    });
+
+    it('shows its empty state when it has no figures, with the empty-state pattern and no heading of its own', () => {
         render(<StatsOverviewWidget data={{ stats: [], emptyState: { heading: 'Nothing to count yet' } }} />);
-        expect(screen.getByText('Nothing to count yet')).toBeTruthy();
+        const title = screen.getByText('Nothing to count yet');
+        expect(title.tagName).toBe('P');
+        const state = title.closest('[data-halogen-empty-state]') as HTMLElement;
+        expect(state.className).toContain('empty-state');
+        expect(state.querySelector('[data-empty-state-icon] svg')).not.toBeNull();
+        expect(state.querySelector('.rounded-full')).toBeNull();
     });
 });
