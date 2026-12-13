@@ -75,6 +75,9 @@ describe('FilterSelect, multiple', () => {
         expect(draft.getAttribute('data-selected')).toBe('');
         const mark = draft.querySelector('[aria-hidden="true"]')!;
         expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
+        // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
+        expect(mark.className).not.toContain('dark:bg-input/30');
+        expect(screen.getByRole('combobox').className.split(' ')).toContain('dark:bg-transparent');
     });
 });
 
@@ -116,7 +119,8 @@ describe('FilterCombobox', () => {
 describe('FiltersButton', () => {
     it('counts the filters that apply as text after its label, on a phone too', () => {
         render(<FiltersButton values={{ featured: '1', status: ['draft'] }} />);
-        const button = screen.getByRole('button', { name: 'Filters (2)' });
+        // The name holds the label and the count as they show (WCAG 2.5.3).
+        const button = screen.getByRole('button', { name: 'Filters 2' });
         expect(button.querySelector('.filter-count')?.textContent).toBe('2');
         expect(button.querySelector('[data-slot="badge"]')).toBeNull();
         expect(button.className.split(' ')).toContain('h-control');

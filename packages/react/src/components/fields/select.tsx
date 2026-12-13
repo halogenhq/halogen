@@ -337,7 +337,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
         >
             <div className="relative">
                 <Trigger choice={choice}>
-                    <SelectValue className={clears && value !== null ? 'pe-7' : undefined} />
+                    <SelectValue className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>
                 {clears && (
                     <SelectClear
@@ -346,7 +346,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                             <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                className="absolute end-8 top-1/2 -translate-y-1/2 text-muted-foreground"
+                                className="absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground"
                             />
                         }
                     >

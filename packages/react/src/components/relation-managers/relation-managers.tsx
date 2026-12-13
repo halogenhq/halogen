@@ -9,7 +9,6 @@ import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
@@ -184,16 +183,15 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
 /** A tab's or a heading's badge, in its color, with what it counts for assistive technology. */
 function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
-        <Badge
-            variant="secondary"
+        <span
             data-halogen-badge=""
             data-halogen-color={badge.color ?? undefined}
-            className={cn('tabular-nums', badge.color && colorClass(badge.color, 'subtle'))}
+            className={cn('status-badge', colorClass(badge.color ?? 'gray', 'subtle'))}
             title={badge.tooltip ?? undefined}
         >
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
-        </Badge>
+        </span>
     );
 }
 

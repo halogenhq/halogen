@@ -178,6 +178,11 @@ describe('TabsLayout', () => {
         render(<Form schema={schema} overrides={{}} />);
         expect(await screen.findByRole('tab', { name: 'Profile New' })).not.toBeNull();
         expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
+        // P72 audits 7 and 13: a count is a status badge, a small rounded rectangle, as a list tab's is.
+        for (const badge of [screen.getByText('New'), screen.getByText('3')]) {
+            expect(badge.className.split(' ')).toContain('status-badge');
+            expect(badge.hasAttribute('data-slot')).toBe(false);
+        }
     });
 
     it('leaves out a tab whose every field its conditions hide', async () => {

@@ -1,6 +1,7 @@
-// Relation managers: a staff member's Posts and Reviews tabs, and a post's Tags, a page of its own in the post's
-// sub-navigation. A tab's table loads when it first shows and the Tags page's comes with the page; each keeps its state
-// in the page's query string under the relation's name, creates and edits in a modal, and links and unlinks records.
+// Relation managers: a staff member's Posts and Reviews tabs, and a post's Tags, a page of its own behind a tab of the
+// post's sub-navigation. A tab's table loads when it first shows and the Tags page's comes with the page; each keeps its
+// state in the page's query string under the relation's name, creates and edits in a modal, and links and unlinks
+// records.
 // It creates a post of An Pham, the seeded author, named for the run; has Minh Nguyen, the seeded editor, review it and
 // then not; attaches the "Rust" tag to it and detaches it; and deletes it.
 import type { Page } from '@playwright/test';
@@ -110,9 +111,9 @@ test('relation managers on staff and posts', async ({ page, run }) => {
         .first()
         .click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
-    // The post's tags are a page of their own, which the post's sub-navigation leads to.
+    // The post's tags are a page of their own, which a tab of the post's sub-navigation leads to.
     partials.length = 0;
-    await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Tags' }).click();
+    await page.getByRole('navigation', { name: 'Pages' }).getByRole('tab', { name: 'Tags' }).click();
     await page.waitForURL(/\/admin\/forge\/posts\/\d+\/tags/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
     const tags = page.getByRole('main');

@@ -215,6 +215,27 @@ describe('FormRenderer', () => {
         expect(derived.current.values.slug).toBe('old-news');
     });
 
+    // A create form that a select's search opens starts from the name the user typed, as if typed into the form.
+    it("derives a slug from a draft's title, which the slug follows on, unless the draft holds a slug", () => {
+        const schema = [
+            { component: 'TextInput', name: 'title', label: 'Title', required: false },
+            {
+                component: 'TextInput',
+                name: 'slug',
+                label: 'Slug',
+                required: false,
+                deriveFrom: { field: 'title', using: 'slug' },
+            },
+        ] as AnyComponent[];
+        const store = renderForm(undefined, schema, undefined, { title: 'Web Assembly' });
+        expect(store.current.values).toEqual({ title: 'Web Assembly', slug: 'web-assembly' });
+        fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'WASM' } });
+        expect(store.current.values.slug).toBe('wasm');
+        cleanup();
+        const kept = renderForm(undefined, schema, undefined, { title: 'Web Assembly', slug: 'wasm' });
+        expect(kept.current.values.slug).toBe('wasm');
+    });
+
     it("shows an entry's value from the record, which the form never submits", async () => {
         const schema = [
             ...components,

@@ -1,8 +1,8 @@
 // The staff's second factor: a new editor, whom the panel requires one of, sets up their authenticator app before
 // anything else, from its QR code or its setup key, and keeps the recovery codes that it shows once. Their next login
 // asks for a code, and the one after takes a recovery code instead. The admin adds a passkey on their profile, with
-// the browser's virtual authenticator, logs in with it, and removes it. axe finds no serious or critical violation on
-// the set-up and challenge pages.
+// the browser's virtual authenticator, logs in with it, and removes it. axe finds no violation on the set-up and
+// challenge pages.
 // The verification link comes from the emails that the `log` mailer writes to SERVER_LOG, as in auth-pages.spec.ts.
 // It adds a staff member whose email is unique to the run.
 import { readFileSync } from 'node:fs';

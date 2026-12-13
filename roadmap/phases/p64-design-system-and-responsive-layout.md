@@ -124,7 +124,7 @@ Each page kind is a template with named regions, all built from T64.4's patterns
 - The renderer's oxlint refuses `import … from 'cn'` outside `components/ui/**`, whose override restates the other restricted imports alone.
 - `src/lib/cn.test.ts` reads the roles from the preset's theme and holds each to a following text color and to the font sizes it replaces.
 - Budgets (D54): `cn/config`'s engine is a chunk of its own, 10.65 kB gzip, which the layout, the pages and the fields import and the shell doesn't. The posts list's whole first load lists it and rises from 347.1 to 357.8 kB (measured 342.81 before, 353.46 after); the login page's first load in `posts-table.spec.ts` rises from 250 to 260.5 KB. `cn build`'s generated tables would cost about 1.1 kB, but cn's build guide leaves them out of published component libraries, which the renderer is.
-- No visual baseline shows a role that the default merge dropped: `visual.spec.ts` visits `/admin`, whose brand has a logo. T72.6 retakes the baselines.
+- No visual baseline showed a role that the default merge dropped: `visual.spec.ts` visits `/admin`, whose brand has a logo. P72's T72.6 retook every baseline, in Chromium and WebKit, on the merged roles.
 
 **Acceptance**
 - `npx shadcn add --diff` reports no change in `components/ui/`, and the arbitrary-value check passes.

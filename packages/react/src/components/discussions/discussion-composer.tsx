@@ -12,6 +12,8 @@ import { MentionList } from '@/components/patterns/mention-list';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 /**
  * A message's text box, whose `@` opens UI SDK's Trigger Menu of the users who may read the discussion, which the
@@ -102,7 +104,7 @@ export function DiscussionComposer({
                     placeholder={placeholder}
                     autoFocus={autoFocus}
                     rows={3}
-                    className="max-h-48 min-h-20 resize-none"
+                    className={cn('max-h-48 min-h-20 resize-none', fieldSurface)}
                     onChange={(event) => onChange(event.target.value)}
                     onKeyDown={keyDown}
                 />

@@ -11,6 +11,8 @@ import { PopoverTitle } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 type Props = {
     /** The list's table, whose default sort, groups and columns the view offers. */
@@ -104,7 +106,7 @@ function LabelledSelect({
         <div className="flex flex-col gap-2">
             <Label htmlFor={id}>{label}</Label>
             <Select items={items} value={value} onValueChange={(next) => onValueChange(next ?? '')}>
-                <SelectTrigger id={id} className="w-full">
+                <SelectTrigger id={id} className={cn('w-full', fieldSurface)}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

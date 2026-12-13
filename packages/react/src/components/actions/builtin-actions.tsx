@@ -35,8 +35,8 @@ const BULK_LABELS: Partial<Record<BuiltinActionName, MessageKey>> = {
 };
 
 /**
- * The built-in actions' icons, which the renderer always shows, so they aren't loaded as icon chunks, with the place
- * whose icon `Panel::icons` replaces.
+ * The built-in actions' icons, which are bundled rather than loaded as icon chunks, with the place whose icon
+ * `Panel::icons` replaces.
  */
 const ICONS: Record<BuiltinActionName, [IconAlias, LucideIcon]> = {
     edit: ['editAction', PencilIcon],
@@ -66,10 +66,20 @@ export function actionLabel(action: Action, t: Translator, bulk = false, modelLa
     return t((bulk && BULK_LABELS[builtin]) || LABELS[builtin]);
 }
 
-/** An action's icon, if it has one. */
-export function ActionIcon({ action, className }: { action: Action; className?: string }) {
+// A built-in's icon stands for its label or marks a menu's item, as Filament's table and grouped icons do: beside a
+// label that the trigger shows, it repeats what the label says.
+export function ActionIcon({
+    action,
+    labelled,
+    className,
+}: {
+    action: Action;
+    labelled?: boolean;
+    className?: string;
+}) {
     const builtin = builtinName(action);
     if (builtin) {
+        if (labelled) return null;
         const [alias, fallback] = ICONS[builtin];
         return <AliasedIcon alias={alias} fallback={fallback} className={className} />;
     }

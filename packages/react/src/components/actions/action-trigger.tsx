@@ -33,6 +33,9 @@ type TriggerProps = {
     joined?: boolean;
     // The model a built-in create makes, which names the trigger "New :label".
     modelLabel?: string;
+    // A place that is a line of text, as a field's hint, keeps the trigger that high, and its hit area takes the
+    // pointer's target instead.
+    inline?: boolean;
 };
 
 // A joined group's popups render beside it: its child rules would round the last popup as its last button
@@ -223,6 +226,7 @@ export function ActionTrigger({
     bulk,
     joined,
     modelLabel,
+    inline,
 }: TriggerProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -233,13 +237,14 @@ export function ActionTrigger({
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip =
         state.tooltip ?? action.tooltip ?? (view === 'iconButton' || action.labeledFrom ? label : undefined);
-    const props = triggerButton(view, action, label, joined);
+    const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined);
+    if (inline) props.className = cn(props.className, 'relative hit-area');
     const content = (
         <TriggerContent
             view={view}
             style={action}
             label={label}
-            icon={<ActionIcon action={action} />}
+            icon={<ActionIcon action={action} labelled={view !== 'iconButton' && !action.labeledFrom} />}
             running={running}
         />
     );

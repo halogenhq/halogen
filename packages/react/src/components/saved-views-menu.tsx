@@ -32,6 +32,7 @@ import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/compo
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 import { useIsRequesting } from '@/lib/writes';
+import { fieldSurface } from '@/components/fields/control-state';
 
 // As the server validates it.
 const MAX_NAME_LENGTH = 255;
@@ -265,6 +266,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                                 required
                                 autoComplete="off"
                                 aria-invalid={!!errors.name || undefined}
+                                className={fieldSurface}
                             />
                             <FieldError>{errors.name}</FieldError>
                         </Field>

@@ -95,4 +95,15 @@ describe("a dashboard's filters", () => {
         expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
         expect(screen.queryByRole('form')).toBeNull();
     });
+
+    // The header's toolbar measures the room the header gives it, so the button sits inside it, as a Discussion does.
+    it("puts the Filters button in the header's toolbar beside the dashboard's actions", async () => {
+        mockPage();
+        const remove = { name: 'remove-bounced', label: 'Remove bounced readers', requiresConfirmation: true };
+        const props = page({ filters, filtersInModal: true, headerActions: [remove] });
+        render(<>{Dashboard.layout({ ...props, actionStates: { 'remove-bounced': {} } } as typeof props).actions}</>);
+        const toolbar = await screen.findByRole('group', { name: 'Page actions' });
+        expect(within(toolbar).getByRole('button', { name: /^Filters/ })).not.toBeNull();
+        expect(within(toolbar).getByRole('button', { name: 'Remove bounced readers' })).not.toBeNull();
+    });
 });

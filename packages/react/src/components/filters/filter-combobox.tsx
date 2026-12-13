@@ -12,6 +12,7 @@ import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { fieldSurface } from '@/components/fields/control-state';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import {
@@ -110,7 +111,8 @@ export function FilterCombobox({
                     <Button
                         variant="outline"
                         className={cn(
-                            'w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal',
+                            'w-full justify-between border-input bg-transparent font-normal',
+                            fieldSurface,
                             value === undefined && 'text-muted-foreground',
                         )}
                     />
@@ -126,6 +128,7 @@ export function FilterCombobox({
                     showTrigger={false}
                     placeholder={t('table.filters.search', { label: filter.label })}
                     aria-label={t('table.filters.search', { label: filter.label })}
+                    className={fieldSurface}
                 />
                 <ComboboxEmpty>{empty}</ComboboxEmpty>
                 {virtual ? (

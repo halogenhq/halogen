@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
 
 const ENTRY =
     'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0';
@@ -208,6 +209,7 @@ function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void 
                     onChange={(event) => setSearch(event.target.value)}
                     aria-label={t('tenancy.menu.search.label')}
                     placeholder={t('tenancy.menu.search.placeholder')}
+                    className={fieldSurface}
                 />
             )}
             <p className="px-1.5 py-1 text-xs text-muted-foreground" id={heading}>

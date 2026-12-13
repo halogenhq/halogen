@@ -39,6 +39,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useDirection, useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 type Props = {
     data: Chart;
@@ -129,7 +131,7 @@ function Filter({ data, name, prop, heading }: Props) {
             <SelectTrigger
                 aria-label={t('widgets.chart.filter', { heading: heading ?? '' }).trim()}
                 size="sm"
-                className="w-auto min-w-36"
+                className={cn('w-auto min-w-36', fieldSurface)}
             >
                 <SelectValue />
             </SelectTrigger>

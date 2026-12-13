@@ -672,6 +672,32 @@ describe('ActionTrigger', () => {
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
     });
 
+    // P72 audit 14: a built-in's icon stands for its label or marks a menu's item; beside a label it says nothing more.
+    it("draws a built-in's icon on an icon button and in a menu, never beside its label, and a host's everywhere", async () => {
+        const icon = (view: ActionView, action: Action = edit) => {
+            render(<ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />);
+            const svg = screen.getByRole('button', { name: action.label }).querySelector('svg');
+            cleanup();
+            return svg !== null;
+        };
+        expect(icon('button')).toBe(false);
+        expect(icon('link')).toBe(false);
+        expect(icon('iconButton')).toBe(true);
+        expect(icon('button', { ...edit, labeledFrom: 'md' })).toBe(true);
+        expect(icon('button', { ...archive, icon: 'pencil' })).toBe(true);
+        renderActions([{ group: [edit] }], { edit: { url: 'https://app.test/admin/posts/1/edit' } });
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        expect((await screen.findByRole('menuitem', { name: 'Edit' })).querySelector('svg')).not.toBeNull();
+    });
+
+    // A field's hint is a line of text: its action keeps that height, and its hit area takes a coarse pointer's target.
+    it('keeps an inline trigger a line high, with its target in its hit area', () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" inline running={false} onRun={() => {}} />);
+        const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['h-6', 'relative', 'hit-area']));
+        expect(classes).not.toContain('h-control-sm');
+    });
+
     // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
     it.each([
         ['sm', 'button', 'h-7', 'h-control-sm'],

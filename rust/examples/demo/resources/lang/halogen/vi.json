@@ -824,7 +824,6 @@
     "table.filters.add": "Thêm bộ lọc",
     "table.filters.show": "Hiện bộ lọc",
     "table.filters.hide": "Ẩn bộ lọc",
-    "table.filters.count": "Bộ lọc (:count)",
     "table.filters.query_builder.empty": "Chưa có điều kiện nào. Mỗi điều kiện giữ lại các bản ghi khớp với nó.",
     "table.filters.query_builder.add_rule": "Thêm điều kiện",
     "table.filters.query_builder.add_or": "Thêm các nhóm “hoặc”",

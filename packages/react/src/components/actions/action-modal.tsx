@@ -395,7 +395,7 @@ function ActionForm(props: ActionFormProps) {
     const footerControl = (footerAction: Action) => {
         const content = (
             <>
-                <ActionIcon action={footerAction} />
+                <ActionIcon action={footerAction} labelled />
                 {actionLabel(footerAction, t)}
             </>
         );

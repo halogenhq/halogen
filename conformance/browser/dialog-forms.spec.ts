@@ -1,13 +1,27 @@
 // The dialogs that hold a form of their own over the page's form: a relationship select's option form and a rich
 // editor's custom block. UI SDK renders a dialog where it's put, so each one renders its form outside the page's, which
-// would otherwise submit it natively as a GET of the page and drop what the user typed. Creating a tag from a new
-// post keeps the post's title and chooses the tag; a meetup card's block applies into the editor without leaving the
-// page. No page with such a dialog open holds a form inside another.
+// would otherwise submit it natively as a GET of the page and drop what the user typed. A tag that the Tags field
+// doesn't find is created from the field itself: Enter on what the user typed opens the Create tag dialog with the
+// name filled in (P72, audit 11), and saving it keeps the post's title, chooses the tag and gives the focus back to
+// the field, as cancelling does; a meetup card's block applies into the editor without leaving the page. No page with
+// such a dialog open holds a form inside another.
 import type { Page } from '@playwright/test';
 import { expect, logIn, test, toast } from './support';
 
 /** The forms that sit inside another form in the document, which the browser would submit natively. */
 const nestedForms = (page: Page) => page.evaluate(() => document.querySelectorAll('form form').length);
+
+const tags = (page: Page) => page.getByRole('combobox', { name: 'Tags', exact: true });
+
+// The Tags field offers to create a tag that it doesn't find as its last option, highlighted, which Enter opens.
+async function createFromTags(page: Page, name: string) {
+    await tags(page).fill(name);
+    await expect(page.getByRole('option', { name: `Create “${name}”` })).toBeVisible();
+    await tags(page).press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Create tag' });
+    await dialog.waitFor();
+    return dialog;
+}
 
 test('a tag created from the post form keeps what the post holds', async ({ page, run }) => {
     const title = `Tagged ${run}`;
@@ -15,13 +29,15 @@ test('a tag created from the post form keeps what the post holds', async ({ page
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
 
-    await page.getByRole('button', { name: 'Create a record for Tags' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Create tag' });
-    await dialog.getByLabel('Name', { exact: true }).fill(`Dialog${run}`);
+    const dialog = await createFromTags(page, `Dialog${run}`);
+    await expect(dialog.getByLabel('Name', { exact: true }), 'the dialog takes the name typed').toHaveValue(
+        `Dialog${run}`,
+    );
     expect(await nestedForms(page), 'the option form sits outside the page form').toBe(0);
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(dialog, 'the save closes the dialog').toHaveCount(0);
+    await expect(tags(page), 'the focus returns to the field').toBeFocused();
     await expect(page, 'the page stays where it was, with no query of the dialog').toHaveURL(
         '/admin/forge/posts/create',
     );
@@ -38,12 +54,15 @@ test("an option form's errors show in its dialog, and the page keeps its values"
     await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
 
-    await page.getByRole('button', { name: 'Create a record for Tags' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Create tag' });
+    const dialog = await createFromTags(page, `Untagged${run}`);
+    await dialog.getByLabel('Name', { exact: true }).clear();
     await dialog.getByLabel('Name', { exact: true }).press('Enter');
     await expect(dialog.getByText(/field is required/).first(), 'the errors show in the dialog').toBeVisible();
     await expect(page, 'nothing reloads the page').toHaveURL('/admin/forge/posts/create');
     await expect(page.getByLabel('Title', { exact: true })).toHaveValue(title);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog, 'Cancel closes the dialog').toHaveCount(0);
+    await expect(tags(page), 'the focus returns to the field').toBeFocused();
 });
 
 test("a custom block's dialog applies into the editor without leaving the page", async ({ page, run }) => {
