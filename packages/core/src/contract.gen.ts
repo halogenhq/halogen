@@ -216,7 +216,7 @@ export interface Catalog {
     [k: string]: string;
 }
 /**
- * Validation errors, Precognition's statuses and headers, and the errors of a JSON request.
+ * Validation errors, Precognition's statuses and headers, the errors of a JSON request and the problems of the panel's HTTP API.
  */
 export interface HalogenContractV1Errors {
     [k: string]: unknown;
@@ -244,6 +244,32 @@ export interface PrecognitionHeaders {
      * What the step's `after_validation` changed of the form's state, a `FormStatePatch` (`./schema.schema.json#/$defs/FormStatePatch`) as JSON percent-encoded with every byte but an ASCII letter or digit escaped, since a `204` has no body.
      */
     'halogen-form-state'?: string;
+}
+/**
+ * The body of an error of the panel's HTTP API, RFC 9457's problem details as `application/problem+json`. It has no `type`, which means `about:blank`, so its `title` is the reason phrase of its `status`. A client error carries its message as `detail`; a `422` carries one entry of `errors` per failed input; and a `412` carries the record as it is now in `record`, with its `ETag` as a header. A `401` and a `403` for a missing scope carry `WWW-Authenticate`, and a `429` `Retry-After`.
+ *
+ * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
+ * via the `definition` "Problem".
+ */
+export interface Problem {
+    title: string;
+    status: number;
+    detail?: string;
+    /**
+     * @minItems 1
+     */
+    errors?: [ProblemError, ...ProblemError[]];
+    record?: ResourceRecord;
+}
+/**
+ * An input of a request to the panel's HTTP API that failed, with its first message as `detail` and its JSON Pointer (RFC 6901) into the request's body as `pointer`, such as `/title`, `/speakers/0/name` or an action's `/input/note`. An entry without a pointer is a failure that no input fits.
+ *
+ * This interface was referenced by `HalogenContractV1Errors`'s JSON-Schema
+ * via the `definition` "ProblemError".
+ */
+export interface ProblemError {
+    detail: string;
+    pointer?: string;
 }
 /**
  * The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.

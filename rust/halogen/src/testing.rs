@@ -9,7 +9,8 @@
 //! [`assert_nested_resource_smoke`] a nested one under a parent record,
 //! [`assert_schema_snapshot`] keeps what each role may see of a resource in a file of its own,
 //! [`TestAccessToken`] creates a user's personal access token for a test's requests as an AI client,
-//! [`TestMcp`] calls the panel's MCP server as one, and [`HttpCases`] runs the HTTP conformance
+//! [`TestMcp`] calls the panel's MCP server as one, [`TestApi`] calls its HTTP API as a script, whose
+//! problems [`AssertsApi`] asserts on, and [`HttpCases`] runs the HTTP conformance
 //! cases of `conformance/http` against the host. A plugin crate, which has no application of its
 //! own, checks its plugin with [`assert_plugin_conforms_in`] in a panel of any ID and tenant, and
 //! runs its feature tests in [`plugin_app`] as a [`FixtureUser`], and a theme crate checks its theme
@@ -52,6 +53,7 @@
 
 mod access_tokens;
 mod activity_log;
+mod api;
 mod batches;
 mod boot;
 mod broadcast;
@@ -98,6 +100,7 @@ use serde::Serialize;
 
 pub use self::access_tokens::TestAccessToken;
 pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
+pub use self::api::{ApiRequest, AssertsApi, TestApi};
 pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::BroadcastAssertions;
@@ -163,6 +166,7 @@ pub mod prelude {
         assert_resource_smoke, assert_schema_snapshot, assert_security_event, assert_store_conforms,
         assert_tenant_isolation, assert_tenant_owns, assert_write_event,
     };
+    pub use super::{AssertsApi, TestApi};
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
     pub use super::{AssertsPrecognition, PrecognitiveRequests};
     pub use super::{

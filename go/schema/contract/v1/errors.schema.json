@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, errors",
-    "description": "Validation errors, Precognition's statuses and headers, and the errors of a JSON request.",
+    "description": "Validation errors, Precognition's statuses and headers, the errors of a JSON request and the problems of the panel's HTTP API.",
     "$defs": {
         "ErrorResponse": {
             "title": "ErrorResponse",
@@ -38,6 +38,57 @@
             },
             "required": [
                 "precognition"
+            ],
+            "additionalProperties": false
+        },
+        "Problem": {
+            "title": "Problem",
+            "description": "The body of an error of the panel's HTTP API, RFC 9457's problem details as `application/problem+json`. It has no `type`, which means `about:blank`, so its `title` is the reason phrase of its `status`. A client error carries its message as `detail`; a `422` carries one entry of `errors` per failed input; and a `412` carries the record as it is now in `record`, with its `ETag` as a header. A `401` and a `403` for a missing scope carry `WWW-Authenticate`, and a `429` `Retry-After`.",
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "integer",
+                    "minimum": 400,
+                    "maximum": 599
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ProblemError"
+                    },
+                    "minItems": 1
+                },
+                "record": {
+                    "$ref": "./records.schema.json#/$defs/ResourceRecord"
+                }
+            },
+            "required": [
+                "title",
+                "status"
+            ],
+            "additionalProperties": false
+        },
+        "ProblemError": {
+            "title": "ProblemError",
+            "description": "An input of a request to the panel's HTTP API that failed, with its first message as `detail` and its JSON Pointer (RFC 6901) into the request's body as `pointer`, such as `/title`, `/speakers/0/name` or an action's `/input/note`. An entry without a pointer is a failure that no input fits.",
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "pointer": {
+                    "type": "string",
+                    "pattern": "^(/([^~/]|~[01])*)+$"
+                }
+            },
+            "required": [
+                "detail"
             ],
             "additionalProperties": false
         },
