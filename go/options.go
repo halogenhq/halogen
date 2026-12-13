@@ -577,10 +577,11 @@ func nonNil(options []schema.SelectOption) []schema.SelectOption {
 // checkSearchResults checks that each select of inputs whose options
 // SearchResultsFunc finds chooses values that its OptionLabelsFunc labels:
 // each one's value in input, but on an edit, one that stored, the record as
-// it is, holds already. A select in a list's items is checked item by item,
-// but for an item whose stored item at its place holds the same choice,
-// with its errors under the item's path, as stops.1.timezone, or
-// sections.2.data.timezone for a block's.
+// it is, holds already. A select in a list's items, at any depth, is
+// checked item by item, but for an item whose stored item at its place
+// holds the same choice, with its errors under the item's path, as
+// stops.1.timezone, sections.2.data.timezone for a block's, or
+// days.0.stops.1.timezone for a list's in a list.
 func (r *Resource[M, U]) checkSearchResults(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
 	var invalid validation.Errors
 	check := func(field bind.Input, key string, value, was any) error {
@@ -604,56 +605,57 @@ func (r *Resource[M, U]) checkSearchResults(ctx context.Context, inputs []bind.I
 		}
 		return nil
 	}
-	for _, field := range inputs {
-		column := field.Field.Column
-		value, sent := input[column]
-		if !sent {
-			continue
-		}
-		var was any
-		if raw, ok := stored[column]; ok {
-			_ = json.Unmarshal(raw, &was)
-		}
-		if field.SearchResults {
-			if err := check(field, column, value, was); err != nil {
-				return err
-			}
-			continue
-		}
-		if field.Items == nil {
-			continue
-		}
-		items, _ := value.([]any)
-		kept, _ := was.([]any)
-		for i, item := range items {
-			values, block, data := itemValues(field.Items, item)
-			kind, ok := field.Items.Kind(block)
-			if !ok {
+	var walk func(inputs []bind.Input, values, kept map[string]any, prefix string) error
+	walk = func(inputs []bind.Input, values, kept map[string]any, prefix string) error {
+		for _, field := range inputs {
+			name := field.Field.Column
+			value, sent := values[name]
+			if !sent {
 				continue
 			}
-			var keeps map[string]any
-			if i < len(kept) {
-				if storedValues, storedBlock, _ := itemValues(field.Items, kept[i]); storedBlock == block {
-					keeps = storedValues
+			if field.SearchResults {
+				if err := check(field, prefix+name, value, kept[name]); err != nil {
+					return err
 				}
+				continue
 			}
-			prefix := column + "." + strconv.Itoa(i) + "."
-			if data {
-				prefix += "data."
+			if field.Items == nil {
+				continue
 			}
-			for _, child := range kind.Inputs {
-				name := child.Field.Column
-				if !child.SearchResults {
+			items, _ := value.([]any)
+			keptItems, _ := kept[name].([]any)
+			for i, item := range items {
+				fields, block, data := itemValues(field.Items, item)
+				kind, ok := field.Items.Kind(block)
+				if !ok {
 					continue
 				}
-				if _, sent := values[name]; !sent {
-					continue
+				var keeps map[string]any
+				if i < len(keptItems) {
+					if storedValues, storedBlock, _ := itemValues(field.Items, keptItems[i]); storedBlock == block {
+						keeps = storedValues
+					}
 				}
-				if err := check(child, prefix+name, values[name], keeps[name]); err != nil {
+				path := prefix + name + "." + strconv.Itoa(i) + "."
+				if data {
+					path += "data."
+				}
+				if err := walk(kind.Inputs, fields, keeps, path); err != nil {
 					return err
 				}
 			}
 		}
+		return nil
+	}
+	kept := map[string]any{}
+	for column, raw := range stored {
+		var was any
+		if json.Unmarshal(raw, &was) == nil {
+			kept[column] = was
+		}
+	}
+	if err := walk(inputs, input, kept, ""); err != nil {
+		return err
 	}
 	if len(invalid) > 0 {
 		return &web.InputError{Fields: invalid}

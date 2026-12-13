@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
@@ -70,4 +72,115 @@ func TestASearchResultsSelectFindsLabelsAndChecksItsChoices(t *testing.T) {
 	}
 	// An edit keeps the record's own value, which the select no longer labels.
 	editor.From("/admin/clippings/hue.png/edit").PatchJSON("/admin/clippings/hue.png", map[string]any{"note": "Moon/Base"}).AssertOK().AssertPropMissing("errors.note")
+}
+
+// tour is a record whose days list their stops, each in a time zone that a
+// select finds as the user types.
+type tour struct {
+	Name string             `json:"name"`
+	Days db.JSON[[]tourDay] `json:"days"`
+}
+
+type tourDay struct {
+	Label string              `json:"label"`
+	Stops db.JSON[[]tourStop] `json:"stops"`
+}
+
+type tourStop struct {
+	Place    string `json:"place"`
+	Timezone string `json:"timezone"`
+}
+
+// tours finds and saves its tours.
+type tours struct{ rows []tour }
+
+func (tours) Capabilities() halogen.SourceCapabilities {
+	return halogen.SourceCapabilities{Sortable: []string{"name"}}
+}
+
+func (s *tours) Records(context.Context, halogen.SourceQuery, *staffer) (halogen.SourcePage[tour], error) {
+	total := len(s.rows)
+
+	return halogen.SourcePage[tour]{Rows: s.rows, Total: &total}, nil
+}
+
+func (s *tours) Find(_ context.Context, key string, _ *staffer) (*tour, error) {
+	for i := range s.rows {
+		if s.rows[i].Name == key {
+			return &s.rows[i], nil
+		}
+	}
+
+	return nil, nil
+}
+
+func (s *tours) Update(ctx context.Context, key, _ string, data *halogen.FormData[tour], user *staffer) (halogen.Stored[tour], error) {
+	found, err := s.Find(ctx, key, user)
+	if found == nil || err != nil {
+		return halogen.Stored[tour]{}, err
+	}
+	if days, ok := data.Get(&data.Record().Days); ok {
+		found.Days = days
+	}
+
+	return halogen.Stored[tour]{Record: found}, nil
+}
+
+func TestASearchResultsSelectInAListOfAListChecksItsChoices(t *testing.T) {
+	stops := db.JSON[[]tourStop]{V: []tourStop{{Place: "Hanoi", Timezone: "Asia/Ho_Chi_Minh"}, {Place: "Base", Timezone: "Moon/Base"}}}
+	store := &tours{rows: []tour{{Name: "vietnam", Days: db.JSON[[]tourDay]{V: []tourDay{{Label: "Day one", Stops: stops}}}}}}
+	stop := func() string { return store.rows[0].Days.V[0].Stops.V[1].Timezone }
+	labels := func(_ context.Context, values []string) ([]schema.SelectOption, error) {
+		var labelled []schema.SelectOption
+		for _, zone := range zones {
+			for _, value := range values {
+				if zone.Value == value {
+					labelled = append(labelled, zone)
+				}
+			}
+		}
+		return labelled, nil
+	}
+	allowed := func(context.Context, *staffer) error { return nil }
+	each := func(*tour) auth.Ability[staffer] { return allowed }
+	all := func() auth.Ability[staffer] { return allowed }
+	renderer := halogentest.NewFixtureRenderer()
+	resource := halogen.NewStoreResource[tour, staffer](store, func(t *tour) *string { return &t.Name }).
+		Policy(halogen.Policy[tour, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+		Form(func(t *tour) *form.Form {
+			return form.New(form.NewRepeater(&t.Days).Schema(func(d *tourDay) []form.Component {
+				return []form.Component{
+					form.NewTextInput(&d.Label),
+					form.NewRepeater(&d.Stops).Schema(func(s *tourStop) []form.Component {
+						return []form.Component{
+							form.NewTextInput(&s.Place),
+							form.NewSelect(&s.Timezone).SearchResultsFunc(func(context.Context, string) ([]schema.SelectOption, error) { return zones, nil }).OptionLabelsFunc(labels),
+						}
+					}),
+				}
+			}))
+		}).
+		Table(func(t *tour) *table.Table { return table.New(table.NewTextColumn(&t.Name)) }).
+		WithoutViewPage().WithoutCreatePage().RecordActions().EditHeaderActions()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+	days := func(zone string) map[string]any {
+		return map[string]any{"days": []map[string]any{{"label": "Day one", "stops": []map[string]any{
+			{"place": "Hanoi", "timezone": "Asia/Ho_Chi_Minh"},
+			{"place": "Base", "timezone": zone},
+		}}}}
+	}
+
+	editor.From("/admin/tours/vietnam/edit").PatchJSON("/admin/tours/vietnam", days("Mars/Base")).
+		AssertInvalidMessage("days.0.stops.1.timezone", "The selected timezone is invalid.")
+	if zone := stop(); zone != "Moon/Base" {
+		t.Errorf("a choice that the select doesn't label wrote %q", zone)
+	}
+	// An edit keeps the stop's own value, which the select no longer labels.
+	editor.From("/admin/tours/vietnam/edit").PatchJSON("/admin/tours/vietnam", days("Moon/Base")).AssertOK()
+	editor.From("/admin/tours/vietnam/edit").PatchJSON("/admin/tours/vietnam", days("Europe/Berlin")).AssertOK()
+	if zone := stop(); zone != "Europe/Berlin" {
+		t.Errorf("the save wrote %q", zone)
+	}
 }
