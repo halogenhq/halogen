@@ -54,7 +54,8 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
             className={cn(
-                'w-full data-[size=default]:h-control dark:hover:bg-transparent',
+                // The input's text size on a phone, where a smaller one would zoom the page on focus.
+                'w-full data-[size=default]:h-control max-md:text-base dark:hover:bg-transparent',
                 controlState(choice),
                 isLocked(choice) && '[&>svg:last-child]:hidden',
                 className,
@@ -77,7 +78,7 @@ export function ClearButton({ className, ...props }: ComponentProps<typeof Butto
             className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
             {...props}
         >
-            <XIcon aria-hidden="true" />
+            <XIcon aria-hidden="true" className="size-4" />
         </Button>
     );
 }
@@ -118,7 +119,7 @@ export function SearchInput({
                             aria-label={t('actions.clear')}
                             render={<InputGroupButton size="icon-xs" variant="ghost" />}
                         >
-                            <XIcon className="pointer-events-none" />
+                            <XIcon className="pointer-events-none size-4" />
                         </ComboboxClear>
                     )}
                     <ComboboxTrigger
