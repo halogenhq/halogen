@@ -254,6 +254,9 @@ func (p *Panel[U]) uploadTarget(r *web.Request, sent uploadRequest) (bind.Input,
 	if sent.Field == "" {
 		return bind.Input{}, "", notFound
 	}
+	if p.isOutsideTenant(r) {
+		return p.ownUploadTarget(r, sent)
+	}
 	if sentPath, ok := sent.Page.Get(); ok {
 		path := ""
 		if sentPath != nil {

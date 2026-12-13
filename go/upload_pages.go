@@ -123,3 +123,19 @@ func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, 
 
 	return value.Elem().Interface(), settled, nil
 }
+
+// ownUploadTarget returns uploadTarget's file field for an upload to the
+// panel's own path in a panel with tenants, which only the pages outside
+// any tenant post to: the page that registers a tenant. Every other target
+// lives under a tenant, and is a 404 here.
+func (p *Panel[U]) ownUploadTarget(r *web.Request, sent uploadRequest) (bind.Input, files.Target, error) {
+	notFound := web.Errorf(http.StatusNotFound, "Not Found")
+	registration := p.tenantOptions.registration
+	path, ok := sent.Page.Get()
+	if !ok || path == nil || registration == nil || *path != registration.pageSlug() || sent.Resource != "" || sent.Action != "" || sent.Field == "" {
+		return bind.Input{}, "", notFound
+	}
+	field, err := registration.uploadField(r, sent.Field)
+
+	return field, files.PageTarget(*path), err
+}

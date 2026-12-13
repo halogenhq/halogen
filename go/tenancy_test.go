@@ -2,12 +2,16 @@ package halogen_test
 
 import (
 	"context"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -34,7 +38,7 @@ type editor struct {
 	ID int64 `json:"id"`
 }
 
-func (e editor) AuthIdentifier() string    { return "" }
+func (e editor) AuthIdentifier() string    { return strconv.FormatInt(e.ID, 10) }
 func (e editor) AuthPassword() string      { return "" }
 func (e editor) AuthRememberToken() string { return "" }
 
@@ -252,4 +256,29 @@ func TestARecordOwnedThroughAJoinTableLinksTheTenants(t *testing.T) {
 	if err := magazines().Resources(gatherings).Check(); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// newMagazine is the form that registers a magazine, with its logo.
+type newMagazine struct {
+	Name string  `json:"name"`
+	Logo *string `json:"logo"`
+}
+
+func TestThePageThatRegistersATenantUploadsOutsideAnyTenant(t *testing.T) {
+	registration := halogen.NewPage[newMagazine, editor]("Register magazine", func() auth.Ability[editor] { return editors() }).
+		Form(func(m *newMagazine) *form.Form {
+			return form.New(form.NewTextInput(&m.Name).Required(), form.NewFileUpload(&m.Logo).Disk("public").Directory("logos"))
+		}).
+		SubmitFunc(func(context.Context, *editor, newMagazine) (*halogen.Notification, error) { return nil, nil })
+	panel := magazines().TenantRegistration(registration)
+	renderer := halogentest.NewFixtureRenderer()
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel.Renderer(renderer)}}, laraveltest.FakeDisk("local", "public"))
+	member := client.ActingAs(&editor{ID: 1}).WithHeader("Accept", "application/json")
+
+	response := member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"logo"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertOK()
+	if !strings.Contains(response.Body, `"token":`) {
+		t.Errorf("the upload answered %s", response.Body)
+	}
+	member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"name"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
+	member.Upload("/admin/uploads", url.Values{"resource": {"articles"}, "field": {"title"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
 }

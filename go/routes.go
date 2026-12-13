@@ -88,6 +88,9 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Get("/", p.defaultTenant).Name("home")
 		if registration := p.tenantOptions.registration; registration != nil {
 			registration.routes(p, member)
+			// The page that registers a tenant uploads under the panel's own
+			// path, outside any tenant.
+			p.uploadRoute(member.Post("/uploads", p.upload))
 		}
 		p.tenantGroup(member, func(route *routing.Router) {
 			// The renderer switches the language under the page's path, which is
