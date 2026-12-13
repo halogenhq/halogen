@@ -385,7 +385,8 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *SelectFilter {
 	f.narrowed = reflect.TypeFor[R]()
 	f.narrow = func(ctx context.Context, query any) any {
-		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+		user := auth.User[U](ctx)
+		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
 	}
 	f.hasUser = func(ctx context.Context) bool { return auth.User[U](ctx) != nil }
 

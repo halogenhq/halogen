@@ -102,7 +102,9 @@ func Searches[M any](ctx context.Context, b *model.Builder[M], table *Table, que
 	capped := false
 	switch {
 	case query.Search != nil && table.SearchQuery != nil:
-		b = table.SearchQuery.Narrow(ctx, b, *query.Search).(*model.Builder[M])
+		b = b.Scope(func(b *model.Builder[M]) *model.Builder[M] {
+			return table.SearchQuery.Narrow(ctx, b, *query.Search).(*model.Builder[M])
+		})
 	case query.Search != nil:
 		var err error
 		if b, capped, err = Search(ctx, b, table.Searched(), *query.Search); err != nil {

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -56,8 +57,17 @@ func open[M any]() halogen.Policy[M, models.User] {
 // role.
 func fixture(t *testing.T, resources ...halogen.AnyResource) (*laraveltest.Client, func(role string) *webtest.Client) {
 	t.Helper()
+
+	return serve(t, halogen.NewPanel("fixture", everyone()).Resources(resources...))
+}
+
+// serve starts The Forge on its seed with panel, drawn by the fixture
+// renderer, and returns it with the browser of the first member of each
+// role.
+func serve(t *testing.T, panel *halogen.Panel[models.User]) (*laraveltest.Client, func(role string) *webtest.Client) {
+	t.Helper()
 	renderer := halogentest.NewFixtureRenderer()
-	panel := halogen.NewPanel("fixture", everyone()).Renderer(renderer).Resources(resources...)
+	panel.Renderer(renderer)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = append(options.Packages, renderer, panel)
 	}))
@@ -299,4 +309,70 @@ func TestARelationshipFilterKeepsToTheRecordsItsQueryOffers(t *testing.T) {
 	// The filter offers no editor, so it keeps none of their posts.
 	staff.Get("/fixture/posts?filter[user]="+strconv.FormatInt(editor.ID, 10)).AssertOK().
 		AssertProp("records.total", float64(0))
+}
+
+func TestAListsOwnQueriesKeepToTheTenantTheResourceAndTheTrash(t *testing.T) {
+	posts := halogen.NewResource[models.Post, models.User]().
+		Policy(open[models.Post]()).
+		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+		Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	flagged := "203.0.113.9"
+	policy := open[models.Comment]()
+	policy.Restore, policy.ForceDelete = policy.Delete, policy.Delete
+	comments := halogen.NewResource[models.Comment, models.User]().
+		Policy(policy).
+		TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
+		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
+		QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+			return query.WhereEq("status", models.CommentStatusApproved).OrWhere("status", "=", models.CommentStatusSpam)
+		}).
+		Table(func(c *models.Comment) *table.Table {
+			return table.New(table.NewTextColumn(&c.AuthorName)).
+				SearchFunc(func(query *model.Builder[models.Comment], _ *models.User, search string) *model.Builder[models.Comment] {
+					return query.WhereEq("author_name", search).OrWhere("author_email", "=", search)
+				}).
+				Tabs(table.NewTab("all"), table.NewTab("flagged").
+					QueryFunc(func(query *model.Builder[models.Comment], _ *models.User) *model.Builder[models.Comment] {
+						return query.WhereEq("status", models.CommentStatusSpam).OrWhere("ip_address", "=", flagged)
+					}))
+		})
+	client, as := serve(t, halogen.NewPanel("fixture", everyone()).Tenant[models.Publication]().Resources(posts, comments))
+	ctx := client.Context()
+	anvil, err := model.Query[models.Publication]().WhereEq("slug", "anvil").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forgePost, err := model.Query[models.Post]().WhereEq("publication_id", 1).OrderBy("id").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	anvilPost := &models.Post{PublicationID: anvil.ID, UserID: forgePost.UserID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"}
+	if err := model.Create(ctx, anvilPost); err != nil {
+		t.Fatal(err)
+	}
+	deleted := time.Now()
+	comment := func(name string, post int64, status models.CommentStatus, ip *string, deletedAt *time.Time) *models.Comment {
+		c := &models.Comment{PostID: post, AuthorName: name, AuthorEmail: "either@example.test", Body: "Either way.", Status: status, IPAddress: ip, DeletedAt: deletedAt}
+		if err := model.Create(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	approved := comment("Approved here", forgePost.ID, models.CommentStatusApproved, nil, nil)
+	spam := comment("Spam here", forgePost.ID, models.CommentStatusSpam, nil, nil)
+	pending := comment("Pending here", forgePost.ID, models.CommentStatusPending, &flagged, nil)
+	elsewhere := comment("Approved at The Anvil", anvilPost.ID, models.CommentStatusApproved, &flagged, nil)
+	trashed := comment("Approved and deleted", forgePost.ID, models.CommentStatusApproved, &flagged, &deleted)
+	outside := []any{pending.ID, elsewhere.ID, trashed.ID}
+	editor := as("editor")
+
+	searched := editor.Get("/fixture/forge/comments?search=either@example.test").AssertOK()
+	halogentest.AssertCountTableRecords(t, searched, 2)
+	halogentest.AssertCanSeeTableRecords(t, searched, approved.ID, spam.ID)
+	halogentest.AssertCanNotSeeTableRecords(t, searched, outside...)
+
+	tab := editor.Get("/fixture/forge/comments?filter[tab]=flagged&search=either@example.test").AssertOK()
+	halogentest.AssertCountTableRecords(t, tab, 1)
+	halogentest.AssertCanSeeTableRecords(t, tab, spam.ID)
+	halogentest.AssertCanNotSeeTableRecords(t, tab, outside...)
 }

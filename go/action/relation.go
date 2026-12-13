@@ -95,7 +95,8 @@ func (p *picker[T]) SearchColumns(columns ...string) T {
 func (p *picker[T]) QueryFunc[R any, U auth.Authenticatable](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) T {
 	p.picked.Related, p.picked.User = reflect.TypeFor[R](), reflect.TypeFor[U]()
 	p.picked.Narrow = func(ctx context.Context, query any) any {
-		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+		user := auth.User[U](ctx)
+		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
 	}
 
 	return p.self

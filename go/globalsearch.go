@@ -254,7 +254,7 @@ func (r *Resource[M, U]) Search(ctx context.Context, text string) ([]GlobalSearc
 	}
 	q = r.underParents(ctx, q)
 	if s.modify != nil {
-		q = s.modify(q, text)
+		q = q.Scope(func(b *model.Builder[M]) *model.Builder[M] { return s.modify(b, text) })
 	}
 	limit := 10
 	if s.limit != nil {

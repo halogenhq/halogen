@@ -1333,7 +1333,8 @@ func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) 
 		builder = builder.WhereRaw("1 = 0")
 	}
 	if r.query != nil {
-		builder = r.query(builder, auth.User[U](ctx))
+		user := auth.User[U](ctx)
+		builder = builder.Scope(func(b *model.Builder[M]) *model.Builder[M] { return r.query(b, user) })
 	}
 
 	return builder

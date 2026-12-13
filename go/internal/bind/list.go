@@ -213,15 +213,23 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 				return nil, err
 			}
 		case ConstraintScope:
-			narrowed, err := constraint.Scope(ctx, b)
+			var err error
+			b = b.Scope(func(b *model.Builder[M]) *model.Builder[M] {
+				narrowed, failed := constraint.Scope(ctx, b)
+				if failed != nil {
+					err = failed
+					return b
+				}
+				typed, ok := narrowed.(*model.Builder[M])
+				if !ok {
+					err = fmt.Errorf("halogen: a list's function narrowed a value of type %T, not the list's *model.Builder", narrowed)
+					return b
+				}
+				return typed
+			})
 			if err != nil {
 				return nil, err
 			}
-			typed, ok := narrowed.(*model.Builder[M])
-			if !ok {
-				return nil, fmt.Errorf("halogen: a list's function narrowed a value of type %T, not the list's *model.Builder", narrowed)
-			}
-			b = typed
 		}
 	}
 
