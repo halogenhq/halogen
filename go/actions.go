@@ -2,8 +2,10 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -153,11 +155,13 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			seen[action.Schema.Name] = true
 		}
 	}
-	records := bind.Actions(r.actions.bound[placeRecord])
-	for _, name := range r.list.ClickActions {
-		if !slices.ContainsFunc(records, func(action *bind.Action) bool { return action.Schema.Name == name }) {
-			problems = append(problems, fmt.Errorf("its table's column runs the %s action on a click, which isn't among its RecordActions", name))
+	for _, click := range r.list.ClickActions {
+		action, ok := findActionOf(r.actions.bound[placeRecord], click.Type)
+		if !ok {
+			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, Kebab(bind.TypeName(click.Type))))
+			continue
 		}
+		r.declared.Table.Columns = clicking(r.declared.Table.Columns, click.Column, action.Schema.Name)
 	}
 	emptyState, emptyProblems := r.emptyStateActions()
 	problems = append(problems, emptyProblems...)
@@ -499,6 +503,24 @@ func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
 	}
 
 	return nil, false
+}
+
+// clicking returns columns with the one named column running the record
+// action named action on a click, which the column took from the action's
+// type name before the resource read the action's own.
+func clicking(columns []schema.Column, column, action string) []schema.Column {
+	columns = slices.Clone(columns)
+	for i, shown := range columns {
+		var name string
+		if json.Unmarshal(shown.Props["name"], &name) != nil || name != column {
+			continue
+		}
+		props := maps.Clone(shown.Props)
+		props["action"], _ = json.Marshal(action)
+		columns[i].Props = props
+	}
+
+	return columns
 }
 
 // findActionOf returns the action of the type t among items.

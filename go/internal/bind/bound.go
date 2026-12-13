@@ -291,7 +291,7 @@ type Table struct {
 	Cells []Cell
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
-	ClickActions []string
+	ClickActions []ClickAction
 	// RecordColor, when set, gives each record the color that tints its
 	// row, which the row carries under schema.RecordColor, or "" for none.
 	RecordColor func(record any) schema.Color
@@ -596,4 +596,11 @@ type Summary struct {
 	Kind    schema.SummaryKind
 	Type    reflect.Type
 	Integer bool
+}
+
+// ClickAction is the record action of type Type that a click on the cell of
+// the column named Column runs.
+type ClickAction struct {
+	Column string
+	Type   reflect.Type
 }

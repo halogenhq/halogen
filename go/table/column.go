@@ -547,9 +547,9 @@ type bound struct {
 	render func(text string) string
 	// cell, when set, gives each record's cell its state.
 	cell func(record any) *schema.CellState
-	// action is the record action that a click on the cell runs, which the
-	// resource checks it offers.
-	action string
+	// action is the type of the record action that a click on the cell
+	// runs, which the resource checks it offers.
+	action reflect.Type
 	// editable, when set, is what a write of the column's cell checks.
 	editable *bind.Editable
 	// summaries is what the list computes of the column's values.

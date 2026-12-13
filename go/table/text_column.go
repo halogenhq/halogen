@@ -43,7 +43,7 @@ type TextColumn struct {
 	defaultText any
 
 	cells                 cells
-	action                string
+	action                reflect.Type
 	withoutClick          bool
 	rendering             rendering
 	words                 int
@@ -433,7 +433,7 @@ func (c *TextColumn) Action[A any]() *TextColumn {
 	for action.Kind() == reflect.Pointer {
 		action = action.Elem()
 	}
-	c.action = halogen.Kebab(bind.TypeName(action))
+	c.action = action
 
 	return c
 }
@@ -731,8 +731,9 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.separator != "" {
 		text.Separator = new(c.separator)
 	}
-	if c.action != "" {
-		text.Action = new(c.action)
+	if c.action != nil {
+		// The resource puts the action's own name in place at boot.
+		text.Action = new(halogen.Kebab(bind.TypeName(c.action)))
 	}
 	cell, err := c.cells.state(probe, field.Column)
 	problems = append(problems, err, c.lazyColumn(text, shown))

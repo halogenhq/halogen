@@ -532,8 +532,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		if column.cell != nil {
 			table.Cells = append(table.Cells, bind.Cell{Name: column.base.Name, State: column.cell})
 		}
-		if column.action != "" {
-			table.ClickActions = append(table.ClickActions, column.action)
+		if column.action != nil {
+			table.ClickActions = append(table.ClickActions, bind.ClickAction{Column: column.base.Name, Type: column.action})
 		}
 		if len(column.summaries) > 0 {
 			if table.Summaries == nil {
