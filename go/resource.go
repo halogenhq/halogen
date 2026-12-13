@@ -960,6 +960,9 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	problems = append(problems, r.nestedProblems(probe, p)...)
 	problems = append(problems, r.subNavigationProblems()...)
+	if r.version != nil && r.withoutVersionCheck {
+		problems = append(problems, errors.New("its Version names the column that versions the records, which WithoutVersionCheck doesn't check: remove one of them"))
+	}
 	if r.version != nil {
 		field, err := r.version(probe, p)
 		if err != nil {

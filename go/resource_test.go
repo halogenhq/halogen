@@ -272,6 +272,27 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 	}
 }
 
+func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t *testing.T) {
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Simple().
+		Version(func(e *entry) *int64 { return &e.ID }).
+		WithoutVersionCheck().
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		CreateHeaderActions().
+		EditHeaderActions().
+		Boot()
+	for _, want := range []string{
+		"its Version names the column that versions the records, which WithoutVersionCheck doesn't check: remove one of them",
+		"a simple resource creates and edits its records in its list's modals, which have no header, so it has no CreateHeaderActions: remove it, or Simple to give the records their own pages",
+		"so it has no EditHeaderActions",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+		}
+	}
+}
+
 func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
 	err := halogen.NewResource[entry, user]().
 		Policy(open[entry]()).

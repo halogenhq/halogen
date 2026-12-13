@@ -105,6 +105,14 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	}
 	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
 	var problems []error
+	for _, header := range []struct {
+		place  actionPlace
+		setter string
+	}{{placeCreateHeader, "CreateHeaderActions"}, {placeEditHeader, "EditHeaderActions"}} {
+		if r.simple && r.actions.set[header.place] {
+			problems = append(problems, fmt.Errorf("a simple resource creates and edits its records in its list's modals, which have no header, so it has no %s: remove it, or Simple to give the records their own pages", header.setter))
+		}
+	}
 	for place := range places {
 		if !r.actions.set[place] {
 			r.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
