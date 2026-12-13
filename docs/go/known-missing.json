@@ -36,7 +36,7 @@
     {
       "page": "extending/themes",
       "phase": "P70",
-      "reason": "halogentest has no AssertThemeConforms, which its \"Check the theme\" section runs (T70.41)"
+      "reason": "halogentest has no AssertThemeConforms, which its \"Check the theme\" section runs (T70.40)"
     },
     {
       "page": "forms/builder",
