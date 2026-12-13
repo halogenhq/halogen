@@ -808,6 +808,28 @@ test.describe("the panel's details hold (P72)", () => {
                 ),
                 'nothing in the section is a bordered, rounded box',
             ).toEqual([]);
+            // And each hairline between two comments sits as far from the one above as from the one below.
+            const hairlines = await dates.evaluate((section) =>
+                [...section.querySelectorAll('*')]
+                    .filter((list) => {
+                        const rows = [...list.children];
+                        const ruled = (row: Element) => Number.parseFloat(getComputedStyle(row).borderBottomWidth) > 0;
+                        return rows.length > 1 && rows.slice(0, -1).every(ruled) && !ruled(rows.at(-1)!);
+                    })
+                    .flatMap((list) =>
+                        [...list.children].slice(0, -1).map((row) => {
+                            const next = row.nextElementSibling!;
+                            const above = Number.parseFloat(getComputedStyle(row).paddingBottom);
+                            const below =
+                                next.getBoundingClientRect().top -
+                                row.getBoundingClientRect().bottom +
+                                Number.parseFloat(getComputedStyle(next).paddingTop);
+                            return Math.round(below - above);
+                        }),
+                    ),
+            );
+            expect(hairlines.length, 'the comments are rows between hairlines').toBeGreaterThan(0);
+            expect(hairlines.filter((offset) => offset !== 0), 'each hairline is midway between its rows').toEqual([]);
             await page.context().close();
         });
 
