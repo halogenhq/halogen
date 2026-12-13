@@ -71,6 +71,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	bootErr      error
 	declared     schema.Form
 	inputs       []bind.Input
+	entries      []bind.Entry
 	adjustments  []bind.Adjustment
 	boundHeader  []bind.ActionItem
 	formActions  []bind.FormAction
@@ -308,7 +309,7 @@ func (pg *Page[D, U]) boot() error {
 		if bound, err = pg.form(probe, p); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's form: %w", pg.slug, err))
 		}
-		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
+		pg.declared, pg.inputs, pg.adjustments, pg.entries = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries
 	}
 	if pg.tableProblem != nil {
 		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.tableProblem))
@@ -457,6 +458,9 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
+			return web.Fail(err)
+		}
 		if props.FileURLs, err = fileURLsOf(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
@@ -546,6 +550,33 @@ func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord
 	access.Hide(record)
 
 	return record, nil
+}
+
+// showEntries adds the states of the form's entries that the user sees on
+// the page of operation to record, and their URLs to urls, as a resource's
+// form shows its entries beside its fields.
+func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
+	hidden, err := hiddenEntries(ctx, pg.entries, data)
+	if err != nil {
+		return err
+	}
+	var shown []bind.Entry
+	for _, entry := range pg.entries {
+		if entry.Lazy == "" && !hidden[entry.Name] && !entry.IsHiddenOn(operation) {
+			shown = append(shown, entry)
+		}
+	}
+	if len(shown) == 0 {
+		return nil
+	}
+	states, err := entryStates(ctx, data, shown)
+	if err != nil {
+		return err
+	}
+	maps.Copy(record, states.Values)
+	maps.Copy(urls, states.URLs)
+
+	return nil
 }
 
 // update submits the page's form, PATCH {panel}/{slug}, under its access

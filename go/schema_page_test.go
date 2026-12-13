@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	infolist "halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
@@ -225,4 +226,29 @@ func TestAReadOnlyPageRefusesWhatSendsItsState(t *testing.T) {
 			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 		}
 	}
+}
+
+// overview is the data of a read-only page whose entries show what its
+// mount reads.
+type overview struct {
+	Visits int `json:"visits"`
+}
+
+func TestAReadOnlyPagesEntriesShowWhatItsMountReads(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	page := halogen.NewPage[overview, staffer]("Overview", func() auth.Ability[staffer] {
+		return func(context.Context, *staffer) error { return nil }
+	}).
+		Form(func(o *overview) *form.Form {
+			return form.New(infolist.NewTextEntry(&o.Visits))
+		}).
+		MountFunc(func(context.Context, *staffer) (*overview, error) { return &overview{Visits: 3}, nil })
+	cluster := halogen.NewCluster("Website").NavigationGroup("Administration")
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Pages(page.Cluster(cluster))
+	if cluster.GroupLabel() != "Administration" {
+		t.Errorf("the cluster's group is %q", cluster.GroupLabel())
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	client.ActingAs(&staffer{ID: 1}).Get("/admin/website/overview").AssertOK().
+		AssertProp("record.visits", float64(3))
 }
