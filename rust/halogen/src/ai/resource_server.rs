@@ -113,34 +113,8 @@ pub(crate) async fn authenticate<U: PanelUser>(
     let Some(bearer) = request.bearer_token() else {
         return Ok(Err(challenge(panel, None)));
     };
-    let mut caller = None;
-    if let Some(tokens) = &panel.access_tokens
-        && let Some((user, token)) = tokens.authenticate(bearer).await?
-    {
-        caller = Some(AiCaller {
-            user,
-            grant: token.grant,
-            credential: Credential::AccessToken {
-                id: token.id,
-                name: token.name,
-            },
-        });
-    }
-    if caller.is_none()
-        && let Some(oauth) = panel.oauth.as_ref().filter(|_| mcp.has_oauth)
-        && let Some((user, token)) = oauth.authenticate(bearer).await?
-        && token.resource == resource
-    {
-        caller = Some(AiCaller {
-            user,
-            grant: token.grant,
-            credential: Credential::Oauth {
-                token: token.id,
-                client: token.client,
-            },
-        });
-    }
-    let Some(caller) = caller else {
+    let audience = mcp.has_oauth.then_some(resource.as_str());
+    let Some(caller) = caller(panel, bearer, audience).await? else {
         return Ok(Err(challenge(panel, Some("invalid_token"))));
     };
     if !panel_access(panel, &caller.user).await?.allowed() {
@@ -153,6 +127,47 @@ pub(crate) async fn authenticate<U: PanelUser>(
     laravel::context::add_hidden(ACTOR, caller.user.auth_id());
     laravel::context::add_hidden(PANEL, panel.path.clone());
     Ok(Ok(caller))
+}
+
+/// The caller whom `bearer` authenticates: one of the panel's personal access tokens, or with an
+/// `audience`, an OAuth access token issued for that resource's URL alone. None for a malformed,
+/// unknown, expired or revoked credential, or a token of another resource.
+///
+/// # Errors
+///
+/// Fails when a credential can't be read.
+pub(crate) async fn caller<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    bearer: &str,
+    audience: Option<&str>,
+) -> laravel::Result<Option<AiCaller<U>>> {
+    if let Some(tokens) = &panel.access_tokens
+        && let Some((user, token)) = tokens.authenticate(bearer).await?
+    {
+        return Ok(Some(AiCaller {
+            user,
+            grant: token.grant,
+            credential: Credential::AccessToken {
+                id: token.id,
+                name: token.name,
+            },
+        }));
+    }
+    if let Some(audience) = audience
+        && let Some(oauth) = &panel.oauth
+        && let Some((user, token)) = oauth.authenticate(bearer).await?
+        && token.resource == audience
+    {
+        return Ok(Some(AiCaller {
+            user,
+            grant: token.grant,
+            credential: Credential::Oauth {
+                token: token.id,
+                client: token.client,
+            },
+        }));
+    }
+    Ok(None)
 }
 
 /// The `401` that asks for a credential, with the metadata's URL and the least scope, `read`, and

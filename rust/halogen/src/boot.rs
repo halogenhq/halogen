@@ -38,7 +38,8 @@ use crate::widgets::WidgetConfiguration;
 /// The first segments of the panel's own paths besides its login pages', whose slugs the panel sets.
 /// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them
 /// would answer the panel's route, or a `405` for another method.
-pub(crate) const RESERVED_SLUGS: [&str; 22] = [
+pub(crate) const RESERVED_SLUGS: [&str; 23] = [
+    "api",
     "logout",
     "auth",
     "email-change",
@@ -598,6 +599,125 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
         problems
     }
 
+    /// What a panel [without UI](crate::Panel::without_ui) has that only a browser opens, and whether it
+    /// serves anything at all.
+    fn ui_problems(&self) -> Vec<String> {
+        if self.has_ui {
+            return Vec::new();
+        }
+        let mut problems = Vec::new();
+        if self.api.is_none() && self.mcp.is_none() {
+            problems.push(
+                "it has no UI and serves neither an API nor an MCP server: add `.api(Api::new())` or \
+                 `.mcp(Mcp::new())`, or drop `without_ui()`"
+                    .to_owned(),
+            );
+        }
+        let pages: Vec<String> = self
+            .pages
+            .iter()
+            .filter(|page| page.as_cluster().is_none())
+            .map(|page| format!("`{}`", page.slug()))
+            .collect();
+        if !pages.is_empty() {
+            problems.push(format!(
+                "it has no UI, where its pages {} would show: drop them, or drop `without_ui()`",
+                pages.join(", ")
+            ));
+        }
+        let browser_parts = [
+            (!self.widgets.is_empty(), "widgets"),
+            (
+                !self.navigation_items.is_empty()
+                    || !self.navigation_groups.is_empty()
+                    || self.navigation_with.is_some(),
+                "a navigation",
+            ),
+            (!self.user_menu_groups.is_empty(), "user menu items"),
+            (self.login.is_some(), "a login page"),
+            (self.password_reset.is_some(), "a password reset"),
+            (self.registration.is_some(), "a sign-up page"),
+            (self.social_login.is_some(), "a social login"),
+            (self.verification.is_some(), "an email verification"),
+            (self.email_change.is_some(), "an email change verification"),
+            (self.impersonation.is_some(), "an impersonation"),
+            (
+                self.multi_factor_authentication.is_some(),
+                "a multi-factor authentication",
+            ),
+            (self.guest_access, "guest access"),
+            (self.broadcasting, "broadcasting to the browser"),
+        ];
+        for (has, part) in browser_parts {
+            if has {
+                problems.push(format!(
+                    "it has no UI, but has {part}, which only a browser opens: drop it, or drop `without_ui()`"
+                ));
+            }
+        }
+        problems
+    }
+
+    /// What keeps the panel's HTTP API from serving: no credential that it takes, a resource whose
+    /// slug its own paths shadow, an action of a page that no page or several run, and a search whose
+    /// results lead to pages that a panel without UI has none of.
+    fn api_problems(&self) -> Vec<String> {
+        let Some(api) = &self.api else {
+            return Vec::new();
+        };
+        let mut problems = Vec::new();
+        if !crate::api::auth::takes_credentials(self) {
+            problems.push(
+                "its API takes personal access tokens, which the panel keeps none of: add \
+                 `.access_tokens::<S>()`, with the model that `halogen:install --ai` writes"
+                    .to_owned(),
+            );
+        }
+        for resource in &self.resources {
+            let slug = resource.identity().slug();
+            if resource.schema().api_access().is_open() && crate::api::routes::SEGMENTS.contains(&slug) {
+                problems.push(format!(
+                    "the `{slug}` resource opens to the API, whose own `/{slug}` path would shadow it: give it \
+                     another slug"
+                ));
+            }
+        }
+        for name in &api.actions {
+            let pages: Vec<&str> = self
+                .page_actions
+                .iter()
+                .filter(|runner| (runner.names)(self).iter().any(|action| action == name))
+                .filter_map(|runner| {
+                    let page = self.pages.iter().find(|page| page.page_type() == runner.page)?;
+                    Some(page.slug())
+                })
+                .collect();
+            match pages.as_slice() {
+                [] => problems.push(format!(
+                    "its API serves the action `{name}`, which no page of the panel runs: add it to a page's header \
+                     actions, or drop `.action::<A>()`"
+                )),
+                [_] => {}
+                pages => problems.push(format!(
+                    "its API serves the action `{name}`, which the pages {} all run: keep it in one page's header",
+                    pages
+                        .iter()
+                        .map(|page| format!("`{page}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+            }
+        }
+        if api.has_search && !self.has_ui {
+            problems.push(
+                "its API searches the records with the global search, whose results lead to pages that a panel \
+                 without UI has none of: drop `.search()`"
+                    .to_owned(),
+            );
+        }
+        problems
+    }
+
     /// Checks that the panel can boot: what its builder noted, its slugs, the related models of its
     /// resources' relationships and relation managers, which need resources of their own to scope and
     /// authorize the records they offer and write, and its locale's messages.
@@ -611,6 +731,10 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
     pub(crate) fn check_with(&self, config: Option<&Config>) -> Result<(), BootError> {
         let mut problems = self.checks.problems.clone();
         match &self.renderer {
+            Some(_) if !self.has_ui => problems.push(
+                "it has no UI, so no renderer draws it: drop `.renderer::<R>()`, or drop `without_ui()`".to_owned(),
+            ),
+            None if !self.has_ui => {}
             Some(renderer) => {
                 problems.extend(renderer.problems());
                 for module in self.asset_modules.iter().filter(|module| module.plugin.is_none()) {
@@ -665,6 +789,8 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
         problems.extend(self.live_channel_problems());
         problems.extend(self.multi_factor_authentication_problems());
         problems.extend(self.ai_problems());
+        problems.extend(self.ui_problems());
+        problems.extend(self.api_problems());
         problems.extend(self.tenancy_problems());
         problems.extend(crate::tenancy::ownership::panel_problems(self));
         problems.extend(crate::navigation::problems(self));
