@@ -8,6 +8,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"testing/fstest"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
@@ -19,6 +20,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
+	haloschema "halogenhq.dev/halogen/schema"
 
 	"demo/bootstrap"
 	"demo/models"
@@ -33,6 +35,15 @@ func (pins) ID() string  { return "pins" }
 func (pins) Schema() int { return 1 }
 
 func (pins) Register(panel *halogen.Panel[models.User]) {
+	panel.AssetModules(halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "pins", fstest.MapFS{"pins.js": {Data: []byte("export {};\n")}}, "pins.js").
+		Components("PinsBanner", "PinsNotice").Schema(1))
+	panel.RenderHooks(
+		halogen.NewRenderHook[models.User](haloschema.RenderHookBodyEnd, "PinsBanner").Props(map[string]string{"text": "Pinned"}),
+		halogen.NewRenderHook[models.User](haloschema.RenderHookBodyEnd, "PinsNotice").
+			PropsFunc(func(_ context.Context, _ *models.User, page halogen.HookPage) (any, error) {
+				return map[string]string{"resource": page.Resource}, nil
+			}),
+	)
 	panel.ResourcesFunc(func(_ halogen.ResourceIdentity, additions *halogen.ResourceAdditions[models.User]) *halogen.ResourceAdditions[models.User] {
 		return additions.AddRecordAction(action.NewPanelRecordAction[models.User](pin{})).
 			AddColumn(halogen.NewPanelColumn("pinned", pinned).Label("Pinned"))
@@ -161,4 +172,24 @@ func TestAPluginsSecondFactorChallengesAfterThePassword(t *testing.T) {
 	signedIn(client, author).Get("/admin/forge/profile").AssertOK().
 		AssertProp("multiFactorAuthentication.providers.0.id", "sms").
 		AssertProp("multiFactorAuthentication.providers.0.isEnabled", true)
+}
+
+// pinsSchemas are the schemas of the pins plugin's components' props.
+var pinsSchemas = fstest.MapFS{
+	"pins-banner.schema.json": {Data: []byte(`{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}`)},
+	"pins-notice.schema.json": {Data: []byte(`{"type":"object","properties":{"resource":{"type":"string"}},"required":["resource"],"additionalProperties":false}`)},
+}
+
+func TestThePinsPluginConformsAndComputesItsNoticeForThePage(t *testing.T) {
+	client, _ := forge(t, nil)
+	for _, pkg := range bootstrap.Options().Packages {
+		if panel, ok := pkg.(*halogen.Panel[models.User]); ok && panel.ID() == "admin" {
+			halogentest.AssertPluginConforms(t, panel.Plugins(pins{new([]*laravel.Registrar)}), "pins", pinsSchemas)
+		}
+	}
+	page := signedIn(client, staff(t, client, models.RoleEditor)).Get("/admin/forge/posts").AssertOK()
+	props := halogentest.AssertRenderHookProps(t, page, "PinsNotice", pinsSchemas["pins-notice.schema.json"].Data)
+	if props.(map[string]any)["resource"] != "posts" {
+		t.Errorf("the notice computed %v", props)
+	}
 }

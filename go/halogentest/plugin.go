@@ -2,11 +2,15 @@ package halogentest
 
 import (
 	"context"
+	"encoding/json/v2"
+	"io/fs"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	factors "halogenhq.dev/halogen/auth"
@@ -233,4 +237,96 @@ func (f *FakeMultiFactorAuthenticationProvider[U]) AssertNothingPrepared(t testi
 	if len(f.prepared) > 0 {
 		t.Errorf("the provider %s got challenges ready for %q", f.id, f.prepared)
 	}
+}
+
+// AssertPluginConforms checks the plugin whose ID is id as panel adds it,
+// with the value the host configures: the panel boots with it, as
+// AssertPanelBoots checks, its resources' and render hooks' schemas read as
+// the contract describes them, and the props that each component of its
+// asset modules receives set once are what its <name>.schema.json in
+// schemas describes, such as os.DirFS("resources/js/halogen") or the
+// plugin's embedded copy:
+//
+//	panel := halogen.NewPanel("admin", allow).Renderer(halogentest.NewFixtureRenderer()).
+//		Plugins(redirects.New().NavigationGroup("Website"))
+//	halogentest.AssertPluginConforms(t, panel, "redirects", os.DirFS("resources/js/halogen"))
+func AssertPluginConforms[U auth.Authenticatable](t testing.TB, panel *halogen.Panel[U], id string, schemas fs.FS) {
+	t.Helper()
+	AssertPanelBoots(t, panel)
+	at := slices.IndexFunc(panel.InstalledPlugins(), func(plugin halogen.InstalledPlugin) bool { return plugin.ID == id })
+	if at < 0 {
+		t.Fatalf("the panel has no %s plugin, but %q: add it with Plugins", id, panel.PluginIDs())
+	}
+	plugin := panel.InstalledPlugins()[at]
+	if plugin.Schema != schema.VersionNumber {
+		t.Errorf("the %s plugin was built for schema version %d, but this Halogen's is %d", id, plugin.Schema, schema.VersionNumber)
+	}
+	for i, declared := range plugin.ResourceSchemas {
+		if err := Validate("schema.schema.json#/$defs/Resource", declared); err != nil {
+			t.Errorf("the %s plugin's %s resource's schema isn't what the contract describes: %v", id, plugin.Resources[i].Labels().Slug, err)
+		}
+	}
+	for _, hook := range plugin.RenderHooks {
+		encoded, err := json.Marshal(hook)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := Validate("shared.schema.json#/$defs/RenderHookComponent", encoded); err != nil {
+			t.Errorf("the %s plugin's %s render hook isn't what the contract describes: %v", id, hook.Hook, err)
+		}
+	}
+	var problems []string
+	for _, props := range plugin.Props {
+		if !slices.ContainsFunc(plugin.Modules, func(module halogen.InstalledModule) bool { return slices.Contains(module.Components, props.Component) }) {
+			continue
+		}
+		name := halogen.Kebab(props.Component) + ".schema.json"
+		described, err := fs.ReadFile(schemas, name)
+		if err != nil {
+			t.Errorf("the %s plugin's component %s has no %s among its schemas: %v", id, props.Component, name, err)
+			continue
+		}
+		var decoded any
+		if err := json.Unmarshal(props.Props, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		problems = append(problems, violations(compileProps(t, props.Component, described), decoded, props.Component+" of the "+props.Owner)...)
+	}
+	if len(problems) > 0 {
+		t.Errorf("the %s plugin's components' props aren't what their schemas describe:\n%s", id, strings.Join(problems, "\n"))
+	}
+}
+
+// AssertRenderHookProps reloads the page that response holds for its
+// renderHookProps, as the page asks for them once a hook whose props each
+// visit computes shows, checks the props of the hook that renders component
+// against schema, its <name>.schema.json, and returns them. It fails when
+// the page renders no such hook, or one whose props are set once, which
+// AssertCustomProps checks.
+func AssertRenderHookProps(t testing.TB, response *webtest.Response, component string, schema []byte) any {
+	t.Helper()
+	var key string
+	for _, hook := range response.Prop[[]map[string]any]("panel.renderHooks") {
+		if hook["component"] != component {
+			continue
+		}
+		computed, ok := hook["propsKey"].(string)
+		if !ok {
+			t.Fatalf("the page's %s render hook has its props set once: check them with AssertCustomProps", component)
+		}
+		key = computed
+	}
+	if key == "" {
+		t.Fatalf("the page renders no %s render hook", component)
+	}
+	loaded := response.ReloadOnly("renderHookProps")
+	props, ok := loaded.Prop[map[string]any]("renderHookProps")[key]
+	if !ok {
+		t.Fatalf("the page's renderHookProps hold nothing of %s, under %s", component, key)
+	}
+	if problems := violations(compileProps(t, component, schema), props, component); len(problems) > 0 {
+		t.Fatalf("the computed props of %s aren't what its schema describes:\n%s", component, strings.Join(problems, "\n"))
+	}
+
+	return props
 }
