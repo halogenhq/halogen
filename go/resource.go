@@ -1112,7 +1112,7 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return accounts.GuestSchema(declared), nil
 	}
 	if r.list.Reorder != nil {
-		allowed, err := isAllowed(authorizeWith(ctx, r.policy.Reorder))
+		allowed, err := isAllowed(authorizeWith(ctx, grantedWith(ctx, r.ability("reorder", false), r.policy.Reorder)))
 		if err != nil {
 			return schema.Resource{}, err
 		}
@@ -1583,7 +1583,7 @@ func (r *Resource[M, U]) editAttributes(record *M) (schema.ResourceRecord, error
 // AuthorizeViewAny returns nil when the user may list the resource's
 // records, or the policy's denial.
 func (r *Resource[M, U]) AuthorizeViewAny(ctx context.Context) error {
-	return accounts.AuthorizeList(ctx, r.policy.GuestViewAny, r.policy.ViewAny)
+	return accounts.AuthorizeList(ctx, r.policy.GuestViewAny, grantedWith(ctx, r.ability("view_any", false), r.policy.ViewAny))
 }
 
 // AuthorizeCreate returns nil when the user may create a record, or the
@@ -1593,7 +1593,7 @@ func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
 		return auth.DenyAsNotFound()
 	}
 
-	return authorizeWith(ctx, r.policy.Create)
+	return authorizeWith(ctx, grantedWith(ctx, r.ability("create", false), r.policy.Create))
 }
 
 // Authorize returns nil when the user may view, update or delete record, or
@@ -1610,11 +1610,12 @@ func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbi
 		return auth.Authorize(ctx, r.policy.GuestView(record.(*M)))
 	}
 	var of func(*M) auth.Ability[U]
+	name := string(ability)
 	switch ability {
 	case schema.RecordAbilityView:
 		of = r.policy.View
 		if of == nil {
-			of = r.policy.Update
+			of, name = r.policy.Update, string(schema.RecordAbilityUpdate)
 		}
 	case schema.RecordAbilityUpdate:
 		of = r.policy.Update
@@ -1627,7 +1628,7 @@ func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbi
 		return nil
 	}
 
-	return auth.Authorize(ctx, of(record.(*M)))
+	return auth.Authorize(ctx, granted(ctx, r.ability(name, true), of(record.(*M))))
 }
 
 // authorizeWith returns what ability, if any, decides for the user.

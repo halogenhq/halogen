@@ -99,6 +99,7 @@ type RegisteredPage[U auth.Authenticatable] struct {
 	title           func(ctx context.Context) string
 	navigationLabel func(ctx context.Context) string
 	authorize       func(ctx context.Context, user *U) error
+	ownAuthorize    func(ctx context.Context, user *U) error
 	props           func(r *web.Request, user *U) (any, error)
 	navigation      resourceNavigation
 	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
@@ -127,10 +128,13 @@ type pageHandler[U any] struct {
 //	halogen.NewCustomPage(CalendarPage{}).NavigationIcon("calendar").NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPage[U, P, Q]) *RegisteredPage[U] {
 	c := &RegisteredPage[U]{
-		component: page.Component(),
-		slug:      page.Slug(),
-		title:     page.Title,
-		authorize: page.Authorize,
+		component:    page.Component(),
+		slug:         page.Slug(),
+		title:        page.Title,
+		ownAuthorize: page.Authorize,
+	}
+	c.authorize = func(ctx context.Context, user *U) error {
+		return granted(ctx, c.ability(), page.Authorize)(ctx, user)
 	}
 	if query := reflect.TypeFor[Q](); query.Kind() != reflect.Struct {
 		c.problems = append(c.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))

@@ -36,6 +36,7 @@ type Panel[U auth.Authenticatable] struct {
 	collaboration         panelCollaboration
 	palette               searchPalette
 	searchProviders       []GlobalSearchProvider[U]
+	grants                []func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)
 	id                    string
 	path                  string
 	brandName             string

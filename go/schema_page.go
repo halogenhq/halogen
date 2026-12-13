@@ -306,7 +306,7 @@ func (pg *Page[D, U]) boot() error {
 
 // allows returns nil when the user on ctx may open the page.
 func (pg *Page[D, U]) allows(ctx context.Context) error {
-	return authorizeWith(ctx, pg.access)
+	return authorizeWith(ctx, grantedWith(ctx, pg.ability(), pg.access))
 }
 
 // submitDenial returns the message of the denial that keeps the user on ctx
