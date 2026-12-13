@@ -1951,6 +1951,11 @@ describe('FileUploadField', () => {
         ));
         const replace = screen.getByText('Replace');
         expect(replace.id).toBe('title');
+        // P72: a control at the coarse pointer's height on the card, its label in the foreground over the zone's muted
+        // hint, where it read as disabled.
+        expect([...replace.classList]).toEqual(
+            expect.arrayContaining(['h-control-sm', 'bg-card', 'text-foreground', 'dark:bg-transparent']),
+        );
         // The label names the button, so a press on it opens the picker.
         expect(screen.getByRole('button', { name: 'Cover' })).toBe(replace);
         choose(new File(['png'], 'new.png', { type: 'image/png' }));

@@ -2,8 +2,9 @@
 // dark mode it shows the surface under it, card or popover, where the registry's take a translucent grey.
 export const fieldSurface = 'bg-card dark:bg-transparent';
 
-// An outline control takes the field's surface, over the registry's page grey and grey slab.
-export const controlSurface = 'bg-card dark:bg-transparent';
+// An outline control takes the field's surface, over the registry's page grey and grey slab, and the foreground for
+// its label, which the registry leaves to the text around it, as a drop zone's muted hint.
+export const controlSurface = 'bg-card text-foreground dark:bg-transparent';
 
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.
 export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
