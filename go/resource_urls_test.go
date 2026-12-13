@@ -54,8 +54,12 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 	if err != nil {
 		return nil, err
 	}
+	filled, err := l.fresh().CreateURL(ctx, func(data *halogen.FormData[post]) { data.Set(&data.Record().Title, "Shipped") })
+	if err != nil {
+		return nil, err
+	}
 
-	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh}, nil
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh, "filled": filled}, nil
 }
 
 type archivePost struct{}
@@ -70,6 +74,7 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	build := func() *halogen.Resource[post, staffer] {
 		return halogen.NewResource[post, staffer]().
 			Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 			RecordActions(action.NewRecordAction(markAsShipped{}))
 	}
@@ -83,7 +88,8 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 		AssertProp("props.ship", "http://example.com/admin/posts?action=ship&record=12").
 		AssertProp("props.run", "http://example.com/admin/posts/12/actions/ship").
 		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
-		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/ship")
+		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/ship").
+		AssertProp("props.filled", "http://example.com/admin/posts/create?fill%5Btitle%5D=Shipped")
 }
 
 func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {

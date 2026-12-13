@@ -760,8 +760,15 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 }
 
 // filled returns location, a create page's URL, with the query string of
-// the values that fill sets.
+// the values that fill sets. The resource boots first, so one that a
+// function builds afresh knows its form's fields as well.
 func (r *Resource[M, U]) filled(location string, fill []func(data *FormData[M])) (string, error) {
+	if len(fill) == 0 {
+		return location, nil
+	}
+	if err := r.Boot(); err != nil {
+		return "", err
+	}
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
 		return location, err
