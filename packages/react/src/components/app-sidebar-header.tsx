@@ -106,12 +106,10 @@ export function AppSidebarHeader({
     );
 }
 
-/**
- * The top bar's search field, a button that looks like one and opens the command palette, which searches the records
- * in a panel with a global search, so that the search is in sight and reachable without the keyboard. It shows the
- * hint of the palette's first key binding (`paletteKeys`), ⌘K on Apple's devices and Ctrl+K elsewhere unless the panel
- * sets another. Below `md` it keeps its icon alone, named by its label.
- */
+// The top bar's search field, a button that looks like one and opens the command palette, so the search is in sight
+// and reachable without the keyboard. It shows the hint of the palette's first key binding (`paletteKeys`). Below `md`
+// it keeps its icon alone, named by its label, as large as the avatar beside it, and a coarse pointer's target comes
+// from its hit area rather than a 44 px box in the bar.
 function SearchField({ onOpen }: { onOpen: () => void }) {
     const t = useTranslator();
     const { panel } = usePage().props;
@@ -124,7 +122,7 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             onClick={onOpen}
             className={cn(
                 controlSurface,
-                'h-control text-muted-foreground max-md:size-control max-md:px-0 md:w-56 md:justify-start',
+                'relative hit-area h-control text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start',
             )}
         >
             <SearchIcon aria-hidden="true" />

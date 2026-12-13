@@ -380,6 +380,14 @@ describe('the topbar (U9)', () => {
         expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
     });
 
+    // P72: on a phone the search is an icon as large as the avatar, and a coarse pointer's target is its hit area.
+    it('keeps the search field as large as the avatar below md, with its target in its hit area', () => {
+        renderLayout('/admin/posts', { userMenu: {} }, member);
+        const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }).classList;
+        expect([...search]).toEqual(expect.arrayContaining(['max-md:size-8', 'relative', 'hit-area']));
+        expect(search).not.toContain('max-md:size-control');
+    });
+
     it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {
         renderLayout('/admin/posts', { userMenu: {} }, member);
         const banner = screen.getByRole('banner');
