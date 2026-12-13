@@ -159,10 +159,11 @@ function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
     );
 }
 
-// Drawn on the rail alone, so the trigger's text is the tenant's name wherever the name shows.
+// Drawn on the rail alone, so the trigger's text is the tenant's name wherever the name shows. On the card, with the
+// avatar's hairline, since the sidebar's accent marks the current item.
 function RailInitials({ name }: { name: string }) {
     const { collapsed } = useShellSidebar();
-    return collapsed && <TenantAvatar name={name} className="size-8" fallbackClassName="bg-sidebar-accent" />;
+    return collapsed && <TenantAvatar name={name} className="size-8" fallbackClassName="bg-card" />;
 }
 
 function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void }) {
