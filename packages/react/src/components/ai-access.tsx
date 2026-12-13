@@ -47,6 +47,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { copyText } from '@/lib/clipboard';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 /** The visits that revoke: they keep the page's scroll and state, and the page's props then show the list without it. */
 const VISIT = { preserveScroll: true, preserveState: true } as const;
@@ -424,6 +426,7 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                             autoFocus
                             aria-invalid={!!errors.name}
                             aria-describedby={`${id}-name-hint`}
+                            className={fieldSurface}
                         />
                         <FieldDescription id={`${id}-name-hint`}>{t('ai.tokens.name_hint')}</FieldDescription>
                         <FieldError>{errors.name}</FieldError>
@@ -538,7 +541,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
         <Field>
             <FieldLabel htmlFor={`${id}-${field}`}>{label}</FieldLabel>
             <div className="flex gap-2">
-                <Input id={`${id}-${field}`} value={value} readOnly className="font-mono" />
+                <Input id={`${id}-${field}`} value={value} readOnly className={cn('font-mono', fieldSurface)} />
                 <Button
                     variant="outline"
                     size="icon"

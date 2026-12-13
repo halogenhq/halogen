@@ -20,6 +20,8 @@ import { DescriptionList } from '@/components/patterns/description-list';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 /** The files that the import reads: CSV files and Excel workbooks. */
 const ACCEPT = '.csv,.txt,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -186,7 +188,7 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                                                 <SelectTrigger
                                                     id={`${id}-${column.name}`}
                                                     aria-invalid={!!error || undefined}
-                                                    className="w-full"
+                                                    className={cn('w-full', fieldSurface)}
                                                 >
                                                     <SelectValue />
                                                 </SelectTrigger>

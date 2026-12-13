@@ -75,6 +75,9 @@ describe('FilterSelect, multiple', () => {
         expect(draft.getAttribute('data-selected')).toBe('');
         const mark = draft.querySelector('[aria-hidden="true"]')!;
         expect(mark.className).toMatch(/(^|\s)in-data-\[selected\]:bg-primary(\s|$)/);
+        // P72 audits 2 and 18: the select and an unchecked mark show the surface under them in dark mode.
+        expect(mark.className).not.toContain('dark:bg-input/30');
+        expect(screen.getByRole('combobox').className.split(' ')).toContain('dark:bg-transparent');
     });
 });
 

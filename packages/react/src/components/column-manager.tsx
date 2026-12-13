@@ -25,6 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
 
 // How much an arrow key in a column's width field changes it, in pixels.
 const WIDTH_STEP = 16;
@@ -317,7 +318,7 @@ function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
             onValueChange={setTyped}
             onBlur={commit}
             onKeyDown={(event) => event.key === 'Enter' && commit()}
-            className="h-control-sm w-20 px-2 text-xs"
+            className={cn('h-control-sm w-20 px-2 text-xs', fieldSurface)}
         />
     );
 }

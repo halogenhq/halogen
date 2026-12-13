@@ -1376,4 +1376,28 @@ describe('the list’s quiet chrome', () => {
         expect(classes(other)).toEqual(expect.arrayContaining(['h-control-sm', 'min-w-control-sm']));
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('h-control-sm');
     });
+
+    // P72 audits 2 and 18: the list's fields show the card under them in dark mode, as a form's do, without the
+    // registry's translucent grey fill.
+    it('draws the searches and the per-page select on the surface under them in dark mode', () => {
+        renderTable(
+            undefined,
+            {
+                searchable: true,
+                columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
+                paginationPageOptions: [10, 25],
+            } as Partial<Resource['table']>,
+            { records: { ...records, total: 30, last_page: 3, current_page: 1 } } as unknown as Partial<
+                ComponentProps<typeof DataTable>
+            >,
+        );
+        for (const control of [
+            screen.getByRole('textbox', { name: t('table.search') }),
+            screen.getByRole('textbox', { name: 'Search Status' }),
+            screen.getByRole('combobox', { name: t('table.pagination.per_page') }),
+        ]) {
+            expect(classes(control)).toContain('dark:bg-transparent');
+            expect(classes(control)).not.toContain('dark:bg-input/30');
+        }
+    });
 });

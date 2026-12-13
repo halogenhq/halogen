@@ -109,6 +109,7 @@ import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-t
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
+import { fieldSurface } from '@/components/fields/control-state';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazy(() =>
@@ -897,7 +898,7 @@ function ListTable({
                             placeholder={searchPlaceholder(resource.table, t, panel.locale)}
                             aria-label={t('table.search')}
                             maxLength={1000}
-                            className="h-control ps-8"
+                            className={cn('h-control ps-8', fieldSurface)}
                         />
                     </div>
                 )}
@@ -974,7 +975,7 @@ function ListTable({
                             placeholder={t('table.search_column', { label: column.label })}
                             aria-label={t('table.search_column', { label: column.label })}
                             maxLength={1000}
-                            className="h-control max-w-48 min-w-0 flex-1 basis-32"
+                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32', fieldSurface)}
                         />
                     ))}
                 </div>
