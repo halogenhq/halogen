@@ -128,10 +128,18 @@ For custom drawing, return `widgets.NewCustom(data)` and register its component 
 ### Repeated registration
 
 ```text
+halogen: the admin panel's dashboard at "": its widgets place the orders-to-ship widget twice: place it once
+```
+
+Place each widget once in a page's list.
+
+### Shared name
+
+```text
 halogen: the admin panel's dashboard at "": its widgets widgets.OrdersToShip and widgets.ShippingQueue share the name orders-to-ship: give one of them another with a Name method
 ```
 
-Give each widget of a page its own name.
+Give different widget types on one page names of their own, with a `Name` method. `halogentest.AssertWidgetVisible` and `AssertWidgetHidden` tell a denied widget from one that waits to load.
 
 ## See also
 

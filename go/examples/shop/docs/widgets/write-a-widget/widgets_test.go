@@ -57,3 +57,13 @@ func TestTheBootRefusesTwoWidgetsOfOneName(t *testing.T) {
 	}
 	t.Log(err)
 }
+
+func TestTheBootRefusesAWidgetAddedTwice(t *testing.T) {
+	err := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).
+		Dashboards(halogen.NewDashboard[models.User, struct{}]("").Widgets(halogenwidgets.New(widgets.OrdersToShip{}), halogenwidgets.New(widgets.OrdersToShip{}))).
+		Check()
+	if err == nil {
+		t.Fatal("the panel booted")
+	}
+	t.Log(err)
+}

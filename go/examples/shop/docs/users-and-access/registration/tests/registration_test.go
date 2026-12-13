@@ -32,7 +32,8 @@ func start(t *testing.T) *laraveltest.Client {
 	}))
 }
 
-// #region users-and-access/registration/5
+//#region users-and-access/registration/5
+
 func TestAColleagueSignsUpWithAnUnverifiedAddress(t *testing.T) {
 	client := start(t)
 	client.Client.NewBrowser().WithoutRedirects().PostJSON("/admin/register", map[string]any{

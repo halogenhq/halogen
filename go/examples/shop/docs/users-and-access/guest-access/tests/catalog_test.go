@@ -25,7 +25,8 @@ func start(t *testing.T) *laraveltest.Client {
 	}))
 }
 
-// #region users-and-access/guest-access/3
+//#region users-and-access/guest-access/3
+
 func TestGuestsNeverSeeTheOrders(t *testing.T) {
 	start(t).Client.NewBrowser().WithoutRedirects().Get("/admin/orders").AssertRedirect("/admin/login")
 }

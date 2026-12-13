@@ -119,5 +119,5 @@ Leaving Categories out of the staff's navigation doesn't forbid its URL. Enforce
 - How-to: [Group resources in a cluster](clusters.md)
 - How-to: [Keep lists, records and widgets live](../realtime/live-data.md)
 - Explanation: [Policies and record scopes](../concepts/authorization.md)
-- Reference: [Panel and integration boot errors](../reference/boot-configuration.md#navigation-and-clusters)
+- Reference: [Diagnose a failed boot](../reference/boot-errors.md)
 - Testing: [Test authorization](../testing/authorization.md)

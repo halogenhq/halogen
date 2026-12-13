@@ -32,7 +32,8 @@ func start(t *testing.T) *laraveltest.Client {
 	}))
 }
 
-// #region realtime/discussions/7
+//#region realtime/discussions/7
+
 func TestAMentionNotifiesTheAdmin(t *testing.T) {
 	client := start(t)
 	admin := client.Create(factories.User)

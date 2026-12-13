@@ -228,11 +228,6 @@
       "reason": "panel domains and boot checks for panels sharing a path on the same host need T70.41"
     },
     {
-      "page": "reference/boot-errors",
-      "phase": "P70",
-      "reason": "the boot errors' catalogue pages aren't written (T70.43)"
-    },
-    {
       "page": "reference/boot-forms",
       "phase": "P70",
       "reason": "the fix for missing collaborative drafts needs the migration from halogen:install --collaboration (T70.41)"
@@ -246,11 +241,6 @@
       "page": "reference/boot-tables",
       "phase": "P70",
       "reason": "custom search checks need T70.27, and the empty-state action check needs T70.10"
-    },
-    {
-      "page": "reference/commands",
-      "phase": "P70",
-      "reason": "theme and standalone plugin generation need T70.40, and storage migration flags, account and tenant page generators and maintenance commands need T70.41"
     },
     {
       "page": "reference/configuration",

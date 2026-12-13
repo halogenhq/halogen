@@ -100,7 +100,7 @@ A nested resource lives below its parent record, and a record page in its record
 halogen: the admin panel's clusters "Catalog" and "Catalog" share the slug "catalog": give one another
 ```
 
-[Panel and integration boot errors](../reference/boot-configuration.md#navigation-and-clusters) lists each message.
+[Diagnose a failed boot](../reference/boot-errors.md) reads the report that the start fails with.
 
 ## See also
 

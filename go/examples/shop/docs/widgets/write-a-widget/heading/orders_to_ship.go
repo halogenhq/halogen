@@ -13,7 +13,8 @@ import (
 // OrdersToShip greets the member who reads it.
 type OrdersToShip struct{}
 
-// #region widgets/write-a-widget/3
+//#region widgets/write-a-widget/3
+
 func (OrdersToShip) Heading(c *widgets.Context[models.User, struct{}]) string {
 	return "To ship, " + c.User().Name
 }
