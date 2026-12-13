@@ -1593,7 +1593,7 @@ describe('TimePickerField', () => {
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
-        expect(screen.getByLabelText('Title').classList).toContain('max-w-field-time');
+        expect(screen.getByLabelText('Title').classList).toContain('w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
