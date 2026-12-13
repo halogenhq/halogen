@@ -1445,7 +1445,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
                 allows(scope, user, &record, ::halogen::RecordAbility::Update).await?.authorize()?;
-                if action.requires_version() {
+                if action.requires_version() || version.is_some() {
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }

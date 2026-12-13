@@ -5,7 +5,7 @@
 //! [`Exposure`] narrows what the resource opens, and the user, whose policies and scope narrow it
 //! further (D49).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use laravel::queue::BatchId;
@@ -633,6 +633,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             false => narrowing,
         };
         let index = self.resource.reads().index(Some(self.user), query, narrowing).await?;
+        let withheld = match self.exposure().representation {
+            Some(_) => self.withheld().await?,
+            None => BTreeSet::new(),
+        };
         let mut records = index.records;
         if let Some(Value::Array(rows)) = records.get_mut("data") {
             let mut shown = Vec::with_capacity(rows.len());
@@ -643,7 +647,8 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     (true, Some(key)) => {
                         // A record that the user may list but not view is left out of the page.
                         if let Some(represented) = self.represented(&key).await? {
-                            shown.push(represented);
+                            let represented = without(represented, &withheld);
+                            shown.push(Value::Object(shaped(represented, excluded, &Map::new())));
                         }
                     }
                     _ => shown.push(Value::Object(shaped(row, excluded, &Map::new()))),
@@ -672,6 +677,28 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             Err(error) => return Err(error),
         };
         self.exposure().represent(owner.record()).transpose()
+    }
+
+    /// What the interface's representation leaves out for the user: the attributes of the form's
+    /// fields, the table's columns and the infolist's entries that `visible_for` hides from them on
+    /// every page, since the host's type serializes the record whole.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a field's, a column's or an entry's visibility can't be checked.
+    async fn withheld(&self) -> laravel::Result<BTreeSet<String>> {
+        let schema = self.resource.schema();
+        let declared = schema.declared();
+        let (form, _) = schema.form_for(self.user).await?;
+        let shown = schema.index_schema(Some(self.user), &[]).await?;
+        let mut withheld = names(&serde_json::to_value((
+            &declared.form,
+            &declared.table.columns,
+            &declared.infolist,
+        ))?);
+        let visible = names(&serde_json::to_value((&form, &shown.table.columns, &shown.infolist))?);
+        withheld.retain(|name| !visible.contains(name));
+        Ok(withheld)
     }
 
     /// The query of the page after `records`, the paginator of `query`'s page, if one follows.
@@ -743,7 +770,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             (true, None) => field_labels(&self.schema().await?.fields),
         };
         let projected = match self.exposure().represent(owner.record()).transpose()? {
-            Some(represented) => represented,
+            Some(represented) => Value::Object(without(represented, &self.withheld().await?)),
             None => record.record,
         };
         let mut attributes = match projected {
@@ -873,12 +900,16 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
 
     /// Deletes the record whose route key is `key` as the panel's `DeleteAction` does: in the
     /// resource's scope, locked, under its policy's `delete`, into the trash when the resource
-    /// soft-deletes, with its hooks, events and log.
+    /// soft-deletes, with its hooks, events and log. With `version`, the locked record must still be
+    /// at it, as the client read it.
     ///
     /// # Errors
     ///
-    /// A `404` for a key outside the user's scope, and a `403` when the policy denies it.
-    pub(crate) async fn delete(&self, key: &str) -> laravel::Result<()> {
+    /// A `404` for a key outside the user's scope, a `403` when the policy denies it or the table is
+    /// read-only for the user and no record page offers the delete, and a `409` for a record that a
+    /// save changed since `version`.
+    pub(crate) async fn delete(&self, key: &str, version: Option<&str>) -> laravel::Result<()> {
+        resources::refuse_read_only(self.resource, self.user, DeleteAction::NAME, resources::Run::Record).await?;
         let related = self.panel.related_resources(self.resource);
         self.resource
             .actions()
@@ -887,7 +918,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 key,
                 DeleteAction::NAME,
                 Map::new(),
-                None,
+                version,
                 &related,
                 self.panel.database_transactions,
             )
@@ -902,7 +933,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     ///
     /// As [`delete`](Self::delete) fails.
     pub(crate) async fn check_delete(&self, key: &str) -> laravel::Result<()> {
-        precognition::check(self.delete(key)).await
+        precognition::check(self.delete(key, None)).await
     }
 
     /// The action named `name` that the interface opens and that runs on what `run` names: a record
@@ -1113,8 +1144,11 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 Ok(Ran::Result(refuse_download(result)?))
             }
             RunOn::Records { versions, .. } => {
+                // A client's run checks every version before any record runs, where the panel's
+                // skips each record that changed; one that changes between this check and its lock
+                // is still skipped as stale.
+                self.stale_versions(&keys, &versions).await?;
                 if action.is_queued {
-                    self.stale_versions(&keys, &versions).await?;
                     // A run on no record checks the input and counts the run against the rate limit;
                     // the queue's jobs then run it on the selected records.
                     actions
@@ -1424,6 +1458,38 @@ fn shaped(attributes: Map<String, Value>, excluded: &[&str], labels: &Map<String
         .collect()
 }
 
+/// The names of the fields, columns and entries in a schema's JSON: each named component's own, never
+/// those of the components that a list or a repeatable entry nests.
+fn names(schema: &Value) -> BTreeSet<String> {
+    fn collect(value: &Value, names: &mut BTreeSet<String>) {
+        match value {
+            Value::Object(component) => match component.get("name").and_then(Value::as_str) {
+                Some(name) => {
+                    names.insert(name.to_owned());
+                }
+                None => component.values().for_each(|value| collect(value, names)),
+            },
+            Value::Array(items) => items.iter().for_each(|item| collect(item, names)),
+            _ => {}
+        }
+    }
+    let mut names = BTreeSet::new();
+    collect(schema, &mut names);
+    names
+}
+
+/// A representation's attributes without those that `withheld` names, or none for one that isn't an
+/// object.
+fn without(represented: Value, withheld: &BTreeSet<String>) -> Map<String, Value> {
+    match represented {
+        Value::Object(mut attributes) => {
+            attributes.retain(|name, _| !withheld.contains(name));
+            attributes
+        }
+        _ => Map::new(),
+    }
+}
+
 /// Whether an attribute, a column or a relation's column as `author.name`, is one that `excluded`
 /// keeps out.
 fn is_excluded(name: &str, excluded: &[&str]) -> bool {
@@ -1567,6 +1633,35 @@ mod tests {
             Value::Object(field_labels(&[role, bio])),
             json!({ "role": { "admin": "Admin", "viewer": "Viewer" } })
         );
+    }
+
+    #[test]
+    fn a_representation_leaves_out_what_the_user_may_not_see_and_the_interface_keeps_out() {
+        let declared = json!([
+            { "components": [{ "component": "Section", "children": [
+                { "component": "TextInput", "name": "title" },
+                { "component": "TextInput", "name": "fee" },
+                { "component": "Repeater", "name": "speakers", "children": [{ "component": "TextInput", "name": "bio" }] },
+            ] }] },
+            [{ "name": "title" }, { "name": "reviewer_notes" }],
+        ]);
+        let shown = json!([
+            { "components": [{ "component": "TextInput", "name": "title" }, { "component": "TextInput", "name": "fee" }] },
+            [{ "name": "title" }],
+        ]);
+        let mut withheld = names(&declared);
+        assert_eq!(
+            withheld,
+            BTreeSet::from(["title", "fee", "speakers", "reviewer_notes"].map(String::from))
+        );
+        let visible = names(&shown);
+        withheld.retain(|name| !visible.contains(name));
+        let represented = json!({ "title": "Rust", "fee": 300, "reviewer_notes": "Too long", "bio": "Kept" });
+        assert_eq!(
+            Value::Object(shaped(without(represented, &withheld), &["fee"], &Map::new())),
+            json!({ "title": "Rust", "bio": "Kept" })
+        );
+        assert!(without(json!("a title"), &withheld).is_empty());
     }
 
     #[test]

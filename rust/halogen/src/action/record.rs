@@ -583,17 +583,18 @@ impl<R: ModelResource> RecordAction<R> {
 }
 
 impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
-    /// Refuses a run of an action that requires the record's version when `sent`, the version that
-    /// the page showed, isn't `current`, the locked record's: a `409` whose message, "The post
-    /// changed since you opened it.", names the record by `model_label`, and which the page shows as
-    /// a danger toast. A run that sends no version, or of an action that requires none, passes.
+    /// Refuses a run when `sent`, the version that the page or a client read, isn't `current`, the
+    /// locked record's: a `409` whose message, "The post changed since you opened it.", names the
+    /// record by `model_label`, and which the page shows as a danger toast. The page sends a version
+    /// for an action that requires it, and an API client for any delete that its `If-Match` names. A
+    /// run that sends no version passes.
     pub async fn check_version(
         &self,
         sent: Option<&str>,
         current: Option<&Value>,
         model_label: &str,
     ) -> laravel::Result<()> {
-        let (true, Some(sent)) = (self.requires_version, sent) else {
+        let Some(sent) = sent else {
             return Ok(());
         };
         if current.is_some_and(|current| version_text(current) == sent) {

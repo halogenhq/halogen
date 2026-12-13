@@ -72,7 +72,7 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, raw: JsonObject) -> R
             Ask { message, deep_link },
         ));
     }
-    exposed.delete(&key).await?;
+    exposed.delete(&key, None).await?;
     Ok(Answer {
         about: format!("the record of `{slug}` that was deleted"),
         value: json!({ "resource": slug, "key": key, "deleted": true }),

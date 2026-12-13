@@ -676,7 +676,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 // as a change of author, may have taken it out of the user's reach.
                 let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                 trace.authorize(action.authorize(user, &record)).await?;
-                if action.requires_version() {
+                if action.requires_version() || version.is_some() {
                     let current = current_version(self, &record)?;
                     action.check_version(version, current.as_ref(), &self.labels.model_label.text()).await?;
                 }

@@ -1369,7 +1369,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                     parts.declaration.name
                 )));
             }
-            if action.requires_version() {
+            if action.requires_version() || version.is_some() {
                 let current = parts.version(&store, &record, &parts.schema())?;
                 action
                     .check_version(version, current.as_ref(), &parts.labels.model_label.text())
