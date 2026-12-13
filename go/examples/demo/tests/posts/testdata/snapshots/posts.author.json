@@ -117,6 +117,25 @@
                 "component": "Grid"
               },
               {
+                "component": "Select",
+                "label": "Reviewer",
+                "name": "reviewer_id",
+                "nullable": true,
+                "readOnly": true,
+                "relationship": {
+                  "titleAttribute": "name"
+                },
+                "required": false,
+                "visibleWhen": {
+                  "field": "stage",
+                  "op": "isIn",
+                  "values": [
+                    "in_review",
+                    "ready"
+                  ]
+                }
+              },
+              {
                 "autosize": true,
                 "belowContent": [
                   {

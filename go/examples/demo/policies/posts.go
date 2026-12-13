@@ -105,6 +105,16 @@ func FeaturePosts() auth.Ability[models.User] {
 	}
 }
 
+// AssignReviewer lets the editors choose a post's reviewer.
+func AssignReviewer() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if !user.Role.CanEdit() {
+			return auth.Deny("An editor chooses the reviewer.")
+		}
+		return nil
+	}
+}
+
 // ShareViewsOfPosts lets the editors share their views of the posts with
 // the newsroom, such as the week's tutorials that the desk works through.
 func ShareViewsOfPosts() auth.Ability[models.User] {

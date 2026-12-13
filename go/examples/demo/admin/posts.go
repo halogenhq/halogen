@@ -134,6 +134,25 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
 							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
 						),
+						// Writers see the reviewer an editor chose but can't
+						// change it. Only verified staff review, found by name
+						// or email, and the editor tells them apart by their
+						// portraits.
+						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
+							Label("Reviewer").
+							EditableFor(policies.AssignReviewer).
+							QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+								return query.WhereNotNull("email_verified_at")
+							}).
+							SearchableColumns("name", "email").
+							OptionLabelFunc(func(reviewer *models.User) string { return reviewer.Name + " (" + reviewer.Email + ")" }).
+							OptionImageFunc(func(reviewer *models.User) string {
+								if url := avatar(reviewer); url != nil {
+									return *url
+								}
+								return ""
+							}).
+							VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
 						form.NewTextarea(&p.Excerpt).
 							Rows(3).
 							Autosize().
