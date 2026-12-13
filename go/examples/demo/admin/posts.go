@@ -285,12 +285,14 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
 				table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
+				// Two narrow number fields fit side by side at every width, a
+				// filter's column included.
 				table.NewQueryFilter("reading_time").Label("Reading time").
 					Schema(func(i *ReadingTime) *form.Form {
 						return form.New(
 							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min"),
 							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min"),
-						).Columns(2)
+						).ResponsiveColumns(schema.NewResponsive(2))
 					}).
 					QueryWithFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),

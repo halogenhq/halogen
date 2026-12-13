@@ -1039,8 +1039,7 @@
         "label": "Reading time",
         "form": {
           "columns": {
-            "default": 1,
-            "md": 2
+            "default": 2
           },
           "components": [
             {
