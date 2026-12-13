@@ -245,8 +245,9 @@ func panelTarget(target bind.ActionTarget) (halogen.ResourceIdentity, error) {
 }
 
 // bindPanelWide binds the definition of a panel-wide action of kind, such
-// as record, which runs on any model: what reads one record's model is
-// refused, and its VisibleFunc and DisabledFunc receive &struct{}{}.
+// as record, which runs on any model: what reads one record's model, and a
+// badge read for each request, are refused, and its VisibleFunc and
+// DisabledFunc receive &struct{}{}.
 func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*Definition[struct{}, I]) *Definition[struct{}, I], kind string) (*bind.Action, error) {
 	name := nameOf(action)
 	if err := checkTarget[struct{}, U](bind.ActionTarget{User: target.User}, name); err != nil {
@@ -266,6 +267,10 @@ func bindPanelWide[U, I any](target bind.ActionTarget, action any, define func(*
 		return nil, fmt.Errorf("the panel's %s action %s runs on any model, so its modal has no record to start from: set ModalHeading, ModalDescription and the fields' defaults instead", kind, bound.Schema.Name)
 	case bound.Content != nil:
 		return nil, fmt.Errorf("the panel's %s action %s runs on any model, so its modal shows no record's content: remove its Content", kind, bound.Schema.Name)
+	case definition.style.isSet():
+		return nil, fmt.Errorf("the panel's %s action %s runs on any model, so it has no one record for LabelFunc, IconFunc, ColorFunc or BadgeFunc: give it a Label, an Icon, a Color or a CountBadge", kind, bound.Schema.Name)
+	case definition.countBadge != nil:
+		return nil, fmt.Errorf("the panel's %s action %s can't read its badge for each request with CountBadgeFunc: only a resource's or a page's own action on no record does, so give it a CountBadge", kind, bound.Schema.Name)
 	case definition.atomic && kind != "bulk":
 		return nil, fmt.Errorf("the panel's %s action %s doesn't run on a selection: only a bulk action runs atomically", kind, bound.Schema.Name)
 	case kind == "header" && (definition.undoable || definition.requiresVersion || definition.queued):

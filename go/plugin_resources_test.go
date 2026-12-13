@@ -121,3 +121,39 @@ func TestAPanelRefusesAdditionsThatTakeAResourcesOwnNames(t *testing.T) {
 		}
 	}
 }
+
+// featureClipping words its trigger on each record, which a panel-wide
+// action has none of.
+type featureClipping struct{ pinClipping }
+
+func (featureClipping) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Name("feature").LabelFunc(func(*struct{}) string { return "Feature" })
+}
+
+// countedSync reads its badge for each request, which only a resource's
+// own action on no record does.
+type countedSync struct{ syncClippings }
+
+func (countedSync) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
+	return d.Name("counted-sync").CountBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) {
+		return &schema.NavigationBadge{Label: "3"}, nil
+	})
+}
+
+func TestAPanelRefusesAPanelWideActionThatReadsARecordOrARequestForItsTrigger(t *testing.T) {
+	var ran []string
+	err := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).
+		Resources(clippingResource(editableClippings{versions: map[string]string{}}).WithoutViewPage().WithoutCreatePage().RecordActions(action.NewEditAction()).ToolbarActions().EditHeaderActions()).
+		ResourcesFunc(func(_ halogen.ResourceIdentity, additions *halogen.ResourceAdditions[staffer]) *halogen.ResourceAdditions[staffer] {
+			return additions.AddRecordAction(action.NewPanelRecordAction[staffer](featureClipping{pinClipping{&ran}})).
+				AddHeaderAction(action.NewPanelResourceAction[staffer](countedSync{syncClippings{&ran}}))
+		}).Check()
+	for _, want := range []string{
+		"the panel's record action feature runs on any model, so it has no one record for LabelFunc, IconFunc, ColorFunc or BadgeFunc: give it a Label, an Icon, a Color or a CountBadge",
+		"the panel's header action counted-sync can't read its badge for each request with CountBadgeFunc",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot doesn't refuse with %q:\n%v", want, err)
+		}
+	}
+}
