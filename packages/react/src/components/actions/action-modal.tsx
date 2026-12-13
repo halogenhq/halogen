@@ -93,7 +93,8 @@ export function ActionModal(props: ActionModalProps) {
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
 }
 
-// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet.
+// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet. It
+// stays a centred card on a phone, where a form's modal is a sheet: UI SDK's alert dialog never presents as one.
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
