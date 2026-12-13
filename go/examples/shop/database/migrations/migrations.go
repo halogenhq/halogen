@@ -48,6 +48,8 @@ var All = []db.Migration{
 	{Name: "2026_12_10_012000_create_notifications_table", Run: createNotificationsTable},
 	{Name: "2026_12_10_013000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
+	{Name: "2026_12_10_014001_create_stores_table", Run: createStoresTable},
+	{Name: "2026_12_10_014002_create_store_user_table", Run: createStoreUserTable},
 	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
 	workflowTables,
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},

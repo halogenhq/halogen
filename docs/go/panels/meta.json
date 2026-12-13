@@ -2,6 +2,7 @@
   "title": "Panels",
   "pages": [
     "---Guides---",
+    "user-menu",
     "branding",
     "layout",
     "errors",

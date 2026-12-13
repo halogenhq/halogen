@@ -5,8 +5,10 @@
     "---Guides---",
     "contributing",
     "---Reference---",
+    "server-api",
     "optional-features",
     "databases",
+    "events",
     "---Diagnostics---",
     "boot-actions",
     "compile-errors"
