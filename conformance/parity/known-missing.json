@@ -10,11 +10,6 @@
             "language": "go",
             "declaration": "forms/select-search-results",
             "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/infolist-section-actions",
-            "phase": "P70"
         }
     ]
 }

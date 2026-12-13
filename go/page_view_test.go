@@ -1,12 +1,18 @@
 package halogen_test
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	infolist "halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -33,6 +39,82 @@ func TestAnEntryShowsTheActionOfItsTypeWhateverItsName(t *testing.T) {
 	}
 	err := resource().RecordActions(action.NewRecordAction(archive{})).Boot()
 	if want := "its infolist's title entry shows the halogen_test.shelve action, which isn't one of its record actions"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
+}
+
+// bookmark is a record action that a clipping's View page offers in a
+// section's header, to the clippings that VisibleFunc keeps.
+type bookmark struct{}
+
+func (bookmark) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.VisibleFunc(func(c *clipping) bool { return c.Note != "" })
+}
+
+func (bookmark) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (bookmark) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+func TestASectionsHeaderShowsTheRecordActionsThatTheRecordOffers(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}, {Name: "hue.png"}}},
+		versions:  map[string]string{},
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	resource := clippingResource(store).WithoutCreatePage().
+		RecordActions(action.NewRecordAction(bookmark{})).EditHeaderActions().
+		Infolist(func(c *clipping) *infolist.Infolist {
+			return infolist.New(form.NewSection("Source").
+				HeaderActions(
+					infolist.HeaderAction[bookmark](),
+					infolist.HeaderURLAction(action.NewURLAction[clipping]("Open").URLFunc(func(_ context.Context, c *clipping) (string, error) {
+						if c.Note == "" {
+							return "", nil
+						}
+						return "https://images.example/" + c.Name, nil
+					})),
+				).
+				Schema(infolist.NewTextEntry(&c.Note)))
+		})
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	header := "resource.infolist.components.0.headerActions"
+	editor.Get("/admin/clippings/hanoi.png").AssertOK().
+		AssertProp(header+".0.action.name", "bookmark").
+		AssertProp(header+".0.state", map[string]any{}).
+		AssertProp(header+".1.state.url", "https://images.example/hanoi.png")
+	// The record hides bookmark, which shows with no state, and gives the URL
+	// action no URL, which leaves it out.
+	editor.Get("/admin/clippings/hue.png").AssertOK().
+		AssertProp(header+".0.action.name", "bookmark").
+		AssertPropMissing(header + ".0.state").
+		AssertPropMissing(header + ".1")
+}
+
+func TestASectionsHeaderRefusesARecordActionThatTheResourceDoesntOffer(t *testing.T) {
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		Infolist(func(e *entry) *infolist.Infolist {
+			return infolist.New(form.NewSection("Shelf").HeaderActions(infolist.HeaderAction[shelve]()).Schema(infolist.NewTextEntry(&e.Title)))
+		}).
+		RecordActions(action.NewRecordAction(archive{})).
+		Boot()
+	if want := "its infolist's section shows the halogen_test.shelve action in its header, which isn't one of its record actions"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
+	err = halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		Form(func(e *entry) *form.Form {
+			return form.New(form.NewSection("Shelf").HeaderActions(infolist.HeaderAction[archive]()).Schema(form.NewTextInput(&e.Title)))
+		}).
+		Boot()
+	if want := "header action 1 is a record action, which only an infolist's section shows"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
 }

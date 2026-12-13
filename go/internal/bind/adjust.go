@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +28,17 @@ type Adjustment struct {
 	// Props, when set, returns the props that the component takes for the
 	// request on ctx, or none.
 	Props func(ctx context.Context) (map[string]any, error)
+	// Header is the record actions that an infolist's section shows in its
+	// header, which the View page gives its headerActions on each record.
+	Header []HeaderAction
+}
+
+// HeaderAction is a record action that an infolist's section shows in its
+// header: the resource's action of type Named, one of its record actions,
+// or URL, a URL action of the section's own.
+type HeaderAction struct {
+	Named reflect.Type
+	URL   *Action
 }
 
 // Adjust returns form with the adjustments of its components for the

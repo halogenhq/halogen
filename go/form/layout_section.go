@@ -152,7 +152,11 @@ func (s *Section) Lazy() *Section {
 	return s
 }
 
-// HeaderActions adds actions to the section's header, beside its heading.
+// HeaderActions adds actions to the section's header, beside its heading:
+// in a form, actions that run on the form's state; in an infolist, the
+// resource's record actions that entries.HeaderAction and
+// entries.HeaderURLAction give, which the View page shows as the record
+// offers them to the user.
 func (s *Section) HeaderActions(actions ...Action) *Section {
 	s.headerActions = append(s.headerActions, actions...)
 
@@ -179,9 +183,29 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		lazy = &shown.lazy
 	}
 	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
-	formActions, headerErr := bindActions(probe, "", s.headerActions)
+	var formHeader []Action
+	var recordHeader []bind.HeaderAction
+	var problems []error
+	for i, action := range s.headerActions {
+		record, ok := action.(RecordHeaderAction)
+		if !ok {
+			formHeader = append(formHeader, action)
+			continue
+		}
+		if !outer.infolist {
+			problems = append(problems, fmt.Errorf("%s's header action %d is a record action, which only an infolist's section shows: add a form action", what, i+1))
+			continue
+		}
+		bound, err := record.BindHeaderAction(probe)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s's header action %d: %w", what, i+1, err))
+			continue
+		}
+		recordHeader = append(recordHeader, bound)
+	}
+	formActions, headerErr := bindActions(probe, "", formHeader)
 	if headerErr != nil {
-		headerErr = fmt.Errorf("%s's header actions: %w", what, headerErr)
+		problems = append(problems, fmt.Errorf("%s's header actions: %w", what, headerErr))
 	}
 	var headerActions []schema.SectionHeaderAction
 	for _, action := range formActions {
@@ -189,10 +213,10 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 	}
 	footerActions, footerErr := s.bindFooter(probe)
 	if footerErr != nil {
-		footerErr = fmt.Errorf("%s's footer actions: %w", what, footerErr)
+		problems = append(problems, fmt.Errorf("%s's footer actions: %w", what, footerErr))
 	}
 
-	return builtin(schema.BuiltinComponent{Section: &schema.Section{
+	component, _, err := builtin(schema.BuiltinComponent{Section: &schema.Section{
 		Visibility:       shown.schema(),
 		Aside:            flagOn(s.aside),
 		Children:         children,
@@ -213,7 +237,21 @@ func (s *Section) bindWithin(probe *bind.Probe, outer visibility) (schema.Compon
 		Secondary:        flagOn(s.secondary),
 		HeaderActions:    headerActions,
 		FooterActions:    footerActions,
-	}}, inputs, err, childErr, headerErr, footerErr)
+	}}, inputs, append(problems, err, childErr)...)
+	if len(recordHeader) > 0 && outer.adjusting != nil {
+		outer.adjusting.mark(&component, bind.Adjustment{Header: recordHeader})
+	}
+
+	return component, inputs, err
+}
+
+// RecordHeaderAction is a record action that an infolist's section shows in
+// its header, such as entries.HeaderAction gives: the View page shows it as
+// the record offers it to the user, and runs it as its header runs its
+// own.
+type RecordHeaderAction interface {
+	Action
+	BindHeaderAction(probe *bind.Probe) (bind.HeaderAction, error)
 }
 
 // bindFooter binds the section's footer actions: the built-in that saves the
