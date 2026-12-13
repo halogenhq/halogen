@@ -60,6 +60,7 @@ import (
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
+	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
@@ -103,12 +104,13 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 // tables/ sample declares, whose infolist an infolists/ sample declares, or
 // that lists an actions/ sample's action on its records.
 var scenes = map[string]func() resource{
-	"layouts/compose/1": func() resource { return compose.Products() },
-	"layouts/compose/2": order(compose.ThreeColumns),
-	"layouts/compose/3": customer(compose.ResponsiveContact),
-	"layouts/compose/4": order(compose.ShippingTabs),
-	"layouts/compose/5": customer(compose.Contact),
-	"layouts/compose/7": product(compose.Contents),
+	"layouts/compose/1":     func() resource { return compose.Products() },
+	"layouts/fused-group/1": func() resource { return fusedgroup.Customers() },
+	"layouts/compose/2":     order(compose.ThreeColumns),
+	"layouts/compose/3":     customer(compose.ResponsiveContact),
+	"layouts/compose/4":     order(compose.ShippingTabs),
+	"layouts/compose/5":     customer(compose.Contact),
+	"layouts/compose/7":     product(compose.Contents),
 
 	"forms/radio/1":           func() resource { return radio.Orders() },
 	"forms/radio/3":           order(radio.Rates),
