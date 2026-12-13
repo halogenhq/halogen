@@ -4,6 +4,7 @@
     "index",
     "---Guides---",
     "middleware",
+    "multiple-panels",
     "navigation",
     "clusters",
     "user-menu",
@@ -12,8 +13,10 @@
     "command-palette",
     "errors",
     "breadcrumbs",
+    "languages",
     "time-zones",
     "---Reference---",
+    "configuration",
     "colors",
     "icons"
   ]

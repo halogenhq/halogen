@@ -2,7 +2,6 @@
 // edition's page "Add panel middleware" (docs/go/panels/middleware.md).
 package admin
 
-//#region panels/middleware/2
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/react"
@@ -11,6 +10,8 @@ import (
 	"shop/models"
 	"shop/policies"
 )
+
+//#region panels/middleware/2
 
 // Panel times every request of the panel, its login page's among them.
 func Panel() *halogen.Panel[models.User] {

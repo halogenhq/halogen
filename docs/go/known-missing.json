@@ -248,21 +248,6 @@
       "reason": "make:halogen-page lacks --form and --read-only, page titles lack catalog keys and UniqueIn lacks automatic tenant scoping (T70.41)"
     },
     {
-      "page": "panels/configuration",
-      "phase": "P70",
-      "reason": "panel domains, general and authenticated middleware and RegistrationRouteSlug need T70.41"
-    },
-    {
-      "page": "panels/languages",
-      "phase": "P70",
-      "reason": "page titles cannot use catalog keys and registration does not require explicit plural and navigation labels for translated model names (T70.41)"
-    },
-    {
-      "page": "panels/multiple-panels",
-      "phase": "P70",
-      "reason": "panel domains and typed links to resources and pages in another panel need T70.41"
-    },
-    {
       "page": "plugins/publish",
       "phase": "P70",
       "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
