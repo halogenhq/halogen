@@ -5,7 +5,7 @@
 - **Source:** D8, D16, D38, D60, D62, D63; the parity research's sections 5 and 6 (`roadmap/research/filament-parity-2026-12-02.md`), whose addition for P21 is that 1.0 is published only after the gate; the roadmap's Releases section; `.craft.yml` and `.github/workflows/release.yml`
 - **Milestone:** Launch
 - **Depends on:** the gate: every must-v1 phase of the roadmap's table complete and verified, wave Z last (P43 T43.10's coverage, P19 T19.3's docs, P18 T18.6's re-freeze of schema v1), on wave Y2's hardening (P36 T36.8, CI as the gate, and T36.9, the security review; P38 T38.5 and T38.8, the bench on the release candidate) and wave Y8's verification of what waves Y4 to Y7 added (P36 T36.10 to T36.12: CI as the gate for it, its security review, and accessibility and visual baselines per renderer). T21.5, the 0.3.0 release, depends only on the maintainer's setup of the release workflow and runs first.
-- **Upstream:** none of its own. The tasks that wait on an upstream ask when the gate is reached (at the time of writing T14.8 on U14, T45.3's SQLite folding on U23, T51.6 on U20, T42.1 on an Inertia option and T66.10 on U9) are decided by T21.1 under D38. The moves of the experimental parts onto the framework's MCP and AI SDK (T55.9 and T57.5 on U33, T56.12 on U41) are decided already: those parts ship experimental (D60).
+- **Upstream:** none of its own. The tasks that wait on an upstream ask when the gate is reached (at the time of writing T14.8 on U14, T45.3's SQLite folding on U23, T51.6 on U20, T42.1 on an Inertia option and T66.10 on U9) are decided by T21.1 under D38. Only P56 T56.12 waits on the AI SDK under D60's provider exception (U41).
 - **Priority:** the launch (D8, D16)
 - **Goal:** Halogen 1.0 is published once v1 is complete and verified: every must-v1 phase done, the release candidate green on CI across every engine and every laravel-rust version CI tests, audited for security, performance and accessibility with every finding fixed, documented whole in the Rust edition, released through the release workflow with its changelog and upgrade guide, served by the website at 1.0, and announced by the maintainer.
 
@@ -30,7 +30,7 @@
 
 **T21.1 notes**
 - **Every must-v1 phase is `done`** in its spec and in the roadmap's table: every phase but P21 and P70, Go parity (D16). A task left open is done, superseded with its reason, or decided below.
-- **The experimental parts (D60).** T55.9, T56.12 and T57.5 stay `blocked` until their upstream ask merges, and the ledger counts them as decided: P55's MCP server, P56's provider layer and P57 ship marked experimental, as T21.6's support terms say.
+- **Provider support (D60).** Count T56.12 as decided while U41 is open. The ledger records both MCP servers as stable (D68).
 - **Blocked tasks (D38).** For each task still waiting on an upstream ask, the maintainer decides whether 1.0 waits for it or ships it as a documented limitation; a limitation is stated on the docs page of its feature, and the task stays `blocked` in its phase, which the ledger then counts as decided.
 - **The Backlog.** Each row is taken by a phase and done, or kept for after 1.0 by the maintainer's decision, written on its row.
 - **The schema.** P18 T18.6 has re-frozen schema v1: `conformance/corpus/v1.sha256` matches the corpus, and builder parity and the contract's suites pass in Rust and in whatever Go builds.
@@ -49,7 +49,7 @@
 
 **T21.4 notes**
 - **The checks pass on the candidate:** `cargo test -p halogen --test docs` (the outline, the pages, the sidebars, the links, the Go edition's list and headings, the shared pages), Shop's doctests and docs previews, and the renderer's `previews` test.
-- **Nothing is unbuilt in the docs:** no page keeps `roadmap` front matter and no sample is `rust,ignore`, which `only_samples_of_phases_not_done_are_ignored` enforces once every v1 phase is `done`. The pages of the experimental parts say that they are experimental (D60).
+- **Nothing is unbuilt in the docs:** no page keeps `roadmap` front matter and no sample is `rust,ignore`, which `only_samples_of_phases_not_done_are_ignored` enforces once every v1 phase is `done`. The chat guide states the provider exception if U41 is open.
 - **The API docs:** `cargo doc` with `-D warnings` and the driver feature passes for `halogen`, `halogen-schema` and `halogen-macros`, and docs.rs builds the four crates from their metadata.
 - **The READMEs** (the root's, the crates' and the npm packages') describe 1.0 and link the pages that the outline gives each subject.
 
@@ -62,7 +62,7 @@
 - **`CHANGELOG.md`'s `[1.0.0]`** describes every package that 1.0 publishes, and the Go module's state: its first tag if P70 is done, otherwise the release that will tag it.
 - **`upgrade/1-0`** takes a host from the last 0.x release to 1.0, with its row in the outline and the Upgrade guides' `meta.json`, and `upgrade/index` is rewritten whole to list it. It is the Rust edition's: the Go edition gets a guide only for a release with a Go migration (D63).
 - **The support terms** that `docs/shared/support-policy.md` gives from 1.0 on (features on the latest major, bug fixes for it and its predecessor, security fixes for the predecessor for a year after its successor ships) are confirmed by the maintainer and the page is rewritten whole for 1.0; `SECURITY.md`'s supported versions follow.
-- **The experimental parts (D60).** The support policy names what 1.0 ships experimental, outside its compatibility promise: P55's MCP server and P57's dev-time MCP until they move onto the framework's MCP (T55.9, T57.5), and P56's provider layer until it moves onto the framework's AI SDK (T56.12). A minor release may change their public API until then, and the release that ships a move takes the mark off. AI access (P54) and the HTTP API (P59) are stable, and the Go edition's halves carry the same marks.
+- **Compatibility (D60, D68).** AI access, the panel's MCP server, dev-time MCP and the HTTP API are stable at 1.0 in both editions. Only the chat's provider layer is experimental until T56.12 adopts the framework's AI SDK. Its API may change in a minor release until then.
 
 **T21.7 notes**
 - **The release:** with T21.1 to T21.6 done on the candidate, the workflow's `prepare` stage cuts `release/1.0.0`, its CI passes, and `publish` publishes `halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`, `halogen-vue` and `halogen-svelte` on crates.io and `@halogenhq/core`, `@halogenhq/react`, `@halogenhq/vue`, `@halogenhq/svelte` and `@halogenhq/conformance` (public since P65 T65.4) on npm, with trusted publishing set up for each package that 0.3.0 didn't publish, tags `v1.0.0`, writes a GitHub release that isn't a prerelease, and merges the branch into `main`.
@@ -83,7 +83,7 @@
 - The three audits are recorded, and every finding of medium severity or above is fixed and verified on the candidate (T21.3).
 - The Rust edition's docs and the shared section pass every docs check, and nothing remains unbuilt in them (T21.4).
 - 0.3.0 was published through the release workflow with trusted publishing, before 1.0 (T21.5).
-- `CHANGELOG.md`, `upgrade/1-0` and the support policy describe 1.0, its experimental parts named (T21.6).
+- `CHANGELOG.md`, `upgrade/1-0` and the support policy describe 1.0 and the scope of its compatibility promise (T21.6).
 - The crates and npm packages are at 1.0.0, tagged and released from the release workflow, and the Go module is tagged `go/v1.0.0` exactly when P70 is done (T21.7).
 - halogenhq.dev serves the 1.0 docs as the latest release, and demo.halogenhq.dev runs 1.0 (T21.8).
 - The maintainer has the announcements' drafts (T21.9).
