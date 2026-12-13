@@ -1,0 +1,317 @@
+---
+title: Console commands
+description: Find command syntax, generator flags, output files and operational behavior.
+type: reference
+related:
+  - reference/index
+  - extending/generators
+  - concepts/type-safety
+  - concepts/writes
+prerequisites:
+  - concepts/schema-and-renderers
+---
+
+The panel's commands run through the application's console, as `laravel <command>`, `go run . <command>` or the built binary, `./shop <command>`. `console.Commands[models.User](panel)` in `laravel.Options.Commands` lists them, with the panels that the doctor and the prune read, and `--help` lists the arguments of the release you run.
+
+## The flags every generator shares
+
+A generator reads the panel of `--dir`, `admin` unless you pass another, for its package and its renderer, and writes into that package. It names a model by its type in the `models` package, refuses a flag that doesn't apply to the kind you chose, and refuses to write over a file that exists, unless the command takes `--force`. It prints the line that registers what it wrote, for you to add.
+
+| Flag | Short | Does |
+|---|---|---|
+| `--dir <STRING>` | | The panel's package directory, and the ID of the panel whose renderer a component is written for, `admin` by default |
+| `--model <STRING>` | | The model's type in the `models` package, such as `Order`, for a command that doesn't take it as its argument |
+| `--generate` | | Fills the generated code in from the model and its table in the database |
+| `--force` | `-F` | Replaces the file that the command writes, for the commands that offer it |
+
+## Installation [#halogeninstall]
+
+`halogen:install`
+
+Write the admin panel in `admin/panel.go`, with an access rule that admits the users only in the `local` and `testing` environments, and `admin/panel_test.go`, whose `TestThePanelBoots` runs `halogentest.AssertPanelBoots`, each once. A storage flag writes the store's value in the panel's package and its table's migration, then prints the setter that gives the panel the store and the line that adds the migration to `migrations.All`.
+
+```shell
+laravel halogen:install --renderer halogenhq.dev/halogen/react
+```
+
+| Flag | Also writes |
+|---|---|
+| `--renderer <STRING>` | The import path of the renderer's package, whose `New` the panel draws with |
+| `--notifications` | The store and migration of the users' [database notifications](../notifications/database.md) |
+| `--saved-views` | The store and migration of the lists' [saved views](../tables/saved-views.md) |
+| `--activity-log` | The store and migration of the activity log |
+| `--discussions` | The store and migration of [discussions](../realtime/discussions.md) on records and pages |
+| `--collaboration` | The store and migration of the [collaborative fields'](../realtime/collaborative-editing.md) drafts |
+| `--imports` | The migration of the `imported_rows` table that the imports record their rows in, and the line that adds the workflow tables with `workflow.CreateTables` |
+
+## User creation [#makehalogen-user]
+
+`make:halogen-user`
+
+Create a user who logs in to the panel. The command asks for each value you leave out, hides the password as you type it, and checks the email's format, that no user has it, and the password's rules.
+
+```shell
+laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
+```
+
+| Flag | Does |
+|---|---|
+| `--name <STRING>` | The user's name |
+| `--email <STRING>` | The email address that the user logs in with |
+| `--password <STRING>` | The user's password; without it, the command asks for it and hides what you type |
+| `--verified` | Marks the user's email address as verified |
+
+## Resource generation [#makehalogen-resource]
+
+`make:halogen-resource`
+
+Write a resource over a model of the `models` package, and print the line that registers it on the panel. With `--generate`, the form's fields and the table's columns follow the model's fields and its table in the database, with a relation manager of each has-many and belongs-to-many relation.
+
+```shell
+laravel make:halogen-resource Product --generate
+```
+
+| Flag | Does |
+|---|---|
+| `[MODEL]` | The model's type, such as `Product` |
+| `--all` | Writes a resource for each model of the `models` package that has none yet |
+| `--generate` | Fills the form and the table in from the model and its table |
+| `--record-title-attribute <STRING>` | The column that labels the records, rather than a `name` or `title` column |
+| `--simple` | A simple resource, whose list creates and edits in modals |
+| `--view` | Authorizes the View page with a `View` ability of its own, rather than with `Update` |
+
+## Relation manager generation [#makehalogen-relation-manager]
+
+`make:halogen-relation-manager`
+
+Write a relation manager from the owner model and the relation's field, under the owner resource's edit page.
+
+```shell
+laravel make:halogen-relation-manager Customer Orders
+```
+
+## Exporter generation [#makehalogen-exporter]
+
+`make:halogen-exporter`
+
+Write the export of a model's resource, a CSV file of its list, over the columns of its table, or with `--generate` over the model's own columns as well.
+
+```shell
+laravel make:halogen-exporter Order --xlsx
+```
+
+| Flag | Does |
+|---|---|
+| `--generate` | Exports each of the model's own columns beside the table's |
+| `--xlsx` | Writes an Excel workbook, which the queue writes, beside the CSV file |
+
+## Importer generation [#makehalogen-importer]
+
+`make:halogen-importer`
+
+Write the import of a model's resource, rows of a CSV file written through its form. Every imported value goes through that form.
+
+```shell
+laravel make:halogen-importer Customer
+```
+
+## Page generation [#makehalogen-page]
+
+`make:halogen-page`
+
+Write one kind of page and print the line that registers it. A custom page comes with its props' schema and its component for the renderer and, when the application has none, the asset module's Vite configuration and its `build:halogen` script. The tenant's registration and profile take the tenant's model from `--model`, or else the page's name.
+
+```shell
+laravel make:halogen-page StoreSettings --form
+```
+
+| Flag | Writes |
+|---|---|
+| `--form` | A schema page whose form its mount fills and its submit saves |
+| `--read-only` | A read-only schema page, whose entries show what its mount reads |
+| `--custom` | A [custom page](../pages/custom-pages.md), which a component of the asset module renders with typed props |
+| `--element` | With `--custom`, the page's component as a custom element, which every renderer hosts |
+| `--profile` | The logged-in user's [profile](../users-and-access/profile.md), which leads the user menu |
+| `--registration` | The panel's [sign-up page](../users-and-access/registration.md) |
+| `--tenant-registration` | The page that [registers a new tenant](../tenancy/tenant-pages.md) |
+| `--tenant-profile` | The current tenant's profile |
+| `--model <STRING>` | With `--tenant-registration` or `--tenant-profile`, the tenant's model |
+
+## Panel generation [#makehalogen-panel]
+
+`make:halogen-panel`
+
+Write another panel in its own package, `warehouse/panel.go` for `Warehouse`, whose kebab case is its ID and path, with an access rule that admits nobody outside local development and tests, and its boot test. The command prints the lines that list it in `bootstrap/app.go`.
+
+```shell
+laravel make:halogen-panel Warehouse --renderer halogenhq.dev/halogen/react
+```
+
+| Flag | Does |
+|---|---|
+| `--renderer <STRING>` | The import path of the renderer's package, whose `New` the panel draws with |
+| `--force`, `-F` | Replaces the existing panel file |
+
+## Cluster generation [#makehalogen-cluster]
+
+`make:halogen-cluster`
+
+Write a [cluster](../panels/clusters.md) as a variable of the panel's package, `CatalogCluster` in `admin/catalog_cluster.go`, which a resource, a page or a dashboard joins with its `Cluster`.
+
+```shell
+laravel make:halogen-cluster Catalog
+```
+
+`--force`, `-F`, replaces the existing cluster file.
+
+## Widget generation [#makehalogen-widget]
+
+`make:halogen-widget`
+
+Write a [widget](../widgets/write-a-widget.md) into the panel's `widgets` package, and print the line that places it on a dashboard or a resource's page. A stats or chart widget can count a model, a table widget lists a model's records, and the widget's name comes from its type.
+
+```shell
+laravel make:halogen-widget RecentOrders --table --model Order
+```
+
+| Flag | Writes |
+|---|---|
+| `--stats` | A stats overview, the default |
+| `--chart` | A chart |
+| `--table` | A table of the records of the `--model`'s resource |
+| `--model <STRING>` | The model whose records the widget counts or lists |
+
+## Component generation [#makehalogen-component]
+
+`make:halogen-component`
+
+Write the component's constructor and props in the panel's package, its component for the renderer or as a custom element, its registration in the asset module and its props' `.schema.json`. When the application has no asset module, the command also writes the Vite configuration and the build and watch scripts.
+
+```shell
+laravel make:halogen-component StockGauge --column
+```
+
+| Flag | Writes |
+|---|---|
+| none | A form field |
+| `--column` | A table column |
+| `--entry` | An entry of an infolist |
+| `--element` | The component as a custom element, which imports no framework |
+| `--widget` | With `--element`, a widget's content |
+| `--hook` | With `--element`, a [render hook's](../extending/render-hooks.md) component |
+
+## Action generation [#makehalogen-action]
+
+`make:halogen-action`
+
+Write the action and its test. A model's action runs on its records, and the output names the setter that places it. Name a model or a page; a page's action runs from its header, on no record.
+
+```shell
+laravel make:halogen-action MarkAsShipped --model Order
+```
+
+| Flag | Does |
+|---|---|
+| `--model <STRING>` | The model whose records the action runs on |
+| `--bulk` | Runs the action on the records selected in the resource's table |
+| `--input` | Gives the action an input, which its modal asks for before it runs |
+| `--page <STRING>` | Runs the action from the header of the page of this name, on no record |
+
+## Theme generation [#makehalogen-theme]
+
+`make:halogen-theme`
+
+Write the entry of the panel's Tailwind stylesheet, which compiles the renderer's stylesheet with your components' utilities, and print what installs the CLI and the renderer's package, compiles the theme and loads it with `Panel.Theme`. With `--module`, write a theme module under `packages/` instead.
+
+```shell
+laravel make:halogen-theme
+```
+
+| Flag | Does |
+|---|---|
+| `[NAME]` | With `--module`, the theme, such as `Soft` |
+| `--module` | Makes the theme a Go module under `packages/`, with its tests, CI and release workflows and its npm package |
+| `--repository <STRING>` | With `--module`, the URL of the theme's repository, whose `go/` directory the module path names |
+| `--vendor <STRING>` | With `--module`, the vendor of a community theme, which names it `<vendor>-halogen-<name>-theme` |
+
+## Plugin generation [#makehalogen-plugin]
+
+`make:halogen-plugin`
+
+Write a plugin of the application in the panel's `plugins` package, with its embedded asset module and a conformance test, and print the line that lists it on the panel. With `--module`, write a plugin module under `packages/` instead, whose Go module is the `go/` directory of `--repository` and which publishes with its `go/vX.Y.Z` tags.
+
+```shell
+laravel make:halogen-plugin StockAlerts --element
+```
+
+| Flag | Does |
+|---|---|
+| `--element` | Writes the plugin's asset module as custom elements, which every renderer hosts, with a render hook's notice |
+| `--module` | Makes the plugin a Go module under `packages/`, with its tests, CI and release workflows |
+| `--repository <STRING>` | With `--module`, the URL of the plugin's repository |
+| `--vendor <STRING>` | With `--module`, the vendor of a community plugin, which names it `<vendor>-halogen-<name>` |
+| `--migration` | With `--module`, a migration of the plugin's own table, which the plugin installs, and CI that runs the tests on SQLite, PostgreSQL, MySQL and MariaDB |
+
+[Build a plugin](../plugins/build.md) walks through the plugin.
+
+## Generator templates [#halogenstubs]
+
+`halogen:stubs`
+
+Copy the server's and the renderer's generator templates to `stubs/halogen`, which the generators prefer from then on. Running it again leaves the files that exist as they are, unless you pass `--force`.
+
+```shell
+laravel halogen:stubs
+```
+
+## Release inspection [#halogendoctor]
+
+`halogen:doctor`
+
+Inspect each listed panel's database, its runtime settings and the tables that its features need, and list its plugins. The report has a heading for each panel, with its findings, its plugins with their versions, schema versions, asset modules and settings, and each resource's policy functions and findings. Run it after the migrations. An error while inspecting fails either mode. [Check a release with halogen:doctor](../deployment/doctor.md) explains each finding.
+
+```shell
+laravel halogen:doctor --strict
+```
+
+::include[../../../go/examples/shop/docs/reference/commands/tests/doctor_test.go#reference/commands/17]{meta='title="tests/doctor_test.go"'}
+
+| Flag | Does |
+|---|---|
+| `--strict` | Exits with `1` when it finds a problem. Without it, the doctor only advises and exits with `0`. |
+| `--json` | Prints the report as one JSON document on the standard output: `panels`, each with its `id`, `findings`, `plugins` and `resources`, and `problems`, the count of findings |
+
+## Retention cleanup [#halogenprune]
+
+`halogen:prune`
+
+Remove the expired files and the stored records past their retention, of each listed panel, at once. Each panel runs the same cleanup every hour on the application's schedule, so the scheduler is all that a deployment runs for it; the command is for a cleanup now. An error stops the command, naming the panel, and exits with `1`.
+
+```shell
+laravel halogen:prune
+```
+
+::include[../../../go/examples/shop/bootstrap/schedule.go#reference/commands/19]{meta='title="bootstrap/schedule.go"'}
+
+| Data | Removed when |
+|---|---|
+| Temporary uploads | Unclaimed within their day |
+| Export and import files, and the imports' row records | Older than `ExportsRetention`, one week by default |
+| Activity entries | Older than `ActivityLogRetention`; kept when it is unset |
+| Record discussions | Their record was deleted |
+| Collaborative drafts | Idle beyond `CollaborationDraftRetention`, 30 days by default |
+
+## Maintenance at the load balancer [#halogendown]
+
+Laravel for Go has no maintenance mode, and Halogen's Go edition has no command that holds the panels in one. Its [upgrade guide](https://laravel.com/go/docs/0.x/upgrade) leaves a deploy's downtime to the load balancer or the hosting platform: hold traffic there while the migrations run, as [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
+
+## Traffic back after the release [#halogenup]
+
+Admit traffic at the load balancer once `halogen:doctor --strict` passes and the panel's readiness route answers `204`, which a platform that waits for readiness reads on its own.
+
+## See also
+
+- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- How-to: [Deploy a panel](../deployment/deployment.md)
+- How-to: [Build a plugin](../plugins/build.md)
+- Reference: [Server API and package map](server-api.md)

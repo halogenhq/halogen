@@ -4,12 +4,16 @@
     "index",
     "---Guides---",
     "panel-access",
+    "login",
     "password-reset",
     "email-verification",
+    "registration",
+    "profile",
     "email-change",
     "social-login",
     "password-confirmation",
     "impersonation",
+    "guest-access",
     "---Reference---",
     "policies"
   ]

@@ -39,71 +39,26 @@
     {
       "page": "concepts/performance",
       "phase": "P70",
-      "reason": "Go benchmark results and lean list queries remain open (T70.24)"
+      "reason": "its published budgets and benchmark need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, and its cost model T70.24's lean SQL projection and the streamed export by keyset"
     },
     {
       "page": "concepts/three-doors",
       "phase": "P59"
     },
     {
-      "page": "deployment/checklist",
-      "phase": "P70",
-      "reason": "halogen:doctor lacks the checks that deployment/doctor waits on"
-    },
-    {
-      "page": "deployment/deployment",
-      "phase": "P70",
-      "reason": "panel domains and the halogen:down and halogen:up commands need T70.41"
-    },
-    {
-      "page": "deployment/doctor",
-      "phase": "P70",
-      "reason": "the doctor lacks the plugin inventory (T70.40) and checks for workflow tables and imported rows (T70.24)"
-    },
-    {
-      "page": "deployment/index",
-      "phase": "P70",
-      "reason": "it leads to the deployment checklist, whose Go page waits too"
-    },
-    {
       "page": "deployment/performance",
       "phase": "P70",
-      "reason": "the Go measurements and streamed export by keyset remain open (T70.24)"
-    },
-    {
-      "page": "extending/asset-modules",
-      "phase": "P70",
-      "reason": "there is no AssertPluginConforms or Stock alerts plugin (T70.40), no panel stylesheet and no module stylesheet on another origin"
+      "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection, its export section the streamed export by keyset, and its compression section the bundle's compression, which the Go edition doesn't send yet"
     },
     {
       "page": "extending/custom-components",
       "phase": "P70",
-      "reason": "Go has no custom filter or layout (T70.25, T70.40), and make:halogen-component writes an entry or a render hook's component only, with no field, column, widget or custom element (T70.25)"
-    },
-    {
-      "page": "extending/custom-elements",
-      "phase": "P70",
-      "reason": "the generators don't read the renderer's stubs (T70.25)"
-    },
-    {
-      "page": "extending/generators",
-      "phase": "P70",
-      "reason": "component and custom page generation need the extensions.vite.config template (T70.25), and make:halogen-plugin needs standalone module generation (T70.40)"
-    },
-    {
-      "page": "extending/index",
-      "phase": "P70",
-      "reason": "component and theme generation need T70.25 and standalone plugin modules need T70.40"
-    },
-    {
-      "page": "extending/renderer-integration",
-      "phase": "P70",
-      "reason": "the generators don't read the renderer's stubs (T70.25)"
+      "reason": "CustomColumn has none of TextColumn's Tooltip, TooltipFunc, Description, DescriptionFunc, SearchableIndividually, WithoutGlobalSearch and WithoutSearchFolding, which its \"Add a column\" section sets on the stock bar (T70.25)"
     },
     {
       "page": "extending/themes",
       "phase": "P70",
-      "reason": "there is no make:halogen-theme (T70.40)"
+      "reason": "halogentest has no AssertThemeConforms, which its \"Check the theme\" section runs (T70.41)"
     },
     {
       "page": "forms/builder",
@@ -153,11 +108,6 @@
     {
       "page": "getting-started/coding-agents",
       "phase": "P57"
-    },
-    {
-      "page": "getting-started/example-apps",
-      "phase": "P70",
-      "reason": "Go Shop lacks the admin second factors (T70.35) and the stock alerts plugin with its CSV download (T70.40)"
     },
     {
       "page": "infolists/entry-basics",
@@ -233,139 +183,40 @@
       "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
     },
     {
-      "page": "pages/custom-pages",
-      "phase": "P70",
-      "reason": "make:halogen-page --custom lacks the client component and registration (T70.25), and generated page tests and make:halogen-action --page need T70.41"
-    },
-    {
-      "page": "pages/index",
-      "phase": "P70",
-      "reason": "schema pages need tables beside their forms (T70.17)"
-    },
-    {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "make:halogen-page lacks --form and --read-only, page titles lack catalog keys and UniqueIn lacks automatic tenant scoping (T70.41)"
-    },
-    {
-      "page": "panels/breadcrumbs",
-      "phase": "P70",
-      "reason": "record title callbacks and record-specific Edit and View headings need T70.41"
-    },
-    {
-      "page": "panels/clusters",
-      "phase": "P70",
-      "reason": "resources have no cluster setter and navigation items cannot target a cluster (T70.41)"
-    },
-    {
-      "page": "panels/command-palette",
-      "phase": "P70",
-      "reason": "the panel has no global search settings (T70.41)"
-    },
-    {
-      "page": "panels/configuration",
-      "phase": "P70",
-      "reason": "panel domains, general and authenticated middleware and RegistrationRouteSlug need T70.41"
-    },
-    {
-      "page": "panels/index",
-      "phase": "P70",
-      "reason": "its Reference group lists the configuration page, which Go has none of yet"
-    },
-    {
-      "page": "panels/languages",
-      "phase": "P70",
-      "reason": "page titles cannot use catalog keys and registration does not require explicit plural and navigation labels for translated model names (T70.41)"
-    },
-    {
-      "page": "panels/middleware",
-      "phase": "P70",
-      "reason": "Panel.Middleware and Panel.AuthMiddleware need T70.41"
-    },
-    {
-      "page": "panels/multiple-panels",
-      "phase": "P70",
-      "reason": "panel domains and typed links to resources and pages in another panel need T70.41"
-    },
-    {
-      "page": "panels/navigation",
-      "phase": "P70",
-      "reason": "navigation items cannot target clusters and group labels cannot use catalog keys (T70.41)"
-    },
-    {
-      "page": "plugins/build",
-      "phase": "P70"
-    },
-    {
-      "page": "plugins/index",
-      "phase": "P70"
-    },
-    {
-      "page": "plugins/install",
-      "phase": "P70"
+      "reason": "Page.Table takes only a source table, with no table over a resource that keeps to the resource's scope and policy, as Rust's PageTable::resource does in its low-stock report (T70.17)"
     },
     {
       "page": "plugins/publish",
-      "phase": "P70"
-    },
-    {
-      "page": "plugins/reference",
-      "phase": "P70"
-    },
-    {
-      "page": "realtime/collaborative-editing",
       "phase": "P70",
-      "reason": "halogen:install --collaboration needs to generate the draft migration (T70.41)"
-    },
-    {
-      "page": "realtime/discussions",
-      "phase": "P70",
-      "reason": "halogen:install --discussions needs to generate the discussion migration (T70.41)"
+      "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
     },
     {
       "page": "reference/boot-configuration",
-      "phase": "P70",
-      "reason": "panel domains and boot checks for panels sharing a path on the same host need T70.41"
-    },
-    {
-      "page": "reference/boot-errors",
-      "phase": "P70",
-      "reason": "the boot errors' catalogue pages aren't written (T70.43)"
+      "phase": "P70"
     },
     {
       "page": "reference/boot-forms",
-      "phase": "P70",
-      "reason": "the fix for missing collaborative drafts needs the migration from halogen:install --collaboration (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "reference/boot-resources",
-      "phase": "P70",
-      "reason": "registration does not reject a resource or page subscription override without a billing provider (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "reference/boot-tables",
-      "phase": "P70",
-      "reason": "custom search checks need T70.27, and the empty-state action check needs T70.10"
-    },
-    {
-      "page": "reference/commands",
-      "phase": "P70",
-      "reason": "theme and standalone plugin generation need T70.40, and storage migration flags, account and tenant page generators and maintenance commands need T70.41"
+      "phase": "P70"
     },
     {
       "page": "reference/configuration",
       "phase": "P70",
-      "reason": "panel domains need T70.41, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
+      "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"
     },
     {
       "page": "reference/filament-map",
       "phase": "P70",
-      "reason": "relationship repeaters need T70.14, themes and standalone plugins T70.40 and panel domains and passkeys T70.41"
-    },
-    {
-      "page": "reference/routes",
-      "phase": "P70",
-      "reason": "typed links to another panel and panel-wide middleware need T70.41"
+      "reason": "its rows for relationship repeaters and passkeys name what Go doesn't build: Repeater has no relation's records (T70.14) and there is no passkey provider (T70.41)"
     },
     {
       "page": "resources/activity-log",
@@ -533,21 +384,6 @@
       "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
     },
     {
-      "page": "tenancy/billing",
-      "phase": "P70",
-      "reason": "registration does not require a billing provider for a resource or page that explicitly requires or waives a subscription (T70.41)"
-    },
-    {
-      "page": "tenancy/ownership",
-      "phase": "P70",
-      "reason": "there is no public way to enter a tenant scope outside a request and ScopedQuery does not reject a missing tenant context (T70.41)"
-    },
-    {
-      "page": "tenancy/tenant-pages",
-      "phase": "P70",
-      "reason": "make:halogen-page lacks --tenant-registration and --tenant-profile (T70.41)"
-    },
-    {
       "page": "testing/accounts",
       "phase": "P70",
       "reason": "passkeys need T70.41, and Go Shop's second factors, which its challenge's sample passes, T70.35"
@@ -582,36 +418,12 @@
     {
       "page": "users-and-access/customize-auth-pages",
       "phase": "P70",
-      "reason": "the panel's own login fields need configurable defaults (T70.18)"
-    },
-    {
-      "page": "users-and-access/guest-access",
-      "phase": "P70",
-      "reason": "guest View pages lack the read-only form fallback and its policy-scoped relationship labels (T70.41)"
-    },
-    {
-      "page": "users-and-access/login",
-      "phase": "P70",
-      "reason": "the panel root view lacks the plain login form shown before the bundle loads (T70.41)"
+      "reason": "AccountPage puts its components above the panel's login fields and can't arrange or change them, as Rust's LoginFields does in \"Arrange the supplied fields\" (T70.18)"
     },
     {
       "page": "users-and-access/mfa",
       "phase": "P70",
-      "reason": "T70.34 covers app, recovery and email codes. The guide also needs passkeys (T70.41) and custom providers with profile actions (T70.40)"
-    },
-    {
-      "page": "users-and-access/profile",
-      "phase": "P70",
-      "reason": "make:halogen-page --profile and managing passkeys on the profile need T70.41"
-    },
-    {
-      "page": "users-and-access/registration",
-      "phase": "P70",
-      "reason": "make:halogen-page --registration, RegistrationRouteSlug and the EndsWith rule need T70.41"
-    },
-    {
-      "page": "widgets/write-a-widget",
-      "phase": "P70"
+      "reason": "Go has no passkey provider, Rust's PasskeyAuthentication (rust/halogen/src/auth/mfa/passkey.rs), which its \"Offer passkeys\" section needs (T70.41)"
     }
   ]
 }

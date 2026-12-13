@@ -23,15 +23,19 @@ Sign in at `/admin/login`. Both accounts use the password `password`.
 
 The seed gives the team eight categories, eighteen products, sixty customers and 320 orders. Each order has one to three items. The orders span six months, so the dashboard has sales to compare across weeks and months.
 
-Run `laravel queue:work` alongside the server for password reset emails, customer imports and exports above 50,000 orders. The database queue keeps jobs in the `jobs` table. The default `log` mailer writes the reset link to the application log.
+Run `laravel queue:work` alongside the server for password reset emails, sign-in codes, customer imports and exports above 50,000 orders. The database queue keeps jobs in the `jobs` table. The default `log` mailer writes the reset links and the codes to the application log.
 
 Use `laravel halogen:doctor` to check the models, indexes, policies and panel settings. Pass `--strict` to fail the command on findings. Run `laravel schedule:work` for hourly cleanup or `laravel halogen:prune` for a single pass. The panel removes abandoned uploads and clears export and import files older than a week.
 
 ## Explore the panel
 
-`admin/panel.go` registers the dashboard, resources, account pages, notifications and Store cluster. The logos for the two color schemes and the favicon live in `public`. The profile in the user menu lets team members change their name and password and read their sign-in address.
+`admin/panel.go` registers the dashboard, resources, account pages, notifications, the Store cluster and the Stock alerts plugin. The logos for the two color schemes and the favicon live in `public`.
 
-At `/admin`, the overview compares revenue, orders, customers and average order value over the last 30 days with the preceding 30. The charts show weekly revenue and orders by status. The dashboard and its widgets live in `admin/dashboard.go` and `admin/widgets`.
+At `/admin`, the overview compares revenue, orders, customers and average order value over the last 30 days with the preceding 30. The charts show weekly revenue and orders by status. The dashboard and its widgets live in `admin/dashboard.go` and `admin/widgets`. The bell in the top bar holds the team's notifications, kept in the `notifications` table.
+
+### Account
+
+The profile in the user menu lets team members change their name and password and read their sign-in address. Below them, each member can turn on a second factor: an authenticator app, with recovery codes for a lost device, or codes sent by email. A member who has one enters a code after the password at login.
 
 ### Sales
 
@@ -46,6 +50,10 @@ At `/admin`, the overview compares revenue, orders, customers and average order 
 - **Tags** lets the team browse the labels used to organize the catalog.
 
 Both roles can read the catalog, manage customers and handle orders. The policies in `policies` reserve catalog writes, shared order views and deletion of customers and orders for admins.
+
+### Stock alerts
+
+The plugin in `admin/plugins` shows the admins, at the end of the sidebar, how many active products run low on stock, and downloads their list as CSV, fewest units first, at `/admin/stock-alerts/low-stock`. The rest of the team sees no notice and gets a `403` from the download. A product runs low below 10 units unless `STOCK_ALERTS_THRESHOLD` sets another number, and the application refuses to start with `0`. The notice is a custom element, embedded from `admin/plugins/stock_alerts/dist`.
 
 ### Store
 
@@ -65,10 +73,11 @@ The guide includes Go source between `//#region <id>` and `//#endregion <id>` ma
 
 - `tests/scenes` builds the previewed examples and compares each with the corresponding part of the scene under `rust/examples/shop/previews`. Both editions use that preview.
 - The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role. It checks the responses against the shared cases.
-- The list tests in `admin` check permissions, saved views, group counts, totals, cell validation and category positions. The settings test follows the Store cluster to its page and checks both roles.
+- The list tests in `admin` check permissions, saved views, group counts, totals, cell validation and category positions. The settings test follows the Store cluster to its page and checks both roles, and the second factors' test turns on email codes from the profile and logs in with one.
+- The plugin's tests in `admin/plugins` check it against the plugin contract, its notice's props against `resources/js/halogen/stock-alerts-notice.schema.json`, the download for both roles and the threshold that stops the start.
 
 ## Limits of this example
 
 The Go catalog leaves out tag creation inside the product select, the product list's category column and product counts on tags. Products and customers have no trash or restore action. Foreign keys prevent deletion of records that orders or order items still reference. Customers also lack a region.
 
-The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification and second factors. Shop also omits the stock alerts plugin, AI client tokens, OAuth server and MCP server.
+The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification and passkeys. Shop also omits AI client tokens, the OAuth server and the MCP server.

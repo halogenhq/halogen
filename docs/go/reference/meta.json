@@ -6,10 +6,13 @@
     "contributing",
     "---Reference---",
     "server-api",
+    "commands",
     "optional-features",
     "databases",
     "events",
+    "routes",
     "---Diagnostics---",
+    "boot-errors",
     "boot-actions",
     "compile-errors"
   ]

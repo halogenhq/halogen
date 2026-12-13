@@ -1,0 +1,251 @@
+---
+title: Plugin registration and lifecycle
+description: The Plugin interface, its versions and value per panel, settings, installation, registration, the settings and widgets it adds, boot, routes and checks.
+type: reference
+related:
+  - plugins/build
+  - plugins/install
+  - extending/asset-modules
+  - testing/index
+  - reference/boot-errors
+prerequisites:
+  - plugins
+filament: Plugin
+---
+
+`halogen.Plugin[U]` groups a panel's registrations under an ID and a schema version, and `halogen.PluginInstaller` installs what the plugin brings to the application. Use [Build a plugin](build.md) for a complete store feature, and the [package's API](https://pkg.go.dev/halogenhq.dev/halogen#Plugin) for the exact signatures.
+
+## The trait
+
+A plugin is a value of a type of its own that implements `halogen.Plugin[U]`, and optionally the interfaces beside it:
+
+| Method | Of | Signature and role |
+|---|---|---|
+| `ID` | `Plugin[U]` | `func() string`, in kebab case, unique among a panel's plugins |
+| `Schema` | `Plugin[U]` | `func() int`, the schema version that the plugin's assets were built for |
+| `Register` | `Plugin[U]` | `func(panel *halogen.Panel[U])`, which adds what the plugin brings with the panel's setters |
+| `Install` | `PluginInstaller` | `func(app *laravel.Registrar) error`, which reads its settings and adds its migrations, listeners and commands |
+| `Boot` | `PluginBooter` | `func(panel halogen.PanelInfo) error`, which refuses a panel the plugin can't run in |
+| `CheckSettings` | `PluginSettings` | `func() error`, which refuses a value configured in code that can't hold |
+
+The value holds what the application sets in code. `U` is the panel's user type, and a plugin declares it as `models.User` for one application or as a type parameter for any.
+
+A plugin that adds a configured link files it under the group that the panel gives it:
+
+::include[../../../go/examples/shop/docs/plugins/reference/links/catalog_links.go#plugins/reference/1]{meta='title="admin/plugins/catalog_links.go"'}
+
+## Identity [#id]
+
+A panel refuses two plugins with one ID, the same plugin listed twice and an ID that isn't kebab case. Keep the ID stable across a plugin's releases and in both editions; it also namespaces the plugin's embedded files and custom elements. A plugin module's ID is its name without `halogen-`: `make:halogen-plugin --module` names an official plugin `halogen-<name>` and a community one `<vendor>-halogen-<name>`, so their IDs are `<name>` and `<vendor>-halogen-<name>`, and two modules of different names never share `/vendor/<id>/`.
+
+## Schema version [#schema]
+
+`Schema` states the contract that the plugin's assets implement, and each of its asset modules states the same number with `Schema(n)`. The boot refuses a plugin module without a version, a module whose version differs from the plugin's, and a plugin whose version differs from this Halogen's. A plugin without browser modules still states its version.
+
+## Module version [#version]
+
+The release of the module that the plugin ships in is the version that `halogen:doctor` reports beside its ID and schema version, which a plugin's bug report asks for first. The doctor reads it from the build information that Go records in every binary, by the plugin type's package path, so a plugin sets nothing for it. A plugin of your application, or a module that a replace directive points at a directory, reports `(devel)`. Nothing checks it: the schema version alone decides whether the plugin's assets match this Halogen.
+
+## Props' schemas [#manifest-dir]
+
+The conformance check reads each component's `<name>.schema.json` from the `fs.FS` that `halogentest.AssertPluginConforms` takes. A plugin of your application passes `os.DirFS("resources/js/halogen")` from its test's directory, and a plugin module passes the schemas it ships, read from its own directory in its own tests, so its props are checked wherever the test runs.
+
+## The plugin's value [#value]
+
+`Plugins(value)` adds the plugin as its own setters built it, as Filament's `$panel->plugin(Plugin::make()->...)` does. The value is the panel's: two panels list the same plugin with two values, and each panel's `Register` call receives its own. A setter takes what the application decides in code, such as a sidebar group, a render hook's place or a collection, chains through a pointer receiver and is named by what it takes, as the panel's own are. A setting that the deployment decides belongs to `Install` instead.
+
+A plugin's resources and pages are values that the plugin configures before it adds them, such as a page's `NavigationGroup`, `Slug` and `NavigationSort`, so a plugin's setters pass the application's choices on to them.
+
+## Reading the plugin [#reading-the-plugin]
+
+A plugin's page, handler, render hook or job reads the value that the request's panel listed with `halogen.PluginOf[P](ctx)`, as Filament's `Plugin::get()` does. Outside a panel's request, it reads the value of the first of the application's panels that registered with the plugin:
+
+::include[../../../go/examples/shop/docs/plugins/reference/reading/catalog_links.go#plugins/reference/2]{meta='title="admin/plugins/catalog_links.go"'}
+
+It fails when the panel of the request, or without one every panel, lacks the plugin:
+
+```text
+halogen: no panel of the application has a plugin of type *plugins.CatalogLinks
+```
+
+## Settings [#config]
+
+The deployment's settings are a type of the plugin's own, which `Install` reads from the registrar's environment and keeps with `Services`:
+
+::include[../../../go/examples/shop/docs/plugins/reference/settings/stock_alerts.go#plugins/reference/4]{meta='title="admin/plugins/stock_alerts.go"'}
+
+A handler, a hook's `PropsFunc` or a job reads them with `laravel.ServicesOf[*Settings](ctx)`. `Register` runs before `Install`, as the panel's setters run in your code, so a registration that needs a setting reads it at request time, as the catalog link's `URLFunc` does. A plugin without settings has no `Install`. A setting that the plugin requires and the deployment doesn't set, or that it can't run with, is `Install`'s error, which stops the startup.
+
+## Installation [#installation]
+
+A plugin installs what it brings to the application through the panel that lists it, with no package of its own in `laravel.Options.Packages`. As the application starts, the panel's `Register` checks the panel, then calls `Install` of each of its plugins, once for the plugin's ID, whichever panels list it, with the value of the first panel that does:
+
+::include[../../../go/examples/shop/docs/plugins/reference/banner/plugin.go#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/go/plugin.go"'}
+
+The registrar adds the plugin's `Migrations`, `Listeners`, `Commands`, `Jobs` and `Services`, and the application's `migrate` runs the plugin's migrations among its own, in the order of their names. Laravel for Go's [packages guide](https://laravel.com/go/docs/0.x/packages) documents what the `Registrar` offers.
+
+A plugin may list another in its `Register`, as a suite adds its parts. The panel installs each plugin that any plugin lists, so the parts' `Install` runs like the suite's.
+
+## Registration [#register]
+
+`Register` adds the plugin's resources, pages, render hooks, routes, navigation items, widgets, stylesheets and asset modules through the panel's own setters. `Plugins` calls it at once, in the order the plugins are listed, after the panel's setters that came before it in your code; a plugin that lists another registers it inside its own `Register`. What a plugin adds goes through the panel's checks as the application's own does, and the boot report names the plugin beside each problem it causes.
+
+## The panel's settings [#settings]
+
+A plugin sets the panel's settings with the setters your panel uses. Some setters add to what the panel holds, and the others hold one value, which your panel or one plugin sets.
+
+### Settings that add up
+
+| Setter | Adds |
+|---|---|
+| `NavigationGroups` | Sidebar groups, after those declared before. A group whose label a group declared before has adds nothing: the first keeps its place, its icon and its collapsing |
+| `NavigationItems` | Sidebar items beside the resources', after them in their group unless their sort says otherwise |
+| `MultiFactorAuthenticationProvider` | A second factor after the panel's providers, or the panel's only one when it has none |
+| `ContentSecurityPolicy` | What its function adds to the policy it receives, as the panel and the plugins before it left it |
+| `Widgets` | Widgets of the home dashboard, after the dashboard's own, as [Dashboard widgets](#widgets) describes |
+| `ResourcesFunc` | Header, record and bulk actions and columns on every resource's pages, the plugins' resources among them |
+| `AuthorizeFunc` | A hook that answers the panel's policy checks ahead of the policies, after the hooks added before |
+
+A plugin that files its link under a group of the shop's declares that group, so the sidebar has it on a panel that doesn't, and keeps the panel's own where it does:
+
+::include[../../../go/examples/shop/docs/plugins/reference/supplier/supplier_catalog.go#plugins/reference/7]{meta='title="admin/plugins/supplier_catalog.go"'}
+
+On Shop's panel, which declares Catalog with the `store` icon, the group keeps that icon and its place, and the link joins its items; on a panel that declares no Catalog, the plugin's group follows the panel's groups with the `package` icon. The policy keeps the sources that the panel allowed, and allows the supplier's images too. A function that builds a policy of its own, rather than adding to the one it receives, drops the sources before it and fails the boot, as does a plugin's change to where the reports go or whether the policy only reports, after the panel set them. A provider of a second factor whose ID is `app`, `email` or not kebab case fails the boot too, whoever adds it.
+
+### Settings of one value
+
+Every other setting holds one value: the brand's name and logos, the favicon, the touch icon and the manifest, `Colors`, `Theme`, the default theme mode and the theme switcher, `ThemeColor`, the fonts, `Density`, the content widths and the sidebar, `FormDefaults`, the panel's path, domain and renderer, its locale, formatting locale and time zone, the login and password reset pages, the login, registration and password reset slugs, the login field and its limit, the profile, `MultiFactorAuthentication` as a whole, the tenants' settings and billing, where the toasts, the bell and the user menu sit, the files disk and the upload limit, the session lock, the activity log, the saved views, the collaborative drafts, the home URL and `NavigationFunc`. A later call of the panel's replaces its earlier one. A plugin that sets one of them after your panel did, or after another plugin did, fails the boot, which names the panel, the plugin and the setting:
+
+```text
+halogen: the admin panel: the midnight-theme plugin: it sets Colors, which the panel sets as well: keep one, by dropping the panel's or by configuring the plugin without its own
+```
+
+Your panel settles it: drop its own call and leave the setting to the plugin, or configure the plugin without its own value, through a setter that the plugin offers. On a panel that leaves the colors unset, a theme plugin that sets them boots.
+
+## Dashboard widgets [#widgets]
+
+`Panel.Widgets` adds widgets to the panel's home dashboard, after the widgets that the dashboard lists, as Filament's `$panel->widgets()` does. It is how a plugin brings a widget to your dashboard. `widgets.New(w)` sets the widget's options as a dashboard's do, such as `Eager()` or `VisibleFor`. The widget reads no dashboard's filters, so its context's filters are `struct{}`:
+
+::include[../../../go/examples/shop/docs/plugins/reference/widgets/stock_alerts.go#plugins/reference/9]{meta='title="admin/plugins/stock_alerts.go"'}
+
+The home dashboard leaves out a panel's widget whose name its `WithoutPanelWidgets` lists, such as `out-of-stock`, the name of the `OutOfStock` type in kebab case:
+
+::include[../../../go/examples/shop/docs/plugins/reference/dashboard/dashboard.go#plugins/reference/10]{meta='title="admin/dashboard.go"'}
+
+A dashboard at a slug of its own shows none of the panel's widgets, and a panel without a home dashboard refuses them. The boot refuses two widgets of one name on the home dashboard, a `WithoutPanelWidgets` on a dashboard at a slug, and one that names a widget the panel doesn't add:
+
+```text
+halogen: the admin panel's home dashboard leaves out the widget out-of-stock, which the panel's Widgets don't add
+```
+
+A custom widget's component goes through the same asset module check as the plugin's other components. [Build a dashboard](../widgets/dashboards.md) describes the home dashboard and its grid.
+
+## Startup hook [#boot]
+
+A plugin's `Boot` runs once the panel's boot check has passed and its plugins installed, with the panel as its plugins made it, and refuses what the plugin can't run with:
+
+::include[../../../go/examples/shop/docs/plugins/reference/boot/stock_alerts.go#plugins/reference/12]{meta='title="admin/plugins/stock_alerts.go"'}
+
+An error stops the startup, naming the panel and the plugin:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the shops panel's stock-alerts plugin: the panel shops has tenants, and Stock alerts counts every store's products
+```
+
+The panel's own `OnBoot` functions run after its plugins' boots and read the same `PanelInfo`. Load per-request data in the request's functions, never at boot.
+
+`halogen.PanelInfo` holds what a plugin checks at boot:
+
+| Field or method | Holds |
+|---|---|
+| `ID` | The panel's ID, such as `admin` |
+| `Path` | Its path, such as `/admin` |
+| `Domain` | The host it answers on alone, empty for every host |
+| `BrandName` | Its brand's name |
+| `Renderer` | Its renderer, whose `ID()` names it, such as `react`, or nil |
+| `Locale`, `Locales` | Its default locale, and the locales it has messages for |
+| `HasTenancy()`, `TenantModel` | Whether its users work inside tenants, and the tenants' model's `reflect.Type` |
+| `Resources`, `HasResource(slug)` | Its resources, its plugins' among them, and whether it has one of a slug |
+| `Plugins`, `HasPlugin(id)` | Its plugins' IDs, and whether it lists one of an ID |
+
+## Adding a plugin
+
+`Plugins` takes values of `halogen.Plugin[U]` for the panel's user type, so the compiler refuses a plugin of another user type. The boot refuses a value that the panel lists twice:
+
+```text
+halogen: the admin panel: the stock-alerts plugin (plugins.StockAlerts) is added twice: add it once
+```
+
+The panel's ID is `halogen.NewPanel`'s first argument, so a plugin's `Register` always sees it.
+
+## Routes
+
+`Panel.Routes` mounts routes for guests and users alike; `AuthenticatedRoutes` admits signed-in users whom the panel lets in. Both run the panel's own session, locale, CSRF, Inertia and Content Security Policy middleware, under the panel's path, and the routes' names join the panel's prefix, `halogen.admin.`:
+
+::include[../../../go/examples/shop/docs/plugins/reference/routes/panel.go#plugins/reference/14]{meta='title="admin/panel.go"'}
+
+A fixed route answers before a resource's slug. A plugin's routes sit outside the tenant group and identify no tenant: use a tenant's page for records that a tenant owns. Each handler authorizes its own operation beyond the panel's admission, as Stock alerts' download does with `auth.Authorize`.
+
+## Asset modules
+
+A plugin's components come from its own asset modules, which it adds with `AssetModules` in `Register`. A plugin may carry a module for each renderer it supports and custom elements for the others: a panel loads the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. So one component can ship as a React component and as a custom element without registering twice. Two modules that a page loads and that list one name fail the boot. [Targets](../extending/asset-modules.md#targets) shows a plugin with both kinds.
+
+## Stylesheets
+
+`AssetModule.Stylesheets` links a module's CSS after the panel's stylesheet, and `Panel.Stylesheet` links CSS of its own after the modules'. The page links each stylesheet's URL once, however many modules list it, and only the stylesheets of the modules that it loads. A plugin compiles its stylesheet on `@halogenhq/core/plugin.css` with the Tailwind CLI, as [Styling a plugin](../extending/asset-modules.md#styling-a-plugin) shows. Local files are checked and versioned by their content; a URL on another origin must be allowed by the policy's `style-src`.
+
+## A plugin of any panel
+
+A plugin generic over the user type serves every panel. `auth.Authenticatable` is the constraint that a panel's users meet, and a plugin that needs more of the user names an interface of its own that embeds it:
+
+::include[../../../go/examples/shop/docs/plugins/reference/statuslink/plugin.go#plugins/reference/15]{meta='title="go/plugin.go"'}
+
+The application lists it as `statuslink.New[models.User]()`. A concrete plugin takes `*halogen.Panel[models.User]` in its `Register` instead.
+
+## Tenants
+
+A resource that a plugin adds to a panel with tenants says which tenant owns its records, or the boot fails:
+
+```text
+halogen: the shops panel's catalog-tags plugin's tags resource doesn't say which tenant owns its records: name what holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope
+```
+
+A plugin's route identifies no tenant by itself, and a plugin that can't serve a panel with tenants refuses it in `Boot` with `HasTenancy`.
+
+## Write events
+
+A plugin listens to the resources' write events with the listeners that its `Install` adds with `Listeners`. A listener that `laravel.ListenAtDispatch` makes runs inside the write's transaction, so its own writes commit or roll back with the record. In a tenant request, `tenancy.Key` reads the tenant's key from the context. An event names its resource by slug, so a plugin that follows one of the application's resources compares the event's `Resource` with that resource's slug. [Server events](../reference/events.md) lists the events.
+
+## What the boot checks
+
+| Check | The report names |
+|---|---|
+| A plugin listed twice, or two with one ID | The plugins and the ID |
+| An ID that isn't kebab case | The plugin and the ID |
+| An incompatible schema version | The plugin, its bundle's version and this Halogen's |
+| A plugin's module without a version, or with another than the plugin's | The plugin and the module |
+| A slug that a page or resource shares | Both owners and the slug |
+| A setting of one value that the panel or another plugin sets as well | The plugin, the setting and who set it first |
+| A policy that drops a source allowed before it | The panel and the plugin |
+| A second factor whose ID isn't the provider's own in kebab case | The ID |
+| Two widgets of one name, or a `WithoutPanelWidgets` that leaves out no widget of the panel | The widget's name |
+| A component that the plugin's loaded modules don't list | The owner, the component and the renderer |
+| Two loaded modules that list one name | Both modules and the name |
+| A module's embedded file, stylesheet or namespace | The module and the path |
+| A resource without tenant ownership | The resource |
+| A value that `CheckSettings` refuses | The panel, the plugin and the error |
+| A problem of what the plugin adds | The plugin, then the problem |
+
+`Install` and `Boot` run once the check passes, and their errors stop the startup with the panel's and the plugin's names. The panel reports every problem of the check at once, joined with `errors.Join`. [Diagnose a failed boot](../reference/boot-errors.md) lists the diagnostics.
+
+## Testing
+
+`halogentest.AssertPluginConforms(t, panel, id, schemas)` checks the plugin of `id` as `panel` lists it, with the value the test configures: the panel boots, as `AssertPanelBoots` checks, the plugin's schema version is this Halogen's, its resources' and render hooks' schemas read as the contract describes them, and the props that the panel sets once on the plugin's components are what their schemas in `schemas` describe. The test builds the panel, of any ID, with a tenant or with the application's resources that a plugin generic over them needs. It runs neither `Install` nor `Boot`, nor reads the public directory. Test a configured value, its branches and its startup on your panel: `halogentest.AssertPanelBoots` reports a setting that your panel and the plugin both set, `laravel.New` returns `Install`'s and `Boot`'s errors, and `halogentest.AssertWidgetVisible[W]` finds a plugin's widget on your home dashboard. [Testing a panel](../testing/index.md) describes the test kit.
+
+## See also
+
+- How-to: [Build a plugin](build.md)
+- How-to: [Install and configure a plugin](install.md)
+- Reference: [Register and serve asset modules](../extending/asset-modules.md)
+- How-to: [Build a dashboard](../widgets/dashboards.md)
+- Explanation: [Testing a panel](../testing/index.md)

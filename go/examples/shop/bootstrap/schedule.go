@@ -1,5 +1,6 @@
 package bootstrap
 
+//#region reference/commands/19
 //#region deployment/workers/6
 import (
 	"context"
@@ -16,3 +17,4 @@ func Schedule(_ context.Context, s *schedule.Schedule) {
 }
 
 //#endregion deployment/workers/6
+//#endregion reference/commands/19

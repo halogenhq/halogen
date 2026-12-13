@@ -2,12 +2,15 @@
 // orders, looks after the customers and keeps the catalog.
 package admin
 
+//#region panels/index/1
 import (
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/savedviews"
 
+	"shop/admin/plugins"
 	"shop/models"
 	"shop/policies"
 )
@@ -19,9 +22,12 @@ import (
 // the store's settings, which an admin changes. It wears the shop's logo,
 // favicon and blue from the public directory. A member resets a forgotten
 // password from the login page, keeps their name and password on their
-// profile, and finds what waits for them, such as a product that runs low,
-// behind the bell. Its pickers leave out the seconds, since orders are placed
-// and shipped to the minute.
+// profile, where they turn on a second factor, codes from an authenticator
+// app with recovery codes or codes by email, and finds what waits for them,
+// such as a product that runs low, behind the bell. Its pickers leave out
+// the seconds, since orders are placed and shipped to the minute. The Stock
+// alerts plugin tells the admins at the end of the sidebar how many products
+// run low, and downloads their list.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		BrandName("Shop").
@@ -37,10 +43,16 @@ func Panel() *halogen.Panel[models.User] {
 		).
 		PasswordReset().
 		Profile(ProfilePage()).
+		MultiFactorAuthentication(auth.NewMultiFactorAuthentication[models.User]().
+			App(auth.NewAppAuthentication().Recoverable()).
+			Email(auth.NewEmailAuthentication())).
 		FormDefaults(halogen.NewFormDefaults().WithoutSeconds()).
 		DatabaseNotifications(Notifications).
 		SavedViews(savedviews.New("saved_views")).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
-		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings")))
+		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings"))).
+		Plugins(plugins.New())
 }
+
+//#endregion panels/index/1
