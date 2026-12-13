@@ -263,7 +263,7 @@ describe('cards', () => {
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
     });
 
-    it('floats the actions on the first line and keeps the meta on one baseline, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
+    it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
         onPhone();
         renderTable(undefined, {
             columns: [
@@ -281,7 +281,8 @@ describe('cards', () => {
         expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
         expect(menu.className.split(' ')).not.toContain('size-control-sm');
         const meta = within(card).getByRole('definition');
-        expect(meta.closest('dl')!.className).toContain('items-baseline');
+        expect(meta.closest('dl')!.className.split(' ')).toContain('items-center');
+        expect(meta.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
     });
