@@ -62,6 +62,9 @@
     "command_palette.create": "Create :label",
     "command_palette.navigation": "Pages",
     "command_palette.help": "Help",
+    "command_palette.keys.move": "Move",
+    "command_palette.keys.open": "Open",
+    "command_palette.keys.close": "Close",
 
     "global_search.searching": "Searching the records…",
     "global_search.empty": "No records match",

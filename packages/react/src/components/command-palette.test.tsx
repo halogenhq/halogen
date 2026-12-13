@@ -294,6 +294,19 @@ describe('CommandPalette', () => {
         });
     });
 
+    it('searches in a field without a fill, named by its placeholder, over hints for the keys that drive it', () => {
+        page();
+        palette();
+        const input = screen.getByRole('combobox', { name: 'Type a page, an action or a record…' });
+        expect(input.closest('.bg-input\\/30')).toBeNull();
+        expect(input.closest('[data-slot="input-group"]')?.className).toContain('dark:bg-transparent');
+        const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;
+        // UI SDK wraps a key's name in a left-to-right isolate.
+        expect(hints.textContent).toBe('MoveOpen\u2066Esc\u2069Close');
+        expect(hints.querySelectorAll('[data-slot="kbd"]')).toHaveLength(4);
+        expect(hints.className).toContain('max-md:hidden');
+    });
+
     // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,
     // which `checkPattern`'s combobox doesn't describe: the combobox's own parts are checked by hand.
     it('is a combobox over an always-shown listbox in a modal dialog, which Escape closes back to the focus', async () => {
