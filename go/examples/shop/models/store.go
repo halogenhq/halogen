@@ -33,9 +33,7 @@ func (u *User) stores() *model.Builder[Store] {
 	if u.Role == RoleAdmin {
 		return stores
 	}
-	return stores.WhereHas("users", func(team *model.Builder[User]) *model.Builder[User] {
-		return team.WhereEq("users.id", u.ID)
-	})
+	return stores.WhereRelationEq("users", "users.id", u.ID)
 }
 
 // Tenants lists the shops this team member can enter.

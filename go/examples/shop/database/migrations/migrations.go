@@ -283,7 +283,7 @@ func addDeliveryToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
 		table.String("shipping_method").Default("standard")
 		table.Boolean("gift_wrap").Default(false)
-		table.Time("deliver_after").Nullable()
+		table.Time("deliver_after").Precision(0).Nullable()
 		table.ForeignID("user_id").Nullable().References("users").NullOnDelete()
 	})
 }

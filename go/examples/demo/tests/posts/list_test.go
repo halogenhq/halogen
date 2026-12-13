@@ -35,19 +35,9 @@ func TestTheStageFilterKeepsThePostsOfTheChosenStages(t *testing.T) {
 	halogentest.AssertCanSeeTableRecords(t, pitches, 58, 2)
 }
 
-// zephyr writes a post in The Forge under title, which a search for zephyr
-// finds among the seed's, published at published, or a draft when nil.
-func zephyr(t *testing.T, ctx context.Context, title string, published *time.Time) {
+func postBy(t *testing.T, ctx context.Context, writer *models.User, title string, published *time.Time) {
 	t.Helper()
-	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writer, err := model.Query[models.User]().WhereEq("role", "editor").First(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	post := models.Post{PublicationID: forge.ID, UserID: writer.ID, Title: title, Slug: models.Slug(title), Stage: models.StageDraft}
+	post := models.Post{PublicationID: forgeID(t, ctx), UserID: writer.ID, Title: title, Slug: models.Slug(title), Stage: models.StageDraft}
 	if published != nil {
 		post.Stage, post.Published, post.PublishedAt = models.StageReady, true, published
 	}
@@ -60,16 +50,17 @@ func TestDraftsWithoutAPublicationDateComeLastEitherWay(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	now := time.Now()
-	zephyr(t, ctx, "Zephyr older", new(now.Add(-48*time.Hour)))
-	zephyr(t, ctx, "Zephyr newer", new(now.Add(-time.Hour)))
-	zephyr(t, ctx, "Zephyr draft", nil)
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	writer := newStaff(t, client, models.RoleAuthor, "zephyr@example.test")
+	postBy(t, ctx, writer, "Zephyr older", new(now.Add(-48*time.Hour)))
+	postBy(t, ctx, writer, "Zephyr newer", new(now.Add(-time.Hour)))
+	postBy(t, ctx, writer, "Zephyr draft", nil)
+	author := staffAt(client, writer)
 
 	for sort, titles := range map[string][]string{
 		"published_at":  {"Zephyr older", "Zephyr newer", "Zephyr draft"},
 		"-published_at": {"Zephyr newer", "Zephyr older", "Zephyr draft"},
 	} {
-		list := editor.Get("/admin/forge/posts?search=zephyr&sort=" + sort).AssertOK()
+		list := author.Get("/admin/forge/posts?sort=" + sort).AssertOK()
 		for i, title := range titles {
 			list.AssertProp("records.data."+strconv.Itoa(i)+".title", title)
 		}
@@ -79,16 +70,17 @@ func TestDraftsWithoutAPublicationDateComeLastEitherWay(t *testing.T) {
 func TestTitlesSortAlphabeticallyWhateverTheirCase(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
+	writer := newStaff(t, client, models.RoleAuthor, "zephyr@example.test")
 	for _, title := range []string{"banana bread, zephyr", "Apple pie, zephyr", "Cherry tart, zephyr", "apricot jam, zephyr"} {
-		zephyr(t, ctx, title, nil)
+		postBy(t, ctx, writer, title, nil)
 	}
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	author := staffAt(client, writer)
 
 	for sort, titles := range map[string][]string{
 		"title":  {"Apple pie, zephyr", "apricot jam, zephyr", "banana bread, zephyr", "Cherry tart, zephyr"},
 		"-title": {"Cherry tart, zephyr", "banana bread, zephyr", "apricot jam, zephyr", "Apple pie, zephyr"},
 	} {
-		list := editor.Get("/admin/forge/posts?search=zephyr&sort=" + sort).AssertOK()
+		list := author.Get("/admin/forge/posts?sort=" + sort).AssertOK()
 		for i, title := range titles {
 			list.AssertProp("records.data."+strconv.Itoa(i)+".title", title)
 		}

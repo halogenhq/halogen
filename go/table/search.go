@@ -53,8 +53,8 @@ func (c *TextColumn) WithoutGlobalSearch() *TextColumn {
 //     reads from the models that the application lists as Searchable.
 //
 // In each mode, a relationship's column matches the related records whose
-// column contains a word, and a column that isn't text a word that its
-// text contains.
+// column contains a word. A full-text search matches a number or boolean
+// by value. Other modes look for the word in the value's text.
 func (t *Table) SearchMode(mode schema.SearchMode) *Table {
 	t.searchMode = mode
 
