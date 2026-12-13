@@ -11,19 +11,36 @@ import { test as base, expect, type BrowserContext, type Cookie, type Locator, t
 export { expect };
 
 /**
+ * What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
+ * control.
+ */
+const FAILED_LOAD = /^(HttpNetworkError: Network error|TypeError: Importing a module script failed|TypeError: Load failed)|due to access control checks/;
+
+/**
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
- * fails on any of them, apart from those it allows as the ones it causes.
+ * fails on any of them, apart from those it allows as the ones it causes. WebKit cancels the loads of a page that a
+ * test leaves while it still loads, and reports each as the page's error, which Chromium doesn't; a failed load that
+ * follows a cancelled one on its page within a second is that, and not the panel's.
  */
 export class BrowserErrors {
     readonly messages: string[] = [];
     private readonly allowed: RegExp[] = [];
     private readonly watched = new WeakSet<BrowserContext>();
+    private readonly cancelled = new WeakMap<Page, number>();
 
     watch(context: BrowserContext) {
         if (this.watched.has(context)) return;
         this.watched.add(context);
-        context.on('console', (message) => message.type() === 'error' && this.messages.push(message.text()));
-        context.on('weberror', (error) => this.messages.push(error.error().message));
+        const report = (page: Page | null, message: string) => {
+            const left = page && Date.now() - (this.cancelled.get(page) ?? -Infinity) < 1_000;
+            if (!(left && FAILED_LOAD.test(message))) this.messages.push(message);
+        };
+        context.on('requestfailed', (request) => {
+            const page = request.frame().page();
+            if (request.failure()?.errorText === 'Load request cancelled') this.cancelled.set(page, Date.now());
+        });
+        context.on('console', (message) => message.type() === 'error' && report(message.page(), message.text()));
+        context.on('weberror', (error) => report(error.page(), error.error().message));
         context.on('request', (request) => {
             if (/:517\d\//.test(request.url())) this.messages.push(`a request to a Vite dev server: ${request.url()}`);
         });
@@ -128,7 +145,7 @@ export function authenticationCode(secret: string, step = period()) {
  * test, so the record lives in a file rather than in the worker's memory, where the next worker's first login would
  * spend the same code again and be refused.
  */
-const spentCodes = (page: Page) => join(tmpdir(), `halogen-e2e-codes-${new URL(page.url()).port}.json`);
+const spentCodes = (url: string) => join(tmpdir(), `halogen-e2e-codes-${new URL(url).port}.json`);
 
 function readSpent(file: string): Record<string, number> {
     try {
@@ -138,11 +155,16 @@ function readSpent(file: string): Record<string, number> {
     }
 }
 
+/** Waits, away from any page, for a period whose code `secret` hasn't spent on the server at `url`. */
+async function unspentPeriod(url: string, secret: string) {
+    const last = readSpent(spentCodes(url))[secret] ?? -1;
+    if (period() <= last) await new Promise((resolve) => setTimeout(resolve, (last + 1) * 30_000 - Date.now() + 250));
+}
+
 /** The code of `secret` in a period that none of the run's logins spent yet, waiting for one if need be. */
 export async function freshCode(page: Page, secret: string) {
-    const file = spentCodes(page);
-    const last = readSpent(file)[secret] ?? -1;
-    if (period() <= last) await page.waitForTimeout((last + 1) * 30_000 - Date.now() + 250);
+    await unspentPeriod(page.url(), secret);
+    const file = spentCodes(page.url());
     const step = period();
     writeFileSync(file, JSON.stringify({ ...readSpent(file), [secret]: step }));
     return authenticationCode(secret, step);
@@ -196,6 +218,9 @@ export async function logIn(page: Page, email = 'test@example.com') {
 
 /** Logs in from a fresh browser context without sharing the run's session or its flash data. */
 export async function logInFresh(page: Page, email = 'test@example.com') {
+    // The wait for a code comes before the login rather than on the challenge: WebKit, which reaches the Forge through
+    // the Linux image's connection, fails the requests that a page sends after idling that long.
+    if (SECRETS[email]) await unspentPeriod(test.info().project.use.baseURL!, SECRETS[email]);
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password');
@@ -203,6 +228,28 @@ export async function logInFresh(page: Page, email = 'test@example.com') {
     if (SECRETS[email]) await passChallenge(page, email);
     await page.waitForURL('/admin/forge');
     await dashboardReady(page);
+}
+
+/**
+ * Draws the pages that `page` opens in the compact density, as `Panel::density(Density::Compact)` has the shell do: the
+ * shell's root, the app's, the auth pages' or the error page's, carries the panel's density, and a table's own density,
+ * inside it, stays.
+ */
+export function compactDensity(page: Page) {
+    return page.addInitScript(() => {
+        const compact = () => {
+            for (const root of document.querySelectorAll('[data-halogen-density="comfortable"]')) {
+                if (!root.parentElement?.closest('[data-halogen-density]')) {
+                    root.setAttribute('data-halogen-density', 'compact');
+                }
+            }
+        };
+        new MutationObserver(compact).observe(document, {
+            subtree: true,
+            childList: true,
+            attributeFilter: ['data-halogen-density'],
+        });
+    });
 }
 
 /** The sidebar's navigation, in the panel's language. */

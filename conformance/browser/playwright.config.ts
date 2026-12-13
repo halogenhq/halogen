@@ -8,8 +8,9 @@ import { backend } from './backend';
 
 /**
  * The renderers that the panel runs on. Each has its projects, named by its ID, its server and its own screenshot
- * baselines, under `__screenshots__/{projectName}/`. A scenario about one renderer's internals carries the renderer's
- * tag, such as `@react`, and runs only in that renderer's projects.
+ * baselines, Chromium's under `__screenshots__/{projectName}/` and WebKit's under `__screenshots__/{projectName}-webkit/`.
+ * A scenario about one renderer's internals carries the renderer's tag, such as `@react`, and runs only in that
+ * renderer's projects.
  */
 const renderers = ['react'];
 
@@ -39,13 +40,19 @@ const reverb = {
     REVERB_SCHEME: 'http',
 };
 
-// Rendering differs between operating systems, so the screenshots come from one browser wherever the suite runs:
-// Playwright's Linux image, of the release installed here, which `run-server` serves from Docker. The visual scenarios
-// connect to it, and it reaches the Forge on the host through that connection. It listens 1000 ports above the Forge, so
-// that runs on different ports don't share it. The baselines are its arm64 build's, which an Apple silicon Mac and
-// CI's arm64 runner both run natively; rendering differs between CPUs too.
+// Rendering differs between operating systems, so the screenshots come from one place wherever the suite runs:
+// Playwright's Linux image, of the release installed here, which `run-server` serves from Docker with its Chromium and
+// its WebKit. The visual scenarios connect to it, and so do WebKit's layout scenarios, since the image brings WebKit
+// where the host installs Chromium alone; the browser it launches is the one that the project names. It reaches the
+// Forge on the host through that connection, and listens 1000 ports above the Forge, so that runs on different ports
+// don't share it. The baselines are its arm64 build's, which an Apple silicon Mac and CI's arm64 runner both run
+// natively; rendering differs between CPUs too.
 const playwright = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 const browserPort = port + 1000;
+const image = { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' };
+
+// The scenarios that hold the layout, the targets, axe and the joined controls to the panel's rules in WebKit too.
+const webkitLayout = ['reflow.spec.ts', 'accessibility.spec.ts', 'joined-controls.spec.ts'];
 
 /**
  * The database that `migrate:fresh --seed` empties for the run, on the engine the Forge was built for: Postgres by
@@ -71,22 +78,36 @@ export default defineConfig({
     reporter: process.env.CI ? [['github'], ['list']] : 'list',
     snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
     use: { browserName: 'chromium', trace: 'retain-on-failure' },
+    // Each renderer's screenshots in Chromium and then in WebKit, both in the image; then every scenario in the local
+    // Chromium; then the layout scenarios in the image's WebKit.
     projects: [
-        ...renderers.map((renderer, index) => ({
-            name: renderer,
-            testMatch: 'visual.spec.ts',
-            grepInvert: others(renderer),
-            use: {
-                baseURL: baseURL(index),
-                connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' },
+        ...renderers.flatMap((renderer, index) => [
+            {
+                name: renderer,
+                testMatch: 'visual.spec.ts',
+                grepInvert: others(renderer),
+                use: { baseURL: baseURL(index), connectOptions: image },
             },
-        })),
+            {
+                name: renderer,
+                testMatch: 'visual.spec.ts',
+                grepInvert: others(renderer),
+                snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}-webkit/{testFilePath}/{arg}{ext}',
+                use: { browserName: 'webkit' as const, baseURL: baseURL(index), connectOptions: image },
+            },
+        ]),
         ...renderers.map((renderer, index) => ({
             name: renderer,
             testMatch: '*.spec.ts',
             testIgnore: 'visual.spec.ts',
             grepInvert: others(renderer),
             use: { baseURL: baseURL(index) },
+        })),
+        ...renderers.map((renderer, index) => ({
+            name: renderer,
+            testMatch: webkitLayout,
+            grepInvert: others(renderer),
+            use: { browserName: 'webkit' as const, baseURL: baseURL(index), connectOptions: image },
         })),
     ],
     webServer: [
