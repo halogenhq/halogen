@@ -26,3 +26,8 @@ it("tops the title's row and centres the actions on the title's first line", asy
 it("keeps a description's last word off a line of its own", async () => {
     expect(rule(await compiled(['page-description']), '.page-description')).toContain('text-wrap: pretty;');
 });
+
+it('takes no gap of the row for actions that the user may run none of', async () => {
+    const css = await compiled(['page-header-actions']);
+    expect(css).toMatch(/\.page-header-actions \{[\s\S]*?&:empty \{\s*display: none;/);
+});

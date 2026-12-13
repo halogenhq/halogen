@@ -56,13 +56,18 @@
 /*
  * The actions take a share of the row that doesn't depend on how many fit, so the toolbar inside measures the room the
  * header gives it. Beside the title they are as tall as its first line, which centres a shorter control on it. The
- * rules name the toolbar's group, so they never reach a confirmation that opens in place among these children.
+ * rules name the toolbar's group, so they never reach a confirmation that opens in place among these children. A page
+ * whose user may run none of its actions leaves the box empty, which then takes no gap of the row.
  */
 @utility page-header-actions {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
+
+    &:empty {
+        display: none;
+    }
 
     & > [role='group'] {
         flex: 1 1 auto;
