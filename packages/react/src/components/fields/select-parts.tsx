@@ -166,7 +166,7 @@ export function Chips({
                 aria-invalid={choice.invalid}
                 aria-describedby={choice.describedBy}
                 placeholder={locked ? undefined : placeholder}
-                className="bg-transparent placeholder:text-muted-foreground"
+                className="bg-transparent placeholder:text-muted-foreground max-md:text-base"
             />
         </ComboboxChips>
     );

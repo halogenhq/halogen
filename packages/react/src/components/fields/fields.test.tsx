@@ -852,7 +852,7 @@ describe('SelectField', () => {
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
     });
 
-    it("draws a plain and a searchable select's clear at one size, and their text at the inputs' size on a phone", () => {
+    it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
         const look = (component: Select) => {
             controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
             const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
@@ -865,6 +865,10 @@ describe('SelectField', () => {
         expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
         expect(plain.trigger).toContain('max-md:text-base');
         expect(searchable.trigger).toContain('text-base');
+        controlled(['draft'], (props) => (
+            <SelectField component={{ ...base, options, multiple: true } as Select} optionsUrl={url} {...props} />
+        ));
+        expect(screen.getByRole('combobox').className.split(' ')).toContain('max-md:text-base');
     });
 
     it('writes a list from a multiple select', async () => {
