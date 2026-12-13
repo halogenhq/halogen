@@ -9,6 +9,8 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -235,5 +237,28 @@ func TestALayoutAndAFieldSpanColumnsByTheContainersSize(t *testing.T) {
 		if got := component(t, bound, i)["columnSpan"]; !reflect.DeepEqual(got, map[string]any{"default": 1.0, "lg": 2.0}) {
 			t.Errorf("component %d spans %v", i, got)
 		}
+	}
+}
+
+func TestACalloutsHeadingAndDescriptionReadACatalogInEachRequest(t *testing.T) {
+	catalog := i18n.NewCatalog("portal", "sign_up.heading", "sign_up.notice").
+		Messages("en", []byte(`{"sign_up.heading": "Write for us", "sign_up.notice": "An editor adds you to the titles you write for."}`)).
+		Messages("vi", []byte(`{"sign_up.heading": "Cộng tác viết bài", "sign_up.notice": "Biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho."}`))
+	bound, err := bindForm(t, func(*story) *form.Form {
+		return form.New(form.NewCallout(catalog.Label("sign_up.heading")).Description(catalog.Label("sign_up.notice")))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := component(t, bound, 0); got["heading"] != "Write for us" || got["description"] != "An editor adds you to the titles you write for." {
+		t.Errorf("the callout at boot is %v", got)
+	}
+	adjusted, err := bind.Adjust(i18n.WithLocale(context.Background(), "vi"), bound.Adjustments, bound.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound.Schema = adjusted
+	if got := component(t, bound, 0); got["heading"] != "Cộng tác viết bài" || got["description"] != "Biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho." {
+		t.Errorf("the callout in vi is %v", got)
 	}
 }
