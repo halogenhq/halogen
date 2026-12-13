@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -62,6 +63,12 @@ type Policy[M any, U auth.Authenticatable] struct {
 	// ShareViews lets a user share their views of the list with the team.
 	ShareViews func() auth.Ability[U]
 	Reorder    func() auth.Ability[U]
+	// Discuss decides who posts in a record's discussion, those who may
+	// read the record unless set.
+	Discuss func(record *M) auth.Ability[U]
+	// ModerateDiscussion decides who edits and deletes the others'
+	// messages in a record's discussion, nobody unless set.
+	ModerateDiscussion func(record *M) auth.Ability[U]
 }
 
 // Resource is a model's pages in a panel: its list, its View page, and its
@@ -75,9 +82,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 //	halogen.NewResource[models.Product, models.User]()
 type Resource[M any, U auth.Authenticatable] struct {
 	trash               trash[M]
-	tenantThrough       func(*bind.Probe, *M) (func(*model.Builder[M], any) *model.Builder[M], error)
-	through             func(*model.Builder[M], any) *model.Builder[M]
 	withoutActivityLog  bool
+	discussions         bool
 	search              globalSearch[M]
 	labels              Labels
 	policy              Policy[M, U]
@@ -90,8 +96,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	badge               func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	table               func(probe *bind.Probe, p *M, title string) (bind.Table, error)
 	query               func(query *model.Builder[M], user *U) *model.Builder[M]
-	owner               func(probe *bind.Probe, p *M) (bind.Field, error)
+	owner               func(probe *bind.Probe, p *M) (tenantOwner, error)
 	shared              bool
+	subscription        *bool
 	simple              bool
 	wholeRecords        bool
 	version             func(probe *bind.Probe, p *M) (bind.Field, error)
@@ -135,7 +142,12 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// withoutCreate keeps a registration that creates nothing from offering
 	// a create.
 	withoutCreate bool
-	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
+	// withoutView keeps a registration from showing its records' View page.
+	withoutView bool
+	// store, when set, keeps the resource's records in place of a model's
+	// table.
+	records *recordStore[M, U]
+	heading func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
 
 	// What Boot resolves, once.
 	booted       bool
@@ -151,6 +163,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	titleColumn  string
 	columnRules  map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error)
 	ownerField   *bind.Field
+	ownedBy      *tenantOwner
+	parentKeys   func(key any) *db.Query
 	versionField *bind.Field
 	updatedAt    *bind.Field
 	actions      resourceActions
@@ -205,24 +219,36 @@ func (r *Resource[M, U]) WithoutCreatePage() *Resource[M, U] {
 	return r
 }
 
-// ModelLabel sets the name of one record, such as "product".
-func (r *Resource[M, U]) ModelLabel(label string) *Resource[M, U] {
-	r.labels.ModelLabel = label
+// WithoutViewPage leaves out the records' View page: its route answers a
+// 404, and the list and the edit page link to no View page.
+func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
+	r.withoutView = true
 
 	return r
 }
 
-// PluralModelLabel sets the name of several records, such as "products".
-func (r *Resource[M, U]) PluralModelLabel(label string) *Resource[M, U] {
-	r.labels.PluralModelLabel = label
+// ModelLabel sets the name of one record, such as "product": words, or a
+// catalog's label, which reads in the request's locale:
+//
+//	drafts.ModelLabel(portal.Label(PortalPost))
+func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.ModelLabel, r.labels.catalog.model = wordsOf(label)
+
+	return r
+}
+
+// PluralModelLabel sets the name of several records, such as "products":
+// words, or a catalog's label.
+func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
 
 	return r
 }
 
 // NavigationLabel sets the label of the resource's item in the panel's
-// navigation, such as "Products".
-func (r *Resource[M, U]) NavigationLabel(label string) *Resource[M, U] {
-	r.labels.NavigationLabel = label
+// navigation, such as "Products": words, or a catalog's label.
+func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
+	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
 
 	return r
 }
@@ -254,25 +280,6 @@ func (r *Resource[M, U]) QueryFunc(narrow func(query *model.Builder[M], user *U)
 // a write goes back to the list.
 func (r *Resource[M, U]) Simple() *Resource[M, U] {
 	r.simple = true
-
-	return r
-}
-
-// TenantOwnershipRelationship names the column that holds the tenant of
-// each record, in a panel with tenants, by a pointer into p, a probe of the
-// model, such as func(p *models.Post) *int64 { return &p.PublicationID }:
-// the resource lists and finds the records of the request's tenant alone,
-// and a record that it creates belongs to that tenant.
-func (r *Resource[M, U]) TenantOwnershipRelationship[K any](field func(p *M) *K) *Resource[M, U] {
-	r.owner = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
-
-	return r
-}
-
-// WithoutTenantScope shares the resource's records across the tenants of a
-// panel with tenants, such as the staff who work for every title.
-func (r *Resource[M, U]) WithoutTenantScope() *Resource[M, U] {
-	r.shared = true
 
 	return r
 }
@@ -325,6 +332,9 @@ func (r *Resource[M, U]) WithoutDatabaseTransactions() *Resource[M, U] {
 // databaseTransactions reports whether the resource's writes run in a
 // transaction of their own, given panel, whether the panel's do.
 func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
+	if r.records != nil {
+		return false
+	}
 	return panel && !r.withoutTransactions
 }
 
@@ -820,17 +830,27 @@ func (r *Resource[M, U]) Boot() error {
 
 func (r *Resource[M, U]) boot() []error {
 	modelType := reflect.TypeFor[M]()
-	key, err := bind.KeyColumn(modelType)
-	if err != nil {
-		return []error{err}
+	if r.records == nil {
+		key, err := bind.KeyColumn(modelType)
+		if err != nil {
+			return []error{err}
+		}
+		r.keyColumn, r.routeKey = key, key
+		if named, ok := any(new(M)).(interface{ RouteKeyName() string }); ok {
+			r.routeKey = named.RouteKeyName()
+		}
 	}
-	r.keyColumn, r.routeKey = key, key
-	if named, ok := any(new(M)).(interface{ RouteKeyName() string }); ok {
-		r.routeKey = named.RouteKeyName()
-	}
+	var err error
 
 	problems := r.policyProblems()
 	probe, p := bind.NewProbe[M]()
+	if r.records != nil {
+		key, err := r.records.key(probe, p)
+		if err != nil {
+			return append(problems, fmt.Errorf("its store's key: %w", err))
+		}
+		r.keyColumn, r.routeKey = key.Column, key.Column
+	}
 	if r.title != nil {
 		field, err := r.title(probe, p)
 		if err != nil {
@@ -872,26 +892,6 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	problems = append(problems, r.nestedProblems(probe, p)...)
 	problems = append(problems, r.subNavigationProblems()...)
-	if r.tenantThrough != nil {
-		if r.owner != nil || r.shared {
-			problems = append(problems, fmt.Errorf("TenantOwnershipThrough conflicts with another tenant scope"))
-		}
-		r.through, err = r.tenantThrough(probe, p)
-		if err != nil {
-			problems = append(problems, err)
-		}
-	}
-	if r.owner != nil && r.shared {
-		problems = append(problems, fmt.Errorf("it both names its tenant's column and shares its records across tenants: keep TenantOwnershipRelationship or WithoutTenantScope"))
-	}
-	if r.owner != nil {
-		field, err := r.owner(probe, p)
-		if err != nil {
-			problems = append(problems, fmt.Errorf("its tenant's column: %w", err))
-		} else {
-			r.ownerField = &field
-		}
-	}
 	if r.version != nil {
 		field, err := r.version(probe, p)
 		if err != nil {
@@ -919,6 +919,7 @@ func (r *Resource[M, U]) boot() []error {
 
 	problems = append(problems, checkCallbacks[M, U](table)...)
 	r.inputs, r.list = form.Inputs, table
+	problems = append(problems, r.bootOwnership(probe, p)...)
 	problems = append(problems, r.editableProblems()...)
 	if table.Reorder != nil && r.policy.Reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
@@ -965,6 +966,9 @@ func (r *Resource[M, U]) boot() []error {
 	problems = append(problems, r.bootWidgets()...)
 	problems = append(problems, r.bootEntries(probe, p, form.Entries)...)
 	problems = append(problems, r.managerProblems()...)
+	if r.records != nil {
+		problems = append(problems, r.bootStore(table)...)
+	}
 
 	return problems
 }
@@ -1054,6 +1058,9 @@ func (r *Resource[M, U]) RouteKeyName() string {
 
 // RouteKey returns the record's segment in the resource's URLs.
 func (r *Resource[M, U]) RouteKey(record any) (string, error) {
+	if r.records != nil {
+		return r.storedKey(record.(*M))
+	}
 	key, err := model.RouteKey(record, r.routeKey)
 	if err != nil {
 		return "", err
@@ -1064,6 +1071,10 @@ func (r *Resource[M, U]) RouteKey(record any) (string, error) {
 
 // RecordKey returns the record's key, as the write events carry it.
 func (r *Resource[M, U]) RecordKey(record any) (any, error) {
+	if r.records != nil {
+		return columnValue(record, r.keyColumn)
+	}
+
 	return model.RouteKey(record, r.keyColumn)
 }
 
@@ -1071,12 +1082,6 @@ func (r *Resource[M, U]) RecordKey(record any) (any, error) {
 // its list's modal.
 func (r *Resource[M, U]) IsSimple() bool {
 	return r.simple
-}
-
-// HasTenantOwnership reports whether the resource names its tenant's column
-// or shares its records across tenants.
-func (r *Resource[M, U]) HasTenantOwnership() bool {
-	return r.owner != nil || r.shared || r.tenantThrough != nil
 }
 
 // Declared returns the resource's schema as the user on ctx sees it:
@@ -1090,6 +1095,8 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		return schema.Resource{}, err
 	}
 	declared := r.declared
+	labels := r.labels.In(ctx)
+	declared.ModelLabel, declared.PluralModelLabel, declared.NavigationLabel = labels.ModelLabel, labels.PluralModelLabel, labels.NavigationLabel
 	if err := r.declareActions(ctx, &declared); err != nil {
 		return schema.Resource{}, err
 	}
@@ -1225,11 +1232,8 @@ func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
 // ctx's request through the resource, of all owners for a relation
 // manager's.
 func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
-	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		builder = builder.Where(r.ownerField.Column, "=", tenant.key)
-	}
-	if tenant, ok := tenantOf(ctx); ok && r.through != nil {
-		builder = r.through(builder, tenant.key)
+	if tenant, ok := tenantOf(ctx); ok {
+		builder = r.tenantScope(builder, tenant.Key)
 	}
 	if r.query != nil {
 		builder = r.query(builder, auth.User[U](ctx))
@@ -1253,6 +1257,10 @@ func (r *Resource[M, U]) Query(req *web.Request) schema.TableQuery {
 // holds the same records each time, each with its route key and what the
 // table's columns show, and the chips that say what its filters keep.
 func (r *Resource[M, U]) Index(req *web.Request, query schema.TableQuery) (Listing, error) {
+	if r.records != nil {
+		return r.storedListing(req, query)
+	}
+
 	return r.index(req, r.trashScope(req, query), query, 0)
 }
 
@@ -1369,6 +1377,9 @@ func (r *Resource[M, U]) filterIndicators(ctx context.Context, list *bind.Table,
 // alone, up to one past the table's CountLimit.
 func (r *Resource[M, U]) TabCounts(ctx context.Context) (map[string]int64, error) {
 	counts := map[string]int64{}
+	if r.records != nil {
+		return counts, nil
+	}
 	for _, tab := range r.list.Tabs {
 		if !tab.BadgeCount {
 			continue
@@ -1450,6 +1461,9 @@ func project(record schema.ResourceRecord, columns []string) schema.ResourceReco
 // Find returns the record whose route key is key, within the resource's
 // scope.
 func (r *Resource[M, U]) Find(ctx context.Context, key string) (any, error) {
+	if r.records != nil {
+		return r.findStored(ctx, key)
+	}
 	record, err := r.includingTrash(ctx).FromRouteBy(routeValue{ctx, key}, "record", r.routeKey)
 	if err != nil {
 		return nil, err
@@ -1586,6 +1600,9 @@ func (r *Resource[M, U]) AuthorizeCreate(ctx context.Context) error {
 // the policy's denial, with the status and message that the policy gives it.
 // A policy without View lets the users view the records they may update.
 func (r *Resource[M, U]) Authorize(ctx context.Context, ability schema.RecordAbility, record any) error {
+	if ability == schema.RecordAbilityView && r.withoutView {
+		return auth.DenyAsNotFound()
+	}
 	if accounts.IsGuest(ctx) && (ability != schema.RecordAbilityView || !r.hasInfolist()) {
 		return auth.Deny("Forbidden")
 	}

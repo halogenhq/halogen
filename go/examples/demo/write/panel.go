@@ -1,0 +1,127 @@
+// Package write is the contributors' portal at /write, beside the staff's
+// panel: where the magazine's writers, staff and freelance, pitch and draft
+// their posts for the publications they write for, in Vietnamese, and where
+// a new freelance writer signs up.
+package write
+
+import (
+	"context"
+	"strings"
+
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
+
+	"demo/admin"
+	"demo/models"
+	"demo/policies"
+)
+
+// Path is where the portal answers, which the staff panel's user menu links
+// writers to.
+const Path = "/write"
+
+// Panel returns the portal, in Vietnamese, or in English for a writer who
+// chooses it in the user menu, which keeps the choice on their account, with
+// its own words from the Portal catalog. It has no login page of its own:
+// writers log in on the magazine's login page, /login, which links new
+// freelance writers to the portal's sign-up, whose own link to log in leads
+// back there. A writer works under each publication they write for and
+// starts on their drafts, as /write/forge/drafts, and a freelance writer
+// whom no editor added to one yet reads that they wait for an editor. The
+// portal's few pages fit in a row of the top bar, with the staff's Calendar
+// in the portal's words, whose meetups writers pitch around.
+func Panel() *halogen.Panel[models.User] {
+	renderer := react.New()
+	drafts := Drafts()
+
+	return halogen.NewPanel("write", policies.ViewPortal()).
+		Path(Path).
+		Renderer(renderer).
+		Favicon("/favicon.ico").
+		WithoutLogin().
+		Registration(auth.NewRegistration(signUpForm, registerContributor)).
+		EmailVerification().
+		Tenant[models.Publication]().
+		// The portal has no dashboard: a writer comes to write.
+		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) { return drafts.IndexURL(ctx) }).
+		Locale("vi").
+		Locales("vi", "en").
+		Translations("vi", admin.Vietnamese).
+		LocaleFunc(locale).
+		OnLocaleChanged(saveLocale).
+		Catalog(Words).
+		Timezone("Asia/Ho_Chi_Minh").
+		TopNavigation().
+		DatabaseTransactions().
+		Resources(drafts).
+		CustomPages(halogen.NewCustomPage(admin.CalendarPage{}).
+			Title(Words.Label(PortalMeetupCalendar)).
+			NavigationLabel(Words.Label(PortalMeetups)).
+			NavigationIcon("calendar").
+			NavigationBadgeFunc(admin.WeekBadge(Words.Label(PortalMeetupsThisWeek)))).
+		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").Pages("Calendar")).
+		Theme("/build/halogen/theme.css")
+}
+
+// locale returns the writer's own choice, apart from the staff panel's
+// language, or else the one that this browser keeps.
+func locale(r *web.Request, user *models.User) (string, error) {
+	if user != nil && user.PortalLocale != nil {
+		return *user.PortalLocale, nil
+	}
+
+	return i18n.ChosenLocale(r), nil
+}
+
+// saveLocale keeps the language that a writer chooses in the user menu on
+// their account.
+func saveLocale(ctx context.Context, user *models.User, locale string) error {
+	return model.Update(ctx, user, db.Values{"portal_locale": locale})
+}
+
+// byline is what a freelance writer signs up with, beside the password that
+// the panel asks for.
+type byline struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// signUpForm is the portal's sign-up, where a freelance writer opens their
+// account with their name, email and password.
+func signUpForm(p *byline) *form.Form {
+	return form.New(
+		form.NewCallout("Cộng tác viết bài").Description("Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho.").Status(halogen.StatusInfo),
+		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText(Words.Label(PortalSignUpByline)),
+		form.NewTextInput(&p.Email).Label("Địa chỉ email").Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername),
+	).Columns(1)
+}
+
+// registerContributor opens a freelance writer's account: a contributor of
+// no publication, whom the panel holds on its email verification prompt
+// until they open its link, and whom an editor adds to the titles they write
+// for. An address opens one account, whatever its case.
+func registerContributor(ctx context.Context, data byline, password string) (*models.User, error) {
+	email := strings.ToLower(strings.TrimSpace(data.Email))
+	if err := admin.AvailableAddress(ctx, email); err != nil {
+		return nil, err
+	}
+	digest, err := hash.Make(ctx, password)
+	if err != nil {
+		return nil, err
+	}
+	user := &models.User{Name: data.Name, Email: email, Password: digest, Locale: "vi", Role: models.RoleContributor}
+	if err := model.Create(ctx, user); err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}

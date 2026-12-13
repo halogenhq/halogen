@@ -38,6 +38,18 @@ type FormData[M any] struct {
 	err   error
 }
 
+// NewFormData returns the form's values on record, which hold none of its
+// fields until Set sets one, as a test gives a record store the data that a
+// save would:
+//
+//	data := halogen.NewFormData(&stores.Image{})
+//	data.Set(&data.Record().Name, "hanoi-2026.png")
+func NewFormData[M any](record *M) *FormData[M] {
+	return newFormData(record, nil, func(column string) (bind.Input, bool) {
+		return bind.Input{Field: bind.Field{Column: column}}, true
+	})
+}
+
 // newFormData returns the values of record, of which written are the
 // fields' that the write takes, and field finds the field of a column that
 // Set adds to them, or nil when Set adds none.

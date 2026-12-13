@@ -76,7 +76,7 @@ func (l *Log[U]) listing(ctx context.Context, p halogen.ActivityPanel[U]) (*list
 		}
 		labels := res.Labels()
 		page.resources[labels.Slug] = res
-		resources = append(resources, schema.SelectOption{Value: labels.Slug, Label: labels.NavigationLabel})
+		resources = append(resources, schema.SelectOption{Value: labels.Slug, Label: labels.In(ctx).NavigationLabel})
 		pr, err := project(ctx, res)
 		if err != nil {
 			return nil, bind.Table{}, err

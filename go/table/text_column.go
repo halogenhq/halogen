@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -293,12 +292,13 @@ func (c *TextColumn) Placeholder(placeholder string) *TextColumn {
 }
 
 // Money shows a number as a sum of currency, an ISO 4217 code such as
-// "USD", in the page's locale, aligned to the cell's end.
+// "USD", in any case, in the page's locale, aligned to the cell's end.
 func (c *TextColumn) Money(currency string) *TextColumn {
-	if len(currency) != 3 || strings.ToUpper(currency) != currency {
-		c.problems = append(c.problems, fmt.Errorf("the currency %q isn't an ISO 4217 code, such as \"EUR\"", currency))
+	code, err := i18n.CheckCurrency(currency)
+	if err != nil {
+		c.problems = append(c.problems, fmt.Errorf("the column's currency: %w", err))
 	}
-	c.number().Currency = new(currency)
+	c.number().Currency = new(code)
 
 	return c
 }

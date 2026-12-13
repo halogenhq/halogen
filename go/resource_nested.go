@@ -174,7 +174,7 @@ func (r *Resource[M, U]) nestUnder(ctx context.Context, base, key string) (AnyRe
 			return setField(reflect.ValueOf(record).Elem().FieldByIndex(field), owner)
 		},
 	}
-	labels := parent.Labels()
+	labels := parent.Labels().In(ctx)
 	path := labels.Slug + "/" + url.PathEscape(key)
 	bound.labels.Slug = path + "/" + r.labels.Slug
 	bound.declared.Slug = bound.labels.Slug
@@ -229,7 +229,7 @@ func (p *Panel[U]) nestedRoutes(route *routing.Router, parent AnyResource) {
 	for _, child := range p.nestedUnder(parent) {
 		slug := child.Labels().Slug
 		pages := &resourcePages[U]{panel: p, resource: child}
-		route.Prefix("/{parent}/" + slug).Name(slug + ".").Group(func(route *routing.Router) {
+		route.Prefix("/{parent}/" + slug).Name(slug + ".").Middleware(p.resourceGate(child)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
 		})
 	}

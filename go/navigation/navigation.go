@@ -17,6 +17,7 @@ import (
 
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -78,24 +79,36 @@ func (g *Group) Schema() schema.NavigationGroup {
 // items, or the item of a resource or a page of the panel with settings of
 // its own, such as another group or a parent.
 type Item[U any] struct {
-	label   string
-	url     string
-	urlFunc func(ctx context.Context, user *U) (string, error)
-	target  any
-	parent  any
-	icon    schema.Icon
-	active  schema.Icon
-	group   string
-	sort    *int64
-	newTab  bool
-	visible func() auth.Ability[U]
-	badge   func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
+	label string
+	// catalogLabel is the catalog's label that label is the en message of.
+	catalogLabel *i18n.Label
+	url          string
+	urlFunc      func(ctx context.Context, user *U) (string, error)
+	target       any
+	parent       any
+	icon         schema.Icon
+	active       schema.Icon
+	group        string
+	sort         *int64
+	newTab       bool
+	visible      func() auth.Ability[U]
+	badge        func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 }
 
 // NewItem returns the item labeled label, which leads nowhere until URL or
-// URLFunc sets where.
-func NewItem[U any](label string) *Item[U] {
-	return &Item[U]{label: label}
+// URLFunc sets where: words, or a catalog's label, which reads in the
+// request's locale:
+//
+//	navigation.NewItem[models.User](portal.Label(PortalMeetups))
+func NewItem[U any, T i18n.Words](label T) *Item[U] {
+	item := &Item[U]{}
+	if catalog, ok := any(label).(i18n.Label); ok {
+		item.label, item.catalogLabel = catalog.Message(context.Background()), &catalog
+	} else {
+		item.label = any(label).(string)
+	}
+
+	return item
 }
 
 // NewResourceItem returns the item of resource, a resource that the panel
@@ -275,8 +288,13 @@ func (i *Item[U]) Resolve(ctx context.Context) (schema.NavigationItem, string, b
 		return schema.NavigationItem{}, "", false, err
 	}
 
+	label := i.label
+	if i.catalogLabel != nil {
+		label = i.catalogLabel.Message(ctx)
+	}
+
 	return schema.NavigationItem{
-		Label: i.label,
+		Label: label,
 		URL:   url,
 		// Exact, since a URL such as / would otherwise be the prefix of
 		// every page.

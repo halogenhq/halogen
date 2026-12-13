@@ -16,53 +16,18 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/form"
-	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 )
 
-// Portal admits writers to the titles they work for after verifying their addresses.
-func Portal() *halogen.Panel[models.User] {
-	return halogen.NewPanel("write", func(_ context.Context, user *models.User) error { return laravelauth.Allow(user.Role.IsWriter()) }).
-		Renderer(react.New()).Locale("vi").Translations("vi", vi).Tenant[models.Publication]().
-		Registration(auth.NewRegistration(signUpForm, registerContributor)).EmailVerification()
-}
-
-type byline struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
-}
-
-func signUpForm(p *byline) *form.Form {
-	return form.New(
-		form.NewCallout("Cộng tác viết bài").Description("Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho.").Status(halogen.StatusInfo),
-		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText("Tên in dưới các bài viết của bạn."),
-		form.NewTextInput(&p.Email).Label("Địa chỉ email").Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername),
-	).Columns(1)
-}
-
-func registerContributor(ctx context.Context, data byline, password string) (*models.User, error) {
-	email := strings.ToLower(strings.TrimSpace(data.Email))
-	if err := availableAddress(ctx, email); err != nil {
-		return nil, err
-	}
-	digest, err := hash.Make(ctx, password)
-	if err != nil {
-		return nil, err
-	}
-	user := &models.User{Name: data.Name, Email: email, Password: digest, Locale: "vi", Role: models.RoleContributor}
-	if err := model.Create(ctx, user); err != nil {
-		return nil, err
-	}
-	return user, nil
-}
-
-func availableAddress(ctx context.Context, email string) error {
+// AvailableAddress refuses email, a new account's or a new address of an
+// account, when an account has it already.
+func AvailableAddress(ctx context.Context, email string) error {
 	taken, err := model.Query[models.User]().WhereEq("email", email).Exists(ctx)
 	if err != nil {
 		return err
@@ -80,7 +45,7 @@ func requestAddress(ctx context.Context, user *models.User, profile Profile) err
 	if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
 		return &web.InputError{Fields: validation.Errors{{Field: "current_password", Messages: []string{"The current password field is required."}}}}
 	}
-	if err := availableAddress(ctx, profile.Email); err != nil {
+	if err := AvailableAddress(ctx, profile.Email); err != nil {
 		return err
 	}
 	return auth.RequestEmailChange(ctx, user, profile.Email)
@@ -162,7 +127,7 @@ func (InviteStaff) Authorize(_ context.Context, user *models.User) error {
 
 // Handle checks the whole group before creating any account in the panel transaction.
 func (InviteStaff) Handle(ctx context.Context, _ *models.User, input invitations) (*action.Result, error) {
-	title, ok := halogen.TenantKey[int64](ctx)
+	title, ok := tenancy.Key[int64](ctx)
 	if !ok {
 		return nil, web.Errorf(404, "No publication")
 	}

@@ -252,6 +252,9 @@ type Panel struct {
 	Icons map[IconAlias]Icon `json:"icons,omitzero"`
 	// Locale is the BCP 47 tag of the locale whose messages the page shows, such as `en` or `pt-BR`.
 	Locale string `json:"locale"`
+	// Locales is the BCP 47 tags of the locales that the user menu's language switcher offers, in the
+	// panel's order, each named in its own language. A panel with one locale offers none.
+	Locales []string `json:"locales,omitzero"`
 	// LoginField is the user attribute that the login form asks for, such as `email`.
 	LoginField string `json:"loginField"`
 	// LoginURL is where a guest logs in, which the error page links to. Only a guest receives it.

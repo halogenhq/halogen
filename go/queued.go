@@ -240,6 +240,9 @@ func (pg *resourcePages[U]) placeManaged(r *web.Request, mp *managed[U]) {
 
 // actionLabel returns action's label in the request's words.
 func (p *Panel[U]) actionLabel(ctx context.Context, action *bind.Action) string {
+	if action.LabelFunc != nil {
+		return action.LabelFunc(ctx)
+	}
 	if action.LabelKey != "" {
 		return p.trans(ctx, action.LabelKey, action.LabelReplace)
 	}
@@ -753,9 +756,10 @@ func (p *Panel[U]) queuedRuns(ctx context.Context, user, base string) ([]schema.
 // shareQueuedRuns shares the queuedRuns of the member whose key is user, on
 // a page under base, which each job of their runs reloads in a panel that
 // broadcasts. A panel with tenants cancels a run under a tenant, so a page
-// outside them, such as the verification prompt, shows none.
+// outside them, such as the verification prompt, whose base is "", shows
+// none.
 func (p *Panel[U]) shareQueuedRuns(props inertia.Props, user, base string) {
-	if p.tenancy != nil && base == p.path {
+	if base == "" {
 		return
 	}
 	runs := inertia.Lazy(func(ctx context.Context) ([]schema.QueuedRun, error) {

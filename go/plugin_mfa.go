@@ -56,7 +56,8 @@ func (p *Panel[U]) factorRoutes(route, member *routing.Router) *routing.Router {
 	challenged.Get(setupPath, p.showSetup).Name("multi-factor-authentication.set-up")
 	p.factorManagement(challenged)
 	if p.tenancy != nil {
-		p.factorManagement(challenged.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)))
+		// The profile posts under its page's path, which is the tenant's.
+		p.tenantGroup(challenged, p.factorManagement)
 	}
 	return challenged.Middleware(web.MiddlewareFunc(p.requireSetup))
 }
@@ -187,7 +188,7 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 			NewNotification(p.trans(r, "auth.multi_factor.challenge.expired", nil)).Status(StatusWarning).send(r)
 		}
 		if user == nil {
-			return web.Redirect(urls.To(r, p.path+"/"+p.loginSlug()))
+			return web.Redirect(p.loginURL(r))
 		}
 		if err := auth.Authorize(auth.WithUser(r, user), p.access); err != nil {
 			return web.Fail(err)
@@ -242,7 +243,7 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 	state := p.mfa.State(user)
 	props := schema.AuthMultiFactorChallengeProps{
 		Provider: provider, IsLoggedIn: logged, HasRecovery: state.App != nil && state.App.IsEnabled && state.App.RecoveryCodesRemaining > 0,
-		URL: urls.To(r, p.path+challengePath), LoginURL: urls.To(r, p.path+"/"+p.loginSlug()), ResendURL: schema.Null[string](),
+		URL: urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
 	}
 	for _, id := range enabled {
 		props.Providers = append(props.Providers, schema.MultiFactorChallengeProvider{

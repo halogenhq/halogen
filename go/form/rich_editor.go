@@ -137,6 +137,7 @@ type RichEditor struct {
 	minHeight       string
 	maxHeight       string
 	resizableImages bool
+	collaborative   bool
 	linkProtocols   []string
 	blocks          []richcontent.Block
 	mentions        *bind.Mentions
@@ -285,6 +286,17 @@ func (e *RichEditor) ResizableImages() *RichEditor {
 	return e
 }
 
+// Collaborative makes the editor one shared document per record, which the
+// users who may edit the record write together, each seeing the others'
+// carets, as the panel's CollaborationDrafts keeps it. The document syncs as
+// a draft that reaches the record only through a save, and an image that
+// one of them attaches is any of them's to save.
+func (e *RichEditor) Collaborative() *RichEditor {
+	e.collaborative = true
+
+	return e
+}
+
 // LinkProtocols lets links take the URL schemes protocols beside http,
 // https, mailto and tel, as in LinkProtocols("ftp"). A scheme that runs
 // script or embeds content, such as javascript or data, fails the boot.
@@ -426,6 +438,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 		MinHeight:                        textOrNil(e.minHeight),
 		MaxHeight:                        textOrNil(e.maxHeight),
 		ResizableImages:                  flagOn(e.resizableImages),
+		Collaborative:                    flagOn(e.collaborative),
 		WithoutStickyToolbar:             flagOn(e.withoutSticky),
 		Nullable:                         flagOn(isNullable(column.Type)),
 	}
@@ -450,7 +463,7 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	input := resolved.input
 	upload := e.upload
 	input.Upload = &upload
-	input.Content = &bind.Content{Format: richcontent.FormatHTML, Rules: rules, Mentions: e.mentions}
+	input.Content = &bind.Content{Format: richcontent.FormatHTML, Rules: rules, Mentions: e.mentions, Collaborative: e.collaborative}
 	switch inner, isJSON := jsonInner(valueType(column.Type)); {
 	case valueType(column.Type).Kind() == reflect.String:
 		input.Wire, input.Dehydrate = column.Type, sanitizedHTML(rules, isNullable(column.Type))

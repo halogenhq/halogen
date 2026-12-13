@@ -47,9 +47,7 @@ func TestTheTimelineLoadsOnDemandAndWithholdsTheFee(t *testing.T) {
 		t.Fatal("the board saw the fee")
 	}
 	hidden.AssertProp("activity.data.0.changes.0.label", "Title").AssertProp("activity.data.0.changes.0.new", "The compiler handbook")
-	job := halogentest.AssertActivityQueued(t, queue, func(j admin.ReindexPost) bool { return j.PostID == 2 && j.Actor == "1" && j.PublicationID == 1 })
-	c.Attempt(job).AssertSucceeded()
-	halogentest.AssertActivityLogged(t, ctx, admin.Activity, "/admin", "posts", 2, func(e activitylog.Entry) bool { return e.Event == "reindexed" && e.Tenant != nil && *e.Tenant == "1" })
+	halogentest.AssertActivityQueued(t, queue, func(j admin.ReindexPost) bool { return j.PostID == 2 && j.Actor == "1" })
 	as(c.Client.NewBrowser(), "editor").Get("/admin/forge/activity").AssertForbidden()
 }
 

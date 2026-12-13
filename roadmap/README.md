@@ -134,10 +134,10 @@ M6  I  P44 T44.3–T44.6 design system ‖ P7 server reactivity ‖ P35 time zon
     Y2 P36 T36.8 CI as the gate ‖ P36 T36.9 security review ‖ P38 T38.5, T38.8 the bench on the release candidate  (hosted checks and branch protection pending)
     Y3 and Y3b close unassigned v1 tasks and follow up the X and Y Backlog rows
     Y3c P72 the panel's detail polish (alone): T72.1 ─▶ T72.2 ‖ T72.3 ‖ T72.4 ‖ T72.5 ─▶ T72.6
-    Y4 P65 the directory and the contract's loose ends (T65.13, T65.30–T65.37) ─▶ P66 official plugins ‖ P57 dev-time MCP
+    Y4 P65 the directory and the contract's loose ends (T65.13, T65.30–T65.37) ‖ P57 dev-time MCP; P66 official plugins held
     Y5 P55 MCP server ‖ P59 HTTP API, whose reads and writes follow P55 T55.2–T55.3; P54's review closes
     Y6 P56 agent chat ─▶ P56 generative UI (alone)
-    Y7 P71 the Vue and Svelte renderers (alone): T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
+    Y7 P71 the Vue and Svelte renderers (alone), held: T71.1 ─▶ Vue T71.2–T71.4 ‖ Svelte T71.5–T71.7
        ─▶ T71.8 backends ‖ T71.9 conformance ─▶ T71.10 The Forge under each ─▶ T71.11 docs
 M7  Y8 P36 T36.10 CI as the gate ‖ T36.11 security review ‖ T36.12 accessibility and baselines per renderer
     Z  P43 T43.10 coverage ─▶ P19 T19.3 docs ─▶ P18 T18.6 schema v1 re-freeze
@@ -149,8 +149,8 @@ Go parity (D62)  P70, beside waves V–Z and P21, each wave on the last:
     ─▶ G5 widgets, notifications, account pages, import and export, hardening ─▶ G6 engines, security, efficiency, renderers
     ─▶ G7 lists and records (remaining work in T70.27–T70.30) ─▶ G8 realtime, durable work, search, activity log, MFA ─▶ G9 accounts, collaboration, tenancy
     ─▶ G10 plugins, the Rust edition's later work, The Forge whole
-    ─▶ G11 official plugins, dev-time MCP (after Y4) ─▶ G12 AI access, MCP server, HTTP API (after Y5)
-    ─▶ G13 agent chat, generative UI, the Vue and Svelte renderers on Go, the Go tag (after Y6 and Y7)
+    ─▶ G11 dev-time MCP (after Y4), official plugins held ─▶ G12 AI access, MCP server, HTTP API (after Y5)
+    ─▶ G13 agent chat, generative UI, the Go tag (after Y6); the Vue and Svelte renderers on Go held with Y7
 ```
 
 Phases in one row own disjoint files and run together in one workflow call.
@@ -168,6 +168,7 @@ Phases in one row own disjoint files and run together in one workflow call.
   - **Y3 closes what no wave owned:** the open v1 tasks that waves T to Y left outside their rows, and the Backlog rows that waves X and Y found.
   - **Y3c polishes the panel's details (D64)** before Y4, so the official plugins, the assistant and the Vue and Svelte renderers are built on the polished components.
   - **Y4 to Y7 build what D60 moved into v1,** on the finished core and in dependency order. Y4 first finishes P65: the security settings that stay the host's (T65.30), and by D65 to D67 the directory, the theme contract's version, renderer modules named by ID and conformance on a configured value, since the official plugins build on them. Then it takes the official plugins (P66), so they exercise P65's platform before its contract freezes, beside dev-time MCP (P57), which needs none of the later phases. Y5 takes the MCP server (P55) beside the HTTP API (P59), whose reads and writes reuse P55 T55.2–T55.3's JSON Schemas and access check and follow those tasks inside the wave, and P54's review closes there with P55's tools. Y6 takes P56 alone, the chat first, since it runs P55's tools and its screens touch the shell, the navigation and the macro. Y7 takes P71 alone and last, so the Vue and Svelte renderers port a React renderer that holds every component of v1. Each is about two to three recent waves' worth of lane-days (D60).
+  - **The official plugins and the new renderers are held.** On 2026-12-13 the maintainer held P66 (with G11's plugins) and P71 (with G13's renderers) to be built later, at an unhurried pace. They stay in v1 for now; whether 1.0 waits for them is undecided. Y4 runs P65 and P57 without P66, and Y6 runs after it.
   - **Y8 verifies what Y4 to Y7 added** (P36 T36.10–T36.12): CI as the gate for it, a security review of its surface, and accessibility and visual baselines per renderer. Verification, not building, is the limit of this plan (D60).
   - **Z runs last,** so the coverage map, the docs and the frozen corpus describe what ships, P56's composition schema, P59's API and P71's renderers included.
 - **Blocked tasks hold no wave.** T14.8 (U14), T45.3 on SQLite (U23), T51.6 (U20), T42.1 (an Inertia option) and T66.10 (U9) wait on others; each lands in the first wave after what it waits for ships, and before the gate the maintainer decides for each that is still waiting whether it ships as a documented limitation (D38). T55.9 and T57.5 (U33) and T56.12 (U41) are decided already: they land in the first wave after their ask merges, before or after 1.0, and the parts they move ship experimental until then (D60).
@@ -316,6 +317,9 @@ The maintainer's decisions of 2026-12-04 gave each gap found until then a phase.
 | An import's end on its user's pages: an import broadcasts its progress after each chunk (`rust/halogen/src/import/mod.rs:708`) and never once its run is stored as finished, so a page that reloads on the last chunk shows it running at 100% until the next visit; Go broadcasts on `workflow.RunCompleted` and `RunFailed` | The subscribers' import, in a panel that broadcasts | P70 G8's review, 2026-12-13 |
 | An issue sent once by two editors at once: `SendIssue::handle` reads the subscribed readers, queues their emails and marks the issue sent afterwards (`rust/examples/demo/src/admin/actions/send_issue.rs:36`), so two queued sends that both find it unsent mail every reader twice; Go's claims the issue with an update that matches only an unsent one before it queues any email | Send on the issue's View page | P70 G8's review, 2026-12-13 |
 | A queued action whose modal uploads files: Go refuses one at boot, since its jobs have no session that the uploads belong to (`go/queued.go:144`), and Rust's `assert_queueable` checks downloads, undo and optimistic runs alone (`rust/halogen/src/action/queued.rs:269`), with no test of a Rust job that claims a modal's upload | None in The Forge, whose queued actions take no file | P70 G8's review, 2026-12-13 |
+| Unnotified mentions as the contract writes a user's key: Rust's `DiscussionPosted.unnotified` echoes each mention that notified nobody as the request sent it (`Vec<Value>` in `rust/halogen-schema/src/discussion.rs`, `unnotified` in `rust/halogen/src/discussions/mentions.rs`), so a forged mention of another type, such as `{"id": 2}` or `7.5`, answers outside `contract/v1`'s `RecordKey`; Go answers an integer as one and anything else as its JSON text, a string | A writer's mention in a post's review thread | P70 G9's L1, 2026-12-13 |
+| A collaborative draft that can't be settled keeps its tokens usable: Rust's `StoredFiles::commit` deletes the uploads that a save took (`rust/halogen/src/form/fields/file_upload.rs:931`) before `settle_attachments` puts their stored paths in the draft (`rust/halogen/src/http/handlers/resources.rs:1378`), so a draft whose store fails, or that other updates overtake five times, keeps tokens whose uploads are gone, and every later save from it refuses them, though `settle_attachments` says that its editors keep the tokens until the next save takes them; Go keeps the uploads of a draft it couldn't settle, and deletes them once the draft holds their paths | A diagram that Bao Le attaches to the article that he and Minh Nguyen write together, which Minh saves | P70 G9's fix stage, 2026-12-13 |
+| Two renames of the Media library to one name: Rust's `MediaStore::update` checks that the name is free and then moves the file (`rust/examples/demo/src/stores/media.rs:228-234`), and laravel-rust's `Disk::move_to` replaces a file at its destination, so two editors who give two images one name at once both pass the check and the second move destroys the first image, which its articles still show; Go renames and deletes the library's images under one atomic lock of the cache (`go/examples/demo/stores/media.go`) | Newsroom → Media, an image's edit page | P70 G9's fix stage, 2026-12-13 |
 
 ## Upstream (laravel-rust)
 

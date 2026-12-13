@@ -32,6 +32,8 @@ var views embed.FS
 type Panel[U auth.Authenticatable] struct {
 	factors.Accounts[U, *Panel[U]]
 	activity              panelActivity[U]
+	discussions           panelDiscussions[U]
+	collaboration         panelCollaboration
 	palette               searchPalette
 	id                    string
 	path                  string
@@ -41,7 +43,8 @@ type Panel[U auth.Authenticatable] struct {
 	access                auth.Ability[U]
 	renderer              Renderer
 	resources             []AnyResource
-	tenancy               tenancy[U]
+	tenancy               members[U]
+	tenantOptions         tenantOptions[U]
 	encryptHistory        bool
 	readiness             bool
 	databaseTransactions  bool
@@ -261,6 +264,9 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 	if err := errors.Join(p.filesDiskProblems(app.Config().Filesystems)...); err != nil {
 		return err
 	}
+	if err := p.registerDiscussions(app); err != nil {
+		return err
+	}
 
 	if err := p.registerAssets(app); err != nil {
 		return err
@@ -311,12 +317,9 @@ func (p *Panel[U]) problems() []error {
 	if p.renderer == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel has no renderer: set one with Renderer, and list the same renderer in the application's packages", p.id))
 	}
-	if p.tenancy != nil {
-		if err := p.tenancy.boot(); err != nil {
-			problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
-		}
-	}
+	problems = append(problems, p.tenancyProblems()...)
 	problems = append(problems, p.setterProblems()...)
+	problems = append(problems, p.layoutProblems()...)
 	problems = append(problems, p.shell.problems(p.shell.targets("", p.resources, p.sidebarPages(), p.customPages))...)
 	problems = append(problems, p.renderHookProblems()...)
 	problems = append(problems, p.dashboardProblems()...)
@@ -352,13 +355,9 @@ func (p *Panel[U]) problems() []error {
 			slugs[slug] = true
 			owned = append(owned, [2]string{slug, owner})
 		}
-		if p.tenancy == nil {
-			continue
-		}
-		if owned, ok := resource.(ResourceTenancy); !ok || !owned.HasTenantOwnership() {
-			problems = append(problems, fmt.Errorf("halogen: %s doesn't say which tenant owns its records: name the column that holds it with TenantOwnershipRelationship, or share them across tenants with WithoutTenantScope", owner))
-		}
+		problems = append(problems, p.ownershipProblems(resource, owner)...)
 	}
+	problems = append(problems, p.wireParentOwners(booted)...)
 	for i, page := range p.customPages {
 		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
 		for _, problem := range page.boot() {
@@ -368,8 +367,33 @@ func (p *Panel[U]) problems() []error {
 	problems = append(problems, p.slugProblems(owned)...)
 	problems = append(problems, p.modalSelectProblems(booted)...)
 	problems = append(problems, p.clusterProblems()...)
+	problems = append(problems, p.discussionProblems(booted)...)
+	problems = append(problems, p.collaborationProblems(booted)...)
 
 	return append(problems, p.managerProblems(booted)...)
+}
+
+// layoutProblems returns the shell's parts that another leaves no room
+// for, as Rust's Shell refuses them.
+func (p *Panel[U]) layoutProblems() []error {
+	brand := p.shell.brand
+	top, sidebarless, topbarless := deref(brand.TopNavigation), deref(brand.WithoutNavigation), deref(brand.WithoutTopbar)
+	conflicts := []struct {
+		conflict bool
+		problem  string
+	}{
+		{top && topbarless, "it has TopNavigation and WithoutTopbar, but the top navigation shows in the topbar"},
+		{top && sidebarless, "it has TopNavigation and WithoutNavigation: drop one of them"},
+		{sidebarless && topbarless, "it has WithoutNavigation and WithoutTopbar, which leave its user menu no place: keep one of the sidebar and the topbar"},
+	}
+	var problems []error
+	for _, conflict := range conflicts {
+		if conflict.conflict {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel: %s", p.id, conflict.problem))
+		}
+	}
+
+	return problems
 }
 
 // managerProblems binds the relation managers of each resource that booted

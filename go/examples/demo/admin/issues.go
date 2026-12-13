@@ -29,10 +29,12 @@ const sendZone = "Asia/Ho_Chi_Minh"
 // Issues is the newsletter's issues, which the editors compose step by step:
 // each step validates before the next opens, and an issue that exists has
 // been through them, so its edit page opens any step at once. The readers
-// already have a sent issue, so its form no longer changes it.
+// already have a sent issue, so its form no longer changes it. The editors
+// plan each issue in its own thread.
 func Issues() *halogen.Resource[models.Issue, models.User] {
 	return halogen.NewResource[models.Issue, models.User]().
 		TenantOwnershipRelationship(func(i *models.Issue) *int64 { return &i.PublicationID }).
+		Discussions().
 		RecordTitleAttribute(func(i *models.Issue) *string { return &i.Subject }).
 		Policy(halogen.Policy[models.Issue, models.User]{
 			ViewAny: policies.ViewAnyIssues,
@@ -239,6 +241,8 @@ func sections(i *models.Issue) *form.Builder {
 		}).Icon("heading-2")).
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
+				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
+					HelperText("The magazine's post that the story is, if it is one."),
 				form.NewTextInput(&s.Title).Required().MaxLength(150),
 				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),
 				form.NewTextInput(&s.URL).Label("URL").Required().URL(),

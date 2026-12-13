@@ -305,6 +305,60 @@ type Discussion struct {
 	URL string `json:"url"`
 }
 
+// DiscussionMessage is a message of a discussion, as a reader sees it.
+type DiscussionMessage struct {
+	// Author is who wrote it: none once their account is gone.
+	Author *DiscussionUser `json:"author,omitzero"`
+	// Body is the Markdown as written, which only a reader who may edit the message receives, for its
+	// editor.
+	Body *string `json:"body,omitzero"`
+	// BodyHTML is the Markdown rendered on the server and sanitized with the rich editor's
+	// allow-list, without raw HTML: empty once the message is deleted.
+	BodyHTML string `json:"bodyHtml"`
+	// CanDelete is whether the reader may delete it: its author, or a moderator.
+	CanDelete *bool `json:"canDelete,omitzero"`
+	// CanEdit is whether the reader may edit it: its author.
+	CanEdit *bool `json:"canEdit,omitzero"`
+	// CreatedAt is when it was posted, in RFC 3339.
+	CreatedAt string `json:"createdAt"`
+	// Deleted is whether it was deleted, which leaves its place among its replies.
+	Deleted *bool `json:"deleted,omitzero"`
+	// EditedAt is when its author last edited it, in RFC 3339.
+	EditedAt *string `json:"editedAt,omitzero"`
+	// ID is the message's ID, a ULID.
+	ID string `json:"id"`
+	// IsOwn is whether the reader wrote it.
+	IsOwn *bool `json:"isOwn,omitzero"`
+	// ParentID is the message that this one replies to, which is never a reply itself.
+	ParentID *string `json:"parentId,omitzero"`
+}
+
+// DiscussionThread is a page of a discussion, which `GET {context}/discussion` answers: its
+// messages, oldest first, up to the newest, or up to the message before which the request asked.
+type DiscussionThread struct {
+	// Before is the cursor of the page of older messages, the ID of the oldest of this one: none when
+	// there are no older messages.
+	Before *string `json:"before,omitzero"`
+	// CanPost is whether the reader may post and reply.
+	CanPost *bool `json:"canPost,omitzero"`
+	// Messages is the page's messages, oldest first.
+	Messages []DiscussionMessage `json:"messages"`
+	// Unread is how many messages of the others came after the one that the request said the reader
+	// saw last.
+	Unread int64 `json:"unread"`
+}
+
+// DiscussionUser is a user as a discussion shows them, its messages' authors and the people that the
+// mention picker offers: what the panel shows of them, never their email address.
+type DiscussionUser struct {
+	// AvatarURL is the URL of the user's avatar, when they have one.
+	AvatarURL *string `json:"avatarUrl,omitzero"`
+	// ID is the ID that the session stores.
+	ID RecordKey `json:"id"`
+	// Name is the user's name.
+	Name string `json:"name"`
+}
+
 // EmailAuthenticationState is the user's email authentication.
 type EmailAuthenticationState struct {
 	// CodeLength is how many digits the mailed codes have.

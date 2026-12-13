@@ -3,11 +3,6 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/rich-editor-collaborative",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/ai-access",
             "phase": "P54"
         },

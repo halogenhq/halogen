@@ -15,7 +15,8 @@ import (
 )
 
 // routes registers the panel's routes under its path, each named
-// halogen.<panel>.<name>: the login page for guests, login, and for the
+// halogen.<panel>.<name>: the language switcher, locale, in a panel whose
+// user menu offers locales, the login page for guests, login, and for the
 // users whom the panel's access ability allows, logout, dashboard and each
 // resource's, halogen.<panel>.<slug>.<verb> with Laravel's resource verbs
 // (index, create, store, show, edit and update), actions for the endpoint
@@ -30,9 +31,13 @@ import (
 // exports' and imports' among them, the
 // panel's uploads, for the endpoint that keeps a file field's upload, and
 // each custom page's halogen.<panel>.<slug>.show, actions and handlers.
-// In a panel with tenants, the dashboard and the resources' routes move
-// under {tenant}, and the panel's own path, home, leads to the user's
-// default tenant. Every route runs the panel's own stack.
+// In a panel with tenants, the dashboard, the resources' and the pages'
+// routes, the tenant menu's actions, tenant-menu.actions, and the billing
+// page, billing, move under {tenant}, or onto the tenant's host with a
+// tenant domain, behind the tenant's subscription when the panel requires
+// one; the panel's own path, home, leads to the user's default tenant, and
+// the page that registers a tenant stays outside any. Every route runs the
+// panel's own stack.
 func (p *Panel[U]) routes(route *routing.Router) {
 	p.passwordResetLinkRoute(route)
 	if p.csp.reports == reportsPanel {
@@ -46,16 +51,22 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	// The browser fetches the manifest without the user's cookies.
 	route.Get(p.path+"/manifest.webmanifest", p.showManifest).Name("halogen." + p.id + ".manifest")
 	route.Prefix(p.path).Name("halogen." + p.id + ".").Middleware(p.stack()...).Group(func(route *routing.Router) {
+		// A guest switches the language of the login page too.
+		if locale := p.localeRoute(route); locale != nil {
+			locale.Name("locale")
+		}
 		route.Middleware(web.MiddlewareFunc(p.guest)).Group(func(route *routing.Router) {
-			route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
-			route.Post("/"+p.loginSlug(), p.login)
+			if !p.account.withoutLogin {
+				route.Get("/"+p.loginSlug(), p.showLogin).Name("login")
+				route.Post("/"+p.loginSlug(), p.login)
+			}
 			p.passwordResetRoutes(route)
 		})
 		signedIn := route.Middleware(p.MembersOnly(p.authenticate), p.MembersOnly(p.admit))
 		signedIn.Post("/logout", p.logout).Name("logout")
 		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
 		p.MountAccounts(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accounts.AccountRoutes[U]{
-			Path: p.path, Login: p.path + "/" + p.loginSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
+			Path: p.path, Login: p.loginPath(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, MFA: p.mfa, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, Render: render, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
@@ -74,23 +85,36 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			return
 		}
 		member.Get("/", p.defaultTenant).Name("home")
-		member.Prefix("/{tenant}").Middleware(web.MiddlewareFunc(p.identifyTenant)).Group(func(route *routing.Router) {
-			route.Get("/", p.dashboard).Name("dashboard")
-			p.uploadRoute(route.Post("/uploads", p.upload).Name("uploads"))
+		if registration := p.tenantOptions.registration; registration != nil {
+			registration.routes(p, member)
+		}
+		p.tenantGroup(member, func(route *routing.Router) {
+			// The renderer switches the language under the page's path, which is
+			// the tenant's.
+			p.localeRoute(route)
+			gated := route.Middleware(p.panelGate())
+			gated.Get("/", p.dashboard).Name("dashboard")
+			p.uploadRoute(gated.Post("/uploads", p.upload).Name("uploads"))
+			p.tenantMenuRoute(route)
+			if p.tenantOptions.billing != nil {
+				route.Get("/"+p.billingSlug(), p.showBilling).Name("billing")
+			}
 			p.resourceRoutes(route)
-			p.pageRoutes(route)
-			p.customPageRoutes(route)
+			p.tenantPageRoutes(route)
 		})
 	})
 }
 
 // resourceRoutes registers each resource's routes under its slug, a nested
 // resource's under its parent's records, and each cluster's own path.
+// Under a tenant, each runs behind the tenant's subscription when it, or a
+// resource that it reaches, requires one.
 func (p *Panel[U]) resourceRoutes(route *routing.Router) {
-	p.searchRoute(route)
-	p.activityRoute(route)
-	p.dashboardRoutes(route)
-	p.clusterRoutes(route)
+	gated := route.Middleware(p.panelGate())
+	p.searchRoute(gated)
+	p.activityRoute(gated)
+	p.dashboardRoutes(gated)
+	p.clusterRoutes(gated)
 	for _, resource := range p.resources {
 		if parentOf(resource) != nil {
 			continue
@@ -98,7 +122,7 @@ func (p *Panel[U]) resourceRoutes(route *routing.Router) {
 		pages := &resourcePages[U]{panel: p, resource: resource}
 		slug := resource.Labels().Slug
 		p.RegisterGuestReads("halogen." + p.id + "." + dotted(slug))
-		route.Prefix("/" + slug).Name(dotted(slug) + ".").Group(func(route *routing.Router) {
+		route.Prefix("/" + slug).Name(dotted(slug) + ".").Middleware(p.resourceGate(resource)).Group(func(route *routing.Router) {
 			p.recordRoutes(route, pages)
 			p.nestedRoutes(route, resource)
 		})
@@ -163,6 +187,8 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 		p.childRoutes(route, pages)
 	}
 	p.transferRoutes(route, pages)
+	p.discussionRoutes(route, pages)
+	p.collaborationRoutes(route, pages)
 	route.Prefix("/{record}/relations/{relation}").Name("relations.").Group(func(route *routing.Router) {
 		route.Post("/", handle((*resourcePages[U]).relationStore)).Name("store").Middleware(precognitive)
 		route.Get("/{related}", handle((*resourcePages[U]).relationEdit)).Name("edit")
@@ -178,26 +204,36 @@ func (p *Panel[U]) recordRoutes(route *routing.Router, pages *resourcePages[U]) 
 
 // childRoutes registers the routes of a record that a resource's nested
 // resources share the shape of: the one-time link of a record action's
-// download, which a nested resource's records' View pages share, and the
+// download, which a nested resource's records' View pages share, the
 // create of a nested resource's record, which answers under its parent
-// record. In keeps each to its fixed segment and the nested resources'
-// slugs.
+// record, and a discussion's post and mention picker. In keeps each to its
+// fixed segment and the nested resources' slugs.
 func (p *Panel[U]) childRoutes(route *routing.Router, pages *resourcePages[U]) {
 	children := p.nestedUnder(pages.resource)
 	slugs := make([]string, len(children))
 	for i, child := range children {
 		slugs[i] = child.Labels().Slug
 	}
+	segments := slugs
+	if p.hasRecordDiscussions(pages.resource) {
+		segments = append([]string{discussionSegment}, slugs...)
+	}
 	route.Get("/{record}/{downloads}/{token}", func(r *web.Request) *web.Response {
-		if r.PathValue("downloads") == "action-downloads" {
+		switch r.PathValue("downloads") {
+		case "action-downloads":
 			return pages.actionDownload(r)
+		case discussionSegment:
+			return p.discussionChild(r, pages, r.PathValue("token"))
 		}
 		return p.asChild(r, pages, r.PathValue("downloads"), r.PathValue("token"), (*resourcePages[U]).show)
-	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, slugs...)...))
-	if len(children) > 0 {
+	}).Name("action-downloads").Where("downloads", routing.In(append([]string{"action-downloads"}, segments...)...))
+	if len(segments) > 0 {
 		route.Post("/{record}/{child}", func(r *web.Request) *web.Response {
+			if r.PathValue("child") == discussionSegment {
+				return p.discussionChild(r, pages, "")
+			}
 			return p.asChild(r, pages, r.PathValue("child"), "", (*resourcePages[U]).store)
-		}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests)).Where("child", routing.In(slugs...))
+		}).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests)).Where("child", routing.In(segments...))
 	}
 }
 
@@ -242,7 +278,7 @@ func dotted(slug string) string {
 // tenant's first in a panel with tenants.
 func routeParams(ctx context.Context, params ...any) []any {
 	if tenant, ok := tenantOf(ctx); ok {
-		return append([]any{"tenant", tenant.segment}, params...)
+		return append([]any{"tenant", tenant.Segment}, params...)
 	}
 
 	return params

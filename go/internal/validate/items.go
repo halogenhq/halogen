@@ -177,7 +177,11 @@ func validateItem(r *web.Request, kind *bind.ItemKind, values map[string]any, op
 			continue
 		}
 		validated = append(validated, i)
-		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(field.RulesOn(operation, states.IsRequired(column)), field.Messages), Label: field.AttributeIn(r)})
+		spec, err := fieldRules(r, field, wire.Elem().Field(i), operation, states.IsRequired(column))
+		if err != nil {
+			return bind.Item{}, nil, err
+		}
+		rules = append(rules, spec)
 		if _, sent := values[column]; sent {
 			item.Written = append(item.Written, i)
 		}

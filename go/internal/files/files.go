@@ -310,14 +310,17 @@ func (t Target) Binding(path string) string {
 // Token is what an upload's token holds, encrypted with the application's
 // key: the files disk and the path where the upload waits, what it binds to,
 // the name it had on the user's computer, the session whose saves take it,
-// by its CSRF token, and until when, in Unix seconds.
+// by its CSRF token, or the record whose collaborative document holds it,
+// by its primary key, whose editors' saves take it, and until when, in Unix
+// seconds.
 type Token struct {
-	Disk    string `json:"disk"`
-	Path    string `json:"path"`
-	Binding string `json:"binding"`
-	Name    string `json:"name"`
-	Session string `json:"session"`
-	Expires int64  `json:"expires"`
+	Disk     string `json:"disk"`
+	Path     string `json:"path"`
+	Binding  string `json:"binding"`
+	Name     string `json:"name"`
+	Session  string `json:"session"`
+	Document string `json:"document,omitzero"`
+	Expires  int64  `json:"expires"`
 }
 
 // Owner returns the directory of TemporaryDirectory that holds the uploads
@@ -327,22 +330,24 @@ func Owner(id string) string {
 }
 
 // Keep keeps upload, which the user owner uploaded for binding in the session
-// whose CSRF token is session, in that user's directory of the files disk
-// until a save stores it, and returns the token that the form submits in its
-// place.
-func Keep(ctx context.Context, files Storage, owner, binding, session string, upload *web.Upload) (string, error) {
+// whose CSRF token is session, or for the collaborative document of the
+// record whose primary key is document, in that user's directory of the
+// files disk until a save stores it, and returns the token that the form
+// submits in its place.
+func Keep(ctx context.Context, files Storage, owner, binding, session, document string, upload *web.Upload) (string, error) {
 	waiting, err := upload.Store(ctx, files.Use(ctx), TemporaryDirectory+"/"+owner)
 	if err != nil {
 		return "", err
 	}
 
 	return crypt.Encrypt(ctx, Token{
-		Disk:    files.Disk,
-		Path:    waiting,
-		Binding: binding,
-		Name:    upload.Name,
-		Session: session,
-		Expires: date.Now(ctx).Add(UploadLifetime).Unix(),
+		Disk:     files.Disk,
+		Path:     waiting,
+		Binding:  binding,
+		Name:     upload.Name,
+		Session:  session,
+		Document: document,
+		Expires:  date.Now(ctx).Add(UploadLifetime).Unix(),
 	})
 }
 

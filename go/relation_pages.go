@@ -451,7 +451,7 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 			relationship.Preload = new(true)
 		}
 		field := &schema.Select{
-			FieldBase:    schema.FieldBase{Name: linkedField, Label: Title(mp.resource.Labels().PluralModelLabel), Required: true},
+			FieldBase:    schema.FieldBase{Name: linkedField, Label: Title(mp.resource.Labels().In(r).PluralModelLabel), Required: true},
 			Multiple:     new(true),
 			Relationship: relationship,
 		}

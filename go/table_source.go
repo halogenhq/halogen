@@ -115,6 +115,7 @@ func (t *SourceTable[R, U]) declared(ctx context.Context, labels Labels) (schema
 		return schema.Resource{}, err
 	}
 	table, err := bind.AdjustTable(ctx, list.Adjustments, list.Schema)
+	labels = labels.In(ctx)
 	return schema.Resource{Slug: labels.Slug, ModelLabel: labels.ModelLabel, PluralModelLabel: labels.PluralModelLabel, NavigationLabel: labels.NavigationLabel, RecordRouteKeyName: t.key, Table: list.Withhold(table, hidden)}, err
 }
 

@@ -6,7 +6,7 @@ mod support;
 
 use std::path::PathBuf;
 
-use app::models::{Role, User};
+use app::models::{Role, Subscriber, User};
 use halogen::testing::HttpCases;
 use laravel::Application;
 use laravel::testing::TestRequest;
@@ -58,6 +58,21 @@ async fn member(persona: &str) -> User {
 }
 
 async fn passes(app: &Application, name: &str) {
+    if name == "lists/query-builder" {
+        // The regular seed rolls forward daily. Exercise both boundaries of the year in Hanoi.
+        for (first, last, joined) in [
+            (1, 14, "2025-01-01T00:00:00+07:00"),
+            (15, 28, "2025-12-31T23:59:00+07:00"),
+            (29, 500, "2026-01-01T00:00:00+07:00"),
+        ] {
+            Subscriber::query()
+                .filter(Subscriber::id.ge(first) & Subscriber::id.le(last))
+                .update()
+                .created_at(joined.parse::<laravel::time::Timestamp>().unwrap())
+                .await
+                .unwrap();
+        }
+    }
     if matches!(name, "authentication/recovery-code" | "accounts/impersonation") {
         halogen::auth::AppAuthentication::new()
             .recoverable()
@@ -144,6 +159,10 @@ cases! {
     uploads_private_cover => "uploads/private-cover",
     precognition_validate_only => "precognition/validate-only",
     tenancy_tenant_url => "tenancy/tenant-url",
+    tenancy_forged_tenant_key => "tenancy/forged-tenant-key",
+    tenancy_portal_drafts => "tenancy/portal-drafts",
+    discussions_mention_of_a_non_reader => "discussions/mention-of-a-non-reader",
+    discussions_collaborative_draft_sync => "discussions/collaborative-draft-sync",
     protected_state_forged_values => "protected-state/forged-values",
     protected_state_hidden_by_expression => "protected-state/hidden-by-expression",
     protected_state_relationship_scope => "protected-state/relationship-scope",

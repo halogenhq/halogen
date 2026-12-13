@@ -2,6 +2,8 @@ package halogen_test
 
 import (
 	"context"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,6 +112,100 @@ func TestAPanelRefusesItsLanguagesProblemsAtOnce(t *testing.T) {
 			t.Errorf("the boot doesn't say %s:\n%s", want, err)
 		}
 	}
+}
+
+func TestAPanelRefusesLocalesThatItCantOffer(t *testing.T) {
+	err := boot(t, halogen.NewPanel("admin", everyone()).
+		Locale("vi").
+		Translations("vi", []byte(vietnamese)).
+		Locales("en", "fr", "vi_VN"))
+	for _, want := range []string{
+		`halogen: the admin panel: the panel's locales: "vi_VN" isn't a BCP 47 language tag`,
+		`halogen: the admin panel: the user menu's locale "fr" has no messages: add them with Translations("fr", ...)`,
+		`halogen: the admin panel: the panel's locales ["en" "fr" "vi_VN"] leave out its own locale "vi": add it to Locales`,
+	} {
+		if !strings.Contains(err, want) {
+			t.Errorf("the boot doesn't say %s:\n%s", want, err)
+		}
+	}
+}
+
+// switcherClient returns a client of an application whose panel speaks
+// Vietnamese and offers English in its user menu, and the locales that its
+// members chose, by their IDs.
+func switcherClient(t *testing.T) (*laraveltest.Client, map[int64]string) {
+	t.Helper()
+	saved := map[int64]string{}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).
+		Renderer(renderer).
+		Locale("vi").
+		Locales("vi", "en").
+		Translations("vi", []byte(vietnamese)).
+		OnLocaleChanged(func(_ context.Context, m *member, locale string) error {
+			saved[m.ID] = locale
+			return nil
+		})
+
+	return laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}}), saved
+}
+
+func TestTheUserMenuSwitchesToALocaleThatItOffers(t *testing.T) {
+	client, saved := switcherClient(t)
+	guest := client.NewBrowser()
+
+	page := guest.Get("/admin/login").AssertOK().AssertProp("panel.locale", "vi")
+	if got := page.Prop[[]string]("panel.locales"); !slices.Equal(got, []string{"vi", "en"}) {
+		t.Errorf("the user menu offers %v", got)
+	}
+	switched := guest.From("/admin/login").WithoutRedirects().Put("/admin/locale", url.Values{"locale": {"EN"}}).
+		AssertRedirect("/admin/login").
+		AssertCookie(i18n.LocaleCookie, "en")
+	if chosen := switched.Cookie(i18n.LocaleCookie); chosen == nil || chosen.Path != "/admin" {
+		t.Errorf("the browser keeps the choice as %+v, not under the panel's path", chosen)
+	}
+	guest.Get("/admin/login").AssertOK().AssertProp("panel.locale", "en").AssertProp("form.components.1.label", "Password")
+	if len(saved) > 0 {
+		t.Errorf("a guest's choice is saved: %v", saved)
+	}
+
+	guest.From("/admin/login").PutJSON("/admin/locale", map[string]string{"locale": "fr"}).
+		AssertUnprocessable().
+		AssertInvalidMessage("locale", "Choose one of the panel's languages.")
+	guest.From("/admin/login").PutJSON("/admin/locale", map[string]string{}).AssertUnprocessable().AssertInvalid("locale")
+
+	client.ActingAs(&member{ID: 7}).From("/admin").WithoutRedirects().Put("/admin/locale", url.Values{"locale": {"en"}}).
+		AssertRedirect("/admin")
+	if saved[7] != "en" {
+		t.Errorf("the member's choice is saved as %v", saved)
+	}
+}
+
+func TestChosenLocaleReadsTheSwitchersCookie(t *testing.T) {
+	var chosen []string
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).
+		Renderer(renderer).
+		Locales("en", "vi").
+		Translations("vi", []byte(vietnamese)).
+		LocaleFunc(func(r *web.Request, _ *member) (string, error) {
+			chosen = append(chosen, i18n.ChosenLocale(r))
+			return i18n.ChosenLocale(r), nil
+		})
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	client.NewBrowser().Get("/admin/login").AssertOK().AssertProp("panel.locale", "en")
+	client.NewBrowser().WithCookie(i18n.LocaleCookie, "vi").Get("/admin/login").AssertOK().AssertProp("panel.locale", "vi")
+	if !slices.Equal(chosen, []string{"", "vi"}) {
+		t.Errorf("ChosenLocale reads %q", chosen)
+	}
+}
+
+func TestAPanelInOneLocaleOffersNoSwitcher(t *testing.T) {
+	client := languagesClient(t, func(panel *halogen.Panel[member]) *halogen.Panel[member] { return panel.Locales("en") })
+
+	client.Get("/admin/login").AssertOK().AssertPropMissing("panel.locales")
+	client.From("/admin/login").Put("/admin/locale", url.Values{"locale": {"en"}}).AssertNotFound()
 }
 
 var _ auth.Authenticatable = member{}

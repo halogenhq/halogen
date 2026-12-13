@@ -3,10 +3,14 @@ package halogen
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cookie"
+	"go.laravel.com/routing"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
@@ -24,12 +28,17 @@ type languages[U any] struct {
 	timezoneFunc         func(user *U) string
 	formattingLocale     string
 	formattingLocaleFunc func(r *web.Request, user *U) (string, error)
+	locales              []string
+	onLocaleChanged      func(ctx context.Context, user *U, locale string) error
 
 	// What Register sets up.
 	translator  *i18n.Translator
 	panelLocale string
 	zone        *time.Location
 	catalogs    map[string]catalog
+	// offered is the tags of the catalogs of the locales that the user menu
+	// offers, none when it offers fewer than two.
+	offered []string
 }
 
 // translation is a locale's messages, as Translations takes them.
@@ -69,6 +78,41 @@ func (p *Panel[U]) Locale(locale string) *Panel[U] {
 //	})
 func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, error)) *Panel[U] {
 	p.languages.localeFunc = locale
+
+	return p
+}
+
+// Locales offers locales in the user menu, in this order, each named in its
+// own language, as "Tiếng Việt" and "English": BCP 47 tags such as vi and
+// en, the panel's own Locale among them. A panel with one locale offers no
+// choice.
+//
+// The user's choice keeps the page and its unsaved input. The browser keeps
+// it, in a cookie of the panel's path, which the request's locale is read
+// from when the panel has no LocaleFunc; one that does reads it with
+// [i18n.ChosenLocale], and saves a logged-in user's choice with
+// OnLocaleChanged:
+//
+//	panel.Locale("vi").Locales("vi", "en").Translations("vi", vi)
+//
+// The panel fails to boot when a locale isn't a language tag or has no
+// messages, or when the locales leave out the panel's own.
+func (p *Panel[U]) Locales(locales ...string) *Panel[U] {
+	p.languages.locales = locales
+
+	return p
+}
+
+// OnLocaleChanged saves the locale that a logged-in user chooses in the
+// user menu with their own settings, which LocaleFunc reads back, so that it
+// follows them to another browser. An error fails the request, and the
+// browser keeps its choice only once it is saved:
+//
+//	panel.OnLocaleChanged(func(ctx context.Context, user *models.User, locale string) error {
+//		return model.Update(ctx, user, db.Values{"locale": locale})
+//	})
+func (p *Panel[U]) OnLocaleChanged(save func(ctx context.Context, user *U, locale string) error) *Panel[U] {
+	p.languages.onLocaleChanged = save
 
 	return p
 }
@@ -169,6 +213,8 @@ func (l *languages[U]) boot() []error {
 	if err != nil {
 		problems = append(problems, err)
 	}
+	offered, offerProblems := offeredLocales(translator, l.locales, locale, panelLocale)
+	problems = append(problems, offerProblems...)
 	zone := time.UTC
 	if l.timezone != "" {
 		if loaded, err := i18n.LoadZone(l.timezone); err != nil {
@@ -192,9 +238,49 @@ func (l *languages[U]) boot() []error {
 			key:      "halogen.translations." + locale + "." + translator.Version(locale),
 		}
 	}
-	l.translator, l.panelLocale, l.zone, l.catalogs = translator, panelLocale, zone, catalogs
+	l.translator, l.panelLocale, l.zone, l.catalogs, l.offered = translator, panelLocale, zone, catalogs, offered
 
 	return problems
+}
+
+// offeredLocales returns the tags of the catalogs of locales, those that the
+// user menu offers, none for fewer than two, with the problems of a locale
+// without messages and of locales that leave out the panel's own, locale,
+// whose catalog is own, so that the menu would show none of them chosen.
+func offeredLocales(translator *i18n.Translator, locales []string, locale, own string) ([]string, []error) {
+	var problems []error
+	var offered []string
+	for _, requested := range locales {
+		if err := i18n.CheckTag(requested); err != nil {
+			problems = append(problems, fmt.Errorf("the panel's locales: %w", err))
+			continue
+		}
+		tag, ok := translator.Negotiate(requested)
+		if !ok {
+			problems = append(problems, fmt.Errorf("the user menu's locale %q has no messages: add them with Translations(%q, ...)", requested, requested))
+			continue
+		}
+		offered = append(offered, tag)
+	}
+	if own != "" && len(locales) > 0 && !slices.Contains(offered, own) {
+		problems = append(problems, fmt.Errorf("the panel's locales %q leave out its own locale %q: add it to Locales", locales, locale))
+	}
+	if len(locales) < 2 {
+		return nil, problems
+	}
+
+	return offered, problems
+}
+
+// offeredLocale returns the tag of the catalog of the offered locale that
+// requested stands for, such as vi for VI, if the user menu offers one.
+func (l *languages[U]) offeredLocale(requested string) (string, bool) {
+	tag, ok := l.translator.Negotiate(requested)
+	if !ok || !slices.Contains(l.offered, tag) {
+		return "", false
+	}
+
+	return tag, true
 }
 
 // localize puts the request's locale, time zone and formatting locale on
@@ -211,7 +297,9 @@ func (p *Panel[U]) localize(r *web.Request, next web.Next) *web.Response {
 }
 
 // resolve returns r's context with the locale, the time zone and the
-// formatting locale of r, whose user is user, nil for a guest.
+// formatting locale of r, whose user is user, nil for a guest: the locale
+// that LocaleFunc picks, or without it the one that the user chose in the
+// user menu, when the menu offers it, or else the panel's.
 func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error) {
 	locale := l.panelLocale
 	if l.localeFunc != nil {
@@ -222,6 +310,8 @@ func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error)
 		if tag, ok := l.translator.Negotiate(requested); ok {
 			locale = tag
 		}
+	} else if tag, ok := l.offeredLocale(i18n.ChosenLocale(r)); ok {
+		locale = tag
 	}
 	zone := l.zone
 	if l.timezoneFunc != nil && user != nil {
@@ -247,6 +337,44 @@ func (l *languages[U]) resolve(r *web.Request, user *U) (context.Context, error)
 	}
 
 	return ctx, nil
+}
+
+// updateLocale switches the panel to one of the locales that its user menu
+// offers, PUT {panel}/locale with {"locale": "vi"}, which a guest reaches
+// too, then goes back to the page it came from, whose unsaved input the
+// renderer keeps. The browser keeps the choice in a cookie of the panel's
+// path, and a logged-in user's goes to the panel's OnLocaleChanged as well.
+// Another locale is invalid input on locale.
+func (p *Panel[U]) updateLocale(r *web.Request) *web.Response {
+	var input struct {
+		Locale string `json:"locale"`
+	}
+	if err := r.ValidateInto(&input, rule.Field(&input.Locale, rule.Required, rule.Max(35))); err != nil {
+		return web.Fail(err)
+	}
+	locale, ok := p.languages.offeredLocale(input.Locale)
+	if !ok {
+		return web.Invalid("locale", p.trans(r, "layout.user_menu.unknown_locale", nil))
+	}
+	if user := auth.User[U](r); user != nil && p.languages.onLocaleChanged != nil {
+		if err := p.languages.onLocaleChanged(r, user, locale); err != nil {
+			return web.Fail(err)
+		}
+	}
+	chosen := cookie.Forever(i18n.LocaleCookie, locale)
+	chosen.Path = p.path
+
+	return web.Back().WithCookie(chosen)
+}
+
+// localeRoute registers the language switcher under route, in a panel whose
+// user menu offers locales.
+func (p *Panel[U]) localeRoute(route *routing.Router) *routing.Route {
+	if len(p.languages.offered) == 0 {
+		return nil
+	}
+
+	return route.Put("/locale", p.updateLocale)
 }
 
 // catalog returns the messages of the request's locale over en's.
