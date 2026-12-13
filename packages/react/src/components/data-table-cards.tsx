@@ -47,7 +47,8 @@ function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
     return <DataCell column={column} value={record[column.name]} record={record} truncate={truncate} />;
 }
 
-// The actions float at the end of the first line, so the lines below take the card's width.
+// The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
+// width.
 export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
     const rows = use(RowsContext)!;
@@ -83,9 +84,9 @@ export function DataTableCards(props: Props) {
                         <div className="flex min-w-0 items-start gap-2">
                             {row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null}
                             <div className="min-w-0 flex-1 flow-root">
-                                <div className="float-end -my-1 ms-2 flex items-center gap-1 empty:hidden">
-                                    {rows.expands && rows.expandToggle(record)}
-                                    {rows.actions(record)}
+                                <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
+                                    {rows.expands && rows.expandToggle(record, true)}
+                                    {rows.actions(record, true)}
                                 </div>
                                 {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
                                 <div className="space-y-1">

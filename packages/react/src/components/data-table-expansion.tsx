@@ -85,17 +85,19 @@ type ExpandToggleProps = {
     /** The record's title, which names the toggle. */
     title: string;
     onToggle: () => void;
+    // A card's first line, which the toggle keeps to, as the card's actions beside it do.
+    inline?: boolean;
 };
 
 /** The button that shows and hides a row's expansion, named for what it shows more of. */
-export function ExpandToggle({ expanded, controls, title, onToggle }: ExpandToggleProps) {
+export function ExpandToggle({ expanded, controls, title, onToggle, inline }: ExpandToggleProps) {
     const t = useTranslator();
     return (
         <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
-            className={disclosureToggle}
+            size={inline ? 'icon-xs' : 'icon-sm'}
+            className={cn(disclosureToggle, inline && 'relative hit-area')}
             aria-expanded={expanded}
             aria-controls={controls}
             aria-label={t(expanded ? 'table.expand.hide' : 'table.expand.show', { title })}

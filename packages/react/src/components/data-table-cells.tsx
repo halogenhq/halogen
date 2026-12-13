@@ -31,7 +31,8 @@ export type RowsContextValue = {
     selectRow: (id: string, selected: boolean, range: boolean) => void;
     linkColumn: (record: ResourceRecord) => string | undefined;
     title: string | undefined;
-    actions: (record: ResourceRecord) => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to.
+    actions: (record: ResourceRecord, inline?: boolean) => ReactNode;
     panelPath: string;
     // A card's links take the focus themselves, since a card has no row to take it.
     focusableLinks: boolean;
@@ -43,7 +44,7 @@ export type RowsContextValue = {
         name: string,
     ) => { label: string; run: (trigger: HTMLElement) => void } | null;
     expands: boolean;
-    expandToggle: (record: ResourceRecord) => ReactNode;
+    expandToggle: (record: ResourceRecord, inline?: boolean) => ReactNode;
     expansion: (record: ResourceRecord, rowKey: string) => ReactNode;
     row: (record: ResourceRecord) => SelectableRow | undefined;
     tint: (record: ResourceRecord, index: number) => string | undefined;

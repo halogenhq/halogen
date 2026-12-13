@@ -146,6 +146,37 @@ describe('RowActions', () => {
         expect(screen.getByRole('button', { name: 'Open actions' })).not.toBeNull();
     });
 
+    // A card's first line is a line of text: its joined buttons and its menu keep that high, as one trigger does.
+    it("keeps a card's joined buttons and menu a line high, with their targets in their hit areas", () => {
+        const items: ActionItem[] = [{ group: [archive, { ...publish, icon: 'send' }], buttonGroup: true }, destroy];
+        function Card() {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RowActions
+                    items={items}
+                    states={{ archive: {}, publish: {}, delete: {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="link"
+                    slots={rowSlots(items, true)}
+                    reserved={{ primary: true, menu: true }}
+                    inline
+                />
+            );
+        }
+        render(<Card />);
+        for (const name of ['Archive', 'Publish', 'Open actions']) {
+            const classes = screen.getByRole('button', { name }).className.split(' ');
+            expect(classes).toEqual(expect.arrayContaining(['relative', 'hit-area']));
+            expect(classes).not.toEqual(expect.arrayContaining(['h-control-sm']));
+            expect(classes).not.toEqual(expect.arrayContaining(['size-control-sm']));
+        }
+        expect(screen.getByRole('button', { name: 'Archive' }).className.split(' ')).toContain('h-6');
+        expect(screen.getByRole('button', { name: 'Open actions' }).className.split(' ')).toContain('size-6');
+    });
+
     it("posts the table's selection in the input of an action that reads it, and waits for one", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         const copy: Action = { ...archive, name: 'copy', label: 'Copy', selectedRecordsField: 'posts' };

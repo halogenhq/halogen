@@ -272,11 +272,14 @@ describe('cards', () => {
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const actions = within(card)
-            .getByRole('button', { name: t('table.actions.open') })
-            .closest('.float-end');
+        const menu = within(card).getByRole('button', { name: t('table.actions.open') });
+        const actions = menu.closest('.float-end');
         expect(actions).not.toBeNull();
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
+        // The triggers are a line high, centred on the title's line, with a coarse pointer's target in their hit area.
+        expect(actions!.className.split(' ')).toContain('-my-0.5');
+        expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+        expect(menu.className.split(' ')).not.toContain('size-control-sm');
         const meta = within(card).getByRole('definition');
         expect(meta.closest('dl')!.className).toContain('items-baseline');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);

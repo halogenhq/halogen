@@ -708,7 +708,7 @@ function ListTable({
                 only: infinite ? ROW_PROPS : undefined,
             };
         },
-        expandToggle: (record) => {
+        expandToggle: (record, inline) => {
             const rowKey = key(record);
             return (
                 <Suspense>
@@ -717,11 +717,12 @@ function ListTable({
                         controls={expansionId(rowKey)}
                         title={recordTitle(resource, record)}
                         onToggle={() => toggleExpanded(rowKey)}
+                        inline={inline}
                     />
                 </Suspense>
             );
         },
-        actions: (record) => {
+        actions: (record, inline) => {
             const actions = (
                 <RowActions
                     items={rowItems}
@@ -735,6 +736,7 @@ function ListTable({
                     reserved={reserved}
                     selected={selected}
                     tableProp={embedded?.prop}
+                    inline={inline}
                 />
             );
             if (!hasRowHooks) return actions;
