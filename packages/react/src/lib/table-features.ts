@@ -1,4 +1,5 @@
 import type { Column, TableQuery } from '@halogenhq/core';
+import type { ListParams } from '@halogenhq/core/table';
 import {
     columnOrderingFeature,
     columnPinningFeature,
@@ -31,6 +32,7 @@ export type ListFeatures = typeof listFeatures;
 export type ClientTable = {
     features: ListFeatures;
     table: (columns: Column[], query: TableQuery) => { options: object; state: object };
-    /** Shows the list at `base` with the query string `params`, and `next` in its `query` prop, without a request. */
-    show: (base: string, params: Record<string, unknown>, next: Partial<TableQuery>) => void;
+    /** Update the list's URL and query prop without requesting records from the server. */
+    sort: (base: string, params: ListParams, sort: string | undefined) => void;
+    search: (base: string, params: ListParams, searches: Record<string, string>) => void;
 };

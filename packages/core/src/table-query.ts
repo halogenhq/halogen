@@ -1,6 +1,6 @@
 import type { FilterValue, Table, TableQuery } from './contract.gen';
 import { groupParam } from './table-group';
-import { sortParam } from './table-sort';
+import { defaultLevels, sortParam } from './table-sort';
 
 /** A list's query string, by key, as a visit sends it; an `undefined` value sends none. */
 export type ListParams = Record<string, FilterValue | number | undefined>;
@@ -42,13 +42,15 @@ export const GROUP = 'group';
 /** The name under which the inputs' searches hold the list's own, beside each column's that searches on its own. */
 export const LIST_SEARCH = '';
 
-// A reorderable table takes only this list's order, since the server writes every record's position.
-export function listsTableOrder(query: TableQuery): boolean {
+// A reorderable table takes only this list's order, its default sort, which the server sends as the query's sort when
+// the list asks for none, since the server writes every record's position.
+export function listsTableOrder(query: TableQuery, table: Pick<Table, 'defaultSort' | 'defaultSortThen'>): boolean {
     const searched = !!query.search || Object.values(query.searchColumns).some(Boolean);
     const filtered = Object.values(query.filters).some((value) =>
         typeof value === 'string' ? value !== '' : Object.keys(value).length > 0,
     );
-    return !searched && !filtered && !query.group && query.sort.length === 0;
+    const sort = sortParam(query.sort);
+    return !searched && !filtered && !query.group && (!sort || sort === sortParam(defaultLevels(table)));
 }
 
 /** The searches as a list's inputs hold them: the list's, under `LIST_SEARCH`, and each column's that searches alone. */

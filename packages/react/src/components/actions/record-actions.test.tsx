@@ -287,11 +287,11 @@ describe('RecordActions', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
         });
         const { onHttpException } = post.mock.calls[0][2]!;
-        const data = { props: { translations: {}, error: { status: 403, message: 'Only moderators approve.' } } };
+        const data = { props: { error: { status: 403, message: 'Only moderators approve.' } } };
         expect(onHttpException!({ status: 403, data } as never)).toBe(false);
         expect(toast).toHaveBeenCalledWith({
             status: 'danger',
-            title: 'errors.forbidden',
+            title: 'Forbidden',
             body: 'Only moderators approve.',
         });
     });
@@ -670,6 +670,27 @@ describe('ActionTrigger', () => {
         const badge = trigger.lastElementChild as HTMLElement;
         expect(badge.textContent).toBe('3 Three waiting');
         expect(badge.className).toContain('bg-warning-subtle');
+        expect(badge.className).toContain('absolute');
+        expect(badge.className).toContain('text-count');
+    });
+
+    it('shows the count of a badge after its label, where it covers none of it', () => {
+        render(
+            <ActionTrigger
+                action={{ ...archive, label: 'Pending', icon: 'clock', badge: { label: '40', color: 'warning' } }}
+                state={{}}
+                view="badge"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: /Pending/ });
+        const [, label, count] = trigger.children;
+        expect(label.textContent).toBe('Pending');
+        expect(count.textContent).toBe('40');
+        expect(count.className).not.toContain('absolute');
+        expect(count.className).toContain('text-count');
+        expect(count.className).toContain('bg-warning-subtle');
     });
 
     it('shows the label once its container is as wide as `labeledFrom`, and names the trigger by it below', () => {

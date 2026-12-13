@@ -1273,6 +1273,28 @@ describe('a reorderable table', () => {
         ).toBeNull();
     });
 
+    it("reorders a client-side table in its default sort, which the server sends as the query's sort", async () => {
+        const sections = {
+            reorderable: true,
+            clientSide: true,
+            defaultSort: { column: 'position', descending: false },
+        } as Partial<Resource['table']>;
+        const sorted = { ...query, sort: [{ name: 'position', descending: false }] };
+        renderTable(undefined, sections, { query: sorted });
+        const table = await screen.findByRole('table');
+        const toggle = screen.getByRole('button', { name: t('table.reorder.enable') });
+        expect(toggle.getAttribute('aria-disabled')).toBeNull();
+        fireEvent.click(toggle);
+        expect(await within(table).findByRole('button', { name: 'Reorder Rust in production' })).toBeTruthy();
+
+        cleanup();
+        renderTable(undefined, sections, { query: { ...query, sort: [{ name: 'title', descending: false }] } });
+        await screen.findByRole('table');
+        expect(screen.getByRole('button', { name: t('table.reorder.enable') }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
+    });
+
     it('offers no reordering to a user whom the policy denies it', () => {
         renderTable(undefined, { withoutPagination: true });
         expect(screen.queryByRole('button', { name: t('table.reorder.enable') })).toBeNull();

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A date filter keeps the records in a range of which either end may be open: the approved comments received since 2000 are all of them, and none was received before.",
+    "description": "A date filter keeps the records in a range of which either end may be open: the comments queue, which pages by cursor as it scrolls, returns all 100 approved comments received since 2000 in one page, and none was received before.",
     "persona": "moderator",
     "steps": [
         {

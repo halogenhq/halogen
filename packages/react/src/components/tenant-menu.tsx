@@ -278,7 +278,10 @@ function TenantAvatar({ tenant, className }: { tenant: PanelTenant | TenantItem;
     return (
         <Avatar aria-hidden="true" className={cn('rounded-lg after:rounded-lg', className)}>
             {tenant.avatarUrl && <AvatarImage src={tenant.avatarUrl} alt="" className="rounded-lg" />}
-            <AvatarFallback className="rounded-lg text-foreground">{initials(tenant.name)}</AvatarFallback>
+            {/* Decorative, as the image is: the tenant's name follows it. */}
+            <AvatarFallback aria-hidden="true" className="rounded-lg text-foreground">
+                {initials(tenant.name)}
+            </AvatarFallback>
         </Avatar>
     );
 }

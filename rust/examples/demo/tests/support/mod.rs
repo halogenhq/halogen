@@ -137,6 +137,24 @@ pub async fn pending_comment(post: &Post) -> laravel::Result<Comment> {
     create!(Comment::factory() { post: post, status: CommentStatus::Pending }).await
 }
 
+/// The nonce of the response's `Content-Security-Policy`, after checking that its scripts run only
+/// with it and what they load.
+pub fn script_nonce(response: &TestResponse) -> String {
+    let policy = response
+        .header("content-security-policy")
+        .expect("a Content-Security-Policy");
+    let scripts = policy
+        .split("; ")
+        .find_map(|directive| directive.strip_prefix("script-src "))
+        .expect("a script-src");
+    let nonce = scripts
+        .strip_prefix("'nonce-")
+        .and_then(|rest| rest.strip_suffix("' 'strict-dynamic'"))
+        .unwrap_or_else(|| panic!("scripts run only with the nonce: {policy}"));
+    assert!(!policy.contains("unsafe-eval"), "{policy}");
+    nonce.to_owned()
+}
+
 /// The post form's input for a new post by `writer`, which the form requires.
 pub fn new_post(writer: &User, title: &str) -> FormData<Post> {
     FormData::new().set(Post::user_id, writer.id).set(Post::title, title)

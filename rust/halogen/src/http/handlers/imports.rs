@@ -40,17 +40,17 @@ pub(crate) struct StoreImport {
 /// any row is written. Its rows then wait on the files disk for the queue batch that writes them, and
 /// the list opens again with a toast, above the import's progress among the user's runs.
 ///
-/// The policy's `import`, or else its `create`, must let the user import, before anything else is
-/// read: each row is then authorized as the create or the update that it is. Each user starts at most
-/// five imports a minute.
+/// The policy's `import`, or else its `create`, must let the user import before the file is checked,
+/// as a form request authorizes before it validates: each row is then authorized as the create or the
+/// update that it is. Each user starts at most five imports a minute.
 pub(crate) async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments(slug)): Params<Segments<String>>,
-    Valid(input): Valid<StoreImport>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let resource = &panel.resource_at(&user, &slug).await?;
-    start(&panel, &user, &**resource, &slug, None, input).await
+    start(&panel, &user, &**resource, &slug, None, &request).await
 }
 
 /// Imports a file into the related records of a relation manager's owner record, as [`store`] does
@@ -62,28 +62,30 @@ pub(crate) async fn store_related<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
-    Valid(input): Valid<StoreImport>,
+    request: Request,
 ) -> laravel::Result<Redirect> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
     let managed = Managed::new(&key, &relation);
-    start(&panel, &user, &*manager, &slug, Some(managed), input).await
+    start(&panel, &user, &*manager, &slug, Some(managed), &request).await
 }
 
-/// Reads and checks the file of `input`, keeps its rows and starts the import into `resource`, the
-/// panel's resource `slug` or its relation manager `manager`.
+/// Checks that `user` may import into `resource`, the panel's resource `slug` or its relation manager
+/// `manager`, then validates the request's file, reads and checks it, keeps its rows and starts the
+/// import.
 async fn start<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     slug: &str,
     manager: Option<Managed>,
-    input: StoreImport,
+    request: &Request,
 ) -> laravel::Result<Redirect> {
     let imports = resource.imports().ok_or_else(|| laravel::abort(404))?;
     let importer = imports.importer().ok_or_else(|| laravel::abort(404))?;
     if !resource.authorization().can(user, ResourceAbility::Import).await? {
         return Err(laravel::abort(403));
     }
+    let input = crate::macro_support::boxed(|| async { Ok(request.validate::<StoreImport>().await?) }).await?;
     throttle(panel, &format!("halogen.imports:{}", owner(user)), START_LIMIT).await?;
     let invalid = |key: &str, replacements: &[(&str, &dyn std::fmt::Display)]| {
         laravel::Error::from(InvalidInput::new().with("file", panel.trans(key, replacements)))

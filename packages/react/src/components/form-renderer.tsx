@@ -80,6 +80,8 @@ type Props = {
      * between them sit in a card of their own, so that nothing stands loose on the page.
      */
     fillsPage?: boolean;
+    // Focused in place of the schema's `autofocus` field, as the field the user was in before the bundle ran.
+    autofocus?: string;
 };
 
 /**
@@ -115,6 +117,7 @@ export function FormRenderer({
     files,
     tableOfContents,
     fillsPage,
+    autofocus,
 }: Props) {
     const context: FormContext = {
         store,
@@ -128,7 +131,9 @@ export function FormRenderer({
     };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, Object.keys(store.errors).length > 0);
-    useAutofocus(store.operation === 'view' ? undefined : store.fields.find((field) => field.autofocus)?.name);
+    useAutofocus(
+        store.operation === 'view' ? undefined : (autofocus ?? store.fields.find((field) => field.autofocus)?.name),
+    );
     useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
     const form = (
         <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">

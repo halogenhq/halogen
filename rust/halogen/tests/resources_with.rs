@@ -83,14 +83,14 @@ pub struct Note {
     text: String,
 }
 
-/// The notes, two of them.
+/// The notes, two of them, in the order of their text.
 #[derive(Default)]
 pub struct Notes;
 
 impl TableSource<User> for Notes {
     type Row = Note;
 
-    const SORTABLE: &'static [&'static str] = &[];
+    const SORTABLE: &'static [&'static str] = &["text"];
 
     async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Note>> {
         Ok(SourcePage {
@@ -101,12 +101,23 @@ impl TableSource<User> for Notes {
 }
 
 impl RecordStore<User> for Notes {
-    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Update, Capability::Delete];
+    const CAPABILITIES: &'static [Capability] = &[
+        Capability::Find,
+        Capability::Create,
+        Capability::Update,
+        Capability::Delete,
+    ];
 
     async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<Note>> {
         Ok(["first", "second"]
             .contains(&key)
             .then(|| Note { text: key.to_owned() }))
+    }
+
+    async fn create(&self, data: FormData<Note>, _user: &User) -> laravel::Result<Note> {
+        Ok(Note {
+            text: data.get(Note::text).unwrap_or_default(),
+        })
     }
 
     async fn update(
@@ -200,7 +211,7 @@ impl ShredderPolicy {
     }
 }
 
-#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts", without_create_page)]
+#[halogen::resource(store = Notes, policy = DraftPolicy, user = User, slug = "drafts")]
 impl DraftResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -211,7 +222,7 @@ impl DraftResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", without_create_page)]
+#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", view = true, without_create_page)]
 impl ArchiveResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -233,14 +244,14 @@ impl ShredderResource {
     }
 }
 
-/// The resources that `Import` ran on.
-static IMPORTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The resources that `ImportNotes` ran on.
+static IMPORTED_NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Imports notes into any resource, for a user whom its policy lets create one.
 #[derive(Action)]
-pub struct Import;
+pub struct ImportNotes;
 
-impl PanelResourceAction<User> for Import {
+impl PanelResourceAction<User> for ImportNotes {
     type Input = ();
 
     const ABILITY: ResourceAbility = ResourceAbility::Create;
@@ -250,7 +261,7 @@ impl PanelResourceAction<User> for Import {
     }
 
     async fn handle(_user: &User, resource: &dyn ResourceIdentity<User>, _input: ()) -> laravel::Result<ActionResult> {
-        IMPORTED.lock().unwrap().push(resource.slug().to_owned());
+        IMPORTED_NOTES.lock().unwrap().push(resource.slug().to_owned());
         Ok(ActionResult::success("Imported."))
     }
 }
@@ -438,7 +449,7 @@ impl Plugin<User> for NotesPlugin {
     fn register(&self, panel: Panel<User, Admin>, _config: &()) -> Panel<User, Admin> {
         panel.resources_with(|_resource, additions| {
             additions
-                .add_header_action::<Import>()
+                .add_header_action::<ImportNotes>()
                 .add_record_action::<Pin>()
                 .add_record_action::<Discard>()
                 .add_record_header_action::<Proofread>()
@@ -529,12 +540,12 @@ async fn a_plugins_header_action_shows_on_each_resource_whose_policy_allows_it(a
         .assert_ok()
         .assert_halogen();
     drafts
-        .equals("headerActions.0.name", "import")
+        .equals("headerActions.0.name", "import-notes")
         .equals("headerActions.0.label", "Import notes")
         .equals("headerActions.0.isResourceAction", true)
         .equals("resource.table.columns.1.name", "length")
         .equals("records.data.0.length", 5);
-    assert!(drafts.prop("actionStates.import").is_some());
+    assert!(drafts.prop("actionStates.import-notes").is_some());
 
     let archive = app
         .halogen()
@@ -545,20 +556,20 @@ async fn a_plugins_header_action_shows_on_each_resource_whose_policy_allows_it(a
         .assert_halogen();
     archive
         .missing("headerActions.0")
-        .missing("actionStates.import")
+        .missing("actionStates.import-notes")
         .equals("resource.table.columns.1.name", "length");
 
-    app.post("/admin/drafts/actions/import")
+    app.post("/admin/drafts/actions/import-notes")
         .json(json!({}))
         .acting_as(&EDITOR)
         .await
         .assert_redirect();
-    app.post("/admin/archive/actions/import")
+    app.post("/admin/archive/actions/import-notes")
         .json(json!({}))
         .acting_as(&EDITOR)
         .await
         .assert_forbidden();
-    assert_eq!(*IMPORTED.lock().unwrap(), ["drafts"]);
+    assert_eq!(*IMPORTED_NOTES.lock().unwrap(), ["drafts"]);
 }
 
 #[laravel::test(app = create)]

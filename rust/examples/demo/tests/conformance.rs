@@ -155,6 +155,7 @@ cases! {
     exports_queued => "exports/queued",
     imports_example => "imports/example",
     imports_import => "imports/import",
+    imports_refused => "imports/refused",
     actions_queued_collection => "actions/queued-collection",
     actions_record_action => "actions/record-action",
     actions_denied_action => "actions/denied-action",

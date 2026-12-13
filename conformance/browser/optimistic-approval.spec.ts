@@ -5,6 +5,7 @@
 // words are the demo's `vi` catalog's.
 import type { Browser, Page } from '@playwright/test';
 
+import { catalog } from './backend';
 import { SECRETS, expect, freshCode, logIn, records, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
@@ -23,6 +24,8 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
+    await expect(page.getByLabel('Author name', { exact: true })).toHaveValue(name);
+    await page.waitForLoadState('networkidle');
 }
 
 /**
@@ -92,7 +95,8 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
         await expect(row, 'the row shows the comment approved at once').toContainText('Approved');
         release();
 
-        await expect(toast(page, 'Forbidden', 'Thông báo'), 'the refusal shows as a toast').toBeVisible();
+        const title = catalog('vi')['errors.forbidden'];
+        await expect(toast(page, title, 'Thông báo').getByText(title, { exact: true })).toBeVisible();
         await expect(row, 'the row rolls back to the comment as the server kept it').toContainText('Pending');
         await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(/\/admin\/forge\/comments\?/);
     } finally {

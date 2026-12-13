@@ -49,6 +49,18 @@ use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::schema;
 
+/// The future that `make` returns, built in a call of its own and kept on the heap, so that the future
+/// that awaits it holds a pointer rather than the future. A queue that runs its jobs inline, as the
+/// `sync` driver runs an import's chunks inside the request, nests each write's polls deep in the
+/// request's, and an unoptimized build keeps room in each poll for every future it builds.
+#[inline(never)]
+pub fn boxed<'a, T, F>(make: impl FnOnce() -> F) -> BoxFuture<'a, T>
+where
+    F: Future<Output = laravel::Result<T>> + Send + 'a,
+{
+    Box::pin(make())
+}
+
 /// Whether one of `places`, a resource's rows and record pages' headers, shows
 /// [`ImpersonateAction`](crate::action::ImpersonateAction).
 pub fn offers_impersonation<R: crate::ModelResource>(places: &[&crate::action::Actions<R>]) -> bool {

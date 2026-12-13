@@ -42,8 +42,10 @@ const broadcasting = (authEndpoint: string): Broadcasting => ({
 });
 
 /** A visit that starts, or that finishes on a page with `only` of its props, as the router tells the page. */
-function visit(event: 'start' | 'finish', method: string, only: string[] = []) {
-    const detail = { visit: { method, only, completed: event === 'finish' } };
+function visit(event: 'start' | 'finish', method: string, only: string[] = [], path = '/posts') {
+    const detail = {
+        visit: { method, url: new URL(path, window.location.origin), only, completed: event === 'finish' },
+    };
     document.dispatchEvent(new CustomEvent(`inertia:${event}`, { detail }));
 }
 
@@ -80,6 +82,49 @@ describe('connectRealtime', () => {
         // A partial reload's page carries no panel, and keeps the route.
         document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: {} } } }));
         expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
+    });
+
+    it('waits for a save to land before authorizing a channel', async () => {
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        await connectRealtime(broadcasting('/admin/forge/broadcasting/auth'));
+        visit('start', 'post');
+        const authorized = new Promise((resolve) =>
+            settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, resolve),
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(request).not.toHaveBeenCalled();
+        visit('finish', 'post');
+        await expect(authorized).resolves.toBeNull();
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['post', '/admin/logout'],
+        ['location', '/admin/impersonation/3'],
+        ['delete', '/admin/impersonation'],
+    ])('cancels channel requests on %s %s and authorizes again on the next member page', async (method, path) => {
+        const request = vi.fn().mockResolvedValue({ data: '{}' });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const panel = { broadcasting: broadcasting('/admin/forge/broadcasting/auth') };
+        await connectRealtime(panel.broadcasting);
+        const subscribe = () => settings.authorize?.({ socketId: '1.2', channelName: 'private-posts' }, vi.fn());
+        subscribe();
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        const signal = request.mock.calls[0][0].signal;
+        expect(signal.aborted).toBe(false);
+        if (method === 'location') {
+            const detail = { url: new URL(path, location.href), versionChange: false };
+            document.dispatchEvent(new CustomEvent('inertia:location', { detail }));
+        } else {
+            visit('start', method, [], path);
+            visit('finish', method, [], path);
+        }
+        expect(signal.aborted).toBe(true);
+        document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: { panel } } } }));
+        subscribe();
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+        expect(request.mock.calls[1][0].signal.aborted).toBe(false);
     });
 
     it('reloads what events feed during a write once the write lands, together', async () => {

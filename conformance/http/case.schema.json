@@ -65,7 +65,7 @@
                 },
                 "inertia": {
                     "type": "boolean",
-                    "description": "Whether the request is an Inertia visit, as the renderer sends it. A GET sends the asset version of the case's last page."
+                    "description": "Whether the request is an Inertia visit, as the renderer sends it, with the asset version of the case's last page, which a GET and a request that follows redirects need."
                 },
                 "version": { "type": "string", "description": "The asset version that an Inertia visit sends instead of the last page's." },
                 "partial": {

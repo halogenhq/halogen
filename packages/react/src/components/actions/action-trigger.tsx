@@ -11,7 +11,7 @@ import {
     type RecordActionState,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
+import { clsx, cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
@@ -165,7 +165,8 @@ export function triggerButton(
 
 /**
  * What a trigger shows: its icon, before or after its label, the label unless the trigger is an icon button, or only
- * once its container is as wide as `labeledFrom`, and its count badge on the corner.
+ * once its container is as wide as `labeledFrom`, and its count badge on the corner, or after the label of a badge,
+ * whose corner badge would cover it.
  */
 export function TriggerContent({
     view,
@@ -200,17 +201,19 @@ export function TriggerContent({
                     {text}
                 </>
             )}
-            {style.badge && <CountBadge badge={style.badge} />}
+            {style.badge && <CountBadge badge={style.badge} inline={view === 'badge'} />}
         </>
     );
 }
 
-/** A count on a trigger's corner, in the subtle tint of its color, ringed by the card so that it holds on any trigger. */
-function CountBadge({ badge }: { badge: NavigationBadge }) {
+// Ringed by the card on the corner, so that it holds over any trigger.
+function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean }) {
     return (
         <span
-            className={cn(
-                'pointer-events-none absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums ring-2 ring-card',
+            // Joined rather than merged, which would take `text-count`, a size, for a color that the tint's text overrides.
+            className={clsx(
+                'pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums',
+                !inline && 'absolute -end-1.5 -top-1.5 ring-2 ring-card',
                 colorClass(badge.color ?? 'primary', 'subtle'),
             )}
             title={badge.tooltip ?? undefined}

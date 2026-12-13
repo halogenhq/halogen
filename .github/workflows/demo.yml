@@ -23,7 +23,8 @@ concurrency:
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-latest
+    # The binary links against the runner's C library, so the runner and the image's base are the same Ubuntu release.
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     environment:
       name: demo
