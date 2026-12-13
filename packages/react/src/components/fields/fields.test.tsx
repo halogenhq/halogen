@@ -1566,6 +1566,23 @@ describe('ColorPickerField', () => {
         expect(transparency).toContain('alpha-track');
     });
 
+    it('opens its picker against the whole field rather than the swatch inside it', async () => {
+        controlled('#2563eb', (props) => <ColorPickerField component={base} {...props} />);
+        const rect = (left: number, top: number, width: number, height: number) => () =>
+            DOMRect.fromRect({ x: left, y: top, width, height });
+        document.querySelector<HTMLElement>('[data-slot="input-group"]')!.getBoundingClientRect = rect(
+            100,
+            50,
+            300,
+            32,
+        );
+        const trigger = screen.getByRole('button', { name: 'Pick a color' });
+        trigger.getBoundingClientRect = rect(108, 54, 24, 24);
+        fireEvent.click(trigger);
+        const popup = await screen.findByRole('dialog');
+        await waitFor(() => expect(popup.style.getPropertyValue('--anchor-width')).toBe('300px'));
+    });
+
     it("picks one of its swatches in the field's format", async () => {
         const component = { ...base, format: 'rgb' as const, swatches: ['#2563eb', '#16a34a'] };
         const { onChange } = controlled('', (props) => <ColorPickerField component={component} {...props} />);
