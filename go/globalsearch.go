@@ -297,6 +297,9 @@ func (r *Resource[M, U]) searchResult(ctx context.Context, record *M) (*GlobalSe
 		}
 	}
 	if verb == "edit" {
+		if r.withoutEdit {
+			return nil, nil
+		}
 		if ok, err := isAllowed(r.Authorize(ctx, schema.RecordAbilityUpdate, record)); !ok {
 			return nil, err
 		}

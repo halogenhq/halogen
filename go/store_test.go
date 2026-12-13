@@ -374,3 +374,38 @@ func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
 		t.Errorf("the save wrote %q", store.rows[0].Note)
 	}
 }
+
+// foundClippings lists and finds its clippings, and changes none.
+type foundClippings struct{ clippings }
+
+func (c foundClippings) Find(_ context.Context, key string, _ *staffer) (*clipping, error) {
+	for _, row := range c.rows {
+		if row.Name == key {
+			return &row, nil
+		}
+	}
+
+	return nil, nil
+}
+
+func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
+	store := foundClippings{clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}}}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewViewAction()))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.recordActions.0.name", "view")
+	view := editor.Get("/admin/clippings/hanoi.png").AssertOK()
+	if actions := view.Prop[[]schema.ActionItem]("headerActions"); len(actions) != 0 {
+		t.Errorf("the View page offers %+v", actions)
+	}
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertNotFound()
+	editor.PatchJSON("/admin/clippings/hanoi.png", map[string]any{"note": "Hoàn Kiếm"}).AssertNotFound()
+
+	err := clippingResource(store).WithoutCreatePage().WithoutEditPage().RecordActions(action.NewEditAction()).Boot()
+	if want := "its record actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+	}
+}

@@ -108,3 +108,13 @@ func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context
 
 	return location + "?" + url.Values{"action": {Kebab(t.Name())}, "record": {key}}.Encode(), nil
 }
+
+// hasEditPage reports whether resource's records have an edit page, which
+// WithoutEditPage leaves out.
+func hasEditPage(resource AnyResource) bool {
+	if paged, ok := resource.(interface{ hasEditPage() bool }); ok {
+		return paged.hasEditPage()
+	}
+
+	return true
+}

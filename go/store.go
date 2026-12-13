@@ -155,8 +155,8 @@ func (r *Resource[M, U]) storeProblems() []error {
 	}{
 		{!r.withoutView, finds, "a View page", "Find", "WithoutViewPage", "StoreFinder"},
 		{!r.withoutCreate, creates, "a Create page", "Create", "WithoutCreatePage", "StoreCreator"},
-		{true, finds, "an Edit page", "Find", "", "StoreFinder"},
-		{true, updates, "an Edit page", "Update", "", "StoreUpdater"},
+		{!r.withoutEdit, finds, "an Edit page", "Find", "WithoutEditPage", "StoreFinder"},
+		{!r.withoutEdit, updates, "an Edit page", "Update", "WithoutEditPage", "StoreUpdater"},
 		{deleting, finds, "a delete action", "Find", "", "StoreFinder"},
 		{deleting, deletes, "a delete action", "Delete", "", "StoreDeleter"},
 		{acting, finds, "a record action", "Find", "", "StoreFinder"},

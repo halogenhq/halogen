@@ -142,8 +142,10 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// withoutCreate keeps a registration that creates nothing from offering
 	// a create.
 	withoutCreate bool
-	// withoutView keeps a registration from showing its records' View page.
+	// withoutView keeps a registration from showing its records' View page,
+	// and withoutEdit its edit page.
 	withoutView bool
+	withoutEdit bool
 	// store, when set, keeps the resource's records in place of a model's
 	// table.
 	records       *recordStore[M, U]
@@ -228,6 +230,22 @@ func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 	r.withoutView = true
 
 	return r
+}
+
+// WithoutEditPage leaves out the records' edit page, such as a store's that
+// keeps files it can't change: its route and its save answer a 404, the
+// list and the View page offer no Edit action, a create goes to the View
+// page or the list, and EditURL fails. A resource that lists EditAction
+// fails to boot.
+func (r *Resource[M, U]) WithoutEditPage() *Resource[M, U] {
+	r.withoutEdit = true
+
+	return r
+}
+
+// hasEditPage reports whether the resource's records have an edit page.
+func (r *Resource[M, U]) hasEditPage() bool {
+	return !r.withoutEdit
 }
 
 // ModelLabel sets the name of one record, such as "product": words, or a
@@ -750,6 +768,9 @@ func (r *Resource[M, U]) filled(location string, fill []func(data *FormData[M]))
 // on ctx, under its tenant, or of a simple resource's list that opens its
 // edit modal.
 func (r *Resource[M, U]) EditURL(ctx context.Context, record *M) (string, error) {
+	if r.withoutEdit {
+		return "", fmt.Errorf("halogen: the %s resource has no edit page, which WithoutEditPage leaves out", r.labels.Slug)
+	}
 	key, err := r.RouteKey(record)
 	if err != nil {
 		return "", err

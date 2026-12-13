@@ -610,7 +610,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 // are lazy props, which a partial reload that asks for none of them leaves
 // unread.
 func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
-	if pg.resource.IsSimple() {
+	if pg.resource.IsSimple() || !hasEditPage(pg.resource) {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
 	trace := newTrace(pg.resource, "edit")
@@ -732,6 +732,9 @@ func (pg *resourcePages[U]) optionLabels(r *web.Request, record any) (schema.Opt
 // save that another save overtook writes nothing, and goes back to its page
 // with the conflict flash, which the form merges, and no toast.
 func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
+	if !hasEditPage(pg.resource) {
+		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
 	trace := newTrace(pg.resource, "update")
 	record, err := pg.find(r, trace)
 	if err != nil {
@@ -1100,7 +1103,7 @@ func (pg *resourcePages[U]) savedRedirect(r *web.Request, record any, created, s
 	if err != nil {
 		return web.Fail(err)
 	}
-	verb := savedRoute(page, canView, canUpdate)
+	verb := savedRoute(page, canView, canUpdate && hasEditPage(pg.resource))
 	if verb == "index" {
 		return pg.redirect(r, verb, "")
 	}
