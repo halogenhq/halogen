@@ -10,6 +10,8 @@
     "summaries",
     "editable-cells",
     "reordering",
+    "layout",
+    "empty-state",
     "saved-views",
     "custom-data",
     "client-side",

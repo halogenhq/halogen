@@ -73,9 +73,11 @@ import (
 	checkboxcolumn "shop/docs/tables/checkbox-column/admin"
 	colorcolumn "shop/docs/tables/color-column/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
+	emptystate "shop/docs/tables/empty-state/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	grouping "shop/docs/tables/grouping/admin"
 	tablesindex "shop/docs/tables/index/admin"
+	tablelayout "shop/docs/tables/layout/admin"
 	pagination "shop/docs/tables/pagination/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
@@ -248,6 +250,9 @@ var scenes = map[string]func() resource{
 	"tables/index/2":                productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
+	"tables/empty-state/1":          func() resource { return emptystate.Products() },
+	"tables/layout/3":               orderTable(tablelayout.FulfilmentTable),
+	"tables/layout/4":               orderTable(tablelayout.ArrangedTable),
 	"tables/sort/1":                 orderTable(sorts.OrdersTable),
 	"tables/sort/2":                 customerTable(sorts.CustomersTable),
 	"tables/sort/4":                 orderTable(sorts.ShippedFirst),
