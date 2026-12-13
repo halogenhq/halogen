@@ -206,6 +206,13 @@ function EditorField({
     const extensions = useMemo(() => (bound ? [...ownExtensions, ...bound] : ownExtensions), [ownExtensions, bound]);
     // A collaborative editor waits for its document, which holds the content, or until a refusal makes it a plain one.
     const loading = !!collaborating && (!collaborating.ready || collaborating.refused);
+    // A locked editor reads as text, so its box holds what it shows and keeps no room to write more.
+    const size = [
+        !locked && `min-height: ${component.minHeight ?? '10rem'};`,
+        component.maxHeight && `max-height: ${component.maxHeight}; overflow-y: auto;`,
+    ]
+        .filter(Boolean)
+        .join(' ');
     const editor = useEditor(
         {
             extensions,
@@ -228,7 +235,7 @@ function EditorField({
                         editingClass,
                         'editor-placeholder',
                     ),
-                    style: `min-height: ${component.minHeight ?? '10rem'};${component.maxHeight ? ` max-height: ${component.maxHeight}; overflow-y: auto;` : ''}`,
+                    style: size,
                 },
             },
             onUpdate: ({ editor }) => {

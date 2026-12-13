@@ -2041,6 +2041,7 @@ describe('RichEditorField', () => {
                 readOnly: editor.getAttribute('aria-readonly'),
                 editable: editor.getAttribute('contenteditable'),
                 toolbar: screen.queryByRole('toolbar') !== null,
+                minHeight: editor.style.minHeight,
             };
             cleanup();
             return state;
@@ -2054,6 +2055,9 @@ describe('RichEditorField', () => {
         expect(disabled.frame).toContain('bg-transparent!');
         expect(disabled.frame).not.toContain('bg-inset');
         expect(disabled.frame).not.toContain('opacity-50');
+        // A locked editor is as tall as its text, with no room kept for writing.
+        expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
+        expect((await look(body)).minHeight).toBe('10rem');
     });
 
     it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {
