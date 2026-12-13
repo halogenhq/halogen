@@ -12,8 +12,7 @@
     },
     {
       "page": "actions/reference",
-      "phase": "P70",
-      "reason": "an action result has no IsPartial reader of a partial outcome (T70.9)"
+      "phase": "P70"
     },
     {
       "page": "concepts/performance",

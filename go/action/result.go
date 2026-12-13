@@ -151,6 +151,10 @@ func (r *Result) DataValue() (jsontext.Value, error) {
 	return r.data, nil
 }
 
+// IsPartial reports whether the run did part of its work, as Partial
+// returns.
+func (r *Result) IsPartial() bool { return r != nil && r.partial != nil }
+
 // Undo offers the record action A on the result toast when the record still permits it.
 func (r *Result) Undo[A any]() *Result {
 	r.undo = reflect.TypeFor[A]()

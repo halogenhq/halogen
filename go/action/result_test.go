@@ -46,7 +46,11 @@ func TestOnlyARecordActionDownloads(t *testing.T) {
 }
 
 func TestAPartialResultKeepsItsStepsInOrder(t *testing.T) {
-	bound := Partial([]*Step{NewStep("Emailed the readers")}, []*Step{NewStep("Posted to the partner feed").Reason("The feed is down")}).bound()
+	result := Partial([]*Step{NewStep("Emailed the readers")}, []*Step{NewStep("Posted to the partner feed").Reason("The feed is down")})
+	if !result.IsPartial() || Success("Sent.").IsPartial() || None().IsPartial() {
+		t.Error("IsPartial doesn't tell a partial run from a whole one")
+	}
+	bound := result.bound()
 	want := &bind.Partial{
 		Completed:  []bind.Step{{Label: "Emailed the readers"}},
 		Incomplete: []bind.Step{{Label: "Posted to the partner feed", Reason: "The feed is down"}},
