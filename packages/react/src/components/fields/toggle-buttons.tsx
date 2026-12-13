@@ -13,16 +13,14 @@ import { useTranslator } from '@/lib/i18n';
 /** The toggle's size for each of an action's: the form's controls are `md`. */
 const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm', md: 'default', lg: 'lg' };
 
-/**
- * Buttons under the field's label, one per option, with its icon, its tooltip and, while chosen, its color; joined
- * into one control when `grouped`, laid out in the field's `columns`, or stretched to its width when `fullWidth`. With
- * `hiddenButtonLabels`, a button shows its icon alone, and its label still names it for a screen reader. Separate
- * buttons wrap onto the next row; joined ones never wrap, which would tear their shared borders, and stack instead
- * while their row doesn't fit the field. A disabled option's button shows but can't be pressed. The value is the chosen option's, a boolean for a `boolean` field, or
- * `null`, which only a nullable column takes back by pressing the chosen button again. With `multiple`, it is the
- * list of the chosen options' values. A `boolean` field without options offers `true` and `false` in the locale's
- * words.
- */
+// Buttons under the field's label, one per option, with its icon, its tooltip and, while chosen, its colour, in the
+// field's `columns` or stretched to its width with `fullWidth`. `grouped` joins them into one segmented row while the
+// row fits the field; once it doesn't, they part into separate buttons that wrap, as ungrouped ones do, since a
+// joined row can't wrap without tearing its shared borders. Arrows move along the row either way. With
+// `hiddenButtonLabels`, a button shows its icon alone and its label still names it. A disabled option's button shows
+// but can't be pressed. The value is the chosen option's, a boolean for a `boolean` field, or `null`, which only a
+// nullable column takes back by pressing the chosen button again; with `multiple`, the chosen options' values. A
+// `boolean` field without options offers `true` and `false` in the locale's words.
 export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { boolean, multiple, nullable, grouped, columns, gridDirection, hiddenButtonLabels, fullWidth } = component;
@@ -42,9 +40,10 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const chosen = toKey(value);
     const pressed = multiple ? (Array.isArray(value) ? value.map(String) : []) : chosen === null ? [] : [chosen];
     const layout = columns ? choiceLayout(gridColumns(columns), gridDirection) : null;
-    const spacing = grouped ? 0 : 2;
     const group = useRef<HTMLDivElement>(null);
-    const stacks = useStacks(group, !!grouped && !layout);
+    const parted = useParts(group, !!grouped && !layout);
+    const joined = !!grouped && !parted;
+    const spacing = joined ? 0 : 2;
 
     const choose = (next: string[]) => {
         if (multiple) return onChange(next);
@@ -55,7 +54,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
 
     return (
         // A fieldset is at least as wide as its content, so without `min-w-0` the joined row would widen the field
-        // past its column rather than stack.
+        // past its column rather than part.
         <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <ToggleGroup
@@ -69,10 +68,9 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                 variant="outline"
                 size={sizes[component.size ?? 'md']}
                 spacing={spacing}
-                orientation={stacks ? 'vertical' : 'horizontal'}
                 aria-labelledby={`${id}-legend`}
                 aria-describedby={ariaDescribedBy}
-                className={cn(!grouped && 'flex-wrap', (fullWidth || layout) && 'w-full', layout?.className)}
+                className={cn(!joined && 'flex-wrap', (fullWidth || layout) && 'w-full', layout?.className)}
                 // The registry's group sets its gap through a style that one of its own replaces whole.
                 {...(layout && { style: { ...layout.style, '--gap': spacing } as CSSProperties })}
             >
@@ -120,24 +118,22 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     );
 }
 
-/**
- * Whether a joined group stacks: once its row is wider than the field, until the field holds that width again. The
- * row's width is measured while it shows, since a stacked group is as wide as its widest button.
- */
-function useStacks(group: RefObject<HTMLDivElement | null>, joined: boolean) {
-    const [stacks, setStacks] = useState(false);
+// Whether a joined group parts: once its row is wider than the field, until the field holds that width again. The
+// row's width is measured while it is joined, since parted buttons wrap to the field's width.
+function useParts(group: RefObject<HTMLDivElement | null>, joins: boolean) {
+    const [parted, setParted] = useState(false);
     const row = useRef(0);
     useLayoutEffect(() => {
         const element = group.current;
         const field = element?.parentElement;
-        if (!joined || !element || !field) return;
+        if (!joins || !element || !field) return;
         const measure = () => {
-            if (element.dataset.orientation !== 'vertical') {
+            if (element.dataset.spacing === '0') {
                 if (element.scrollWidth <= field.clientWidth) return;
                 row.current = element.scrollWidth;
-                setStacks(true);
+                setParted(true);
             } else if (field.clientWidth >= row.current) {
-                setStacks(false);
+                setParted(false);
             }
         };
         measure();
@@ -145,6 +141,6 @@ function useStacks(group: RefObject<HTMLDivElement | null>, joined: boolean) {
         observer.observe(field);
         observer.observe(element);
         return () => observer.disconnect();
-    }, [joined]);
-    return joined && stacks;
+    }, [joins]);
+    return joins && parted;
 }

@@ -186,6 +186,7 @@ function Items({
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
                         renderSuffixAction={context.renderSuffixAction}
+                        nested={context.nested}
                         renderSchema={(children, columns, states) => (
                             <grid.GridLayout columns={columns}>
                                 <Items

@@ -1,4 +1,4 @@
-import type { Width } from './contract.gen';
+import type { TextInput, Width } from './contract.gen';
 
 /** The class that bounds a page's content at each width, which the panel, a resource or a page chooses. */
 export const MAX_WIDTHS: Record<Width, string> = {
@@ -14,3 +14,18 @@ export const MAX_WIDTHS: Record<Width, string> = {
     '7xl': 'max-w-7xl',
     full: 'max-w-none',
 };
+
+// A code of this many characters at most, such as a country's or a postcode, fits the code's width.
+const SHORT_CODE = 8;
+
+// The class that narrows a text input to what it holds, from the tokens `--field-width-*`: a number, an amount of money
+// or a short code. Any other text spans its column, and a narrower column narrows these too.
+export function fieldWidth(
+    input: Pick<TextInput, 'currency' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix'>,
+): string | undefined {
+    if (input.currency || (input.mask && 'money' in input.mask)) return 'max-w-field-money';
+    if (input.type === 'number') return 'max-w-field-number';
+    const short = input.maxLength != null && input.maxLength <= SHORT_CODE;
+    const plain = !input.type && !input.mask && !input.prefix && !input.suffix;
+    return short && plain ? 'max-w-field-code' : undefined;
+}

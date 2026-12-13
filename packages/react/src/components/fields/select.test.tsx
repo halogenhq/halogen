@@ -2,7 +2,7 @@
 import { isPresented, type FieldBase, type PresentedField, type Select, type TreeSelect } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FieldValue } from '@/components/entries/field-value';
@@ -103,19 +103,100 @@ describe('SelectField', () => {
         expect(onChange).toHaveBeenLastCalledWith(['en', 'vi']);
     });
 
-    it('offers the option forms that the user may open beside a relationship select', () => {
+    it("offers to create a record as the search's last option, and edits the chosen one from inside the field", async () => {
         serve([]);
         const relationship = { titleAttribute: 'name' };
         controlled(null, { ...base, name: 'venue_id', label: 'Venue', relationship, createOptionForm: true });
-        expect(screen.getByRole('button', { name: 'Create a record for Venue' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Edit the record chosen for Venue' })).toBeNull();
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Toong Hub' } });
+        expect(await screen.findByRole('option', { name: 'Create “Toong Hub”' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /record/ })).toBeNull();
         cleanup();
         controlled('3', { ...base, name: 'venue_id', label: 'Venue', relationship, editOptionForm: true });
-        expect(screen.getByRole('button', { name: 'Edit the record chosen for Venue' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Create a record for Venue' })).toBeNull();
+        const edit = screen.getByRole('button', { name: 'Edit the record chosen for Venue' });
+        // Inside the field's boundary, before the chevron.
+        const group = edit.closest('[data-slot=input-group]')!;
+        expect(group.contains(screen.getByRole('combobox'))).toBe(true);
+        const chevron = screen.getByRole('button', { name: 'Show options' });
+        expect(edit.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         cleanup();
         controlled(null, { ...base, name: 'venue_id', label: 'Venue', relationship });
-        expect(screen.queryByRole('button', { name: /record/ })).toBeNull();
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Toong Hub' } });
+        await waitFor(() => expect(screen.queryByRole('listbox')).toBeTruthy());
+        expect(screen.queryByRole('option', { name: /Create/ })).toBeNull();
+    });
+
+    it('opens the create form on Enter, with the name the user typed, and chooses the record it saves', async () => {
+        const tag = {
+            heading: 'Create tag',
+            resource: 'tags',
+            resourceUrl: '/admin/tags',
+            form: { components: [{ component: 'TextInput', name: 'name', label: 'Name', required: true }] },
+            optionLabels: {},
+            fileUrls: {},
+        };
+        const request = vi.fn(async ({ url }: { url: string }) => ({
+            data: JSON.stringify(url.endsWith('/option-form') ? tag : []),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        controlled([], {
+            ...base,
+            name: 'tags',
+            label: 'Tags',
+            multiple: true,
+            relationship: { titleAttribute: 'name' },
+            createOptionForm: true,
+        });
+        const input = screen.getByRole('combobox');
+        fireEvent.input(input, { target: { value: 'WebAssembly' } });
+        await screen.findByRole('option', { name: 'Create “WebAssembly”' });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        const dialog = await screen.findByRole('dialog', { name: 'Create tag' });
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: `${url}/fields/tags/option-form` }));
+        await waitFor(() =>
+            expect(within(dialog).getByRole('textbox', { name: /Name/ })).toHaveProperty('value', 'WebAssembly'),
+        );
+    });
+
+    it('clears its choice with the button between the value and the chevron', () => {
+        const options = [{ value: '1', label: 'News' }];
+        controlled('1', { ...base, name: 'subcategory_id', label: 'Subcategory', options, nullable: true });
+        const trigger = screen.getByRole('combobox');
+        // The chevron stays the trigger's last part, at its end, and the clear sits just before it.
+        expect(trigger.lastElementChild?.tagName.toLowerCase()).toBe('svg');
+        expect(trigger.className).not.toMatch(/\bpe-14\b/);
+        expect(screen.getByRole('button', { name: 'Clear' }).className).toContain('end-8');
+        cleanup();
+        controlled('1', { ...base, name: 'category_id', label: 'Category', options, nullable: true, searchable: true });
+        const clear = screen.getByRole('button', { name: 'Clear' });
+        const chevron = screen.getByRole('button', { name: 'Show options' });
+        expect(clear.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(chevron.className).not.toContain('hidden');
+    });
+
+    it('shows a read-only choice as text, which the user may focus but not change', () => {
+        const options = [{ value: '1', label: 'An Pham' }];
+        controlled('1', { ...base, name: 'user_id', label: 'Author', options, nullable: true, readOnly: true });
+        const trigger = screen.getByRole('combobox');
+        expect(trigger).toHaveProperty('disabled', false);
+        expect(trigger.getAttribute('aria-readonly')).toBe('true');
+        expect(trigger.classList).toContain('border-dashed');
+        expect(trigger.classList).toContain('bg-transparent!');
+        expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+        cleanup();
+        serve([]);
+        controlled('1', {
+            ...base,
+            name: 'user_id',
+            label: 'Author',
+            relationship: { titleAttribute: 'name' },
+            readOnly: true,
+            createOptionForm: true,
+            editOptionForm: true,
+        });
+        const input = screen.getByRole('combobox');
+        expect(input).toHaveProperty('disabled', false);
+        expect(input.closest('[data-slot=input-group]')?.classList).toContain('border-dashed');
+        expect(screen.queryByRole('button')).toBeNull();
     });
 
     it('waits for the typing to pause as long as the field says before it searches', async () => {
@@ -231,11 +312,11 @@ describe('TreeSelectField', () => {
         );
         const trigger = screen.getByRole('button', { name: 'Parent' });
         expect(trigger.textContent).toContain('Rust');
-        // It looks like the other inputs: their boundary, clear in light mode and tinted in dark mode.
+        // It looks like the other inputs: their boundary, on the surface under it in both themes.
         expect(trigger.classList).toContain('border-input');
         expect(trigger.classList).toContain('bg-transparent');
-        expect(trigger.classList).toContain('dark:bg-input/30');
-        expect(trigger.classList).not.toContain('bg-input');
+        expect(trigger.classList).toContain('dark:bg-transparent');
+        expect(trigger.classList).not.toContain('dark:bg-input/30');
         fireEvent.click(trigger);
         const tree = await screen.findByRole('tree', { name: 'Parent' });
         // The branches above the chosen record start expanded, and the others collapsed.

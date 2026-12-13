@@ -180,7 +180,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
     if (store.operation === 'view' && isPresented(component)) {
         return <FieldValue component={component} value={store.values[name]} optionLabel={optionLabel} />;
     }
-    // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
+    // A control with a read-only state shows the value as it is, and any other control disabled.
     const props = controlProps(component, state, context, !showsReadOnly(component), live);
     switch (component.component) {
         case 'TextInput':
@@ -431,11 +431,12 @@ export function onPage<C extends FormField>(component: C, operation: Operation, 
     return required === component.required ? component : { ...component, required };
 }
 
-/** Whether the field's control shows a read-only value itself, as a text input does. */
+// Whether the field's control shows a read-only value itself, as a text input does.
 function showsReadOnly(component: FieldComponent) {
     switch (component.component) {
         case 'TextInput':
         case 'Textarea':
+        case 'Select':
         case 'DateTimePicker':
         case 'TimePicker':
         case 'ColorPicker':

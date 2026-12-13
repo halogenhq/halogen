@@ -2,6 +2,7 @@ import { errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
@@ -56,6 +57,10 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             placeholder={keyPlaceholder ?? undefined}
                             disabled={disabled}
                             readOnly={!!readOnly || (!editableKeys && !!row.stored) || undefined}
+                            className={controlState({
+                                readOnly: !!readOnly || (!editableKeys && !!row.stored),
+                                disabled,
+                            })}
                             onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                             onBlur={onBlur}
                             aria-label={`${keyLabel} ${index + 1}`}
@@ -67,6 +72,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             placeholder={valuePlaceholder ?? undefined}
                             disabled={disabled}
                             readOnly={!!readOnly || !editableValues || undefined}
+                            className={controlState({ readOnly: !!readOnly || !editableValues, disabled })}
                             onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                             onBlur={onBlur}
                             aria-label={`${valueLabel} ${index + 1}`}

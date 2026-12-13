@@ -82,7 +82,12 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     setOpen(value);
                 }}
             >
-                <TabsList data-halogen-tabs="" className="max-w-full justify-start overflow-x-auto">
+                {/* The selected tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
+                <TabsList
+                    variant="line"
+                    data-halogen-tabs=""
+                    className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                >
                     {content && (
                         <TabsTrigger
                             value={CONTENT}

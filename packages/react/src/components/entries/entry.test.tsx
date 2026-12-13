@@ -261,6 +261,44 @@ describe('an entry’s presentation', () => {
         expect(screen.getByRole('cell', { name: 'Ada Lovelace' })).toBeTruthy();
     });
 
+    it('draws its items as rows between hairlines inside a card, and as cards of their own outside one', () => {
+        const comments = {
+            component: 'RepeatableEntry',
+            name: 'comments',
+            label: 'Comments',
+            columns: {},
+            children: [{ component: 'TextEntry', name: 'body', label: 'Body' }],
+        } as unknown as EntryComponent;
+        const value = [
+            { values: { body: 'First!' }, urls: {} },
+            { values: { body: 'Second' }, urls: {} },
+        ];
+        const items = (component: EntryComponent, nested?: boolean) => {
+            render(
+                <EntryView
+                    component={component}
+                    value={value}
+                    nested={nested}
+                    renderSchema={(_children, _columns, states) => <span>{String(states.values.body)}</span>}
+                />,
+            );
+            const shown = ['First!', 'Second'].map((body) => screen.getByText(body).parentElement!);
+            const list = shown[0].parentElement!.className;
+            cleanup();
+            return { list, item: shown[0].className };
+        };
+        const rows = items(comments, true);
+        expect(rows.list).toContain('entry-rows');
+        expect(rows.item).not.toMatch(/\b(rounded-lg|border|p-4)\b/);
+        const cards = items(comments);
+        expect(cards.list).not.toContain('entry-rows');
+        expect(cards.item).toContain('rounded-lg');
+        expect(cards.item).toContain('border');
+        const plain = items({ ...comments, contained: false } as EntryComponent, true);
+        expect(plain.list).not.toContain('entry-rows');
+        expect(plain.item).not.toContain('border');
+    });
+
     it('aligns a table column’s cells as its header', () => {
         const talks = {
             component: 'RepeatableEntry',

@@ -110,6 +110,32 @@ describe('InfolistRenderer', () => {
         expect(screen.getByText('No comments yet')).toBeTruthy();
     });
 
+    it('draws a repeatable entry’s records as rows inside a section’s card, never as cards in the card', () => {
+        const section: Infolist = {
+            columns: {},
+            components: [
+                {
+                    component: 'Section',
+                    heading: 'Dates, words and comments',
+                    children: [
+                        {
+                            component: 'RepeatableEntry',
+                            name: 'comments',
+                            label: 'Comments',
+                            columns: {},
+                            children: [entry('body', 'Body')],
+                        },
+                    ],
+                },
+            ] as AnyComponent[],
+        };
+        const record: ResourceRecord = { comments: [{ values: { body: 'First!' }, urls: {} }] };
+        render(<InfolistRenderer infolist={section} record={record} entryUrls={{}} fillsPage />);
+        const card = screen.getByRole('group', { name: 'Body' }).closest('.section-card')!;
+        expect(card.querySelector('.entry-rows')).not.toBeNull();
+        expect(card.querySelector('.section-body .rounded-lg.border')).toBeNull();
+    });
+
     it('leaves no entry loose on a page: the entries that no section holds share a card (U7)', () => {
         const record = { title: 'Hello', slug: 'hello' };
         render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} fillsPage />);
