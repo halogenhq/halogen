@@ -148,7 +148,7 @@ func TestATextInputRequiresTheKindOfAddressItAsksFor(t *testing.T) {
 func TestANumbersInputRefusesAnAddress(t *testing.T) {
 	probe, d := bind.NewProbe[device]()
 	_, err := form.New(form.NewTextInput(&d.Serial).IP()).BindForm(probe)
-	if err == nil || !strings.Contains(err.Error(), "the serial field is a number, which Email, Password, Tel, URL, IP and UUID can't write") {
+	if err == nil || !strings.Contains(err.Error(), "the serial field is a number, which IP can't check: use a text column") {
 		t.Errorf("an address on a number's input fails with %v", err)
 	}
 }

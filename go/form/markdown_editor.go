@@ -5,9 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
-
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/richcontent"
@@ -40,12 +37,11 @@ var defaultMarkdownToolbar = [][]schema.MarkdownEditorTool{
 // disk serves public URLs.
 type MarkdownEditor struct {
 	field[*MarkdownEditor]
+	textRules[*MarkdownEditor]
 
 	toolbar   [][]schema.MarkdownEditorTool
 	minHeight string
 	maxHeight string
-	maxLength int
-	minLength int
 	upload    files.Upload
 	problems  []error
 }
@@ -58,6 +54,7 @@ type MarkdownEditor struct {
 func NewMarkdownEditor[V Textual](field *V) *MarkdownEditor {
 	e := &MarkdownEditor{toolbar: defaultMarkdownToolbar, upload: attachments(files.Storage{Disk: "public", Visibility: files.Public})}
 	e.field = newField(e, field)
+	e.textRules = textRules[*MarkdownEditor]{self: e}
 
 	return e
 }
@@ -108,22 +105,6 @@ func (e *MarkdownEditor) MaxHeight(height string) *MarkdownEditor {
 	return e
 }
 
-// MaxLength limits the value to length characters, in the browser and in
-// the panel's validation.
-func (e *MarkdownEditor) MaxLength(length int) *MarkdownEditor {
-	e.maxLength = length
-
-	return e
-}
-
-// MinLength requires at least length characters, in the browser and in the
-// panel's validation.
-func (e *MarkdownEditor) MinLength(length int) *MarkdownEditor {
-	e.minLength = length
-
-	return e
-}
-
 // FileAttachmentsAcceptedFileTypes takes only images of these MIME types,
 // which the upload checks by the file's content.
 func (e *MarkdownEditor) FileAttachmentsAcceptedFileTypes(types ...string) *MarkdownEditor {
@@ -157,15 +138,8 @@ func (e *MarkdownEditor) FileAttachmentsDirectory(directory string) *MarkdownEdi
 }
 
 func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
-	var own []validation.Rule
-	if e.minLength > 0 {
-		own = append(own, rule.Min(e.minLength))
-	}
-	if e.maxLength > 0 {
-		own = append(own, rule.Max(e.maxLength))
-	}
-	resolved, err := e.resolve(probe, own...)
-	if err := errors.Join(append(slices.Clone(e.problems), err)...); err != nil {
+	resolved, err := e.resolve(probe, append(e.lengthRules(), e.checks...)...)
+	if err := errors.Join(append(append(slices.Clone(e.problems), e.invalid...), err)...); err != nil {
 		return schema.Component{}, nil, err
 	}
 	editor := &schema.MarkdownEditor{
@@ -175,12 +149,7 @@ func (e *MarkdownEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input
 		MaxHeight:      textOrNil(e.maxHeight),
 		Nullable:       flagOn(isNullable(resolved.field.Type)),
 	}
-	if e.maxLength > 0 {
-		editor.MaxLength = new(int64(e.maxLength))
-	}
-	if e.minLength > 0 {
-		editor.MinLength = new(int64(e.minLength))
-	}
+	editor.MinLength, editor.MaxLength = e.lengths()
 	input := resolved.input
 	if slices.ContainsFunc(e.toolbar, func(group []schema.MarkdownEditorTool) bool {
 		return slices.Contains(group, schema.MarkdownEditorToolAttachFiles)
