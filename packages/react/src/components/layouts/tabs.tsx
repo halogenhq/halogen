@@ -2,7 +2,6 @@ import { colorClass, type Tab, type Tabs as TabsComponent } from '@halogenhq/cor
 import { useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useQueryKey } from '@/hooks/use-query-key';
@@ -97,18 +96,22 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                             {badge !== undefined && errors === 0 && (
                                 <>
                                     {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
-                                    <Badge
-                                        variant="secondary"
-                                        className={colorClass(tab.badgeColor ?? 'gray', 'subtle')}
+                                    <span
+                                        data-halogen-badge=""
+                                        className={cn('status-badge', colorClass(tab.badgeColor ?? 'gray', 'subtle'))}
                                     >
                                         {badge}
-                                    </Badge>
+                                    </span>
                                 </>
                             )}
                             {errors > 0 && (
-                                <Badge variant="destructive" aria-hidden>
+                                <span
+                                    aria-hidden
+                                    data-halogen-badge=""
+                                    className={cn('status-badge', colorClass('danger', 'subtle'))}
+                                >
                                     {errors}
-                                </Badge>
+                                </span>
                             )}
                         </TabsTrigger>
                     );
