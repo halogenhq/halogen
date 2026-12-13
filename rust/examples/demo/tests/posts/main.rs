@@ -19,6 +19,7 @@ mod fields;
 mod form;
 mod import;
 mod infolist;
+mod mcp;
 mod notifications;
 mod option_forms;
 mod page_actions;

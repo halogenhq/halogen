@@ -8,6 +8,7 @@ mod support;
 
 mod form;
 mod inline_status;
+mod mcp;
 mod moderation;
 mod queue;
 mod realtime;

@@ -6,6 +6,7 @@
 mod support;
 
 mod isolation;
+mod mcp;
 mod membership;
 mod ownership;
 mod profile;

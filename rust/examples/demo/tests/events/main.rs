@@ -9,6 +9,7 @@ mod agenda_pages;
 mod description;
 mod form;
 mod list;
+mod mcp;
 mod reactivity;
 mod seats;
 mod selects;
