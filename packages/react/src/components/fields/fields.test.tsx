@@ -1309,6 +1309,26 @@ describe('ToggleButtonsField', () => {
 });
 
 describe('TagsInputField', () => {
+    it('sets an uncoloured chip on the secondary tone, above the card that the field shows, and a coloured one on its tint', () => {
+        const chip = (component: FieldBase) => {
+            controlled(['rust'], (props) => <TagsInputField component={component} {...props} />);
+            const classes = document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ');
+            cleanup();
+            return classes;
+        };
+        expect(chip(base)).toContain('bg-secondary');
+        expect(chip(base)).not.toContain('bg-muted');
+        expect(chip({ ...base, color: 'primary' } as FieldBase)).toContain('bg-primary-subtle');
+        controlled(['draft'], (props) => (
+            <SelectField
+                component={{ ...base, options, multiple: true, searchable: true }}
+                optionsUrl="/admin"
+                {...props}
+            />
+        ));
+        expect(document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ')).toContain('bg-secondary');
+    });
+
     it('leaves Tab to the browser on a read-only field without offering to add tags', () => {
         const { onChange } = controlled(['rust'], (props) => (
             <TagsInputField component={{ ...base, readOnly: true, splitKeys: ['Tab'] }} {...props} />

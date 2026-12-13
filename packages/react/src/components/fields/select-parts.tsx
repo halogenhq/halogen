@@ -151,7 +151,7 @@ export function Chips({
             <ComboboxValue>
                 {(chosen: string[]) =>
                     chosen.map((key) => (
-                        <ComboboxChip key={key} value={key} showRemove={false}>
+                        <ComboboxChip key={key} value={key} showRemove={false} className="bg-secondary">
                             {label(key)}
                             {!locked && <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />}
                         </ComboboxChip>

@@ -94,7 +94,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                                     // disabled field's chips do; a move button disabled at either end of the list
                                     // leaves its chip as it is.
                                     className={cn(
-                                        component.color && colorClass(component.color, 'subtle'),
+                                        component.color ? colorClass(component.color, 'subtle') : 'bg-secondary',
                                         sortable && 'ps-0',
                                         sortable &&
                                             component.reorderableWithButtons &&
