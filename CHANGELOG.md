@@ -119,6 +119,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `--control-h`, `--control-h-sm` and `--control-h-lg` are the registry's 32, 28 and 36 px in the comfortable density and 28, 24 and 32 px in the compact one.
 - Dark mode's inset, card, popover, row hover, hairline and neutral tint are lighter, so a card stands 1.1:1 off the page and a hairline 1.28:1 off a card.
 - Dark mode's primary solid and hover keep 85 % of the brand's chroma, in the default theme (`#4c6cd9`) and in `Colors`' derived shades in both editions.
+- Action triggers take the density's control heights, and a page header's and a relation manager's header actions the default one, as a list's toolbar actions do.
+- An action in a link's view is a neutral ghost button, colored and carrying `data-halogen-color` only when the action sets a color.
+- `StatusBadge`, a text column's or entry's badges and the filters form's change count are small rounded rectangles rather than pills, and `StatusBadge` is a plain `span`.
+- The Filters button's count is text after its label, and the selection bar is one control high, so selecting a row moves nothing.
+- A list's toolbar and pager follow the density's control heights, 44 px on a coarse pointer, and its current page shows as a muted fill in a heavier weight.
+- A table's rows sit on the card under a header without a fill, whose labels are muted, and an unsorted column shows its sort arrows on hover or focus.
+- A list's tabs are line tabs with rectangular counts, and its New button, column manager, saved views and Add filter draw no icon.
 
 ### Removed
 

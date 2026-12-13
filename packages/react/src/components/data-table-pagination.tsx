@@ -14,11 +14,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     records: Records;
-    /** The table's schema, whose page sizes, links and pages the footer follows. */
     table: Pick<
         Table,
         | 'paginationPageOptions'
@@ -28,27 +28,13 @@ type Props = {
         | 'extremePaginationLinks'
         | 'countLimit'
     >;
-    /** Whether the search engine found more records than the list reads, whose total is then approximate. */
+    // The search engine found more records than the list reads, so its total is approximate.
     searchCapped?: boolean;
     onChange: (changes: PaginationChanges) => void;
 };
 
-/**
- * The footer of a table: the range of records it shows, the page sizes it offers, with "All" for the table's
- * `allPaginationPageOption`, and the previous, next and numbered pages, with the first and the last for its
- * `extremePaginationLinks` and a field to type a page's number in when the numbered pages leave some out. A table
- * `withoutPagination` offers no page sizes, and previous and next only when more records match than its one page holds.
- * A total past the table's `countLimit`, or of a search that found more than the list reads, reads as that many and
- * more, with previous and next alone and no last page. A page turned carries the list's total, which the server then
- * doesn't count again.
- *
- * It lays itself out by its own width, on one row: the pager alone in a narrow one, which says the page it shows out of
- * how many, then the range, the page sizes, the numbered pages and the field as the row has room for them.
- *
- * It shows nothing under an empty result, which has no other page. A page turned through it brings the table's top into
- * view and moves the focus to the table's caption once the page's records arrive, so that a long page doesn't open at
- * its bottom.
- */
+// The pager is a band of its own at the density's small control height. A page turned brings the table's top into view
+// and the focus to its caption, so that a long page doesn't open at its bottom.
 export function DataTablePagination({ records, table, searchCapped = false, onChange }: Props) {
     const t = useTranslator();
     const items = table.paginationPageOptions.map((size) => ({
@@ -116,7 +102,11 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                     })
                                 }
                             >
-                                <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
+                                <SelectTrigger
+                                    aria-label={t('table.pagination.per_page')}
+                                    size="sm"
+                                    className="w-18 data-[size=sm]:h-control-sm"
+                                >
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -135,6 +125,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
+                                    className="size-control-sm"
                                     aria-label={t('table.pagination.first')}
                                     disabled={!extremes.first}
                                     onClick={() => extremes.first && turn(extremes.first)}
@@ -145,6 +136,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                             <Button
                                 variant="outline"
                                 size="sm"
+                                className="h-control-sm"
                                 disabled={!previous}
                                 onClick={() => previous && turn(previous)}
                             >
@@ -169,7 +161,13 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                     })}
                                 </span>
                             )}
-                            <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-control-sm"
+                                disabled={!next}
+                                onClick={() => next && turn(next)}
+                            >
                                 {t('table.pagination.next')}
                                 <ChevronRightIcon className="rtl:rotate-180" />
                             </Button>
@@ -177,6 +175,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
+                                    className="size-control-sm"
                                     aria-label={t('table.pagination.last')}
                                     disabled={!extremes.last}
                                     onClick={() => extremes.last && turn(extremes.last)}
@@ -193,10 +192,8 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
     );
 }
 
-/**
- * A button for each page that the paginator's `links` list, with an ellipsis for the pages it leaves out, once the
- * footer is `5xl` wide. The first and last links are the previous and next pages, which have their own buttons.
- */
+// The first and last links are the previous and next pages, which have their own buttons. The current page is marked by
+// a muted fill, weight and text colour together, never by a fill alone.
 function PageLinks({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
     const t = useTranslator();
     return (
@@ -207,9 +204,13 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
                     <li key={page ?? `gap-${index}`}>
                         {page ? (
                             <Button
-                                variant={link.active ? 'default' : 'ghost'}
+                                variant="ghost"
                                 size="sm"
-                                className="min-w-8"
+                                className={cn(
+                                    'h-control-sm min-w-control-sm',
+                                    link.active &&
+                                        'bg-accent font-semibold text-foreground hover:bg-accent dark:hover:bg-accent',
+                                )}
                                 aria-label={t('table.pagination.go_to_page', { page })}
                                 aria-current={link.active ? 'page' : undefined}
                                 onClick={() => !link.active && onChange(pageTurn(records, page))}
@@ -228,10 +229,6 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
     );
 }
 
-/**
- * A field to type the number of a page in, once the footer is `6xl` wide, which the pager offers when its numbered
- * pages leave some out: Enter goes to that page, when the list has it.
- */
 function PageJump({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
     const t = useTranslator();
     const [text, setText] = useState('');
@@ -245,7 +242,7 @@ function PageJump({ records, onChange }: { records: Paginator; onChange: (change
             value={text}
             placeholder={t('table.pagination.jump')}
             aria-label={t('table.pagination.jump')}
-            className="hidden h-(--control-h-sm) w-28 @6xl:block"
+            className="hidden h-control-sm w-28 @6xl:block"
             onValueChange={setText}
             onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;

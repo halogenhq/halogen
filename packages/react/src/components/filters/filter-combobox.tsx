@@ -28,20 +28,12 @@ import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** How long the search waits for the user to stop typing before it asks the server. */
 const DEBOUNCE_MS = 200;
 
-/** The rows a virtualized list renders beyond each edge of its view, so that a quick scroll shows no gap. */
+// Beyond each edge of the view, so that a quick scroll shows no gap.
 const OVERSCAN = 4;
 
-/**
- * A select filter that searches its choices, in a field above them in its popup, or in the header of a sheet that
- * fills the screen on a phone: a `searchable` one, one with more choices than a glance takes in, and a relationship
- * filter, which searches the related records on the server as the user types. One whose options the page doesn't carry
- * loads the first ones when it opens, and one that preloads them shows those until the user searches; a search waits
- * for a save in flight (see `afterWrites`). A `multiple` one chooses several with a checkbox each. A long list renders
- * only the rows in view.
- */
+// A search waits for a save in flight (see `afterWrites`).
 export function FilterCombobox({
     filter,
     value,
@@ -100,7 +92,7 @@ export function FilterCombobox({
             value={choice.value}
             label={choice.label}
             index={index}
-            className={cn(multiple && CHECKBOX_ITEM, index !== undefined && 'absolute inset-x-0 h-(--control-h)')}
+            className={cn(multiple && CHECKBOX_ITEM, index !== undefined && 'absolute inset-x-0 h-control')}
             style={index !== undefined ? { top: index * row } : undefined}
         >
             {multiple && <CheckboxMark />}
@@ -225,7 +217,6 @@ export function FilterCombobox({
     );
 }
 
-/** The height of a virtualized list's rows: the first rendered row's, or the control height until one renders. */
 function useRowHeight(scroller: RefObject<HTMLDivElement | null>, virtual: boolean) {
     const [row, setRow] = useState(36);
     useLayoutEffect(() => {

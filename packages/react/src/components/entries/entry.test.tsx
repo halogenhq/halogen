@@ -88,7 +88,7 @@ describe('EntryView', () => {
             colors: [{ value: 'review', color: 'warning' }],
         };
         render(<EntryView component={{ component: 'TextEntry', ...status }} value="review" />);
-        expect(screen.getByText('In review').className).toContain('bg-warning-subtle');
+        expect(screen.getByText('In review').closest('[data-halogen-badge]')?.className).toContain('bg-warning-subtle');
         cleanup();
         const numeric = { ...entry, numeric: { decimalPlaces: 2 }, suffix: ' min' };
         expect(shown(1234.5, numeric)).toBe(`${(1234.5).toLocaleString(undefined, { minimumFractionDigits: 2 })} min`);

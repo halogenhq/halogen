@@ -438,3 +438,21 @@ describe('DataTableBulkBar', () => {
         expect(within(bar).getByRole('button', { name: 'Clear selection' })).not.toBeNull();
     });
 });
+
+// P72 audit 3: a page's header is a band of the toolbar's control height, its groups and its More button included.
+describe("A page header's control height", () => {
+    it('draws the actions, a group and the More button one control high', () => {
+        render(
+            <ResourceHeaderActions
+                resource={resource}
+                actions={[sync, { group: [{ ...exporting, name: 'report', label: 'Report' }] }]}
+                states={{ 'sync-partner-feed': {}, report: {} }}
+            />,
+        );
+        const row = screen.getByRole('group', { name: 'Page actions' });
+        const classes = (name: string) => within(row).getByRole('button', { name }).className.split(' ');
+        expect(classes('Sync partner feed')).toEqual(expect.arrayContaining(['h-8', 'h-control']));
+        expect(classes('Open actions')).toEqual(expect.arrayContaining(['size-8', 'size-control']));
+        expect(classes('More')).toContain('size-control');
+    });
+});

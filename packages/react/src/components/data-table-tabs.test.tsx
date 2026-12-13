@@ -15,7 +15,7 @@ const tabs = [
     { name: 'scheduled', label: 'Scheduled' },
 ] as TableTab[];
 
-/** The list's tabs over the tab that the list's URL names, which opening another visits, beside the list. */
+// The list's tabs over the tab that the list's URL names, which opening another visits, beside the list.
 function Tabs({ onChange }: { onChange: (name: string) => void }) {
     const [value, setValue] = useState('all');
     return (
@@ -85,6 +85,28 @@ describe('DataTableTabs', () => {
             </TabsRoot>,
         );
         expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts10000');
+    });
+
+    // P72 audits 7 and 13: one tab style, the line, and a count as a small rounded rectangle rather than a pill.
+    it('draws line tabs, whose counts are status badges, colored only by their badge color', () => {
+        render(
+            <TabsRoot value="all">
+                <DataTableTabs
+                    tabs={[...tabs, { name: 'review', label: 'In review', badgeCount: true } as TableTab]}
+                    active="all"
+                    counts={{ drafts: 4, review: 2 }}
+                    label="Posts"
+                />
+            </TabsRoot>,
+        );
+        expect(screen.getByRole('tablist', { name: 'Posts tabs' }).getAttribute('data-variant')).toBe('line');
+        const colored = screen.getByText('4');
+        expect(colored.className.split(' ')).toContain('status-badge');
+        expect(colored.className).not.toContain('rounded-4xl');
+        expect(colored.hasAttribute('data-slot')).toBe(false);
+        const plain = screen.getByText('2');
+        expect(plain.className).toContain('bg-gray-subtle');
+        expect(plain.hasAttribute('data-halogen-color')).toBe(false);
     });
 
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {

@@ -19,7 +19,7 @@ import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/colum
 import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -44,22 +44,7 @@ export const FONT_WEIGHTS: Record<FontWeight, string> = {
 
 export const FONT_FAMILIES: Record<FontFamily, string> = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' };
 
-/**
- * The value as text: its `labels[value]`, a boolean as yes or no in the viewer's language, a number or an amount of
- * money with `numeric`, or a timestamp with `format` in the viewer's locale and at the lengths of `dateStyle` and
- * `timeStyle`, in the column's `timezone` or else the panel's, between `prefix` and `suffix`; or, with `html`, the
- * sanitized HTML that the server rendered. Text with a `separator` splits into a list's items. A list shows its items
- * separated by commas, one per line with `list`, or as bullet points with `bulleted`, the first `limitList` of them,
- * which `expandableLimitedList` offers to show all of. A `badge` shows each in a badge, and `colors[value]` or `color`
- * (gray by default) colors it. `words` and `limit` cut the text with the whole text on hover, and `wrap` and
- * `lineClamp` let it run onto more lines. `size`, `weight` and `fontFamily` set its type. A missing value shows
- * `default` as any other, or else the `placeholder`. `icon` leads the value, the record's `description` attribute
- * follows it, `tooltip`, or the date of `dateTooltip`, shows on hover or focus of the value, and `copyable` adds a copy
- * button. What the record's row carries for the cell (`cellState`) gives it a tooltip, a color, an icon or a
- * description of its own. `link` wraps the value, or the placeholder, in the row's link, which the value names. A
- * `truncate` cell, such as a table's title, keeps its value and description to one line each, cut with an ellipsis,
- * and shows the whole value in a tooltip while it is cut.
- */
+// A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
     column,
     value,
@@ -225,11 +210,7 @@ export function TextColumnCell({
     );
 }
 
-/**
- * Text cut to its line, with an ellipsis, which shows whole in a tooltip while it is cut. Its line is measured as it
- * draws and as it resizes, and only cut text holds a tooltip, whose hidden copy of the text the page would otherwise
- * hold for every row.
- */
+// Only cut text holds a tooltip, whose hidden copy of the text the page would otherwise hold for every row.
 function CutText({ className, children }: { className?: string; children: ReactNode }) {
     const line = useRef<HTMLSpanElement>(null);
     const [cut, setCut] = useState(false);
@@ -259,7 +240,7 @@ function CutText({ className, children }: { className?: string; children: ReactN
     );
 }
 
-/** How a text column or a text entry shows each of its values. */
+// How a text column or a text entry shows each of its values.
 export type TextFormat = Pick<
     TextColumn,
     | 'badge'
@@ -279,7 +260,6 @@ export type TextFormat = Pick<
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 
-/** One value: in its badge, or colored text followed by a comma when it isn't the last of a list. */
 export function TextItem({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
@@ -292,16 +272,7 @@ export function TextItem({ format, item, last }: ItemProps) {
             {format.suffix}
         </>
     );
-    if (format.badge)
-        return (
-            <Badge
-                data-halogen-badge=""
-                data-halogen-color={tone ?? 'gray'}
-                className={colorClass(tone ?? 'gray', 'subtle')}
-            >
-                {content}
-            </Badge>
-        );
+    if (format.badge) return <StatusBadge color={tone ?? 'gray'}>{content}</StatusBadge>;
     return (
         <span className={tone && colorClass(tone, 'text')}>
             {content}
@@ -310,10 +281,6 @@ export function TextItem({ format, item, last }: ItemProps) {
     );
 }
 
-/**
- * The value as its label, yes or no, number or date in `locale`, date in `timeZone` or text, which `words` and `limit`
- * cut.
- */
 function formatted(options: TextFormat, item: unknown, timeZone: string, locale: string, t: Translator): ReactNode {
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} options={options} />;
@@ -339,12 +306,10 @@ function formatted(options: TextFormat, item: unknown, timeZone: string, locale:
     return <Cut text={valueText(item)} options={options} />;
 }
 
-/** A value as text, or as JSON when it is an object. */
 export function valueText(value: unknown) {
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-/** The text cut after `words` words and then `limit` characters, with the whole text on hover. */
 function Cut({ text, options: { words, limit } }: { text: string; options: TextFormat }) {
     const kept = words ? limitWords(text, words).text : text;
     const characters = Array.from(kept);

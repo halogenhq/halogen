@@ -642,6 +642,37 @@ describe('ActionTrigger', () => {
         expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(`text-${color}-text`);
     });
 
+    // P72 audit 6: a row's action recedes unless its color means something.
+    it('draws a link without a color as a neutral ghost button, which names no color', () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" running={false} onRun={() => {}} />);
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        expect(trigger.className).toContain('hover:bg-muted');
+        expect(trigger.className).not.toMatch(/text-primary|underline-offset|(^|\s)px-0(\s|$)/);
+        expect(trigger.getAttribute('data-halogen-button')).toBe('link');
+        expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
+    });
+
+    // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
+    it.each([
+        ['sm', 'button', 'h-7', 'h-control-sm'],
+        ['md', 'button', 'h-8', 'h-control'],
+        ['lg', 'button', 'h-9', 'h-control-lg'],
+        ['sm', 'link', 'h-7', 'h-control-sm'],
+        ['sm', 'iconButton', 'size-7', 'size-control-sm'],
+        ['md', 'iconButton', 'size-8', 'size-control'],
+    ] as const)('sizes a %s %s by its registry size and the density token', (size, view, registry, token) => {
+        const classes = triggerClasses({ ...archive, icon: 'pencil', size }, view).split(' ');
+        expect(classes).toContain(registry);
+        expect(classes).toContain(token);
+    });
+
+    it("sizes a trigger without a size as a row's, which its place may raise", () => {
+        const classes = triggerClasses(archive, 'button').split(' ');
+        expect(classes).toContain('h-7');
+        expect(classes).toContain('h-control-sm');
+        expect(triggerClasses({ ...archive, size: 'xs' }, 'button')).not.toContain('control');
+    });
+
     it.each(COLORS)('tints a badge in %s, and in gray without a color', (color) => {
         expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`bg-${color}-subtle text-${color}-text`);
         expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
@@ -665,6 +696,7 @@ describe('ActionTrigger', () => {
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
         expect(trigger.className).toContain('h-9');
+        expect(trigger.className).toContain('h-control-lg');
         expect(trigger.firstElementChild?.textContent).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;

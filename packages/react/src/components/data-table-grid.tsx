@@ -65,14 +65,9 @@ const DataTableSummaryRow = lazy(() =>
     })),
 );
 
-/** The rows a list that is loading its first records shows. */
 export const SKELETON_ROWS = 5;
 
-/**
- * The selection column's cells, `SELECT_WIDTH` wide at least, which a squeezed table keeps. A checkbox is smaller than
- * WCAG's 24px target, so the cell keeps that much space clear around it, up to the next cell, whose sort button reaches
- * into the cell's own padding and where a click on a row follows its link.
- */
+// A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
 const SELECT_CELL = 'w-10 min-w-10';
 
 const ALIGNMENTS: Record<Alignment, string> = {
@@ -87,10 +82,8 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     end: 'align-bottom',
 };
 
-/** The cells of a table with borders between its columns. */
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
-/** A column shown from a container size up is hidden in a narrower table. */
 const VISIBLE_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:table-cell',
     sm: 'hidden @sm:table-cell',
@@ -105,53 +98,38 @@ const VISIBLE_FROM: Record<ContainerSize, string> = {
     '7xl': 'hidden @7xl:table-cell',
 };
 
-/** A grouped page's rows, as `groupRows` runs them under their groups. */
 type Runs = GroupedRows<Row<ListFeatures, ResourceRecord>>[];
 
 type Props = {
     table: ReactTable<ListFeatures, ResourceRecord>;
     resource: Resource;
-    /** The viewer's layout of the table. */
     layout: TableLayout;
-    /** The table's schema columns, by name. */
     schemaColumns: Map<string, Column>;
     runs: Runs;
-    /**
-     * Whether the records are sorted by more than one level whose first shows with its sort button, so that the headers
-     * show each level's place in the sort from 1.
-     */
+    // The headers number each level of a sort by more than one, whose first shows with its sort button.
     multiSort: boolean;
     loading: boolean;
-    /** The box around the table, which shows its density and the shadows of its columns that scroll. */
+    // Carries the density and the shadows of the columns that scroll.
     frame: RefObject<HTMLDivElement | null>;
     head: RefObject<HTMLTableSectionElement | null>;
     tableRef: (table: HTMLTableElement | null) => void;
     rowsContext: RowsContextValue;
-    /** Selects the row of a record, or deselects it, from the keyboard. */
     onRowToggle: (key: string) => void;
-    /** The place of each shown row among them, by row id, which the keyboard moves along. */
+    // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
-    /** The props of a group's row: its title, and whether it collapses its records. */
     groupProps: (group: RecordGroup) => {
         title: string;
         collapsible: boolean;
         collapsed: boolean;
         onToggle: () => void;
     };
-    /** Whether the rows of `group` hide under its collapsed row. */
     isCollapsed: (group: RecordGroup | null) => boolean;
-    /** What the table shows without records. */
     empty: ReactNode;
-    /** The summaries of the columns that summarize their values, which the table's footer shows. */
     summaries?: TableSummaries | null;
-    /** While the user reorders the rows: `{panel}/{resource}`, where the rows send their order as they move. */
+    // Where the rows send their order as they move: `{panel}/{resource}`.
     reordering?: { base: string };
 };
 
-/**
- * A list's records as the rows of a table, under its header of sortable columns and their groups' headings, with the
- * columns that the viewer pins in view as the others scroll sideways, and the header in view as the page scrolls.
- */
 export function DataTableGrid({
     table,
     resource,
@@ -176,7 +154,7 @@ export function DataTableGrid({
     const instructions = useId();
     const heading = resource.table.heading;
     const visibleColumns = table.getVisibleLeafColumns().length;
-    /** The width that a column keeps whatever its content: the one the viewer gave it, or kept as they pinned it. */
+    // The width the viewer gave a column, or kept as they pinned it, holds whatever its content.
     const fixedWidth = (column: TableColumn) =>
         layout.columnSizing[column.id] !== undefined ? column.getSize() : undefined;
     const cellStyle = (column: TableColumn): CSSProperties | undefined => {
@@ -189,7 +167,6 @@ export function DataTableGrid({
     };
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
-    /** The attributes of a pinned column's cells, which mark it and its side, and the edge of the pinned ones. */
     const pinnedProps = (column: TableColumn) => {
         const side = column.getIsPinned();
         if (!side) return {};
@@ -200,10 +177,7 @@ export function DataTableGrid({
             'data-pin-edge': edge,
         };
     };
-    /**
-     * A pinned column's cells stay in view as the rest scroll under them, on a surface of their own, and the last of
-     * those at the start, or the first of those at the end, casts a shadow over them while there are some.
-     */
+    // A pinned column's cells cover the cells that scroll under them, and its edge casts a shadow while some do.
     const pinnedClassName = (column: TableColumn, layer: string, surface: string) => {
         const side = column.getIsPinned();
         if (!side) return undefined;
@@ -224,7 +198,7 @@ export function DataTableGrid({
         id: column.id,
         props: {
             ...pinnedProps(column),
-            className: cn(cellClassName(column), pinnedClassName(column, 'z-1', 'bg-muted')),
+            className: cn(cellClassName(column), pinnedClassName(column, 'z-1', 'bg-card')),
             style: cellStyle(column),
         },
     }));
@@ -272,14 +246,11 @@ export function DataTableGrid({
     }
 
     return (
-        /*
-         * Its own stacking context, which keeps the pinned cells and the header under the page's top bar,
-         * and the container whose size shows the columns that show from one.
-         */
+        // Its own stacking context keeps the pinned cells and the header under the page's top bar.
         <div
             ref={frame}
             data-halogen-density={layout.density}
-            className="group/table @container relative isolate overflow-hidden rounded-lg border"
+            className="group/table @container relative isolate overflow-hidden rounded-xl border bg-card"
         >
             {!startEdge && <ScrollShadow side="start" />}
             {!endEdge && <ScrollShadow side="end" />}
@@ -288,7 +259,7 @@ export function DataTableGrid({
                 <caption tabIndex={-1} className="sr-only">
                     {heading ?? resource.navigationLabel}
                 </caption>
-                <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-muted">
+                <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
                     {groupSpans.length > 0 && (
                         <TableRow className="hover:bg-transparent">
                             {reordering && <td aria-hidden />}
@@ -299,7 +270,7 @@ export function DataTableGrid({
                                         colSpan={span.columns}
                                         scope="colgroup"
                                         className={cn(
-                                            'border-b',
+                                            'border-b text-muted-foreground',
                                             ALIGNMENTS[span.group.alignment ?? 'center'],
                                             span.group.wrapHeader && 'whitespace-normal',
                                         )}
@@ -311,7 +282,7 @@ export function DataTableGrid({
                                         key={span.id}
                                         aria-hidden
                                         {...pinnedProps(span.column)}
-                                        className={pinnedClassName(span.column, 'z-1', 'bg-muted')}
+                                        className={pinnedClassName(span.column, 'z-1', 'bg-card')}
                                         style={pinnedInset(span.column)}
                                     />
                                 ),
@@ -319,7 +290,7 @@ export function DataTableGrid({
                         </TableRow>
                     )}
                     {table.getHeaderGroups().map((group) => (
-                        <TableRow key={group.id}>
+                        <TableRow key={group.id} className="hover:bg-transparent">
                             {reordering && <ReorderHead />}
                             {group.headers.map((header) => {
                                 const column = schemaColumns.get(header.column.id);
@@ -329,15 +300,16 @@ export function DataTableGrid({
                                         size="sm"
                                         // The button's padding is the cell's, and its margin takes it back, so its
                                         // label lines up with the cells below and the button keeps to its own cell.
-                                        className={cn('px-2 text-sm', column?.alignment === 'end' ? '-me-2' : '-ms-2')}
+                                        className={cn(
+                                            'px-2 text-sm',
+                                            column?.alignment === 'end' ? '-me-2' : '-ms-2',
+                                            header.column.getIsSorted() && 'text-foreground',
+                                        )}
                                         onClick={header.column.getToggleSortingHandler()}
                                     >
                                         <table.FlexRender header={header} />
                                         <SortIcon direction={header.column.getIsSorted()} />
-                                        {/*
-                                         * Each level's place in the sort, for the eye: ARIA gives `aria-sort` to one
-                                         * header at a time, the first level's.
-                                         */}
+                                        {/* For the eye: ARIA gives `aria-sort` to the first level's header alone. */}
                                         {multiSort && header.column.getIsSorted() && (
                                             <span
                                                 aria-hidden="true"
@@ -356,9 +328,10 @@ export function DataTableGrid({
                                         data-column={column ? header.column.id : undefined}
                                         {...pinnedProps(header.column)}
                                         className={cn(
+                                            'text-muted-foreground',
                                             header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
                                             column?.wrapHeader && 'whitespace-normal',
-                                            pinnedClassName(header.column, 'z-1', 'bg-muted'),
+                                            pinnedClassName(header.column, 'z-1', 'bg-card'),
                                         )}
                                         style={cellStyle(header.column)}
                                         aria-sort={
@@ -429,11 +402,6 @@ export function DataTableGrid({
                                                     rowsContext.click(event, row.original, () => row.toggleSelected());
                                                 return (
                                                     <Fragment key={row.id}>
-                                                        {/*
-                                                         * The row whose link was followed shows as chosen while its
-                                                         * page loads. The row takes the focus, which the arrow keys move
-                                                         * along the rows.
-                                                         */}
                                                         <RecordRow
                                                             value={row.id}
                                                             index={index}
@@ -507,7 +475,6 @@ export function DataTableGrid({
     );
 }
 
-/** A heading over a group of columns, or the cell over a column outside a group, in the header's first row. */
 type GroupSpan = {
     id: string;
     group: ColumnGroup | undefined;
@@ -515,35 +482,22 @@ type GroupSpan = {
     columns: number;
 };
 
-/** A column of the table, with its features. */
 type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
 
-/**
- * A body row's surface in each of its states, opaque, which replaces the registry row's translucent hover and its grey
- * selection, so that the pinned cells can take it. The pointer's row is a step past a striped row's inset.
- */
+// Opaque, over the registry row's translucent hover and grey selection, so that the pinned cells can take it.
 const ROW_STATES =
     'hover:bg-(--row-hover) has-aria-expanded:bg-inset data-[state=selected]:bg-primary-subtle has-[[data-loading]]:bg-primary-subtle';
 
-/**
- * The surface of a pinned body cell, which covers the cells that scroll under it: the page's, or its row's own while
- * the row is in one of `ROW_STATES`, so the whole row shows one state.
- */
+// The card's, or its row's own while the row is in one of `ROW_STATES`, so the whole row shows one state.
 const PINNED_CELL =
-    'bg-background group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
+    'bg-card group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
 
-/**
- * The shadow that the edge of the pinned columns casts on the side the others scroll under, while some are there: a
- * gradient beyond the cell, which follows the reading direction.
- */
 const PIN_EDGE = {
-    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:bg-linear-to-r after:from-overlay/25 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:bg-linear-to-l after:from-overlay/25 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
+    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:bg-linear-to-r after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:bg-linear-to-l after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
 };
 
-/**
- * The shadow at a side of a table that has no pinned columns there, while columns are scrolled out of view past it.
- */
+// At a side of a table without pinned columns there, while columns are scrolled out of view past it.
 function ScrollShadow({ side }: { side: 'start' | 'end' }) {
     return (
         <div
@@ -551,14 +505,14 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
             className={cn(
                 'pointer-events-none absolute inset-y-0 z-3 w-3 opacity-0 transition-opacity duration-(--duration-fast)',
                 side === 'start'
-                    ? 'start-0 bg-linear-to-r from-overlay/25 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
-                    : 'end-0 bg-linear-to-l from-overlay/25 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
+                    ? 'start-0 bg-linear-to-r from-overlay/10 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
+                    : 'end-0 bg-linear-to-l from-overlay/10 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
             )}
         />
     );
 }
 
-/** Where a pinned column's cells stick: past the pinned columns before them, which `usePinnedOffsets` measures. */
+// Past the pinned columns before it, which `usePinnedOffsets` measures.
 function pinnedInset(column: TableColumn): CSSProperties {
     const side = column.getIsPinned();
     if (!side) return {};
@@ -566,7 +520,6 @@ function pinnedInset(column: TableColumn): CSSProperties {
     return side === 'start' ? { insetInlineStart: offset } : { insetInlineEnd: offset };
 }
 
-/** Rows of placeholders in the place of the records, while a visit loads the list's next ones. */
 function SkeletonRows({ rows, columns, label }: { rows: number; columns: number; label: string }) {
     return Array.from({ length: rows }, (_, row) => (
         <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
@@ -580,10 +533,6 @@ function SkeletonRows({ rows, columns, label }: { rows: number; columns: number;
     ));
 }
 
-/**
- * The classes of a column's header and cells: its alignment, from which container size it shows, and the width that a
- * column that grows takes from the others.
- */
 function columnClassName(column: Column | undefined) {
     if (!column) return undefined;
     return cn(
@@ -593,7 +542,6 @@ function columnClassName(column: Column | undefined) {
     );
 }
 
-/** Where a column's cells hold their content when it takes fewer lines than its row. */
 function verticalAlignment(column: Column | undefined) {
     return column?.verticalAlignment ? VERTICAL_ALIGNMENTS[column.verticalAlignment] : undefined;
 }

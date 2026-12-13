@@ -99,7 +99,7 @@ export function HeaderActionBar({ items, states, running, run, choice, primary, 
     const slots = headerSlots(items, (action) => !!states[action.name], choice);
     const trigger = (action: Action, style: Partial<Action>) => (
         <ActionTrigger
-            action={{ ...action, ...style }}
+            action={{ ...action, size: action.size ?? 'md', ...style }}
             state={states[action.name]}
             view="button"
             running={running === action.name}
@@ -119,7 +119,14 @@ export function HeaderActionBar({ items, states, running, run, choice, primary, 
         'group' in item
             ? {
                   key: `group:${index}`,
-                  control: <ActionGroupMenu group={item} states={states} running={running} onRun={run} />,
+                  control: (
+                      <ActionGroupMenu
+                          group={{ ...item, size: item.size ?? 'md' }}
+                          states={states}
+                          running={running}
+                          onRun={run}
+                      />
+                  ),
                   menuItem: (
                       <DropdownMenuGroup>
                           {item.label && <DropdownMenuLabel>{item.label}</DropdownMenuLabel>}

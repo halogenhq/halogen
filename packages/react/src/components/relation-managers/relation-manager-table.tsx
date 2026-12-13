@@ -116,7 +116,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                             builtinName(action) === 'export' || builtinName(action) === 'import' ? (
                                 <ActionTrigger
                                     key={action.name}
-                                    action={action}
+                                    action={{ ...action, size: action.size ?? 'md' }}
                                     state={{}}
                                     view="button"
                                     running={false}
@@ -129,7 +129,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                             ) : builtinName(action) === 'create' ? (
                                 <ActionTrigger
                                     key={action.name}
-                                    action={action}
+                                    action={{ ...action, size: action.size ?? 'md' }}
                                     state={{}}
                                     view="button"
                                     running={false}
@@ -191,7 +191,7 @@ function LinkAction({ action, slug, url, prop }: { action: Action; slug: string;
     return (
         <>
             <ActionTrigger
-                action={action}
+                action={{ ...action, size: action.size ?? 'md' }}
                 state={{}}
                 view="button"
                 running={runner.running === actionUrl}

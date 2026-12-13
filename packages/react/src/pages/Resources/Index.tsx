@@ -17,7 +17,6 @@ import {
     type LazyStateRows,
 } from '@halogenhq/core/table';
 import { Deferred, Link, usePage, WhenVisible } from '@inertiajs/react';
-import { PlusIcon } from 'lucide-react';
 import { lazy, useMemo, useState, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { actionsOf } from '@/components/actions/action-group-menu';
@@ -33,19 +32,13 @@ import type { LayoutProps } from '@/types';
 
 type Props = WithOnceProps<ResourcesIndexProps, 'resource'>;
 
-/** A simple resource's create and edit modal, whose form loads once the list opens it. */
+// A simple resource's create and edit modal, whose form loads once the list opens it.
 const RecordModal = lazy(() => import('@/components/record-modal').then((module) => ({ default: module.RecordModal })));
 
-/** The props of the list that its records give, which a lazily loaded table's page receives after it paints. */
+// The props that a lazily loaded table's page receives after it paints.
 const TABLE_PROPS = ['records', 'can', 'query'];
 
-/**
- * A resource's list: its table, between its widgets, beside its sub-navigation. A simple resource's list creates and
- * edits its records in a modal, which its URL opens, as `?edit=12`: the server sends what the modal starts from with
- * a visit to that URL, and the list's links ask for it alone, through a partial reload of the modal's prop. A lazily
- * loaded table's records arrive after the page, as deferred props, while the table's frame holds placeholders of its
- * rows.
- */
+// A simple resource's modal opens from its URL, as `?edit=12`, whose prop the list's links reload alone.
 export default function Index({
     resource: schema,
     filters,
@@ -142,11 +135,7 @@ export default function Index({
     );
 }
 
-/**
- * The list's table over the page's records. The values of the table's lazy columns arrive after the rows, as
- * `lazyStates`, which the page asks for, by the rows' route keys, as the rows that wait for them show: those of its
- * first visit, those that a list appends as it scrolls, and those that a reload brings anew.
- */
+// The lazy columns' values arrive after the rows, asked for by the route keys of the rows that wait for them.
 function RecordsTable({
     lazyStates,
     ...props
@@ -182,10 +171,6 @@ function RecordsTable({
 
 const NO_ROWS: LazyStateRows = new Map();
 
-/**
- * Asks for the values of the lazy columns of the rows whose route keys `keys` names once any part of the table shows,
- * with the page's URL kept. A row that the next page brings, a reload or another search starts the loader anew.
- */
 function LazyStatesLoader({ keys, onLoaded }: { keys: string[]; onLoaded: () => void }) {
     return (
         <div aria-hidden className="pointer-events-none absolute inset-0 *:h-full">
@@ -201,18 +186,16 @@ function LazyStatesLoader({ keys, onLoaded }: { keys: string[]; onLoaded: () => 
     );
 }
 
-/** The resource's Create or Edit action, whose slide-over and width its modal takes when it has one. */
+// The modal takes the slide-over and the width of the resource's Create or Edit action.
 function modalAction(resource: Props['resource'], name: 'create' | 'edit') {
     const items = name === 'edit' ? resource.table.recordActions : resource.table.headerActions;
     return actionsOf(items).find((action) => builtinName(action) === name);
 }
 
-/** The New button of a simple resource's list, which opens the create modal on the list. */
 function CreateInModal({ label }: { label: string }) {
     const { url } = usePage();
     return (
-        <Button render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>
-            <PlusIcon />
+        <Button className="h-control" render={<Link href={recordModalUrl(url, null)} {...RECORD_MODAL_VISIT} />}>
             {label}
         </Button>
     );
@@ -239,8 +222,10 @@ Index.layout = (props: Props & SharedProps): LayoutProps => {
                         (simple ? (
                             <CreateInModal label={label} />
                         ) : (
-                            <Button render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}>
-                                <PlusIcon />
+                            <Button
+                                className="h-control"
+                                render={<CreateLink href={`${panel.path}/${resource.slug}/create`} />}
+                            >
                                 {label}
                             </Button>
                         ))

@@ -1,7 +1,7 @@
 import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
 import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type SavedViewBody } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
-import { BookmarkIcon, LoaderCircleIcon } from 'lucide-react';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
     AlertDialog,
@@ -33,28 +33,21 @@ import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 import { useIsRequesting } from '@/lib/writes';
 
-/** The longest name that a view takes, as the server validates it. */
+// As the server validates it.
 const MAX_NAME_LENGTH = 255;
 
 type Props = {
     views: SavedViews;
-    /** The list's address, without its query. */
+    // The list's address, without its query.
     base: string;
-    /** The viewer's layout of the table, which a view that the user saves keeps. */
     layout: TableLayout;
-    /** Shows the list at `url`, its address with a view's query string. */
     onApply: (url: string) => void;
-    /** Lays the table out as a view does. */
     onLayout: (layout: TableLayout) => void;
 };
 
-/** What the name dialog does: saves the list as a view, saves a copy of a view, or renames one. */
 type Naming = { kind: 'save' } | { kind: 'copy'; view: SavedView } | { kind: 'rename'; view: SavedView };
 
-/**
- * Lays the table out as the user's own default view does when a visit without a query opens the list with it, before
- * the menu ever opens. It draws nothing.
- */
+// Lays the table out as the user's default view does when a visit without a query opens the list with it.
 export function SavedViewLayout({ views, onLayout }: Pick<Props, 'views' | 'onLayout'>) {
     const { url } = usePage();
     useEffect(() => {
@@ -64,13 +57,7 @@ export function SavedViewLayout({ views, onLayout }: Pick<Props, 'views' | 'onLa
     return null;
 }
 
-/**
- * The list's Views menu: the user's own views and those that the team shares with them, each of which shows the list
- * with its query and lays its columns out as it does. The user saves the list as a view, and saves it into one of
- * theirs, renames it, opens the list with it, shares it when the resource's policy allows, or deletes it; a view that
- * someone else shares they apply or copy. Each change waits until no request is in flight, as the session that it
- * writes would race another for its toast (see `isRequesting`).
- */
+// Each change waits until no request is in flight, which would race it for its toast (see `isRequesting`).
 export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props) {
     const t = useTranslator();
     const { url } = usePage();
@@ -102,7 +89,6 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="outline" />}>
-                    <BookmarkIcon />
                     <span className="max-w-40 truncate">
                         {active ? t('table.views.trigger', { name: active.name }) : t('table.views.label')}
                     </span>
@@ -230,7 +216,6 @@ type NameDialogProps = {
     onSubmit: (body: SavedViewBody) => Promise<Record<string, string> | undefined>;
 };
 
-/** The dialog that names a view that the user saves or copies, with whether it opens the list and is shared, or renames one. */
 function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
     const t = useTranslator();
     const id = useId();
@@ -331,11 +316,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
     );
 }
 
-/**
- * Sends a change of the user's views, which reloads the list's `savedViews` alone, and resolves once it lands: with
- * the errors of its input, if any. A partial reload also keeps the server from opening the list with the user's
- * default view, as a visit to the list without a query does.
- */
+// A partial reload also keeps the server from opening the list with the user's default view.
 function write(method: 'post' | 'patch' | 'delete', url: string, data: SavedViewBody) {
     return new Promise<Record<string, string> | undefined>((resolve) => {
         let failed: Record<string, string> | undefined;

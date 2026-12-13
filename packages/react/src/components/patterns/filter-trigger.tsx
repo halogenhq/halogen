@@ -7,17 +7,12 @@ import { useIsBelow } from '@/hooks/use-breakpoint';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** An active filter, shown as a chip that removes it. */
 export interface FilterChip {
     key: string;
     label: string;
     onRemove: () => void;
 }
 
-/**
- * Filters behind one button that counts the active ones, a list's or a dashboard's: a popover from `sm` up and a bottom
- * sheet below it, with the active filters as removable chips under the toolbar.
- */
 export function FilterTrigger({
     count,
     chips = [],
@@ -27,15 +22,13 @@ export function FilterTrigger({
     className,
     children,
 }: {
-    /** How many filters are active. */
     count: number;
     chips?: FilterChip[];
     onReset?: () => void;
-    /** Whether the filters' form is open, for a form that closes once it applies its filters. */
+    // For a form that closes once it applies its filters.
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     className?: string;
-    /** The filters' form. */
     children: ReactNode;
 }) {
     const t = useTranslator();
@@ -45,7 +38,7 @@ export function FilterTrigger({
         <div className={cn('flex min-w-0 flex-col gap-2', className)}>
             <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={onOpenChange}>
                 <PopoverTrigger
-                    render={<Button variant="outline" className="self-start" />}
+                    render={<Button variant="outline" className="h-control self-start" />}
                     aria-label={count ? t('table.filters.count', { count }) : label}
                 >
                     <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
