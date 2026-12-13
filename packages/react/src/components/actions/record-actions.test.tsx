@@ -411,7 +411,7 @@ describe('RecordActions', () => {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const dialog = await screen.findByRole('alertdialog', { name: 'Delete Hello?' });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
         expect(dialog.textContent).toContain('This post will be permanently deleted.');
         // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
         await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
