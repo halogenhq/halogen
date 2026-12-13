@@ -698,6 +698,29 @@ describe('ActionTrigger', () => {
         expect(classes).not.toContain('h-control-sm');
     });
 
+    // An entry's suffix follows a line of text, as a field's hint does.
+    it("keeps a record's inline action a line high, with its target in its hit area", () => {
+        function Suffix() {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RecordActions
+                    items={[{ ...changeAuthor, icon: 'user-pen' }]}
+                    states={{ 'change-author': {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="iconButton"
+                    inline
+                />
+            );
+        }
+        render(<Suffix />);
+        const classes = screen.getByRole('button', { name: 'Change author' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+        expect(classes).not.toContain('size-control-sm');
+    });
+
     // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
     it.each([
         ['sm', 'button', 'h-7', 'h-control-sm'],

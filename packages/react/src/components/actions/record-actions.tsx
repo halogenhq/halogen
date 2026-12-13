@@ -36,6 +36,8 @@ type Props = {
     view: ActionView;
     /** Classes beside the row's own, such as `flex-wrap` in a page's header. */
     className?: string;
+    // A place that is a line of text, as an entry's suffix, keeps the triggers that high.
+    inline?: boolean;
     /** The keys of the table's selected records, which an action that reads the selection runs on. */
     selected?: string[];
     /**
@@ -54,11 +56,11 @@ type Props = {
  * doesn't run.
  */
 export function RecordActions(props: Props) {
-    const { items, view, className } = props;
+    const { items, view, className, inline } = props;
     const { element, states, run, running } = useRecordRun(props);
     return (
         <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
-            {items.map((item, index) => trigger(item, index, states, view, running, run))}
+            {items.map((item, index) => trigger(item, index, states, view, running, run, inline))}
         </div>
     );
 }
@@ -133,6 +135,7 @@ function trigger(
     view: ActionView,
     running: string | undefined,
     run: (action: Action, trigger: HTMLElement | null) => void,
+    inline?: boolean,
 ) {
     if ('group' in item)
         return <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />;
@@ -145,6 +148,7 @@ function trigger(
                 view={view}
                 running={running === item.name}
                 onRun={(element) => run(item, element)}
+                inline={inline}
             />
         )
     );
