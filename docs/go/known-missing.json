@@ -233,19 +233,9 @@
       "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
     },
     {
-      "page": "pages/custom-pages",
-      "phase": "P70",
-      "reason": "make:halogen-page --custom lacks the client component and registration (T70.25), and generated page tests and make:halogen-action --page need T70.41"
-    },
-    {
-      "page": "pages/index",
-      "phase": "P70",
-      "reason": "schema pages need tables beside their forms (T70.17)"
-    },
-    {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "make:halogen-page lacks --form and --read-only, page titles lack catalog keys and UniqueIn lacks automatic tenant scoping (T70.41)"
+      "reason": "Page.Table takes only a source table, with no table over a resource that keeps to the resource's scope and policy, as Rust's PageTable::resource does in its low-stock report (T70.17)"
     },
     {
       "page": "plugins/publish",
