@@ -1,6 +1,7 @@
 import type { Dashboard, FormStoreValues, OptionLabels, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { FilterTrigger } from '@/components/patterns/filter-trigger';
 import { SubmitButton } from '@/components/submit-button';
@@ -27,6 +28,7 @@ export function DashboardFilters(props: Props) {
             <Button
                 type="button"
                 variant="outline"
+                className={controlSurface}
                 onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
             >
                 {t('widgets.filters.reset')}

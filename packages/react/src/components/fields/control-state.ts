@@ -2,6 +2,9 @@
 // popover, as in light mode, inside the same 3:1 boundary.
 export const fieldSurface = 'dark:bg-transparent';
 
+// An outline control beside them takes the same surface, and the card in light mode, over the registry's page grey.
+export const controlSurface = 'bg-card dark:bg-transparent';
+
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.
 export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
 

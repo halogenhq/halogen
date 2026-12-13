@@ -651,10 +651,23 @@ describe('ActionTrigger', () => {
         expect(outlined).not.toContain(`bg-${color} `);
     });
 
-    it('outlines a button without a color on the card', () => {
-        const classes = triggerClasses(archive, 'button');
-        expect(classes).toContain('border-border');
-        expect(classes).toContain('bg-card');
+    // P72 audit: the registry's outline is the page's grey in light mode and a grey slab with a grey border in dark.
+    it.each(COLORS)(
+        'outlines a button and a joined icon button in %s on the card, in its colour in dark mode',
+        (color) => {
+            const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
+            expect(outlined).toEqual(
+                expect.arrayContaining(['bg-card', 'dark:bg-transparent', `dark:border-${color}`]),
+            );
+            expect(outlined).not.toContain('dark:border-input');
+            expect(outlined).not.toContain('bg-background');
+        },
+    );
+
+    it('outlines a button without a color on the card, and on the surface under it in dark mode', () => {
+        const classes = triggerClasses(archive, 'button').split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['border-border', 'bg-card', 'dark:bg-transparent']));
+        expect(classes).not.toContain('dark:bg-input/30');
     });
 
     it.each(COLORS)('colors the text of a link and an icon button in %s', (color) => {
@@ -943,7 +956,9 @@ describe('ActionGroupMenu', () => {
             />,
         );
         expect(screen.getByRole('group').getAttribute('data-slot')).toBe('button-group');
-        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('border-success text-success-text');
+        const joined = screen.getByRole('button', { name: 'Archive' }).className;
+        expect(joined).toContain('border-success text-success-text');
+        expect(joined.split(' ')).toEqual(expect.arrayContaining(['bg-card', 'dark:border-success']));
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
     });

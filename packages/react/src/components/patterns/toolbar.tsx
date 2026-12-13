@@ -1,5 +1,6 @@
 import { EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -98,10 +99,14 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
-                                    className="relative hit-area size-control-sm"
+                                    className={cn('relative hit-area size-control-sm', controlSurface)}
                                 />
                             ) : (
-                                <Button variant="outline" size="icon" className="relative hit-area size-control" />
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    className={cn('relative hit-area size-control', controlSurface)}
+                                />
                             )
                         }
                         aria-label={t('actions.more')}

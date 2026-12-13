@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 /** Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none". */
@@ -181,6 +181,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className={controlSurface}
                         disabled={full}
                         onClick={() => onChange(replacing(group, [...group, newRule(first)]))}
                     >

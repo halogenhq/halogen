@@ -14,6 +14,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -125,7 +126,9 @@ export function triggerButton(
                 size: size.label,
                 className: cn(
                     size.height,
-                    color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card',
+                    color && !style.outlined
+                        ? colorClass(color, 'solid')
+                        : [controlSurface, color && colorClass(color, 'outline')],
                     disabled,
                 ),
                 'aria-label': named,
@@ -146,7 +149,7 @@ export function triggerButton(
                 ? {
                       variant: 'outline',
                       size: size.icon,
-                      className: cn(size.square, color ? colorClass(color, 'outline') : 'bg-card', disabled),
+                      className: cn(size.square, controlSurface, color && colorClass(color, 'outline'), disabled),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
@@ -192,9 +195,7 @@ export function TriggerContent({
     const shownIcon = running ? <LoaderCircleIcon className="animate-spin" /> : icon;
     const text =
         view === 'iconButton' ? null : (
-            <span className={cn(style.labeledFrom && icon ? LABELED_FROM[style.labeledFrom] : undefined)}>
-                {label}
-            </span>
+            <span className={cn(style.labeledFrom && icon ? LABELED_FROM[style.labeledFrom] : undefined)}>{label}</span>
         );
     return (
         <>
