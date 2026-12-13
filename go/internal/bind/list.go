@@ -3,6 +3,7 @@ package bind
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"slices"
@@ -324,7 +325,8 @@ func Search[M any](ctx context.Context, b *model.Builder[M], searched Searched, 
 		return engineSearch(ctx, b, searched, search)
 	case schema.SearchModeFullText:
 		if len(searched.FullText) > 0 {
-			return fullTextSearch(ctx, b, searched, words), false, nil
+			found, err := fullTextSearch(ctx, b, searched, words)
+			return found, false, err
 		}
 	}
 
@@ -368,30 +370,100 @@ func containsSearch[M any](ctx context.Context, b *model.Builder[M], searched Se
 // key's, or a text column that the search doesn't fold. MySQL's and
 // MariaDB's index may hold none of the words, as with stop words alone,
 // which then match in those other columns alone.
-func fullTextSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) *model.Builder[M] {
-	others := searched
-	others.Mode = schema.SearchModeContains
-	others.Columns = slices.DeleteFunc(slices.Clone(searched.Columns), func(column string) bool { return slices.Contains(searched.FullText, column) })
-	branches := 0
-	return b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+func fullTextSearch[M any](ctx context.Context, b *model.Builder[M], searched Searched, words []string) (*model.Builder[M], error) {
+	var others []Field
+	for _, name := range searched.Columns {
+		if !slices.Contains(searched.FullText, name) {
+			field, err := ColumnOf(reflect.TypeFor[M](), name)
+			if err != nil {
+				return nil, err
+			}
+			others = append(others, field)
+		}
+	}
+
+	var err error
+	b = b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
 		if clause, value, ok := fullTextMatch(ctx, searched, words); ok {
-			group = group.OrWhereRaw(clause, value)
-			branches++
+			group = group.WhereRaw(clause, value)
 		} else if search, ok := fullText(ctx, searched, words); ok {
 			group = group.WhereFullText(search)
-			branches++
-		}
-		if len(others.Columns)+len(others.Related) > 0 {
-			group = group.OrWhereGroup(func(each *model.Builder[M]) *model.Builder[M] {
-				return containsSearch(ctx, each, others, words)
-			})
-			branches++
-		}
-		if branches == 0 {
+		} else {
 			group = group.WhereRaw("1 = 0")
 		}
-		return group
+		if len(others)+len(searched.Related) == 0 {
+			return group
+		}
+		return group.OrWhereGroup(func(base *model.Builder[M]) *model.Builder[M] {
+			var found *model.Builder[M]
+			found, err = otherMatches(ctx, base, others, searched.Related, words)
+			return found
+		})
 	})
+	return b, err
+}
+
+// A word that can't match outside the index rules out this entire branch.
+// Even a redundant OR can keep the planner from using the full-text index.
+func otherMatches[M any](ctx context.Context, base *model.Builder[M], columns []Field, related []RelatedColumn, words []string) (*model.Builder[M], error) {
+	b := base
+	for _, word := range words {
+		var matched bool
+		var err error
+		b = b.WhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+			group, matched, err = matchWord(ctx, group, columns, related, word)
+			return group
+		})
+		if err != nil || !matched {
+			return base, err
+		}
+	}
+	return b, nil
+}
+
+const maxRelatedMatches = 1000
+
+func matchWord[M any](ctx context.Context, b *model.Builder[M], columns []Field, related []RelatedColumn, word string) (*model.Builder[M], bool, error) {
+	d := db.From(ctx).Dialect()
+	matched := false
+	for _, field := range columns {
+		t := field.Type
+		if t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		switch t.Kind() {
+		case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Float32, reflect.Float64:
+			value := reflect.New(t)
+			if word == "null" || json.Unmarshal([]byte(word), value.Interface()) != nil {
+				continue
+			}
+			b = b.OrWhereEq(field.Column, value.Elem().Interface())
+		default:
+			b = b.OrWhereRaw(dialect.Contains(d, field.Column, word, false))
+		}
+		matched = true
+	}
+	for _, column := range related {
+		// A short list of keys lets the foreign key's index participate
+		// alongside the full-text index. Keep large sets in the database.
+		rows := db.Table(column.Table).WhereRaw(dialect.Contains(d, column.Column, word, !column.Exact))
+		keys, err := rows.Limit(maxRelatedMatches + 1).Pluck[any](ctx, column.Key)
+		if err != nil {
+			return b, false, err
+		}
+		if len(keys) == 0 {
+			continue
+		}
+		b = b.OrWhereGroup(func(group *model.Builder[M]) *model.Builder[M] {
+			if len(keys) > maxRelatedMatches {
+				return group.WhereIn(column.ForeignKey, rows.Select(column.Key))
+			}
+			return group.WhereIn(column.ForeignKey, keys)
+		})
+		matched = true
+	}
+	return b, matched, nil
 }
 
 // fullText returns the db.FullText search of words in searched's full-text
@@ -444,7 +516,10 @@ func Relevance[M any](ctx context.Context, b *model.Builder[M], searched Searche
 	}
 	fts := d.Quote(fulltext.Table(searched.Table))
 
-	return b.OrderByRaw("(select rank from "+fts+" where "+fts+" match ? and rowid = "+d.Quote(searched.Table+"."+searched.Key)+")",
+	// DISTINCT on unique rowids prevents SQLite from flattening the
+	// scores and running MATCH once per record.
+	return b.OrderByRaw("(select score from (select distinct rowid as halogen_key, rank as score from "+fts+
+		" where "+fts+" match ?) as halogen_ranked where halogen_key = "+d.Quote(searched.Table+"."+searched.Key)+") asc nulls last",
 		fulltext.FTS5(searched.FullText, words))
 }
 
