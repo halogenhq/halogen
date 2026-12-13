@@ -53,6 +53,7 @@ var All = []db.Migration{
 	{Name: "2026_12_10_014002_create_store_user_table", Run: createStoreUserTable},
 	secondFactors,
 	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
+	indexTheOrderLookups,
 	workflowTables,
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
 }
@@ -303,7 +304,6 @@ func addDeliveryToOrdersTable(ctx context.Context) error {
 		table.Boolean("gift_wrap").Default(false)
 		table.Time("deliver_after").Nullable()
 		table.ForeignID("user_id").Nullable().References("users").NullOnDelete()
-		table.Index("user_id")
 	})
 }
 
@@ -336,7 +336,6 @@ func addTagsAndAddressesToCustomersTable(ctx context.Context) error {
 func addPositionToCategoriesTable(ctx context.Context) error {
 	return schema.Alter(ctx, "categories", func(table *schema.Blueprint) {
 		table.Integer("position").Default(0)
-		table.Index("position")
 	})
 }
 

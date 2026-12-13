@@ -1,6 +1,3 @@
-// Package migrations indexes what halogen:doctor finds unindexed, of the Go
-// edition's page "Check a release with halogen:doctor"
-// (docs/go/deployment/doctor.md).
 package migrations
 
 //#region deployment/doctor/4
@@ -29,6 +26,3 @@ var indexTheOrderLookups = db.Migration{
 }
 
 //#endregion deployment/doctor/4
-
-// All indexes the lookups.
-var All = []db.Migration{indexTheOrderLookups}

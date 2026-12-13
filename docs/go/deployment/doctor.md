@@ -44,7 +44,7 @@ Resource `orders`
 │ update  ┆ policies.UpdateOrder   │
 │ delete  ┆ policies.DeleteOrder   │
 └─────────┴────────────────────────┘
-`orders.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
+No problems found.
 ```
 
 An application with several panels gets a report for each panel, headed with the panel's ID.
@@ -92,7 +92,9 @@ Index the relation's key with its columns at the start of the index. Relation ma
 `orders.user_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
 ```
 
-::include[../../../go/examples/shop/docs/deployment/doctor/migrations/index_the_order_lookups.go#deployment/doctor/4]{meta='title="database/migrations/index_the_order_lookups.go"'}
+Shop indexes that key, and the categories' position below, in a migration of its own:
+
+::include[../../../go/examples/shop/database/migrations/index_the_order_lookups.go#deployment/doctor/4]{meta='title="database/migrations/index_the_order_lookups.go"'}
 
 ### A sort with no index
 

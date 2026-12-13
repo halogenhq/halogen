@@ -16,7 +16,6 @@ import (
 	shop "shop/admin"
 	"shop/docs/deployment/doctor/admin"
 	"shop/docs/deployment/doctor/findings"
-	"shop/docs/deployment/doctor/migrations"
 	"shop/models"
 	"shop/policies"
 	"shop/tests"
@@ -89,13 +88,6 @@ func TestTheIndexesClearTheFindingsAndTheProbeAdmitsTheRelease(t *testing.T) {
 			DatabaseNotifications(shop.Notifications).
 			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	}))
-	// A server database's copy is migrated once per test binary, so the
-	// indexes go in within the test's own transaction.
-	for _, migration := range migrations.All {
-		if err := migration.Run(client.Context()); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if found := report(t, client, shop.Panel()); len(found) > 0 {
 		t.Errorf("the doctor still finds %q", found)
 	}
