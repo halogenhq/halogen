@@ -35,4 +35,18 @@ describe('AuthLayout', () => {
             'auth-card',
         );
     });
+
+    it('starts the brand where the card does, in one column as wide as the card', () => {
+        const { container } = render(
+            <AuthLayout title="Log in to your account">
+                <form aria-label="Log in" />
+            </AuthLayout>,
+        );
+        const card = container.querySelector<HTMLElement>('[data-halogen-auth-card]')!;
+        const column = card.parentElement!;
+        expect(column.tagName).toBe('DIV');
+        expect([...column.classList]).toEqual(expect.arrayContaining(['items-start', 'w-full', 'max-w-sm']));
+        expect(column.firstElementChild?.textContent).toBe('TFThe Forge');
+        expect(card.classList).not.toContain('max-w-sm');
+    });
 });
