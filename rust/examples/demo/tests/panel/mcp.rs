@@ -184,6 +184,24 @@ async fn the_121st_call_in_a_minute_waits(app: Application) -> laravel::Result<(
     Ok(())
 }
 
+#[laravel::test]
+async fn calls_at_the_same_moment_never_pass_the_limit_together(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let mcp = app.halogen().mcp(&editor);
+    app.freeze_time();
+    mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" }))
+        .await
+        .assert_ok();
+
+    let calls = laravel::task::map(0..125, 125, async |_| {
+        let result = mcp.tool(Tool::DescribeResources, json!({ "resource": "staff" })).await;
+        Ok::<_, laravel::Error>(result.structured()["error"] != "rate_limited")
+    })
+    .await?;
+    assert_eq!(calls.iter().filter(|admitted| **admitted).count(), 119);
+    Ok(())
+}
+
 /// A span's name, with its attributes as text.
 type Recorded = (String, BTreeMap<String, String>);
 

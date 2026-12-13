@@ -34,6 +34,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         Ok(caller) => caller,
     };
     panel.enter_as(&request, &caller.user);
+    panel.form_defaults.share();
     if let Some(members) = panel.tenancy.members() {
         panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
         let has_tenant = request
