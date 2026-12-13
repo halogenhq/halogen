@@ -1,4 +1,3 @@
-use halogen::Icon;
 use halogen::action::UrlAction;
 use laravel::time::ToSpan;
 
@@ -9,7 +8,6 @@ use crate::models::Post;
 /// writer may send to whoever they interviewed to check their quotes.
 pub fn preview_post() -> UrlAction<Post> {
     UrlAction::new("Preview")
-        .icon(Icon::Eye)
         .url_with(|post: &Post| laravel::url::temporary_signed_route(posts::preview, 1.days(), post.id).ok())
         .open_url_in_new_tab()
 }

@@ -274,7 +274,6 @@ impl StaffResource {
         actions
             .add_url(
                 UrlAction::new("Activity")
-                    .icon(Icon::Activity)
                     .url_with(|member: &User| ActivityUrl::new().actor(member).url().ok())
                     .visible_for(AdminPolicy::view_activity),
             )

@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::mail::{self, Message};
 use laravel::view::{data, view};
@@ -17,7 +17,6 @@ impl Action<IssueResource> for SendTestIssue {
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
             .label("Send test")
-            .icon(Icon::MailCheck)
             .button()
             .disabled_with(|issue| issue.sections.0.is_empty())
     }

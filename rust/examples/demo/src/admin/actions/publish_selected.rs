@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, BulkAction, Icon, Skip};
+use halogen::{Action, ActionDefinition, BulkAction, Skip};
 use laravel::auth::Access;
 use laravel::rate_limit::Limit;
 use laravel::time::Timestamp;
@@ -20,7 +20,6 @@ impl BulkAction<PostResource> for PublishSelected {
 
     fn definition(definition: ActionDefinition<Post>) -> ActionDefinition<Post> {
         definition
-            .icon(Icon::Send)
             .requires_confirmation()
             .modal_description("Readers see the selected posts that are ready at once.")
             .deselect_records_after_completion()

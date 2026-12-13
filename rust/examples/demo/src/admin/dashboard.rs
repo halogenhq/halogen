@@ -143,7 +143,6 @@ impl PageAction<AudienceDashboard> for RemoveBouncedReaders {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Remove bounced readers")
-            .icon(Icon::MailX)
             .requires_confirmation()
             .modal_description("The readers whose address bounced leave the mailing list for good.")
     }

@@ -33,7 +33,6 @@ impl Publish {
     /// The modal and the posts that it shows on, wherever a post's row offers it.
     fn shown(definition: ActionDefinition<Post, PublishInput>) -> ActionDefinition<Post, PublishInput> {
         definition
-            .icon(Icon::Send)
             .color(Color::Success)
             .requires_confirmation()
             .modal_description_with(|post| format!("Readers see “{}” on the website.", post.title))

@@ -1,6 +1,6 @@
 use halogen::action::FormAction;
 use halogen::form::FormState;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Notification, Status};
 use laravel::auth::Access;
 use laravel::http::client;
 use laravel::rate_limit::Limit;
@@ -17,10 +17,7 @@ impl FormAction<Meetup> for TestStream {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label("Test stream")
-            .icon(Icon::Cast)
-            .rate_limit(Limit::per_minute(10))
+        definition.label("Test stream").rate_limit(Limit::per_minute(10))
     }
 
     async fn authorize(user: &User, meetup: Option<&Meetup>) -> laravel::Result<Access> {

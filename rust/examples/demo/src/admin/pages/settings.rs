@@ -148,7 +148,6 @@ impl FormAction<Settings> for SendTestEmail {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Send a test email")
-            .icon(Icon::MailCheck)
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
                 Notification::new("Five test emails an hour")

@@ -26,7 +26,6 @@ impl Action<PostResource> for SchedulePost {
     fn definition(definition: ActionDefinition<Post, SchedulePostInput>) -> ActionDefinition<Post, SchedulePostInput> {
         definition
             .label("Schedule instead")
-            .icon(Icon::CalendarClock)
             .schema((DateTimePicker::new(SchedulePostInput::publish_on)
                 .label("Publish on")
                 .required()

@@ -414,7 +414,6 @@
                   {
                     "name": "publish-now",
                     "label": "Publish now",
-                    "icon": "send",
                     "view": "link",
                     "requiresConfirmation": false
                   }
@@ -1026,7 +1025,6 @@
       {
         "name": "publish",
         "label": "Publish",
-        "icon": "send",
         "color": "success",
         "requiresConfirmation": true,
         "schema": [
@@ -1046,7 +1044,6 @@
           {
             "name": "schedule-post",
             "label": "Schedule instead",
-            "icon": "calendar-clock",
             "requiresConfirmation": false,
             "schema": [
               {
@@ -1071,7 +1068,6 @@
       {
         "name": "submit-for-review",
         "label": "Submit for review",
-        "icon": "scan-eye",
         "color": "warning",
         "requiresConfirmation": true,
         "modalWidth": "md",
@@ -1156,7 +1152,6 @@
       {
         "name": "publish-selected",
         "label": "Publish selected",
-        "icon": "send",
         "requiresConfirmation": true,
         "modalDescription": "Readers see the selected posts that are ready at once.",
         "modalWidth": "md",

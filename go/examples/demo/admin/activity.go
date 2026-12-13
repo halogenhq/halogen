@@ -28,6 +28,6 @@ func activityItem() *navigation.Item[models.User] {
 }
 
 func staffActivity() *action.URLAction[models.User] {
-	return action.NewURLAction[models.User]("Activity").Icon("activity").VisibleFor(viewActivity).
+	return action.NewURLAction[models.User]("Activity").VisibleFor(viewActivity).
 		URLFunc(func(ctx context.Context, user *models.User) (string, error) { return halogen.ActivityURL(ctx, user) })
 }

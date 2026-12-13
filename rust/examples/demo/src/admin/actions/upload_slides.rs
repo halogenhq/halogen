@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use halogen::form::{FileUpload, Hidden};
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
+use halogen::{Action, ActionDefinition, ActionResult, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,7 @@ impl Action<MeetupResource> for UploadSlides {
     fn definition(
         definition: ActionDefinition<Meetup, UploadSlidesInput>,
     ) -> ActionDefinition<Meetup, UploadSlidesInput> {
-        definition.icon(Icon::Presentation).schema((
+        definition.schema((
             FileUpload::new(UploadSlidesInput::slides)
                 .disk("public")
                 .directory("slides")

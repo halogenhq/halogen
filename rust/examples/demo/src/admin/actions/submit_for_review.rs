@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, ModelResource, Notification};
+use halogen::{Action, ActionDefinition, ActionResult, Color, ModelResource, Notification};
 use laravel::auth::Access;
 
 use crate::models::{Post, PostPolicy, Stage, User};
@@ -29,7 +29,6 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
         definition
             .label("Submit for review")
-            .icon(Icon::ScanEye)
             .color(Color::Warning)
             .requires_confirmation()
             .modal_description_with(|post| format!("The editors review “{}” before it's published.", post.title))

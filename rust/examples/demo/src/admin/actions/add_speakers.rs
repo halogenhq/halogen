@@ -1,5 +1,5 @@
 use halogen::form::{Form, Repeater, TextInput};
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Fail, Icon, Input};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Fail, Input};
 use laravel::auth::Access;
 use laravel::db::Json;
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,6 @@ impl Action<MeetupResource> for AddSpeakers {
         // A long list of speakers needs the room of a panel that slides over the page, and is costly to
         // type again, so a stray click beside the panel leaves it open.
         definition
-            .icon(Icon::UserPlus)
             .slide_over()
             .without_closing_by_clicking_away()
             .schema((speakers(),))
@@ -83,7 +82,6 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
     ) -> ActionDefinition<Meetup, AddSpeakersInput> {
         definition
             .label("Add speakers")
-            .icon(Icon::UserPlus)
             .slide_over()
             .schema((speakers(),))
             .atomic()

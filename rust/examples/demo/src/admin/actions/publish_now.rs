@@ -1,6 +1,6 @@
 use halogen::action::FormAction;
 use halogen::form::FormState;
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 
@@ -16,7 +16,7 @@ impl FormAction<Post> for PublishNow {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Publish now").icon(Icon::Send).link()
+        definition.label("Publish now").link()
     }
 
     async fn authorize(user: &User, _post: Option<&Post>) -> laravel::Result<Access> {

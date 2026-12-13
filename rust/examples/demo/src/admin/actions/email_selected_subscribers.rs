@@ -1,5 +1,5 @@
 use halogen::form::{TextInput, Textarea};
-use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Icon, Input};
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Input};
 use laravel::auth::Access;
 use laravel::mail::{self, Message};
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,6 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
     ) -> ActionDefinition<Subscriber, EmailSubscribersInput> {
         definition
             .label("Email the selected subscribers")
-            .icon(Icon::Mail)
             .schema((
                 TextInput::new(EmailSubscribersInput::subject)
                     .required()

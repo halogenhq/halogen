@@ -28,7 +28,7 @@ type UploadSlides struct{}
 
 // Definition is the modal's decks.
 func (UploadSlides) Definition(d *action.Definition[models.Meetup, UploadSlidesInput]) *action.Definition[models.Meetup, UploadSlidesInput] {
-	return d.Icon("presentation").Schema(func(in *UploadSlidesInput) []form.Component {
+	return d.Schema(func(in *UploadSlidesInput) []form.Component {
 		return []form.Component{
 			form.NewFileUpload(&in.Slides).
 				Disk("public").

@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, BulkAction, Icon};
+use halogen::{Action, ActionDefinition, BulkAction};
 use laravel::auth::Access;
 
 use crate::admin::resources::SubscriberResource;
@@ -16,7 +16,6 @@ impl BulkAction<SubscriberResource> for UnsubscribeSelected {
     fn definition(definition: ActionDefinition<Subscriber>) -> ActionDefinition<Subscriber> {
         definition
             .label("Unsubscribe")
-            .icon(Icon::MailX)
             .requires_confirmation()
             .visible_with(|subscriber| subscriber.status != SubscriberStatus::Unsubscribed)
             .queued()
