@@ -12,7 +12,7 @@ import type {
     VerticalAlignment,
 } from '@halogenhq/core';
 import { groupId, type GroupedRows } from '@halogenhq/core/table';
-import type { Column as TanStackColumn, ReactTable, Row } from '@tanstack/react-table';
+import type { Header, Column as TanStackColumn, ReactTable, Row } from '@tanstack/react-table';
 import {
     Fragment,
     lazy,
@@ -231,20 +231,77 @@ export function DataTableGrid({
             </TableCell>
         ));
 
-    // The heading over each group of columns, which spans its columns that show side by side, and a cell over each
-    // column outside a group, which keeps its place among the pinned ones.
+    const headCell = (header: ColumnHeader, rowSpan?: number) => {
+        const column = schemaColumns.get(header.column.id);
+        const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
+            <Button
+                variant="ghost"
+                size="sm"
+                // The button's padding is the cell's, and its margin takes it back, so its label lines up with the
+                // cells below and the button keeps to its own cell.
+                className={cn(
+                    'px-2 text-sm',
+                    column?.alignment === 'end' ? '-me-2' : '-ms-2',
+                    header.column.getIsSorted() && 'text-foreground',
+                )}
+                onClick={header.column.getToggleSortingHandler()}
+            >
+                <table.FlexRender header={header} />
+                <SortIcon direction={header.column.getIsSorted()} />
+                {/* For the eye: ARIA gives `aria-sort` to the first level's header alone. */}
+                {multiSort && header.column.getIsSorted() && (
+                    <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
+                        {header.column.getSortIndex() + 1}
+                    </span>
+                )}
+            </Button>
+        ) : (
+            <table.FlexRender header={header} />
+        );
+        return (
+            <TableHead
+                key={header.id}
+                rowSpan={rowSpan}
+                data-column={column ? header.column.id : undefined}
+                {...pinnedProps(header.column)}
+                className={cn(
+                    'text-muted-foreground',
+                    header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
+                    column?.wrapHeader && 'whitespace-normal',
+                    pinnedClassName(header.column, 'z-1', 'bg-card'),
+                )}
+                style={cellStyle(header.column)}
+                aria-sort={
+                    header.column.getCanSort()
+                        ? ariaSort(header.column.getSortIndex() === 0 && header.column.getIsSorted())
+                        : undefined
+                }
+            >
+                <Fixed width={column && fixedWidth(header.column)}>
+                    {content}
+                    {column?.headerTooltip && (
+                        <Suspense>
+                            <HeaderTooltip text={column.headerTooltip} />
+                        </Suspense>
+                    )}
+                </Fixed>
+            </TableHead>
+        );
+    };
+
+    // The heading over each group of columns spans its columns that show side by side, above their own headers, and a
+    // column outside a group heads both rows, so that no empty band runs over the columns that no group holds.
     const columnGroups = new Map(
         (resource.table.columnGroups ?? []).flatMap((group) => group.columns.map((name) => [name, group] as const)),
     );
     const groupSpans: GroupSpan[] = [];
-    if (columnGroups.size > 0) {
-        for (const { column } of table.getHeaderGroups()[0]?.headers ?? []) {
-            const group = columnGroups.get(column.id);
-            const last = groupSpans.at(-1);
-            if (group && last?.group === group) last.columns += 1;
-            else groupSpans.push({ id: column.id, group, column, columns: 1 });
-        }
+    for (const header of columnGroups.size > 0 ? (table.getHeaderGroups()[0]?.headers ?? []) : []) {
+        const group = columnGroups.get(header.column.id);
+        const last = groupSpans.at(-1);
+        if (group && last?.group === group) last.columns += 1;
+        else groupSpans.push({ header, group, columns: 1 });
     }
+    const grouped = groupSpans.some((span) => span.group);
 
     return (
         // Its own stacking context keeps the pinned cells and the header under the page's top bar.
@@ -261,13 +318,13 @@ export function DataTableGrid({
                     {heading ?? resource.navigationLabel}
                 </caption>
                 <TableHeader ref={head} data-halogen-table-header="" className="relative z-2 bg-card">
-                    {groupSpans.length > 0 && (
+                    {grouped && (
                         <TableRow className="hover:bg-transparent">
-                            {reordering && <td aria-hidden />}
+                            {reordering && <ReorderHead rowSpan={2} />}
                             {groupSpans.map((span) =>
                                 span.group ? (
                                     <TableHead
-                                        key={span.id}
+                                        key={span.header.id}
                                         colSpan={span.columns}
                                         scope="colgroup"
                                         className={cn(
@@ -279,81 +336,17 @@ export function DataTableGrid({
                                         {span.group.label}
                                     </TableHead>
                                 ) : (
-                                    <td
-                                        key={span.id}
-                                        aria-hidden
-                                        {...pinnedProps(span.column)}
-                                        className={pinnedClassName(span.column, 'z-1', 'bg-card')}
-                                        style={pinnedInset(span.column)}
-                                    />
+                                    headCell(span.header, 2)
                                 ),
                             )}
                         </TableRow>
                     )}
                     {table.getHeaderGroups().map((group) => (
                         <TableRow key={group.id} className="hover:bg-transparent">
-                            {reordering && <ReorderHead />}
-                            {group.headers.map((header) => {
-                                const column = schemaColumns.get(header.column.id);
-                                const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        // The button's padding is the cell's, and its margin takes it back, so its
-                                        // label lines up with the cells below and the button keeps to its own cell.
-                                        className={cn(
-                                            'px-2 text-sm',
-                                            column?.alignment === 'end' ? '-me-2' : '-ms-2',
-                                            header.column.getIsSorted() && 'text-foreground',
-                                        )}
-                                        onClick={header.column.getToggleSortingHandler()}
-                                    >
-                                        <table.FlexRender header={header} />
-                                        <SortIcon direction={header.column.getIsSorted()} />
-                                        {/* For the eye: ARIA gives `aria-sort` to the first level's header alone. */}
-                                        {multiSort && header.column.getIsSorted() && (
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-xs text-muted-foreground tabular-nums"
-                                            >
-                                                {header.column.getSortIndex() + 1}
-                                            </span>
-                                        )}
-                                    </Button>
-                                ) : (
-                                    <table.FlexRender header={header} />
-                                );
-                                return (
-                                    <TableHead
-                                        key={header.id}
-                                        data-column={column ? header.column.id : undefined}
-                                        {...pinnedProps(header.column)}
-                                        className={cn(
-                                            'text-muted-foreground',
-                                            header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
-                                            column?.wrapHeader && 'whitespace-normal',
-                                            pinnedClassName(header.column, 'z-1', 'bg-card'),
-                                        )}
-                                        style={cellStyle(header.column)}
-                                        aria-sort={
-                                            header.column.getCanSort()
-                                                ? ariaSort(
-                                                      header.column.getSortIndex() === 0 && header.column.getIsSorted(),
-                                                  )
-                                                : undefined
-                                        }
-                                    >
-                                        <Fixed width={column && fixedWidth(header.column)}>
-                                            {content}
-                                            {column?.headerTooltip && (
-                                                <Suspense>
-                                                    <HeaderTooltip text={column.headerTooltip} />
-                                                </Suspense>
-                                            )}
-                                        </Fixed>
-                                    </TableHead>
-                                );
-                            })}
+                            {reordering && !grouped && <ReorderHead />}
+                            {group.headers
+                                .filter((header) => !grouped || columnGroups.has(header.column.id))
+                                .map((header) => headCell(header))}
                         </TableRow>
                     ))}
                 </TableHeader>
@@ -477,13 +470,14 @@ export function DataTableGrid({
 }
 
 type GroupSpan = {
-    id: string;
+    header: ColumnHeader;
     group: ColumnGroup | undefined;
-    column: TableColumn;
     columns: number;
 };
 
 type TableColumn = TanStackColumn<ListFeatures, ResourceRecord, unknown>;
+
+type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 
 // Opaque, over the registry row's translucent hover and grey selection, so that the pinned cells can take it.
 const ROW_STATES =

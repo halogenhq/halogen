@@ -369,6 +369,23 @@ describe('table options', () => {
         expect(screen.getByRole('heading', { name: 'Moderation' })).not.toBeNull();
         expect(screen.getByText('What waits for a moderator.')).not.toBeNull();
         expect(within(table).getByRole('columnheader', { name: 'Publishing' }).getAttribute('colspan')).toBe('1');
+        // A column outside a group heads both rows, so the groups' row draws no empty cell over it.
+        const [groups, labels] = within(table).getAllByRole('row');
+        expect(groups.querySelector('td')).toBeNull();
+        expect(within(groups).getByRole('columnheader', { name: 'Title' }).getAttribute('rowspan')).toBe('2');
+        expect(
+            within(labels)
+                .getAllByRole('columnheader')
+                .map((head) => head.textContent),
+        ).toEqual(['Status']);
+        cleanup();
+
+        // Without a group that shows, the header is one row.
+        const ungrouped = renderTable(undefined, {
+            columnGroups: [{ label: 'Publishing', columns: ['published_at'] }],
+        });
+        expect(ungrouped.querySelectorAll('thead tr')).toHaveLength(1);
+        expect(within(ungrouped).queryByRole('columnheader', { name: 'Publishing' })).toBeNull();
         cleanup();
 
         data[1].$color = 'danger';
