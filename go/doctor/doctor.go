@@ -21,11 +21,43 @@ import (
 // without counting them, and its searches need an index of their own.
 const LargeTable = 100_000
 
-// Report is what halogen:doctor found of a panel: its own problems and each
-// resource's.
+// Report is what halogen:doctor found of a panel: its own problems, its
+// plugins and each resource's problems.
 type Report struct {
 	Findings  []string   `json:"findings"`
+	Plugins   []Plugin   `json:"plugins"`
 	Resources []Resource `json:"resources"`
+}
+
+// Plugin is one of the panel's plugins, which a plugin's issue template asks
+// for first.
+type Plugin struct {
+	// ID is the plugin's ID, such as redirects.
+	ID string `json:"id"`
+	// Name is its type, such as redirects.Plugin[models.User].
+	Name string `json:"name"`
+	// Version is the version of its module that the application was built
+	// with, (devel) for the application's own module or one that a replace
+	// directive points at a directory, or nil when the binary records none.
+	Version *string `json:"version"`
+	// Schema is the schema version that its bundle was built for.
+	Schema int `json:"schema"`
+	// AssetModules are its asset modules.
+	AssetModules []AssetModule `json:"assetModules"`
+	// Settings is checked for a plugin whose CheckSettings checks the
+	// deployment's settings at boot, and none for one without settings.
+	Settings string `json:"settings"`
+}
+
+// AssetModule is one of a plugin's asset modules, and the renderer whose
+// panels load it.
+type AssetModule struct {
+	// Module is its URL, or its namespace and path, such as
+	// redirects/redirects.js.
+	Module string `json:"module"`
+	// Renderer is the ID of the renderer that it is written for, or nil for
+	// custom elements, which every renderer hosts.
+	Renderer *string `json:"renderer"`
 }
 
 // Count returns how many problems the report holds, the panel's and its

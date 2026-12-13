@@ -16,7 +16,7 @@ import (
 )
 
 // operator is the user type of the generators' application.
-type operator struct{}
+type operator struct{ ID int64 }
 
 func (operator) AuthIdentifier() string    { return "" }
 func (operator) AuthPassword() string      { return "" }
