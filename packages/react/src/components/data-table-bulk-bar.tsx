@@ -8,7 +8,7 @@ import type {
     TableQuery,
 } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
-import { recordsTotal, selectionCount } from '@halogenhq/core/table';
+import { isOfferedOnPage, recordsTotal, selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { Fragment, useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
@@ -255,7 +255,9 @@ export function DataTableBulkBar({
         );
     }
 
-    const bulkActions = actionsOf(resource.table.toolbarActions).filter((action) => !action.isResourceAction);
+    const bulkActions = actionsOf(resource.table.toolbarActions).filter(
+        (action) => !action.isResourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
+    );
     return (
         <>
             <SelectionBar

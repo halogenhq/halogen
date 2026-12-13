@@ -1059,6 +1059,31 @@ describe('the selection bar', () => {
         expect(document.activeElement?.tagName).toBe('CAPTION');
     });
 
+    // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.
+    it('offers the built-in restore and delete for good only while a record of the page allows them', async () => {
+        const trash = {
+            toolbarActions: ['delete', 'restore', 'force-delete'].map((name) => ({
+                type: 'action',
+                name,
+                isBuiltin: true,
+            })),
+        } as unknown as Partial<Resource['table']>;
+        const names = [t('table.selection.delete'), t('table.selection.restore'), t('table.selection.force_delete')];
+        const offered = () => names.filter((name) => screen.queryByRole('button', { name, hidden: true }) !== null);
+        const table = renderTable(undefined, trash, { bulkActions: { '1': ['delete'], '2': ['delete'] } });
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(offered()).toEqual([names[0]]);
+        cleanup();
+
+        const mixed = renderTable(undefined, trash, {
+            bulkActions: { '1': ['delete'], '2': ['restore', 'force-delete'] },
+        });
+        fireEvent.click(within(within(mixed).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(offered()).toEqual(names);
+    });
+
     // A column's own search sits below the toolbar's row, so it stays, and the rows stay where they are.
     it('leaves the columns’ own searches in place while records are selected', async () => {
         const table = renderTable(undefined, {
