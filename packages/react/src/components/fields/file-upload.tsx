@@ -340,7 +340,7 @@ export function FileUploadField(props: Props) {
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             {layout === 'avatar' ? (
-                <div className="flex flex-wrap items-start gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                     {listed ? (
                         list('flex flex-col gap-2')
                     ) : (

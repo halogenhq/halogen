@@ -2047,6 +2047,23 @@ describe('FileUploadField', () => {
         expect(screen.queryByRole('button', { name: 'Remove Async Rust.pdf' })).toBeNull();
     });
 
+    it("sets a held portrait's remove button on its corner, level with the drop zone beside it", () => {
+        const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, avatar: true };
+        controlled('avatars/me.png', (props) => (
+            <FileUploadField
+                component={avatar}
+                target={{ page: 'profile' }}
+                urls={{ 'avatars/me.png': '/storage/avatars/me.png' }}
+                {...props}
+            />
+        ));
+        const tray = screen.getByRole('button', { name: 'Remove me.png' }).parentElement!;
+        expect(tray.className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-end-1', '-bottom-1']));
+        const portrait = tray.closest('li')!;
+        expect(portrait.className.split(' ')).toContain('relative');
+        expect(portrait.closest('ul')!.parentElement!.className.split(' ')).toContain('items-center');
+    });
+
     it('opens the image editor for an image, whose row holds its place, and skipping it uploads nothing', async () => {
         const { request } = serve();
         URL.createObjectURL = vi.fn(() => 'blob:photo');
