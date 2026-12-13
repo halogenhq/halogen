@@ -121,6 +121,7 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
  * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
  * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
  *   segment whose value runs out of it;
+ * - a form's field wider than the box it sits in;
  * - the inputs of one row of a form's grid that start at different heights.
  * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
  * no room.
@@ -246,6 +247,17 @@ function layout(page: Page) {
         for (const segment of document.querySelectorAll('[data-slot="time-input-segment"], [data-slot="date-input-segment"]')) {
             if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
                 findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
+            }
+        }
+
+        // A field takes the width of the box it sits in; a fieldset is as wide as its content unless told otherwise, so
+        // a repeater's item that doesn't shrink widens it past its column.
+        for (const field of document.querySelectorAll('form [data-slot="field-set"], form [data-slot="field"]')) {
+            const parent = field.parentElement;
+            if (!parent || !shown(field) || visuallyHidden(field)) continue;
+            const [own, box] = [field.getBoundingClientRect(), parent.getBoundingClientRect()];
+            if (own.right > box.right + 1 || own.left < box.left - 1) {
+                findings.push(`${name(field)} is ${Math.round(own.width - box.width)}px wider than its column`);
             }
         }
 
