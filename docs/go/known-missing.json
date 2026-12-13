@@ -549,32 +549,12 @@
     {
       "page": "users-and-access/customize-auth-pages",
       "phase": "P70",
-      "reason": "the panel's own login fields need configurable defaults (T70.18)"
-    },
-    {
-      "page": "users-and-access/guest-access",
-      "phase": "P70",
-      "reason": "guest View pages lack the read-only form fallback and its policy-scoped relationship labels (T70.41)"
-    },
-    {
-      "page": "users-and-access/login",
-      "phase": "P70",
-      "reason": "the panel root view lacks the plain login form shown before the bundle loads (T70.41)"
+      "reason": "AccountPage puts its components above the panel's login fields and can't arrange or change them, as Rust's LoginFields does in \"Arrange the supplied fields\" (T70.18)"
     },
     {
       "page": "users-and-access/mfa",
       "phase": "P70",
-      "reason": "T70.34 covers app, recovery and email codes. The guide also needs passkeys (T70.41) and custom providers with profile actions (T70.40)"
-    },
-    {
-      "page": "users-and-access/profile",
-      "phase": "P70",
-      "reason": "make:halogen-page --profile and managing passkeys on the profile need T70.41"
-    },
-    {
-      "page": "users-and-access/registration",
-      "phase": "P70",
-      "reason": "make:halogen-page --registration, RegistrationRouteSlug and the EndsWith rule need T70.41"
+      "reason": "Go has no passkey provider, Rust's PasskeyAuthentication (rust/halogen/src/auth/mfa/passkey.rs), which its \"Offer passkeys\" section needs (T70.41)"
     },
     {
       "page": "widgets/write-a-widget",
