@@ -81,7 +81,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                             <PopoverContent align="start" className="w-64">
                                 <ColorPickerArea
                                     aria-label={t('forms.fields.color.area', { label: component.label })}
-                                    className="relative h-36 w-full rounded-md bg-(--color-area-background)"
+                                    className="relative h-36 w-full rounded-md bg-(image:--color-area-background)"
                                 >
                                     {format === 'oklch' && <ColorPickerAreaCanvas className="absolute inset-0" />}
                                     <ColorPickerAreaThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
@@ -89,7 +89,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                 <ColorPickerSlider
                                     channel="hue"
                                     aria-label={t('forms.fields.color.hue')}
-                                    className="relative h-3 w-full rounded-full bg-(--color-slider-background)"
+                                    className="relative h-3 w-full rounded-full bg-(image:--color-slider-background)"
                                 >
                                     <ColorPickerSliderThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
                                 </ColorPickerSlider>
@@ -97,7 +97,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                     <ColorPickerSlider
                                         channel="alpha"
                                         aria-label={t('forms.fields.color.alpha')}
-                                        className="relative h-3 w-full rounded-full bg-(--color-slider-background)"
+                                        className="relative h-3 w-full rounded-full alpha-track"
                                     >
                                         <ColorPickerSliderThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
                                     </ColorPickerSlider>

@@ -1534,6 +1534,22 @@ describe('ColorPickerField', () => {
         expect(screen.queryByRole('button', { name: 'Clear the color' })).toBeNull();
     });
 
+    it('draws its area and sliders from the gradients that UI SDK sets, the transparency over a checkerboard', async () => {
+        controlled('#2563eb', (props) => <ColorPickerField component={{ ...base, alpha: true }} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Pick a color' }));
+        const classes = async (part: string) => {
+            await waitFor(() => expect(document.querySelector(part)).not.toBeNull());
+            return [...document.querySelectorAll(part)].map((element) => element.className.split(' '));
+        };
+        // `bg-(--x)` would set the background's colour, which a gradient isn't.
+        expect(await classes('[data-slot="color-picker-area"]')).toEqual([
+            expect.arrayContaining(['bg-(image:--color-area-background)']),
+        ]);
+        const [hue, transparency] = await classes('[data-slot="color-picker-slider"]');
+        expect(hue).toContain('bg-(image:--color-slider-background)');
+        expect(transparency).toContain('alpha-track');
+    });
+
     it("picks one of its swatches in the field's format", async () => {
         const component = { ...base, format: 'rgb' as const, swatches: ['#2563eb', '#16a34a'] };
         const { onChange } = controlled('', (props) => <ColorPickerField component={component} {...props} />);
