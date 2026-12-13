@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"go.laravel.com/routing"
 )
@@ -115,8 +116,9 @@ func (c *RegisteredPage[U]) tenantSubscription() *bool { return c.subscription }
 // set: its tenants' own problems, a setter of tenancy in a panel without
 // tenants, a slug attribute of another model, a tenant domain with what
 // shapes a tenant's path, a billing provider of another model, a billing
-// route slug that a resource or a page takes, a subscription without a
-// provider, and the tenant menu's items.
+// route slug that a resource or a page takes, a subscription that the
+// panel, a resource or a page requires or waives without a provider, which
+// nothing could confirm, and the tenant menu's items.
 func (p *Panel[U]) tenancyProblems() []error {
 	options := &p.tenantOptions
 	setters := []struct {
@@ -171,8 +173,14 @@ func (p *Panel[U]) tenancyProblems() []error {
 	if options.billing != nil && options.billing.model() != p.tenancy.model() {
 		fail("its billing provider bills %s, and its tenants are %s", options.billing.model().Name(), p.tenancy.model().Name())
 	}
-	if options.requires && options.billing == nil {
-		fail("it requires a tenant's subscription with no billing provider to tell it: add one with TenantBillingProvider")
+	if options.billing == nil {
+		if requiring := p.subscriptionOverrides(); len(requiring) > 0 {
+			verb := "says"
+			if len(requiring) > 1 {
+				verb = "say"
+			}
+			fail("%s %s whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider", andList(requiring), verb)
+		}
 	}
 	if options.billing != nil {
 		slug := p.billingSlug()
@@ -185,4 +193,39 @@ func (p *Panel[U]) tenancyProblems() []error {
 	}
 
 	return append(problems, p.bindTenantMenu()...)
+}
+
+// subscriptionOverrides names the panel, when it requires a tenant's
+// subscription, and each resource and page that requires or waives one.
+func (p *Panel[U]) subscriptionOverrides() []string {
+	var named []string
+	if p.tenantOptions.requires {
+		named = append(named, "the panel")
+	}
+	for _, resource := range p.resources {
+		if subscriptionOf(resource) != nil {
+			named = append(named, "the "+resource.Labels().Slug+" resource")
+		}
+	}
+	for _, page := range p.pages {
+		if subscriptionOf(page) != nil {
+			named = append(named, "the "+page.pageSlug()+" page")
+		}
+	}
+	for _, page := range p.customPages {
+		if subscriptionOf(page) != nil {
+			named = append(named, "the "+page.slug+" page")
+		}
+	}
+
+	return named
+}
+
+// andList joins items as a sentence lists them: a, b and c.
+func andList(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }

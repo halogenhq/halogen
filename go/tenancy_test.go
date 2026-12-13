@@ -168,7 +168,10 @@ func (gatheringBills) IsSubscribed(context.Context, *gathering) (bool, error) {
 
 func TestASubscriptionNeedsAProviderOfTheTenants(t *testing.T) {
 	refuses(t, magazines().RequiresTenantSubscription(),
-		"it requires a tenant's subscription with no billing provider to tell it")
+		"halogen: the admin panel: the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider")
+	refuses(t, magazines().Resources(articles().WithoutTenantSubscription(), remarks().RequiresTenantSubscription()).
+		Pages(halogen.NewPage[preferences, editor]("Style guide", func() auth.Ability[editor] { return editors() }).RequiresTenantSubscription()),
+		"halogen: the admin panel: the articles resource, the remarks resource and the style-guide page say whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider")
 	refuses(t, magazines().TenantBillingProvider(gatheringBills{}),
 		"its billing provider bills gathering, and its tenants are magazine")
 	refuses(t, magazines().TenantBillingProvider(subscriptions{}).TenantBillingRouteSlug("articles").Resources(articles()),
