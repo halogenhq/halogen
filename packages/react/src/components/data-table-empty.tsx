@@ -1,4 +1,10 @@
-import type { ActionItem, RecordActionState, RenderHookProps, Resource } from '@halogenhq/core';
+import {
+    colorClass,
+    type ActionItem,
+    type RecordActionState,
+    type RenderHookProps,
+    type Resource,
+} from '@halogenhq/core';
 import { InboxIcon, SearchXIcon } from 'lucide-react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
@@ -7,6 +13,7 @@ import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -71,7 +78,10 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
                             <ResourceHeaderActions resource={resource} actions={actions} states={states} />
                         )}
                         {createUrl && (
-                            <Button className="h-control" render={<CreateLink href={createUrl} />}>
+                            <Button
+                                className={cn('h-control', colorClass('primary', 'solid'))}
+                                render={<CreateLink href={createUrl} />}
+                            >
                                 {t('resources.actions.new', { label: resource.modelLabel })}
                             </Button>
                         )}

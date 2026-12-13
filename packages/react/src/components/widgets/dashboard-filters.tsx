@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { FormRenderer } from '@/components/form-renderer';
 import { FilterTrigger } from '@/components/patterns/filter-trigger';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/lib/form-store';
@@ -22,7 +23,7 @@ export function DashboardFilters(props: Props) {
     const [resetCount, setResetCount] = useState(0);
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
-            <Button type="submit">{t('widgets.filters.apply')}</Button>
+            <SubmitButton>{t('widgets.filters.apply')}</SubmitButton>
             <Button
                 type="button"
                 variant="outline"

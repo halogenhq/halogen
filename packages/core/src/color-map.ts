@@ -17,7 +17,7 @@ export interface ColorClasses {
     tint: string;
     /** A tinted surface with its boundary and text: a banner, a callout or a toast. */
     surface: string;
-    /** A filled control: the solid, the text on it, and its hover. */
+    /** A filled control: the solid, as its fill and its border, the text on it, and its hover. */
     solid: string;
     /** An outlined control: the boundary and the text in the colour, the subtle tint on hover. */
     outline: string;
@@ -40,7 +40,7 @@ export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
         subtle: 'bg-primary-subtle text-primary-text',
         tint: 'bg-primary-subtle',
         surface: 'border-primary/30 bg-primary-subtle text-primary-text',
-        solid: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+        solid: 'border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover',
         outline: 'border-primary text-primary-text hover:bg-primary-subtle',
         pressed: 'data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground',
         checked: 'data-checked:bg-primary',
@@ -53,7 +53,7 @@ export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
         subtle: 'bg-gray-subtle text-gray-text',
         tint: 'bg-gray-subtle',
         surface: 'border-border bg-gray-subtle text-gray-text',
-        solid: 'bg-gray text-gray-foreground hover:bg-gray-hover',
+        solid: 'border-gray bg-gray text-gray-foreground hover:border-gray-hover hover:bg-gray-hover',
         outline: 'border-gray text-gray-text hover:bg-gray-subtle',
         pressed: 'data-pressed:border-gray data-pressed:bg-gray data-pressed:text-gray-foreground',
         checked: 'data-checked:bg-gray',
@@ -66,7 +66,7 @@ export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
         subtle: 'bg-success-subtle text-success-text',
         tint: 'bg-success-subtle',
         surface: 'border-success/30 bg-success-subtle text-success-text',
-        solid: 'bg-success text-success-foreground hover:bg-success-hover',
+        solid: 'border-success bg-success text-success-foreground hover:border-success-hover hover:bg-success-hover',
         outline: 'border-success text-success-text hover:bg-success-subtle',
         pressed: 'data-pressed:border-success data-pressed:bg-success data-pressed:text-success-foreground',
         checked: 'data-checked:bg-success',
@@ -80,7 +80,7 @@ export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
         subtle: 'bg-warning-subtle text-warning-text',
         tint: 'bg-warning-subtle',
         surface: 'border-warning/40 bg-warning-subtle text-warning-text',
-        solid: 'bg-warning text-warning-foreground hover:bg-warning-hover',
+        solid: 'border-warning bg-warning text-warning-foreground hover:border-warning-hover hover:bg-warning-hover',
         outline: 'border-warning text-warning-text hover:bg-warning-subtle',
         pressed: 'data-pressed:border-warning data-pressed:bg-warning data-pressed:text-warning-foreground',
         checked: 'data-checked:bg-warning',
@@ -93,7 +93,7 @@ export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
         subtle: 'bg-danger-subtle text-danger-text',
         tint: 'bg-danger-subtle',
         surface: 'border-danger/30 bg-danger-subtle text-danger-text',
-        solid: 'bg-danger text-danger-foreground hover:bg-danger-hover',
+        solid: 'border-danger bg-danger text-danger-foreground hover:border-danger-hover hover:bg-danger-hover',
         outline: 'border-danger text-danger-text hover:bg-danger-subtle',
         pressed: 'data-pressed:border-danger data-pressed:bg-danger data-pressed:text-danger-foreground',
         checked: 'data-checked:bg-danger',
@@ -106,7 +106,7 @@ export const COLOR_CLASSES: Record<BuiltinColor, ColorClasses> = {
         subtle: 'bg-info-subtle text-info-text',
         tint: 'bg-info-subtle',
         surface: 'border-info/30 bg-info-subtle text-info-text',
-        solid: 'bg-info text-info-foreground hover:bg-info-hover',
+        solid: 'border-info bg-info text-info-foreground hover:border-info-hover hover:bg-info-hover',
         outline: 'border-info text-info-text hover:bg-info-subtle',
         pressed: 'data-pressed:border-info data-pressed:bg-info data-pressed:text-info-foreground',
         checked: 'data-checked:bg-info',
@@ -123,7 +123,7 @@ const CUSTOM_COLOR_CLASSES: Omit<ColorClasses, 'chart'> = {
     subtle: 'bg-(--tone-subtle) text-(--tone-text)',
     tint: 'bg-(--tone-subtle)',
     surface: 'border-(--tone)/30 bg-(--tone-subtle) text-(--tone-text)',
-    solid: 'bg-(--tone) text-(--tone-foreground) hover:bg-(--tone-hover)',
+    solid: 'border-(--tone) bg-(--tone) text-(--tone-foreground) hover:border-(--tone-hover) hover:bg-(--tone-hover)',
     outline: 'border-(--tone) text-(--tone-text) hover:bg-(--tone-subtle)',
     pressed: 'data-pressed:border-(--tone) data-pressed:bg-(--tone) data-pressed:text-(--tone-foreground)',
     checked: 'data-checked:bg-(--tone)',
