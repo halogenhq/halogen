@@ -35,7 +35,7 @@ func Show(*web.Request) *web.Response {
 
 // Store logs a writer in, five failed attempts a minute for one address
 // from one IP, and takes them back to the page they asked for, such as the
-// portal, or else to the portal.
+// portal, or else to the magazine's home page.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Login]()
 	if err != nil {
@@ -59,5 +59,5 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return auth.RedirectIntended("/write")
+	return auth.RedirectIntendedRoute("home")
 }
