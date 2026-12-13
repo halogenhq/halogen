@@ -1,6 +1,7 @@
 //! The review desk through the newsroom's MCP server, under The Forge: an editor's agent publishes a
-//! post that she read once she confirms it, and a post that its writer changed since runs nothing,
-//! whether or not she confirmed it already.
+//! post that she read once she confirms it, a post that its writer changed since runs nothing,
+//! whether or not she confirmed it already, and a publish without the version she read asks her
+//! nothing.
 
 use app::models::{Post, Role, User};
 use halogen::ai::Scope;
@@ -88,6 +89,31 @@ async fn a_post_changed_since_its_version_was_read_publishes_nothing(app: Applic
 
     // Asked again with the stale version, the agent learns at once, before the editor is asked.
     mcp.tool(Tool::RunAction, arguments).await.assert_tool_error("stale");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_publish_without_the_post_s_version_asks_the_editor_nothing_and_publishes_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&staff(Role::Author).await?, "Error handling, revisited").await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Actions]);
+
+    for arguments in [
+        json!({ "resource": "posts", "action": "publish", "keys": [post.id] }),
+        json!({ "resource": "posts", "action": "publish", "keys": [post.id], "version": null }),
+    ] {
+        let refused = mcp.tool(Tool::RunAction, arguments).await;
+        refused.assert_tool_error("invalid");
+        assert!(refused.text().contains("`version`"), "{}", refused.text());
+    }
+    assert!(!Post::find_or_fail(post.id).await?.published);
     Ok(())
 }
 

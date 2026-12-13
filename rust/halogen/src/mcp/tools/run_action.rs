@@ -148,7 +148,7 @@ async fn resource_action<U: PanelUser>(
         },
         (None, [key]) if is_record_action(call, &slug, &name) => RunOn::Record {
             key: key.clone(),
-            version: version.as_ref().map(version_text),
+            version: version.filter(|version| !version.is_null()).as_ref().map(version_text),
         },
         (None, []) => RunOn::Resource,
         (None, _) => RunOn::Records {
@@ -177,6 +177,7 @@ async fn resource_action<U: PanelUser>(
         .into());
     }
     let keys = exposed.keys(&action, &run).await?;
+    require_versions(&action, &run, &keys)?;
     if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction, raw).await? {
         exposed.check_action(&action, &run, &keys, input).await?;
         let titles = exposed.titles(&keys, NAMED_RECORDS).await?;
@@ -503,11 +504,43 @@ fn client_selection(selection: SelectionArgument) -> Result<ClientSelection, Fai
     }
 }
 
+/// The versions that a client sent, as text, by key, without those it sent as `null`.
 fn version_texts(versions: BTreeMap<String, Value>) -> BTreeMap<String, String> {
     versions
         .into_iter()
+        .filter(|(_, version)| !version.is_null())
         .map(|(key, version)| (key, version_text(&version)))
         .collect()
+}
+
+/// Refuses a run of an action that requires versions, before the user is asked to confirm it, unless
+/// it carries the version of each record of `keys` that it runs on, since a run without one would
+/// run whatever the record's version.
+fn require_versions(action: &ExposedAction, run: &RunOn, keys: &[String]) -> Result<(), Failure> {
+    if !action.requires_version {
+        return Ok(());
+    }
+    match run {
+        RunOn::Record { version: None, .. } => Err(invalid(
+            "This action requires the record's `version`, as get-record gave it.",
+        )),
+        RunOn::Records { versions, .. } => {
+            let missing: Vec<&str> = keys
+                .iter()
+                .filter(|key| !versions.contains_key(*key))
+                .map(String::as_str)
+                .collect();
+            match missing.as_slice() {
+                [] => Ok(()),
+                missing => Err(invalid(&format!(
+                    "This action requires the `versions` of its records, as get-record gave them, and has none for \
+                     {}.",
+                    missing.join(", ")
+                ))),
+            }
+        }
+        RunOn::Record { .. } | RunOn::Resource => Ok(()),
+    }
 }
 
 fn unknown_action(slug: &str, name: &str, run: &RunOn) -> Failure {
@@ -527,4 +560,63 @@ fn unknown_action(slug: &str, name: &str, run: &RunOn) -> Failure {
 
 fn invalid(message: &str) -> Failure {
     ToolError::new("invalid", format!("The arguments aren't valid: {message}")).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn publish(requires_version: bool, target: ActionTarget) -> ExposedAction {
+        ExposedAction {
+            name: "publish".into(),
+            label: "Publish".into(),
+            target,
+            is_destructive: false,
+            requires_confirmation: true,
+            requires_password_confirmation: false,
+            requires_version,
+            is_queued: false,
+            input: Some(json!({})),
+        }
+    }
+
+    fn refusal(result: Result<(), Failure>) -> String {
+        match result {
+            Err(Failure::Tool(error)) => error.message,
+            Err(_) => panic!("a tool error"),
+            Ok(()) => panic!("a refusal"),
+        }
+    }
+
+    #[test]
+    fn a_run_that_requires_versions_carries_each_record_s() {
+        let action = publish(true, ActionTarget::Record);
+        let unversioned = RunOn::Record {
+            key: "7".into(),
+            version: None,
+        };
+        assert!(refusal(require_versions(&action, &unversioned, &["7".into()])).contains("`version`"));
+        let versioned = RunOn::Record {
+            key: "7".into(),
+            version: Some("3".into()),
+        };
+        assert!(require_versions(&action, &versioned, &["7".into()]).is_ok());
+
+        let action = publish(true, ActionTarget::Records);
+        let keys = ["7".to_owned(), "8".to_owned()];
+        let selection = |versions: BTreeMap<String, String>| RunOn::Records {
+            selection: ClientSelection::Keys(keys.to_vec()),
+            versions,
+        };
+        let incomplete = selection(version_texts(BTreeMap::from([
+            ("7".to_owned(), json!(3)),
+            ("8".to_owned(), Value::Null),
+        ])));
+        assert!(refusal(require_versions(&action, &incomplete, &keys)).ends_with("has none for 8."));
+        let complete = selection(BTreeMap::from([("7".into(), "3".into()), ("8".into(), "5".into())]));
+        assert!(require_versions(&action, &complete, &keys).is_ok());
+
+        let action = publish(false, ActionTarget::Records);
+        assert!(require_versions(&action, &selection(BTreeMap::new()), &keys).is_ok());
+    }
 }
