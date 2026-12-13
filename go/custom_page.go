@@ -99,6 +99,7 @@ type RegisteredPage[U auth.Authenticatable] struct {
 	title           func(ctx context.Context) string
 	navigationLabel func(ctx context.Context) string
 	authorize       func(ctx context.Context, user *U) error
+	ownAuthorize    func(ctx context.Context, user *U) error
 	props           func(r *web.Request, user *U) (any, error)
 	navigation      resourceNavigation
 	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
@@ -127,10 +128,13 @@ type pageHandler[U any] struct {
 //	halogen.NewCustomPage(CalendarPage{}).NavigationIcon("calendar").NavigationGroup("Events")
 func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPage[U, P, Q]) *RegisteredPage[U] {
 	c := &RegisteredPage[U]{
-		component: page.Component(),
-		slug:      page.Slug(),
-		title:     page.Title,
-		authorize: page.Authorize,
+		component:    page.Component(),
+		slug:         page.Slug(),
+		title:        page.Title,
+		ownAuthorize: page.Authorize,
+	}
+	c.authorize = func(ctx context.Context, user *U) error {
+		return granted(ctx, c.ability(), page.Authorize)(ctx, user)
 	}
 	if query := reflect.TypeFor[Q](); query.Kind() != reflect.Struct {
 		c.problems = append(c.problems, fmt.Errorf("its query string's parameters, of type %s, aren't a struct: take struct{} for none", query))
@@ -196,9 +200,10 @@ func (c *RegisteredPage[U]) NavigationIcon(icon schema.Icon) *RegisteredPage[U] 
 }
 
 // NavigationGroup puts the page's item in the sidebar's group labeled
-// label, which the panel's NavigationGroups declares.
-func (c *RegisteredPage[U]) NavigationGroup(label string) *RegisteredPage[U] {
-	c.navigation.group = label
+// label, words or a catalog's label, which the panel's NavigationGroups
+// declares.
+func (c *RegisteredPage[U]) NavigationGroup[T i18n.Words](label T) *RegisteredPage[U] {
+	c.navigation.group, _ = wordsOf(label)
 
 	return c
 }
@@ -465,7 +470,7 @@ func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		props.SubNavigation = items
-		props.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(p.base(r)), {Title: props.Title}}
+		props.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(r, p.base(r)), {Title: props.Title}}
 		maps.Copy(lazy, badges)
 	}
 

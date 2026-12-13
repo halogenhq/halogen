@@ -597,7 +597,7 @@ func (pg *resourcePages[U]) relationUpdate(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
-	err = mp.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
+	err = mp.transaction(mp.withEditWrite(r), func(r *web.Request) error { return writes.Update(r, record) })
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
 		inertia.Flash(r, "conflict", conflict.Conflict)
 		return web.Back()

@@ -11,20 +11,19 @@ import (
 	"go.laravel.com/routing"
 )
 
-// PanelInfo gives a boot callback the final identity and mount point of its panel.
-type PanelInfo struct {
-	ID        string
-	Path      string
-	BrandName string
-}
-
-// PluginBooter is a plugin with work to do after the panel passes its checks.
+// PluginBooter is a plugin with work to do once the panel passes its
+// checks, with the panel as its setters and its plugins made it, such as
+// refusing a setting that the panel's path makes unsafe or requiring a
+// plugin that it builds on. Boot runs as the panel registers, after its
+// plugins installed; an error stops the application's startup.
 type PluginBooter interface {
-	Boot(PanelInfo) error
+	Boot(panel PanelInfo) error
 }
 
-// PluginSettings is a plugin with required deployment settings. CheckSettings
-// reports missing or invalid settings both at registration and in panel tests.
+// PluginSettings is a plugin whose value, configured in code, may be
+// invalid: CheckSettings reports what is wrong with it, among the panel's
+// boot problems, so that halogentest.AssertPanelBoots finds it too. A
+// setting of the deployment's that is invalid is its Install's error.
 type PluginSettings interface {
 	CheckSettings() error
 }
@@ -42,7 +41,7 @@ func (p *Panel[U]) OnBoot(boot func(PanelInfo) error) *Panel[U] {
 }
 
 func (p *Panel[U]) bootExtensions() error {
-	info := PanelInfo{ID: p.id, Path: p.path, BrandName: p.brandName}
+	info := p.Info()
 	for _, plugin := range p.checks.plugins {
 		if b, ok := plugin.value.(PluginBooter); ok {
 			if err := b.Boot(info); err != nil {
@@ -86,7 +85,7 @@ func (p *Panel[U]) Stylesheet(path string) *Panel[U] {
 }
 
 func (p *Panel[U]) extensionProblems() []error {
-	var problems []error
+	problems := p.themeProblems()
 	for _, plugin := range p.checks.plugins {
 		if settings, ok := plugin.value.(PluginSettings); ok {
 			if err := settings.CheckSettings(); err != nil {

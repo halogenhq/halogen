@@ -1,0 +1,30 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/entries"
+	"halogenhq.dev/halogen/form"
+
+	"{{.Module}}/models"
+)
+
+// {{.Name}} is what the {{.Title}} page shows.
+type {{.Name}} struct {
+	Title string `json:"title"`
+}
+
+// {{.Page}} returns the {{.Title}} page, a read-only schema page whose
+// entries show what its mount reads, which needs no Node. Add what the page
+// shows to {{.Name}} and the form, and read it in the mount. List it with
+// `.Pages({{.Page}}())` on the panel.
+func {{.Page}}() *halogen.Page[{{.Name}}, models.User] {
+	return halogen.NewPage[{{.Name}}, models.User]("{{.Title}}", viewPanel).
+		Form(func(p *{{.Name}}) *form.Form {
+			return form.New(entries.NewTextEntry(&p.Title))
+		}).
+		MountFunc(func(context.Context, *models.User) (*{{.Name}}, error) {
+			return &{{.Name}}{Title: "{{.Title}}"}, nil
+		})
+}

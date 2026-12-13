@@ -104,16 +104,19 @@ type recordStore[M any, U auth.Authenticatable] struct {
 //		Table(func(f *stores.MediaFile) *table.Table { return table.New(table.NewTextColumn(&f.Name).Sortable()) })
 //
 // The store scopes its records itself, to the request's tenant too, as a
-// TableSource does. A store's records take no bulk actions, and none of
-// the features that read a model's table, such as global search, exports
-// and imports, soft deletes, relation managers, and a record action that
-// RequiresVersion or is Undoable, which locks the record's row.
+// TableSource does. Its ToolbarActions run on the records that the list
+// selects, which the store finds one at a time, but an Atomic one, since a
+// store has no transaction, and its actions that RequiresVersion compare
+// the store's version with no row to lock. It takes none of the features
+// that read a model's table, such as global search, exports and imports,
+// soft deletes, relation managers, a selection of every matching record,
+// and an Undoable action.
 func NewStoreResource[R any, U auth.Authenticatable, K any](store TableSource[R, U], key func(p *R) *K) *Resource[R, U] {
 	r := NewResource[R, U]()
 	r.records = &recordStore[R, U]{source: store, key: func(probe *bind.Probe, p *R) (bind.Field, error) {
 		return probe.Resolve(key(p))
 	}}
-	// A bulk action selects records by a query of a model's table.
+	// The list offers the bulk actions that the host gives it alone.
 	return r.placeActions(placeToolbar, nil)
 }
 
@@ -133,8 +136,8 @@ func (r *Resource[M, U]) storeProblems() []error {
 	_, updates := store.source.(StoreUpdater[M, U])
 	_, deletes := store.source.(StoreDeleter[U])
 	deleting, acting := false, false
-	var locking []string
-	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader} {
+	var undoing, atomic []string
+	for _, place := range []actionPlace{placeRecord, placeEditHeader, placeViewHeader, placeToolbar} {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
 			switch action.Builtin {
 			case bind.BuiltinDelete:
@@ -143,8 +146,11 @@ func (r *Resource[M, U]) storeProblems() []error {
 			default:
 				acting = true
 			}
-			if (action.Undoable || requiresVersion(action)) && !slices.Contains(locking, action.Schema.Name) {
-				locking = append(locking, action.Schema.Name)
+			if action.Undoable && !slices.Contains(undoing, action.Schema.Name) {
+				undoing = append(undoing, action.Schema.Name)
+			}
+			if action.Atomic && !slices.Contains(atomic, action.Schema.Name) {
+				atomic = append(atomic, action.Schema.Name)
 			}
 		}
 	}
@@ -155,8 +161,8 @@ func (r *Resource[M, U]) storeProblems() []error {
 	}{
 		{!r.withoutView, finds, "a View page", "Find", "WithoutViewPage", "StoreFinder"},
 		{!r.withoutCreate, creates, "a Create page", "Create", "WithoutCreatePage", "StoreCreator"},
-		{true, finds, "an Edit page", "Find", "", "StoreFinder"},
-		{true, updates, "an Edit page", "Update", "", "StoreUpdater"},
+		{!r.withoutEdit, finds, "an Edit page", "Find", "WithoutEditPage", "StoreFinder"},
+		{!r.withoutEdit, updates, "an Edit page", "Update", "WithoutEditPage", "StoreUpdater"},
 		{deleting, finds, "a delete action", "Find", "", "StoreFinder"},
 		{deleting, deletes, "a delete action", "Delete", "", "StoreDeleter"},
 		{acting, finds, "a record action", "Find", "", "StoreFinder"},
@@ -176,11 +182,11 @@ func (r *Resource[M, U]) storeProblems() []error {
 			problems = append(problems, errors.New(problem))
 		}
 	}
-	if len(r.actions.bound[placeToolbar]) > 0 {
-		problems = append(problems, errors.New("its store's records take no bulk actions, which select records by a query of a model's table: remove its ToolbarActions"))
+	for _, name := range undoing {
+		problems = append(problems, fmt.Errorf("its store's records have no model's table, whose row its %s action reads to undo its run: remove its Undoable", name))
 	}
-	for _, name := range locking {
-		problems = append(problems, fmt.Errorf("its store's records have no model's table, whose row its %s action locks to compare the record's version or to undo its run: remove its RequiresVersion and Undoable", name))
+	for _, name := range atomic {
+		problems = append(problems, fmt.Errorf("its store has no transaction, which its %s bulk action's Atomic writes every record or none in: remove its Atomic", name))
 	}
 	for _, feature := range []struct {
 		used bool
@@ -203,7 +209,7 @@ func (r *Resource[M, U]) storeProblems() []error {
 // that ends every sort, and returns what the table claims that the store
 // can't do.
 func (r *Resource[M, U]) bootStore(table bind.Table) []error {
-	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table}
+	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table, title: r.titleFunc}
 	problems := r.storeProblems()
 	if err := r.records.table.check(r.records.source.Capabilities()); err != nil {
 		problems = append(problems, fmt.Errorf("its store %s: %w", r.records.storeName(), err))

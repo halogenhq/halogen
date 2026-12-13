@@ -46,7 +46,11 @@ func TestOnlyARecordActionDownloads(t *testing.T) {
 }
 
 func TestAPartialResultKeepsItsStepsInOrder(t *testing.T) {
-	bound := Partial([]*Step{NewStep("Emailed the readers")}, []*Step{NewStep("Posted to the partner feed").Reason("The feed is down")}).bound()
+	result := Partial([]*Step{NewStep("Emailed the readers")}, []*Step{NewStep("Posted to the partner feed").Reason("The feed is down")})
+	if !result.IsPartial() || Success("Sent.").IsPartial() || None().IsPartial() {
+		t.Error("IsPartial doesn't tell a partial run from a whole one")
+	}
+	bound := result.bound()
 	want := &bind.Partial{
 		Completed:  []bind.Step{{Label: "Emailed the readers"}},
 		Incomplete: []bind.Step{{Label: "Posted to the partner feed", Reason: "The feed is down"}},
@@ -76,11 +80,22 @@ func TestAResultLeadsWhereItsRedirectSays(t *testing.T) {
 }
 
 func TestAResultCarriesItsDataAsJSON(t *testing.T) {
-	bound := Success("Published.").Data(map[string]string{"published_at": "2026-12-12T09:00:00Z"}).bound()
+	result := Success("Published.").Data(map[string]string{"published_at": "2026-12-12T09:00:00Z"})
+	bound := result.bound()
 	if string(bound.Data) != `{"published_at":"2026-12-12T09:00:00Z"}` || bound.DataErr != nil {
 		t.Errorf("the data is %s, %v", bound.Data, bound.DataErr)
 	}
-	if bound := None().Data(func() {}).bound(); bound.DataErr == nil || bound.Data != nil {
+	if value, err := result.DataValue(); string(value) != `{"published_at":"2026-12-12T09:00:00Z"}` || err != nil {
+		t.Errorf("the data reads %s, %v", value, err)
+	}
+	if value, err := None().DataValue(); value != nil || err != nil {
+		t.Errorf("a result without data reads %s, %v", value, err)
+	}
+	broken := None().Data(func() {})
+	if bound := broken.bound(); bound.DataErr == nil || bound.Data != nil {
 		t.Errorf("a function's data encodes as %s", bound.Data)
+	}
+	if value, err := broken.DataValue(); value != nil || err == nil {
+		t.Errorf("a function's data reads %s, %v", value, err)
 	}
 }

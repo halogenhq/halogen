@@ -3,10 +3,16 @@
   "pages": [
     "index",
     "---Guides---",
+    "set-up",
+    "smoke-tests",
     "resources",
     "forms",
     "tables",
+    "actions",
     "authorization",
+    "events-and-notifications",
+    "exports-and-imports",
+    "tenancy",
     "browser-tests"
   ]
 }

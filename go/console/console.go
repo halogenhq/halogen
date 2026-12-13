@@ -1,21 +1,25 @@
 // Package console holds Halogen's console commands: halogen:install, which
-// scaffolds an application's admin panel and the test that it boots,
-// make:halogen-panel, which scaffolds another panel beside it,
-// halogen:stubs, which copies the generators' templates into the
+// scaffolds an application's admin panel, the test that it boots and the
+// stores that keep their rows in the database, make:halogen-panel, which
+// scaffolds another panel beside it, halogen:stubs, which copies the
+// generators' templates, Halogen's and the renderer's, into the
 // application, make:halogen-resource, which writes a resource over a model,
-// make:halogen-action, which writes an action of its rows or its table's
-// selection, make:halogen-relation-manager, which writes the manager of a
-// model's relation, make:halogen-exporter and make:halogen-importer, which
-// write a resource's export and import, make:halogen-page, which writes a
-// custom page, make:halogen-cluster, which groups pages and resources,
-// make:halogen-widget, which writes a widget,
-// make:halogen-component, which writes a custom entry or a render hook's
-// component, make:halogen-plugin, which writes a plugin of the application's
-// own, make:halogen-user, which creates a user who logs in to the panels,
-// halogen:doctor, which checks the panels against the database, and
-// halogen:prune, which deletes the panels' stale files. The application
-// lists them in laravel.Options.Commands, once for its user type, with the
-// panels that halogen:doctor checks and halogen:prune cleans:
+// make:halogen-action, which writes an action of its rows, its table's
+// selection or a page's header, make:halogen-relation-manager, which writes
+// the manager of a model's relation, make:halogen-exporter and
+// make:halogen-importer, which write a resource's export and import,
+// make:halogen-page, which writes a page, make:halogen-cluster, which groups
+// pages and resources, make:halogen-widget, which writes a widget,
+// make:halogen-component, which writes a field, column, entry, widget or
+// render hook whose component is the application's own,
+// make:halogen-plugin, which writes a plugin, in the application or as a
+// module of its own, make:halogen-theme, which writes the panel's theme or
+// a theme module, make:halogen-user, which creates a user who logs in to
+// the panels, halogen:doctor, which checks the panels against the database
+// and lists their plugins, and halogen:prune, which deletes the panels'
+// stale files. The application lists them in laravel.Options.Commands, once
+// for its user type, with its panels, whose renderers the generators write
+// for, which halogen:doctor checks and halogen:prune cleans:
 //
 //	Commands: console.Commands[models.User](admin.Panel()),
 //
@@ -54,22 +58,31 @@ const panelDir = "admin"
 // Commands returns Halogen's commands for an application whose users are
 // U, which the application lists in laravel.Options.Commands, with panels,
 // the panels that it lists in laravel.Options.Packages, which
-// halogen:doctor checks.
+// halogen:doctor checks and whose renderers the generators read.
 func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Command {
+	infos := func() []halogen.PanelInfo {
+		infos := make([]halogen.PanelInfo, 0, len(panels))
+		for _, panel := range panels {
+			infos = append(infos, panel.Info())
+		}
+		return infos
+	}
+
 	return []laravel.Command{
 		&Install{},
 		&MakePanel{},
-		&Stubs{},
+		&Stubs{panels: infos},
 		&MakeResource{},
 		&MakeAction{},
 		&MakeRelationManager{},
 		&MakeExporter{},
 		&MakeImporter{},
-		&MakePage{},
+		&MakePage{panels: infos},
 		&MakeCluster{},
 		&MakeWidget{},
-		&MakeComponent{},
-		&MakePlugin{},
+		&MakeComponent{panels: infos},
+		&MakePlugin{panels: infos},
+		&MakeTheme{panels: infos},
 		&MakeUser[U]{},
 		&Doctor[U]{panels: panels},
 		&Prune[U]{panels: panels},

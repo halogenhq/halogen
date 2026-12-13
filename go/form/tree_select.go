@@ -110,7 +110,8 @@ func (t *TreeSelect) IgnoreRecord() *TreeSelect {
 // the tree with it.
 func (t *TreeSelect) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *TreeSelect {
 	t.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: func(ctx context.Context, query any) any {
-		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+		user := auth.User[U](ctx)
+		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
 	}}
 
 	return t

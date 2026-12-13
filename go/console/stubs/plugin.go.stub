@@ -1,22 +1,51 @@
 package plugins
 
 import (
-	"halogenhq.dev/halogen"
+	"embed"
+	"io/fs"
+
+	"halogenhq.dev/halogen"{{if .Element}}
+	"halogenhq.dev/halogen/schema"{{else}}
+	"{{.RendererImport}}"{{end}}
 
 	"{{.Module}}/models"
 )
 
+//go:embed all:{{.Snake}}/dist
+var {{.Var}}Dist embed.FS
+
+// {{.Var}}Bundle is the plugin's asset module and the files it imports,
+// which the panel serves at /vendor/{{.ID}}/. fs.Sub fails only on a path
+// that isn't valid, which this one is.
+var {{.Var}}Bundle, _ = fs.Sub({{.Var}}Dist, "{{.Snake}}/dist")
+
 // {{.Plugin}} is the {{.Title}} plugin, which adds its resources, pages,
-// navigation items and render hooks to a panel under its ID. List it with
-// `.Plugins(plugins.{{.Plugin}}{})` on the panel.
+// navigation items, render hooks and asset module to a panel under its ID.
+// List it with `.Plugins(plugins.{{.Plugin}}{})` on the panel.
 type {{.Plugin}} struct{}
 
 // ID returns the plugin's ID, unique among the panel's plugins.
 func ({{.Plugin}}) ID() string { return "{{.ID}}" }
 
-// Schema returns the version of the schema that the plugin is built for.
+// Schema returns the version of the schema that the bundle in
+// {{.Snake}}/dist was built for, which its asset module lists too.
 func ({{.Plugin}}) Schema() int { return {{.Schema}} }
 
 // Register adds what the plugin brings to panel with the panel's own
 // setters, such as Resources, CustomPages and RenderHooks.
-func ({{.Plugin}}) Register(*halogen.Panel[models.User]) {}
+func ({{.Plugin}}) Register(panel *halogen.Panel[models.User]) {
+	module := halogen.NewEmbeddedAssetModule({{.Target}}, "{{.ID}}", {{.Var}}Bundle, "{{.Kebab}}.js").Schema({{.Schema}})
+{{- if .Element}}
+	panel.
+		RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "{{.Plugin}}Notice").Props({{.Plugin}}NoticeProps{})).
+		AssetModules(module.Components("{{.Plugin}}Notice"))
+{{- else}}
+	panel.AssetModules(module)
+{{- end}}
+}
+{{- if .Element}}
+
+// {{.Plugin}}NoticeProps is what the {{.Plugin}}Notice element receives as
+// props, which resources/js/halogen/{{.Kebab}}-notice.schema.json describes.
+type {{.Plugin}}NoticeProps struct{}
+{{- end}}

@@ -1,0 +1,18 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+
+	"{{.Module}}/models"
+)
+
+// {{.Page}} returns the {{.Title}} page, a schema page of the panel, which
+// needs no Node: its form lays out fields, entries and layouts. List it with
+// `.Pages({{.Page}}())` on the panel.
+func {{.Page}}() *halogen.Page[struct{}, models.User] {
+	return halogen.NewPage[struct{}, models.User]("{{.Title}}", viewPanel).
+		Form(func(*struct{}) *form.Form {
+			return form.New()
+		})
+}

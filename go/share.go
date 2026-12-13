@@ -149,10 +149,14 @@ type navigationEntry struct {
 
 // creatable returns the resources whose create page the user on r may open
 // under base, for the command palette's create items: the create page, or a
-// simple resource's list with its create modal open.
+// simple resource's list with its create modal open. A nested resource
+// creates its records under a parent record, so it has none.
 func creatable(r *web.Request, base string, resources []AnyResource) ([]schema.CreatableResource, error) {
 	found := []schema.CreatableResource{}
 	for _, resource := range resources {
+		if parentOf(resource) != nil {
+			continue
+		}
 		creates, err := isAllowed(resource.AuthorizeCreate(r))
 		if err != nil {
 			return nil, err
@@ -179,7 +183,7 @@ func (s *panelShell[U]) navigation(r *web.Request, targets []navigationTarget) (
 		return nil, err
 	}
 
-	return group(groups, entries), nil
+	return group(r, groups, entries), nil
 }
 
 // hasBadges reports whether any item of the sidebar that user may see has a
@@ -225,7 +229,7 @@ func (s *panelShell[U]) hasBadges(user *U, targets []navigationTarget) bool {
 // group, the items with a sort come first, lowest first, then the others in
 // their order, and each child follows under its parent. A group without an
 // item is left out.
-func group(declared []*navigation.Group, entries []navigationEntry) []schema.NavigationGroup {
+func group(ctx context.Context, declared []*navigation.Group, entries []navigationEntry) []schema.NavigationGroup {
 	slices.SortStableFunc(entries, func(a, b navigationEntry) int {
 		switch {
 		case a.item.Sort == nil && b.item.Sort == nil:
@@ -241,7 +245,7 @@ func group(declared []*navigation.Group, entries []navigationEntry) []schema.Nav
 	groups := []schema.NavigationGroup{{Items: []schema.NavigationItem{}}}
 	labels := []string{""}
 	for _, group := range declared {
-		groups = append(groups, group.Schema())
+		groups = append(groups, group.Schema(ctx))
 		labels = append(labels, group.Label())
 	}
 	for _, entry := range nest(entries) {

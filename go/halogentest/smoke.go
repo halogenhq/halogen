@@ -65,15 +65,58 @@ const smokeDates = "1970-01-01..2999-12-31"
 //			return &post, model.Create(ctx, &post)
 //		}, viewer)
 //	}
+//
+// A nested resource's smoke test is AssertNestedResourceSmoke, which names its parent record.
 func AssertResourceSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, create func(ctx context.Context) (*M, error), denied ...*U) {
+	t.Helper()
+	s := newSmoke(t, client, resource)
+	if parent := resource.Parent(); parent != nil {
+		t.Fatalf("the %s resource nests under a record of the %s resource, whose route key its smoke test takes: halogentest.AssertNestedResourceSmoke(t, client, %q, resource, user, parentKey, create, denied...)", s.slug, parent.Labels().Slug, panel)
+	}
+	browser := s.browser(user)
+	s.urls = newResourceURLs(t, client.Context(), browser, panel, s.slug, resource.IsSimple())
+	s.run(browser, user, create, denied)
+}
+
+// AssertNestedResourceSmoke asserts that resource, which nests under a record of its parent
+// resource, works end to end under the parent record whose route key is parent, as
+// AssertResourceSmoke does for a resource of its own: every page and write goes under that
+// record, as /admin/meetups/6/agenda-items, and create creates records of that parent record's,
+// since a record of another is a 404 there.
+//
+//	halogentest.AssertNestedResourceSmoke(t, client, "admin", agenda, editor, "6", func(ctx context.Context) (*models.AgendaItem, error) {
+//		slot := models.AgendaItem{MeetupID: 6, Title: "Smoke"}
+//		return &slot, model.Create(ctx, &slot)
+//	}, moderator)
+func AssertNestedResourceSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, panel string, resource *halogen.Resource[M, U], user *U, parent string, create func(ctx context.Context) (*M, error), denied ...*U) {
+	t.Helper()
+	s := newSmoke(t, client, resource)
+	owner := resource.Parent()
+	if owner == nil {
+		t.Fatalf("the %s resource nests under no resource: smoke-test it with halogentest.AssertResourceSmoke", s.slug)
+	}
+	s.shown = owner.Labels().Slug + "/" + parent + "/" + s.slug
+	browser := s.browser(user)
+	s.urls = newResourceURLs(t, client.Context(), browser, panel, owner.Labels().Slug+"."+s.slug, false).under(parent)
+	s.run(browser, user, create, denied)
+}
+
+// newSmoke returns the smoke test of resource, booted.
+func newSmoke[M any, U auth.Authenticatable](t testing.TB, client *laraveltest.Client, resource *halogen.Resource[M, U]) *smoke[M, U] {
 	t.Helper()
 	if err := resource.Boot(); err != nil {
 		t.Fatalf("the smoke test's resource doesn't boot: %v", err)
 	}
-	s := &smoke[M, U]{t: t, client: client, resource: resource, slug: resource.Labels().Slug}
-	browser := s.browser(user)
-	s.urls = newResourceURLs(t, client.Context(), browser, panel, s.slug, resource.IsSimple())
 
+	slug := resource.Labels().Slug
+
+	return &smoke[M, U]{t: t, client: client, resource: resource, slug: slug, shown: slug}
+}
+
+// run walks the resource as user, through browser, and then refuses it to each of denied.
+func (s *smoke[M, U]) run(browser *webtest.Client, user *U, create func(ctx context.Context) (*M, error), denied []*U) {
+	t, resource := s.t, s.resource
+	t.Helper()
 	record := s.create(create)
 	if abilities := s.denied(user, record); len(abilities) > 0 {
 		t.Fatalf("the %s smoke test runs as a user whom the policy allows everything, but it denies them %s", s.slug, strings.Join(abilities, ", "))
@@ -120,7 +163,10 @@ type smoke[M any, U auth.Authenticatable] struct {
 	client   *laraveltest.Client
 	resource *halogen.Resource[M, U]
 	slug     string
-	urls     resourceURLs
+	// shown is the slug that the resource's pages show, a nested resource's under its parent
+	// record's path, as meetups/6/agenda-items.
+	shown string
+	urls  resourceURLs
 }
 
 // browser returns a browser of its own that sends its requests as user.
@@ -362,7 +408,7 @@ func (s *smoke[M, U]) visit(browser *webtest.Client, path, component, step strin
 		Slug string `json:"slug"`
 	}
 	_ = json.Unmarshal(p.Props["resource"], &resource)
-	if p.Component != component || resource.Slug != s.slug {
+	if p.Component != component || resource.Slug != s.shown {
 		s.t.Fatalf("the %s smoke test failed at %s, which answered the page %s of the resource %q", s.slug, step, p.Component, resource.Slug)
 	}
 

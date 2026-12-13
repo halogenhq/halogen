@@ -140,6 +140,7 @@ type RichEditor struct {
 	collaborative   bool
 	linkProtocols   []string
 	blocks          []richcontent.Block
+	plugins         []richcontent.Plugin
 	mentions        *bind.Mentions
 	mergeTags       []schema.MergeTag
 	upload          files.Upload
@@ -320,6 +321,22 @@ func (e *RichEditor) CustomBlock(block richcontent.Block) *RichEditor {
 	return e
 }
 
+// Plugin adds the TipTap extensions of plugin, which the renderer's
+// registry holds under its Name, and whose elements, nodes and marks the
+// content keeps:
+//
+//	form.NewRichEditor(&p.Content).Plugin(callouts.Plugin)
+func (e *RichEditor) Plugin(plugin richcontent.Plugin) *RichEditor {
+	if plugin.Name == "" {
+		e.problems = append(e.problems, errors.New("its plugin has no name: give it the name its extensions are registered under"))
+	}
+	if !slices.ContainsFunc(e.plugins, func(p richcontent.Plugin) bool { return p.Name == plugin.Name }) {
+		e.plugins = append(e.plugins, plugin)
+	}
+
+	return e
+}
+
 // Mentions lets the user mention a record of R by typing @, from the first
 // 50 records of R's resource in the panel whose title column, which labels
 // each, or one of searchable, holds what the user types. The content stores
@@ -445,7 +462,10 @@ func (e *RichEditor) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if e.upload.Rules.MaxSize > 0 {
 		editor.FileAttachmentsMaxSize = new(int(e.upload.Rules.MaxSize))
 	}
-	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Mentions: e.mentions != nil}
+	rules := &richcontent.Rules{Schemes: e.linkProtocols, Blocks: e.blocks, Plugins: e.plugins, Mentions: e.mentions != nil}
+	for _, plugin := range e.plugins {
+		editor.Plugins = append(editor.Plugins, plugin.Name)
+	}
 	for _, color := range e.colors() {
 		problems = append(problems, color.Problems()...)
 		editor.TextColors = append(editor.TextColors, color.Schema())

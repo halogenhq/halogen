@@ -32,6 +32,8 @@ type Form struct {
 	// Entries is the form's entries, which show the record beside its
 	// fields.
 	Entries []Entry
+	// StepHooks are the AfterValidation of its wizard's steps.
+	StepHooks []StepHook
 }
 
 // Input is a form field that writes its column from the request's value
@@ -117,6 +119,10 @@ type Input struct {
 	// OptionLabels, when set, finds the labels of the options that a
 	// record's value chooses, which the edit and view pages preload.
 	OptionLabels func(ctx context.Context, values []string) ([]schema.SelectOption, error)
+	// SearchResults is whether a select's Options are what the server finds
+	// as the user types, of no relationship, whose OptionLabels a write's
+	// chosen values must be among.
+	SearchResults bool
 	// Wire, when set, is the type that the request's value binds to in
 	// place of the column's, such as the list of tags that a text column
 	// stores joined.
@@ -285,7 +291,27 @@ type Table struct {
 	Cells []Cell
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
-	ClickActions []string
+	ClickActions []ClickAction
+	// RecordColor, when set, gives each record the color that tints its
+	// row, which the row carries under schema.RecordColor, or "" for none.
+	RecordColor func(record any) schema.Color
+	// RecordColorModel is the model whose records RecordColor reads.
+	RecordColorModel reflect.Type
+	// ReadOnlyFor, when set, reports whether the table is read-only for the
+	// user on ctx: it offers them no action and no selection, and the panel
+	// refuses their runs of its actions.
+	ReadOnlyFor func(ctx context.Context) (bool, error)
+	// EmptyStateActions are the types of the list page's header actions
+	// that an empty list offers, which the resource names at boot.
+	EmptyStateActions []reflect.Type
+	// SearchQuery, when set, narrows the list's query, a *model.Builder of
+	// the resource's model, to what ?search= finds, in place of the
+	// searchable columns, for the request on ctx, and its Callback the
+	// model and the user that it takes.
+	SearchQuery *Narrowing
+	// NamedSorts order the list by the name that ?sort= or the default sort
+	// names, through their functions over its query.
+	NamedSorts map[string]NamedSort
 	// Editable are the columns whose cells write their column, by name.
 	Editable map[string]Editable
 	// Reorder, when set, is the column that keeps the order that the user
@@ -459,6 +485,21 @@ type OptionForms struct {
 	Create, Edit bool
 }
 
+// Narrowing is a function of the host's over the list's query, a
+// *model.Builder of Callback's model, for the request on ctx, with what it
+// takes beside it.
+type Narrowing struct {
+	Callback Callback
+	Narrow   func(ctx context.Context, query any, value string) any
+}
+
+// NamedSort is a sort that no column holds, which Order gives the list's
+// query, a *model.Builder of Callback's model, in a direction.
+type NamedSort struct {
+	Callback Callback
+	Order    func(query any, descending bool) any
+}
+
 // Cell is a column whose State gives each record's cell its state, or nil
 // for none.
 type Cell struct {
@@ -555,4 +596,11 @@ type Summary struct {
 	Kind    schema.SummaryKind
 	Type    reflect.Type
 	Integer bool
+}
+
+// ClickAction is the record action of type Type that a click on the cell of
+// the column named Column runs.
+type ClickAction struct {
+	Column string
+	Type   reflect.Type
 }

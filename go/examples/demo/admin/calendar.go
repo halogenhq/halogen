@@ -128,7 +128,11 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 	from, to := first.In(zone).UTC(), first.AddMonths(1).In(zone).UTC()
 	var posts []models.Post
 	if c.posts != nil {
-		if posts, err = c.posts.ScopedQuery(ctx).
+		scoped, err := c.posts.ScopedQuery(ctx)
+		if err != nil {
+			return CalendarProps{}, err
+		}
+		if posts, err = scoped.
 			WhereEq("published", true).
 			WhereGe("published_at", from).
 			WhereLt("published_at", to).

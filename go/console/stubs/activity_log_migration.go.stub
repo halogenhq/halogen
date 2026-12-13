@@ -1,0 +1,26 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createActivityLogTable(ctx context.Context) error {
+	return schema.Create(ctx, "activity_log", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.{{.UserKey}}("user_id").Nullable().Constrained().NullOnDelete()
+		table.String("panel")
+		table.String("resource").Nullable()
+		table.String("record_key").Nullable()
+		table.String("event")
+		table.String("batch").Nullable()
+		table.String("tenant").Nullable()
+		table.JSON("changes")
+		table.Timestamp("created_at")
+
+		table.Index("panel", "resource", "record_key", "created_at")
+		table.Index("user_id", "created_at")
+		table.Index("batch")
+	})
+}

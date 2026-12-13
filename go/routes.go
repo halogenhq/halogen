@@ -37,8 +37,9 @@ import (
 // tenant domain, behind the tenant's subscription when the panel requires
 // one; the panel's own path, home, leads to the user's default tenant, and
 // the page that registers a tenant stays outside any. Every route runs the
-// panel's own stack.
+// panel's own stack, on the panel's domain when it has one.
 func (p *Panel[U]) routes(route *routing.Router) {
+	route = p.mounted(route)
 	p.passwordResetLinkRoute(route)
 	if p.csp.reports == reportsPanel {
 		// Browsers send the reports without the page's cookies or CSRF
@@ -62,11 +63,11 @@ func (p *Panel[U]) routes(route *routing.Router) {
 			}
 			p.passwordResetRoutes(route)
 		})
-		signedIn := route.Middleware(p.MembersOnly(p.authenticate), p.MembersOnly(p.admit))
+		signedIn := route.Middleware(append([]web.Middleware{p.MembersOnly(p.authenticate), p.MembersOnly(p.admit)}, p.serving.authMiddleware...)...)
 		signedIn.Post("/logout", p.logout).Name("logout")
 		member := p.factorRoutes(route, p.emailVerificationRoutes(signedIn))
 		p.MountAccounts(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accounts.AccountRoutes[U]{
-			Path: p.path, Login: p.loginPath(), LoginField: p.loginField, Intended: p.intendedKey(),
+			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, MFA: p.mfa, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
 			Trans: p.trans, Throttled: p.throttled, Render: render, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
@@ -87,6 +88,9 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		member.Get("/", p.defaultTenant).Name("home")
 		if registration := p.tenantOptions.registration; registration != nil {
 			registration.routes(p, member)
+			// The page that registers a tenant uploads under the panel's own
+			// path, outside any tenant.
+			p.uploadRoute(member.Post("/uploads", p.upload))
 		}
 		p.tenantGroup(member, func(route *routing.Router) {
 			// The renderer switches the language under the page's path, which is

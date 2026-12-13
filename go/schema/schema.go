@@ -1713,6 +1713,8 @@ type TextColumn struct {
 	List *bool `json:"list,omitzero"`
 	// Numeric shows a number in the viewer's locale, or an amount of money in a currency.
 	Numeric *NumberFormat `json:"numeric,omitzero"`
+	// OpenURLInNewTab is whether the URL that a row carries for the cell opens in a new tab.
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Placeholder is the text shown, muted, for a missing value.
 	Placeholder *string `json:"placeholder,omitzero"`
 	// Prefix is text before the value, such as a currency sign.

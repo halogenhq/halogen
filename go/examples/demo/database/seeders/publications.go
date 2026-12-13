@@ -14,6 +14,9 @@ import (
 // for one title, while the section editor, the community manager and the
 // board serve both, and the admins run every title without a row.
 func publications(ctx context.Context) error {
+	if err := store(ctx, "public", "publications/forge.svg"); err != nil {
+		return err
+	}
 	forge := models.Publication{
 		Name:      "The Forge",
 		Slug:      "forge",

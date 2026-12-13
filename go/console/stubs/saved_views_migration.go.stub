@@ -1,0 +1,24 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createSavedViewsTable(ctx context.Context) error {
+	return schema.Create(ctx, "saved_views", func(table *schema.Blueprint) {
+		table.ULID("id").Primary()
+		table.{{.UserKey}}("user_id").Constrained().CascadeOnDelete()
+		table.String("panel")
+		table.String("resource")
+		table.String("name")
+		table.JSON("state")
+		table.Boolean("shared").Default(false)
+		table.Boolean("is_default").Default(false)
+		table.Timestamps()
+
+		table.Index("user_id")
+		table.Index("panel", "resource", "user_id")
+	})
+}

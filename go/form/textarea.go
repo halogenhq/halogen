@@ -1,8 +1,8 @@
 package form
 
 import (
-	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
+	"errors"
+	"slices"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -18,13 +18,12 @@ type Textual interface {
 type Textarea struct {
 	field[*Textarea]
 	textCleaning[*Textarea]
+	textRules[*Textarea]
 
 	rows             int
 	cols             int
 	autosize         bool
 	disableGrammarly bool
-	maxLength        int
-	minLength        int
 }
 
 // NewTextarea returns a field that edits the text column of field, a
@@ -36,6 +35,7 @@ func NewTextarea[V Textual](field *V) *Textarea {
 	t := &Textarea{}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*Textarea]{self: t}
+	t.textRules = textRules[*Textarea]{self: t}
 
 	return t
 }
@@ -70,22 +70,6 @@ func (t *Textarea) WithoutGrammarly() *Textarea {
 	return t
 }
 
-// MaxLength limits the value to length characters, in the browser and in the
-// panel's validation.
-func (t *Textarea) MaxLength(length int) *Textarea {
-	t.maxLength = length
-
-	return t
-}
-
-// MinLength requires at least length characters, in the browser and in the
-// panel's validation.
-func (t *Textarea) MinLength(length int) *Textarea {
-	t.minLength = length
-
-	return t
-}
-
 // Default sets the text the create page starts with, which a create also
 // writes when the request leaves the field out.
 func (t *Textarea) Default(text string) *Textarea {
@@ -95,15 +79,8 @@ func (t *Textarea) Default(text string) *Textarea {
 }
 
 func (t *Textarea) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) {
-	var own []validation.Rule
-	if t.minLength > 0 {
-		own = append(own, rule.Min(t.minLength))
-	}
-	if t.maxLength > 0 {
-		own = append(own, rule.Max(t.maxLength))
-	}
-	resolved, err := t.resolve(probe, own...)
-	if err != nil {
+	resolved, err := t.resolve(probe, append(t.lengthRules(), t.checks...)...)
+	if err := errors.Join(append(slices.Clone(t.invalid), err)...); err != nil {
 		return schema.Component{}, nil, err
 	}
 	textarea := &schema.Textarea{FieldBase: resolved.base}
@@ -119,12 +96,7 @@ func (t *Textarea) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	if t.disableGrammarly {
 		textarea.DisableGrammarly = new(true)
 	}
-	if t.maxLength > 0 {
-		textarea.MaxLength = new(int64(t.maxLength))
-	}
-	if t.minLength > 0 {
-		textarea.MinLength = new(int64(t.minLength))
-	}
+	textarea.MinLength, textarea.MaxLength = t.lengths()
 	if isNullable(resolved.field.Type) {
 		textarea.Nullable = new(true)
 	}

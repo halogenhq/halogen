@@ -87,3 +87,29 @@ func TestEditorsCurateTheTagsAndContributorsSeeNone(t *testing.T) {
 		return &tag, model.Create(ctx, &tag)
 	}, staff(t, client, models.RoleContributor), staff(t, client, models.RoleViewer))
 }
+
+func TestModeratorsManageTheSubscribersWhomAuthorsAndViewersNeverSee(t *testing.T) {
+	client := tests.New(t)
+	publication := forge(t, client)
+	next := numbered("smoke")
+	halogentest.AssertResourceSmoke(t, client, "admin", admin.Subscribers(), staff(t, client, models.RoleModerator), func(ctx context.Context) (*models.Subscriber, error) {
+		_, n := next()
+		subscriber := models.Subscriber{PublicationID: publication.ID, Email: fmt.Sprintf("smoke%d@example.com", n), FirstName: "Smoke", Status: models.SubscriberStatusPending, Locale: "en"}
+		return &subscriber, model.Create(ctx, &subscriber)
+	}, staff(t, client, models.RoleAuthor), staff(t, client, models.RoleViewer))
+}
+
+func TestEditorsSetAMeetupsProgrammeThatModeratorsRead(t *testing.T) {
+	client := tests.New(t)
+	editor := staff(t, client, models.RoleEditor)
+	meetup, err := model.Query[models.Meetup]().WhereEq("title", "WebAssembly beyond the browser").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := numbered("Smoke")
+	halogentest.AssertNestedResourceSmoke(t, client, "admin", admin.AgendaItems(admin.Meetups()), editor, fmt.Sprint(meetup.ID), func(ctx context.Context) (*models.AgendaItem, error) {
+		title, _ := next()
+		slot := models.AgendaItem{MeetupID: meetup.ID, Title: title, StartsAt: "19:00:00"}
+		return &slot, model.Create(ctx, &slot)
+	}, staff(t, client, models.RoleModerator))
+}

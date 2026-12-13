@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -29,16 +30,12 @@ type ImpersonationStarted struct{ Panel, Actor, Impersonated, IP string }
 // ImpersonationStopped records the return to the original account.
 type ImpersonationStopped struct{ Panel, Actor, Impersonated string }
 
-const impersonatorKey = "halogen.impersonator"
-
-type impersonation struct{ Panel, Actor, Target string }
-
 // ImpersonationBanner gives the current target the link back to the original account.
 func (a *Accounts[U, P]) ImpersonationBanner(r *web.Request) *schema.Impersonation {
 	if !r.HasSession() {
 		return nil
 	}
-	state, ok := r.Session().Value[impersonation](impersonatorKey)
+	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
 	if !ok || state.Target != auth.ID(r) {
 		return nil
 	}
@@ -89,7 +86,7 @@ func (*ImpersonateAction[U]) BindAction(target bind.ActionTarget) (bind.ActionIt
 
 func (a *AccountRoutes[U]) authorizeSwitch(ctx context.Context, target *U) error {
 	actor := auth.User[U](ctx)
-	if actor == nil || Request(ctx).Session().Has(impersonatorKey) || !any(actor).(HasImpersonation).CanImpersonate() {
+	if actor == nil || Request(ctx).Session().Has(accountsession.ImpersonatorKey) || !any(actor).(HasImpersonation).CanImpersonate() {
 		return auth.Deny(a.Trans(ctx, "auth.impersonation.denied", nil))
 	}
 	eligible := !any(target).(HasImpersonation).CanImpersonate()
@@ -130,8 +127,8 @@ func (a *Accounts[U, P]) start(r *web.Request) *web.Response {
 	if err := auth.Login(r, target, false); err != nil {
 		return web.Fail(err)
 	}
-	state := impersonation{a.Path, actor, (*target).AuthIdentifier()}
-	r.Session().Put(impersonatorKey, state)
+	state := accountsession.Impersonation{Panel: a.Path, Actor: actor, Target: (*target).AuthIdentifier()}
+	r.Session().Put(accountsession.ImpersonatorKey, state)
 	Pass(r, *target)
 	inertia.ClearHistory(r)
 	dispatch(r, ImpersonationStarted{a.Path, actor, state.Target, r.IP()})
@@ -139,7 +136,7 @@ func (a *Accounts[U, P]) start(r *web.Request) *web.Response {
 }
 
 func (a *Accounts[U, P]) stop(r *web.Request) *web.Response {
-	state, ok := r.Session().Value[impersonation](impersonatorKey)
+	state, ok := r.Session().Value[accountsession.Impersonation](accountsession.ImpersonatorKey)
 	if !ok || state.Panel != a.Path || state.Target != auth.ID(r) {
 		return web.Abort(404)
 	}
@@ -153,7 +150,7 @@ func (a *Accounts[U, P]) stop(r *web.Request) *web.Response {
 	if err := auth.Login(r, actor, false); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Forget(impersonatorKey)
+	r.Session().Forget(accountsession.ImpersonatorKey)
 	Pass(r, *actor)
 	inertia.ClearHistory(r)
 	dispatch(r, ImpersonationStopped{a.Path, state.Actor, state.Target})

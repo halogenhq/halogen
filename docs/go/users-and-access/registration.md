@@ -1,0 +1,75 @@
+---
+title: "Let users sign up"
+description: Create staff accounts through a typed registration form, then apply verification and panel admission.
+type: how-to
+related:
+  - users-and-access/login
+  - users-and-access/panel-access
+  - users-and-access/customize-auth-pages
+  - tenancy/tenant-pages
+  - testing/accounts
+prerequisites:
+  - users-and-access/login
+filament: registration
+---
+
+Let colleagues create accounts through a sign-up form linked from login. Choose a [panel entry rule](panel-access.md) appropriate for the accounts your registration function creates.
+
+## Generate the registration page
+
+```sh
+laravel make:halogen-page Register --registration
+```
+
+The page is an `auth.Registration`, which `auth.NewRegistration` builds from the form's layout and the function that creates the account:
+
+::include[../../../go/examples/shop/docs/users-and-access/registration/admin/register.go#users-and-access/registration/2]{meta='title="admin/register.go"'}
+
+The form holds the login field, the panel's `LoginField`, and the application's other fields; the panel adds the password and its confirmation, and checks them with the password rules. The boot refuses a form without the login field, and one with a password field of its own:
+
+```text
+halogen: registration: add the login field email to the registration form
+```
+
+A guest's form has no record of its own, so `UniqueIn` names the column that the address must be new in, `models.User`'s `email`, and its error shows under the field with the others. `DehydrateStateFunc` turns the address into the one the field validates and writes, so the check and the account see the same lower-case address.
+
+The function receives the validated fields and the password, which it hashes with `hash.Make` before it creates the user. Keep a unique index on the column as well as the rule, so two requests at once can't claim one address. Return a `*web.InputError` for a field error that only the function can tell. A failed submission keeps every input but the passwords.
+
+## Register the page and verification gate
+
+::include[../../../go/examples/shop/docs/users-and-access/registration/admin/panel.go#users-and-access/registration/3]{meta='title="admin/panel.go"'}
+
+`Registration` serves `{panel}/register` and adds **Sign up** to login; `EmailVerification` keeps the new account on the verification prompt until its owner opens the link. An admission rule must allow unverified accounts to reach the verification prompt.
+
+On **Create account**, the panel validates the fields and the passwords together before it calls the function, so an empty submission names every field at once. It logs the returned user in and dispatches `auth.Registered`. Verification sends the user to its prompt; otherwise the panel's home follows. Creating an account grants no admission to the panel: that rule runs on the protected destination.
+
+Registration permits two attempts a minute from one IP address and two for one login. Further attempts keep the form visible with a message that says how long to wait.
+
+## Collect additional requirements
+
+The data type holds the application's own fields beside the name and the login:
+
+::include[../../../go/examples/shop/docs/users-and-access/registration/rules/register.go#users-and-access/registration/4]{meta='title="admin/register.go"'}
+
+The function reads those values from its `SignUp`. The checkbox's `Accepted` rule and the login's `EndsWith` validate with the other fields, so an empty or wrong submission names every field to fix at once. Keep the role in server code rather than taking a privileged role from a guest's input.
+
+## Connect account and tenant flows
+
+`RegistrationRouteSlug("join")` changes the path. The page links returning users to the panel's login. With `WithoutLogin`, add the sign-up link to your application's login yourself.
+
+A sign-up creates no tenant membership. Users can wait for an invitation or reach a configured [tenant registration page](../tenancy/tenant-pages.md). Verify that the user owns the address before relying on it for recovery or emailed authentication codes.
+
+## Test registration
+
+Submit the guest form and assert both the redirect and the stored, unverified account:
+
+::include[../../../go/examples/shop/docs/users-and-access/registration/tests/registration_test.go#users-and-access/registration/5]{meta='title="tests/registration_test.go"'}
+
+Also assert the errors of an empty submission, a second sign-up with the same address in another case, and the panel's denial after the account is created. Use Laravel for Go's mail and event fakes for the verification mail and `auth.Registered`.
+
+## See also
+
+- Explanation: [Users and access](index.md)
+- How-to: [Require verified email addresses](email-verification.md)
+- How-to: [Validate input](../forms/validation.md)
+- Explanation: [Testing a panel](../testing/index.md)

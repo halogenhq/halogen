@@ -293,3 +293,69 @@ func TestARuleThatItsColumnCantTakeKeepsThePanelFromBooting(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTextRulesCheckTheFormatOfATextAsLaravelsDo(t *testing.T) {
+	for name, test := range map[string]struct {
+		field func(s *story) form.Component
+		pass  string
+		fail  string
+		want  string
+	}{
+		"Alpha":           {func(s *story) form.Component { return form.NewTextInput(&s.Title).Alpha() }, "Phở", "Pho 24", "The title field must only contain letters."},
+		"AlphaNum":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).AlphaNum() }, "Rust2026", "Rust-2026", "The title field must only contain letters and numbers."},
+		"AlphaDash":       {func(s *story) form.Component { return form.NewTextInput(&s.Title).AlphaDash() }, "rust_lang-vn", "rust lang", "The title field must only contain letters, numbers, dashes, and underscores."},
+		"StartsWith":      {func(s *story) form.Component { return form.NewTextInput(&s.Title).StartsWith("https://", "rtmps://") }, "rtmps://live", "http://live", "The title field must start with one of the following: https://, rtmps://."},
+		"EndsWith":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).EndsWith(".vn") }, "forge.vn", "forge.com", "The title field must end with one of the following: .vn."},
+		"DoesntStartWith": {func(s *story) form.Component { return form.NewTextInput(&s.Title).DoesntStartWith("admin") }, "rust", "admin-rust", "The title field must not start with one of the following: admin."},
+		"DoesntEndWith":   {func(s *story) form.Component { return form.NewTextInput(&s.Title).DoesntEndWith(".exe") }, "notes.txt", "setup.exe", "The title field must not end with one of the following: .exe."},
+		"NotRegex":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).NotRegex(`\d`) }, "Rust", "Rust 2", "The title field format is invalid."},
+		"ASCII":           {func(s *story) form.Component { return form.NewTextInput(&s.Title).ASCII() }, "Pho", "Phở", "The title field must only contain single-byte alphanumeric characters and symbols."},
+		"ULID":            {func(s *story) form.Component { return form.NewTextInput(&s.Title).ULID() }, "01ARZ3NDEKTSV4RRFFQ69G5FAV", "01ARZ3", "The title field must be a valid ULID."},
+		"MACAddress":      {func(s *story) form.Component { return form.NewTextInput(&s.Title).MACAddress() }, "00:1A:2B:3C:4D:5E", "00:1A", "The title field must be a valid MAC address."},
+		"JSON":            {func(s *story) form.Component { return form.NewTextarea(&s.Title).JSON() }, `{"a":1}`, `{a`, "The title field must be a valid JSON string."},
+		"HexColor":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).HexColor() }, "#f59e0b", "f59e0b", "The title field must be a valid hexadecimal color."},
+		"Length":          {func(s *story) form.Component { return form.NewMarkdownEditor(&s.Title).Length(4) }, "Rust", "Go", "The title field must be at least 4 characters."},
+	} {
+		build := func(s *story) *form.Form { return form.New(test.field(s)) }
+		if got := errorsOf(t, build, `{"title":"`+strings.ReplaceAll(test.pass, `"`, `\"`)+`"}`); len(got) > 0 {
+			t.Errorf("%s refuses %q: %v", name, test.pass, got)
+		}
+		got := errorsOf(t, build, `{"title":"`+strings.ReplaceAll(test.fail, `"`, `\"`)+`"}`)
+		if !slices.Contains(got["title"], test.want) {
+			t.Errorf("%s answers %q with %v, not %q", name, test.fail, got["title"], test.want)
+		}
+	}
+}
+
+func TestATextInputSendsThePatternsOfItsTextRules(t *testing.T) {
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewTextInput(&s.Title).AlphaDash(), form.NewTextInput(&s.Status).Alpha().MaxLength(20).HexColor())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(bound.Schema.Components[0].Props["pattern"]); got != `"^[\\p{L}\\p{M}\\p{N}_\\-]+$"` {
+		t.Errorf("an alpha dash input's pattern is %s", got)
+	}
+	if got := string(bound.Schema.Components[1].Props["pattern"]); !strings.Contains(got, `(?=(?:^[\\p{L}\\p{M}]+$)$)`) || !strings.HasSuffix(got, `.*"`) {
+		t.Errorf("an input of two patterns sends %s", got)
+	}
+	if _, err := bindForm(t, func(s *story) *form.Form { return form.New(form.NewTextarea(&s.Title).NotRegex("(")) }); err == nil || !strings.Contains(err.Error(), `the pattern "(" doesn't compile`) {
+		t.Errorf("a pattern that doesn't compile fails with %v", err)
+	}
+	if _, err := bindForm(t, func(s *story) *form.Form { return form.New(form.NewTextInput(&s.Words).Alpha().StartsWith("1")) }); err == nil || !strings.Contains(err.Error(), "the words field is a number, which Alpha and StartsWith can't check") {
+		t.Errorf("a text rule on a number fails with %v", err)
+	}
+}
+
+func TestABooleanFieldRefusesTheTextThatTheBinderTakesForABoolean(t *testing.T) {
+	build := func(s *story) *form.Form { return form.New(form.NewToggle(&s.Published)) }
+	for body, refused := range map[string]bool{
+		`{"published":true}`: false, `{"published":"1"}`: false, `{"published":"false"}`: false,
+		`{"published":"on"}`: true, `{"published":"yes"}`: true,
+	} {
+		if got := errorsOf(t, build, body); (len(got["published"]) > 0) != refused {
+			t.Errorf("%s gives %v", body, got)
+		}
+	}
+}

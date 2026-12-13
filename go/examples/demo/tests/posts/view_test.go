@@ -57,6 +57,19 @@ func entry(t *testing.T, page *webtest.Response, name string) map[string]any {
 	return nil
 }
 
+// section returns the section of a View page's infolist headed heading, or
+// nil.
+func section(t *testing.T, page *webtest.Response, heading string) map[string]any {
+	t.Helper()
+	for _, component := range entries(t, page) {
+		if component["component"] == "Section" && component["heading"] == heading {
+			return component
+		}
+	}
+
+	return nil
+}
+
 // forgePost returns the first of The Forge's posts that narrow keeps.
 func forgePost(t *testing.T, ctx context.Context, narrow func(*model.Builder[models.Post]) *model.Builder[models.Post]) models.Post {
 	t.Helper()
@@ -148,8 +161,14 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 	ctx := client.Context()
 	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
 
+	// The editor publishes a draft from the heading of when it runs, and
+	// its date offers nothing of its own.
 	draft := editor.Get("/admin/forge/posts/5").AssertOK()
-	if published := entry(t, draft, "published_at"); !is(t, published["suffixAction"].(map[string]any)["action"].(map[string]any)["name"], `"publish"`) {
+	publishing := section(t, draft, "Publishing")
+	if actions, _ := publishing["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["action"].(map[string]any)["name"] != "publish" || actions[0].(map[string]any)["state"] == nil {
+		t.Errorf("the draft's Publishing heading offers %v", publishing["headerActions"])
+	}
+	if published := entry(t, draft, "published_at"); published["suffixAction"] != nil {
 		t.Errorf("the draft's publishing date offers %v", published["suffixAction"])
 	}
 	if original := entry(t, draft, "canonical_url"); original["suffixAction"] != nil {
@@ -165,8 +184,8 @@ func TestPublishAndTheOriginalFollowTheirEntriesAsThePostOffersThem(t *testing.T
 		t.Errorf("the original leads to %v", state["url"])
 	}
 	// A published post's Publish shows nowhere: its action has no state.
-	if publish, _ := entry(t, page, "published_at")["suffixAction"].(map[string]any); publish == nil || publish["state"] != nil {
-		t.Errorf("a published post offers Publish beside its date: %v", publish)
+	if actions, _ := section(t, page, "Publishing")["headerActions"].([]any); len(actions) != 1 || actions[0].(map[string]any)["state"] != nil {
+		t.Errorf("a published post offers Publish in its Publishing heading: %v", actions)
 	}
 }
 

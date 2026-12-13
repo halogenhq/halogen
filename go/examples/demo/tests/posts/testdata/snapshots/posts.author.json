@@ -117,6 +117,25 @@
                 "component": "Grid"
               },
               {
+                "component": "Select",
+                "label": "Reviewer",
+                "name": "reviewer_id",
+                "nullable": true,
+                "readOnly": true,
+                "relationship": {
+                  "titleAttribute": "name"
+                },
+                "required": false,
+                "visibleWhen": {
+                  "field": "stage",
+                  "op": "isIn",
+                  "values": [
+                    "in_review",
+                    "ready"
+                  ]
+                }
+              },
+              {
                 "autosize": true,
                 "belowContent": [
                   {
@@ -922,6 +941,9 @@
         "descending": true
       }
     ],
+    "emptyStateActions": [
+      "sync-partner-feed"
+    ],
     "exporter": {
       "columns": [
         {
@@ -1250,6 +1272,11 @@
         "group": [
           {
             "group": [
+              {
+                "label": "Feature",
+                "name": "feature",
+                "requiresConfirmation": false
+              },
               {
                 "hasRecordModal": true,
                 "icon": "user-pen",

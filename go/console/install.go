@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 
 	"go.laravel.com/config"
 	"go.laravel.com/console"
@@ -16,13 +17,17 @@ import (
 
 // Install is halogen:install, which writes the application's admin panel
 // for its models.User, drawn by the renderer package that --renderer names,
-// and the test that it boots, each once, and with --notifications the
-// users' notifications that the panel's bell shows and their table's
-// migration.
+// and the test that it boots, each once, and with the storage flags each
+// store of the panel's that keeps its rows in the application's database,
+// with its table's migration: the users' notifications (--notifications),
+// their saved views of the lists (--saved-views), the activity log
+// (--activity-log), the discussions of records and pages (--discussions),
+// the collaborative fields' drafts (--collaboration), and the tables that
+// run the imports (--imports).
 type Install struct {
-	dir           string
-	renderer      string
-	notifications bool
+	dir      string
+	renderer string
+	stores   map[string]*bool
 }
 
 // Name returns the command's name.
@@ -32,11 +37,86 @@ func (*Install) Name() string { return "halogen:install" }
 func (*Install) Description() string { return "Create the admin panel" }
 
 // Flags declares --dir, the panel's package directory, --renderer, the
-// import path of the renderer's package, and --notifications.
+// import path of the renderer's package, and a flag of each store.
 func (i *Install) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&i.dir, "dir", panelDir, "The panel's package directory, which is also its path")
 	flags.StringVar(&i.renderer, "renderer", "", "The import path of the renderer's package, whose New the panel draws with")
-	flags.BoolVar(&i.notifications, "notifications", false, "Keep the users' notifications in the database, where the panel's bell reads them")
+	i.stores = map[string]*bool{}
+	for _, store := range stores {
+		i.stores[store.flag] = flags.Bool(store.flag, false, store.usage)
+	}
+}
+
+// store is one of the panel's stores that keeps its rows in a table of the
+// application's database, which halogen:install writes with a flag of its
+// own: the package variable that holds it, the migration of its tables, and
+// the panel's setter that takes it.
+type store struct {
+	flag, usage string
+	// file is the name of the store's file in the panel's package, with no
+	// extension, "" for the imports, which keep no store of the panel's.
+	file, name, doc, constructor string
+	// user is whether the store's constructor takes the user type.
+	user bool
+	// listed is whether the application lists the store among its
+	// packages, before the panel.
+	listed bool
+	// table, function and migration are the store's table, the function of
+	// its migration, and the migration's stub.
+	table, function, migration string
+	// setter is the panel's setter that takes the store.
+	setter string
+}
+
+// stores are the stores that halogen:install writes, in the order of their
+// flags.
+var stores = []store{
+	{
+		flag: "notifications", usage: "Keep the users' notifications in the database, where the panel's bell reads them",
+		file: "database_notifications", name: "Notifications", constructor: "databasenotifications.New", listed: true,
+		doc:   "keeps the users' notifications in the notifications table, which\n// the panel's bell shows. List it in Packages in bootstrap/app.go, before the\n// panel.",
+		table: "notifications", function: "createNotificationsTable", migration: "notifications_migration.go.stub",
+		setter: ".DatabaseNotifications(Notifications)",
+	},
+	{
+		flag: "saved-views", usage: "Keep the users' saved views of the lists in the database",
+		file: "saved_views", name: "SavedViews", constructor: "savedviews.New",
+		doc:   "keeps the views that users save of the panel's lists in the\n// saved_views table.",
+		table: "saved_views", function: "createSavedViewsTable", migration: "saved_views_migration.go.stub",
+		setter: ".SavedViews(SavedViews)",
+	},
+	{
+		flag: "activity-log", usage: "Keep the panel's activity log in the database",
+		file: "activity_log", name: "ActivityLog", constructor: "activitylog.New[models.User]", user: true,
+		doc:   "keeps the history of the panel's writes in the activity_log\n// table.",
+		table: "activity_log", function: "createActivityLogTable", migration: "activity_log_migration.go.stub",
+		setter: ".ActivityLog(ActivityLog)",
+	},
+	{
+		flag: "discussions", usage: "Keep the discussions of records and pages in the database",
+		file: "discussions", name: "Discussions", constructor: "discussions.New[models.User]", user: true, listed: true,
+		doc:   "keeps the discussions of the panel's records and pages in the\n// halogen_discussion_messages table. List it in Packages in bootstrap/app.go,\n// before the panel.",
+		table: "halogen_discussion_messages", function: "createDiscussionMessagesTable", migration: "discussions_migration.go.stub",
+		setter: ".Discussions(Discussions)",
+	},
+	{
+		flag: "collaboration", usage: "Keep the collaborative fields' drafts in the database",
+		file: "collaboration_drafts", name: "CollaborationDrafts", constructor: "collaboration.New",
+		doc:   "keeps the shared drafts of the panel's collaborative fields in\n// the halogen_collaboration_drafts table, one for each field of a record.",
+		table: "halogen_collaboration_drafts", function: "createCollaborationDraftsTable", migration: "collaboration_migration.go.stub",
+		setter: ".CollaborationDrafts(CollaborationDrafts)",
+	},
+	{
+		flag: "imports", usage: "Create the tables of the workflows that run the imports and of the rows that each import has written",
+		table: "imported_rows", function: "createImportedRowsTable", migration: "imported_rows_migration.go.stub",
+	},
+}
+
+// on reports whether the command's flag of store is set.
+func (i *Install) on(store store) bool {
+	set, ok := i.stores[store.flag]
+
+	return ok && *set
 }
 
 // Run writes the panel's package and says how to list it.
@@ -53,14 +133,24 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
+	var setters, listed []string
+	for _, store := range stores {
+		if i.on(store) && store.setter != "" {
+			setters = append(setters, store.setter)
+		}
+		if i.on(store) && store.listed {
+			listed = append(listed, store.name)
+		}
+	}
 	data := map[string]any{
-		"Package":       i.dir,
-		"ID":            i.dir,
-		"Title":         panelDir,
-		"Module":        module,
-		"Renderer":      i.renderer,
-		"RendererName":  name,
-		"Notifications": i.notifications,
+		"Package":      i.dir,
+		"ID":           i.dir,
+		"Title":        panelDir,
+		"Module":       module,
+		"Renderer":     i.renderer,
+		"RendererName": name,
+		"Setters":      setters,
+		"Listed":       strings.Join(listed, " and "),
 	}
 	source, err := render(base, "panel.go.stub", data)
 	if err != nil {
@@ -71,17 +161,19 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	switch {
 	case exists(created):
 		c.Warnf("The panel is at `%s` already.", display)
-		if i.notifications {
-			c.Warnf("Show the notifications with `.DatabaseNotifications(Notifications)` in `%s`.", display)
+		for _, setter := range setters {
+			c.Warnf("Give the panel its store with `%s` in `%s`.", setter, display)
 		}
 	case created != nil:
 		return created
 	default:
 		c.Successf("Panel created at `%s`.", display)
 	}
-	if i.notifications {
-		if err := i.installNotifications(ctx, c, base, data); err != nil {
-			return err
+	for _, store := range stores {
+		if i.on(store) {
+			if err := i.installStore(ctx, c, base, module, store); err != nil {
+				return err
+			}
 		}
 	}
 	test := filepath.Join(i.dir, "panel_test.go")
@@ -97,28 +189,43 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 	if _, ok := c.Input.(*os.File); ok {
 		offerStar(ctx, c)
 	}
-	if i.notifications {
-		c.Infof("List it with `Packages: []laravel.Package{%s.New(), %s.Notifications, %s.Panel()}` in `bootstrap/app.go`, then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", name, i.dir, i.dir)
-	} else {
-		c.Infof("List it with `Packages: []laravel.Package{%s.New(), %s.Panel()}` in `bootstrap/app.go`, then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", name, i.dir)
+	packages := []string{name + ".New()"}
+	for _, store := range listed {
+		packages = append(packages, i.dir+"."+store)
 	}
+	packages = append(packages, i.dir+".Panel()")
+	c.Infof("List it with `Packages: []laravel.Package{%s}` in `bootstrap/app.go`, then add a resource with `make:halogen-resource` and a user with `make:halogen-user`.", strings.Join(packages, ", "))
 
 	return nil
 }
 
-// installNotifications writes the panel's Notifications and the migration
-// of their table, whose user_id takes the type of models.User's key.
-func (i *Install) installNotifications(ctx context.Context, c *console.Console, base string, data map[string]any) error {
-	notifications := filepath.Join(i.dir, "database_notifications.go")
-	switch err := write(base, notifications, "database_notifications.go.stub", data); {
-	case exists(err):
-		c.Warnf("The notifications are at `%s` already.", filepath.ToSlash(notifications))
-	case err != nil:
-		return err
-	default:
-		c.Successf("Created `%s`.", filepath.ToSlash(notifications))
+// installStore writes store's package variable, unless it has none, and the
+// migration of its table, whose user_id takes the type of models.User's
+// key, unless the application has one, and says how to list the migration.
+func (i *Install) installStore(ctx context.Context, c *console.Console, base, module string, store store) error {
+	if store.file != "" {
+		file := filepath.Join(i.dir, store.file+".go")
+		imported := strings.SplitN(store.constructor, ".", 2)[0]
+		err := write(base, file, "store.go.stub", map[string]any{
+			"Package": i.dir, "Module": module, "Import": imported, "User": store.user,
+			"Var": store.name, "Doc": store.doc, "Constructor": store.constructor, "Table": store.table,
+		})
+		switch {
+		case exists(err):
+			c.Warnf("The %s are at `%s` already.", store.flag, filepath.ToSlash(file))
+		case err != nil:
+			return err
+		default:
+			c.Successf("Created `%s`.", filepath.ToSlash(file))
+		}
 	}
-	written, err := filepath.Glob(filepath.Join(base, "database", "migrations", "*_create_notifications_table.go"))
+	stamp := date.Now(ctx).UTC().Format("2006_01_02_150405")
+	if store.flag == "imports" {
+		if err := workflowTables(c, base, stamp+"_create_workflow_tables"); err != nil {
+			return err
+		}
+	}
+	written, err := filepath.Glob(filepath.Join(base, "database", "migrations", "*_create_"+store.table+"_table.go"))
 	if err != nil {
 		return err
 	}
@@ -127,25 +234,44 @@ func (i *Install) installNotifications(ctx context.Context, c *console.Console, 
 		if err != nil {
 			return err
 		}
-		c.Warnf("The notifications' table has its migration at `%s` already.", filepath.ToSlash(rel))
+		c.Warnf("The %s table has its migration at `%s` already.", store.table, filepath.ToSlash(rel))
 		return nil
 	}
-	// A models package that doesn't parse leaves the key to the warning.
-	models, _ := readModels(filepath.Join(base, "models"))
-	key, err := userKey(models)
-	if err != nil {
-		return err
+	key := "ForeignID"
+	if store.migration != "imported_rows_migration.go.stub" {
+		// A models package that doesn't parse leaves the key to the warning.
+		models, _ := readModels(filepath.Join(base, "models"))
+		if key, err = userKey(models); err != nil {
+			return err
+		}
+		if key == "" {
+			c.Warnf("Can't read models.User's key, so the %s table's user_id is a ForeignID.", store.table)
+			key = "ForeignID"
+		}
 	}
-	if key == "" {
-		c.Warn("Can't read models.User's key, so the notifications' user_id is a ForeignID.")
-		key = "ForeignID"
-	}
-	name := date.Now(ctx).UTC().Format("2006_01_02_150405") + "_create_notifications_table"
+	name := stamp + "_create_" + store.table + "_table"
 	migration := filepath.Join("database", "migrations", name+".go")
-	if err := write(base, migration, "notifications_migration.go.stub", map[string]string{"UserKey": key}); err != nil {
+	if err := write(base, migration, store.migration, map[string]string{"UserKey": key}); err != nil {
 		return err
 	}
-	c.Successf("Created `%s`. Add `{Name: %q, Run: createNotificationsTable}` to `All` in `database/migrations/migrations.go`, then run `migrate`.", filepath.ToSlash(migration), name)
+	c.Successf("Created `%s`. Add `{Name: %q, Run: %s}` to `All` in `database/migrations/migrations.go`, then run `migrate`.", filepath.ToSlash(migration), name, store.function)
+
+	return nil
+}
+
+// workflowTables says how to add the migration name of the workflow
+// tables, which Laravel for Go's workflow.CreateTables creates, unless the
+// application's migrations name it already.
+func workflowTables(c *console.Console, base, name string) error {
+	source, err := os.ReadFile(filepath.Join(base, "database", "migrations", "migrations.go"))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if strings.Contains(string(source), "workflow.CreateTables") {
+		c.Warn("The workflow tables have their migration in `database/migrations/migrations.go` already.")
+		return nil
+	}
+	c.Infof("Add `{Name: %q, Run: workflow.CreateTables}` to `All` in `database/migrations/migrations.go`, importing `go.laravel.com/workflow`, for the workflows that run the imports.", name)
 
 	return nil
 }
@@ -164,7 +290,7 @@ func userKey(models map[string]modelStruct) (string, error) {
 		case "string":
 			return "String", nil
 		default:
-			return "", fmt.Errorf("can't tell the column of models.User's %s key: write the notifications' migration by hand", field.goType)
+			return "", fmt.Errorf("can't tell the column of models.User's %s key: write the migration by hand", field.goType)
 		}
 	}
 

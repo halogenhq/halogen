@@ -2,8 +2,8 @@ package migrations
 
 import (
 	"context"
+	"slices"
 
-	"go.laravel.com/db"
 	"go.laravel.com/schema"
 )
 
@@ -144,28 +144,23 @@ func createCommentsTable(ctx context.Context) error {
 	})
 }
 
-func createRedirectsTable(ctx context.Context) error {
-	// A path tells case and accents apart, which MySQL's and MariaDB's
-	// default collations ignore.
-	dialect := db.From(ctx).Dialect()
-	exact := dialect == db.MySQL || dialect == db.MariaDB
-
-	return schema.Create(ctx, "redirects", func(table *schema.Blueprint) {
-		table.ID()
-		table.ForeignID("post_id").Nullable().Constrained().CascadeOnDelete()
-		// A post's path is its slug, of up to 255 characters, after the
-		// deploy's prefix.
-		from := table.String("from_path").Length(512).Unique()
-		to := table.String("to_path").Length(512).Index()
-		if exact {
-			from.Collation("utf8mb4_bin")
-			to.Collation("utf8mb4_bin")
+// constrainRedirectsToPosts adds the foreign key from the Redirects
+// plugin's redirects to the posts, which the plugin's own table can't name,
+// so that the database removes a deleted post's kept links.
+func constrainRedirectsToPosts(ctx context.Context) error {
+	keys, err := schema.ForeignKeys(ctx, "redirects")
+	if err != nil {
+		return err
+	}
+	// A database that created the table before the plugin took it over, under
+	// the migration's name that the plugin keeps, has the key already.
+	for _, key := range keys {
+		if key.ForeignTable == "posts" && slices.Equal(key.Columns, []string{"post_id"}) {
+			return nil
 		}
-		table.String("status").Default("moved_permanently")
-		table.Timestamps()
+	}
 
-		// A post's old links, and the list's default sort.
-		table.Index("post_id")
-		table.Index("created_at")
+	return schema.Alter(ctx, "redirects", func(table *schema.Blueprint) {
+		table.Foreign("post_id").References("posts", "id").CascadeOnDelete()
 	})
 }

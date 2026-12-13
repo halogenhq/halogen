@@ -119,17 +119,18 @@ jobs:
           # go.mod names no patch, and a cached older one fails govulncheck on the standard library.
           check-latest: true
           cache-dependency-path: go/**/go.sum
-      # Shop and The Forge require the module from its directory, so each leg moves all three to the same Laravel for Go.
+      # Shop, The Forge and its Redirects plugin require the module from its directory, so each leg moves all four to the
+      # same Laravel for Go.
       - name: Use the latest Laravel for Go
         if: matrix.laravel == 'latest'
         run: |
-          for module in . examples/shop examples/demo; do
+          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
             (cd "$module" && go get go.laravel.com@latest && go mod tidy)
           done
       - name: Use Laravel for Go from the framework's 0.x branch
         if: matrix.laravel == '0.x'
         run: |
-          for module in . examples/shop examples/demo; do
+          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
             (cd "$module" && go get go.laravel.com@0.x && go mod tidy)
           done
       - run: go vet ./...
@@ -159,6 +160,19 @@ jobs:
         working-directory: go/examples/demo
         env:
           DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
+      # The Redirects plugin is a module of its own, which the Forge's ./... leaves out.
+      - name: Run the Redirects plugin's tests on SQLite
+        run: go vet ./... && go test ./...
+        working-directory: go/examples/demo/plugins/redirects
+        env:
+          DATABASE_URL: 'sqlite::memory:'
+      - name: Create the Redirects plugin's database
+        run: psql postgres://postgres:password@127.0.0.1:5432/halogen_shop -c 'CREATE DATABASE halogen_redirects'
+      - name: Run the Redirects plugin's tests on PostgreSQL
+        run: go test ./...
+        working-directory: go/examples/demo/plugins/redirects
+        env:
+          DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_redirects
 
   # Shop's smoke cases and The Forge's tests and HTTP cases on every other production target (D41), at the oldest and
   # newest release of each that the demo's `databases` job tests: PostgreSQL 15 and 19, MySQL 8.4 and 9.7, and MariaDB
@@ -243,13 +257,13 @@ jobs:
       - name: Use the latest Laravel for Go
         if: matrix.laravel == 'latest'
         run: |
-          for module in . examples/shop examples/demo; do
+          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
             (cd "$module" && go get go.laravel.com@latest && go mod tidy)
           done
       - name: Use Laravel for Go from the framework's 0.x branch
         if: matrix.laravel == '0.x'
         run: |
-          for module in . examples/shop examples/demo; do
+          for module in . examples/shop examples/demo examples/demo/plugins/redirects; do
             (cd "$module" && go get go.laravel.com@0.x && go mod tidy)
           done
       - name: Run Shop's smoke cases
@@ -262,6 +276,11 @@ jobs:
         working-directory: go/examples/demo
         env:
           DATABASE_URL: ${{ matrix.engine.server }}/halogen_demo
+      - name: Run the Redirects plugin's tests
+        run: go test ./...
+        working-directory: go/examples/demo/plugins/redirects
+        env:
+          DATABASE_URL: ${{ matrix.engine.server }}/halogen_redirects
 
   rust:
     name: rust (laravel-rust ${{ matrix.laravel }})
@@ -538,6 +557,47 @@ jobs:
             fi
           done
 
+  # The plugin template's Go half (T70.40, D67): the module that `make:halogen-plugin --module --migration --element`
+  # writes, run from Go Shop's console on the React renderer, outside Shop, against this commit's module through a
+  # replace directive. It passes gofmt, vet and its tests on SQLite. `halogenhq/plugin-template`'s `go/` holds this
+  # output for a fixed name.
+  go-plugin-template:
+    needs: frontend
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Replace the committed copies with this commit's
+        run: rm -rf go/react/dist go/lang/en.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-copies
+          path: go
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/**/go.sum
+      - name: Write the module from Go Shop's console and move it out of Shop
+        working-directory: go/examples/shop
+        run: |
+          go run . make:halogen-plugin Example --module --migration --element --repository github.com/halogenhq/halogen-example
+          mv packages/halogen-example "$GITHUB_WORKSPACE/go-plugin-template"
+      - name: Build it on this commit's module
+        working-directory: go-plugin-template/go
+        run: |
+          go mod edit -replace "halogenhq.dev/halogen=$GITHUB_WORKSPACE/go"
+          go mod tidy
+      - name: Check the formatting
+        working-directory: go-plugin-template/go
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+        working-directory: go-plugin-template/go
+      - run: go test ./...
+        working-directory: go-plugin-template/go
+
   # The demo's whole suite on every production target (D16), at each vendor's oldest and newest supported release on
   # 2026-12-04 (the `rust` job covers PostgreSQL 18): PostgreSQL 15 and 19, MySQL's LTS releases 8.4 and 9.7 (8.0
   # reached its end of life in April 2026), MariaDB's LTS releases 10.11 and 12.3, and SQLite. The browser suite runs on
@@ -736,19 +796,23 @@ jobs:
           tar -xzf "$archive" --strip-components=1 -C "$HOME/.cargo/bin" "${archive%.tar.gz}/cargo-deny"
       - run: cargo deny check advisories licenses sources
 
-  # Every scenario of the browser suite, conformance/browser, in Chromium against the Rust Forge on each production
-  # engine, the screenshots included, which the Playwright config serves on port 8001 over a fresh
-  # `migrate:fresh --seed`. The screenshots come from Playwright's Linux image, which the config runs in Docker; the
-  # baselines were rendered by its arm64 build, as on an Apple silicon Mac, so every leg runs on arm64 too. The engines'
-  # releases are the bench's.
+  # Every scenario of the browser suite, conformance/browser, in Chromium against each Forge on each production engine,
+  # the screenshots included, which the Playwright config serves on port 8001 over a fresh `migrate:fresh --seed`.
+  # HALOGEN_BACKEND chooses the Forge: the Rust one, built for the leg's engine, or the Go one, whose one build serves
+  # every engine and whose public/build is the Rust Forge's theme and asset module. Both Forges compare with the same
+  # baselines. The screenshots come from Playwright's Linux image, which the config runs in Docker; the baselines were
+  # rendered by its arm64 build, as on an Apple silicon Mac, so every leg runs on arm64 too. The engines' releases are
+  # the bench's.
   e2e:
-    name: e2e on ${{ matrix.name }}
+    # The Rust legs keep the names that the required checks know.
+    name: e2e on ${{ matrix.engine.name }}${{ matrix.backend == 'go' && ' (Go)' || '' }}
     needs: frontend
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
-        include:
+        backend: [rust, go]
+        engine:
           - name: PostgreSQL 18
             feature: postgres
             postgres: postgres:18
@@ -763,13 +827,15 @@ jobs:
             mysql: mariadb:11.8
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_demo
+          # Laravel for Go's driver creates the file and turns WAL on itself, so its URL takes no options.
           - name: SQLite
             feature: sqlite
             url: sqlite:///tmp/halogen_e2e.sqlite?mode=rwc&journal_mode=wal
+            go-url: sqlite:///tmp/halogen_e2e.sqlite
     services:
       # A leg's engine runs as a service, and an empty image starts none.
       postgres:
-        image: ${{ matrix.postgres || '' }}
+        image: ${{ matrix.engine.postgres || '' }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: halogen_demo
@@ -782,47 +848,70 @@ jobs:
           --health-retries 10
       # MySQL or MariaDB, whose image also reads the MYSQL_ variables.
       mysql:
-        image: ${{ matrix.mysql || '' }}
+        image: ${{ matrix.engine.mysql || '' }}
         env:
           MYSQL_ROOT_PASSWORD: password
           MYSQL_DATABASE: halogen_demo
         ports:
           - 3306:3306
         options: >-
-          --health-cmd "${{ matrix.health }}"
+          --health-cmd "${{ matrix.engine.health }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: ${{ matrix.url }}
+      HALOGEN_BACKEND: ${{ matrix.backend }}
+      DATABASE_URL: ${{ matrix.backend == 'go' && matrix.engine.go-url || matrix.engine.url }}
     defaults:
       run:
         working-directory: conformance/browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Replace the committed build output with this commit's
-        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build
+        run: rm -rf rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
         working-directory: .
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-build
           path: rust
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.backend == 'go'
+        with:
+          name: go-copies
+          path: go
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: npm
-      - run: rustup default stable
+      - if: matrix.backend == 'rust'
+        run: rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: matrix.backend == 'rust'
         with:
           workspaces: rust -> target
-          key: ${{ matrix.feature }}
+          key: ${{ matrix.engine.feature }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The Rust Forge, which the browser suite runs against by default (`HALOGEN_BACKEND`).
-      - run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked
+      - if: matrix.backend == 'rust'
+        run: cargo build -p halogen-demo --no-default-features --features ${{ matrix.engine.feature }} --locked
         working-directory: rust
-      - name: Give the demo its .env and an APP_KEY
+      - name: Give the Rust Forge its .env and an APP_KEY
+        if: matrix.backend == 'rust'
         run: cp .env.example .env && ../../target/debug/halogen-demo key:generate
         working-directory: rust/examples/demo
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.backend == 'go'
+        with:
+          go-version-file: go/go.mod
+          check-latest: true
+          cache-dependency-path: go/**/go.sum
+      # `go build` writes ./demo, the console that backend.ts names.
+      - if: matrix.backend == 'go'
+        run: go build
+        working-directory: go/examples/demo
+      - name: Give the Go Forge its .env and an APP_KEY
+        if: matrix.backend == 'go'
+        run: cp .env.example .env && ./demo key:generate
+        working-directory: go/examples/demo
       # The browser suite is a workspace of the root, which installs it from the root lock file.
       - run: npm ci
         working-directory: .

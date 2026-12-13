@@ -29,10 +29,16 @@ type CellState struct {
 	Icon Icon `json:"icon,omitzero"`
 	// Tooltip is the text shown on hover or focus of the cell.
 	Tooltip *string `json:"tooltip,omitzero"`
+	// URL is the URL that the cell's value links to, in place of the row's link.
+	URL *string `json:"url,omitzero"`
 }
 
 // CellStates is the key of a list's row that holds its cells' states, by column.
 const CellStates = "$cells"
+
+// RecordColor is the key of a list's row that holds the [Color] that its table's RecordColorFunc
+// gives the record, which tints the row. No model column can be named so.
+const RecordColor = "$color"
 
 // Checkbox is a box that the user checks or unchecks, which writes `true` or `false`.
 type Checkbox struct {
@@ -304,6 +310,8 @@ type IconColumn struct {
 	// Labels is the words of the values, which show beside their icons, or with `iconOnly`, on hover
 	// and focus of them. They also name the icons to assistive technology.
 	Labels []ValueLabel `json:"labels,omitzero"`
+	// OpenURLInNewTab is whether the URL that a row carries for the cell opens in a new tab.
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Size is the size of each icon. It defaults to large.
 	Size IconSize `json:"size,omitzero"`
 	// TrueColor is the color of `true`. It defaults to success.

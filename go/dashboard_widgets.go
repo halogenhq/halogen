@@ -346,3 +346,38 @@ func scopedQuery(rawQuery, name string) url.Values {
 
 	return scoped
 }
+
+// WithoutPanelWidgets leaves out the widgets named names that the panel
+// adds after the home dashboard's own with its Widgets, such as a plugin's
+// that the host doesn't want there. Only the home dashboard shows the
+// panel's widgets, so the panel fails to boot when another dashboard leaves
+// one out, or when the panel adds no widget of a name.
+func (d *Dashboard[U, F]) WithoutPanelWidgets(names ...string) *Dashboard[U, F] {
+	d.without = append(d.without, names...)
+
+	return d
+}
+
+// leftOut returns the names of the panel's widgets that the dashboard
+// leaves out.
+func (d *Dashboard[U, F]) leftOut() []string {
+	return d.without
+}
+
+// leftOutProblems returns the panel's widgets that a dashboard other than
+// the home leaves out, and the names that no widget of the panel has.
+func (p *Panel[U]) leftOutProblems() []error {
+	var problems []error
+	for _, dashboard := range p.dashboards {
+		for _, name := range dashboard.leftOut() {
+			switch {
+			case !dashboard.isHome():
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's dashboard at %q leaves out the panel's widget %s, which only the home dashboard shows: drop its WithoutPanelWidgets", p.id, dashboard.path(), name))
+			case !slices.ContainsFunc(p.boundWidgets, func(widget bind.Widget) bool { return widget.Name == name }):
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's home dashboard leaves out the widget %s, which the panel's Widgets don't add", p.id, name))
+			}
+		}
+	}
+
+	return problems
+}

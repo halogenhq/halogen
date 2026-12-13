@@ -66,7 +66,7 @@ func (t *TableWidget[M]) Columns(columns func(p *M) []any) *TableWidget[M] {
 func (t *TableWidget[M]) QueryFunc(narrow func(query *model.Builder[M]) *model.Builder[M]) *TableWidget[M] {
 	t.defaults.Narrow = func(query any) any {
 		if builder, ok := query.(*model.Builder[M]); ok {
-			return narrow(builder)
+			return builder.Scope(narrow)
 		}
 		return query
 	}

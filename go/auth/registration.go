@@ -33,30 +33,41 @@ type Accounts[U auth.Authenticatable, P any] struct {
 	guests, impersonation, changeEmail bool
 	providers                          []*Provider
 	link                               func(context.Context, *social.Profile) (*U, error)
+	sets                               func(setting string)
 	AccountRoutes[U]
 }
 
-// NewAccounts gives panel the default three-hour confirmation window.
-func NewAccounts[U auth.Authenticatable, P any](panel P) Accounts[U, P] {
-	return Accounts[U, P]{panel: panel, timeout: 3 * time.Hour}
+// NewAccounts gives panel the default three-hour confirmation window. sets,
+// if not nil, notes each setting of one value that a setter sets, such as
+// Registration, which the panel's boot holds its plugins to.
+func NewAccounts[U auth.Authenticatable, P any](panel P, sets func(setting string)) Accounts[U, P] {
+	return Accounts[U, P]{panel: panel, timeout: 3 * time.Hour, sets: sets}
+}
+
+// set notes that a setter sets setting.
+func (a *Accounts[U, P]) set(setting string) {
+	if a.sets != nil {
+		a.sets(setting)
+	}
 }
 
 // AccountRoutes connects account handlers to the panel's login and page services.
+// RegistrationSlug is the sign-up page's path segment.
 type AccountRoutes[U auth.Authenticatable] struct {
-	Path, Login, LoginField, Intended string
-	Access                            auth.Ability[U]
-	MFA                               *MultiFactorAuthentication[U]
-	LoginLimit                        rate.Limit
-	Trans                             func(context.Context, string, map[string]string) string
-	Throttled                         func(context.Context, time.Duration) string
-	Notify                            func(context.Context, schema.Notification)
-	Render                            func(string, any, inertia.Props) *web.Response
-	PasswordField                     func(context.Context, string, string) *schema.TextInput
-	AfterPassword                     func(*web.Request, *U, bool) *web.Response
-	LoginFailed, Lockout              func(*web.Request, string)
-	Verification                      bool
-	Verify                            func(*web.Request)
-	RedirectIntended                  func(*web.Request) *web.Response
+	Path, Login, RegistrationSlug, LoginField, Intended string
+	Access                                              auth.Ability[U]
+	MFA                                                 *MultiFactorAuthentication[U]
+	LoginLimit                                          rate.Limit
+	Trans                                               func(context.Context, string, map[string]string) string
+	Throttled                                           func(context.Context, time.Duration) string
+	Notify                                              func(context.Context, schema.Notification)
+	Render                                              func(string, any, inertia.Props) *web.Response
+	PasswordField                                       func(context.Context, string, string) *schema.TextInput
+	AfterPassword                                       func(*web.Request, *U, bool) *web.Response
+	LoginFailed, Lockout                                func(*web.Request, string)
+	Verification                                        bool
+	Verify                                              func(*web.Request)
+	RedirectIntended                                    func(*web.Request) *web.Response
 }
 
 func (a *AccountRoutes[U]) notify(ctx context.Context, title string, status schema.Status, persistent bool) {
@@ -71,8 +82,8 @@ func (a *AccountRoutes[U]) notify(ctx context.Context, title string, status sche
 func (a *Accounts[U, P]) MountAccounts(route, guest, signedIn, member *routing.Router, services AccountRoutes[U]) {
 	a.AccountRoutes = services
 	if a.registration != nil {
-		guest.Get("/register", a.showRegistration).Name("register")
-		guest.Post("/register", a.register)
+		guest.Get("/"+a.RegistrationSlug, a.showRegistration).Name("register")
+		guest.Post("/"+a.RegistrationSlug, a.register)
 	}
 	for _, provider := range a.providers {
 		name := string(provider.name)
@@ -173,14 +184,23 @@ func (page *Registration[U]) check(login string) error {
 }
 
 // Registration offers sign-up on the panel's login page.
-func (a *Accounts[U, P]) Registration(page *Registration[U]) P { a.registration = page; return a.panel }
+func (a *Accounts[U, P]) Registration(page *Registration[U]) P {
+	a.set("Registration")
+	a.registration = page
+	return a.panel
+}
 
 // RegistrationURL returns the sign-up link for the login page.
 func (a *Accounts[U, P]) RegistrationURL(ctx context.Context) schema.Nullable[string] {
 	if a.registration == nil {
 		return schema.Null[string]()
 	}
-	return schema.NewNullable(urls.To(ctx, a.Path+"/register"))
+	return schema.NewNullable(urls.To(ctx, a.registrationPath()))
+}
+
+// registrationPath returns the sign-up page's path.
+func (a *Accounts[U, P]) registrationPath() string {
+	return strings.TrimSuffix(a.Path, "/") + "/" + a.RegistrationSlug
 }
 
 type registrationProps struct {
@@ -204,7 +224,7 @@ func (a *Accounts[U, P]) showRegistration(r *web.Request) *web.Response {
 		}
 		form.Components = append(form.Components, component)
 	}
-	return a.Render(string(schema.PageComponentAuthRegister), registrationProps{form, urls.To(r, a.Path+"/register"), urls.To(r, a.Login)}, nil)
+	return a.Render(string(schema.PageComponentAuthRegister), registrationProps{form, urls.To(r, a.registrationPath()), urls.To(r, a.Login)}, nil)
 }
 
 // Registered records a successful sign-up.

@@ -43,7 +43,7 @@ type TextColumn struct {
 	defaultText any
 
 	cells                 cells
-	action                string
+	action                reflect.Type
 	withoutClick          bool
 	rendering             rendering
 	words                 int
@@ -58,6 +58,7 @@ type TextColumn struct {
 	separator             string
 	summaries             []summary
 	lazy                  bool
+	newTab                bool
 }
 
 // rendering is what a text column makes of its text before the page
@@ -266,6 +267,14 @@ func (c *TextColumn) Date() *TextColumn {
 	return c
 }
 
+// Time shows an instant's time without its date, as in "2:30 PM", in the
+// page's locale and the panel's time zone.
+func (c *TextColumn) Time() *TextColumn {
+	c.format = schema.DateFormatTime
+
+	return c
+}
+
 // Timezone shows an instant in the IANA time zone zone, such as
 // America/New_York, rather than in the request's, which the panel's
 // Timezone or TimezoneFunc chose. The panel fails to boot when zone isn't a
@@ -424,7 +433,7 @@ func (c *TextColumn) Action[A any]() *TextColumn {
 	for action.Kind() == reflect.Pointer {
 		action = action.Elem()
 	}
-	c.action = halogen.Kebab(action.Name())
+	c.action = action
 
 	return c
 }
@@ -474,6 +483,25 @@ func (c *TextColumn) IconFunc[M any](icon func(record *M) schema.Icon) *TextColu
 func (c *TextColumn) DescriptionFunc[M any](description func(record *M) string) *TextColumn {
 	c.cells.over(reflect.TypeFor[M](), "DescriptionFunc")
 	c.cells.description = func(record any) string { return description(record.(*M)) }
+
+	return c
+}
+
+// URLFunc links each record's value to the URL that url returns for it, in
+// place of the row's link, or to none for "" or a URL that isn't safe to
+// follow. The list runs it on the server, for each row. A URL into the
+// panel opens as a visit of the panel, and any other in place of it, unless
+// OpenURLInNewTab.
+func (c *TextColumn) URLFunc[M any](url func(record *M) string) *TextColumn {
+	c.cells.over(reflect.TypeFor[M](), "URLFunc")
+	c.cells.url = func(record any) string { return url(record.(*M)) }
+
+	return c
+}
+
+// OpenURLInNewTab opens the URL of URLFunc in a new tab.
+func (c *TextColumn) OpenURLInNewTab() *TextColumn {
+	c.newTab = true
 
 	return c
 }
@@ -691,6 +719,7 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 		&text.Bulleted:              c.bulleted,
 		&text.ExpandableLimitedList: c.expandableLimitedList,
 		&text.HTML:                  c.rendering != renderNone,
+		&text.OpenURLInNewTab:       c.newTab,
 	} {
 		if set {
 			*value = new(true)
@@ -702,8 +731,9 @@ func (c *TextColumn) bind(probe *bind.Probe) (bound, error) {
 	if c.separator != "" {
 		text.Separator = new(c.separator)
 	}
-	if c.action != "" {
-		text.Action = new(c.action)
+	if c.action != nil {
+		// The resource puts the action's own name in place at boot.
+		text.Action = new(halogen.Kebab(bind.TypeName(c.action)))
 	}
 	cell, err := c.cells.state(probe, field.Column)
 	problems = append(problems, err, c.lazyColumn(text, shown))

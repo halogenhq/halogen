@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -204,5 +205,46 @@ func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+func TestAGroupDeclaredTwiceMergesItsSettings(t *testing.T) {
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(lister("articles", anyone).NavigationGroup("Desk")).Pages(preferences).
+			NavigationGroups(navigation.NewGroup("Desk").Collapsible()).
+			NavigationGroups(navigation.NewGroup("Desk").Icon("newspaper").Collapsed())
+	})
+
+	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
+	desk := slices.IndexFunc(groups, func(group schema.NavigationGroup) bool { return group.Label != nil && *group.Label == "Desk" })
+	if desk < 0 || slices.ContainsFunc(groups[desk+1:], func(group schema.NavigationGroup) bool { return group.Label != nil && *group.Label == "Desk" }) {
+		t.Fatalf("the sidebar doesn't hold Desk once: %q", outline(groups))
+	}
+	if got := groups[desk]; got.Icon != "newspaper" || got.Collapsible == nil || !*got.Collapsible || got.Collapsed == nil || !*got.Collapsed {
+		t.Errorf("Desk is %+v", got)
+	}
+}
+
+func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testing.T) {
+	website := halogen.NewCluster("Website").NavigationIcon("globe")
+	redirects := lister("redirects", admin).Cluster(website)
+	articles := lister("articles", anyone)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(articles, redirects).Pages(preferences).
+			NavigationFunc(func(*staffer) *navigation.Builder[staffer] {
+				return navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](articles)).
+					Group(navigation.NewGroup("Administration"), navigation.NewClusterItem[staffer](website))
+			})
+	})
+
+	page := as(1).Get("/admin/preferences").AssertOK()
+	if got := outline(page.Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": articles | Administration: website" {
+		t.Errorf("the admin's sidebar is %q", got)
+	}
+	as(1).Get("/admin/redirects").AssertNotFound()
+	as(1).WithoutRedirects().Get("/admin/website").AssertRedirect("/admin/website/redirects")
+	as(2).Get("/admin/website/redirects").AssertForbidden()
+	if got := outline(as(2).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": articles" {
+		t.Errorf("a staffer who may open no member sees %q", got)
 	}
 }

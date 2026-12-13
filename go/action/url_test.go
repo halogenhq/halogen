@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // clip is a fixture of a URL action that some users may not follow.
@@ -39,5 +40,44 @@ func TestAURLActionShowsToTheUsersWhomItsAbilityAllows(t *testing.T) {
 	}
 	if err := item.Action.Authorize(auth.WithUser(t.Context(), &editor{}), record); err == nil {
 		t.Error("a user whom the ability denies sees the action")
+	}
+	_, err = NewURLAction[clip]("Open clip").
+		URLFunc(func(_ context.Context, c *clip) (string, error) { return c.URL, nil }).
+		VisibleFor(edits).
+		BindAction(bind.ActionTarget{Model: reflect.TypeFor[clip](), User: reflect.TypeFor[comment]()})
+	if want := "the open-clip action's VisibleFor allows a *editor, but the panel's users are comment: write the ability over *comment"; err == nil || err.Error() != want {
+		t.Errorf("an ability over another user binds with %v", err)
+	}
+}
+
+func TestAResourcesURLActionReadsItsURLAndBadgeForTheUser(t *testing.T) {
+	item, err := NewResourceURLAction[editor]("Pending").Badge().
+		URLFunc(func(_ context.Context, user *editor) (string, error) {
+			if !user.canEdit {
+				return "", nil
+			}
+			return "/admin/comments?filter[status]=pending", nil
+		}).
+		CountBadgeFunc(func(context.Context, *editor) (*schema.NavigationBadge, error) {
+			return &schema.NavigationBadge{Label: "4"}, nil
+		}).
+		BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := item.Action
+	if action.Schema.Name != "pending" || action.Kind != bind.ActionURL || action.Schema.IsResourceAction == nil || action.CountBadge == nil {
+		t.Fatalf("the action binds as %+v", action)
+	}
+	ctx := auth.WithUser(t.Context(), &editor{canEdit: true})
+	if url, err := action.URL(ctx, nil); url != "/admin/comments?filter[status]=pending" || err != nil {
+		t.Errorf("the action opens %q, %v", url, err)
+	}
+	if badge, err := action.CountBadge(ctx); badge == nil || badge.Label != "4" || err != nil {
+		t.Errorf("the action's badge is %+v, %v", badge, err)
+	}
+	if _, err := NewResourceURLAction[comment]("Pending").URLFunc(func(context.Context, *comment) (string, error) { return "", nil }).
+		BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()}); err == nil {
+		t.Error("an action of another user type binds")
 	}
 }

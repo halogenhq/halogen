@@ -157,7 +157,7 @@ func (p *Panel[U]) tenantMenu(ctx context.Context, current tenant.Current) (sche
 		if err != nil {
 			return nil, err
 		}
-		return &schema.MenuItem{Label: page.pageTitle(), URL: &to, Icon: page.pageIcon()}, nil
+		return &schema.MenuItem{Label: page.pageTitle(ctx), URL: &to, Icon: page.pageIcon()}, nil
 	}
 	var err error
 	if menu.Profile, err = link(p.tenantOptions.profile, func() (string, error) {

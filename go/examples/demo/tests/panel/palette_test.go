@@ -27,11 +27,12 @@ func TestThePaletteOffersCreateForWhatEachRoleMayCreate(t *testing.T) {
 			t.Errorf("an editor's palette offers %+v, without %+v", editor, want)
 		}
 	}
-	// Staff join by invitation.
-	if slices.ContainsFunc(editor, func(resource schema.CreatableResource) bool {
-		return resource.ModelLabel == "staff member"
-	}) {
-		t.Errorf("an editor's palette offers to create a staff member: %+v", editor)
+	// Staff join by invitation, and an agenda's slot is added on its
+	// meetup's Agenda page.
+	for _, label := range []string{"staff member", "agenda item"} {
+		if slices.ContainsFunc(editor, func(resource schema.CreatableResource) bool { return resource.ModelLabel == label }) {
+			t.Errorf("an editor's palette offers Create for %s: %+v", label, editor)
+		}
 	}
 
 	// A board member reads everything and creates nothing.

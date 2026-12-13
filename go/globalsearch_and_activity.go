@@ -86,12 +86,14 @@ type panelActivity[U auth.Authenticatable] struct {
 
 // ActivityLog records the panel's writes and shows their timelines on View pages.
 func (p *Panel[U]) ActivityLog(log ActivityLog[U]) *Panel[U] {
+	p.checks.sets("ActivityLog")
 	p.activity.log = log
 	return p
 }
 
 // ActivityLogPage gives the users whom ability allows the Activity page.
 func (p *Panel[U]) ActivityLogPage(ability auth.Ability[U]) *Panel[U] {
+	p.checks.sets("ActivityLogPage")
 	if p.activity.log == nil || ability == nil {
 		p.checks.problem(fmt.Errorf("ActivityLogPage needs ActivityLog and an access ability"))
 	}
@@ -101,6 +103,7 @@ func (p *Panel[U]) ActivityLogPage(ability auth.Ability[U]) *Panel[U] {
 
 // ActivityLogRetention gives halogen:prune the age beyond which it removes entries.
 func (p *Panel[U]) ActivityLogRetention(age time.Duration) *Panel[U] {
+	p.checks.sets("ActivityLogRetention")
 	if p.activity.log == nil || age <= 0 {
 		p.checks.problem(fmt.Errorf("ActivityLogRetention needs ActivityLog and a positive duration"))
 	}
@@ -159,9 +162,16 @@ func (p *Panel[U]) activityRoute(route *routing.Router) {
 	}
 }
 
-// ActivityURL returns the current panel's Activity page, optionally filtered by actors.
+// ActivityURL returns the URL of the Activity page of the request's panel on
+// ctx, filtered by actors when it names any.
 func ActivityURL(ctx context.Context, actors ...auth.Authenticatable) (string, error) {
 	location, err := panelURL(ctx, activitySlug, "index")
+
+	return withActors(location, actors), err
+}
+
+// withActors returns location, an Activity page's URL, filtered by actors.
+func withActors(location string, actors []auth.Authenticatable) string {
 	for i, actor := range actors {
 		if i == 0 {
 			location += "?"
@@ -170,7 +180,8 @@ func ActivityURL(ctx context.Context, actors ...auth.Authenticatable) (string, e
 		}
 		location += "filter[user_id][]=" + url.QueryEscape(actor.AuthIdentifier())
 	}
-	return location, err
+
+	return location
 }
 
 func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, props schema.ResourcesViewProps, lazy inertia.Props) *web.Response {

@@ -41,6 +41,7 @@ func (p *Provider) Scopes(scopes ...string) *Provider {
 
 // SocialLogin looks up the local account for a provider profile before checking panel access and MFA.
 func (a *Accounts[U, P]) SocialLogin(link func(context.Context, *social.Profile) (*U, error), providers ...*Provider) P {
+	a.set("SocialLogin")
 	a.link = link
 	a.providers = append([]*Provider{}, providers...)
 	return a.panel

@@ -2,8 +2,10 @@ package halogen
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -98,8 +100,21 @@ func (r *Resource[M, U]) placeActions(place actionPlace, items []ActionItem) *Re
 func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error {
 	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()}
 	defaults := defaultActions()
+	if r.withoutEdit {
+		// The defaults open no edit page that the resource leaves out.
+		defaults[placeRecord] = []bind.ActionItem{{Action: bind.NewBuiltinAction(bind.BuiltinDelete, bind.ActionRecord)}}
+		defaults[placeEditHeader], defaults[placeViewHeader] = nil, nil
+	}
 	what := [places]string{"record", "toolbar", "edit page's header", "View page's header", "list's header", "create page's header"}
 	var problems []error
+	for _, header := range []struct {
+		place  actionPlace
+		setter string
+	}{{placeCreateHeader, "CreateHeaderActions"}, {placeEditHeader, "EditHeaderActions"}} {
+		if r.simple && r.actions.set[header.place] {
+			problems = append(problems, fmt.Errorf("a simple resource creates and edits its records in its list's modals, which have no header, so it has no %s: remove it, or Simple to give the records their own pages", header.setter))
+		}
+	}
 	for place := range places {
 		if !r.actions.set[place] {
 			r.actions.bound[place] = append(defaults[place], r.defaultTransfers(place)...)
@@ -116,6 +131,9 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 		}
 		seen := map[string]bool{}
 		for _, action := range bind.Actions(r.actions.bound[place]) {
+			if r.withoutEdit && action.Builtin == bind.BuiltinEdit {
+				problems = append(problems, fmt.Errorf("its %s actions hold EditAction, which opens the edit page that WithoutEditPage leaves out: remove the action, or WithoutEditPage", what[place]))
+			}
 			if problem := placeProblem(place, action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
@@ -131,15 +149,23 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			if problem := queuedProblem(action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
+			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
+				problems = append(problems, fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page, whose save is the resource's own: drop the SaveFunc", what[place]))
+			}
 			seen[action.Schema.Name] = true
 		}
 	}
-	records := bind.Actions(r.actions.bound[placeRecord])
-	for _, name := range r.list.ClickActions {
-		if !slices.ContainsFunc(records, func(action *bind.Action) bool { return action.Schema.Name == name }) {
-			problems = append(problems, fmt.Errorf("its table's column runs the %s action on a click, which isn't among its RecordActions", name))
+	for _, click := range r.list.ClickActions {
+		action, ok := findActionOf(r.actions.bound[placeRecord], click.Type)
+		if !ok {
+			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, Kebab(bind.TypeName(click.Type))))
+			continue
 		}
+		r.declared.Table.Columns = clicking(r.declared.Table.Columns, click.Column, action.Schema.Name)
 	}
+	emptyState, emptyProblems := r.emptyStateActions()
+	problems = append(problems, emptyProblems...)
+	r.declared.Table.EmptyStateActions = emptyState
 	problems = append(problems, r.keyBindingProblems()...)
 	r.actions.form = form.Actions
 	names := map[string]bool{}
@@ -157,6 +183,12 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	}
 
 	return problems
+}
+
+// editsInModal reports whether the rows' Edit edits a record in a modal, as
+// a simple resource's list and a relation manager's rows do.
+func (r *Resource[M, U]) editsInModal() bool {
+	return r.IsSimple() || r.managed
 }
 
 // keyBindingProblems returns what is wrong with the key bindings of the
@@ -267,6 +299,9 @@ func (r *Resource[M, U]) managedProblems() error {
 	var problems []error
 	for place := range places {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
+			if action.Builtin == bind.BuiltinReplicate {
+				problems = append(problems, errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages"))
+			}
 			if slices.ContainsFunc(action.Inputs, takesUploads) {
 				problems = append(problems, fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name))
 			}
@@ -274,6 +309,9 @@ func (r *Resource[M, U]) managedProblems() error {
 	}
 	if problem := bind.FormActionsProblem(r.actions.form, "its form"); problem != nil {
 		problems = append(problems, problem)
+	}
+	if r.list.Reorder != nil {
+		problems = append(problems, errors.New("its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"))
 	}
 
 	return errors.Join(problems...)
@@ -290,6 +328,14 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 	case bind.ActionPage:
 		if place == placeRecord {
 			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
+		}
+	case bind.ActionURL:
+		resourceURL := action.Schema.IsResourceAction != nil && *action.Schema.IsResourceAction
+		switch {
+		case resourceURL && !recordLess:
+			return "which opens a URL for the user on no record: show it in IndexHeaderActions or CreateHeaderActions"
+		case !resourceURL && (recordLess || place == placeToolbar):
+			return "which opens a URL of a record: show it in RecordActions, EditHeaderActions or ViewHeaderActions"
 		}
 	default:
 		if place == placeToolbar {
@@ -329,9 +375,11 @@ func (r *Resource[M, U]) declareActions(ctx context.Context, declared *schema.Re
 	if declared.Table.RecordActions, err = actionSchema(ctx, r.actions.bound[placeRecord]); err != nil {
 		return err
 	}
-	declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar])
+	if declared.Table.ToolbarActions, err = actionSchema(ctx, r.actions.bound[placeToolbar]); err != nil {
+		return err
+	}
 
-	return err
+	return r.declareAdditions(ctx, declared)
 }
 
 // boundActions returns the resource's actions in place.
@@ -455,6 +503,24 @@ func findAction(items []bind.ActionItem, name string) (*bind.Action, bool) {
 	}
 
 	return nil, false
+}
+
+// clicking returns columns with the one named column running the record
+// action named action on a click, which the column took from the action's
+// type name before the resource read the action's own.
+func clicking(columns []schema.Column, column, action string) []schema.Column {
+	columns = slices.Clone(columns)
+	for i, shown := range columns {
+		var name string
+		if json.Unmarshal(shown.Props["name"], &name) != nil || name != column {
+			continue
+		}
+		props := maps.Clone(shown.Props)
+		props["action"], _ = json.Marshal(action)
+		columns[i].Props = props
+	}
+
+	return columns
 }
 
 // findActionOf returns the action of the type t among items.

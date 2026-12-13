@@ -58,7 +58,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		}
 		switch key {
 		case "search":
-			if len(table.Searchable)+len(table.SearchRelated) > 0 {
+			if len(table.Searchable)+len(table.SearchRelated) > 0 || table.SearchQuery != nil {
 				query.Search = &value
 			}
 		case "sort":

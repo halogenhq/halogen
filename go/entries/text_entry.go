@@ -57,6 +57,58 @@ func NewRelationshipTextEntry[R any](relation *R, column string) *TextEntry {
 	return e
 }
 
+// NewCountTextEntry returns an entry of how many records relation, a
+// pointer to the probe's field of a relationship, relates to the record,
+// which the View page counts with the record. It is named after the
+// relationship and _count, meetups_count, which the model holds in its field
+// tagged model:"count", as table.NewCountTextColumn's:
+//
+//	MeetupsCount *int64 `json:"meetups_count,omitzero" model:"count"`
+//
+// It counts the records of the related model's resource in the panel, of
+// its scope outside its trash, and shows no value to a user whom that
+// resource doesn't let list them. An infolist alone holds it.
+func NewCountTextEntry[R any](relation *R) *TextEntry {
+	e := &TextEntry{}
+	e.ofAggregate(e, e, relation, "count", "")
+
+	return e
+}
+
+// NewExistsTextEntry returns an entry of whether relation relates any
+// record to the record, named after the relationship and _exists, held in
+// the field tagged model:"exists=comments", as NewCountTextEntry counts
+// them.
+func NewExistsTextEntry[R any](relation *R) *TextEntry {
+	e := &TextEntry{}
+	e.ofAggregate(e, e, relation, "exists", "")
+
+	return e
+}
+
+// NewSumTextEntry returns an entry of the sum of column over the records
+// that relation relates to the record, 0 when there are none, named after
+// the relationship, _sum_ and the column, held in the field tagged
+// model:"sum=meetups.price", as NewCountTextEntry counts them.
+func NewSumTextEntry[R any](relation *R, column string) *TextEntry {
+	e := &TextEntry{}
+	e.ofAggregate(e, e, relation, "sum", column)
+
+	return e
+}
+
+// NewAvgTextEntry returns an entry of the average of column over the
+// records that relation relates to the record, or the placeholder when none
+// has a value, named after the relationship, _avg_ and the column, held in
+// the field tagged model:"avg=meetups.price", as NewCountTextEntry counts
+// them.
+func NewAvgTextEntry[R any](relation *R, column string) *TextEntry {
+	e := &TextEntry{}
+	e.ofAggregate(e, e, relation, "avg", column)
+
+	return e
+}
+
 // NewComputedTextEntry returns an entry named name, which also gives its
 // default label, of what state computes from a record of M. Name it apart
 // from the form's fields:

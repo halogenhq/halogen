@@ -226,18 +226,33 @@ func TestTheVerificationPromptSendsTwoLinksAMinute(t *testing.T) {
 	mail.AssertQueuedTimes[auth.VerificationEmail](2)
 }
 
-func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) {
+// loginForm returns the names, headings and text of the login form's components.
+func loginForm(t *testing.T) string {
+	t.Helper()
 	form := tests.New(t).Get("/admin/login").AssertOK().Prop[struct {
 		Components []struct {
 			Name    string `json:"name"`
+			Heading string `json:"heading"`
 			Content string `json:"content"`
 		} `json:"components"`
 	}]("form")
 	var shown []string
 	for _, component := range form.Components {
-		shown = append(shown, component.Name+component.Content)
+		shown = append(shown, component.Name+component.Heading+component.Content)
 	}
-	if got := strings.Join(shown, ","); got != "For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
+
+	return strings.Join(shown, ",")
+}
+
+func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) {
+	if got := loginForm(t); got != "For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
+		t.Errorf("the login's form is %s", got)
+	}
+}
+
+func TestAPublicDeploymentTellsItsVisitorsWhatSharingItMeans(t *testing.T) {
+	t.Setenv("DEMO_NOTICE", "The demo resets every night.")
+	if got := loginForm(t); got != "A public demo,For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
 		t.Errorf("the login's form is %s", got)
 	}
 }

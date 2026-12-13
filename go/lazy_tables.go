@@ -146,15 +146,7 @@ func lazyKeys(rawQuery string, limit int) []string {
 // withoutLazy removes the table's lazy columns from the rows of records, a
 // list's page, which receives their values apart from its rows.
 func withoutLazy(records schema.Records, names []string) {
-	var rows []schema.ResourceRecord
-	switch {
-	case records.Paginator != nil:
-		rows = records.Paginator.Data
-	case records.Simple != nil:
-		rows = records.Simple.Data
-	case records.Cursor != nil:
-		rows = records.Cursor.Data
-	}
+	rows := recordRows(records)
 	for _, row := range rows {
 		for _, name := range names {
 			delete(row, name)

@@ -44,7 +44,7 @@ If the carrier handles pagination, pass the accepted `SourceQuery` to its API. `
 
 For a paginated table, include the key in `Sortable` even if its header offers no sort. Halogen adds it in ascending order when the requested sort omits it. With no other sort, the key orders the page on its own. Honor each level in order so tied prices keep the same services on either side of a page break.
 
-Registration rejects operations the source doesn't support, cursor pagination and column summaries. Use `halogentest.AssertPanelBoots(t, panel)` to check the declaration in a test.
+Registration rejects a sort, search or filter the source doesn't support, and what only a model's query can do: cursor pagination, column summaries, [tabs](tabs.md), [groups](grouping.md) and [reordering](reordering.md). Use `halogentest.AssertPanelBoots(t, panel)` to check the declaration in a test.
 
 ## Choose count behavior
 

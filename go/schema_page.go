@@ -3,6 +3,7 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -40,6 +41,7 @@ const pageShow = "Halogen/Pages/Show"
 //		SubmitFor(policies.UpdateSettings)
 type Page[D any, U auth.Authenticatable] struct {
 	title           string
+	titleLabel      *i18n.Label
 	slug            string
 	in              *Cluster
 	subheading      string
@@ -54,7 +56,9 @@ type Page[D any, U auth.Authenticatable] struct {
 	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
 	redirect        func(ctx context.Context, user *U, data D) (string, error)
 	subscription    *bool
-	heading         func(user *U, data *D) string
+	heading         func(ctx context.Context, user *U, data *D) string
+	// versions keeps a record page's form to its record's version.
+	versions        *pageVersions
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
 	headerActions   []ActionItem
@@ -67,6 +71,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	bootErr      error
 	declared     schema.Form
 	inputs       []bind.Input
+	entries      []bind.Entry
 	adjustments  []bind.Adjustment
 	boundHeader  []bind.ActionItem
 	formActions  []bind.FormAction
@@ -85,10 +90,13 @@ type pageNavigation struct {
 	label   func(ctx context.Context) string
 }
 
-// NewPage returns a schema page titled title, at the slug that the naming
-// rule gives the title, which the users whom access allows open.
-func NewPage[D any, U auth.Authenticatable](title string, access func() auth.Ability[U]) *Page[D, U] {
-	return &Page[D, U]{title: title, slug: Kebab(title), access: access}
+// NewPage returns a schema page titled title, words or a catalog's label,
+// which reads in the request's locale, at the slug that the naming rule
+// gives the title's words, which the users whom access allows open.
+func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
+	words, label := wordsOf(title)
+
+	return &Page[D, U]{title: words, titleLabel: label, slug: Kebab(words), access: access}
 }
 
 // Slug serves the page at slug under the panel, in place of its title's.
@@ -137,9 +145,10 @@ func (pg *Page[D, U]) NavigationIcon(icon schema.Icon) *Page[D, U] {
 	return pg
 }
 
-// NavigationGroup puts the page's item in the sidebar's group labeled label.
-func (pg *Page[D, U]) NavigationGroup(label string) *Page[D, U] {
-	pg.navigation.group = label
+// NavigationGroup puts the page's item in the sidebar's group labeled
+// label: words, or a catalog's label.
+func (pg *Page[D, U]) NavigationGroup[T i18n.Words](label T) *Page[D, U] {
+	pg.navigation.group, _ = wordsOf(label)
 
 	return pg
 }
@@ -235,7 +244,7 @@ type badgedPage interface {
 // a *Page.
 type PanelPage[U auth.Authenticatable] interface {
 	pageSlug() string
-	pageTitle() string
+	pageTitle(ctx context.Context) string
 	pageIcon() schema.Icon
 	boot() error
 	allows(ctx context.Context) error
@@ -262,7 +271,14 @@ func (pg *Page[D, U]) uploadInputs() []bind.Input {
 	return append(slices.Clone(pg.inputs), modalInputs(pg.boundHeader)...)
 }
 
-func (pg *Page[D, U]) pageTitle() string { return pg.title }
+// pageTitle returns the page's title in the locale of ctx.
+func (pg *Page[D, U]) pageTitle(ctx context.Context) string {
+	if pg.titleLabel != nil {
+		return pg.titleLabel.Message(ctx)
+	}
+
+	return pg.title
+}
 
 func (pg *Page[D, U]) pageIcon() schema.Icon { return pg.navigation.icon }
 
@@ -293,7 +309,7 @@ func (pg *Page[D, U]) boot() error {
 		if bound, err = pg.form(probe, p); err != nil {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's form: %w", pg.slug, err))
 		}
-		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
+		pg.declared, pg.inputs, pg.adjustments, pg.entries = bound.Schema, bound.Inputs, bound.Adjustments, bound.Entries
 	}
 	if pg.tableProblem != nil {
 		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.tableProblem))
@@ -306,7 +322,7 @@ func (pg *Page[D, U]) boot() error {
 
 // allows returns nil when the user on ctx may open the page.
 func (pg *Page[D, U]) allows(ctx context.Context) error {
-	return authorizeWith(ctx, pg.access)
+	return authorizeWith(ctx, grantedWith(ctx, pg.ability(), pg.access))
 }
 
 // submitDenial returns the message of the denial that keeps the user on ctx
@@ -332,7 +348,7 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 		return navigationEntry{}, false, err
 	}
 	url := base + "/" + pg.path()
-	label := pg.title
+	label := pg.pageTitle(ctx)
 	if pg.navigation.label != nil {
 		label = pg.navigation.label(ctx)
 	}
@@ -416,7 +432,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 	}
 	page := schema.Page{
 		Slug:         pg.path(),
-		Title:        pg.title,
+		Title:        pg.pageTitle(r),
 		Form:         form,
 		HasSubmit:    new(pg.submit != nil && denial == nil),
 		SubmitDenial: denial,
@@ -434,14 +450,28 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		FileURLs:  schema.FileURLs{},
 		IsProfile: p.profile == PanelPage[U](pg),
 	}
-	p.profileFactors(r, &props)
+	if err := p.profileFactors(r, &props); err != nil {
+		return web.Fail(err)
+	}
 	if data != nil {
 		record, err := pg.record(data, access)
 		if err != nil {
 			return web.Fail(err)
 		}
+		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
+			return web.Fail(err)
+		}
 		if props.FileURLs, err = fileURLsOf(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
+		}
+		if pg.versions != nil && *page.HasSubmit {
+			version, err := pg.versions.version(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if record["version"], err = json.Marshal(version); err != nil {
+				return web.Fail(err)
+			}
 		}
 		props.Record = schema.NewNullable(record)
 	}
@@ -462,7 +492,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		props.SubNavigation = items
-		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(p.base(r)), {Title: props.Page.Title}}
+		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(r, p.base(r)), {Title: props.Page.Title}}
 		if widgets == nil {
 			widgets = inertia.Props{}
 		}
@@ -522,6 +552,33 @@ func (pg *Page[D, U]) record(data *D, access bind.Access) (schema.ResourceRecord
 	return record, nil
 }
 
+// showEntries adds the states of the form's entries that the user sees on
+// the page of operation to record, and their URLs to urls, as a resource's
+// form shows its entries beside its fields.
+func (pg *Page[D, U]) showEntries(ctx context.Context, data *D, record schema.ResourceRecord, urls map[string]string, operation schema.Operation) error {
+	hidden, err := hiddenEntries(ctx, pg.entries, data)
+	if err != nil {
+		return err
+	}
+	var shown []bind.Entry
+	for _, entry := range pg.entries {
+		if entry.Lazy == "" && !hidden[entry.Name] && !entry.IsHiddenOn(operation) {
+			shown = append(shown, entry)
+		}
+	}
+	if len(shown) == 0 {
+		return nil
+	}
+	states, err := entryStates(ctx, data, shown)
+	if err != nil {
+		return err
+	}
+	maps.Copy(record, states.Values)
+	maps.Copy(urls, states.URLs)
+
+	return nil
+}
+
 // update submits the page's form, PATCH {panel}/{slug}, under its access
 // ability and the submit's, whose denial is a 403 with its message, to its
 // submit with the data that the fields' rules validated, in the panel's
@@ -556,6 +613,14 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// A record page's save that carries the version that the page showed
+	// compares it with its record's, locked until the save ends.
+	sent, versioned := "", false
+	if pg.versions != nil {
+		if sent, versioned, err = sentVersion(r); err != nil {
+			return web.Fail(err)
+		}
+	}
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
 		return web.Fail(err)
@@ -565,6 +630,12 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	}
 	var notification *Notification
 	submit := func(r *web.Request) error {
+		if versioned {
+			var err error
+			if r, err = pg.versions.lock(r, sent); err != nil {
+				return err
+			}
+		}
 		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
 		settled, _, err := storeForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
@@ -575,10 +646,14 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 		notification, err = pg.submit(r, auth.User[U](r), input)
 		return settled.settle(r, err)
 	}
-	if p.databaseTransactions {
+	if p.databaseTransactions || versioned && pg.versions.inDatabase(r) {
 		err = inWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
+	}
+	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+		inertia.Flash(r, "conflict", conflict.Conflict)
+		return web.Back()
 	}
 	if err != nil {
 		return pg.failed(p, r, err)
@@ -666,6 +741,7 @@ func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
 // user's password, which asks for the current one and logs the user out of
 // their other sessions.
 func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
+	p.checks.sets("Profile")
 	p.profile = page
 
 	return p.Pages(page)
@@ -723,7 +799,7 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 	}
 	url := base + "/" + p.profile.pageSlug()
 
-	return schema.MenuItem{Label: p.profile.pageTitle(), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
+	return schema.MenuItem{Label: p.profile.pageTitle(ctx), URL: &url, Icon: cmp.Or(p.profile.pageIcon(), "circle-user")}, true, nil
 }
 
 // sidebarPages returns the panel's pages but its profile, which leads the

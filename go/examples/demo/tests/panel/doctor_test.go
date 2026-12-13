@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
 
 	"demo/tests"
@@ -85,4 +86,22 @@ func TestAMissingTableOfNotificationsIsFlagged(t *testing.T) {
 	client.Command("halogen:doctor").
 		AssertSuccessful().
 		AssertErrorOutputContains("The database has no table of notifications")
+}
+
+func TestTheImportsTablesAreFlaggedWhenTheDatabaseLacksThem(t *testing.T) {
+	// The workflows run in the database, as WORKFLOW_STORE=database or no
+	// store outside the tests keeps them.
+	client := tests.New(t, laraveltest.Env(map[string]string{"WORKFLOW_STORE": "database"}))
+	client.Command("halogen:doctor --strict").AssertSuccessful()
+
+	ctx := client.Context()
+	for _, table := range []string{"imported_rows", "workflow_waits"} {
+		if err := schema.Drop(ctx, table); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.Command("halogen:doctor --strict").
+		AssertExitCode(1).
+		AssertErrorOutputContains("The database has no imported_rows table, which the `posts` import records its written rows in: run `halogen:install --imports` and migrate.").
+		AssertErrorOutputContains("The database has no `workflow_waits` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.")
 }

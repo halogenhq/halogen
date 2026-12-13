@@ -1,0 +1,151 @@
+---
+title: SelectFilter
+description: Filter records by one or several options, including enum values and authorized related records.
+type: reference
+related:
+  - tables/filter-basics
+  - tables/ternary-filter
+  - forms/relationship-select
+  - testing/tables
+prerequisites:
+  - tables
+filament: SelectFilter
+---
+
+`table.NewSelectFilter` keeps the records whose column holds one of the chosen options, and `table.NewRelationshipSelectFilter` those whose belongs-to relationship relates one of the chosen records.
+
+## Usage
+
+Offer product statuses and categories as independent restrictions. Several statuses match any of the chosen values.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/products.go#tables/select-filter/1]{meta='title="admin/products.go"'}
+
+**Binds to:** a field of the probe that a form's `Select` writes, and its nullable equivalent, or a pointer to a belongs-to relationship's field and a text column of its related model, named as the table holds it.
+
+**Checked at boot:** a select filter needs its options, and a relationship filter its title among the related model's columns and a belongs-to relationship:
+
+```text
+laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource: its table: models.Category has no email column to show its records by
+```
+
+## Options
+
+| Option | Method | Takes | Does |
+|---|---|---|---|
+| [Choices](#options-1) | `Options` | `...schema.SelectOption` | Sets the choices. |
+| [Enum choices](#enum_options) | `EnumOptions` | Values with a `Label` method | Sets an enum's values as the choices. |
+| [Empty value text](#placeholder) | `Placeholder` | `string` | Names the choice that keeps everything, "All" by default. |
+| [Multiple choices](#multiple) | `Multiple` | Nothing | Lets the user pick several choices. |
+| [Empty choice](#has_empty_option) | `EmptyOption` | Nothing | Adds a choice for the records without a value. |
+| [Empty choice label](#empty_option_label) | `EmptyOptionLabel` | `string` | Names that choice, "None" by default. |
+| [Search](#searchable) | `Searchable` | Nothing | Adds a search field to the choices. |
+| [Default value](#default) | `Default` | A value, or a list of values | Opens the list filtered. |
+| [Relationship choices](#selectfilterrelationship) | `table.NewRelationshipSelectFilter` | A relationship field and a title column | Offers the related records. |
+| [Initial related choices](#preload) | `Preload` | Nothing | Loads a searchable relationship filter's first records with the page. |
+| [Related choice scope](#query_with) | `QueryFunc` | `func(*model.Builder[R], *U) *model.Builder[R]` | Narrows the related records offered. |
+| [Related choice labels](#option_label_with) | `OptionLabelFunc` | `func(*R) string` | Labels each related record. |
+
+Also use the shared [filter options](filter-basics.md).
+
+## Choices
+
+### Choices [#options-1]
+
+Set the choices with `form.Option(value, label)`, in display order, each value one of the column's as text. The list ignores any other value in the URL. A select filter without choices stops the boot, which asks for `Options`.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/3]{meta='title="admin/orders.go"'}
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Options)
+
+### Enum choices [#enum_options]
+
+Call `EnumOptions` with an enum's values, which supply the choices in that order, each labelled by its `Label` method, as Shop's statuses are.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/4]{meta='title="admin/products.go"'}
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.EnumOptions)
+
+### Empty value text [#placeholder]
+
+Name the unrestricted choice with `Placeholder`. The translated default is **All**.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Placeholder)
+
+### Multiple choices [#multiple]
+
+Call `Multiple` to match any selected value, encoded with repeated `filter[name][]` keys. An empty-value choice can't combine with it, and the boot refuses the combination with `a multiple select filter can't have an empty option`.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Multiple)
+
+### Empty choice [#has_empty_option]
+
+Call `EmptyOption` to offer the records without a value or a related record. The URL encodes this choice as `__empty`. A multiple select can't also offer it.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/5]{meta='title="admin/categories.go"'}
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.EmptyOption)
+
+### Empty choice label [#empty_option_label]
+
+Set the label of the empty-value choice with `EmptyOptionLabel`. It defaults to **None**.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.EmptyOptionLabel)
+
+### Search [#searchable]
+
+Call `Searchable` to search the choices. A relationship filter searches its related records on the server, and loads none with the page unless it preloads them. A control of eight or more choices offers a search too, and past 100 choices it renders the visible ones as the user moves through them.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Searchable)
+
+### Default value [#default]
+
+Set an initial option, or a list for a multiple filter. It applies while the URL sets none of the table's filters.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/6]{meta='title="admin/orders.go"'}
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Default)
+
+## Relationship choices [#selectfilterrelationship]
+
+Pass a pointer to the probe's field of a belongs-to relationship and the related model's text title column. The filter offers the related records only through the related model's resource in the panel, to the users whom it lets `ViewAny`, and from its query scope, which leaves out the soft-deleted records. The page carries the first 50 records, ordered by title. A filter of more searches them on the server as the user types, and labels the chosen ones in one query. A relationship of another kind stops the boot.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#NewRelationshipSelectFilter)
+
+### Initial related choices [#preload]
+
+Call `Preload` to put the first 50 related records on the page, where a searchable relationship filter loads them as the user types.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/7]{meta='title="admin/orders.go"'}
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.Preload)
+
+### Related choice scope [#query_with]
+
+Narrow the related records with a function that takes their query and the panel's user. The filter's search, its first records and the labels of the chosen ones all come from the narrowed query. A key of a record that the function leaves out matches no record, so a hand-written URL can't reach past the choices, and a guest, who is offered none, matches no record either.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/8]{meta='title="admin/products.go"'}
+
+A function over another model than the relationship's stops the boot.
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.QueryFunc)
+
+### Related choice labels [#option_label_with]
+
+Label each related record with a function over it, such as a customer's name and email. The search still looks in the title column, which orders the records too.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/admin/filters.go#tables/select-filter/9]{meta='title="admin/orders.go"'}
+
+[API reference](https://pkg.go.dev/halogenhq.dev/halogen/table#SelectFilter.OptionLabelFunc)
+
+## Testing
+
+Pass choices in the URL, `filter[status]=draft`, and related keys the same way, `filter[category]=3`. Test that a choice the user isn't offered can't widen the resource's scope. [Test tables](../testing/tables.md) covers the response helpers.
+
+::include[../../../go/examples/shop/docs/tables/select-filter/tests/products_test.go#tables/select-filter/10]{meta='title="tests/products_test.go"'}
+
+## See also
+
+- How-to: [Lay out filters](filter-layout.md)
+- Reference: [Filter basics](filter-basics.md)
+- Explanation: [Tables, queries and filters](index.md)
+- Testing: [Test tables](../testing/tables.md)

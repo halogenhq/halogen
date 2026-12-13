@@ -1,14 +1,13 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"time"
-
-	"go.laravel.com/urls"
 )
 
 // defaultTimebox is the timebox unless the panel's Timebox sets one: above
@@ -27,6 +26,7 @@ type accountOptions struct {
 	loginSlug                  string
 	requestPasswordResetSlug   string
 	resetPasswordSlug          string
+	registrationSlug           string
 	timebox                    time.Duration
 	withoutRevealablePasswords bool
 	emailVerification          bool
@@ -36,6 +36,7 @@ type accountOptions struct {
 // LoginRouteSlug sets the login page's path segment, login unless set, as
 // LoginRouteSlug("sign-in") serves it at {panel}/sign-in.
 func (p *Panel[U]) LoginRouteSlug(slug string) *Panel[U] {
+	p.checks.sets("LoginRouteSlug")
 	p.account.loginSlug = p.accountSlug(slug)
 
 	return p
@@ -44,6 +45,7 @@ func (p *Panel[U]) LoginRouteSlug(slug string) *Panel[U] {
 // RequestPasswordResetRouteSlug sets the path segment of the page that asks
 // for a reset link, forgot-password unless set.
 func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
+	p.checks.sets("RequestPasswordResetRouteSlug")
 	p.account.requestPasswordResetSlug = p.accountSlug(slug)
 
 	return p
@@ -52,7 +54,17 @@ func (p *Panel[U]) RequestPasswordResetRouteSlug(slug string) *Panel[U] {
 // ResetPasswordRouteSlug sets the path segment of the page that sets a new
 // password, reset-password unless set: the link opens {panel}/{slug}/{token}.
 func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
+	p.checks.sets("ResetPasswordRouteSlug")
 	p.account.resetPasswordSlug = p.accountSlug(slug)
+
+	return p
+}
+
+// RegistrationRouteSlug sets the path segment of the sign-up page that
+// Registration offers, register unless set.
+func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
+	p.checks.sets("RegistrationRouteSlug")
+	p.account.registrationSlug = p.accountSlug(slug)
 
 	return p
 }
@@ -68,6 +80,7 @@ func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
 // time it took. A throttled attempt answers at once, since the throttle
 // counts by address and login whether or not the account exists.
 func (p *Panel[U]) Timebox(budget time.Duration) *Panel[U] {
+	p.checks.sets("Timebox")
 	if budget < time.Millisecond {
 		p.checks.problem(fmt.Errorf("the timebox %s isn't positive: give Timebox a millisecond or more", budget))
 	}
@@ -109,7 +122,7 @@ func (p *Panel[U]) loginPath() string {
 
 // loginURL returns the URL of loginPath.
 func (p *Panel[U]) loginURL(ctx context.Context) string {
-	return urls.To(ctx, p.loginPath())
+	return p.ownURL(ctx, p.loginPath())
 }
 
 // loginProblems returns the settings that need the panel's own login page
@@ -172,7 +185,12 @@ func (p *Panel[U]) resetPasswordSlug() string {
 // accountSlugs returns the path segments of the panel's account pages,
 // which no resource or page may take.
 func (p *Panel[U]) accountSlugs() []string {
-	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug()}
+	return []string{p.loginSlug(), p.requestPasswordResetSlug(), p.resetPasswordSlug(), p.registrationSlug()}
+}
+
+// registrationSlug returns the path segment of the sign-up page.
+func (p *Panel[U]) registrationSlug() string {
+	return cmp.Or(p.account.registrationSlug, "register")
 }
 
 // accountProblems returns what keeps the account pages from working.

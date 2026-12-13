@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
@@ -60,6 +59,9 @@ type members[U any] interface {
 	// belongs to it and may access it now: what a delivery under that
 	// tenant checks again before it reaches them.
 	membership(ctx context.Context, user *U, key string) (tenant.Current, bool, error)
+	// currentOf returns record, a pointer to a tenant, as a request under it
+	// keeps it, and false for a record of another model.
+	currentOf(record any) (tenant.Current, bool, error)
 }
 
 // Tenant gives the panel tenants of the model T, such as publications, as
@@ -74,6 +76,7 @@ type members[U any] interface {
 // user's default tenant; a user of none goes to the TenantRegistration
 // page, or gets a 403 when the panel has none.
 func (p *Panel[U]) Tenant[T any]() *Panel[U] {
+	p.checks.sets("Tenant")
 	p.tenancy = &tenants[U, T]{}
 
 	return p
@@ -86,6 +89,7 @@ func (p *Panel[U]) Tenant[T any]() *Panel[U] {
 // model or the field isn't a column of it, and with a TenantDomain, whose
 // host label is the route key.
 func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] {
+	p.checks.sets("TenantSlugAttribute")
 	p.tenantOptions.attribute = func() (reflect.Type, string, error) {
 		probe, t := bind.NewProbe[T]()
 		resolved, err := probe.Resolve(field(t))
@@ -102,6 +106,7 @@ func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] 
 // fails to boot when prefix isn't one path segment of letters, digits, -
 // and _.
 func (p *Panel[U]) TenantRoutePrefix(prefix string) *Panel[U] {
+	p.checks.sets("TenantRoutePrefix")
 	if !isSegment(prefix) {
 		p.checks.problem(fmt.Errorf("the tenants' route prefix %q isn't one path segment of letters, digits, - and _", prefix))
 	}
@@ -138,6 +143,7 @@ func (p *Panel[U]) TenantMiddleware(middleware ...web.Middleware) *Panel[U] {
 // and with a TenantSlugAttribute or a TenantRoutePrefix, which shape the
 // tenant's path.
 func (p *Panel[U]) TenantDomain(domain string) *Panel[U] {
+	p.checks.sets("TenantDomain")
 	if problem := tenant.DomainProblem(domain); problem != "" {
 		p.checks.problem(fmt.Errorf("%s", problem))
 	}
@@ -300,6 +306,16 @@ func (t *tenants[U, T]) membership(ctx context.Context, user *U, key string) (te
 	return tenant.Current{}, false, nil
 }
 
+func (t *tenants[U, T]) currentOf(record any) (tenant.Current, bool, error) {
+	typed, ok := record.(*T)
+	if !ok {
+		return tenant.Current{}, false, nil
+	}
+	current, err := t.current(typed)
+
+	return current, true, err
+}
+
 // current returns record as a request under it keeps it.
 func (t *tenants[U, T]) current(record *T) (tenant.Current, error) {
 	key, err := model.RouteKey(record, t.keyColumn)
@@ -387,17 +403,6 @@ func (p *Panel[U]) tenantGroup(member *routing.Router, register func(route *rout
 		group = member.Domain(p.tenantOptions.domain)
 	}
 	group.Middleware(append([]web.Middleware{web.MiddlewareFunc(p.identifyTenant)}, p.tenantOptions.middleware...)...).Group(register)
-}
-
-// ownURL returns the URL of path, a path of the panel's own, such as its
-// login page's: on APP_URL's host with a tenant domain, since the request
-// may be on a tenant's, and else on the request's.
-func (p *Panel[U]) ownURL(ctx context.Context, path string) string {
-	if p.tenancy != nil && p.tenantOptions.domain != "" {
-		return config.From(ctx).App.URL + path
-	}
-
-	return urls.To(ctx, path)
 }
 
 // redirectAcross answers with a redirect to url, which an Inertia visit

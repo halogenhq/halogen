@@ -69,19 +69,23 @@ const (
 // run names its parent resource and record and its own slug, unbound, and a
 // relation manager's its owner in its origin.
 type queuedRun struct {
-	ID        string         `json:"id"`
-	Origin    origin         `json:"origin"`
-	Parent    string         `json:"parent,omitzero"`
-	ParentKey string         `json:"parentKey,omitzero"`
-	Nested    string         `json:"nested,omitzero"`
-	Action    string         `json:"action"`
-	Label     string         `json:"label"`
-	Kind      queuedKind     `json:"kind"`
-	Keys      []string       `json:"keys"`
-	Versions  map[string]any `json:"versions,omitzero"`
-	Version   string         `json:"version,omitzero"`
-	Input     jsontext.Value `json:"input,omitzero"`
-	Chunk     int            `json:"chunk"`
+	ID        string `json:"id"`
+	Origin    origin `json:"origin"`
+	Parent    string `json:"parent,omitzero"`
+	ParentKey string `json:"parentKey,omitzero"`
+	Nested    string `json:"nested,omitzero"`
+	Action    string `json:"action"`
+	Label     string `json:"label"`
+	// SuccessTitle and FailureTitle are the action's own titles of a bulk
+	// run's toast, which the run's last job words.
+	SuccessTitle string         `json:"successTitle,omitzero"`
+	FailureTitle string         `json:"failureTitle,omitzero"`
+	Kind         queuedKind     `json:"kind"`
+	Keys         []string       `json:"keys"`
+	Versions     map[string]any `json:"versions,omitzero"`
+	Version      string         `json:"version,omitzero"`
+	Input        jsontext.Value `json:"input,omitzero"`
+	Chunk        int            `json:"chunk"`
 }
 
 // batchName names the run's batch: halogen.action.{resource}.{action}, or
@@ -177,15 +181,17 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 		input = encoded
 	}
 	run := queuedRun{
-		ID:       str.ULID(),
-		Origin:   located.originAt(r, pg.panel),
-		Action:   action.Schema.Name,
-		Label:    pg.panel.actionLabel(r, action),
-		Kind:     kind,
-		Keys:     keys,
-		Versions: versions,
-		Input:    input,
-		Chunk:    chunkOf(action, len(keys)),
+		ID:           str.ULID(),
+		Origin:       located.originAt(r, pg.panel),
+		Action:       action.Schema.Name,
+		Label:        pg.panel.actionLabel(r, action),
+		SuccessTitle: action.SuccessTitle,
+		FailureTitle: action.FailureTitle,
+		Kind:         kind,
+		Keys:         keys,
+		Versions:     versions,
+		Input:        input,
+		Chunk:        chunkOf(action, len(keys)),
 	}
 	if kind == queuedRecord {
 		run.Version = r.URL.Query().Get("version")
@@ -580,7 +586,7 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 			Status(StatusDanger), nil
 	}
 
-	return p.bulkSummary(ctx, run.Label, false, outcome), nil
+	return p.bulkSummary(ctx, run.Label, false, outcome, run.SuccessTitle, run.FailureTitle), nil
 }
 
 // progressed tells the pages of user that the run whose ID is id, a queued

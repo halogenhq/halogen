@@ -419,6 +419,7 @@ func (r *Resource[M, U]) downloadExport(p *Panel[U], req *web.Request) *web.Resp
 // answers that it expired, even before Prune deletes it. A retention that
 // isn't positive fails the panel's boot.
 func (p *Panel[U]) ExportsRetention(retention time.Duration) *Panel[U] {
+	p.checks.sets("ExportsRetention")
 	if retention <= 0 {
 		p.checks.problem(fmt.Errorf("the exports' retention %s isn't positive", retention))
 	}

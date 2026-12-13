@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	"demo/models"
+	"redirects"
 )
 
 // section is a section of the seed: its name, its parent's and its accent,
@@ -289,12 +290,12 @@ func newsroom(ctx context.Context) error {
 	// feed moved.
 	for _, p := range published[:3] {
 		to := postPath + p.Slug
-		redirect := models.Redirect{PostID: &p.ID, FromPath: to + "-first-look", ToPath: to}
+		redirect := redirects.Redirect{PostID: &p.ID, FromPath: to + "-first-look", ToPath: to}
 		if err := model.Create(ctx, &redirect); err != nil {
 			return err
 		}
 	}
-	feed := models.Redirect{FromPath: "/rss", ToPath: "/feed", Status: models.RedirectStatusPermanentRedirect}
+	feed := redirects.Redirect{FromPath: "/rss", ToPath: "/feed", Status: redirects.StatusPermanentRedirect}
 	if err := model.Create(ctx, &feed); err != nil {
 		return err
 	}

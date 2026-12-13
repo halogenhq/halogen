@@ -21,8 +21,11 @@ type IconColumn struct {
 	falseColor schema.Color
 	icons      []schema.ValueIcon
 	colors     []schema.ValueColor
+	labels     []schema.ValueLabel
+	iconOnly   bool
 	size       schema.IconSize
 	wrap       bool
+	newTab     bool
 	cells      cells
 }
 
@@ -106,6 +109,24 @@ func (c *IconColumn) Colors(colors ...schema.ValueColor) *IconColumn {
 	return c
 }
 
+// Labels sets the words of the values, as table.ValueLabel(true, "Live")
+// gives them, which show beside their icons, or with IconOnly, on hover and
+// focus of them, and name the icons to assistive technology. A later label
+// of a value replaces the earlier one.
+func (c *IconColumn) Labels(labels ...schema.ValueLabel) *IconColumn {
+	c.labels = bind.AddLabels(c.labels, labels)
+
+	return c
+}
+
+// IconOnly shows each icon alone, with its value's label on hover and
+// focus of it.
+func (c *IconColumn) IconOnly() *IconColumn {
+	c.iconOnly = true
+
+	return c
+}
+
 // Size sets the icons' size.
 func (c *IconColumn) Size(size schema.IconSize) *IconColumn {
 	c.size = size
@@ -149,6 +170,23 @@ func (c *IconColumn) IconFunc[M any](icon func(record *M) schema.Icon) *IconColu
 	return c
 }
 
+// URLFunc links each record's icon to the URL that url returns for it, in
+// place of the row's link, or to none for "" or a URL that isn't safe to
+// follow. The list runs it on the server, for each row.
+func (c *IconColumn) URLFunc[M any](url func(record *M) string) *IconColumn {
+	c.cells.over(reflect.TypeFor[M](), "URLFunc")
+	c.cells.url = func(record any) string { return url(record.(*M)) }
+
+	return c
+}
+
+// OpenURLInNewTab opens the URL of URLFunc in a new tab.
+func (c *IconColumn) OpenURLInNewTab() *IconColumn {
+	c.newTab = true
+
+	return c
+}
+
 func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	shown, base, err := c.resolve(probe)
 	if err != nil {
@@ -172,6 +210,9 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 	for _, color := range c.colors {
 		problems = append(problems, checkValues(field.Column, color.Value))
 	}
+	for _, label := range c.labels {
+		problems = append(problems, checkValues(field.Column, label.Value))
+	}
 	icon := &schema.IconColumn{
 		ColumnBase: base,
 		TrueIcon:   c.trueIcon,
@@ -180,10 +221,13 @@ func (c *IconColumn) bind(probe *bind.Probe) (bound, error) {
 		FalseColor: c.falseColor,
 		Icons:      c.icons,
 		Colors:     c.colors,
+		Labels:     c.labels,
 		Size:       c.size,
 	}
-	if c.boolean {
-		icon.Boolean = new(true)
+	for value, set := range map[**bool]bool{&icon.Boolean: c.boolean, &icon.IconOnly: c.iconOnly, &icon.OpenURLInNewTab: c.newTab} {
+		if set {
+			*value = new(true)
+		}
 	}
 	if c.sortable && isList(field.Type) {
 		problems = append(problems, fmt.Errorf("the %s column holds a list, which the table can't sort by: leave Sortable off", field.Column))

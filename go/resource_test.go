@@ -11,13 +11,16 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
@@ -272,14 +275,62 @@ func TestAResourceRefusesRulesOfAColumnThatNoFieldWritesAndATitleOutsideTheModel
 	}
 }
 
+func TestAResourceRefusesAVersionWithoutItsCheckAndASimpleResourcesPageHeaders(t *testing.T) {
+	err := halogen.NewResource[entry, user]().
+		Policy(open[entry]()).
+		Simple().
+		Version(func(e *entry) *int64 { return &e.ID }).
+		WithoutVersionCheck().
+		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title)) }).
+		CreateHeaderActions().
+		EditHeaderActions().
+		Boot()
+	for _, want := range []string{
+		"its Version names the column that versions the records, which WithoutVersionCheck doesn't check: remove one of them",
+		"a simple resource creates and edits its records in its list's modals, which have no header, so it has no CreateHeaderActions: remove it, or Simple to give the records their own pages",
+		"so it has no EditHeaderActions",
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error doesn't say %q:\n%v", want, err)
+		}
+	}
+}
+
 func TestAResourceRefusesAColumnThatRunsAnActionItsRowsLack(t *testing.T) {
 	err := halogen.NewResource[entry, user]().
 		Policy(open[entry]()).
 		Table(func(e *entry) *table.Table { return table.New(table.NewTextColumn(&e.Title).Action[archive]()) }).
 		Boot()
-	if want := "its table's column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "its table's title column runs the archive action on a click, which isn't among its RecordActions"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("the boot error doesn't say %q:\n%v", want, err)
 	}
+}
+
+// pinToBoard is a record action whose definition names it, which a cell runs.
+type pinToBoard struct{}
+
+func (pinToBoard) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Name("feature")
+}
+
+func (pinToBoard) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (pinToBoard) Handle(context.Context, *clipping, *staffer, struct{}) (*action.Result, error) {
+	return action.None(), nil
+}
+
+func TestACellRunsTheActionByTheNameItsDefinitionGives(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	store := editableClippings{clippings: clippings{rows: []clipping{{Name: "hanoi.png"}}}, versions: map[string]string{}}
+	resource := clippingResource(store).WithoutCreatePage().WithoutViewPage().
+		Table(func(c *clipping) *table.Table { return table.New(table.NewTextColumn(&c.Name).Action[pinToBoard]()) }).
+		RecordActions(action.NewRecordAction(pinToBoard{})).
+		EditHeaderActions()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).Resources(resource)
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	client.ActingAs(&staffer{ID: 1}).Get("/admin/clippings").AssertOK().
+		AssertProp("resource.table.columns.0.action", "feature")
 }
 
 func TestAnAutosavingResourceTellsTheEditPageItsPauseAndRefusesANegativeOne(t *testing.T) {

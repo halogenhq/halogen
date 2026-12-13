@@ -39,6 +39,15 @@
             [data-halogen-shell="app"] .content { display: flex; flex-direction: column; gap: var(--region-gap); max-width: var(--content-width); margin-inline: auto; padding: var(--page-padding); }
             [data-halogen-shell="auth"] { align-items: center; justify-content: center; padding: 1.5rem; }
             [data-halogen-shell="auth"] .card { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 24rem; }
+            [data-halogen-shell="auth"] h1 { margin: 0; text-align: center; font-size: 1.25rem; font-weight: 600; }
+            [data-halogen-shell="auth"] .field { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem; font-weight: 500; }
+            [data-halogen-shell="auth"] input:not([type="checkbox"]) { height: var(--control-h); padding-inline: 0.75rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-weight: 400; }
+            [data-halogen-shell="auth"] input:focus-visible, [data-halogen-shell="auth"] button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+            [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); font-size: 0.875rem; }
+            [data-halogen-shell="auth"] .check input { position: relative; }
+            [data-halogen-shell="auth"] .check input::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--hit)) / 2)); }
+            [data-halogen-shell="auth"] .error { margin: 0; color: var(--danger-text); font-weight: 400; }
+            [data-halogen-shell="auth"] button { height: var(--control-h); border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
             @media (min-width: 40rem) { [data-breakpoint="sm"] .sidebar { display: flex; } }
             @media (min-width: 48rem) { [data-breakpoint="md"] .sidebar { display: flex; } }
             @media (min-width: 64rem) { [data-breakpoint="lg"] .sidebar { display: flex; } }
@@ -79,6 +88,35 @@
                 </div>
             </div>
         </div>
+        {{- else if $shell.Login}}
+        {{- /*
+            The login page's form, which logs in as a plain form before the bundle runs: the login, the password and
+            "Remember me", labeled as the page's form labels them, or else as Halogen's catalog does, with the error
+            and the old input that a refused login flashes. A host's form that asks for more gets its other fields'
+            errors back once the bundle runs.
+        */}}
+        {{- with $shell.Login}}
+        <div data-halogen-shell="auth">
+            <form class="card" method="post" action="{{.URL}}" data-halogen-login>
+                {{csrfField}}
+                <h1>{{.Title}}</h1>
+                <div class="field">
+                    <label for="halogen-login-{{.Field}}">{{.FieldLabel}}</label>
+                    <input id="halogen-login-{{.Field}}" name="{{.Field}}" type="{{.FieldType}}" autocomplete="username" required autofocus value="{{old .Field .Default}}"{{if .Error}} aria-invalid="true" aria-describedby="halogen-login-error"{{end}}>
+                    {{- if .Error}}<p id="halogen-login-error" class="error">{{.Error}}</p>{{end}}
+                </div>
+                <div class="field">
+                    <label for="halogen-login-password">{{.PasswordLabel}}</label>
+                    <input id="halogen-login-password" name="password" type="password" autocomplete="current-password" required{{with .PasswordDefault}} value="{{.}}"{{end}}>
+                </div>
+                <label class="check">
+                    <input name="remember" type="checkbox" value="1"{{if old "remember"}} checked{{end}}>
+                    {{.RememberLabel}}
+                </label>
+                <button type="submit">{{.SubmitLabel}}</button>
+            </form>
+        </div>
+        {{- end}}
         {{- else if eq $shell.Kind "auth"}}
         <div data-halogen-shell="auth" aria-hidden="true">
             <div class="card">

@@ -31,7 +31,11 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		NavigationGroup(deskNewsroom).NavigationIcon("message-square").NavigationSort(2).
 		NavigationBadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
-			n, err := comments.ScopedQuery(ctx).WhereEq("status", models.CommentStatusPending).Count(ctx)
+			pending, err := comments.ScopedQuery(ctx)
+			if err != nil {
+				return nil, err
+			}
+			n, err := pending.WhereEq("status", models.CommentStatusPending).Count(ctx)
 			if err != nil || n == 0 {
 				return nil, err
 			}
@@ -75,7 +79,13 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
 				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
-				Density(schema.TableDensityComfortable)
+				Density(schema.TableDensityComfortable).
+				RecordColorFunc(func(c *models.Comment) schema.Color {
+					if c.Status == models.CommentStatusSpam {
+						return schema.ColorDanger
+					}
+					return ""
+				})
 		}).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).

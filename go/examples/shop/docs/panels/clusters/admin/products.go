@@ -1,0 +1,23 @@
+package admin
+
+//#region panels/clusters/2
+import (
+	"halogenhq.dev/halogen"
+
+	"shop/models"
+)
+
+// Products lists the catalog's products first among its members.
+func Products() *halogen.Resource[models.Product, models.User] {
+	return shopProducts().
+		Cluster(CatalogCluster).
+		NavigationIcon("package").
+		NavigationSort(1)
+}
+
+//#endregion panels/clusters/2
+
+// Categories files the products' shelves in the catalog after them.
+func Categories() *halogen.Resource[models.Category, models.User] {
+	return shopCategories().Cluster(CatalogCluster).NavigationIcon("folder-tree").NavigationSort(2)
+}

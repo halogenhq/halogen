@@ -1,0 +1,82 @@
+package table_test
+
+import (
+	"context"
+	"testing"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+)
+
+// near is the input of a custom filter, which its component writes.
+type near struct {
+	Venue int64 `json:"venue"`
+	Km    int   `json:"km"`
+}
+
+func TestACustomFilterNarrowsTheListByTheInputItsComponentWrites(t *testing.T) {
+	var narrowed []near
+	bound, err := bindTable(t, func(*story) *table.Table {
+		return table.New().Filters(table.NewCustomFilter("near", "VenueRadius").Label("Near a venue").AlwaysVisible().
+			Props(map[string]int{"zoom": 11}).
+			QueryWithFunc(func(query *model.Builder[story], _ *staff, input *near) *model.Builder[story] {
+				narrowed = append(narrowed, *input)
+				return query
+			}).
+			IndicatorsFunc(func(input *near) []*table.Indicator {
+				return []*table.Indicator{table.NewIndicator("Within the venue's reach").Removing(&input.Km)}
+			}))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	filter := mustJSON(t, bound.Schema.Filters[0])
+	want := `{"component":"VenueRadius","name":"near","label":"Near a venue","alwaysOn":true,"custom":"filter","props":{"zoom":11}}`
+	if !equalJSON(t, filter, want) {
+		t.Errorf("the filter's schema is %s, not %s", filter, want)
+	}
+	if err := halogentest.Validate("schema.schema.json#/$defs/CustomFilter", filter); err != nil {
+		t.Error(err)
+	}
+
+	near5 := schema.FilterValue{Fields: map[string]schema.FilterValue{"venue": {Value: "3"}, "km": {Value: "5"}}}
+	for _, test := range []struct {
+		value  schema.FilterValue
+		scoped bool
+	}{
+		{near5, true},
+		{schema.FilterValue{Fields: map[string]schema.FilterValue{"venue": {Value: "three"}}}, false},
+		{schema.FilterValue{Value: "1"}, false},
+	} {
+		constraints, err := bound.Filters[0].Constrain(context.Background(), test.value)
+		if err != nil || (len(constraints) == 1 && constraints[0].Op == bind.ConstraintScope) != test.scoped {
+			t.Errorf("the filter keeps %+v for %+v (%v)", constraints, test.value, err)
+		}
+		for _, constraint := range constraints {
+			if _, err := constraint.Scope(auth.WithUser(context.Background(), &staff{}), model.Query[story]()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(narrowed) != 1 || narrowed[0] != (near{Venue: 3, Km: 5}) {
+		t.Errorf("the query narrowed for %+v", narrowed)
+	}
+	chips, err := bound.Filters[0].Indicators(context.Background(), near5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mustJSON(t, chips); !equalJSON(t, got, `[{"label":"Within the venue's reach","removable":true,"field":"km"}]`) {
+		t.Errorf("the chips are %s", got)
+	}
+
+	if _, err := bindTable(t, func(*story) *table.Table {
+		return table.New().Filters(table.NewCustomFilter("near", "VenueRadius"))
+	}); err == nil {
+		t.Error("a custom filter without a query binds")
+	}
+}

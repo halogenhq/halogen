@@ -65,9 +65,43 @@ type Rules struct {
 	// EveryMergeTag keeps every merge tag, as a renderer keeps them for its
 	// values to replace.
 	EveryMergeTag bool
+	// Plugins are the plugins whose elements, nodes and marks the content
+	// keeps.
+	Plugins []Plugin
 
 	once   sync.Once
 	policy *bluemonday.Policy
+}
+
+// Plugin is a rich editor's plugin, whose TipTap extensions the renderer's
+// registry holds under Name: the HTML elements, the JSON nodes and the JSON
+// marks that they write, each with the attributes that the content keeps of
+// it. A URL attribute, such as href, keeps only the URLs that the editor's
+// links take, and a node's or a mark's attribute only a string, a number or
+// a boolean:
+//
+//	var Callouts = richcontent.Plugin{
+//		Name:     "callouts",
+//		Elements: map[string][]string{"aside": {"data-tone"}},
+//		Nodes:    map[string][]string{"callout": {"tone"}},
+//	}
+type Plugin struct {
+	Name     string
+	Elements map[string][]string
+	Nodes    map[string][]string
+	Marks    map[string][]string
+}
+
+// pluginAttributes returns the attributes of the plugins' node or mark of
+// kind, by the plugins' allowed, and false when none writes it.
+func (r *Rules) pluginAttributes(kind string, allowed func(Plugin) map[string][]string) ([]string, bool) {
+	for _, plugin := range r.Plugins {
+		if attributes, ok := allowed(plugin)[kind]; ok {
+			return attributes, true
+		}
+	}
+
+	return nil, false
 }
 
 // Block returns the custom block whose ID is id.

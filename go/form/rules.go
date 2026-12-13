@@ -7,6 +7,8 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -86,7 +88,12 @@ func (f *field[F]) ValidationMessage(kind RuleKind, message string) F {
 	return f.self
 }
 
-// UniqueIn checks a model column, ignoring the record being edited on its record page.
+// UniqueIn requires a value that no record of the model M holds in the
+// column that column points to, ignoring the record that a record page
+// edits, such as a sign-up's email among the users'. In a panel with
+// tenants, it checks the request's tenant's records alone when a resource
+// of the panel that tenants own keeps M's records, as that resource's own
+// Unique does.
 func (f *field[F]) UniqueIn[M, V any](column func(*M) *V) F {
 	return f.UniqueInWhere(column, nil)
 }
@@ -105,7 +112,11 @@ func (f *field[F]) UniqueInWhere[M, V any](column func(*M) *V, scope func(*model
 		}
 		return rule.Func(func(ctx context.Context, v validation.Field) error {
 			record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
-			return unique.Ignore(record).Validate(ctx, v)
+			checked := unique
+			if tenant, ok := bind.TenantUnique(ctx, reflect.TypeFor[M]()).(func(*model.Builder[M]) *model.Builder[M]); ok {
+				checked = checked.WhereGroup(tenant)
+			}
+			return checked.Ignore(record).Validate(ctx, v)
 		}), nil
 	})
 	return f.self
@@ -237,25 +248,10 @@ func (f *field[F]) Prohibits[V any](other *V) F {
 	})
 }
 
-// OneOf allows only one of values, as Laravel's in rule does. A Select
-// checks its options without it.
-func (t *TextInput) OneOf(values ...string) *TextInput {
-	t.textRules = append(t.textRules, rule.In(values...))
-
-	return t
-}
-
-// NotOneOf rejects each of values, as Laravel's not_in rule does.
-func (t *TextInput) NotOneOf(values ...string) *TextInput {
-	t.textRules = append(t.textRules, rule.NotIn(values...))
-
-	return t
-}
-
 // MultipleOf requires a number that is a multiple of n, which the input's
 // arrows then step by unless Step sets another interval.
 func (t *TextInput) MultipleOf[N rule.Number](n N) *TextInput {
-	t.textRules = append(t.textRules, rule.MultipleOf(n))
+	t.checks = append(t.checks, rule.MultipleOf(n))
 	if t.step == nil {
 		t.step = new(float64(n))
 	}
@@ -408,4 +404,46 @@ func valueText(value any) string {
 	}
 
 	return string(encoded)
+}
+
+// sentBoolean is rule.Boolean over the value that the request sent: Laravel
+// for Go's rules read the value that its binder bound, which takes "on" and
+// "yes" for true, so a boolean field would otherwise take a value that isn't
+// one.
+var sentBoolean validation.Rule = sentBooleanRule{}
+
+type sentBooleanRule struct{}
+
+func (sentBooleanRule) Validate(ctx context.Context, field validation.Field) error {
+	if sent, ok := sentAt(field.Input(), field.Path); ok {
+		field.Value = sent
+	}
+
+	return rule.Boolean.Validate(ctx, field)
+}
+
+// sentAt returns the value at path, such as speakers.1.confirmed, of the
+// request's input.
+func sentAt(input map[string]any, path string) (any, bool) {
+	var node any = input
+	for segment := range strings.SplitSeq(path, ".") {
+		switch parent := node.(type) {
+		case map[string]any:
+			child, ok := parent[segment]
+			if !ok {
+				return nil, false
+			}
+			node = child
+		case []any:
+			index, err := strconv.Atoi(segment)
+			if err != nil || index < 0 || index >= len(parent) {
+				return nil, false
+			}
+			node = parent[index]
+		default:
+			return nil, false
+		}
+	}
+
+	return node, true
 }

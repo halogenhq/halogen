@@ -9,6 +9,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/export"
 	"halogenhq.dev/halogen/export/xlsx"
 	"halogenhq.dev/halogen/form"
@@ -59,17 +60,30 @@ func Subscribers() *halogen.Resource[models.Subscriber, models.User] {
 				form.NewHidden(&s.Source).Default("panel"),
 			).Columns(2)
 		}).
+		// A reader's page: their address to copy, where they stand in the
+		// double opt-in, the editions they read and where they subscribed.
+		Infolist(func(s *models.Subscriber) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&s.Email).Icon("mail").InlineLabel().Copyable(),
+				entries.NewTextEntry(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
+				entries.NewComputedTextEntry("editions", func(s *models.Subscriber) any {
+					names := make([]string, len(s.Interests.V))
+					for i, key := range s.Interests.V {
+						names[i] = edition(key)
+					}
+					return names
+				}).List().Bulleted().Placeholder("No edition"),
+				entries.NewTextEntry(&s.Source).Label("Subscribed from"),
+				entries.NewTextEntry(&s.ConfirmedAt).Label("Confirmed").Since().DateTimeTooltip().Placeholder("Not yet"),
+			)
+		}).
 		Table(func(s *models.Subscriber) *table.Table {
 			return table.New(
 				// A bounced address or a reader who wrote in is looked up by
 				// the address alone, and by name apart from it.
 				table.NewTextColumn(&s.Email).Sortable().SearchableIndividually(),
 				table.NewTextColumn(&s.FirstName).Label("Name").Sortable().SearchableIndividually(),
-				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(
-					table.ValueColor(models.SubscriberStatusPending, schema.ColorWarning),
-					table.ValueColor(models.SubscriberStatusSubscribed, schema.ColorSuccess),
-					table.ValueColor(models.SubscriberStatusBounced, schema.ColorDanger),
-				),
+				table.NewTextColumn(&s.Status).Badge().Labels(statusLabels()...).Colors(statusColors()...),
 				table.NewTextColumn(&s.CreatedAt).Label("Subscribed").Date().Sortable(),
 			).
 				// A reader is looked up by their last name too, which the
@@ -201,6 +215,27 @@ func editions() []schema.SelectOption {
 	}
 
 	return options
+}
+
+// edition returns the name of the edition key, or the key of one that the
+// newsletter no longer has.
+func edition(key string) string {
+	for _, edition := range models.Editions {
+		if edition.Key == key {
+			return edition.Label
+		}
+	}
+
+	return key
+}
+
+// statusColors returns the color of each reader's status that has one.
+func statusColors() []schema.ValueColor {
+	return []schema.ValueColor{
+		table.ValueColor(models.SubscriberStatusPending, schema.ColorWarning),
+		table.ValueColor(models.SubscriberStatusSubscribed, schema.ColorSuccess),
+		table.ValueColor(models.SubscriberStatusBounced, schema.ColorDanger),
+	}
 }
 
 // statusLabels returns the label of each reader's status, by its value.

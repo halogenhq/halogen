@@ -12,6 +12,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -173,8 +174,6 @@ func (c *column[C]) Alignment(alignment schema.Alignment) C {
 	return c.self
 }
 
-// resolve resolves the column over probe and returns what it shows and its
-// base schema.
 // cells is what a column's functions give each record's cell, over the
 // model's records.
 type cells struct {
@@ -183,6 +182,7 @@ type cells struct {
 	color       func(record any) schema.Color
 	icon        func(record any) schema.Icon
 	description func(record any) string
+	url         func(record any) string
 	problems    []error
 }
 
@@ -224,6 +224,11 @@ func (c *cells) state(probe *bind.Probe, column string) (func(record any) *schem
 		if c.description != nil {
 			if description := c.description(record); description != "" {
 				state.Description = &description
+			}
+		}
+		if c.url != nil {
+			if url := c.url(record); url != "" && safeurl.IsSafe(url) {
+				state.URL = &url
 			}
 		}
 		if state == (schema.CellState{}) {
@@ -542,9 +547,9 @@ type bound struct {
 	render func(text string) string
 	// cell, when set, gives each record's cell its state.
 	cell func(record any) *schema.CellState
-	// action is the record action that a click on the cell runs, which the
-	// resource checks it offers.
-	action string
+	// action is the type of the record action that a click on the cell
+	// runs, which the resource checks it offers.
+	action reflect.Type
 	// editable, when set, is what a write of the column's cell checks.
 	editable *bind.Editable
 	// summaries is what the list computes of the column's values.

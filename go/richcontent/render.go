@@ -26,6 +26,7 @@ type Renderer struct {
 	rules    *Rules
 	colors   []*TextColor
 	blocks   []Block
+	plugins  []Plugin
 	schemes  []string
 	mergeTag func(name string) (string, bool)
 }
@@ -39,6 +40,14 @@ func NewRenderer() *Renderer {
 // CustomBlock renders the custom blocks of block's type.
 func (r *Renderer) CustomBlock(block Block) *Renderer {
 	r.blocks = append(r.blocks, block)
+
+	return r
+}
+
+// Plugin keeps the elements, nodes and marks of plugin, as the editor that
+// wrote the content does.
+func (r *Renderer) Plugin(plugin Plugin) *Renderer {
+	r.plugins = append(r.plugins, plugin)
 
 	return r
 }
@@ -74,7 +83,7 @@ func (r *Renderer) rulesOf() *Rules {
 		for i, color := range r.colors {
 			names[i] = color.name
 		}
-		r.rules = &Rules{Colors: names, Schemes: r.schemes, Blocks: r.blocks, Mentions: true, EveryMergeTag: true}
+		r.rules = &Rules{Colors: names, Schemes: r.schemes, Blocks: r.blocks, Plugins: r.plugins, Mentions: true, EveryMergeTag: true}
 	}
 
 	return r.rules

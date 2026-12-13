@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
 )
 
@@ -38,10 +39,22 @@ type User struct {
 	Locale *string `json:"locale"`
 	// Timezone is the IANA time zone they work in, such as Europe/Madrid, or
 	// nil for the panel's.
-	Timezone      *string   `json:"timezone"`
-	RememberToken *string   `json:"-"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	Timezone      *string `json:"timezone"`
+	RememberToken *string `json:"-"`
+	// AppAuthenticationSecret is the secret of the member's authenticator
+	// app, encrypted, while app authentication is on.
+	AppAuthenticationSecret *crypt.Encrypted[string] `json:"-"`
+	// AppAuthenticationLastStep is the last time step whose code passed, so
+	// that a code passes once.
+	AppAuthenticationLastStep *int64 `json:"-"`
+	// AppAuthenticationRecoveryCodes are the hashes of the unused recovery
+	// codes, encrypted.
+	AppAuthenticationRecoveryCodes *crypt.Encrypted[[]string] `json:"-"`
+	// HasEmailAuthentication is whether the panel mails the member a code as
+	// they log in.
+	HasEmailAuthentication bool      `json:"has_email_authentication" db:",default"`
+	CreatedAt              time.Time `json:"created_at"`
+	UpdatedAt              time.Time `json:"updated_at"`
 }
 
 var _ auth.MustVerifyEmail = User{}

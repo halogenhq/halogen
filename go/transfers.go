@@ -161,7 +161,7 @@ func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {
 		return err
 	}
 
-	return authorizeWith(ctx, r.policy.Export)
+	return authorizeWith(ctx, grantedWith(ctx, r.ability("export", false), r.policy.Export))
 }
 
 // authorizeImport returns nil when the user may import records: by the
@@ -170,7 +170,7 @@ func (r *Resource[M, U]) authorizeExport(ctx context.Context) error {
 func (r *Resource[M, U]) authorizeImport(ctx context.Context) error {
 	switch {
 	case r.policy.Import != nil:
-		return authorizeWith(ctx, r.policy.Import)
+		return authorizeWith(ctx, grantedWith(ctx, r.ability("import", false), r.policy.Import))
 	case r.imports != nil && r.imports.UpdateOnly:
 		return r.AuthorizeViewAny(ctx)
 	}
@@ -217,7 +217,7 @@ func (p *Panel[U]) transferRoutes(route *routing.Router, pages *resourcePages[U]
 	}
 	handle := pages.transferHandler(false)
 	route.Name(exportsRoute + ".").Group(func(route *routing.Router) {
-		route.Post("/exports", handle(transfers[U].storeExport)).Name("store")
+		route.Post("/exports", pages.refusingReadOnly(string(bind.BuiltinExport), handle(transfers[U].storeExport))).Name("store")
 		route.Get("/exports/streams/{token}", handle(transfers[U].streamExport)).Name("stream")
 	})
 	p.recordPageRoutes(route, pages, handle(transfers[U].downloadExport))

@@ -78,3 +78,41 @@ func TestALiveFieldThatThePageDoesntShowOrThatTheUserMayNotChangeIsRefused(t *te
 		}
 	}
 }
+
+func TestALiveFieldOfABlockRunsOverItsItemByItsPath(t *testing.T) {
+	var read map[string]jsontext.Value
+	title := bind.Input{Field: bind.Field{Column: "title"}, StateUpdated: func(_ context.Context, _ schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error) {
+		read = values
+		return schema.FormStatePatch{
+			State:  map[string]jsontext.Value{"summary": jsontext.Value(`"Filled"`)},
+			Fields: map[string]schema.FieldPatch{"summary": {Required: new(true)}},
+		}, nil
+	}}
+	summary := bind.Input{Field: bind.Field{Column: "summary"}}
+	sections := bind.Input{Field: bind.Field{Column: "sections"}, Items: &bind.Items{Blocks: true, Kinds: []bind.ItemKind{
+		{Block: "heading", Inputs: []bind.Input{{Field: bind.Field{Column: "content"}}}},
+		{Block: "story", Inputs: []bind.Input{title, summary}},
+	}}}
+	state := map[string]jsontext.Value{"sections": jsontext.Value(`[{"type":"heading","data":{"content":"News"}},{"type":"story","data":{"title":"Rust 2026","summary":""}}]`)}
+
+	patch, err := updateState(t.Context(), []bind.Input{sections}, OperationCreate, "sections.1.data.title", state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(read["title"]) != `"Rust 2026"` {
+		t.Errorf("the hook read %v, not its story's values", read)
+	}
+	got, err := json.Marshal(patch, json.Deterministic(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"fields":{"sections.1.data.summary":{"required":true}},"state":{"sections.1.data.summary":"Filled"}}`; string(got) != want {
+		t.Errorf("the patch is %s, not %s", got, want)
+	}
+	for _, field := range []string{"sections.0.data.title", "sections.7.data.title", "sections.1.title", "chapters.1.data.title"} {
+		_, err := updateState(t.Context(), []bind.Input{sections}, OperationCreate, field, state)
+		if status, ok := errors.AsType[*web.Error](err); !ok || status.Status != http.StatusNotFound {
+			t.Errorf("%s answers %v, not a 404", field, err)
+		}
+	}
+}

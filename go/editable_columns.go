@@ -89,15 +89,7 @@ func (pg *resourcePages[U]) labelCells(r *web.Request, records schema.Records) e
 	if err != nil {
 		return err
 	}
-	var rows []schema.ResourceRecord
-	switch {
-	case records.Paginator != nil:
-		rows = records.Paginator.Data
-	case records.Simple != nil:
-		rows = records.Simple.Data
-	case records.Cursor != nil:
-		rows = records.Cursor.Data
-	}
+	rows := recordRows(records)
 	for name, col := range columns {
 		rel := col.Relationship
 		if rel == nil {

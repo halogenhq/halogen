@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 
 	"demo/bootstrap"
@@ -30,6 +31,12 @@ var root = func() string {
 
 // New returns a client of The Forge, seeded.
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	return NewOf(t, bootstrap.Options(), with...)
+}
+
+// NewOf returns a client of The Forge whose options are options, seeded, as
+// a fixture that changes a panel of bootstrap.Options' builds it.
+func NewOf(t testing.TB, options laravel.Options, with ...laraveltest.Option) *laraveltest.Client {
 	env := map[string]string{
 		"APP_BASE_PATH": root,
 		"APP_NAME":      "The Forge",
@@ -47,7 +54,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.FakeDisk("local", "public"),
 	}, with...)
 
-	client := laraveltest.New(t, bootstrap.Options(), with...)
+	client := laraveltest.New(t, options, with...)
 	// SeedOnce builds server databases before FakeDisk installs each test's library.
 	if err := seeders.ArticleImages(client.Context()); err != nil {
 		t.Fatal(err)

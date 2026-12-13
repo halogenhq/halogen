@@ -105,6 +105,13 @@ func precognitive(err error) *web.Response {
 	case errors.Is(err, errPrecognitionValid):
 		res := web.NoContent()
 		res.Header.Set("Precognition-Success", "true")
+		if step, ok := errors.AsType[*stepValidated](err); ok {
+			header, err := step.header()
+			if err != nil {
+				return web.Fail(err)
+			}
+			res.Header.Set(formStateHeader, header)
+		}
 		return res
 	case err == nil:
 		return web.Fail(errors.New("halogen: a precognitive request's write wrote: a resource's writes must stop once the input is valid"))

@@ -7,16 +7,29 @@
 package bind
 
 import (
+	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"reflect"
 	"strings"
 	"unicode/utf8"
 
 	"go.laravel.com/db"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // RecordOnPage keys the record being edited by a record page on the request context.
 type RecordOnPage struct{}
+
+// TypeName returns the name that t's declaration states, without the type
+// arguments of an instance of a generic type: CheckLink for
+// CheckLink[models.User], whose Name holds its arguments' package paths.
+func TypeName(t reflect.Type) string {
+	name, _, _ := strings.Cut(t.Name(), "[")
+
+	return name
+}
 
 // Field is a model's column that a builder named by a pointer into the probe.
 type Field struct {
@@ -55,6 +68,47 @@ type Probe struct {
 	fields      []db.Field
 	formActions []FormAction
 	entries     []Entry
+	stepHooks   []StepHook
+	// stepHooksAllowed is whether the form that binds over the probe is a
+	// resource's create and edit form, whose wizard steps may run an
+	// AfterValidation.
+	stepHooksAllowed bool
+}
+
+// StepHook is a wizard step's AfterValidation: the step's label, the
+// columns of its fields, and the hook over the form's state on operation's
+// page, the values by column, which returns what it changed.
+type StepHook struct {
+	Step   string
+	Fields []string
+	Run    func(ctx context.Context, operation schema.Operation, values map[string]jsontext.Value) (schema.FormStatePatch, error)
+}
+
+// AllowStepHooks lets the form that binds over the probe run its wizard
+// steps' AfterValidation, as a resource's create and edit form does.
+func (p *Probe) AllowStepHooks() {
+	p.stepHooksAllowed = true
+}
+
+// AllowsStepHooks reports whether the form that binds over the probe may
+// run its wizard steps' AfterValidation.
+func (p *Probe) AllowsStepHooks() bool {
+	return p.stepHooksAllowed
+}
+
+// AddStepHook records hook, which the form that binds it takes with
+// TakeStepHooks.
+func (p *Probe) AddStepHook(hook StepHook) {
+	p.stepHooks = append(p.stepHooks, hook)
+}
+
+// TakeStepHooks returns the step hooks bound since the last call, and
+// forgets them.
+func (p *Probe) TakeStepHooks() []StepHook {
+	hooks := p.stepHooks
+	p.stepHooks = nil
+
+	return hooks
 }
 
 // NewProbe returns a probe of the model M and the pointer to it that a

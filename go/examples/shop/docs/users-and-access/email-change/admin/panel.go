@@ -1,6 +1,7 @@
 // Package admin holds the profile for "Verify email changes".
 package admin
 
+//#region users-and-access/profile/3
 //#region users-and-access/email-change/1
 import (
 	"halogenhq.dev/halogen"
@@ -17,3 +18,4 @@ func Panel() *halogen.Panel[models.User] {
 }
 
 //#endregion users-and-access/email-change/1
+//#endregion users-and-access/profile/3

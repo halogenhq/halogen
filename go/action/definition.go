@@ -55,6 +55,11 @@ type Definition[M, I any] struct {
 	selected             func(*I) any
 	undoable             bool
 	queued               bool
+	style                recordStyle[M]
+	countBadge           *countBadge
+	deniedMessage        string
+	successTitle         string
+	failureTitle         string
 }
 
 func newDefinition[M, I any]() *Definition[M, I] {
@@ -246,6 +251,10 @@ func (d *Definition[M, I]) formActionProblem() string {
 		return "has no key bindings: only a page's and a table's actions have"
 	case d.downloads:
 		return "downloads no file: only a record action downloads"
+	case d.optimistic != nil || d.optimisticFunc != nil:
+		return "patches no row: it runs on the form's state, which its Handle changes, so drop its Optimistic"
+	case d.style.isSet() || d.countBadge != nil:
+		return "reads no record and no badge for each request: give it a Label, an Icon, a Color or a CountBadge"
 	case d.visible != nil || d.disabled != nil || d.modalHeading != nil || d.modalDescription != nil || d.content != nil:
 		return "reads no record: its VisibleFunc, DisabledFunc, ModalHeadingFunc, ModalDescriptionFunc and Content are a record action's, so show it by its Authorize, and word its confirmation with ModalHeading and ModalDescription"
 	}
@@ -365,6 +374,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
 	d.bindLabel(action)
+	d.bindStyle(action)
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {
 		action.Schema.KeyBindings = new(written(d.keyBindings))
@@ -394,7 +404,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
-	return halogen.Kebab(TypeOf(action).Name())
+	return halogen.Kebab(bind.TypeName(TypeOf(action)))
 }
 
 // TypeOf returns the type of action, a value or a pointer to one, which an

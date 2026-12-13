@@ -1,0 +1,51 @@
+# {{ name }}
+
+The {{ title }} plugin of [Halogen](https://github.com/halogenhq/halogen) panels.
+
+## Installation
+
+Add the module to your application:
+
+```shell
+go get {{ module }}
+```
+
+Then add the plugin to the panel, in `admin/panel.go`:
+
+```go
+import {{ package }} "{{ module }}"
+
+halogen.NewPanel("admin", viewPanel()).
+	Plugins({{ package }}.New[models.User]())
+```
+
+The panel installs the rest: the plugin's settings{{ readme_installs }}, once for the application, whichever of its panels list the plugin.
+
+## Configuration
+
+`Install` reads each field of `Config` from an environment variable of its own, such as `{{ env }}_ENABLED`, into the application's services. The settings hold for every panel of the application, and `{{ package }}.ConfigOf(ctx)` returns them.
+{{ readme_database }}
+## Compatibility
+
+| halogenhq.dev/halogen | {{ module }} |
+|---|---|
+| {{ halogen_minor }} | 0.1 |
+
+## Development
+
+The module lives in `go/` and is released by its tags, `go/vX.Y.Z`, which the Go module proxy fetches. The tests run on SQLite in memory, or on the database that `DATABASE_URL` names:
+
+```shell
+cd go
+go vet ./...
+go test ./...
+DATABASE_URL=postgres://127.0.0.1/{{ snake }} go test ./...{{ readme_engines }}
+```
+{{ readme_frontend }}
+## Reporting a vulnerability
+
+Report a vulnerability privately through the repository's security advisories, not in an issue. A fixed release is published to the Go vulnerability database.
+
+## License
+
+Licensed under the [MIT license](LICENSE).

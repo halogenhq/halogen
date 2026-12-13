@@ -10,7 +10,8 @@ import (
 	"shop/policies"
 )
 
-// Categories is the catalog's shelves, in a tree. A category is a few
+// Categories is the catalog's shelves, in a tree, in the order of the
+// store's menu, which an admin arranges from the list. A category is a few
 // fields, so the list creates and edits them in its modal, with no page of
 // their own.
 func Categories() *halogen.Resource[models.Category, models.User] {
@@ -27,6 +28,8 @@ func Categories() *halogen.Resource[models.Category, models.User] {
 		NavigationGroup(catalog).
 		NavigationSort(2).
 		RecordTitleAttribute(func(c *models.Category) *string { return &c.Name }).
+		BeforeReorder(topLevelFirst).
+		AfterReorder(announceFirst).
 		Form(func(c *models.Category) *form.Form {
 			return form.New(
 				form.NewTextInput(&c.Name).Required().MaxLength(255),

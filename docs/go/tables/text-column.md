@@ -262,7 +262,7 @@ Return a `schema.Icon` to override the fixed icon for a record. The order's stat
 
 ### Cell action [#action]
 
-Register [`MarkAsShipped`](../actions/write-an-action.md) in `RecordActions` and use its type on the column. Halogen looks up the action by the kebab-case name of the type, `mark-as-shipped`. Keep that name on the action. A missing row action stops the panel at boot. The action's authorization and enabled state still apply.
+Register [`MarkAsShipped`](../actions/write-an-action.md) in `RecordActions` and give its type to `Action`. The cell runs the record action of that type under the action's own name, the one its definition's `Name` gives or else the type's in kebab case, `mark-as-shipped`. A type that the rows don't offer stops the panel at boot. The action's authorization and enabled state still apply.
 
 ::include[../../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/32]{meta='title="admin/columns.go"'}
 

@@ -30,6 +30,7 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000006_create_orders_table", Run: createOrdersTable},
 	{Name: "0001_01_01_000007_create_order_items_table", Run: createOrderItemsTable},
 	{Name: "2026_12_10_001000_index_the_lists_and_relations", Run: indexTheListsAndRelations},
+	{Name: "2026_12_10_004000_add_deleted_at_to_customers_table", Run: addDeletedAtToCustomersTable},
 	{Name: "2026_12_10_004001_add_lock_version_to_orders_table", Run: addLockVersionToOrdersTable},
 	{Name: "2026_12_10_006000_create_tags_table", Run: createTagsTable},
 	{Name: "2026_12_10_006001_create_product_tag_table", Run: createProductTagTable},
@@ -50,7 +51,9 @@ var All = []db.Migration{
 	{Name: "2026_12_10_014000_add_locale_and_timezone_to_users_table", Run: addLocaleAndTimezoneToUsersTable},
 	{Name: "2026_12_10_014001_create_stores_table", Run: createStoresTable},
 	{Name: "2026_12_10_014002_create_store_user_table", Run: createStoreUserTable},
+	secondFactors,
 	{Name: "2026_12_10_015000_create_saved_views_table", Run: createSavedViewsTable},
+	indexTheOrderLookups,
 	workflowTables,
 	{Name: "2026_12_10_019002_create_imported_rows_table", Run: createImportedRowsTable},
 }
@@ -223,6 +226,20 @@ func indexTheListsAndRelations(ctx context.Context) error {
 
 //#endregion tutorial/ship/3
 
+//#region resources/soft-deletes/1
+
+func addDeletedAtToCustomersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "customers", func(table *schema.Blueprint) {
+		// When a customer was deleted, which keeps them in the trash, with
+		// their orders.
+		table.Timestamp("deleted_at").Nullable()
+	})
+}
+
+//#endregion resources/soft-deletes/1
+
+//#region resources/stale-saves/1
+
 func addLockVersionToOrdersTable(ctx context.Context) error {
 	return schema.Alter(ctx, "orders", func(table *schema.Blueprint) {
 		// Counts an order's saves, so that two of the team saving it within
@@ -230,6 +247,8 @@ func addLockVersionToOrdersTable(ctx context.Context) error {
 		table.BigInteger("lock_version").Default(0)
 	})
 }
+
+//#endregion resources/stale-saves/1
 
 func createTagsTable(ctx context.Context) error {
 	return schema.Create(ctx, "tags", func(table *schema.Blueprint) {

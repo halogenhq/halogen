@@ -11,6 +11,7 @@ require (
 	go.opentelemetry.io/otel/sdk v1.47.0
 	golang.org/x/text v0.45.0
 	halogenhq.dev/halogen v0.0.0
+	redirects v0.0.0
 )
 
 require (
@@ -34,6 +35,7 @@ require (
 	github.com/jackc/pgx/v5 v5.12.0 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/joho/godotenv v1.5.1 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mazznoer/csscolorparser v0.2.0 // indirect
 	github.com/microcosm-cc/bluemonday v1.0.27 // indirect
@@ -74,3 +76,5 @@ require (
 )
 
 replace halogenhq.dev/halogen => ../..
+
+replace redirects => ./plugins/redirects

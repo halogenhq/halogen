@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -25,13 +26,6 @@ type PasswordConfirmed struct{ Panel, Actor, IP string }
 
 // PasswordConfirmationFailed records a refused confirmation.
 type PasswordConfirmationFailed struct{ Panel, Actor, IP string }
-
-const confirmedKey = "halogen.password_confirmed"
-
-type confirmed struct {
-	User string
-	At   time.Time
-}
 
 type requestKey struct{}
 type accountRequest struct {
@@ -60,6 +54,7 @@ func IsPasswordConfirmed(ctx context.Context) bool {
 
 // PasswordConfirmation sets how long a user's confirmation remains valid.
 func (a *Accounts[U, P]) PasswordConfirmation(timeout time.Duration) P {
+	a.set("PasswordConfirmation")
 	a.timeout = timeout
 	return a.panel
 }
@@ -71,7 +66,7 @@ func (a *Accounts[U, P]) AccountRequest(r *web.Request, next web.Next) *web.Resp
 		current.change = a.requestChange
 	}
 	if r.HasSession() && auth.Check(r) {
-		if last, ok := r.Session().Value[confirmed](confirmedKey); ok && last.User == auth.ID(r) {
+		if last, ok := r.Session().Value[accountsession.Confirmed](accountsession.ConfirmedKey); ok && last.User == auth.ID(r) {
 			age := date.Now(r).Sub(last.At)
 			current.recent = age >= 0 && age < a.timeout
 		}
@@ -242,7 +237,7 @@ func (a *Accounts[U, P]) confirm(r *web.Request) *web.Response {
 	if err := rate.Clear(r, limits[0].key); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Put(confirmedKey, confirmed{auth.ID(r), date.Now(r)})
+	r.Session().Put(accountsession.ConfirmedKey, accountsession.Confirmed{User: auth.ID(r), At: date.Now(r)})
 	r.Session().Forget(preparedKey)
 	dispatch(r, PasswordConfirmed{a.Path, auth.ID(r), r.IP()})
 	return a.RedirectIntended(r)

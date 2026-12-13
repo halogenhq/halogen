@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/gertd/go-pluralize v0.2.1
+	github.com/klauspost/compress v1.20.5
 	github.com/mazznoer/csscolorparser v0.2.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/oklog/ulid/v2 v2.1.2

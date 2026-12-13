@@ -1,0 +1,27 @@
+package plugins_test
+
+import (
+	"context"
+	"os"
+	"testing"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/halogentest"
+	"{{.RendererImport}}"
+
+	"{{.Module}}/{{.Package}}/plugins"
+	"{{.Module}}/models"
+)
+
+// Test{{.Plugin}}Conforms fails on what would stop a panel with the
+// {{.Title}} plugin from booting, its ID and schema version, its asset
+// module and the components that the module registers among them, and on
+// schemas and props that aren't what the contract and the components'
+// schemas in resources/js/halogen describe.
+func Test{{.Plugin}}Conforms(t *testing.T) {
+	panel := halogen.NewPanel[models.User]("{{.ID}}", func(context.Context, *models.User) error { return nil }).
+		Renderer({{.Renderer}}).
+		Plugins(plugins.{{.Plugin}}{})
+
+	halogentest.AssertPluginConforms(t, panel, "{{.ID}}", os.DirFS("../../resources/js/halogen"))
+}

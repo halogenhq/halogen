@@ -3,6 +3,7 @@ package action
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"io"
 	"reflect"
 
@@ -139,6 +140,20 @@ func (r *Result) Data(value any) *Result {
 
 	return r
 }
+
+// DataValue returns the application data that Data carries, as JSON, nil
+// without any, and the error of a value that doesn't encode.
+func (r *Result) DataValue() (jsontext.Value, error) {
+	if r.dataErr != nil {
+		return nil, fmt.Errorf("the action's data doesn't encode as JSON: %w", r.dataErr)
+	}
+
+	return r.data, nil
+}
+
+// IsPartial reports whether the run did part of its work, as Partial
+// returns.
+func (r *Result) IsPartial() bool { return r != nil && r.partial != nil }
 
 // Undo offers the record action A on the result toast when the record still permits it.
 func (r *Result) Undo[A any]() *Result {

@@ -1,8 +1,12 @@
 package halogen
 
 import (
+	"context"
 	"strconv"
 	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/internal/bind"
 )
@@ -61,5 +65,24 @@ func TestAnImportsWorkFilesNameItAndNoOtherFileDoes(t *testing.T) {
 		if id, ok := importOfWorkFile(file); ok {
 			t.Errorf("%s names the import %s", file, id)
 		}
+	}
+}
+
+func TestAQueuedBulkRunsToastKeepsTheActionsTitles(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{})
+	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
+	if problems := panel.languages.boot(); len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	action := &bind.Action{SuccessTitle: "Every reader got the email", FailureTitle: "Not every reader got the email"}
+	run := &queuedRun{Kind: queuedBulk, Label: "Email the readers", Keys: []string{"1", "2"}, Chunk: chunkOf(action, 2), SuccessTitle: action.SuccessTitle, FailureTitle: action.FailureTitle}
+
+	// A cancelled run attempted none of its records.
+	toast, err := panel.finishRun(client.Context(), run, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if toast.toast.Title != "Not every reader got the email" {
+		t.Errorf("the run's toast is titled %q", toast.toast.Title)
 	}
 }

@@ -29,6 +29,7 @@ const billingSlug = "billing"
 // The panel fails to boot without Tenant, and when the provider bills
 // another model than the panel's tenants.
 func (p *Panel[U]) TenantBillingProvider[T any](provider tenancy.BillingProvider[T]) *Panel[U] {
+	p.checks.sets("TenantBillingProvider")
 	p.tenantOptions.billing = providedBilling[T]{provider: provider}
 
 	return p
@@ -39,6 +40,7 @@ func (p *Panel[U]) TenantBillingProvider[T any](provider tenancy.BillingProvider
 // to boot when slug isn't one path segment of letters, digits, - and _, or
 // is a resource's or a page's.
 func (p *Panel[U]) TenantBillingRouteSlug(slug string) *Panel[U] {
+	p.checks.sets("TenantBillingRouteSlug")
 	if !isSegment(slug) {
 		p.checks.problem(fmt.Errorf("the tenants' billing route slug %q isn't one path segment of letters, digits, - and _", slug))
 	}

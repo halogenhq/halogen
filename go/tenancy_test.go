@@ -2,12 +2,16 @@ package halogen_test
 
 import (
 	"context"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
+	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
@@ -34,7 +38,7 @@ type editor struct {
 	ID int64 `json:"id"`
 }
 
-func (e editor) AuthIdentifier() string    { return "" }
+func (e editor) AuthIdentifier() string    { return strconv.FormatInt(e.ID, 10) }
 func (e editor) AuthPassword() string      { return "" }
 func (e editor) AuthRememberToken() string { return "" }
 
@@ -168,7 +172,10 @@ func (gatheringBills) IsSubscribed(context.Context, *gathering) (bool, error) {
 
 func TestASubscriptionNeedsAProviderOfTheTenants(t *testing.T) {
 	refuses(t, magazines().RequiresTenantSubscription(),
-		"it requires a tenant's subscription with no billing provider to tell it")
+		"halogen: the admin panel: the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider")
+	refuses(t, magazines().Resources(articles().WithoutTenantSubscription(), remarks().RequiresTenantSubscription()).
+		Pages(halogen.NewPage[preferences, editor]("Style guide", func() auth.Ability[editor] { return editors() }).RequiresTenantSubscription()),
+		"halogen: the admin panel: the articles resource, the remarks resource and the style-guide page say whether a tenant's subscription is required, which no billing provider confirms: add one with TenantBillingProvider")
 	refuses(t, magazines().TenantBillingProvider(gatheringBills{}),
 		"its billing provider bills gathering, and its tenants are magazine")
 	refuses(t, magazines().TenantBillingProvider(subscriptions{}).TenantBillingRouteSlug("articles").Resources(articles()),
@@ -248,5 +255,54 @@ func TestARecordOwnedThroughAJoinTableLinksTheTenants(t *testing.T) {
 		Table(func(g *gathering) *table.Table { return table.New(table.NewTextColumn(&g.Title)) })
 	if err := magazines().Resources(gatherings).Check(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// newMagazine is the form that registers a magazine, with its logo.
+type newMagazine struct {
+	Name string  `json:"name"`
+	Logo *string `json:"logo"`
+}
+
+func TestThePageThatRegistersATenantUploadsOutsideAnyTenant(t *testing.T) {
+	registration := halogen.NewPage[newMagazine, editor]("Register magazine", func() auth.Ability[editor] { return editors() }).
+		Form(func(m *newMagazine) *form.Form {
+			return form.New(form.NewTextInput(&m.Name).Required(), form.NewFileUpload(&m.Logo).Disk("public").Directory("logos"))
+		}).
+		SubmitFunc(func(context.Context, *editor, newMagazine) (*halogen.Notification, error) { return nil, nil })
+	panel := magazines().TenantRegistration(registration)
+	renderer := halogentest.NewFixtureRenderer()
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel.Renderer(renderer)}}, laraveltest.FakeDisk("local", "public"))
+	member := client.ActingAs(&editor{ID: 1}).WithHeader("Accept", "application/json")
+
+	response := member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"logo"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertOK()
+	if !strings.Contains(response.Body, `"token":`) {
+		t.Errorf("the upload answered %s", response.Body)
+	}
+	member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"name"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
+	member.Upload("/admin/uploads", url.Values{"resource": {"articles"}, "field": {"title"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
+}
+
+func TestATenantsRecordsAreQueriedUnderATenantAlone(t *testing.T) {
+	owned := articles()
+	panel := magazines().Resources(owned)
+	if err := panel.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owned.ScopedQuery(context.Background()); err == nil || err.Error() != "halogen: the articles resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant" {
+		t.Errorf("outside a tenant, the query fails with %v", err)
+	}
+	ctx, err := panel.InTenant(context.Background(), &magazine{ID: 1, Slug: "forge", Name: "The Forge"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owned.ScopedQuery(ctx); err != nil {
+		t.Errorf("under a tenant, the query fails with %v", err)
+	}
+	if _, err := panel.InTenant(context.Background(), &article{ID: 1}); err == nil || err.Error() != "halogen: the admin panel's tenants are *halogen_test.magazine, not *halogen_test.article" {
+		t.Errorf("a tenant of another model enters with %v", err)
+	}
+	if _, err := halogen.NewPanel("admin", editors()).InTenant(context.Background(), &magazine{ID: 1}); err == nil || err.Error() != "halogen: the admin panel has no tenants: name them with Tenant" {
+		t.Errorf("a panel without tenants enters one with %v", err)
 	}
 }

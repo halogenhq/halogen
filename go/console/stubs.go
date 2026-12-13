@@ -4,18 +4,22 @@ import (
 	"context"
 	"flag"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 )
 
 // Stubs is halogen:stubs, which copies the templates of the make:halogen-*
-// generators to stubs/halogen, where the generators read them from instead
-// of their own, so that the application changes what they write.
+// generators, Halogen's and those of each panel's renderer, to
+// stubs/halogen, where the generators read them from instead of their own,
+// so that the application changes what they write.
 type Stubs struct {
-	force bool
+	panels panels
+	force  bool
 }
 
 // Name returns the command's name.
@@ -41,20 +45,34 @@ func (s *Stubs) Run(ctx context.Context, c *console.Console) error {
 	if err != nil {
 		return err
 	}
-	written := 0
+	files := map[string][]byte{}
 	for _, name := range names {
-		target := filepath.Join(base, stubsDir, filepath.Base(name))
-		if _, err := os.Stat(target); err == nil && !s.force {
-			continue
-		}
 		data, err := stubs.ReadFile(name)
 		if err != nil {
 			return err
 		}
+		files[filepath.Base(name)] = data
+	}
+	if s.panels != nil {
+		for _, info := range s.panels() {
+			if info.Renderer == nil {
+				continue
+			}
+			for name, stub := range info.Renderer.Stubs() {
+				files[rendererStubFile(info.Renderer, name)] = []byte(stub)
+			}
+		}
+	}
+	written := 0
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		target := filepath.Join(base, stubsDir, name)
+		if _, err := os.Stat(target); err == nil && !s.force {
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(target, data, 0o644); err != nil {
+		if err := os.WriteFile(target, files[name], 0o644); err != nil {
 			return err
 		}
 		written++

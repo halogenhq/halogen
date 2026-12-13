@@ -1,5 +1,6 @@
 package admin
 
+//#region users-and-access/profile/2
 //#region users-and-access/email-change/3
 import (
 	"context"
@@ -68,3 +69,4 @@ func saveProfile(ctx context.Context, user *models.User, profile Profile) (*halo
 }
 
 //#endregion users-and-access/email-change/3
+//#endregion users-and-access/profile/2

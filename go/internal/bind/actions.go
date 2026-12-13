@@ -21,6 +21,9 @@ type ActionTarget struct {
 	Probe *Probe
 	Model reflect.Type
 	User  reflect.Type
+	// Resource is the resource that a panel adds an action of every
+	// resource to, nil for a resource's own actions.
+	Resource any
 }
 
 // ActionItem is an action or a group of actions, one of its fields set.
@@ -79,6 +82,7 @@ const (
 	BuiltinRestore     Builtin = "restore"
 	BuiltinForceDelete Builtin = "force-delete"
 	BuiltinCreate      Builtin = "create"
+	BuiltinReplicate   Builtin = "replicate"
 	// The built-ins of a relation manager, which link a record to the owner
 	// and unlink it.
 	BuiltinAttach     Builtin = "attach"
@@ -120,6 +124,11 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinCreate:
 		action.Schema.Icon = "plus"
+	case BuiltinReplicate:
+		// The naming rule's label, as an action of the host's has, which
+		// the catalog has no key for.
+		action.LabelKey, action.Schema.Label = "", "Replicate"
+		action.Schema.Icon, action.Schema.RequiresConfirmation = "copy", true
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = "link"
 	case BuiltinExport, BuiltinImport:
@@ -135,15 +144,6 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 	}
 
 	return action
-}
-
-// LabelCreate words a relation manager's Create for its related records'
-// model, "New post", unless its definition sets a label.
-func (a *Action) LabelCreate(model string) {
-	if a.Builtin != BuiltinCreate || a.LabelKey == "" {
-		return
-	}
-	a.LabelKey, a.LabelReplace = "resources.actions.new", map[string]string{"label": model}
 }
 
 // Action is an action bound to its resource: its schema, and what the panel
@@ -185,6 +185,10 @@ type Action struct {
 	// or for a URL action whether they see it. It is nil for a built-in,
 	// which the resource's policy authorizes.
 	Authorize func(ctx context.Context, record any) error
+	// Ability is the ability of the resource's policy that an action that
+	// the panel adds to every resource needs, which the panel checks before
+	// its Authorize, "" for a resource's own action.
+	Ability string
 	// Inputs are the fields of the action's modal, which Prepare validates
 	// and whose files a run stores.
 	Inputs []Input
@@ -216,6 +220,30 @@ type Action struct {
 	Downloads bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
+	// DeniedMessage is what a tooltip or a toast of a denial shows for a
+	// denial without a message of its own, "" for none.
+	DeniedMessage string
+	// Style, when set, returns the trigger's label, icon, color and badge
+	// on record, which the page shows in place of the action's.
+	Style func(ctx context.Context, record any) schema.RecordActionState
+	// CountBadge, when set, returns the badge on the trigger of an action
+	// on no record for the user on ctx, read on each request.
+	CountBadge func(ctx context.Context) (*schema.NavigationBadge, error)
+	// SuccessTitle and FailureTitle head a bulk run's toast in place of the
+	// panel's count, when it ran on every record or skipped some.
+	SuccessTitle, FailureTitle string
+	// Save is the built-in Edit's write in place of the model's update, a
+	// func(ctx context.Context, record *M, values db.Values) error, nil for
+	// the update.
+	Save any
+	// Delete is the built-in Delete's write in place of the model's delete,
+	// a func(ctx context.Context, record *M) error, nil for the delete.
+	Delete any
+	// Excluded are the columns that the built-in Replicate leaves out of the
+	// copy, and Mutate the func(data *halogen.FormData[M], record *M) that
+	// changes the copy's values, nil for none.
+	Excluded []string
+	Mutate   any
 	// Create is a relation manager's Create's write in place of the insert,
 	// a func(ctx context.Context, record *M) (*M, error) over the related
 	// model M, nil for the insert.

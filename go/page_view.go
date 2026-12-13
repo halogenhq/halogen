@@ -54,14 +54,21 @@ func (r *Resource[M, U]) bootEntries(probe *bind.Probe, p *M, form []bind.Entry)
 		return []error{fmt.Errorf("its infolist: %w", err)}
 	}
 	var problems []error
+	offered := func(named reflect.Type) bool {
+		_, inRecord := findActionOf(r.actions.bound[placeRecord], named)
+		_, inHeader := findActionOf(r.actions.bound[placeViewHeader], named)
+		return inRecord || inHeader
+	}
 	for _, entry := range infolist.Entries {
-		if entry.SuffixAction == nil {
-			continue
-		}
-		_, inRecord := findActionOf(r.actions.bound[placeRecord], entry.SuffixAction)
-		_, inHeader := findActionOf(r.actions.bound[placeViewHeader], entry.SuffixAction)
-		if !inRecord && !inHeader {
+		if entry.SuffixAction != nil && !offered(entry.SuffixAction) {
 			problems = append(problems, fmt.Errorf("its infolist's %s entry shows the %s action, which isn't one of its record actions: add it to RecordActions or ViewHeaderActions", entry.Name, entry.SuffixAction))
+		}
+	}
+	for _, adjustment := range infolist.Adjustments {
+		for _, header := range adjustment.Header {
+			if header.Named != nil && !offered(header.Named) {
+				problems = append(problems, fmt.Errorf("its infolist's section shows the %s action in its header, which isn't one of its record actions: add it to RecordActions or ViewHeaderActions", header.Named))
+			}
 		}
 	}
 	r.entries.infolist = &infolist
@@ -83,13 +90,14 @@ type recordEntries struct {
 // entryReads is a resource that shows its records' entries.
 type entryReads interface {
 	hasInfolist() bool
-	recordEntries(ctx context.Context, record any, operation schema.Operation, suffix suffixActions) (recordEntries, error)
+	recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error)
 	lazyEntries(ctx context.Context, record any, section string) (schema.EntryStates, error)
 }
 
-// suffixActions returns the action that entry shows after its value on
-// record, or nil.
-type suffixActions func(ctx context.Context, entry bind.Entry, record any) (*schema.EntryAction, error)
+// recordActions returns the record action that what, an entry or a
+// section, shows on record, the resource's action of type named or else
+// url, a URL action of its own, or nil when the record shows none.
+type recordActions func(ctx context.Context, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error)
 
 func (r *Resource[M, U]) hasInfolist() bool {
 	return r.entries.infolist != nil
@@ -98,7 +106,7 @@ func (r *Resource[M, U]) hasInfolist() bool {
 // recordEntries returns the entries of record's page of operation: the
 // infolist's, outside its lazy sections, on a View page that shows one, or
 // else the form's, with what the user on ctx may see of them.
-func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix suffixActions) (recordEntries, error) {
+func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operation schema.Operation, suffix recordActions) (recordEntries, error) {
 	shown := recordEntries{values: map[string]jsontext.Value{}, urls: map[string]string{}}
 	all := r.entries.form
 	if operation == schema.OperationView && r.entries.infolist != nil {
@@ -117,7 +125,11 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 		return shown, nil
 	}
 	infolist := r.entries.infolist
-	adjusted, err := bind.Adjust(ctx, infolist.Adjustments, schema.Form{Columns: infolist.Schema.Columns, Components: infolist.Schema.Components})
+	adjustments, err := recordAdjustments(ctx, infolist.Adjustments, record, suffix)
+	if err != nil {
+		return shown, err
+	}
+	adjusted, err := bind.Adjust(ctx, adjustments, schema.Form{Columns: infolist.Schema.Columns, Components: infolist.Schema.Components})
 	if err != nil {
 		return shown, err
 	}
@@ -126,7 +138,7 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 		if hidden[entry.Name] || entry.SuffixAction == nil && entry.SuffixURLAction == nil {
 			continue
 		}
-		action, err := suffix(ctx, entry, record)
+		action, err := suffix(ctx, "the "+entry.Name+" entry", entry.SuffixAction, entry.SuffixURLAction, record)
 		if err != nil {
 			return shown, err
 		}
@@ -148,6 +160,38 @@ func (r *Resource[M, U]) recordEntries(ctx context.Context, record any, operatio
 	return shown, nil
 }
 
+// recordAdjustments returns adjustments with what record changes of the
+// infolist for the user on ctx: without each layout whose VisibleFunc
+// doesn't hold on it, and with the headerActions of each section that shows
+// record actions in its header, as record offers them to the user.
+func recordAdjustments(ctx context.Context, adjustments []bind.Adjustment, record any, resolve recordActions) ([]bind.Adjustment, error) {
+	resolved := slices.Clone(adjustments)
+	for _, adjustment := range adjustments {
+		if adjustment.VisibleOn != nil && !adjustment.VisibleOn(record) {
+			resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, VisibleFor: func(context.Context) (bool, error) { return false, nil }})
+			continue
+		}
+		if len(adjustment.Header) == 0 {
+			continue
+		}
+		header := []schema.SectionHeaderAction{}
+		for _, action := range adjustment.Header {
+			shown, err := resolve(ctx, "a section's header", action.Named, action.URL, record)
+			if err != nil {
+				return nil, err
+			}
+			if shown != nil {
+				header = append(header, schema.SectionHeaderAction{Record: shown})
+			}
+		}
+		resolved = append(resolved, bind.Adjustment{Path: adjustment.Path, Props: func(context.Context) (map[string]any, error) {
+			return map[string]any{"headerActions": header}, nil
+		}})
+	}
+
+	return resolved, nil
+}
+
 // lazyEntries returns the states of the entries of the infolist's lazy
 // section whose key is section, on record, as the user on ctx may see them.
 func (r *Resource[M, U]) lazyEntries(ctx context.Context, record any, section string) (schema.EntryStates, error) {
@@ -166,16 +210,20 @@ func (r *Resource[M, U]) lazyEntries(ctx context.Context, record any, section st
 // statesOf returns the states of the entries among all that the lazy
 // section section holds, or that no lazy section holds when it is "", on
 // record's page of operation, but the hidden ones. It loads the
-// relationships that they read first.
+// relationships that they read and the aggregates that they show first.
 func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.Entry, hidden map[string]bool, operation schema.Operation, section string) (schema.EntryStates, error) {
 	states := schema.EntryStates{Values: map[string]jsontext.Value{}, URLs: map[string]string{}}
 	var shown []bind.Entry
 	var relations []bind.Relation
+	var aggregates []bind.Aggregate
 	for _, entry := range all {
 		if entry.Lazy != section || hidden[entry.Name] || entry.IsHiddenOn(operation) {
 			continue
 		}
 		shown = append(shown, entry)
+		if entry.Aggregate != nil {
+			aggregates = append(aggregates, *entry.Aggregate)
+		}
 		for _, relation := range entry.Relations {
 			if !slices.ContainsFunc(relations, func(loaded bind.Relation) bool { return loaded.Name == relation.Name }) {
 				relations = append(relations, relation)
@@ -187,6 +235,9 @@ func (r *Resource[M, U]) statesOf(ctx context.Context, record any, all []bind.En
 	}
 	stored := record.(*M)
 	if err := loadRelations(ctx, stored, relations); err != nil {
+		return states, err
+	}
+	if err := r.entryAggregates(ctx, stored, aggregates); err != nil {
 		return states, err
 	}
 
@@ -414,8 +465,8 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schem
 	if !ok {
 		return nil
 	}
-	shown, err := reads.recordEntries(r, record, schema.OperationView, func(ctx context.Context, entry bind.Entry, record any) (*schema.EntryAction, error) {
-		return pg.suffixAction(r, entry, record)
+	shown, err := reads.recordEntries(r, record, schema.OperationView, func(_ context.Context, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error) {
+		return pg.shownRecordAction(r, what, named, url, record)
 	})
 	if err != nil {
 		return err
@@ -473,22 +524,24 @@ func (pg *resourcePages[U]) formEntries(r *web.Request, record any, operation sc
 	return nil
 }
 
-// suffixAction returns the action that entry shows after its value on
-// record, as the user may see it, or nil when the record shows none.
-func (pg *resourcePages[U]) suffixAction(r *web.Request, entry bind.Entry, record any) (*schema.EntryAction, error) {
+// shownRecordAction returns the record action that what, an entry or a
+// section, shows on record, as the user may see it: the resource's action
+// of type named, or else url, a URL action of its own. It is nil when the
+// record shows none.
+func (pg *resourcePages[U]) shownRecordAction(r *web.Request, what string, named reflect.Type, url *bind.Action, record any) (*schema.EntryAction, error) {
 	var items []bind.ActionItem
-	if entry.SuffixURLAction != nil {
-		items = []bind.ActionItem{{Action: entry.SuffixURLAction}}
+	if url != nil {
+		items = []bind.ActionItem{{Action: url}}
 	} else {
 		for _, place := range []actionPlace{placeRecord, placeViewHeader} {
-			if action, ok := findActionOf(pg.placed(place), entry.SuffixAction); ok {
+			if action, ok := findActionOf(pg.placed(place), named); ok {
 				items = []bind.ActionItem{{Action: action}}
 				break
 			}
 		}
 	}
 	if len(items) == 0 {
-		return nil, fmt.Errorf("halogen: the %s entry's suffix action %s isn't one of the resource's record actions", entry.Name, entry.SuffixAction)
+		return nil, fmt.Errorf("halogen: %s's action %s isn't one of the resource's record actions", what, named)
 	}
 	state, err := pg.actionState(r, items[0].Action, record)
 	if err != nil {

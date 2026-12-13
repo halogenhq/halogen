@@ -151,7 +151,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 		user:    reflect.TypeFor[U](),
 		filters: reflect.TypeFor[F](),
 		bound: bind.Widget{
-			Name:        halogen.Kebab(t.Name()),
+			Name:        halogen.Kebab(bind.TypeName(t)),
 			Type:        t,
 			Component:   content.component(),
 			WhenVisible: content.whenVisible(),

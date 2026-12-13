@@ -21,7 +21,7 @@ import (
 type markAsShipped struct{}
 
 func (markAsShipped) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
-	return d
+	return d.Name("ship")
 }
 
 func (markAsShipped) Authorize(context.Context, *staffer, *post) error { return nil }
@@ -33,6 +33,7 @@ func (markAsShipped) Handle(context.Context, *post, *staffer, struct{}) (*action
 type links struct {
 	posts *halogen.Resource[post, staffer]
 	fresh func() *halogen.Resource[post, staffer]
+	filed func() *halogen.Resource[post, staffer]
 }
 
 func (links) Component() string                         { return "Links" }
@@ -54,8 +55,16 @@ func (l links) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]st
 	if err != nil {
 		return nil, err
 	}
+	filled, err := l.fresh().CreateURL(ctx, func(data *halogen.FormData[post]) { data.Set(&data.Record().Title, "Shipped") })
+	if err != nil {
+		return nil, err
+	}
+	filed, err := l.filed().ViewURL(ctx, &post{ID: 12})
+	if err != nil {
+		return nil, err
+	}
 
-	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh}, nil
+	return map[string]string{"ship": ship, "run": run, "unplaced": unplaced.Error(), "fresh": fresh, "filled": filled, "filed": filed}, nil
 }
 
 type archivePost struct{}
@@ -70,20 +79,29 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	build := func() *halogen.Resource[post, staffer] {
 		return halogen.NewResource[post, staffer]().
 			Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
+			Form(func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title).Required()) }).
 			Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
 			RecordActions(action.NewRecordAction(markAsShipped{}))
 	}
+	desk := halogen.NewCluster("Desk")
+	// The archive's URLs are under its cluster's path, which a boot gives.
+	archive := func() *halogen.Resource[post, staffer] {
+		return build().Slug("archive").PluralModelLabel("archived posts").Cluster(desk)
+	}
 	posts := build()
-	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts).CustomPages(halogen.NewCustomPage(links{posts, build})).
+	panel := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts, archive()).
+		CustomPages(halogen.NewCustomPage(links{posts, build, archive})).
 		AssetModules(testModule(renderer).Pages("Links"))
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	editor.Get("/admin/links").AssertOK().
-		AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12").
-		AssertProp("props.run", "http://example.com/admin/posts/12/actions/mark-as-shipped").
+		AssertProp("props.ship", "http://example.com/admin/posts?action=ship&record=12").
+		AssertProp("props.run", "http://example.com/admin/posts/12/actions/ship").
 		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
-		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/mark-as-shipped")
+		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/ship").
+		AssertProp("props.filled", "http://example.com/admin/posts/create?fill%5Btitle%5D=Shipped").
+		AssertProp("props.filed", "http://example.com/admin/desk/archive/12")
 }
 
 func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
@@ -107,4 +125,89 @@ func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
 	editor.Get("/admin/posts/create").AssertOK()
 	editor.Get("/admin/archived-posts/create").AssertNotFound()
 	editor.PostJSON("/admin/archived-posts", map[string]any{"title": "Shelved"}).AssertNotFound()
+}
+
+// postNote is a post's note, whose resource nests under the posts'.
+type postNote struct {
+	ID     int64  `json:"id"`
+	Body   string `json:"body"`
+	PostID int64  `json:"post_id"`
+
+	Post *post `json:"post,omitzero" model:"belongs_to"`
+}
+
+// crossLinks is a page of the newsroom that links into the portal, and to a
+// post's notes from outside the post's pages.
+type crossLinks struct {
+	posts *halogen.Resource[post, staffer]
+	notes *halogen.Resource[postNote, staffer]
+	desk  *halogen.Page[preferences, staffer]
+	write *halogen.Panel[staffer]
+}
+
+func (crossLinks) Component() string                         { return "Links" }
+func (crossLinks) Slug() string                              { return "links" }
+func (crossLinks) Title(context.Context) string              { return "Links" }
+func (crossLinks) Authorize(context.Context, *staffer) error { return nil }
+
+func (l crossLinks) Props(ctx context.Context, _ *staffer, _ struct{}) (map[string]string, error) {
+	links := map[string]string{}
+	for name, link := range map[string]func() (string, error){
+		"index":      func() (string, error) { return l.posts.IndexURLIn(ctx, l.write) },
+		"create":     func() (string, error) { return l.posts.CreateURLIn(ctx, l.write) },
+		"edit":       func() (string, error) { return l.posts.EditURLIn(ctx, l.write, &post{ID: 12}) },
+		"view":       func() (string, error) { return l.posts.ViewURLIn(ctx, l.write, &post{ID: 12}) },
+		"page":       func() (string, error) { return l.desk.URL(ctx) },
+		"pageIn":     func() (string, error) { return l.desk.URLIn(ctx, l.write) },
+		"notes":      func() (string, error) { return l.notes.Under(&post{ID: 12}).IndexURL(ctx) },
+		"noteIn":     func() (string, error) { return l.notes.Under(&post{ID: 12}).EditURLIn(ctx, l.write, &postNote{ID: 3}) },
+		"unnamed":    func() (string, error) { return l.notes.IndexURL(ctx) },
+		"notParent":  func() (string, error) { return l.notes.Under(&postNote{ID: 1}).IndexURL(ctx) },
+		"notNested":  func() (string, error) { return l.posts.Under(&post{ID: 12}).IndexURL(ctx) },
+		"unregister": func() (string, error) { return l.notes.Under(&post{ID: 12}).IndexURLIn(ctx, l.write) },
+	} {
+		location, err := link()
+		if err != nil {
+			location = err.Error()
+		}
+		links[name] = location
+	}
+
+	return links, nil
+}
+
+func TestURLsInAPanelLinkIntoThePanelTheyName(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	posts := halogen.NewResource[post, staffer]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: func(*post) auth.Ability[staffer] { return all() }, Delete: func(*post) auth.Ability[staffer] { return all() }}).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	notes := halogen.NewResource[postNote, staffer]().
+		Policy(halogen.Policy[postNote, staffer]{ViewAny: all, Create: all, Update: func(*postNote) auth.Ability[staffer] { return all() }, Delete: func(*postNote) auth.Ability[staffer] { return all() }}).
+		Table(func(n *postNote) *table.Table { return table.New(table.NewTextColumn(&n.Body)) }).
+		ParentResource(posts, func(n *postNote) **post { return &n.Post })
+	desk := halogen.NewPage[preferences, staffer]("Desk", all).Form(func(p *preferences) *form.Form { return form.New(form.NewTextInput(&p.Theme)) })
+	write := halogen.NewPanel("write", all()).Renderer(renderer).Resources(posts).Pages(desk)
+	admin := halogen.NewPanel("admin", all()).Renderer(renderer).Resources(posts, notes).Pages(desk).
+		CustomPages(halogen.NewCustomPage(crossLinks{posts, notes, desk, write})).
+		AssetModules(testModule(renderer).Pages("Links"))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{admin, write, renderer}})
+	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
+
+	editor.Get("/admin/links").AssertOK().
+		AssertProp("props.index", "http://example.com/write/posts").
+		AssertProp("props.create", "http://example.com/write/posts/create").
+		AssertProp("props.edit", "http://example.com/write/posts/12/edit").
+		AssertProp("props.view", "http://example.com/write/posts/12").
+		AssertProp("props.page", "http://example.com/admin/desk").
+		AssertProp("props.pageIn", "http://example.com/write/desk").
+		AssertProp("props.notes", "http://example.com/admin/posts/12/post-notes").
+		AssertProp("props.noteIn", `urls: no route is named "halogen.write.posts.post-notes.edit"`).
+		AssertProp("props.unnamed", "halogen: the post-notes resource's URLs are under a record of the posts resource: name it with Under").
+		AssertProp("props.notParent", "halogen: the post-notes resource nests under the posts resource, whose records aren't halogen_test.postNote").
+		AssertProp("props.notNested", "halogen: the posts resource nests under no resource: drop Under").
+		AssertProp("props.unregister", `urls: no route is named "halogen.write.posts.post-notes.index"`)
+	if got, err := posts.IndexURLIn(client.Context(), write); err != nil || got != "http://localhost/write/posts" {
+		t.Errorf("outside a request, the portal's posts are at %q, %v", got, err)
+	}
 }

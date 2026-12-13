@@ -201,7 +201,7 @@ func (t *ToggleButtons) bind(probe *bind.Probe) (schema.Component, []bind.Input,
 	own := []validation.Rule{t.rule()}
 	switch {
 	case t.boolean:
-		own = []validation.Rule{rule.Boolean}
+		own = []validation.Rule{sentBoolean}
 	case multiple:
 		own = []validation.Rule{rule.List, t.rule()}
 	}

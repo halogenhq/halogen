@@ -7,10 +7,11 @@
 package admin
 
 import (
-	_ "embed"
 	"net/http"
+	"os"
 	"time"
 
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
@@ -24,14 +25,9 @@ import (
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
+	"demo/resources"
+	"redirects"
 )
-
-// Vietnamese is the Vietnamese message of each of Halogen's, the same file
-// as the Rust edition's resources/lang/halogen/vi.json, which the admin
-// panel and the contributors' portal speak.
-//
-//go:embed lang/halogen/vi.json
-var Vietnamese []byte
 
 // Panel returns the admin panel at /admin, which every staff member enters,
 // named after the application, APP_NAME. Each title's pages are under its
@@ -83,6 +79,10 @@ func Panel() *halogen.Panel[models.User] {
 		// logo, in the line of the panel's other icons.
 		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
+		// Browsers revalidate the panel's pages, and keep no copy of a
+		// staff member's.
+		Middleware(middleware.CacheHeaders{Private: true, NoCache: true}).
+		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true}).
 		// Staff reset their password, which is how an invitee sets theirs,
 		// and verify their email before they use the panel.
 		PasswordReset().
@@ -113,7 +113,7 @@ func Panel() *halogen.Panel[models.User] {
 		// The deploy sends traffic to a release once its tables and its
 		// queue pass the checks of halogen:doctor.
 		ReadinessRoute().
-		Translations("vi", Vietnamese).
+		Translations("vi", resources.Vietnamese).
 		Catalog(newsroomCatalog).
 		LocaleFunc(locale).
 		UnsavedChangesAlerts().
@@ -163,7 +163,12 @@ func Panel() *halogen.Panel[models.User] {
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
 			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
 			Pages("Calendar")).
-		Theme("/build/halogen/theme.css")
+		Theme("/build/halogen/theme.css").
+		// The plugin keeps the old links of the posts, which it lists with
+		// its Check a link page in the Website cluster, beside the
+		// publication's settings, and its link to Search Console under the
+		// cluster's desk.
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
 }
 
 // avatar returns the URL of a staff member's portrait on the public disk,
@@ -220,9 +225,18 @@ func locale(r *web.Request, user *models.User) (string, error) {
 
 // StaffLogin is the panel's login page: the login form under a notice that
 // the panel is for the magazine's staff, which reminds a new colleague that
-// their invitation sets their password.
+// their invitation sets their password. A public deployment of the demo
+// sets DEMO_NOTICE, which tells its visitors what sharing it means, such as
+// when its data resets.
 func StaffLogin() *halogen.AccountPage[struct{}] {
+	notice := os.Getenv("DEMO_NOTICE")
+
 	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
-		return form.New(form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))
+		var components []form.Component
+		if notice != "" {
+			components = append(components, form.NewCallout("A public demo").Description(notice).Status(halogen.StatusWarning))
+		}
+
+		return form.New(append(components, form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))...)
 	})
 }

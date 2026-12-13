@@ -126,6 +126,7 @@ func (a *AccountPage[D]) validated(r *web.Request) (func(context.Context) error,
 // page's components above the login, the password and "Remember me", and
 // whose AuthenticateFunc checks a login before its password.
 func (p *Panel[U]) Login(page AnyAccountPage) *Panel[U] {
+	p.checks.sets("Login")
 	p.account.login = page
 
 	return p
@@ -135,6 +136,7 @@ func (p *Panel[U]) Login(page AnyAccountPage) *Panel[U] {
 // in place of the page that asks for a reset link and reset in place of the
 // page that sets a new password.
 func (p *Panel[U]) PasswordResetPages(request, reset AnyAccountPage) *Panel[U] {
+	p.checks.sets("PasswordResetPages")
 	p.passwordReset = true
 	p.account.requestPasswordReset, p.account.resetPassword = request, reset
 

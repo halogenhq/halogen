@@ -56,6 +56,29 @@ func TestASourceRefusesUnsupportedTableOperationsAtBoot(t *testing.T) {
 	}
 }
 
+func TestASourceRefusesTheTablesThatOnlyAModelsQueryLists(t *testing.T) {
+	capabilities := halogen.SourceCapabilities{Sortable: []string{"code", "delay"}}
+	grouped := halogen.NewSourceTable(&carrier{capabilities: capabilities}, parcelKey, func(p *parcel) *table.Table {
+		return table.New(table.NewTextColumn(&p.Code), table.NewTextColumn(&p.Delay)).Tabs(table.NewTab("late")).Groups(table.NewGroup(&p.Delivered))
+	})
+	ordered := halogen.NewSourceTable(&carrier{capabilities: capabilities}, parcelKey, func(p *parcel) *table.Table {
+		return table.New(table.NewTextColumn(&p.Code), table.NewTextColumn(&p.Delay)).
+			WithoutPagination().DefaultSortBy(table.NewSort(&p.Delay, table.SortDirectionAsc)).Reorderable(&p.Delay)
+	})
+	access := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	panel := halogen.NewPanel("admin", access()).Renderer(halogentest.NewFixtureRenderer()).
+		Pages(halogen.NewPage[struct{}, staffer]("Parcels", access).Table(grouped), halogen.NewPage[struct{}, staffer]("Rounds", access).Table(ordered))
+	_, err := laravel.New(laravel.Options{Packages: []laravel.Package{panel}})
+	if err == nil {
+		t.Fatal("a source with tabs, groups and reordering boots")
+	}
+	for _, want := range []string{"the table has tabs, which narrow", "the table has groups, which order", "the table has Reorderable, which writes"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in %s", want, err)
+		}
+	}
+}
+
 func TestAPageGivesItsSourceTheVisibleQueryAndTheUser(t *testing.T) {
 	c := &carrier{capabilities: halogen.SourceCapabilities{Sortable: []string{"code", "delay"}, Searchable: true, Filterable: []string{"delivered"}}}
 	source := halogen.NewSourceTable(c, parcelKey, func(p *parcel) *table.Table {

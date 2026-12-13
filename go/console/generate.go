@@ -27,6 +27,9 @@ type generated struct {
 	fields  []string
 	columns []string
 	skipped []skippedColumn
+	// relations are the model's has_many and belongs_to_many relations,
+	// each of which a relation manager lists.
+	relations []string
 }
 
 type skippedColumn struct {
@@ -85,6 +88,18 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 	for _, info := range infos {
 		columns[info.Name] = info
 	}
+	indexes, err := schema.Indexes(ctx, model.table)
+	if err != nil {
+		return generated{}, fmt.Errorf("the %s table's indexes can't be read: %w", model.table, err)
+	}
+	// A unique index on one column makes its field refuse another record's
+	// value.
+	unique := map[string]bool{}
+	for _, index := range indexes {
+		if index.Unique && !index.Primary && len(index.Columns) == 1 {
+			unique[index.Columns[0]] = true
+		}
+	}
 	relations := map[string]modelField{}
 	for _, field := range model.fields {
 		if field.relation == "belongs_to" {
@@ -94,6 +109,9 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 
 	var out generated
 	for _, field := range model.fields {
+		if field.relation == "has_many" || field.relation == "belongs_to_many" {
+			out.relations = append(out.relations, field.name)
+		}
 		info, ok := columns[field.column]
 		if field.relation != "" || !ok {
 			continue
@@ -145,6 +163,9 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 			input += ".RequiredOn(halogen.OperationCreate)"
 		case required:
 			input += ".Required()"
+		}
+		if unique[field.column] && field.column != "password" {
+			input += ".Unique()"
 		}
 		out.fields = append(out.fields, input)
 		if column != "" {

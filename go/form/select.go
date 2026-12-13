@@ -56,6 +56,8 @@ type Select struct {
 	titleColumn        string
 	optionsFrom        []any
 	optionsFunc        func(ctx context.Context, parents []string) ([]schema.SelectOption, error)
+	searchResults      func(ctx context.Context, search string) ([]schema.SelectOption, error)
+	resultLabels       func(ctx context.Context, values []string) ([]schema.SelectOption, error)
 	descriptions       map[string]string
 	icons              map[string]schema.Icon
 	decorators         []decorator
@@ -371,7 +373,8 @@ func (s *Select) OptionImageFunc[R any](image func(record *R) string) *Select {
 // user when the panel registers.
 func (s *Select) QueryFunc[R any, U any](narrow func(query *model.Builder[R], user *U) *model.Builder[R]) *Select {
 	s.narrow = &narrowing{related: reflect.TypeFor[R](), user: reflect.TypeFor[U](), narrow: func(ctx context.Context, query any) any {
-		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
+		user := auth.User[U](ctx)
+		return query.(*model.Builder[R]).Scope(func(b *model.Builder[R]) *model.Builder[R] { return narrow(b, user) })
 	}}
 
 	return s
@@ -525,6 +528,40 @@ func (s *Select) OptionsFunc(options func(ctx context.Context, parents []string)
 	return s
 }
 
+// SearchResultsFunc finds the options as the user types: search takes the
+// search text and returns the options that match it, such as the first 50
+// time zones whose name holds it. It runs on the server, so it may query
+// the database or another service, and the page asks the field-options
+// endpoint for them. The select labels its chosen values with
+// OptionLabelsFunc, which the edit page and every write need, so the panel
+// fails to boot without it:
+//
+//	form.NewSelect(&p.Timezone).
+//		SearchResultsFunc(func(ctx context.Context, search string) ([]schema.SelectOption, error) {
+//			return zonesMatching(search), nil
+//		}).
+//		OptionLabelsFunc(func(ctx context.Context, values []string) ([]schema.SelectOption, error) {
+//			return zonesOf(values), nil
+//		})
+func (s *Select) SearchResultsFunc(search func(ctx context.Context, search string) ([]schema.SelectOption, error)) *Select {
+	s.searchResults = search
+	s.searchable = true
+
+	return s
+}
+
+// OptionLabelsFunc labels the chosen values of a select whose options
+// SearchResultsFunc finds: labels takes values, as the column, or a list
+// column's items, holds them, and returns the option of each that the select
+// offers, leaving out any other. The edit page labels the record's values
+// with it before any search, and a write may only choose values that it
+// labels.
+func (s *Select) OptionLabelsFunc(labels func(ctx context.Context, values []string) ([]schema.SelectOption, error)) *Select {
+	s.resultLabels = labels
+
+	return s
+}
+
 // Default sets the value the create page starts with, a value of the
 // field's column, which a create also writes when the request leaves the
 // field out.
@@ -567,11 +604,29 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		}
 		optionsFrom = &schema.OptionsFrom{Fields: parents}
 		source.options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
-			// A parent that the request leaves out has no value yet.
+			// A parent that the request leaves out has no value yet, and a
+			// parent without a value offers no options.
 			values := make([]string, len(parents))
 			copy(values, query.Parents)
+			if slices.Contains(values, "") {
+				return nil, nil
+			}
 			return s.optionsFunc(ctx, values)
 		}
+	}
+	if s.searchResults != nil {
+		if s.resultLabels == nil {
+			problems = append(problems, fmt.Errorf("the %s select finds its options with SearchResultsFunc and labels none of its values: add OptionLabelsFunc, which labels the record's values and checks a write's", column.Column))
+		}
+		if len(s.disabledOptions) > 0 || s.disabledFunc != nil {
+			problems = append(problems, fmt.Errorf("the %s select disables options, which SearchResultsFunc finds as the user types: drop DisabledOptions and DisabledOptionsFunc", column.Column))
+		}
+		source.options = func(ctx context.Context, query bind.OptionsQuery) ([]schema.SelectOption, error) {
+			return s.searchResults(ctx, query.Search)
+		}
+		source.labels = s.resultLabels
+	} else if s.resultLabels != nil {
+		problems = append(problems, fmt.Errorf("the %s select labels values with OptionLabelsFunc, which only the options of SearchResultsFunc need: call SearchResultsFunc", column.Column))
 	}
 	var link linked
 	if s.link != nil {
@@ -583,13 +638,13 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		problems = append(problems, fmt.Errorf("the %s select narrows, searches, labels or describes its relationship's options, but it has no relationship: call Relationship", column.Column))
 	}
 	sources := 0
-	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil} {
+	for _, set := range []bool{len(s.options) > 0 || len(s.groups) > 0, s.boolean, s.relationship != nil || s.link != nil, s.optionsFunc != nil, s.searchResults != nil} {
 		if set {
 			sources++
 		}
 	}
 	if sources != 1 {
-		problems = append(problems, fmt.Errorf("the %s select needs one source of options: Options, EnumOptions, OptionGroups, Boolean, Relationship or OptionsFunc", column.Column))
+		problems = append(problems, fmt.Errorf("the %s select needs one source of options: Options, EnumOptions, OptionGroups, Boolean, Relationship, OptionsFunc or SearchResultsFunc", column.Column))
 	}
 
 	options := slices.Clone(s.options)
@@ -637,7 +692,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			own = append(own, rule.Max(s.maxItems))
 		}
 	case s.boolean:
-		own = append(own, rule.Boolean)
+		own = append(own, sentBoolean)
 	}
 	if len(fixed) > 0 {
 		var allowed []string
@@ -684,11 +739,12 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 		}
 	}
 	setFlags(map[**bool]bool{
-		&sel.Boolean:     s.boolean,
-		&sel.Multiple:    s.multiple,
-		&sel.Searchable:  s.searchable,
-		&sel.Nullable:    isNullable(column.Type) && s.link == nil,
-		&sel.Reorderable: s.reorderable,
+		&sel.Boolean:       s.boolean,
+		&sel.Multiple:      s.multiple,
+		&sel.Searchable:    s.searchable,
+		&sel.SearchResults: s.searchResults != nil,
+		&sel.Nullable:      isNullable(column.Type) && s.link == nil,
+		&sel.Reorderable:   s.reorderable,
 		&sel.DisableOptionsWhenSelectedInSiblingRepeaterItems: s.siblingsDisable,
 		&sel.WithoutOptionLabelWrapping:                       s.withoutWrapping,
 		&sel.WithoutSelectablePlaceholder:                     s.withoutPlaceholder,
@@ -725,6 +781,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	input.Exists = source.exists
 	input.Options = source.options
 	input.OptionLabels = source.labels
+	input.SearchResults = s.searchResults != nil
 	input.Holds = source.holds
 	if optionsFrom != nil {
 		input.Parents = optionsFrom.Fields

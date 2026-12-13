@@ -6,12 +6,9 @@ import { defineConfig } from '@playwright/test';
 
 import { backend } from './backend';
 
-/**
- * The renderers that the panel runs on. Each has its projects, named by its ID, its server and its own screenshot
- * baselines, Chromium's under `__screenshots__/{projectName}/` and WebKit's under `__screenshots__/{projectName}-webkit/`.
- * A scenario about one renderer's internals carries the renderer's tag, such as `@react`, and runs only in that
- * renderer's projects.
- */
+// Each renderer has its projects, named by its ID, its server and its own screenshot baselines, Chromium's under
+// `__screenshots__/{projectName}/` and WebKit's under `__screenshots__/{projectName}-webkit/`. A scenario about one
+// renderer's internals carries the renderer's tag, such as `@react`, and runs only in that renderer's projects.
 const renderers = ['react'];
 
 // The Forge serves on a free port from 8001 up, never on 8000: the first renderer on E2E_PORT, the next on the port
@@ -54,20 +51,20 @@ const image = { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<l
 // The scenarios that hold the layout, the targets, axe and the joined controls to the panel's rules in WebKit too.
 const webkitLayout = ['reflow.spec.ts', 'accessibility.spec.ts', 'joined-controls.spec.ts'];
 
-/**
- * The database that `migrate:fresh --seed` empties for the run, on the engine the Forge was built for: Postgres by
- * default, MySQL and MariaDB with the `mysql` feature, SQLite with `sqlite` (README, "Runs on"). It comes from the
- * environment, never from `.env`, so that a run can't empty the database the developer works in.
- */
+// The database that `migrate:fresh --seed` empties for the run, on an engine the Forge serves: the Rust Forge's build
+// names its engine's feature, and the Go Forge serves all four. It comes from the environment, never from `.env`, so
+// that a run can't empty the database the developer works in.
 function database(): string {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error('Set DATABASE_URL to a database created for the run, such as postgres://127.0.0.1/e2e.');
     return url;
 }
 
-/** The tags of the renderers other than `renderer`, whose scenarios its projects leave out. */
-const others = (renderer: string) =>
-    renderers.filter((other) => other !== renderer).map((other) => new RegExp(`@${other}\\b`));
+// A renderer's projects leave out the other renderers' tags and the scenarios that the backend doesn't serve yet.
+const excluded = (renderer: string) => [
+    ...renderers.filter((other) => other !== renderer).map((other) => new RegExp(`@${other}\\b`)),
+    ...backend.missing,
+];
 
 export default defineConfig({
     // The scenarios share one seed and count what they read, so they run one at a time, and the screenshots, which
@@ -85,13 +82,13 @@ export default defineConfig({
             {
                 name: renderer,
                 testMatch: 'visual.spec.ts',
-                grepInvert: others(renderer),
+                grepInvert: excluded(renderer),
                 use: { baseURL: baseURL(index), connectOptions: image },
             },
             {
                 name: renderer,
                 testMatch: 'visual.spec.ts',
-                grepInvert: others(renderer),
+                grepInvert: excluded(renderer),
                 snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}-webkit/{testFilePath}/{arg}{ext}',
                 use: { browserName: 'webkit' as const, baseURL: baseURL(index), connectOptions: image },
             },
@@ -100,13 +97,13 @@ export default defineConfig({
             name: renderer,
             testMatch: '*.spec.ts',
             testIgnore: 'visual.spec.ts',
-            grepInvert: others(renderer),
+            grepInvert: excluded(renderer),
             use: { baseURL: baseURL(index) },
         })),
         ...renderers.map((renderer, index) => ({
             name: renderer,
             testMatch: webkitLayout,
-            grepInvert: others(renderer),
+            grepInvert: excluded(renderer),
             use: { browserName: 'webkit' as const, baseURL: baseURL(index), connectOptions: image },
         })),
     ],

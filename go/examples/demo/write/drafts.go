@@ -20,10 +20,6 @@ import (
 	"demo/policies"
 )
 
-// maxDrafts is how many unpublished posts a writer keeps at once, as many as
-// in /admin.
-const maxDrafts = 20
-
 // starts are the stages a writer starts a post at: the editors take it on
 // from there.
 var starts = []models.Stage{models.StagePitch, models.StageDraft}
@@ -108,7 +104,7 @@ func capDrafts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if drafts >= maxDrafts {
+	if drafts >= admin.MaxDrafts {
 		return web.Errorf(http.StatusConflict, "%s", Words.MessageWith(ctx, PortalTooManyDrafts, map[string]string{"count": strconv.Itoa(drafts)}))
 	}
 

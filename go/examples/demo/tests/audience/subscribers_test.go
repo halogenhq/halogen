@@ -111,3 +111,29 @@ func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 	halogentest.AssertCountTableRecords(t, all, 500)
 	loaded.AssertProp("query.page", 1)
 }
+
+func TestSupportReadsAReaderOnTheirViewPage(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	forge, err := model.Query[models.Publication]().WhereEq("slug", "forge").First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	an := models.Subscriber{PublicationID: forge.ID, Email: "an@example.com", FirstName: "An", Status: models.SubscriberStatusSubscribed, Interests: db.JSON[[]string]{V: []string{"weekly", "events"}}}
+	if err := model.Create(ctx, &an); err != nil {
+		t.Fatal(err)
+	}
+	actAs := halogentest.ActAsFirst[models.User](t, ctx, "role")
+	page := "/admin/forge/subscribers/" + strconv.FormatInt(an.ID, 10)
+
+	actAs(client.Client.NewBrowser(), "moderator").Get(page).AssertOK().
+		AssertProp("resource.infolist.components.0.name", "email").
+		AssertProp("resource.infolist.components.0.icon", "mail").
+		AssertProp("resource.infolist.components.0.inlineLabel", true).
+		AssertProp("resource.infolist.components.1.badge", true).
+		AssertProp("resource.infolist.components.2.bulleted", true).
+		AssertProp("record.email", "an@example.com").
+		AssertProp("record.status", "subscribed").
+		AssertProp("record.editions", []any{"The Weekly Forge", "Meetups and events"})
+	actAs(client.Client.NewBrowser(), "viewer").Get(page).AssertForbidden()
+}

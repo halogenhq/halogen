@@ -106,6 +106,9 @@ type Constraint struct {
 	// Groups, for ConstraintAny, are the groups of constraints of which a
 	// record passes every one of any.
 	Groups [][]Constraint
+	// Sub, for ConstraintInSub, returns the subquery of the values that the
+	// column may hold, for the request on ctx.
+	Sub func(ctx context.Context) *db.Query
 }
 
 // ConstraintOp is how a [Constraint] tests its column.
@@ -149,6 +152,8 @@ const (
 	ConstraintDoesntHave
 	// The record passes every constraint of one of the Groups.
 	ConstraintAny
+	// The column equals one of the values that Sub selects.
+	ConstraintInSub
 )
 
 // Constrain keeps b's records to those that pass every one of constraints,
@@ -160,6 +165,8 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 			b = b.WhereEq(constraint.Column, constraint.Values[0])
 		case ConstraintIn:
 			b = b.WhereIn(constraint.Column, constraint.Values)
+		case ConstraintInSub:
+			b = b.WhereIn(constraint.Column, constraint.Sub(ctx))
 		case ConstraintNull:
 			b = b.WhereNull(constraint.Column)
 		case ConstraintNotNull:
@@ -207,15 +214,23 @@ func Constrain[M any](ctx context.Context, b *model.Builder[M], constraints []Co
 				return nil, err
 			}
 		case ConstraintScope:
-			narrowed, err := constraint.Scope(ctx, b)
+			var err error
+			b = b.Scope(func(b *model.Builder[M]) *model.Builder[M] {
+				narrowed, failed := constraint.Scope(ctx, b)
+				if failed != nil {
+					err = failed
+					return b
+				}
+				typed, ok := narrowed.(*model.Builder[M])
+				if !ok {
+					err = fmt.Errorf("halogen: a list's function narrowed a value of type %T, not the list's *model.Builder", narrowed)
+					return b
+				}
+				return typed
+			})
 			if err != nil {
 				return nil, err
 			}
-			typed, ok := narrowed.(*model.Builder[M])
-			if !ok {
-				return nil, fmt.Errorf("halogen: a list's function narrowed a value of type %T, not the list's *model.Builder", narrowed)
-			}
-			b = typed
 		}
 	}
 

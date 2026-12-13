@@ -406,3 +406,34 @@ func (p *Panel[U]) wireParentOwners(booted map[AnyResource]bool) []error {
 
 	return problems
 }
+
+// tenantUnique returns the narrowing of a unique rule over a column of the
+// model model to the tenant of ctx's request, which a field's UniqueIn
+// takes, as the panel's resource that keeps model's records owns them, or
+// nil outside a tenant and for a model that no tenant owns.
+func (p *Panel[U]) tenantUnique(ctx context.Context, model reflect.Type) any {
+	if _, ok := tenantOf(ctx); !ok {
+		return nil
+	}
+	resource, ok := p.resourceOf(model)
+	if !ok {
+		return nil
+	}
+	if owned, ok := resource.(interface{ uniqueTenantScope(ctx context.Context) any }); ok {
+		return owned.uniqueTenantScope(ctx)
+	}
+
+	return nil
+}
+
+// uniqueTenantScope returns the narrowing of the model's query to the
+// records of ctx's tenant, a func(*model.Builder[M]) *model.Builder[M], or
+// nil for a resource whose records no tenant owns.
+func (r *Resource[M, U]) uniqueTenantScope(ctx context.Context) any {
+	tenant, ok := tenantOf(ctx)
+	if !ok || r.ownedBy == nil {
+		return nil
+	}
+
+	return func(builder *model.Builder[M]) *model.Builder[M] { return r.tenantScope(builder, tenant.Key) }
+}

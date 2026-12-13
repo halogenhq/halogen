@@ -129,7 +129,7 @@ func (r *Resource[M, U]) AuthorizeRestore(ctx context.Context, record any) error
 	if !r.IsTrashed(record) {
 		return auth.Allow(false)
 	}
-	return auth.Authorize(ctx, r.policy.Restore(record.(*M)))
+	return auth.Authorize(ctx, granted(ctx, r.ability("restore", true), r.policy.Restore(record.(*M))))
 }
 
 // AuthorizeForceDelete checks the record's trash state and its erasure policy.
@@ -137,7 +137,7 @@ func (r *Resource[M, U]) AuthorizeForceDelete(ctx context.Context, record any) e
 	if !r.IsTrashed(record) {
 		return auth.Allow(false)
 	}
-	return auth.Authorize(ctx, r.policy.ForceDelete(record.(*M)))
+	return auth.Authorize(ctx, granted(ctx, r.ability("force_delete", true), r.policy.ForceDelete(record.(*M))))
 }
 
 // Restore clears the deletion timestamp and reports the update.

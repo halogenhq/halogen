@@ -7,7 +7,6 @@ import (
 	"reflect"
 
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -132,7 +131,7 @@ func (r *Radio) bind(probe *bind.Probe) (schema.Component, []bind.Input, error) 
 	problems = append(problems, r.check(column.Column, column.Type, map[string]map[string]bool{"description": keysOf(r.descriptions)})...)
 	own := []validation.Rule{r.rule()}
 	if r.boolean {
-		own = []validation.Rule{rule.Boolean}
+		own = []validation.Rule{sentBoolean}
 	}
 	resolved, err := r.resolve(probe, own...)
 	if err != nil {

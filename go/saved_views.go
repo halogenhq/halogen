@@ -32,6 +32,7 @@ import (
 // it. Others apply a shared view or save a copy of their own, and only its
 // owner changes it. Each tenant keeps its own views.
 func (p *Panel[U]) SavedViews(views *savedviews.Views) *Panel[U] {
+	p.checks.sets("SavedViews")
 	p.savedViews = views
 
 	return p
