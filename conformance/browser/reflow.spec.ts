@@ -119,7 +119,8 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
  * What breaks the page's layout at the current width, as a list of findings that is empty when nothing does:
  * - the page wider than the window, and the top bar's controls that end past it;
  * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
- * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls;
+ * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
+ *   segment whose value runs out of it;
  * - the inputs of one row of a form's grid that start at different heights.
  * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
  * no room.
@@ -238,6 +239,13 @@ function layout(page: Page) {
                 // What a box scrolls out of view isn't clipped.
                 if (['auto', 'scroll'].includes(style.overflowX)) x = false;
                 if (['auto', 'scroll'].includes(style.overflowY)) y = false;
+            }
+        }
+
+        // A segment doesn't clip, so a value wider than its box, as a 12-hour clock's PM, runs over the next one.
+        for (const segment of document.querySelectorAll('[data-slot="time-input-segment"], [data-slot="date-input-segment"]')) {
+            if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
+                findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
             }
         }
 
