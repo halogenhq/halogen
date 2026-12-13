@@ -142,7 +142,8 @@ type NavigationGroup struct {
 	Collapsed *bool `json:"collapsed,omitzero"`
 	// Collapsible is whether the user can collapse the group.
 	Collapsible *bool `json:"collapsible,omitzero"`
-	// Icon is the icon beside the group's heading.
+	// Icon is the icon that stands for the group in a sidebar collapsed to its icons, as the one
+	// menu of its items.
 	Icon Icon `json:"icon,omitzero"`
 	// Items is the links in the group, in order.
 	Items []NavigationItem `json:"items"`

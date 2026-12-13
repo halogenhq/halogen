@@ -307,7 +307,7 @@
                     "type": "boolean"
                 },
                 "icon": {
-                    "description": "The icon beside the group's heading.",
+                    "description": "The icon that stands for the group in a sidebar collapsed to its icons, as the one menu of its items.",
                     "allOf": [
                         {
                             "$ref": "./icons.schema.json#/$defs/Icon"

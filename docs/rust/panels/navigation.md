@@ -13,11 +13,11 @@ prerequisites:
 filament: Navigation
 ---
 
-Help staff reach the store's catalog and sales work through grouped navigation. Register the [panel](index.md) and its destinations before arranging their items.
+Help staff reach the store's catalog and sales work through grouped navigation. Register the [panel](index.md) and its destinations before you arrange their items.
 
 ## Declare navigation groups
 
-Use values that implement `HasLabel`, so that resources and pages name the same group:
+Name groups with values that implement `HasLabel`, so that resources and pages name the same group:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -54,11 +54,11 @@ pub fn panel() -> Panel<User> {
 
 The items without a group lead, the home dashboard among them. The declared groups follow in their order, and the groups that items name without a declaration come last. A group without an item that the user may see is left out. Items sort by their navigation sort, then in the panel's order. A resource's `view_any` and a page's policy decide who sees its item.
 
-A group's `icon` replaces its items' icons with one shape, and in the sidebar collapsed to its rail the group becomes a menu. `collapsible()` lets the user fold the group, and `collapsed()` starts it folded. The browser keeps each choice until the user logs out.
+Each item shows its own icon, inside a group too, and an item without one shows a document icon, so the labels line up down the sidebar. A group's heading is its label alone. The group's `icon` stands for the group in the sidebar collapsed to its rail, where the group becomes one menu of its items. `collapsible()` lets the user fold the group, and `collapsed()` starts it folded. The browser keeps each choice until the user logs out.
 
 `navigation = false` leaves out a resource's or a schema page's item and keeps its routes; a custom page or a dashboard sets `SHOULD_REGISTER_NAVIGATION = false`. The account and tenant pages live in their menus rather than the sidebar.
 
-A plugin's resource or page can't name your groups in its declaration, so its registration takes them: a page's `page_with` or `custom_page_with` sets `navigation_group`, `navigation_label` and `navigation_sort`, and a resource's [configuration](../resources/labels-and-urls.md#register-a-configured-resource) answers `navigation_group`, `navigation_icon` and `navigation_sort`. A plugin's builder usually takes the group and passes it on.
+A plugin's resource or page can't name your groups in its declaration, so its registration takes them. A page's `page_with` or `custom_page_with` sets `navigation_group`, `navigation_label` and `navigation_sort`, and a resource's [configuration](../resources/labels-and-urls.md#register-a-configured-resource) answers `navigation_group`, `navigation_icon` and `navigation_sort`. A plugin's builder usually takes the group and passes it on.
 
 ## Add application links
 
@@ -109,7 +109,7 @@ pub fn panel() -> Panel<User> {
 
 `NavigationItem::new` takes the item's label as words or a key of one of your [catalogs](languages.md#label-your-own-fields-from-a-catalog), which resolves in the request's locale each time the navigation is built. A literal URL stays as written. Give a panel destination a typed URL callback, so that its URL follows the panel's path, a cluster and a tenant. A guest can't resolve a callback that takes a user, so a guest doesn't see that item. Visibility governs the item; the destination still authorizes its own requests.
 
-`NavigationItem::resource::<R>()`, `NavigationItem::page::<P>()` and `NavigationItem::cluster::<C>()` stand for a registered resource, page or [cluster](clusters.md#show-counts-in-the-cluster): the item takes the place of the one that the panel adds for it, and keeps its label, icon, group, sort, parent, active icon and badge unless it sets its own. A destination that the panel doesn't register fails the boot.
+`NavigationItem::resource::<R>()`, `NavigationItem::page::<P>()` and `NavigationItem::cluster::<C>()` stand for a registered resource, page or [cluster](clusters.md#show-counts-in-the-cluster). The item takes the place of the one that the panel adds for it, and keeps its label, icon, group, sort, parent, active icon and badge unless it sets its own. A destination that the panel doesn't register fails the boot.
 
 ## Show a count beside an item
 
@@ -156,7 +156,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`navigation_badge` runs after the page shows, so a slow count never holds it up. `Badge::color` defaults to `Primary`, and a tooltip says what the number counts, in words or from a catalog's key. The sidebar collapsed to its rail shows a dot in place of the badge. A guest receives no badges. Count through the resource's `scoped_query`, so that a tenant or the resource's query scope narrows the count as it narrows the list.
+`navigation_badge` runs after the page shows, so a slow count never holds it up. The count shows as a plain number at the end of the item. `Badge::color` defaults to `Primary`, which keeps the number in the sidebar's muted tone, as `Gray` does; a status colour such as `Warning`, or a custom colour, tints the number, so the pending orders above show in the warning colour. A tooltip says what the number counts, in words or from a catalog's key. The sidebar collapsed to its rail shows a dot in place of the count. A guest receives no badges. Count through the resource's `scoped_query`, so that a tenant or the resource's query scope narrows the count as it narrows the list.
 
 In a panel that [broadcasts](../realtime/live-data.md#keep-navigation-counts-current), a write of the resource's records reloads the badges, from any browser or job, and so does each event that its list follows.
 
@@ -199,7 +199,7 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-Categories show under Products in the Catalog group. `#[halogen::page]` takes the same argument, and a custom page or a dashboard declares `const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<ProductResource>());`. The parent is a resource's or a page's type, so a misspelt parent doesn't compile.
+Categories show under Products in the Catalog group. A child shows its label without an icon, in line with its parent's label, and the sidebar collapsed to its rail, which has no room for children, marks the parent current while a child's page is open. `#[halogen::page]` takes the same argument, and a custom page or a dashboard declares `const NAVIGATION_PARENT_ITEM: Option<NavigationParent> = Some(NavigationParent::of::<ProductResource>());`. The parent is a resource's or a page's type, so a misspelt parent doesn't compile.
 
 A panel's item for the same resource or page sets its own parent instead:
 
@@ -231,7 +231,7 @@ Children stay one level deep and share their parent's group. A user who doesn't 
 
 ## Choose a navigation position
 
-`top_navigation()` puts the links and the group menus in the topbar, beside the brand. `without_navigation()` removes the sidebar; `without_topbar()` keeps the sidebar and puts the user menu and the bell at its foot, and the breadcrumbs move above the content.
+`top_navigation()` puts the links and the group menus in the topbar, beside the brand. `without_navigation()` removes the sidebar. `without_topbar()` keeps the sidebar and puts the user menu and the bell at its foot, and the breadcrumbs move above the content.
 
 The boot refuses each pair that removes a place the other needs: top navigation without a topbar, top navigation without navigation, and neither a sidebar nor a topbar. [Content widths and layout](layout.md) covers the width at which the sidebar collapses.
 

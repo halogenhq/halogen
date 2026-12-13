@@ -10,7 +10,7 @@ pub struct NavigationGroup {
     /// The group's heading, or none for the items without a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// The icon beside the group's heading.
+    /// The icon that stands for the group in a sidebar collapsed to its icons, as the one menu of its items.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether the user can collapse the group.

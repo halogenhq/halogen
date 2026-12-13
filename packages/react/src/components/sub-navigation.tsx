@@ -2,7 +2,7 @@ import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '
 import { Link, usePage } from '@inertiajs/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { Badge } from '@/components/nav-main';
+import { NavBadge } from '@/components/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { useScrollEdges } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
@@ -65,7 +65,7 @@ export function SubNavigation({ items, children }: Props) {
                                             <Icon name={item.icon} aria-hidden="true" className="size-4 shrink-0" />
                                         )}
                                         <span className="flex-1">{item.label}</span>
-                                        {badges?.[item.url] && <Badge badge={badges[item.url]} />}
+                                        {badges?.[item.url] && <NavBadge badge={badges[item.url]} />}
                                     </Link>
                                 </li>
                             ))}

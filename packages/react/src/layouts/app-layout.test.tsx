@@ -44,10 +44,16 @@ function newsroom(): NavigationGroup[] {
 
 const member = { id: 1, name: 'Linh Tran', email: 'linh@example.com' };
 
-function renderLayout(url: string, panel: Partial<Panel> = {}, user: typeof member | null = null) {
+function renderLayout(
+    url: string,
+    panel: Partial<Panel> = {},
+    user: typeof member | null = null,
+    props: Record<string, unknown> = {},
+) {
     const page = {
         url,
         props: {
+            ...props,
             panel: {
                 path: '/admin',
                 locale: 'en',
@@ -146,6 +152,11 @@ describe('the sidebar', () => {
         );
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
         const menu = await within(sidebar).findByRole('button', { name: /The Anvil/ });
+        // The brand row above shows the logo, so the trigger shows the tenant's avatar on the rail alone.
+        expect(within(sidebar).getByRole('button', { name: 'The Anvil' })).toBe(menu);
+        expect(menu.querySelector('[data-slot="avatar"]')?.className).toMatch(/(^|\s)hidden(\s|$)/);
+        expect(menu.querySelector('[data-slot="avatar"]')?.className).toContain('group-data-[collapsible=icon]:flex');
+        expect(menu.className).toMatch(/(^|\s)h-12(\s|$)/);
         const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
         expect(
             within(sidebar)
@@ -157,8 +168,65 @@ describe('the sidebar', () => {
     });
 
     it("holds the tenant menu's place, as high as its trigger, while its code loads (UX-062)", () => {
-        render(<TenantMenuPlaceholder placement="sidebar" />);
-        expect(document.querySelector('[data-slot="skeleton"]')?.className).toContain('h-12');
+        render(
+            <>
+                <TenantMenuPlaceholder placement="sidebar" />
+                <TenantMenuPlaceholder placement="topbar" />
+            </>,
+        );
+        const [sidebar, topbar] = document.querySelectorAll('[data-slot="skeleton"]');
+        expect(sidebar.className).toMatch(/(^|\s)h-12(\s|$)/);
+        expect(sidebar.className, "on the sidebar's next step, which the sidebar's own tone would hide").toContain(
+            'bg-sidebar-accent',
+        );
+        expect(topbar.className).toMatch(/(^|\s)h-10(\s|$)/);
+    });
+
+    it('draws an icon on every item, in groups too, and none on a child, which lines up with its parent', async () => {
+        const { container } = renderLayout('/admin/posts', {
+            navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper' })),
+        });
+        const nav = screen.getByRole('navigation', { name: 'Navigation' });
+        for (const name of ['Dashboard', 'Posts', 'Comments']) {
+            await vi.waitFor(() => expect(within(nav).getByRole('link', { name }).querySelector('svg')).not.toBeNull());
+        }
+        expect(within(nav).getByRole('link', { name: 'Categories' }).querySelector('svg')).toBeNull();
+        const sub = container.querySelector<HTMLElement>('[data-sidebar="menu-sub"]')!;
+        expect(sub.className).toMatch(/(^|\s)border-s-0(\s|$)/);
+        expect(sub.className).not.toMatch(/(^|\s)border-s(\s|$)/);
+    });
+
+    it("heads a group with its label alone, in the sidebar's muted tone", () => {
+        const { container } = renderLayout('/admin/posts', {
+            navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper', collapsible: true })),
+        });
+        const label = container.querySelector<HTMLElement>('[data-sidebar="group-label"]')!;
+        expect(label.textContent).toBe('Newsroom');
+        const icons = label.querySelectorAll('svg');
+        expect(icons, 'its chevron alone').toHaveLength(1);
+        expect(icons[0].classList.contains('lucide-chevron-right')).toBe(true);
+        expect(label.className).toContain('text-sidebar-muted');
+        expect(label.className).not.toContain('text-sidebar-foreground/70');
+    });
+
+    it('draws a count as plain tabular text, tinted only by a status colour', () => {
+        const { container } = renderLayout('/admin/posts', {}, null, {
+            navigationBadges: {
+                '/admin/posts': { label: '12' },
+                '/admin/comments': { label: '4', color: 'warning', tooltip: 'Comments awaiting review' },
+            },
+        });
+        const [posts, comments] = container.querySelectorAll<HTMLElement>('[data-sidebar="menu-badge"]');
+        for (const count of [posts, comments]) expect(count.className).toContain('tabular-nums');
+        expect(posts.innerHTML).toBe('12');
+        expect(posts.className).toContain('text-sidebar-muted');
+        expect(posts.className).not.toContain('primary');
+        expect(comments.className).toContain('text-warning-text');
+        const label = comments.firstElementChild!;
+        expect(label.className).toBe('pointer-events-auto');
+        expect(label.textContent).toBe('4Comments awaiting review');
+        const link = screen.getByRole('link', { name: 'Comments' });
+        expect(link.getAttribute('aria-describedby')).toBe(comments.id);
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
@@ -226,7 +294,9 @@ describe('a panel without navigation or without the topbar', () => {
             },
             member,
         );
-        expect(await within(screen.getByRole('banner')).findByRole('button', { name: /The Anvil/ })).toBeTruthy();
+        const trigger = await within(screen.getByRole('banner')).findByRole('button', { name: /The Anvil/ });
+        expect(trigger.querySelector('[data-slot="avatar"]')).toBeNull();
+        expect(trigger.className, "as high as its placeholder's h-10").toMatch(/(^|\s)h-10(\s|$)/);
     });
 
     it('heads the content with the breadcrumbs after the sidebar toggle', () => {
@@ -273,7 +343,8 @@ describe('the topbar (U9)', () => {
         const avatar = within(banner)
             .getByRole('button', { name: /Linh Tran/ })
             .querySelector('[data-slot="avatar"]');
-        expect(avatar?.className).toContain('after:rounded-lg');
+        expect(avatar?.className).toContain('after:rounded-full');
+        expect(avatar?.className).not.toContain('rounded-lg');
     });
 
     it('opens the command palette from its search field', async () => {

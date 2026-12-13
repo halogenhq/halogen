@@ -308,8 +308,8 @@ impl Sidebar {
 /// ])
 /// ```
 ///
-/// A group with an icon shows it beside its heading instead of its items' icons, and, in a sidebar
-/// collapsed to its icons, as one menu of its items, as Filament does.
+/// A group with an icon is one menu of its items in a sidebar collapsed to its icons, as Filament's
+/// is. Expanded, each item shows its own icon and the group's heading none.
 #[derive(Debug, Clone)]
 pub struct NavigationGroup {
     label: String,
@@ -329,7 +329,7 @@ impl NavigationGroup {
         }
     }
 
-    /// The icon beside the group's heading.
+    /// The icon that stands for the group in a sidebar collapsed to its icons.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self

@@ -1,5 +1,5 @@
 import { Icon } from '@/components/icon';
-import { Badge, linkElement, useNavLinks, type NavLink } from '@/components/nav-main';
+import { linkElement, NavBadge, useNavLinks, type NavLink } from '@/components/nav-main';
 import {
     NavigationMenu,
     NavigationMenuContent,
@@ -11,16 +11,10 @@ import {
 } from '@/components/ui/navigation-menu';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The navigation in the topbar, a panel's `top_navigation`, after UI SDK's disclosure navigation: the Dashboard and the
- * items without a group as links, each followed by its children, then each group as a button that opens its items,
- * each followed by its children under it. A group's button shows as current while one of its items is. Below the
- * sidebar's breakpoint, the sidebar opening over the page takes its place.
- */
 export function TopNavigation() {
     const { path, link, home, ungrouped, grouped } = useNavLinks();
     const t = useTranslator();
-    const links = [...home, ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true)))];
+    const links = [...home, ...ungrouped.flatMap((group) => group.items.map(link))];
 
     return (
         <NavigationMenu aria-label={t('layout.navigation')} data-halogen-navigation="" className="min-w-0">
@@ -37,7 +31,7 @@ export function TopNavigation() {
                         </NavigationMenuItem>
                     ))}
                 {grouped.map((group) => {
-                    const items = group.items.map((item) => link(item, true));
+                    const items = group.items.map(link);
                     const current = items.some((item) => item.active || item.childActive);
                     return (
                         <NavigationMenuItem
@@ -83,18 +77,13 @@ export function TopNavigation() {
     );
 }
 
-/** An item's link, with its icon and its badge, which assistive technology reads with it. */
 function TopLink({ path, item, className }: { path: string; item: NavLink; className?: string }) {
     const badge = item.badge && `top-nav-badge-${item.url}`;
     return (
         <NavigationMenuLink current={item.active} render={linkElement(path, item, badge)} className={className}>
             {item.icon}
             <span className="flex-1 truncate">{item.label}</span>
-            {item.badge && (
-                <span id={badge} className="text-xs font-medium tabular-nums">
-                    <Badge badge={item.badge} />
-                </span>
-            )}
+            {item.badge && <NavBadge badge={item.badge} id={badge} />}
         </NavigationMenuLink>
     );
 }
