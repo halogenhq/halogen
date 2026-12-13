@@ -46,7 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `TextColumn::loaded` shows a lazy column whose values one async call reads for a page's records.
 - `TextColumn` and `IconColumn` take `url_with` and `open_url_in_new_tab`, which link a cell to its row's URL in `$cells`, and the row's link moves to the next column where the title's cell links elsewhere.
 - `SelectColumn::relationship` chooses a related record in a row, searched through `GET {panel}/{resource}/columns/{column}/options` and labelled by the row's `$cells`, clears only where a static select column would and refuses `disabled_options_with` at boot; `TestPanel::column_options` requests it.
-- The MCP server answers `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action` over each resource that `fn mcp() -> McpAccess<Self>` opens, reads by default; experimental (D60).
+- The MCP server answers `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action` over each resource that `fn mcp() -> McpAccess<Self>` opens, reads by default.
 - MCP confirms deletes and destructive actions with the user through form or URL elicitation, follows queued actions as tasks, and serves each tenant at `{panel}/{tenant}/mcp`.
 - `Mcp::rate_limit`, `Mcp::write_rate_limit` and `Mcp::action::<A>()` limit calls per credential and user and open a page's action.
 - `Panel::api(Api::new())` serves `{panel}/api` with bearer tokens, `ETag` preconditions, RFC 9457 problems, queued runs and an OpenAPI 3.1 document; `halogen:openapi` writes it.
@@ -57,6 +57,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The panel and dev-time MCP servers use the official SDKs and fall under the 1.0 compatibility promise. The Rust server uses rmcp for tool routing and schema generation.
 - A client-side table's search folds accents as the server's does, so "ha noi" finds "Hà Nội".
 - A custom page's `authorize` is listed by `Panel::abilities` as `ReportsPage::authorize`, and `authorize_with` hooks answer for it.
 - A cluster's and a record's sub-navigation badges reload as their records change in a panel that broadcasts, as the navigation's badges do.

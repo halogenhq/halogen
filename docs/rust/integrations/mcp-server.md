@@ -1,6 +1,6 @@
 ---
 title: Serve an MCP server
-description: Open a panel's records and actions to AI clients through MCP, with field exclusions, the user's confirmation, tasks, tenant boundaries and rate limits.
+description: Give MCP clients access to selected records and actions, protect private fields and require confirmation before destructive operations.
 type: how-to
 related:
   - integrations/access
@@ -9,16 +9,15 @@ related:
   - testing/mcp
 prerequisites:
   - integrations
-roadmap: [P55]
 ---
 
-Open the shop's orders to Claude, ChatGPT and other MCP clients, which read them and ship them as the signed-in user, under that user's policies. Register [credential storage](access.md) and read [the interface boundaries](index.md) before you open any write.
+Give a warehouse assistant permission to look up orders and mark them as shipped. The assistant acts as a panel user. The user's policies, the credential's grant and the resource's MCP declaration must all allow the operation.
 
-The MCP server is experimental: it runs on the rmcp SDK, outside 1.0's compatibility promise, and its API may change in a minor release.
+The panel uses [rmcp](https://github.com/modelcontextprotocol/rust-sdk), the official Rust SDK. The 1.0 compatibility promise covers both the panel server and the [local tools for coding agents](../getting-started/coding-agents.md). Only the panel server works with records.
 
 ## Enable the server
 
-Turn the server on in the panel:
+Set up [personal access tokens](access.md) and their storage first. In Shop's panel, register the token model and enable `Panel::mcp` alongside the resources.
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -29,12 +28,13 @@ use halogen_react::React;
 use crate::admin::resources::{
     CategoryResource, CustomerResource, OrderResource, ProductResource,
 };
-use crate::models::User;
+use crate::models::{AccessToken, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
+        .access_tokens::<AccessToken>()
         .resource::<OrderResource>()
         .resource::<CustomerResource>()
         .resource::<ProductResource>()
@@ -44,143 +44,95 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`Panel::mcp` serves `POST {panel}/mcp` on the panel's own middleware stack, without its session or CSRF check, beside OAuth's well-known metadata. A panel with tenants serves the same server under each tenant too, at `{panel}/{tenant}/mcp`. Each request carries a bearer credential, a personal access token or an OAuth token, that names the user the client acts as. The server is a door beside the browser's pages and the [HTTP API](http-api.md) into the same handlers, so a resource opens to AI clients only what its declaration below opens. [MCP tools](../../shared/mcp-tools.md) describes the transport, the tools and their results.
+The panel accepts Streamable HTTP at `POST /admin/mcp`. Each request needs a bearer token. A browser session alone gives no access. To accept [OAuth](oauth.md), register the OAuth store and call `Mcp::new().oauth()`. The panel refuses to boot without a credential source.
+
+```text
+its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, or turn OAuth on with `Mcp::new().oauth()`
+```
 
 ## Choose what each resource opens
 
-Declare a resource's MCP access beside its form, table and actions:
+Resources allow reads by default. Before issuing credentials, review every registered resource. Return `McpAccess::none()` from `fn mcp` to leave a resource out of discovery and all tool calls.
 
-```rust,ignore {title="src/admin/resources/orders.rs"}
+In the resource's implementation, add `fn mcp` beside `form` and `table`. This example opens the two shipping actions and keeps internal notes private.
+
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
 use halogen::mcp::McpAccess;
 
 use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
 use crate::models::Order;
 
+# type Orders = crate::admin::resources::OrderResource;
+# trait Access: Sized {
+#     fn mcp() -> McpAccess<Self>;
+# }
+# impl Access for Orders {
 fn mcp() -> McpAccess<Self> {
     McpAccess::read()
-        .description("Customers' orders. Ship the paid ones that wait in the warehouse.")
-        .update()
+        .description("Orders awaiting shipment or already with the carrier.")
         .action::<MarkAsShipped>()
         .bulk_action::<MarkSelectedAsShipped>()
         .without_fields([Order::notes])
 }
+# }
+# fn main() {}
 ```
 
-A resource that declares nothing opens its reads. A resource whose records stay out of every AI client opens nothing:
-
-```rust,ignore {title="src/admin/resources/customers.rs"}
-use halogen::mcp::McpAccess;
-
-fn mcp() -> McpAccess<Self> {
-    McpAccess::none()
-}
-```
-
-| Declaration | Opens |
+| Method | Effect |
 |---|---|
-| `read()`, `none()` | The reads, or nothing at all |
-| `create()`, `update()`, `delete()` | Each write on its own |
-| `action::<A>()`, `bulk_action::<A>()` | A record or resource action, and a bulk action, by their types |
-| `relation_manager::<M>()` | The attach, detach, associate and dissociate runs of a relation manager |
-| `action_with::<A>(..)` | An action with its own description and an input type of the client's |
-| `without_fields([..])` | Nothing of these columns, in any answer |
-| `description(..)` | What the resource is for, which tells the model when to reach for it |
+| `read()` | Allow discovery, listing, reading and search where available. |
+| `none()` | Start with every operation closed. |
+| `create()`, `update()`, `delete()` | Open each write independently. |
+| `action::<A>()` | Allow a record action or an action on the resource as a whole. |
+| `bulk_action::<A>()` | Allow an action on a selection. |
+| `description(..)` | Tell the client when to use the resource. |
+| `without_fields([..])` | Exclude columns even for administrators. |
 
-An action or a relation manager that the resource doesn't run fails the panel's boot, naming both. The credential's scopes and the user's policies narrow whatever the declaration opens, and never widen it.
+The panel checks at boot that the resource runs each named action. For a page header action, use `Mcp::action::<A>()` on the panel. Exactly one page must supply it. The client omits `resource` and needs `actions` across all resources. The page and action still check the user.
 
-## Open a page's actions
+## Check what the client can read
 
-An action of a page's header, such as a settings page's, belongs to no resource. Open it on the panel's `Mcp`:
+Use `describe-resources` to inspect the available operations and their input schemas. `list-records` returns the table's projection. `get-record` returns the View page's projection. Excluded columns also stay out of search, filters, sorts, grouping and summaries.
 
-```rust,ignore {title="src/admin/mod.rs"}
-use halogen::ai::Mcp;
-
-use crate::admin::pages::RebuildSearchIndex;
-
-Panel::new(AdminPolicy::view_panel).mcp(Mcp::new().action::<RebuildSearchIndex>())
-```
-
-A client runs it through `run-action` with no resource, under the page's access check and the action's own `authorize`, with a credential that grants `actions` over every resource. The panel fails to boot when no page runs the action, or when several do.
-
-## Keep fields out
-
-Lists answer the table's projection and reads the View page's. Field authorization and `without_fields` apply to every answer, whoever asks, an admin included. A field kept out is never searched, filtered, sorted, grouped or summed for a client either, since a match would tell its value.
+For tenant-owned records, connect to `/admin/{tenant}/mcp`. The user must belong to that tenant. For a nested resource, pass the parent record's key as `parent`. The panel checks the parent's policy before looking up the child.
 
 ## Write through the resource
 
-`create-record`, `update-record` and `delete-record` run the resource's own create, update and delete, with its policy, validation, transaction, hooks, write events and activity log. A relationship takes the key of a record the user may choose. A form that requires an upload offers no `create-record`, and `describe-resources` says why.
+Open only the writes the client needs. The resource runs its usual validation, hooks, transaction and [write events](../concepts/writes.md). A relationship takes a key the user can select. If creation needs an upload, the description explains why the client can't create that record.
 
-An update sends the version that `get-record` read. When someone saved the record since, it writes nothing and answers the record's current values.
+For an update, send the `version` from `get-record` with the changed fields. A stale version leaves the record untouched. Review the returned values before retrying.
 
-## Run actions
-
-`run-action` runs an action of a resource as the panel runs it. A record action takes one key, a bulk action takes keys or a selection, and an action of the resource as a whole takes none. A selection is every record that a tab, a search and filters of the list match, but those it excepts, under the table's `max_selectable_records`, or 100,000 records for a queued action. An action that requires versions takes each record's version from `get-record`, and a record that changed since runs nothing.
-
-The answer holds the action's outcome on each record, with the reason of any it skipped, and the action's data from `ActionResult::data`, never the toast's words. An action that answers with a file or opens a page, and one that asks for the user's password, runs in the panel alone, and the tool says so.
+For `run-action`, pass one key for a record action, keys or a selection for a bulk action, and no keys for a resource action. The panel checks each selected record. Supply the versions of individual records when the action requires them. File downloads, page navigation and password prompts belong in the panel.
 
 ## Confirm destructive runs
 
-Mark an action destructive, and a client asks its user before the tool runs it:
+The server requests confirmation for deletes and for actions marked `destructive()` or configured to [require confirmation](../actions/confirmation.md). The first call returns `input_required`. A form names the change and asks the user to tick a box.
 
-```rust,ignore {title="src/admin/actions/refund_order.rs"}
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .label("Refund")
-        .color(Color::Danger)
-        .destructive()
-}
-```
+The client has five minutes to repeat the call with the same arguments, the encrypted state and the user's answer. Halogen checks the panel, tenant, user, credential, tool and arguments again. Acceptance can authorize one run. Declining or cancelling leaves the records unchanged.
 
-`delete-record` and every action that is destructive or [requires confirmation](../actions/confirmation.md) answer the first call with MCP's `input_required`: a form that names what changes, such as "Refund “#10263”?", and one box to tick. The call's state is encrypted with the application's key and bound to the panel, the tenant, the user, the credential, the tool and its arguments, for five minutes. The client calls the tool again with the user's answer, and an accepted answer runs the call once, after every check of the run runs again. A declined or cancelled answer runs nothing.
-
-A client that opens links but shows no form gets the link to the panel's own modal of the action on its row, where the user confirms and runs it. A client that does neither, or that speaks a protocol version older than MCP 2026-07-28, is refused with the reason. A credential's consent or scope never stands for a confirmation.
+A client that supports only URL elicitation can open the panel's confirmation modal when one exists. The user completes the operation there. Without a supported way to ask, the server returns `confirmation_unavailable`.
 
 ## Follow queued actions
 
-A [queued action](../actions/queued-actions.md) answers a task to a client that declares MCP's `io.modelcontextprotocol/tasks` extension: `tasks/get` reports how far its batch has gone, and `tasks/cancel` cancels the jobs that haven't started. Another client gets the batch's handle at once. Either way, the user's notification in the panel tells how the run ended, record by record.
-
-## Scope calls to tenants and parents
-
-Under `{panel}/{tenant}/mcp`, the tenant must be one of the user's, and every tool reaches that tenant's records alone. A nested resource's tools take its parent record's key as `parent`: the parent's own policy runs first, a record under another parent isn't found, and a call without one is refused, never read as every parent's.
+A client that declares `io.modelcontextprotocol/tasks` can poll a [queued action](../actions/queued-actions.md) with `tasks/get` and cancel pending work with `tasks/cancel`. Other clients receive the batch handle. The panel notification reports each record's outcome.
 
 ## Limit the rate
 
-Set the calls a minute that each credential and each user make, and those that write:
+Each credential and each user across credentials can make 120 tool calls a minute by default. Writes and actions also count against a separate limit of 30 a minute. To lower that limit, pass these settings to `Panel::mcp`.
 
-```rust,ignore {title="src/admin/mod.rs"}
+```rust,standalone_crate {title="src/admin/mod.rs"}
+use halogen::ai::Mcp;
 use laravel::rate_limit::Limit;
 
-Panel::new(AdminPolicy::view_panel).mcp(
-    Mcp::new()
-        .rate_limit(Limit::per_minute(120))
-        .write_rate_limit(Limit::per_minute(20)),
-)
+let settings = Mcp::new().write_rate_limit(Limit::per_minute(20));
 ```
 
-A write or an action counts against both. A call over a limit is a tool error that says when to try again. Each call runs in a `halogen.mcp` span that names the tool and the resource, never the arguments or the records, and its writes reach the activity log as the user's, through the client.
-
-## Test the server
-
-Call the tools as a user in a test:
-
-```rust,ignore {title="tests/mcp.rs"}
-let client = app.halogen().mcp(&staff).scopes([Scope::Read, Scope::Actions]);
-let asked = client
-    .tool(
-        Tool::RunAction,
-        json!({ "resource": "orders", "action": "refund-order", "keys": [order.id] }),
-    )
-    .await;
-asked.assert_input_required();
-client.accept(&asked).await.assert_ok();
-```
-
-[Test the MCP server](../testing/mcp.md) covers the client, its assertions, confirmations and tasks.
+Use `Mcp::rate_limit` to change the overall limit. A refusal includes `retryAfter` in seconds. The `halogen.mcp` span names the tool and resource without logging arguments or records. The activity log attributes writes to the user and names the client.
 
 ## See also
 
-- How-to: [Connect an MCP client](../../shared/connect-clients.md)
-- How-to: [Connect clients with OAuth](oauth.md)
-- Reference: [MCP tools, results and confirmation](../../shared/mcp-tools.md)
-- How-to: [Confirm before running](../actions/confirmation.md)
-- Explanation: [One panel, three interfaces](../concepts/three-doors.md)
+- How-to | [Connect an MCP client](../../shared/connect-clients.md)
+- Reference | [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Testing | [Test the MCP server](../testing/mcp.md)
+- Explanation | [One panel, three interfaces](../concepts/three-doors.md)
