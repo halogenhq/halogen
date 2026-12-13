@@ -290,6 +290,10 @@ describe('an entry’s presentation', () => {
         const rows = items(comments, true);
         expect(rows.list).toContain('entry-rows');
         expect(rows.item).not.toMatch(/\b(rounded-lg|border|p-4)\b/);
+        const grid = items({ ...comments, grid: { default: 2 } } as EntryComponent, true);
+        expect(grid.list).not.toContain('entry-rows');
+        expect(grid.list).toContain('gap-3');
+        expect(grid.item).not.toContain('border');
         const cards = items(comments);
         expect(cards.list).not.toContain('entry-rows');
         expect(cards.item).toContain('rounded-lg');

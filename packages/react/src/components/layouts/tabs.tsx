@@ -98,6 +98,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                                     {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
                                     <span
                                         data-halogen-badge=""
+                                        data-halogen-color={tab.badgeColor ?? undefined}
                                         className={cn('status-badge', colorClass(tab.badgeColor ?? 'gray', 'subtle'))}
                                     >
                                         {badge}
@@ -108,6 +109,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                                 <span
                                     aria-hidden
                                     data-halogen-badge=""
+                                    data-halogen-color="danger"
                                     className={cn('status-badge', colorClass('danger', 'subtle'))}
                                 >
                                     {errors}

@@ -1,15 +1,30 @@
 import { readFileSync } from 'node:fs';
+import { compile } from 'tailwindcss';
 import { expect, it } from 'vitest';
 
 const pattern = (name: string) => readFileSync(new URL(`../css/patterns/${name}.css`, import.meta.url), 'utf8');
 
 const utility = (css: string, name: string) => new RegExp(`@utility ${name} \\{([^}]*)`).exec(css)?.[1] ?? '';
 
+async function compiled(name: string, candidate: string) {
+    const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
+    const styles = await compile(`${theme}\n${pattern(name)}\n@tailwind utilities;`);
+    return styles.build([candidate]);
+}
+
+it('marks the pressed segment inside its edge, leaving the focus ring outside', async () => {
+    const css = await compiled('fields', 'data-pressed:selected-segment');
+    expect(css).toContain('[data-pressed]');
+    expect(css).toContain('inset 0 0 0 2px var(--tw-inset-ring-color, currentcolor)');
+});
+
 // P72 audit 7: a status is a small rounded rectangle, never a pill, drawn whole by the pattern.
-it('draws a status badge as a small rounded rectangle', () => {
-    const badge = utility(pattern('status-badge'), 'status-badge');
+it('draws a status badge as a small rounded rectangle', async () => {
+    const css = await compiled('status-badge', 'status-badge');
+    const badge = css.slice(css.indexOf('.status-badge {'));
     expect(badge).toContain('border-radius: var(--radius-sm);');
-    expect(badge).toContain('height: 1.25rem;');
+    expect(css).toContain('--spacing: 0.25rem;');
+    expect(badge).toContain('height: calc(var(--spacing) * 5);');
     expect(badge).toContain('font-size: var(--text-small);');
     expect(badge).not.toContain('9999px');
 });

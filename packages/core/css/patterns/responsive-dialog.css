@@ -35,21 +35,15 @@
     }
 }
 
-/*
- * A modal, an action's dialog or confirmation: its buttons sit on the dialog's own surface, spaced by its padding and
- * gap, rather than in the registry's filled band across the bottom edge. A body that scrolls on its own
- * (`data-body-scrolls`) keeps the band's line, without its fill, as the edge above the buttons. A class and an attribute
- * outweigh the registry's single classes.
- */
+/* A scrolling body keeps a divider above its actions. A nested dialog owns its own footer. */
 @utility modal {
-    & :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) {
-        background-color: transparent;
+    & > :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']),
+    & > form > [data-slot='dialog-footer'] {
+        @apply bg-transparent;
     }
 
-    &:not([data-body-scrolls]) :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']) {
-        margin: 0;
-        border-top-width: 0;
-        border-radius: 0;
-        padding: 0;
+    &:not([data-body-scrolls]) > :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']),
+    &:not([data-body-scrolls]) > form > [data-slot='dialog-footer'] {
+        @apply m-0 rounded-none border-t-0 p-0;
     }
 }

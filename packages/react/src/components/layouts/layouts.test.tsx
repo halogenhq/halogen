@@ -104,6 +104,7 @@ describe('TabsLayout', () => {
         const recovery = await screen.findByRole('tab', { name: 'Recovery, 2 errors' });
         expect(recovery.getAttribute('aria-selected')).toBe('false');
         expect(recovery.textContent).toBe('Recovery2');
+        expect(within(recovery).getByText('2').dataset.halogenColor).toBe('danger');
         expect(screen.getByRole('tab', { name: 'Profile' }).textContent).toBe('Profile');
     });
 
@@ -169,7 +170,7 @@ describe('TabsLayout', () => {
                 component: 'Tabs',
                 activeTab: 'recovery',
                 children: [
-                    { ...profile, badge: 'New' },
+                    { ...profile, badge: 'New', badgeColor: 'success' },
                     { ...recovery, badgeCount: 'beats' },
                 ],
             },
@@ -178,7 +179,8 @@ describe('TabsLayout', () => {
         render(<Form schema={schema} overrides={{}} />);
         expect(await screen.findByRole('tab', { name: 'Profile New' })).not.toBeNull();
         expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
-        // P72 audits 7 and 13: a count is a status badge, a small rounded rectangle, as a list tab's is.
+        expect(screen.getByText('New').dataset.halogenColor).toBe('success');
+        expect(screen.getByText('3').dataset.halogenColor).toBeUndefined();
         for (const badge of [screen.getByText('New'), screen.getByText('3')]) {
             expect(badge.className.split(' ')).toContain('status-badge');
             expect(badge.hasAttribute('data-slot')).toBe(false);

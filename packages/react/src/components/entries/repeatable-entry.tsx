@@ -92,7 +92,8 @@ export function RepeatableEntryContent({
         );
     }
     const columns = grid.gridColumns(component.columns);
-    const rows = nested && contained;
+    // First and last items only mark the outside edges in a single column.
+    const rows = nested && contained && !Object.values(component.grid ?? {}).some((count) => count > 1);
     return (
         <grid.GridLayout
             columns={grid.gridColumns(component.grid ?? {})}

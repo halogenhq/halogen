@@ -14,7 +14,7 @@
     container: fused-group / inline-size;
 
     & [data-slot='grid'] :is([data-slot='input'], [data-slot='input-group']) {
-        max-width: none;
+        @apply max-w-none;
     }
 
     @container fused-group (width < 20rem) {
