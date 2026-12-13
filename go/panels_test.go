@@ -136,7 +136,7 @@ func TestAResourcesLabelsReadACatalogInTheRequestsLocale(t *testing.T) {
 	words := i18n.NewCatalog("newsroom", "article", "articles", "docs").
 		Messages("en", []byte(`{"article": "article", "articles": "Articles", "docs": "Docs"}`)).
 		Messages("vi", []byte(`{"article": "bài báo", "articles": "Bài báo", "docs": "Tài liệu"}`))
-	articles := lister("articles", anyone).ModelLabel(words.Label("article")).NavigationLabel(words.Label("articles"))
+	articles := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel(words.Label("articles")).NavigationLabel(words.Label("articles"))
 	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
 		return panel.Locale("vi").Translations("vi", []byte(vietnamese)).Catalog(words).Resources(articles).Pages(preferences).
 			NavigationItems(navigation.NewItem[staffer](words.Label("docs")).URL("https://docs.example"))
@@ -337,4 +337,22 @@ func TestATestStartsWithAConfirmedPasswordOrAnImpersonation(t *testing.T) {
 		t.Errorf("the impersonation's banner is %+v", stop)
 	}
 	halogentest.AssertNotImpersonating(t, impersonated.ActingAs(admin).Get("/admin").AssertOK())
+}
+
+func TestATranslatedModelLabelNeedsItsPluralAndItsNavigationLabel(t *testing.T) {
+	words := i18n.NewCatalog("newsroom", "article", "articles").Messages("en", []byte(`{"article": "article", "articles": "Articles"}`))
+	for _, test := range []struct {
+		resource *halogen.Resource[tag, staffer]
+		want     string
+	}{
+		{lister("articles", anyone).ModelLabel(words.Label("article")), "its model label from a catalog derives no plural: give PluralModelLabel too"},
+		{lister("articles", anyone).PluralModelLabel(words.Label("articles")), "its plural model label from a catalog derives no navigation label: give NavigationLabel too"},
+	} {
+		if err := test.resource.Boot(); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("the boot error doesn't say %q:\n%v", test.want, err)
+		}
+	}
+	if err := lister("articles", anyone).ModelLabel(words.Label("article")).PluralModelLabel("articles").Boot(); err != nil {
+		t.Errorf("a plural in words boots with %v", err)
+	}
 }

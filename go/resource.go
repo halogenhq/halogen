@@ -153,6 +153,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	recordHeading func(context.Context, Operation, *U, *M) (schema.PageHeading, error)
 	// titleFunc words each record's title in place of its title attribute.
 	titleFunc func(record *M) string
+	// pluralSet and navigationSet are whether the host set the plural and
+	// the navigation label, which a catalog's label doesn't derive.
+	pluralSet, navigationSet bool
 
 	// What Boot resolves, once.
 	booted       bool
@@ -262,6 +265,7 @@ func (r *Resource[M, U]) ModelLabel[T i18n.Words](label T) *Resource[M, U] {
 // words, or a catalog's label.
 func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U] {
 	r.labels.PluralModelLabel, r.labels.catalog.plural = wordsOf(label)
+	r.pluralSet = true
 
 	return r
 }
@@ -270,6 +274,7 @@ func (r *Resource[M, U]) PluralModelLabel[T i18n.Words](label T) *Resource[M, U]
 // navigation, such as "Products": words, or a catalog's label.
 func (r *Resource[M, U]) NavigationLabel[T i18n.Words](label T) *Resource[M, U] {
 	r.labels.NavigationLabel, r.labels.catalog.navigation = wordsOf(label)
+	r.navigationSet = true
 
 	return r
 }
@@ -933,6 +938,12 @@ func (r *Resource[M, U]) boot() []error {
 	}
 	if !IsKebab(r.labels.Slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
+	}
+	if r.labels.catalog.model != nil && !r.pluralSet {
+		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))
+	}
+	if r.labels.catalog.plural != nil && !r.navigationSet {
+		problems = append(problems, errors.New("its plural model label from a catalog derives no navigation label: give NavigationLabel too"))
 	}
 	if r.in != nil {
 		r.labels.Slug = r.in.path(r.labels.Slug)
