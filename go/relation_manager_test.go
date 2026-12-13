@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/auth"
+
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
@@ -169,6 +171,21 @@ func TestAPanelRefusesADownloadInAManagersRows(t *testing.T) {
 
 	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books()))
 	if want := "the admin panel's shelves resource's books relation manager: its receipt action downloads a file, which a relation manager's rows can't: run it from the related resource's own pages"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
+}
+
+func TestAPanelRefusesAReorderableManager(t *testing.T) {
+	bookshelf := halogen.NewRelationManager[user](func(s *shelf) *[]book { return &s.Books }).
+		Table(func(b *book) *table.Table {
+			return table.New(table.NewTextColumn(&b.Title)).WithoutPagination().DefaultSortBy(table.NewSort(&b.ID, table.SortDirectionAsc)).Reorderable(&b.ID)
+		})
+
+	policy := open[book]()
+	policy.Reorder = func() auth.Ability[user] { return everyone() }
+
+	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(shelves(bookshelf), books().Policy(policy)))
+	if want := "the admin panel's shelves resource's books relation manager: its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"; !strings.Contains(message, want) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }

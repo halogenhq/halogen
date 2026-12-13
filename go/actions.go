@@ -306,6 +306,9 @@ func (r *Resource[M, U]) managedProblems() error {
 	if problem := bind.FormActionsProblem(r.actions.form, "its form"); problem != nil {
 		problems = append(problems, problem)
 	}
+	if r.list.Reorder != nil {
+		problems = append(problems, errors.New("its table is Reorderable, which orders every record of the related resource's scope: reorder the related records in their own resource"))
+	}
 
 	return errors.Join(problems...)
 }
