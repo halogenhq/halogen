@@ -58,3 +58,12 @@ it("pads the selection bar's controls off its edge", () => {
     expect(bar).toMatch(/@apply [^;]*\bpy-0\.5\b/);
     expect(bar).toMatch(/@apply [^;]*\bpe-0\.5\b/);
 });
+
+// A stacked fused group kept the form's field gap, so its city read as a stray field without a label.
+it("stacks a narrow fused group's controls closer than the form's fields", async () => {
+    const css = await compiled('fused-group', 'fused-group');
+    const narrow = css.slice(css.indexOf('@container fused-group (width < 20rem)'));
+    expect(narrow.slice(0, narrow.indexOf('@container fused-group (width >= 20rem)'))).toContain(
+        'row-gap: calc(var(--spacing) * 2);',
+    );
+});
