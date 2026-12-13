@@ -737,6 +737,29 @@ test.describe("the panel's details hold (P72)", () => {
                 expect(await surface(field), `${await field.getAttribute('aria-label') ?? 'a field'} shows the card`).toBe(card);
             }
 
+            // Audit 14: the form's single-line fields, its toggles and its own buttons share the density's control
+            // height with the header's controls. A search or a box of chips is as high as the frame around its input.
+            const frameHeight = (control: Locator) =>
+                control.evaluate((element) => {
+                    const frame = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
+                    return Math.round(frame.getBoundingClientRect().height * 10) / 10;
+                });
+            const sized: Record<string, number> = {};
+            for (const [name, control] of [
+                ['Title', page.getByRole('textbox', { name: 'Title', exact: true })],
+                ['Category', page.getByRole('combobox', { name: 'Category', exact: true })],
+                ['Subcategory', page.getByRole('combobox', { name: 'Subcategory', exact: true })],
+                ['Tags', page.getByRole('combobox', { name: 'Tags', exact: true })],
+                ['Save changes', page.getByRole('button', { name: 'Save changes', exact: true })],
+                ['Cancel', page.getByRole('link', { name: 'Cancel', exact: true })],
+            ] as const) {
+                sized[name] = await frameHeight(control);
+            }
+            for (const stage of await page.getByRole('group', { name: 'Stage', exact: true }).first().getByRole('button').all()) {
+                sized[`Stage ${await stage.innerText()}`] = await frameHeight(stage);
+            }
+            expect(other(sized, variant.control), `the form's fields and buttons are ${variant.control} px`).toEqual([]);
+
             // Audit 13: every tab list on the record's pages draws line tabs, whose line nothing clips.
             for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
                 await page.goto(url);

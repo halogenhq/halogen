@@ -23,4 +23,11 @@ describe('SubmitButton', () => {
         expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
         expect(screen.getByText('Save').className).toContain('opacity-0');
     });
+
+    it("takes the fields' height in every density, which wins over the registry's beside it", () => {
+        render(<SubmitButton>Save</SubmitButton>);
+        expect(screen.getByRole('button', { name: 'Save' }).className.split(' ')).toEqual(
+            expect.arrayContaining(['h-8', 'h-control']),
+        );
+    });
 });

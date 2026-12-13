@@ -510,7 +510,9 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                         <FieldError>{errors.expiresInDays}</FieldError>
                     </FieldSet>
                     <DialogFooter>
-                        <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
+                        <DialogClose
+                            render={<Button type="button" variant="outline" className="h-control" disabled={pending} />}
+                        >
                             {t('actions.cancel')}
                         </DialogClose>
                         <SubmitButton pending={pending}>{t('ai.tokens.create')}</SubmitButton>

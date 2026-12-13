@@ -22,10 +22,13 @@ export function DashboardFilters(props: Props) {
     const [resetCount, setResetCount] = useState(0);
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
-            <Button type="submit">{t('widgets.filters.apply')}</Button>
+            <Button type="submit" className="h-control">
+                {t('widgets.filters.apply')}
+            </Button>
             <Button
                 type="button"
                 variant="outline"
+                className="h-control"
                 onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
             >
                 {t('widgets.filters.reset')}

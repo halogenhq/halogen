@@ -129,10 +129,12 @@ function ConfirmationModal(props: ModalProps) {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className={alignment.footer}>
-                    <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel disabled={processing} className="h-control">
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={action.color ? colorClass(action.color, 'solid') : undefined}
+                        className={cn('h-control', action.color && colorClass(action.color, 'solid'))}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
@@ -367,7 +369,13 @@ function ActionForm(props: ActionFormProps) {
     };
 
     const cancel = (
-        <Button type="button" variant="outline" disabled={store.processing} onClick={() => close(false)}>
+        <Button
+            type="button"
+            variant="outline"
+            className="h-control"
+            disabled={store.processing}
+            onClick={() => close(false)}
+        >
             {t('actions.cancel')}
         </Button>
     );
@@ -404,7 +412,7 @@ function ActionForm(props: ActionFormProps) {
             return (
                 <DisabledTrigger
                     key={footerAction.name}
-                    button={{ type: 'button', variant: 'outline' }}
+                    button={{ type: 'button', variant: 'outline', className: 'h-control' }}
                     content={content}
                     reason={reason}
                 />
@@ -415,6 +423,7 @@ function ActionForm(props: ActionFormProps) {
                 key={footerAction.name}
                 type="button"
                 variant="outline"
+                className="h-control"
                 disabled={busy || loaded.loading}
                 onClick={(event) => openFooter(footerAction, event.currentTarget)}
             >

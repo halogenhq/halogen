@@ -178,7 +178,7 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
             </div>
             <div className="flex flex-wrap gap-2">
                 {index > 0 && (
-                    <Button type="button" variant="outline" onClick={() => go(index - 1)}>
+                    <Button type="button" variant="outline" className="h-control" onClick={() => go(index - 1)}>
                         {t('forms.wizard.back')}
                     </Button>
                 )}

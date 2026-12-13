@@ -124,7 +124,12 @@ export default function Authorize({ url, request, client, redirectUri, scopes, r
                 {t('oauth.consent.redirect', { uri: redirectUri })}
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button variant="outline" disabled={pending !== undefined} onClick={() => answer(false)}>
+                <Button
+                    variant="outline"
+                    className="h-control"
+                    disabled={pending !== undefined}
+                    onClick={() => answer(false)}
+                >
                     {t('oauth.consent.deny')}
                 </Button>
                 <SubmitButton

@@ -79,6 +79,13 @@ describe('ResourceForm', () => {
         expect((cover as HTMLInputElement).value).toBe('Spring, in full');
     });
 
+    it("draws its buttons at the fields' height in every density", async () => {
+        render(<ResourceForm resource={issues(false)} record={{ id: 1, title: 'Spring' }} />);
+        const control = (name: string) => screen.getByRole(name === 'Cancel' ? 'link' : 'button', { name });
+        await next();
+        for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-control');
+    });
+
     it('forgets a discarded draft again when a later page brings it back', async () => {
         const key = 'halogen:posts:1';
         const draft = { version: null, values: { title: 'Spring, rewritten' } };
