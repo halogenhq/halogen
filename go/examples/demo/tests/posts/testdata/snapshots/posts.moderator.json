@@ -398,8 +398,7 @@
                   {
                     "label": "Publish now",
                     "name": "publish-now",
-                    "requiresConfirmation": false,
-                    "view": "link"
+                    "requiresConfirmation": false
                   }
                 ],
                 "heading": "Publishing",

@@ -690,9 +690,9 @@ var nextVersion = db.Raw("lock_version + 1")
 // needn't set both fields by hand. The save publishes it.
 type PublishNow struct{}
 
-// Definition shows the action as a link.
+// Definition labels the action, a button beside the section's heading.
 func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish now").Link()
+	return d.Label("Publish now")
 }
 
 // Authorize lets the staff who publish posts run it.

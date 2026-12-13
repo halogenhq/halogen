@@ -16,7 +16,7 @@ impl FormAction<Post> for PublishNow {
     type User = User;
 
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition.label("Publish now").link()
+        definition.label("Publish now")
     }
 
     async fn authorize(user: &User, _post: Option<&Post>) -> laravel::Result<Access> {
