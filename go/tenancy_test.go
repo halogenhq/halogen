@@ -282,3 +282,27 @@ func TestThePageThatRegistersATenantUploadsOutsideAnyTenant(t *testing.T) {
 	member.Upload("/admin/uploads", url.Values{"page": {"register-magazine"}, "field": {"name"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
 	member.Upload("/admin/uploads", url.Values{"resource": {"articles"}, "field": {"title"}}, webtest.FakeImage("file", "logo.png", 64, 64)).AssertNotFound()
 }
+
+func TestATenantsRecordsAreQueriedUnderATenantAlone(t *testing.T) {
+	owned := articles()
+	panel := magazines().Resources(owned)
+	if err := panel.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owned.ScopedQuery(context.Background()); err == nil || err.Error() != "halogen: the articles resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant" {
+		t.Errorf("outside a tenant, the query fails with %v", err)
+	}
+	ctx, err := panel.InTenant(context.Background(), &magazine{ID: 1, Slug: "forge", Name: "The Forge"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owned.ScopedQuery(ctx); err != nil {
+		t.Errorf("under a tenant, the query fails with %v", err)
+	}
+	if _, err := panel.InTenant(context.Background(), &article{ID: 1}); err == nil || err.Error() != "halogen: the admin panel's tenants are *halogen_test.magazine, not *halogen_test.article" {
+		t.Errorf("a tenant of another model enters with %v", err)
+	}
+	if _, err := halogen.NewPanel("admin", editors()).InTenant(context.Background(), &magazine{ID: 1}); err == nil || err.Error() != "halogen: the admin panel has no tenants: name them with Tenant" {
+		t.Errorf("a panel without tenants enters one with %v", err)
+	}
+}

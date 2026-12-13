@@ -31,7 +31,11 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 		}).
 		RecordTitleAttribute(func(o *models.Order) *string { return &o.Number }).
 		NavigationBadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
-			pending, err := orders.ScopedQuery(ctx).WhereEq("status", models.OrderStatusPending).Count(ctx)
+			scoped, err := orders.ScopedQuery(ctx)
+			if err != nil {
+				return nil, err
+			}
+			pending, err := scoped.WhereEq("status", models.OrderStatusPending).Count(ctx)
 			if err != nil || pending == 0 {
 				return nil, err
 			}

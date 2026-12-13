@@ -1244,8 +1244,15 @@ func (r *Resource[M, U]) includingTrash(ctx context.Context) *model.Builder[M] {
 // ScopedQuery returns the query of the records that the user on ctx reaches
 // through the resource in the request's panel, under its tenant, as its
 // list starts from them, for a badge's count or a custom page's own query.
-func (r *Resource[M, U]) ScopedQuery(ctx context.Context) *model.Builder[M] {
-	return r.scoped(ctx)
+// The records of a resource that tenants own are those of ctx's tenant
+// alone, so it fails outside a tenant, as in a command that no request
+// started: enter one with the panel's InTenant.
+func (r *Resource[M, U]) ScopedQuery(ctx context.Context) (*model.Builder[M], error) {
+	if _, ok := tenantOf(ctx); !ok && r.ownedBy != nil {
+		return nil, fmt.Errorf("halogen: the %s resource's records belong to tenants, and the context is under none: query them under a tenant's request, or enter one with the panel's InTenant", r.labels.Slug)
+	}
+
+	return r.scoped(ctx), nil
 }
 
 // scope returns the query of the records that the user may reach in ctx's
@@ -1256,10 +1263,15 @@ func (r *Resource[M, U]) scope(ctx context.Context) *model.Builder[M] {
 
 // narrow returns builder narrowed to the records that the user may reach in
 // ctx's request through the resource, of all owners for a relation
-// manager's.
+// manager's, and to none of a resource that tenants own outside a tenant.
 func (r *Resource[M, U]) narrow(ctx context.Context, builder *model.Builder[M]) *model.Builder[M] {
-	if tenant, ok := tenantOf(ctx); ok {
+	tenant, ok := tenantOf(ctx)
+	switch {
+	case ok:
 		builder = r.tenantScope(builder, tenant.Key)
+	case r.ownedBy != nil:
+		// Tenants own the records, and ctx is under none of them.
+		builder = builder.WhereRaw("1 = 0")
 	}
 	if r.query != nil {
 		builder = r.query(builder, auth.User[U](ctx))

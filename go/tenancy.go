@@ -59,6 +59,9 @@ type members[U any] interface {
 	// belongs to it and may access it now: what a delivery under that
 	// tenant checks again before it reaches them.
 	membership(ctx context.Context, user *U, key string) (tenant.Current, bool, error)
+	// currentOf returns record, a pointer to a tenant, as a request under it
+	// keeps it, and false for a record of another model.
+	currentOf(record any) (tenant.Current, bool, error)
 }
 
 // Tenant gives the panel tenants of the model T, such as publications, as
@@ -297,6 +300,16 @@ func (t *tenants[U, T]) membership(ctx context.Context, user *U, key string) (te
 	}
 
 	return tenant.Current{}, false, nil
+}
+
+func (t *tenants[U, T]) currentOf(record any) (tenant.Current, bool, error) {
+	typed, ok := record.(*T)
+	if !ok {
+		return tenant.Current{}, false, nil
+	}
+	current, err := t.current(typed)
+
+	return current, true, err
 }
 
 // current returns record as a request under it keeps it.

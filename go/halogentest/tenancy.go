@@ -473,3 +473,18 @@ func describe(response *webtest.Response) string {
 
 	return fmt.Sprint(response.Status)
 }
+
+// InTenant returns ctx inside panel under tenant, a pointer to a record of
+// the panel's tenants, as the panel's InTenant does, for a test of code that
+// no request runs, such as a resource's ScopedQuery or URLs:
+//
+//	ctx := halogentest.InTenant(t, client.Context(), admin, &forge)
+func InTenant[U auth.Authenticatable](t testing.TB, ctx context.Context, panel *halogen.Panel[U], tenant any) context.Context {
+	t.Helper()
+	scoped, err := panel.InTenant(ctx, tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return scoped
+}
