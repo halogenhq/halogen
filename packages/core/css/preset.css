@@ -25,6 +25,7 @@
 @import './patterns/fused-group.css';
 @import './patterns/fields.css';
 @import './patterns/toast.css';
+@import './patterns/command-menu.css';
 
 @custom-variant dark (&:is(.dark *));
 

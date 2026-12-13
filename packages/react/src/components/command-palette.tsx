@@ -128,7 +128,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             }}
             title={t('command_palette.title')}
             description={t('command_palette.description')}
-            className="sm:max-w-lg"
+            className="command-menu sm:max-w-lg"
         >
             <Command filter={filter} status={search.status} announcement={announcement} onQueryChange={search.setQuery}>
                 <SearchInput placeholder={t('command_palette.placeholder')} />
