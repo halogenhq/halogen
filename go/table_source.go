@@ -81,6 +81,18 @@ func (t *SourceTable[R, U]) check(c SourceCapabilities) error {
 	if list.Cursor {
 		problems = append(problems, errors.New("a table source takes numbered pages, so remove cursor pagination"))
 	}
+	for _, modelOnly := range []struct {
+		has  bool
+		what string
+	}{
+		{len(list.Tabs) > 0, "tabs, which narrow a model's query"},
+		{len(list.Groups) > 0, "groups, which order a model's query"},
+		{list.Reorder != nil, "Reorderable, which writes the positions through a model's query"},
+	} {
+		if modelOnly.has {
+			problems = append(problems, fmt.Errorf("the table has %s: the source lists the records itself, from the list's query", modelOnly.what))
+		}
+	}
 	sortable := slices.Clone(list.Sortable)
 	if first := list.Schema.DefaultSort; first != nil {
 		for _, level := range append([]schema.DefaultSort{*first}, list.Schema.DefaultSortThen...) {
