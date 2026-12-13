@@ -83,9 +83,10 @@ func TestAWriterOfTheForgeAloneFindsNoTraceOfTheAnvil(t *testing.T) {
 		t.Errorf("The Anvil's post is %q, %v", stored.Title, err)
 	}
 
-	// The tenant menu names The Forge, and lists no other title.
+	// The tenant menu names The Forge under its label, and lists no other title.
 	page := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "author").Get("/admin/forge/posts").AssertOK()
 	page.AssertProp("panel.tenant.name", "The Forge")
+	page.AssertProp("panel.tenant.label", "Current publication")
 	if others := otherTitles(t, page); len(others) != 0 {
 		t.Errorf("the tenant menu lists %v", others)
 	}

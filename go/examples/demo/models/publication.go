@@ -42,3 +42,9 @@ func (p Publication) TenantAvatarURL() *string {
 
 	return &url
 }
+
+// CurrentTenantLabel heads the title's name in the tenant menu, which tells it
+// from the panel's brand, the magazine's name too.
+func (Publication) CurrentTenantLabel() string {
+	return "Current publication"
+}

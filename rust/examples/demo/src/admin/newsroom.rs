@@ -1,6 +1,7 @@
 /// The staff panel's own words where its Vietnamese staff read them beside Halogen's messages: the
-/// dashboard's filter, the details under the global search's results, the posts' shelves and the
-/// comments' titles. Its English messages are the catalog's fallback.
+/// dashboard's filter, the details under the global search's results, the posts' shelves, the
+/// comments' titles and the line above the current title in the tenant menu. Its English messages
+/// are the catalog's fallback.
 #[derive(Clone, Copy, halogen::i18n::Catalog)]
 #[catalog(
     en = include_str!("../../resources/lang/newsroom/en.json"),
@@ -31,4 +32,6 @@ pub enum Newsroom {
     ArchivedPostsSubheading,
     #[key("comments.title")]
     CommentTitle,
+    #[key("publications.current")]
+    CurrentPublication,
 }

@@ -859,7 +859,8 @@ test.describe("the panel's details hold (P72)", () => {
             await page.waitForLoadState('networkidle');
 
             // Audit 8: the sidebar frames the page, every item has an icon and a child's label lines up with its
-            // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant alone.
+            // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant under its
+            // label alone, which tells it from the brand above it.
             if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
             const sidebar = page.locator('[data-halogen-sidebar]').or(page.getByRole('dialog', { name: 'Sidebar' })).first();
             const navigation = sidebar.locator('[data-halogen-navigation]');
@@ -890,9 +891,10 @@ test.describe("the panel's details hold (P72)", () => {
                 };
             });
             expect(items, 'the navigation is quiet and lined up').toEqual({ bare: [], misaligned: [], iconed: [], pills: [] });
-            await expect(sidebar.getByRole('button', { name: 'The Forge', exact: true }), "the tenant's menu names the tenant").toHaveText(
-                'The Forge',
-            );
+            await expect(
+                sidebar.getByRole('button', { name: /The Forge$/ }),
+                "the tenant's menu names the tenant under its label",
+            ).toHaveText(/^Current publication\s*The Forge$/);
             if (variant.touch) await page.keyboard.press('Escape');
 
             // Audits 4 and 16: the dashboard's filters sit in its header, with no card of their own, and every stat

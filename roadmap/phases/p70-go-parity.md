@@ -186,7 +186,7 @@ The counts are those of 2026-12-11: `docs/go/known-missing.json` lists 286 pages
   - a layout's `VisibleFor`, a policy's ability over a section, a tab or a step, as fields have it since T70.6: the staff form's API access section;
   - the wizard's steps validated one at a time through Precognition, and a step's callback once it validates: the issue's wizard;
   - a field's column span by container size, as `ColumnStart` and `ColumnOrder` take one;
-  - labels, placeholders and helper texts from an application's catalog in the request's locale, where Go's builders take words bound once at boot: the Newsroom catalog and the contributors' Portal catalog;
+  - labels, placeholders and helper texts from an application's catalog in the request's locale, where Go's builders take words bound once at boot: the Newsroom catalog and the contributors' Portal catalog, and the tenant menu's Current publication, which `tenancy.HasCurrentTenantLabel` reads without the request;
   - the vocabulary gains Go's `Columns(int)` and `ResponsiveColumns(schema.Responsive[int])`, which split Rust's `columns(impl Into<Responsive>)`, with the reason;
   - `forms/form-layouts` keeps its case of entries in a form for T70.15, and `forms/layout-options` its cases of a section's header action and of content and callout actions for T70.9: both stay on the known-missing list until then.
 
