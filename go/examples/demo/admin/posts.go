@@ -316,14 +316,18 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				ColumnManagerLayout(schema.ColumnManagerLayoutModal).
 				ColumnManagerColumns(2)
 		}).
-		// An editor publishes a post from its row, hands it over from the
-		// menu's Editorial section, and opens the original of a syndicated
-		// one.
+		// An editor publishes a post from its row, features it on the home
+		// page or hands it over from the menu's Editorial section, and opens
+		// the original of a syndicated one.
 		RecordActions(
 			publish(posts),
 			action.NewRecordAction(SubmitForReview{}),
 			action.NewActionGroup(
-				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts}), action.NewRecordAction(CopyCategoryToSelected{})).Label("Editorial"),
+				action.NewActionGroup(
+					action.NewRecordAction(Feature{}),
+					action.NewRecordAction(ChangeAuthor{posts: posts}),
+					action.NewRecordAction(CopyCategoryToSelected{}),
+				).Label("Editorial"),
 				openOriginal(),
 				action.NewEditAction(),
 				action.NewDeleteAction(),

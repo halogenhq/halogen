@@ -1316,6 +1316,11 @@
           {
             "group": [
               {
+                "label": "Feature",
+                "name": "feature",
+                "requiresConfirmation": false
+              },
+              {
                 "hasRecordModal": true,
                 "icon": "user-pen",
                 "label": "Change author",
