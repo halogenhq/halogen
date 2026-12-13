@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     Answer, Call, Failure, Key, Reply, Tool, ToolError, can, has_every_action, key_schema, output, parent_schema,
-    resource_schema, schema, unknown_resource,
+    resource_schema, schema,
 };
 use crate::Resource;
 use crate::action::version_text;
@@ -165,7 +165,10 @@ async fn resource_action<U: PanelUser>(
     let action = exposed
         .action(&name, &run)
         .await
-        .map_err(|_| unknown_action(&slug, &name, &run))?;
+        .map_err(|error| match error.status().as_u16() {
+            404 => unknown_action(&slug, &name, &run),
+            _ => Failure::from(error),
+        })?;
     if action.input.is_none() {
         return Err(ToolError::new(
             "unsupported",
@@ -513,16 +516,13 @@ fn unknown_action(slug: &str, name: &str, run: &RunOn) -> Failure {
         RunOn::Resource => "on no record",
         RunOn::Records { .. } => "on a selection of records",
     };
-    match name.is_empty() {
-        true => unknown_resource(slug),
-        false => ToolError::new(
-            "not_found",
-            format!(
-                "No action `{name}` of `{slug}` that runs {what} is open to you: describe-resources lists those that are."
-            ),
-        )
-        .into(),
-    }
+    ToolError::new(
+        "not_found",
+        format!(
+            "No action `{name}` of `{slug}` that runs {what} is open to you: describe-resources lists those that are."
+        ),
+    )
+    .into()
 }
 
 fn invalid(message: &str) -> Failure {

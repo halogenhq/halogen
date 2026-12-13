@@ -175,7 +175,7 @@ pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, arguments: &Json
         REQUEST.to_owned(),
         InputRequest::Elicitation(ElicitRequest::new(params)),
     )]);
-    Failure::InputRequired(InputRequiredResult::new(Some(requests), Some(sealed)))
+    Failure::InputRequired(Box::new(InputRequiredResult::new(Some(requests), Some(sealed))))
 }
 
 impl State {

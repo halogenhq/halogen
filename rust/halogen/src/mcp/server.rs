@@ -112,7 +112,7 @@ impl<U: PanelUser> McpServer<U> {
         match tools::call(tool, arguments, &self.panel, &self.caller, round).await {
             Ok(Reply::Answer(answer)) => Ok(answer.into_result().into()),
             Ok(Reply::Task(task)) => Ok(task.into()),
-            Err(Failure::InputRequired(input)) => Ok(input.into()),
+            Err(Failure::InputRequired(input)) => Ok((*input).into()),
             Err(Failure::Tool(error)) => {
                 if error.code == "forbidden" {
                     self.denied().await;

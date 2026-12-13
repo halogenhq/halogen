@@ -387,7 +387,7 @@ pub(super) enum Failure {
     /// A tool execution error, which the model reads and corrects itself from.
     Tool(ToolError),
     /// The call asks the user first, and the client calls again with the answer.
-    InputRequired(InputRequiredResult),
+    InputRequired(Box<InputRequiredResult>),
     /// The credential's grant lacks this scope, which the client steps up to.
     StepUp(ResourceScope),
     /// The server failed.
