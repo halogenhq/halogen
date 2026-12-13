@@ -83,7 +83,10 @@ describe('TextInputField', () => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
             const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
-            const classes = { box: box.className, input: input.className };
+            const affixes = [...box.querySelectorAll('[data-slot="input-group-addon"]')].map(
+                (affix) => affix.className,
+            );
+            const classes = { box: box.className, input: input.className, affixes };
             cleanup();
             return classes;
         };
@@ -109,6 +112,15 @@ describe('TextInputField', () => {
         const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
         expect(affixed.box).toContain('opacity-100!');
         expect(affixed.input).toContain('opacity-100!');
+        // Its affixes' dividers take the disabled frame's hairline.
+        const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
+            affix.split(' '),
+        );
+        expect(both.map((affix) => affix.includes('border-border') && !affix.includes('border-input'))).toEqual([
+            true,
+            true,
+        ]);
+        expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
     });
 
     it('is as wide as a number, an amount of money or a short code needs, and other text spans its column', () => {
