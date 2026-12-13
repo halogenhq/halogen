@@ -23,6 +23,7 @@ import (
 	"demo/admin"
 	"demo/models"
 	"demo/policies"
+	"demo/resources"
 )
 
 // Path is where the portal answers, which the staff panel's user menu links
@@ -55,7 +56,7 @@ func Panel() *halogen.Panel[models.User] {
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) { return drafts.IndexURL(ctx) }).
 		Locale("vi").
 		Locales("vi", "en").
-		Translations("vi", admin.Vietnamese).
+		Translations("vi", resources.Vietnamese).
 		LocaleFunc(locale).
 		OnLocaleChanged(saveLocale).
 		Catalog(Words).
