@@ -35,7 +35,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     if (!reordering && !inTableOrder) {
         return (
             <DisabledTrigger
-                button={{ variant: 'outline' }}
+                button={{ variant: 'outline', className: 'h-control' }}
                 content={
                     <>
                         {icon}
@@ -47,7 +47,11 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
         );
     }
     return (
-        <Button variant={reordering ? 'default' : 'outline'} onClick={() => onToggle(!reordering)}>
+        <Button
+            variant={reordering ? 'default' : 'outline'}
+            className="h-control"
+            onClick={() => onToggle(!reordering)}
+        >
             {icon}
             {label}
         </Button>
@@ -121,7 +125,7 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                                     data-record-row=""
                                     data-halogen-table-row=""
                                     data-halogen-state="unselected"
-                                    className="h-row bg-background"
+                                    className="h-row bg-card"
                                 />
                             }
                         >

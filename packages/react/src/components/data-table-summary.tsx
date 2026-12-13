@@ -5,22 +5,18 @@ import { TableCell, TableFooter, TableHead, TableRow } from '@/components/ui/tab
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/** A shown column of the table, by id, with the props of its cells, which keep its alignment and its pinned place. */
+// The props keep the column's alignment and its pinned place.
 type SummaryCell = { id: string; props: ComponentProps<'td'> };
 
 type RowProps = {
-    /** The table's shown columns, in order. */
     cells: SummaryCell[];
     schemaColumns: Map<string, Column>;
-    /** What the row sums up: the page's records, all the records, or a group's. */
+    // What the row sums up: the page's records, all the records, or a group's.
     heading: string;
     values: ColumnSummaries;
 };
 
-/**
- * A row of summaries under the columns that summarize their values, headed by what it sums up across the columns
- * before the first of them.
- */
+// Headed by what it sums up across the columns before the first that summarizes.
 export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: RowProps) {
     const t = useTranslator();
     const locale = useFormattingLocale();
@@ -62,10 +58,6 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
     );
 }
 
-/**
- * The table's footer of summaries: the page's records', when the list has other pages, then all the records' that
- * its search, filters and tab keep.
- */
 export function DataTableSummary({
     summaries,
     label,
@@ -73,7 +65,7 @@ export function DataTableSummary({
 }: Omit<RowProps, 'heading' | 'values'> & { summaries: TableSummaries; label: string }) {
     const t = useTranslator();
     return (
-        <TableFooter className="bg-muted">
+        <TableFooter className="bg-card">
             {summaries.page && (
                 <DataTableSummaryRow {...row} heading={t('table.summary.page')} values={summaries.page} />
             )}

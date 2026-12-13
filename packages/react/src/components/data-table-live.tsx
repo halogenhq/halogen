@@ -6,31 +6,20 @@ import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 
-/** How long the page's other props that a change feeds wait between two reloads, as the server throttles them. */
+// The page's other props that a change feeds wait this long between two reloads, as the server throttles them.
 const THROTTLE = 2000;
 
 type Props = {
-    /** The slug of the list's resource, whose changes it counts. */
     resource: string;
-    /** Whether a change reloads the list at once, rather than waiting for the user. */
+    // A change reloads the list at once, rather than waiting for the user.
     auto: boolean;
-    /** The props that the refresh reloads, and those of them that it replaces rather than joins. */
     only: string[];
+    // The props of `only` that the refresh replaces rather than joins.
     reset?: string[];
 };
 
-/**
- * The refresh of a list whose records change in other browsers (D28), or on an event of the host's that the table
- * follows, such as a reader's comment that the website saves. Unless the table refreshes on its own, it holds back the
- * reload that each change would make, which would move the rows under the user, and offers it in a pill that counts
- * the records changed, and each of the host's events as one, "3 updated · Refresh". A list that scrolls infinitely,
- * whose rows Inertia can't reload live since it merges them, reloads them from its first page, at once for a table
- * that refreshes on its own. A visit that reloads the records, the pill's or the user's own, shows every change so far.
- *
- * Holding back a change holds back the whole reload, so the list reloads the page's other props that the change feeds
- * itself, throttled, such as the navigation's badges and the list's widgets, which follow the change at once. A save in
- * flight, whose toast the reload would race for, skips them, since the page that the save lands on loads them again.
- */
+// Unless the table refreshes on its own, a change's reload waits for the user, so the rows don't move under them, and
+// the list reloads the page's other props that the change feeds itself, such as the navigation's badges.
 export function DataTableLive({ resource, auto, only, reset }: Props) {
     const t = useTranslator();
     const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
@@ -80,7 +69,7 @@ export function DataTableLive({ resource, auto, only, reset }: Props) {
     );
     if (changed.size === 0) return null;
     return (
-        <Button variant="outline" size="sm" onClick={() => router.reload({ only, reset })}>
+        <Button variant="outline" className="h-control" onClick={() => router.reload({ only, reset })}>
             <RefreshCwIcon aria-hidden="true" />
             {t('table.live.updated', { count: changed.size })} · {t('table.live.refresh')}
         </Button>

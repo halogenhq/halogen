@@ -7,7 +7,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A split lays its parts side by side once its card is as wide as its container size, and stacks them below it. */
 const SPLIT_FROM: Record<ContainerSize, string> = {
     xs: 'flex-col @xs:flex-row @xs:items-center',
     sm: 'flex-col @sm:flex-row @sm:items-center',
@@ -28,39 +27,26 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
     end: 'items-end text-end',
 };
 
-/** One column at every width, unless the table sets a grid. */
 const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
 type Props = {
-    /** The list's name, for assistive technology. */
     label: string;
     records: ResourceRecord[];
     recordKey: (record: ResourceRecord) => string;
-    /** The columns that the viewer shows, in their order. */
     columns: Column[];
-    /** The table's columns layout, which lays each card out; without one, its columns take their places on the card. */
+    // Without one, the columns take their places on the card.
     layout: ColumnLayout[];
-    /** How many cards sit side by side at each size of the list's container. */
     grid?: ResponsiveCount | null;
-    /** The column that names each record, which titles a card whose columns name no title. */
+    // Titles a card whose columns name no title.
     linkColumn: string | undefined;
     loading: boolean;
 };
 
-/** A column's cell of `record` on its card, which a `truncate` text cell keeps to one line. */
 function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
     return <DataCell column={column} value={record[column.name]} record={record} truncate={truncate} />;
 }
 
-/**
- * The records as cards rather than rows: on a phone, where a row of every column would scroll sideways, or at every
- * width for a table with a columns layout, in the table's content grid. A card leads with the record's selection and
- * ends its first line with its expansion's toggle and its actions, and shows its columns as its layout arranges them or
- * else by the places that the columns take on it, compact enough for a phone to show several records at once, with its
- * expansion below them. The actions float at the end of the first line, so the lines below take the card's width. A click on it does what a click on its row would, and it takes its row's
- * tint and selection from the list (`RowsContext`). Each card is a container, whose own width splits its layout's
- * parts and labels its actions.
- */
+// The actions float at the end of the first line, so the lines below take the card's width.
 export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
     const rows = use(RowsContext)!;
@@ -88,7 +74,7 @@ export function DataTableCards(props: Props) {
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
+                            '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
                             rows.tint(record, 0),
                             rows.clicks(record, !!row?.getCanSelect()) && 'cursor-pointer',
                         )}
@@ -120,13 +106,7 @@ export function DataTableCards(props: Props) {
     );
 }
 
-/**
- * A card by the places that its columns take: the title, which breaks a word too long for the card, such as an
- * uploaded file's name, with its own description on one line, beside the badge, which moves under the title rather
- * than narrow it; then the description on one line, and the meta on lines of label and value pairs on one baseline,
- * each value cut to its line. A column without a place stays off the card, but the one that names the record, which
- * titles a card whose columns name no title, and the one that holds the record's link, which shows among the meta.
- */
+// A column without a place stays off the card, but for the one that titles it and the one that holds the link.
 function Placed({
     columns,
     linkColumn,
@@ -195,10 +175,6 @@ type PartProps = {
     record: ResourceRecord;
 };
 
-/**
- * A part of a card's layout: a column's value, named for assistive technology, or a split, a stack or a panel of
- * parts.
- */
 function Part({ part, columns, record }: PartProps) {
     const parts = (components: ColumnLayout[], className?: (part: ColumnLayout) => string | undefined) =>
         components.map((component, index) => (
@@ -241,7 +217,6 @@ function Part({ part, columns, record }: PartProps) {
     }
 }
 
-/** A panel of a card's parts on a surface of its own, which a collapsible panel shows and hides behind a button. */
 function CardPanel({
     collapsible,
     collapsed,

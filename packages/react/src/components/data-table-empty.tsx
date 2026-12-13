@@ -1,5 +1,5 @@
 import type { ActionItem, RecordActionState, RenderHookProps, Resource } from '@halogenhq/core';
-import { InboxIcon, PlusIcon, SearchXIcon } from 'lucide-react';
+import { InboxIcon, SearchXIcon } from 'lucide-react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
@@ -11,25 +11,15 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     resource: Resource;
-    /**
-     * Whether a search or a filter narrows the list, so that its records may exist but not match: it then says so
-     * and offers to reset them, rather than the table's empty state.
-     */
+    // A search or a filter narrows the list, so records may exist but not match: it offers Reset instead.
     narrowed: boolean;
-    /** The create page's URL, when the user may create a record. */
     createUrl: string | null;
-    /** The list page's header actions, of which the empty state offers those that the table names. */
+    // The empty state offers those that the table names.
     headerActions: ActionItem[];
-    /** What each of the toolbar's actions that run on no record is for the user, by name. */
     states: Record<string, RecordActionState>;
     onReset: () => void;
 };
 
-/**
- * What a list without rows shows: the table's empty state, with its heading, description and icon, the create action
- * and the actions that the table names, or the host's component in their place, then the `tableEmptyStateEnd` render
- * hook; or, when a search or filter narrows the list, that nothing matches, with a Reset.
- */
 export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, states, onReset }: Props) {
     const t = useTranslator();
     const table = resource.table;
@@ -71,7 +61,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
                 </p>
             )}
             {narrowed ? (
-                <Button variant="outline" className="mt-2" onClick={onReset}>
+                <Button variant="outline" className="mt-2 h-control" onClick={onReset}>
                     {t('table.filters.reset')}
                 </Button>
             ) : (
@@ -81,8 +71,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
                             <ResourceHeaderActions resource={resource} actions={actions} states={states} />
                         )}
                         {createUrl && (
-                            <Button render={<CreateLink href={createUrl} />}>
-                                <PlusIcon />
+                            <Button className="h-control" render={<CreateLink href={createUrl} />}>
                                 {t('resources.actions.new', { label: resource.modelLabel })}
                             </Button>
                         )}
