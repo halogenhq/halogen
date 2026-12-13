@@ -129,7 +129,9 @@ type ResourceURLAction[U any] struct {
 //
 //	action.NewResourceURLAction[models.User]("Pending").Badge().
 //		URLFunc(func(ctx context.Context, _ *models.User) (string, error) {
-//			return comments.IndexURL(ctx, "filter[status]=pending")
+//			return widgets.NewListURL(comments).
+//				Filter(func(c *models.Comment) *models.CommentStatus { return &c.Status }, models.CommentStatusPending).
+//				URL(ctx)
 //		})
 func NewResourceURLAction[U any](label string) *ResourceURLAction[U] {
 	a := &ResourceURLAction[U]{labelText: label}
