@@ -161,7 +161,7 @@ func TestAPluginsModuleNamesItsRendererByID(t *testing.T) {
 			Components("BannerNotice").Schema(schema.VersionNumber)
 	}
 	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).
-		Plugins(banner{[]*halogen.AssetModule{module(halogen.RendererID("fixture")), module(halogen.RendererID("vue"))}})
+		Plugins(banner{[]*halogen.AssetModule{module(halogen.RendererID("fixture")), module(halogen.RendererID("other"))}})
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	if modules := client.Get("/admin/login").AssertOK().Prop[[]string]("panel.assetModules"); len(modules) != 1 || !strings.Contains(modules[0], "/vendor/banner/banner.js?id=") {
 		t.Errorf("the panel loads the modules %v, want the one for its renderer alone", modules)

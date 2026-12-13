@@ -20,8 +20,7 @@ type PanelInfo struct {
 	ID        string
 	Path      string
 	BrandName string
-	// Renderer is the ID of the renderer that draws the panel's pages, such
-	// as react.
+	// Renderer is the ID of the renderer that draws the panel's pages.
 	Renderer string
 	// Locale is the locale that the panel speaks unless its LocaleFunc picks
 	// another, such as en.

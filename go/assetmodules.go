@@ -28,11 +28,11 @@ type ModuleTarget interface {
 	ID() string
 }
 
-// RendererID names a renderer by its ID, such as react, as the target of a
-// plugin's asset module, so that a plugin with a module for a renderer
-// doesn't import the renderer's package:
+// RendererID names a renderer by the ID that its package gives it, as the
+// target of a plugin's asset module, so that a plugin with a module for a
+// renderer doesn't import the renderer's package:
 //
-//	halogen.NewEmbeddedAssetModule(halogen.RendererID("react"), "redirects", dist, "redirects.js")
+//	halogen.NewEmbeddedAssetModule(halogen.RendererID(id), "redirects", dist, "redirects.js")
 //
 // A panel loads the module when the renderer of that ID draws it, as it
 // does a module whose target is the renderer's own value.
@@ -88,7 +88,7 @@ func NewAssetModule(target ModuleTarget, url string) *AssetModule {
 
 // NewEmbeddedAssetModule returns the module at path of files, the bundle
 // that a plugin embeds, whose components are written for target, a
-// RendererID such as RendererID("react") or CustomElements{}. The panel
+// RendererID or CustomElements{}. The panel
 // serves the bundle's files at /vendor/<namespace>/, as a package's assets,
 // so the module imports its chunks by relative paths. The panel fails to
 // boot when namespace isn't a plain name of its own, outside Halogen's
@@ -246,9 +246,9 @@ func (m *AssetModule) targetName() string {
 func (m *AssetModule) problems() []error {
 	switch {
 	case m.target == nil:
-		return []error{fmt.Errorf("the asset module %s has no target: give it the renderer it is written for, as halogen.RendererID(\"react\"), or halogen.CustomElements{}", m.name())}
+		return []error{fmt.Errorf("the asset module %s has no target: give it the renderer it is written for, by its RendererID, or halogen.CustomElements{}", m.name())}
 	case !m.isCustomElements() && !IsPlainName(m.target.ID()):
-		return []error{fmt.Errorf("the asset module %s is written for the renderer %q, which isn't a renderer's ID: name it as the renderer's package does, such as halogen.RendererID(\"react\")", m.name(), m.target.ID())}
+		return []error{fmt.Errorf("the asset module %s is written for the renderer %q, which isn't a renderer's ID: name it by the ID that the renderer's package gives it", m.name(), m.target.ID())}
 	case !m.isEmbedded() && (!strings.HasPrefix(m.url, "/") || strings.HasPrefix(m.url, "//") || strings.ContainsAny(m.url, "?#")):
 		return []error{fmt.Errorf("the asset module %q isn't a path of the public directory, such as /build/extensions.js, whose file the panel hashes: serve it from there, or embed it with NewEmbeddedAssetModule", m.url)}
 	case m.isEmbedded() && (!IsPlainName(m.namespace) || m.namespace == "halogen" || strings.HasPrefix(m.namespace, "halogen-")):
