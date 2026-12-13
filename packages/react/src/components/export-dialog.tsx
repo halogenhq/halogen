@@ -1,4 +1,4 @@
-import type { Exporter, ExportFormat, Records, Resource } from '@halogenhq/core';
+import { colorClass, type Exporter, type ExportFormat, type Records, type Resource } from '@halogenhq/core';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -168,6 +168,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                         {t('actions.cancel')}
                     </Button>
                     <Button
+                        className={colorClass('primary', 'solid')}
                         disabled={columns.length === 0 || processing}
                         aria-busy={processing || undefined}
                         onClick={submit}

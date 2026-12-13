@@ -1,4 +1,10 @@
-import type { Dashboard, FormStoreValues, OptionLabels, ResourceRecord } from '@halogenhq/core';
+import {
+    colorClass,
+    type Dashboard,
+    type FormStoreValues,
+    type OptionLabels,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
@@ -51,7 +57,7 @@ export function DashboardFilterTrigger(props: Props) {
             onOpenChange={setOpen}
         >
             <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
-                <Button type="submit" className="self-end">
+                <Button type="submit" className={cn('self-end', colorClass('primary', 'solid'))}>
                     {t('widgets.filters.apply')}
                 </Button>
             </FiltersForm>

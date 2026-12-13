@@ -1,4 +1,4 @@
-import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
+import { colorClass, type SavedView, type SavedViews, type TableLayout } from '@halogenhq/core';
 import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type SavedViewBody } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -311,6 +311,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         </Button>
                         <Button
                             type="submit"
+                            className={colorClass('primary', 'solid')}
                             disabled={!name.trim() || requesting || processing}
                             aria-busy={processing || undefined}
                         >

@@ -1,3 +1,4 @@
+import { colorClass } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { CopyIcon, DownloadIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -41,7 +42,9 @@ export function RecoveryCodesDialog() {
                         <DownloadIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.download')}
                     </Button>
-                    <Button onClick={() => setSaved(codes)}>{t('auth.multi_factor.recovery_codes.saved')}</Button>
+                    <Button className={colorClass('primary', 'solid')} onClick={() => setSaved(codes)}>
+                        {t('auth.multi_factor.recovery_codes.saved')}
+                    </Button>
                 </DialogFooter>
             </ResponsiveDialogContent>
         </ResponsiveDialog>

@@ -1,4 +1,4 @@
-import type { MergeTag, RichEditorBlock, RichEditorTool, TextColor } from '@halogenhq/core';
+import { colorClass, type MergeTag, type RichEditorBlock, type RichEditorTool, type TextColor } from '@halogenhq/core';
 import { useEditorState, type Editor } from '@tiptap/react';
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -154,7 +154,7 @@ function LinkPopover({
                                 {t('forms.fields.editor.unlink')}
                             </Button>
                         )}
-                        <Button type="submit" size="sm">
+                        <Button type="submit" size="sm" className={colorClass('primary', 'solid')}>
                             {t('forms.fields.editor.apply')}
                         </Button>
                     </div>

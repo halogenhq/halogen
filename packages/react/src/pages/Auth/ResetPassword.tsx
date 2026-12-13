@@ -1,10 +1,11 @@
-import { translator, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
+import { colorClass, translator, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -23,7 +24,7 @@ export default function ResetPassword(props: Props) {
 function Expired({ url }: { url: string }) {
     const t = useTranslator();
     return (
-        <Button className="w-full" render={<Link href={url} />}>
+        <Button className={cn('w-full', colorClass('primary', 'solid'))} render={<Link href={url} />}>
             {t('auth.password_reset.expired.action')}
         </Button>
     );

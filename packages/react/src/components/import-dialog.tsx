@@ -1,4 +1,4 @@
-import { resourceCacheTag, type Importer } from '@halogenhq/core';
+import { colorClass, resourceCacheTag, type Importer } from '@halogenhq/core';
 import { guessHeader, IMPORT_HEADER_BYTES, importHeaders, importMapping, isWorkbook } from '@halogenhq/core/import';
 import { router } from '@inertiajs/react';
 import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
@@ -221,7 +221,12 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                     >
                         {t('actions.cancel')}
                     </Button>
-                    <Button disabled={!file || processing} aria-busy={processing || undefined} onClick={submit}>
+                    <Button
+                        className={colorClass('primary', 'solid')}
+                        disabled={!file || processing}
+                        aria-busy={processing || undefined}
+                        onClick={submit}
+                    >
                         {processing && <LoaderCircleIcon className="animate-spin" />}
                         {t('imports.dialog.submit')}
                     </Button>

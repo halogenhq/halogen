@@ -1,4 +1,5 @@
 import {
+    colorClass,
     describeError,
     errorDescription,
     isMember,
@@ -40,12 +41,18 @@ export default function Error({ error, description }: Props) {
                 </Button>
             )}
             {props.auth?.user ? (
-                <Button className="h-control" render={<Link href={props.panel.homeUrl ?? props.panel.path} />}>
+                <Button
+                    className={cn('h-control', colorClass('primary', 'solid'))}
+                    render={<Link href={props.panel.homeUrl ?? props.panel.path} />}
+                >
                     {t('errors.actions.go_to', { label: homeLabel(props, t) })}
                 </Button>
             ) : (
                 props.panel?.loginUrl && (
-                    <Button className="h-control" render={<a href={props.panel.loginUrl} />}>
+                    <Button
+                        className={cn('h-control', colorClass('primary', 'solid'))}
+                        render={<a href={props.panel.loginUrl} />}
+                    >
                         {t('errors.actions.login')}
                     </Button>
                 )

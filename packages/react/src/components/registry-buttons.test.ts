@@ -80,4 +80,13 @@ describe('every registry button that the renderer composes', () => {
         );
         expect(bare.map(({ at }) => at)).toEqual([]);
     });
+
+    // P72: the registry's default fills the primary inside a transparent border, so it is 2 px shorter than an outline
+    // button beside it.
+    it('draws a default button as the primary solid', () => {
+        const clipped = all.filter(
+            ({ variant, className }) => variant === 'default' && !/colorClass\([^)]*'solid'\)/.test(className),
+        );
+        expect(clipped.map(({ at }) => at)).toEqual([]);
+    });
 });

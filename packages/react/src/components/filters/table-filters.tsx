@@ -173,7 +173,12 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                         </Suspense>
                     )}
                     {deferred && (
-                        <Button type="submit" size="sm" className="ms-auto" disabled={changes === 0}>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            className={cn('ms-auto', colorClass('primary', 'solid'))}
+                            disabled={changes === 0}
+                        >
                             {t('table.filters.apply')}
                             {changes > 0 && (
                                 <span className={cn('status-badge', colorClass('gray', 'subtle'))}>

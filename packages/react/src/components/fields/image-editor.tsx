@@ -1,4 +1,4 @@
-import type { AspectRatio, FileUpload } from '@halogenhq/core';
+import { colorClass, type AspectRatio, type FileUpload } from '@halogenhq/core';
 import {
     ImageCropper,
     ImageCropperFlip,
@@ -202,7 +202,12 @@ export function ImageEditor({ file, component, onDone }: Props) {
                     <Button type="button" variant="outline" className={controlSurface} onClick={() => onDone(null)}>
                         {t('forms.fields.file_upload.editor.cancel')}
                     </Button>
-                    <Button type="button" disabled={!crop} onClick={() => crop && onDone(crop)}>
+                    <Button
+                        type="button"
+                        className={colorClass('primary', 'solid')}
+                        disabled={!crop}
+                        onClick={() => crop && onDone(crop)}
+                    >
                         {t('forms.fields.file_upload.editor.save')}
                     </Button>
                 </DialogFooter>

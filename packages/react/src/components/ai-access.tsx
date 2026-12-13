@@ -1,5 +1,6 @@
 import {
     afterRequests,
+    colorClass,
     formatDate,
     type AccessTokenItem,
     type AiAccessState,
@@ -574,7 +575,9 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 {copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
             </FieldGroup>
             <DialogFooter>
-                <Button onClick={onDone}>{t('ai.tokens.done')}</Button>
+                <Button className={colorClass('primary', 'solid')} onClick={onDone}>
+                    {t('ai.tokens.done')}
+                </Button>
             </DialogFooter>
         </>
     );

@@ -1,4 +1,5 @@
 import {
+    colorClass,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     orderedColumns,
@@ -283,7 +284,7 @@ function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): Reac
             <Button variant="ghost" size="sm" disabled={isDefault} onClick={onReset}>
                 {t('table.layout.reset')}
             </Button>
-            <Button size="sm" disabled={!isChanged} onClick={onApply}>
+            <Button size="sm" className={colorClass('primary', 'solid')} disabled={!isChanged} onClick={onApply}>
                 {t('table.layout.apply')}
             </Button>
         </div>

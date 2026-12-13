@@ -1,4 +1,5 @@
 import {
+    colorClass,
     formatDate,
     type AppAuthenticationSecret,
     type MultiFactorAuthenticationProviderState,
@@ -144,6 +145,7 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
                         type="button"
                         size="sm"
                         variant={action.color === 'danger' ? 'destructive' : 'outline'}
+                        className={action.color === 'danger' ? undefined : controlSurface}
                         disabled={runner.running === endpoint}
                         onClick={() => runner.run(action, endpoint, triggers.current[action.name] ?? null)}
                     >
@@ -190,7 +192,9 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
                     </Button>
                 </>
             ) : (
-                <Button onClick={() => setDialog('set-up')}>{t('auth.multi_factor.app.set_up')}</Button>
+                <Button className={colorClass('primary', 'solid')} onClick={() => setDialog('set-up')}>
+                    {t('auth.multi_factor.app.set_up')}
+                </Button>
             )}
             <ResponsiveDialog open={dialog === 'set-up'} onOpenChange={(open) => !open && close()}>
                 <ResponsiveDialogContent>
@@ -341,6 +345,7 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
         >
             <Button
                 variant={email.isEnabled ? 'outline' : 'default'}
+                className={email.isEnabled ? controlSurface : colorClass('primary', 'solid')}
                 onClick={() => {
                     setOpen(true);
                     send();
@@ -403,7 +408,11 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
                 )
             }
         >
-            <Button variant={passkeys.length > 0 ? 'outline' : 'default'} onClick={() => setAdding(true)}>
+            <Button
+                variant={passkeys.length > 0 ? 'outline' : 'default'}
+                className={passkeys.length > 0 ? controlSurface : colorClass('primary', 'solid')}
+                onClick={() => setAdding(true)}
+            >
                 {t('auth.multi_factor.passkey.add')}
             </Button>
             <ResponsiveDialog open={adding} onOpenChange={setAdding}>
