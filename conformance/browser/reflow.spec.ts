@@ -3,14 +3,21 @@
 // sideways; keeps the top bar's controls on screen; lays no interactive element over another; clips no text inside its
 // box but where it ends in an ellipsis or a clamp; gives every control a target of 44 px on touch and 24 px with a
 // mouse; and starts the inputs of one form row level. It walks the dashboard, every list, a record's create, edit and
-// View pages, the schema and custom pages, a cluster's members and the profile, as the admin, who sees them all. Beside
-// the walk: the sidebar opens over the page below 1024 px (lg); on a phone, the top bar sticks as the page scrolls, "Back to
-// Posts" stands for the breadcrumbs, and an issue's header tools stay in one row while they fit; the Calendar holds a
-// phone's width with its month, its links and its days (B17); and the comment queue's status and time sit level with
-// each comment (U19). It changes nothing.
+// View pages, the schema and custom pages, a cluster's members and the profile, as the admin, who sees them all, and
+// again as the editor, in Vietnamese. Beside the walk: the sidebar opens over the page below 1024 px (lg); on a phone,
+// the top bar sticks as the page scrolls, "Back to Posts" stands for the breadcrumbs, and an issue's header tools stay
+// in one row while they fit; the Calendar holds a phone's width with its month, its links and its days (B17); the
+// comment queue's status and time sit level with each comment (U19); and the details that P72 polished hold in both
+// modes, at 1440 px in both densities and at 390 px with touch: one control height in a list's header and toolbar and
+// a small one in its pager, the current page in the accent fill, the table on the card under a muted head, a row's
+// action in the text colour, badges as small rectangles, line tabs, Filters and labelled actions without a primary fill
+// or an icon, a record's tabs above its form and taken by the keyboard as tabs, a plain description, a select's clear
+// in one place, number fields as wide as their kind, fields on the card, no cards in a View's card, a quiet sidebar,
+// the dashboard's filters in its header and one layout for its tiles, dialogs without a footer band or an icon's disc,
+// the palette's unfilled input and key hints, and a calm login. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { cards, expect, logIn, records, smallTargets, test } from './support';
+import { cards, compactDensity, expect, logIn, records, redirectsNotice, smallTargets, test } from './support';
 
 /** The widths of the walk, the phone's and the tablet's with touch. */
 const WIDTHS = [
@@ -82,9 +89,12 @@ async function clusterPages(page: Page): Promise<string[]> {
         );
 }
 
-/** Every page of the panel that the admin reaches from the sidebar, the user menu, the lists and the clusters. */
-async function everyPage(page: Page): Promise<string[]> {
-    await logIn(page);
+/**
+ * Every page of the panel that the staff member whose email is `email` reaches from the sidebar, the user menu, the
+ * lists and the clusters.
+ */
+async function everyPage(page: Page, email: string): Promise<string[]> {
+    await logIn(page, email);
     // The page's own data, which a visit after the login rewrites, holds the member's sidebar.
     await page.reload();
     const pages = ['/admin/forge', ...(await panelPages(page))];
@@ -259,8 +269,8 @@ function layout(page: Page) {
     });
 }
 
-/** Opens a context at the first of `widths`, with touch as they have it, in `colorScheme`, logged in as the admin. */
-async function at(browser: Browser, widths: typeof WIDTHS, colorScheme: 'light' | 'dark') {
+/** Opens a context at the first of `widths`, with touch as they have it, in `colorScheme`, logged in as `email`. */
+async function at(browser: Browser, widths: typeof WIDTHS, colorScheme: 'light' | 'dark', email: string) {
     const touch = widths[0].touch;
     const context = await browser.newContext({
         viewport: { width: widths[0].width, height: 900 },
@@ -269,17 +279,12 @@ async function at(browser: Browser, widths: typeof WIDTHS, colorScheme: 'light' 
         colorScheme,
     });
     const page = await context.newPage();
-    await logIn(page);
+    await logIn(page, email);
     return page;
 }
 
-test('every page holds every width', async ({ browser, page }) => {
-    test.setTimeout(1_800_000);
-    const pages = await everyPage(page);
-    expect(pages, 'every list, form and page of the panel').toEqual(
-        expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/meetups', '/admin/forge/website/settings']),
-    );
-
+/** Walks `pages` at every width, in light and dark mode, as `email`, and expects each to hold its layout and targets. */
+async function holdEveryWidth(browser: Browser, pages: string[], email: string) {
     for (const [touch, colorScheme] of [
         [true, 'light'],
         [false, 'light'],
@@ -287,7 +292,7 @@ test('every page holds every width', async ({ browser, page }) => {
         [false, 'dark'],
     ] as const) {
         const widths = WIDTHS.filter((width) => width.touch === touch);
-        const walker = await at(browser, widths, colorScheme);
+        const walker = await at(browser, widths, colorScheme, email);
         for (const url of pages) {
             await walker.setViewportSize({ width: widths[0].width, height: 900 });
             const response = await walker.goto(url);
@@ -305,6 +310,26 @@ test('every page holds every width', async ({ browser, page }) => {
         }
         await walker.context().close();
     }
+}
+
+test('every page holds every width', async ({ browser, page }) => {
+    test.setTimeout(1_800_000);
+    const pages = await everyPage(page, 'test@example.com');
+    expect(pages, 'every list, form and page of the panel').toEqual(
+        expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/meetups', '/admin/forge/website/settings']),
+    );
+    await holdEveryWidth(browser, pages, 'test@example.com');
+});
+
+// Minh Nguyen, the seeded editor, works in Vietnamese, whose labels run longer than English ones: no text clips, the
+// record's tabs scroll rather than clip, and every badge, toast and target holds.
+test('every page that the editor reaches holds every width in Vietnamese', async ({ browser, page }) => {
+    test.setTimeout(1_800_000);
+    const pages = await everyPage(page, 'editor@example.com');
+    expect(pages, "the editor's lists, forms and pages").toEqual(
+        expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/comments']),
+    );
+    await holdEveryWidth(browser, pages, 'editor@example.com');
 });
 
 test('the sidebar opens over the page below 1024 px, the default lg breakpoint', async ({ page }) => {
@@ -411,4 +436,520 @@ test("the comment queue's status and time sit level with each comment", async ({
     const received = await middle(row.getByRole('cell').last().getByRole('button'));
     expect(Math.abs(status - level), "the status's select sits in the middle of the comment's row").toBeLessThan(1);
     expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
+});
+
+/**
+ * The variants that the panel's details hold in (P72): light and dark mode, at 1440 px with a mouse in the comfortable
+ * and the compact density and at 390 px with touch, each with its control height and its small one.
+ */
+const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
+    [
+        { width: 1440, density: 'comfortable', touch: false, control: 32, small: 28 },
+        { width: 1440, density: 'compact', touch: false, control: 28, small: 24 },
+        { width: 390, density: 'comfortable', touch: true, control: 44, small: 44 },
+    ].map((variant) => ({ ...variant, colorScheme })),
+);
+type Variant = (typeof DETAILS)[number];
+
+/** Opens a context in `variant`, logged in as `email`. */
+async function open(browser: Browser, variant: Variant, email = 'test@example.com') {
+    const context = await browser.newContext({
+        viewport: { width: variant.width, height: 900 },
+        isMobile: variant.touch,
+        hasTouch: variant.touch,
+        colorScheme: variant.colorScheme,
+    });
+    const page = await context.newPage();
+    if (variant.density === 'compact') await compactDensity(page);
+    await logIn(page, email);
+    return page;
+}
+
+/** A computed style of `locator`'s element, or of its `pseudo` element. */
+const style = (locator: Locator, property: string, pseudo?: string) =>
+    locator.evaluate(
+        (element, [property, pseudo]) => getComputedStyle(element, pseudo).getPropertyValue(property),
+        [property, pseudo] as const,
+    );
+
+/** The colour that `var(--name)` gives `property` on the page, in the form the browser computes colours in. */
+const token = (page: Page, name: string, property = 'background-color') =>
+    page.evaluate(
+        ([name, property]) => {
+            const probe = document.createElement('div');
+            probe.style.setProperty(property, `var(--${name})`);
+            document.body.append(probe);
+            const value = getComputedStyle(probe).getPropertyValue(property);
+            probe.remove();
+            return value;
+        },
+        [name, property] as const,
+    );
+
+/** The colour that shows behind `locator`'s element: its own background, or the nearest one around it. */
+const surface = (locator: Locator) =>
+    locator.evaluate((element) => {
+        for (let node: Element | null = element; node; node = node.parentElement) {
+            const background = getComputedStyle(node).backgroundColor;
+            if (!/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(background)) return background;
+        }
+        return '';
+    });
+
+/** The heights of `locators`' elements that show, each named, rounded to a tenth of a pixel. */
+async function heights(locators: Locator[]) {
+    const found: Record<string, number> = {};
+    for (const locator of locators) {
+        for (const element of await locator.all()) {
+            if (!(await element.isVisible())) continue;
+            const name = (await element.getAttribute('aria-label')) ?? (await element.innerText()).trim();
+            found[name || 'unnamed'] = Math.round((await element.boundingBox())!.height * 10) / 10;
+        }
+    }
+    return found;
+}
+
+/** Each of `found`'s heights that isn't `height`. */
+const other = (found: Record<string, number>, height: number) =>
+    Object.entries(found).filter(([, value]) => Math.abs(value - height) > 0.5);
+
+/**
+ * Whether the box that clips `list`, the list itself or the scroller around it, cuts its tabs or their selected line
+ * short: a box that scrolls sideways clips up and down too.
+ */
+const clipsTabs = (list: Element) => {
+    let box: Element | null = list;
+    for (let depth = 0; box && depth < 3; box = box.parentElement, depth++) {
+        if (getComputedStyle(box).overflowY !== 'visible') return box.scrollHeight > box.clientHeight;
+    }
+    return false;
+};
+
+/** The labelled action buttons and links in `root` that draw an icon beside their label. */
+const iconsBesideLabels = (root: Locator) =>
+    root.evaluate((element) =>
+        [...element.querySelectorAll('[data-halogen-button]:not([data-halogen-button="icon"])')]
+            .filter((trigger) => (trigger as HTMLElement).checkVisibility() && !trigger.closest('[inert]'))
+            .filter((trigger) => trigger.textContent?.trim() && trigger.querySelector('svg'))
+            .map((trigger) => trigger.textContent!.trim()),
+    );
+
+test.describe("the panel's details hold (P72)", () => {
+    for (const variant of DETAILS) {
+        const at = `${variant.colorScheme}, ${variant.width} px, ${variant.density}${variant.touch ? ', touch' : ''}`;
+
+        test(`a list's controls, table, actions, badges and tabs, ${at}`, async ({ browser }) => {
+            const page = await open(browser, variant);
+            await page.goto('/admin/forge/posts');
+            await page.waitForLoadState('networkidle');
+            const main = page.getByRole('main');
+            const header = page.locator('[data-halogen-page-header]');
+
+            // Audit 3: the header's and the toolbar's controls share the density's control height, and the pager's
+            // controls its small one; both reach 44 px on a coarse pointer.
+            const band = await heights([
+                header.getByRole('button'),
+                header.getByRole('link'),
+                main.getByRole('textbox', { name: 'Search', exact: true }),
+                main.getByRole('button', { name: /^Filters/ }),
+                main.getByRole('button', { name: 'View', exact: true }),
+                main.getByRole('button', { name: 'Export', exact: true }),
+            ]);
+            expect(Object.keys(band).length, 'the header and the toolbar have controls').toBeGreaterThan(3);
+            expect(other(band, variant.control), `the header's and the toolbar's controls are ${variant.control} px`).toEqual([]);
+            const pager = main.getByRole('navigation', { name: 'Pagination' });
+            await pager.scrollIntoViewIfNeeded();
+            const paging = await heights([pager.getByRole('button'), pager.getByRole('combobox'), pager.getByRole('spinbutton')]);
+            expect(Object.keys(paging).length, 'the pager has controls').toBeGreaterThan(0);
+            expect(other(paging, variant.small), `the pager's controls are ${variant.small} px`).toEqual([]);
+
+            // Audit 1: the current page is marked by the muted fill and its weight, never by the primary.
+            const current = pager.getByRole('button', { name: /^Page 1\b/ }).first();
+            if (await current.isVisible()) {
+                await expect(current).toHaveAttribute('aria-current', 'page');
+                expect(await surface(current), 'the current page takes the accent fill').toBe(await token(page, 'accent'));
+                expect(await style(current, 'font-weight'), 'and the semibold weight').toBe('600');
+            }
+
+            // Audit 5: the table's head and body sit on the card, and its labels are muted. A phone shows cards.
+            const table = main.getByRole('table', { name: 'Posts', exact: true });
+            if (!variant.touch) {
+                const head = table.getByRole('columnheader', { name: 'Title' });
+                const cell = records(table).first().getByRole('cell').nth(2);
+                const card = await token(page, 'card');
+                expect(await surface(head), "the head is the card's surface").toBe(card);
+                expect(await surface(cell), "and so is the body's").toBe(card);
+                expect(await style(head, 'color'), "the head's labels are muted").toBe(
+                    await token(page, 'muted-foreground', 'color'),
+                );
+            }
+
+            // Selecting a record swaps the toolbar for the selection bar at its own height.
+            const record = records(table).or(cards(page, 'Posts')).first();
+            const top = () => record.evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
+            const before = await top();
+            await record.getByRole('checkbox', { name: 'Select row' }).check();
+            await expect(main.getByRole('button', { name: 'Delete selected' })).toBeVisible();
+            expect(await top(), 'selecting a row moves no row').toBe(before);
+            await record.getByRole('checkbox', { name: 'Select row' }).uncheck();
+
+            // Audit 6: a row's action is a ghost button in the text colour, or in the colour that The Forge gives it
+            // for its meaning, as Publish's success, never a link's; it shows at full strength without a hover.
+            await page.mouse.move(0, 0);
+            const publish = records(table)
+                .or(cards(page, 'Posts'))
+                .getByRole('button', { name: 'Publish', exact: true })
+                .first();
+            const color = await publish.getAttribute('data-halogen-color');
+            expect(await style(publish, 'color'), "a row's action takes its colour's text, or the text colour").toBe(
+                await token(page, color ? `${color}-text` : 'foreground', 'color'),
+            );
+            expect(await style(publish, 'text-decoration-line'), 'with no underline').toBe('none');
+            expect(await style(publish, 'opacity'), 'and shows without a hover').toBe('1');
+
+            // Audit 7: badges and the tabs' counts are small rounded rectangles, not pills.
+            const pills = await page
+                .locator('[data-halogen-badge]')
+                .evaluateAll((badges) =>
+                    badges
+                        .filter((badge) => (badge as HTMLElement).checkVisibility())
+                        .filter(
+                            (badge) =>
+                                Number.parseFloat(getComputedStyle(badge).borderTopLeftRadius) >=
+                                badge.getBoundingClientRect().height / 2,
+                        )
+                        .map((badge) => badge.textContent),
+                );
+            expect(pills, 'no badge is a pill').toEqual([]);
+
+            // Audit 13: the list's tabs are line tabs, whose selected tab's line shows inside the list.
+            const tabs = page.locator('[data-halogen-tabs]');
+            await expect(tabs).toHaveAttribute('data-variant', 'line');
+            expect(await tabs.evaluate(clipsTabs), "the tabs' row clips nothing").toBe(false);
+            expect(await style(tabs.getByRole('tab', { selected: true }), 'opacity', '::after'), 'the line shows').toBe('1');
+
+            // Audit 1: the Filters button counts in text, with no primary fill.
+            const filters = main.getByRole('button', { name: /^Filters/ });
+            if (await filters.isVisible()) {
+                const primary = await token(page, 'primary');
+                expect(
+                    await filters.evaluate(
+                        (button, primary) =>
+                            [button, ...button.querySelectorAll('*')].filter(
+                                (part) => getComputedStyle(part).backgroundColor === primary,
+                            ).length,
+                        primary,
+                    ),
+                    'nothing on Filters takes the primary fill',
+                ).toBe(0);
+            }
+
+            // Audit 14: a labelled action shows its label alone.
+            expect(await iconsBesideLabels(main), 'no labelled action draws an icon beside its label').toEqual([]);
+
+            // A related page's header holds its controls at the same height.
+            await page.goto('/admin/forge/posts/1/comments');
+            await page.waitForLoadState('networkidle');
+            const related = await heights([header.getByRole('button'), header.getByRole('link')]);
+            expect(other(related, variant.control), `a related page's header controls are ${variant.control} px`).toEqual(
+                [],
+            );
+            await page.context().close();
+        });
+
+        test(`a record's tabs, header, fields and View, ${at}`, async ({ browser }) => {
+            const page = await open(browser, variant);
+            await page.goto('/admin/forge/posts/1/edit');
+            await page.waitForLoadState('networkidle');
+            const header = page.locator('[data-halogen-page-header]');
+
+            // Audit 9: the record's pages are a row of tabs above the form, not a column beside it.
+            const pages = page.getByRole('main').getByRole('navigation', { name: 'Pages' }).getByRole('tablist');
+            await expect(pages).toHaveAttribute('data-orientation', 'horizontal');
+            const content = page.getByRole('group', { name: 'Content', exact: true });
+            const [row, form] = [(await pages.boundingBox())!, (await content.boundingBox())!];
+            expect(row.y + row.height, 'the tabs sit above the form').toBeLessThanOrEqual(form.y);
+            expect(Math.abs(form.x - row.x), 'and the form starts at their left edge').toBeLessThanOrEqual(1);
+
+            // Audit 10: the description is plain text, and the header's controls share one height and one row.
+            const notice = redirectsNotice(page);
+            expect(await style(notice, 'background-color'), 'the description has no fill').toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+            expect(await style(notice, 'border-top-width'), 'and no border').toBe('0px');
+            const actions = header.getByRole('group', { name: 'Page actions' });
+            const controls = await heights([actions.getByRole('button'), actions.getByRole('link')]);
+            expect(controls, 'the header holds Discussion').toHaveProperty('Discussion');
+            expect(other(controls, variant.control), `the header's controls are ${variant.control} px`).toEqual([]);
+            if (!variant.touch) {
+                const boxes = await actions.evaluate((group) =>
+                    [...group.querySelectorAll('button, a')]
+                        .filter((control) => (control as HTMLElement).checkVisibility() && !control.closest('[inert]'))
+                        .map((control) => control.getBoundingClientRect())
+                        .map(({ left, right, top }) => ({ left, right, top })),
+                );
+                expect(new Set(boxes.map((box) => Math.round(box.top))).size, 'in one row').toBe(1);
+                const gaps = boxes.slice(1).map((box, index) => Math.round(box.left - boxes[index].right));
+                expect(new Set(gaps).size, 'at one gap, Discussion too').toBe(1);
+            }
+
+            // Audit 11: a select's clear sits before its chevron, at the same place in each select.
+            // The clear is in the select's frame: a searchable select's input group, or beside a plain one's trigger.
+            const clearOffset = (name: string) =>
+                page.getByRole('combobox', { name, exact: true }).evaluate((select) => {
+                    const clear = select.parentElement!.querySelector('[aria-label="Clear"]');
+                    if (!clear) return null;
+                    let frame: Element = select;
+                    while (Number.parseFloat(getComputedStyle(frame).borderRightWidth) === 0) frame = frame.parentElement!;
+                    return Math.round(frame.getBoundingClientRect().right - clear.getBoundingClientRect().right);
+                });
+            await expect.poll(() => clearOffset('Subcategory'), 'the subcategory shows its clear').not.toBeNull();
+            expect(await clearOffset('Subcategory'), "the clear sits where a select's clear sits").toBe(
+                await clearOffset('Category'),
+            );
+
+            // Audit 12: a number field is as wide as its kind, not as its column.
+            const rem = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
+            const frame = (name: string) =>
+                page
+                    .getByRole('spinbutton', { name, exact: true })
+                    .evaluate((input) => (input.closest('[role="group"]') ?? input).getBoundingClientRect().width);
+            expect(await frame('Reading time'), 'a reading time takes at most 8rem').toBeLessThanOrEqual(8 * rem);
+            expect(await frame('Fee'), 'a fee takes at most 13rem').toBeLessThanOrEqual(13 * rem);
+
+            // Audit 2: a field shows the surface under it, in dark mode too, rather than a grey fill.
+            const card = await surface(content);
+            for (const field of [
+                page.getByRole('textbox', { name: 'Title', exact: true }),
+                page.getByRole('combobox', { name: 'Subcategory', exact: true }),
+                page.getByRole('combobox', { name: 'Tags', exact: true }),
+            ]) {
+                expect(await surface(field), `${await field.getAttribute('aria-label') ?? 'a field'} shows the card`).toBe(card);
+            }
+
+            // Audit 13: every tab list on the record's pages draws line tabs, whose line nothing clips.
+            for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
+                await page.goto(url);
+                if (url.includes('staff')) {
+                    await records(page.getByRole('table', { name: 'Staff', exact: true }))
+                        .or(cards(page, 'Staff'))
+                        .first()
+                        .getByRole('link')
+                        .first()
+                        .click();
+                    await page.waitForURL(/\/staff\/\d+\/edit/);
+                    await page.getByRole('region', { name: 'Related records' }).scrollIntoViewIfNeeded();
+                }
+                await page.waitForLoadState('networkidle');
+                const lists = [];
+                for (const list of await page.getByRole('tablist').all()) {
+                    if (!(await list.isVisible())) continue;
+                    lists.push({
+                        name: await list.getAttribute('aria-label'),
+                        line: (await list.getAttribute('data-variant')) === 'line',
+                        clips: await list.evaluate(clipsTabs),
+                    });
+                }
+                expect(lists.length, `${url} has tabs`).toBeGreaterThan(0);
+                expect(lists.filter((list) => !list.line || list.clips), `${url}'s tabs are line tabs, unclipped`).toEqual([]);
+            }
+
+            // Audit 4: the View page's comments are rows in their card, not cards inside it.
+            await page.goto('/admin/forge/posts/1');
+            await page.waitForLoadState('networkidle');
+            const dates = page.getByRole('group', { name: 'Dates, words and comments', exact: true });
+            await dates.scrollIntoViewIfNeeded();
+            expect(
+                await dates.evaluate((section) =>
+                    [...section.querySelectorAll('*')]
+                        .filter((part) => !part.matches('button, a, input, [role="button"]') && (part as HTMLElement).checkVisibility())
+                        .filter((part) => {
+                            const style = getComputedStyle(part);
+                            return (
+                                Number.parseFloat(style.borderTopWidth) > 0 &&
+                                style.borderTopStyle !== 'none' &&
+                                Number.parseFloat(style.borderTopLeftRadius) > 0
+                            );
+                        })
+                        .map((part) => part.textContent?.trim().slice(0, 30)),
+                ),
+                'nothing in the section is a bordered, rounded box',
+            ).toEqual([]);
+            await page.context().close();
+        });
+
+        test(`the shell, the dashboard, the overlays and the login, ${at}`, async ({ browser }) => {
+            const page = await open(browser, variant);
+            await page.goto('/admin/forge');
+            await page.waitForLoadState('networkidle');
+
+            // Audit 8: the sidebar frames the page, every item has an icon and a child's label lines up with its
+            // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant alone.
+            if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
+            const sidebar = page.locator('[data-halogen-sidebar]').or(page.getByRole('dialog', { name: 'Sidebar' })).first();
+            const navigation = sidebar.locator('[data-halogen-navigation]');
+            await navigation.waitFor();
+            if (!variant.touch) {
+                // The sidebar's box holds the inner box that paints it.
+                const painted = await sidebar.evaluate((box) => getComputedStyle(box.firstElementChild!).backgroundColor);
+                expect(painted, "the sidebar's surface differs from the page's").not.toBe(await surface(page.getByRole('main')));
+            }
+            const items = await navigation.evaluate((nav) => {
+                const label = (link: Element | null) => link?.querySelector('span')?.getBoundingClientRect().left;
+                return {
+                    bare: [...nav.querySelectorAll('[data-sidebar="menu-button"]')]
+                        .filter((link) => !link.querySelector('svg'))
+                        .map((link) => link.textContent),
+                    misaligned: [...nav.querySelectorAll('[data-sidebar="menu-sub-button"]')]
+                        .filter((child) => {
+                            const parent = child.closest('[data-sidebar="menu-item"]')!.querySelector('[data-sidebar="menu-button"]');
+                            return Math.abs(label(child)! - label(parent)!) > 1;
+                        })
+                        .map((child) => child.textContent),
+                    iconed: [...nav.querySelectorAll('[data-sidebar="group-label"]')]
+                        .filter((group) => group.firstElementChild?.tagName.toLowerCase() === 'svg')
+                        .map((group) => group.textContent),
+                    pills: [...nav.querySelectorAll('[data-sidebar="menu-badge"]')]
+                        .filter((badge) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(badge).backgroundColor))
+                        .map((badge) => badge.textContent),
+                };
+            });
+            expect(items, 'the navigation is quiet and lined up').toEqual({ bare: [], misaligned: [], iconed: [], pills: [] });
+            await expect(sidebar.getByRole('button', { name: 'The Forge', exact: true }), "the tenant's menu names the tenant").toHaveText(
+                'The Forge',
+            );
+            if (variant.touch) await page.keyboard.press('Escape');
+
+            // Audits 4 and 16: the dashboard's filters sit in its header, with no card of their own, and every stat
+            // tile reads its label, then its value with the sparkline at the row's end.
+            const filters = page.locator('[data-halogen-page-header]').getByRole('form', { name: 'Filters' });
+            await expect(filters, "the filters sit in the dashboard's header").toBeVisible();
+            expect(
+                await filters.evaluate((form) => form.closest('[data-halogen-card], [data-halogen-section]') === null),
+                'with no card of their own',
+            ).toBe(true);
+            const tiles = await page.locator('[data-halogen-stat]').evaluateAll((stats) =>
+                stats.map((stat) => {
+                    const term = stat.querySelector('dt')!.getBoundingClientRect();
+                    const value = stat.querySelector('dd')!.getBoundingClientRect();
+                    const line = stat.querySelector('dd svg')?.getBoundingClientRect();
+                    return {
+                        stat: stat.querySelector('dt')!.textContent,
+                        ordered: term.bottom <= value.top + 0.5 && Math.abs(term.left - value.left) <= 0.5,
+                        sparkline: !line || Math.abs(line.right - value.right) <= 0.5,
+                    };
+                }),
+            );
+            expect(tiles.length, 'the dashboard has stat tiles').toBeGreaterThan(0);
+            expect(
+                tiles.filter((tile) => !tile.ordered || !tile.sparkline),
+                'every tile has one layout',
+            ).toEqual([]);
+
+            // Audit 17: dialogs have no footer band and no disc behind their icon, and the palette's input no fill.
+            await page.goto('/admin/forge/posts');
+            await page.waitForLoadState('networkidle');
+            const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
+                .or(cards(page, 'Posts'))
+                .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+                .first();
+            const banded = (dialog: Locator) =>
+                dialog.evaluate((dialog) => {
+                    const cancel = [...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Cancel')!;
+                    const own = getComputedStyle(dialog).backgroundColor;
+                    const bands = [];
+                    for (let node = cancel.parentElement; node && node !== dialog; node = node.parentElement) {
+                        const background = getComputedStyle(node).backgroundColor;
+                        if (!/rgba\(0, 0, 0, 0\)|transparent/.test(background) && background !== own) bands.push(background);
+                    }
+                    return bands;
+                });
+            await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+            const publish = page.getByRole('dialog', { name: 'Publish' });
+            await publish.getByText('Leave it empty to publish now.').waitFor();
+            expect(await banded(publish), "the publish modal's footer is the dialog's own surface").toEqual([]);
+            await page.keyboard.press('Escape');
+            await publish.waitFor({ state: 'detached' });
+            await draft.getByRole('button', { name: 'Open actions' }).click();
+            await page.getByRole('menuitem', { name: 'Delete' }).click();
+            const confirmation = page.getByRole('alertdialog');
+            expect(await banded(confirmation), "the confirmation's footer is the dialog's own surface").toEqual([]);
+            expect(
+                await confirmation.evaluate((dialog) =>
+                    [...dialog.querySelectorAll('svg')].flatMap((icon) => {
+                        const discs = [];
+                        for (let node = icon.parentElement; node && node !== dialog; node = node.parentElement) {
+                            const style = getComputedStyle(node);
+                            if (!/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor) && !node.matches('button')) {
+                                discs.push(style.backgroundColor);
+                            }
+                        }
+                        return discs;
+                    }),
+                ),
+                'its icon sits on no disc',
+            ).toEqual([]);
+            await page.keyboard.press('Escape');
+            await confirmation.waitFor({ state: 'detached' });
+            await page.keyboard.press('ControlOrMeta+k');
+            const palette = page.getByRole('dialog', { name: 'Command palette' });
+            const search = palette.getByRole('combobox');
+            expect(await style(search, 'background-color'), "the palette's input has no fill").toMatch(
+                /rgba\(0, 0, 0, 0\)|transparent/,
+            );
+            const hints = palette.getByText('Move', { exact: true });
+            if (variant.width >= 768) await expect(hints, 'the palette hints its keys').toBeVisible();
+            else await expect(hints, 'but not on a phone').toBeHidden();
+            await page.keyboard.press('Escape');
+
+            // Audit 15: the login's title and lead start at the card's start, the lead is plain text, no callout
+            // shows, and a required mark is the colour that the panel's are.
+            await page.goto('/admin/forge/posts/create');
+            const mark = (label: Locator) =>
+                label.evaluate((text) => getComputedStyle(text.parentElement!.querySelector('[aria-hidden="true"]')!).color);
+            const panelMark = await mark(page.getByText('Title', { exact: true }));
+            const guest = await page.context().browser()!.newContext({
+                viewport: { width: variant.width, height: 900 },
+                isMobile: variant.touch,
+                hasTouch: variant.touch,
+                colorScheme: variant.colorScheme,
+            });
+            const login = await guest.newPage();
+            if (variant.density === 'compact') await compactDensity(login);
+            await login.goto('/admin/login');
+            const card = login.locator('[data-halogen-auth-card]');
+            const [title, lead, field] = [
+                card.getByRole('heading', { level: 1 }),
+                card.getByText(/./).nth(1),
+                card.getByLabel('Email address'),
+            ];
+            const starts = await Promise.all([title, field].map(async (part) => Math.round((await part.boundingBox())!.x)));
+            expect(new Set(starts).size, "the title starts where the form does").toBe(1);
+            expect(await style(title, 'text-align'), 'the title is set at the start').toMatch(/start|left/);
+            expect(await style(lead, 'background-color'), 'the lead has no fill').toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+            await expect(card.getByRole('note').or(card.getByRole('alert')), 'and no callout shows').toHaveCount(0);
+            expect(await mark(card.getByText('Email address', { exact: true })), "the required mark is the panel's").toBe(
+                panelMark,
+            );
+            await guest.close();
+            await page.context().close();
+        });
+    }
+
+    test("a record's tabs take the focus on Tab, move it with the arrows and visit on Enter", async ({ page }) => {
+        await logIn(page);
+        await page.goto('/admin/forge/posts/1/edit');
+        await page.waitForLoadState('networkidle');
+        const tabs = page.getByRole('main').getByRole('navigation', { name: 'Pages' });
+        const edit = tabs.getByRole('tab', { name: 'Edit', exact: true });
+        await page.getByRole('heading', { level: 1 }).focus();
+        for (let stop = 0; stop < 20 && !(await edit.evaluate((tab) => tab === document.activeElement)); stop++) {
+            await page.keyboard.press('Tab');
+        }
+        await expect(edit, 'Tab reaches the selected tab').toBeFocused();
+        await page.keyboard.press('ArrowRight');
+        await expect(tabs.getByRole('tab', { name: /^Comments/ }), 'an arrow moves the focus').toBeFocused();
+        expect(new URL(page.url()).pathname, 'without a visit').toBe('/admin/forge/posts/1/edit');
+        await page.keyboard.press('Enter');
+        await page.waitForURL('/admin/forge/posts/1/comments');
+        await expect(tabs.getByRole('tab', { name: /^Comments/ })).toHaveAttribute('aria-selected', 'true');
+    });
 });

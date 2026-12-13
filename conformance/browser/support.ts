@@ -14,7 +14,7 @@ export { expect };
  * What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
  * control.
  */
-const FAILED_LOAD = /^(HttpNetworkError: Network error|TypeError: Importing a module script failed|TypeError: Load failed)|due to access control checks/;
+const FAILED_LOAD = /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
 
 /**
  * The console errors, uncaught exceptions and Vite dev server requests of every context a test opens. The test
@@ -294,18 +294,23 @@ export const redirectsNotice = (page: Page, withOldLinks = true) =>
             : /^Renamed posts keep their old \/posts\/ links\./,
     );
 
-/** Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical. */
-export async function audit(page: Page, name: string) {
+/**
+ * Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical, apart from the `disabled`
+ * rules, which another check of the suite holds the page to.
+ */
+export async function audit(page: Page, name: string, disabled: string[] = []) {
     await page.waitForLoadState('networkidle');
     // A button that a visit just enabled fades in, and axe would measure its contrast halfway.
     await page.evaluate(() =>
         Promise.all(
             document
                 .getAnimations()
-                // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                // A UI SDK sheet's scroll-driven animations follow its scroll and never finish, and a paused one,
+                // as a popup's viewport holds, never ends on its own.
                 .filter(
                     (animation) =>
                         animation.timeline === document.timeline &&
+                        animation.playState !== 'paused' &&
                         animation.effect?.getComputedTiming().endTime !== Infinity,
                 )
                 .map((animation) => animation.finished.catch(() => {})),
@@ -313,6 +318,7 @@ export async function audit(page: Page, name: string) {
     );
     const { violations } = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
+        .disableRules(disabled)
         .analyze();
     const serious = violations
         .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
@@ -372,10 +378,12 @@ export function smallTargets(page: Page, min: number) {
             await Promise.all(
                 document
                     .getAnimations()
-                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish, and a paused one,
+                    // as a popup's viewport holds, never ends on its own.
                     .filter(
                         (animation) =>
                             animation.timeline === document.timeline &&
+                            animation.playState !== 'paused' &&
                             animation.effect?.getComputedTiming().endTime !== Infinity,
                     )
                     .map((animation) => animation.finished.catch(() => {})),

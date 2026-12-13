@@ -1,15 +1,18 @@
 // The accessibility baseline (WCAG 2.2 AA): axe, whose WCAG 2.2 AA rules include its target-size check, finds no
-// serious or critical violation, in light and dark mode, on the login page; the posts' list, create, edit and View
-// pages; the Comments queue; the Venue and Subscriber View pages; the Settings page; the Calendar; and each step of the
-// Issue wizard. Then the skip link; the focus and the announcement after a visit; the focus on the first invalid field
-// after a failed save; `aria-sort`; the focus returning to a dialog's trigger; and the focus after a delete. axe has no
-// rule for non-text contrast (WCAG 1.4.11), so the scenarios measure it: in both modes every field's, select's, box's
-// and switch's boundary, and the ring of every stop that Tab reaches, stand out at 3:1. Every control is a target of
-// at least 24 px, and of 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups neither
-// slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
+// serious or critical violation, in light and dark mode, on the login and the forgotten password pages; the dashboard;
+// the posts' list, create, edit and View pages; the Comments queue with its filters' popover, and on a phone its View
+// sheet; the Venue and Subscriber View pages; a writer's edit page with its relation managers; the Settings page; the
+// Calendar; each step of the Issue wizard; the error page; the Publish modal, the delete confirmation, the command
+// palette and a toast. Then the skip link; the focus and the announcement after a visit; the focus on the first invalid
+// field after a failed save; `aria-sort`; the focus returning to a dialog's trigger; and the focus after a delete. axe
+// has no rule for non-text contrast (WCAG 1.4.11), so the scenarios measure it: in both modes every field's, select's,
+// box's and switch's boundary, and the ring of every stop that Tab reaches, stand out at 3:1. Every control is a target
+// of at least 24 px, and of 44 px on a phone's coarse pointer (WCAG 2.5.8, DS-10), and under reduced motion popups
+// neither slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes
+// them.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, cards, expect, logIn, navigation, records, smallTargets, test } from './support';
+import { audit, cards, expect, logIn, navigation, records, smallTargets, test, toast } from './support';
 
 /** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
@@ -86,6 +89,102 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.getByRole('button', { name: 'Next' }).click();
             await page.getByText('Issues go out on Hanoi time').waitFor();
             await audit(page, "the Issue wizard's Schedule step");
+        });
+    });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`in ${colorScheme} mode`, () => {
+        test.use({ colorScheme });
+
+        test('axe finds no serious violation on the dashboard, the error page and the overlays', async ({
+            browser,
+            page,
+            errors,
+            browserName,
+        }) => {
+            errors.allow(/404/);
+            // axe opens a page of its own in the context, which a page that `browser.newPage()` opened has none of.
+            const guest = await (await browser.newContext({ colorScheme })).newPage();
+            await guest.goto('/admin/forgot-password');
+            await audit(guest, 'the forgotten password page');
+            await guest.context().close();
+
+            await logIn(page);
+            await page.goto('/admin/forge');
+            // The widgets load as they scroll into view, and the comment queue's rows grow once their selects load.
+            for (const region of await page.getByRole('region').all()) await region.scrollIntoViewIfNeeded();
+            await expect(page.getByRole('status', { name: /^Loading / })).toHaveCount(0);
+            const queue = page.getByRole('region', { name: 'Pending comments', exact: true });
+            await expect(queue.getByRole('combobox', { name: 'Status' })).toHaveCount(10);
+            // axe measures a target by its box alone, while the queue's dates take a press on the `hit-area` around
+            // them, which packs them closer than its rule allows; `smallTargets` measures them with it, in this file's
+            // walk of the dashboard and at every width in `reflow.spec.ts`.
+            await audit(page, 'the dashboard', ['target-size']);
+            await page.goto('/admin/forge/staff?search=author%40example.com');
+            await records(page.getByRole('table', { name: 'Staff', exact: true }))
+                .first()
+                .getByRole('link')
+                .first()
+                .click();
+            await page.waitForURL(/\/staff\/\d+\/edit/);
+            await page.getByRole('region', { name: 'Related records' }).scrollIntoViewIfNeeded();
+            await page.getByRole('region', { name: 'Related records' }).getByRole('table').first().waitFor();
+            await audit(page, "a writer's edit page with the relation managers");
+            await page.goto('/admin/forge/posts/999999999');
+            await audit(page, 'the error page');
+
+            await page.goto('/admin/forge/comments');
+            await page.getByRole('button', { name: /^Filters/ }).click();
+            await page.getByRole('dialog').getByRole('textbox', { name: 'From', exact: true }).waitFor();
+            await audit(page, "the filters' popover");
+            await page.keyboard.press('Escape');
+            await page.getByRole('dialog').waitFor({ state: 'detached' });
+
+            await page.goto('/admin/forge/posts');
+            const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
+                .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+                .first();
+            await draft.getByRole('button', { name: 'Publish', exact: true }).click();
+            await page.getByRole('dialog', { name: 'Publish' }).getByText('Leave it empty to publish now.').waitFor();
+            await audit(page, 'the Publish modal');
+            await page.keyboard.press('Escape');
+            await page.getByRole('dialog').waitFor({ state: 'detached' });
+            await draft.getByRole('button', { name: 'Open actions' }).click();
+            await page.getByRole('menuitem', { name: 'Delete' }).click();
+            await page.getByRole('alertdialog').waitFor();
+            await audit(page, 'the delete confirmation');
+            await page.keyboard.press('Escape');
+            await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+            await page.keyboard.press('ControlOrMeta+k');
+            await page.getByRole('dialog', { name: 'Command palette' }).waitFor();
+            await audit(page, 'the command palette');
+            await page.keyboard.press('Escape');
+
+            // WebKit knows no clipboard-write permission, and writes to the clipboard on a click without one.
+            await page
+                .context()
+                .grantPermissions(browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write']);
+            await page.goto('/admin/forge/posts/1');
+            await page.getByRole('button', { name: 'Copy Slug' }).click();
+            await toast(page, 'Copied to the clipboard').waitFor();
+            await audit(page, 'a toast');
+        });
+
+        test("axe finds no serious violation in a phone's View sheet", async ({ browser }) => {
+            const context = await browser.newContext({
+                colorScheme,
+                viewport: { width: 390, height: 844 },
+                isMobile: true,
+                hasTouch: true,
+            });
+            const page = await context.newPage();
+            await logIn(page);
+            await page.goto('/admin/forge/comments');
+            await page.getByRole('button', { name: 'View', exact: true }).click();
+            await page.getByRole('dialog').getByRole('textbox', { name: 'From', exact: true }).waitFor();
+            await audit(page, "a phone's View sheet");
+            await context.close();
         });
     });
 }
@@ -219,10 +318,12 @@ function faintIndicators(page: Page, focus = false) {
             await Promise.all(
                 document
                     .getAnimations()
-                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish, and a paused one,
+                    // as a popup's viewport holds, never ends on its own.
                     .filter(
                         (animation) =>
                             animation.timeline === document.timeline &&
+                            animation.playState !== 'paused' &&
                             animation.effect?.getComputedTiming().endTime !== Infinity,
                     )
                     .map((animation) => animation.finished.catch(() => {})),
