@@ -265,14 +265,14 @@ function SearchInput({ placeholder }: { placeholder: string }) {
 }
 
 // The arrows and Enter as icons, since a platform's names for them are English words outside Apple's; a keyboard user
-// hears the list's own semantics, so the hints are for the eye alone.
+// hears the list's own semantics, so the hints are for the eye alone, and a touch screen, whatever its width, has none.
 function KeyHints() {
     const t = useTranslator();
     const escape = useShortcutHint('esc');
     return (
         <div
             aria-hidden="true"
-            className="-mx-1 -mb-1 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground max-md:hidden"
+            className="-mx-1 -mb-1 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground max-md:hidden pointer-coarse:hidden"
         >
             <span className="flex items-center gap-1.5">
                 <KbdGroup>
