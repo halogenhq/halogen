@@ -31,14 +31,17 @@ import (
 //	staff.RecordSubNavigation(halogen.NewSubNavigation[models.User, models.User]().View().Edit().Page(contact))
 //
 // The page opens to the users whom the resource's policy lets view the
-// record, and its form submits for those whom it lets update it, unless
-// SubmitFor names another ability.
+// record, and whom its VisibleFor lets open it, and its form submits for
+// those whom the policy lets update it, unless SubmitFor names another
+// ability. Each save carries the record's version, so that it can't
+// silently overwrite a save that came since, as an edit page's can't.
 type RecordPage[D, M any, U auth.Authenticatable] struct {
 	page         *Page[D, U]
 	label        string
 	mount        func(ctx context.Context, user *U, record *M) (*D, error)
 	submit       func(ctx context.Context, user *U, record *M, data D) (*Notification, error)
 	submitAccess func(record *M) auth.Ability[U]
+	access       func(record *M) auth.Ability[U]
 }
 
 // NewRecordPage returns the record page titled title, at the slug that the
@@ -48,6 +51,7 @@ func NewRecordPage[D, M any, U auth.Authenticatable](title string) *RecordPage[D
 	rp.page = NewPage[D, U](title, func() auth.Ability[U] {
 		return func(context.Context, *U) error { return nil }
 	})
+	rp.page.versions = &pageVersions{version: recordVersionOf[M], lock: rp.lock, inDatabase: recordInDatabase}
 	return rp
 }
 
@@ -135,6 +139,39 @@ func (rp *RecordPage[D, M, U]) SubmitFor(ability func(record *M) auth.Ability[U]
 	return rp
 }
 
+// VisibleFor opens the page, and its item in the record's sub-navigation,
+// only to the users whom ability allows on the record, beside the
+// resource's policy's View, such as a staff member's contact details that
+// their colleagues may view but not open.
+func (rp *RecordPage[D, M, U]) VisibleFor(ability func(record *M) auth.Ability[U]) *RecordPage[D, M, U] {
+	rp.access = ability
+	rp.page.access = func() auth.Ability[U] {
+		return func(ctx context.Context, user *U) error { return ability(recordOf[M](ctx))(ctx, user) }
+	}
+
+	return rp
+}
+
+// HeadingFunc sets the page's heading for the user, the record and the data
+// that the form shows, its title unless set, such as the record's name.
+func (rp *RecordPage[D, M, U]) HeadingFunc(heading func(user *U, record *M, data *D) string) *RecordPage[D, M, U] {
+	rp.page.heading = func(ctx context.Context, user *U, data *D) string {
+		return heading(user, recordOf[M](ctx), data)
+	}
+
+	return rp
+}
+
+// allowsOn reports whether the user on ctx may open the page on record, as
+// its VisibleFor says.
+func (rp *RecordPage[D, M, U]) allowsOn(ctx context.Context, record any) (bool, error) {
+	if rp.access == nil {
+		return true, nil
+	}
+
+	return isAllowed(rp.access(record.(*M))(ctx, auth.User[U](ctx)))
+}
+
 // recordOf returns the record of the page that ctx's request shows.
 func recordOf[M any](ctx context.Context) *M {
 	record, _ := ctx.Value(bind.RecordOnPage{}).(*M)
@@ -151,6 +188,7 @@ type anyRecordPage[U auth.Authenticatable] interface {
 	pageIcon() schema.Icon
 	navigationLabel() string
 	bootFor() error
+	allowsOn(ctx context.Context, record any) (bool, error)
 	showOn(p *Panel[U], r *web.Request, record any) *web.Response
 	updateOn(p *Panel[U], r *web.Request, record any) *web.Response
 }
@@ -174,7 +212,8 @@ func (rp *RecordPage[D, M, U]) bootFor() error {
 	return errors.Join(problems...)
 }
 
-// showOn renders the page of record.
+// showOn renders the page of record, whose version its form carries when
+// the user may submit it.
 func (rp *RecordPage[D, M, U]) showOn(p *Panel[U], r *web.Request, record any) *web.Response {
 	return rp.page.show(p, onRecord(r, record))
 }
@@ -184,7 +223,94 @@ func (rp *RecordPage[D, M, U]) updateOn(p *Panel[U], r *web.Request, record any)
 	if rp.submit == nil {
 		return web.Abort(404)
 	}
+
 	return rp.page.update(p, onRecord(r, record))
+}
+
+// pageVersions is how a record page's form keeps to its record's version:
+// version returns the version of the record on ctx, which the form carries,
+// and lock reads it again for a save that sends the version sent, as
+// RecordPage's lock does.
+type pageVersions struct {
+	version func(ctx context.Context) (schema.RecordVersion, error)
+	lock    func(r *web.Request, sent string) (*web.Request, error)
+	// inDatabase reports whether the record lives in the database, whose
+	// transaction holds its row's lock until the save ends, rather than in
+	// a store.
+	inDatabase func(ctx context.Context) bool
+}
+
+// recordInDatabase reports whether the record of the record page that
+// ctx's request shows lives in the database.
+func recordInDatabase(ctx context.Context) bool {
+	stored, ok := ctx.Value(recordFrameKey{}).(recordFrame).resource.(interface{ isStored() bool })
+
+	return !ok || !stored.isStored()
+}
+
+// isStored reports whether a store keeps the resource's records, in place
+// of a model's table.
+func (r *Resource[M, U]) isStored() bool {
+	return r.records != nil
+}
+
+// recordVersionOf returns the version of the record of the record page that
+// ctx's request shows.
+func recordVersionOf[M any](ctx context.Context) (schema.RecordVersion, error) {
+	frame := ctx.Value(recordFrameKey{}).(recordFrame)
+	versioned, ok := frame.resource.(recordLocks)
+	if !ok {
+		return schema.RecordVersion{}, fmt.Errorf("halogen: the %s resource's records have no versions", frame.resource.Labels().Slug)
+	}
+
+	return versioned.recordVersion(ctx, recordOf[M](ctx))
+}
+
+// lock reads the page's record again with its row locked, as a save that
+// came first left it, authorizes it again and compares its version with
+// sent, the version that the page showed: a record that changed since is a
+// *ConflictError with the form's current values, and r carries the record
+// as it is otherwise.
+func (rp *RecordPage[D, M, U]) lock(r *web.Request, sent string) (*web.Request, error) {
+	frame := r.Context().Value(recordFrameKey{}).(recordFrame)
+	versioned, ok := frame.resource.(recordLocks)
+	if !ok {
+		return r, nil
+	}
+	locked, err := versioned.lockRecord(r, recordOf[M](r))
+	if err != nil {
+		return nil, err
+	}
+	r = onRecord(r, locked)
+	if err := frame.resource.Authorize(r, schema.RecordAbilityView, locked); err != nil {
+		return nil, err
+	}
+	if err := rp.page.allows(r); err != nil {
+		return nil, err
+	}
+	if err := authorizeWith(r, rp.page.submitAccess); err != nil {
+		return nil, err
+	}
+	version, err := versioned.recordVersion(r, locked)
+	if err != nil || version.String() == sent {
+		return r, err
+	}
+	data, err := rp.page.mounted(r)
+	if err != nil {
+		return nil, err
+	}
+	theirs := schema.ResourceRecord{}
+	if data != nil {
+		access, err := bind.ResolveAccess(r, rp.page.inputs)
+		if err != nil {
+			return nil, err
+		}
+		if theirs, err = rp.page.record(data, access); err != nil {
+			return nil, err
+		}
+	}
+
+	return nil, &ConflictError{Conflict: schema.Conflict{Theirs: theirs, Version: version}}
 }
 
 // onRecord returns r with record as the record of the page it shows.

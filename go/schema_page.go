@@ -3,6 +3,7 @@ package halogen
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -54,7 +55,9 @@ type Page[D any, U auth.Authenticatable] struct {
 	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
 	redirect        func(ctx context.Context, user *U, data D) (string, error)
 	subscription    *bool
-	heading         func(user *U, data *D) string
+	heading         func(ctx context.Context, user *U, data *D) string
+	// versions keeps a record page's form to its record's version.
+	versions        *pageVersions
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
 	headerActions   []ActionItem
@@ -443,6 +446,15 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		if props.FileURLs, err = fileURLsOf(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
+		if pg.versions != nil && *page.HasSubmit {
+			version, err := pg.versions.version(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if record["version"], err = json.Marshal(version); err != nil {
+				return web.Fail(err)
+			}
+		}
 		props.Record = schema.NewNullable(record)
 	}
 	widgets, err := pg.showParts(p, r, data, pg.operation(data != nil, denial == nil), &props)
@@ -556,6 +568,14 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// A record page's save that carries the version that the page showed
+	// compares it with its record's, locked until the save ends.
+	sent, versioned := "", false
+	if pg.versions != nil {
+		if sent, versioned, err = sentVersion(r); err != nil {
+			return web.Fail(err)
+		}
+	}
 	body, err := r.Bind[map[string]any]()
 	if err != nil {
 		return web.Fail(err)
@@ -565,6 +585,12 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	}
 	var notification *Notification
 	submit := func(r *web.Request) error {
+		if versioned {
+			var err error
+			if r, err = pg.versions.lock(r, sent); err != nil {
+				return err
+			}
+		}
 		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
 		settled, _, err := storeForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
@@ -575,10 +601,14 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 		notification, err = pg.submit(r, auth.User[U](r), input)
 		return settled.settle(r, err)
 	}
-	if p.databaseTransactions {
+	if p.databaseTransactions || versioned && pg.versions.inDatabase(r) {
 		err = inWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
+	}
+	if conflict, ok := errors.AsType[*ConflictError](err); ok {
+		inertia.Flash(r, "conflict", conflict.Conflict)
+		return web.Back()
 	}
 	if err != nil {
 		return pg.failed(p, r, err)

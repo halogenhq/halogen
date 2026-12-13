@@ -57,6 +57,14 @@ func (r *Resource[M, U]) recordVersion(_ context.Context, record any) (schema.Re
 }
 
 func (r *Resource[M, U]) lockRecord(ctx context.Context, record any) (any, error) {
+	if r.records != nil {
+		// A store's record has no row to lock: its store reads it again.
+		key, err := r.RouteKey(record)
+		if err != nil {
+			return nil, err
+		}
+		return r.Find(ctx, key)
+	}
 	key, err := model.RouteKey(record, r.keyColumn)
 	if err != nil {
 		return nil, err

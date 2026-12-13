@@ -317,3 +317,60 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 		AssertProp("heading.subheading", "Seen in Old Quarter").
 		AssertProp("heading.breadcrumb", "Seen")
 }
+
+// clippingNote is the note of a clipping that its record page edits.
+type clippingNote struct {
+	Note string `json:"note"`
+}
+
+func TestARecordPageOpensToItsAbilityAndKeepsToItsRecordsVersion(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	note := halogen.NewRecordPage[clippingNote, clipping, staffer]("Note").
+		Form(func(n *clippingNote) *form.Form { return form.New(form.NewTextInput(&n.Note)) }).
+		MountFunc(func(_ context.Context, _ *staffer, c *clipping) (*clippingNote, error) {
+			return &clippingNote{Note: c.Note}, nil
+		}).
+		SubmitFunc(func(_ context.Context, _ *staffer, c *clipping, data clippingNote) (*halogen.Notification, error) {
+			store.rows[0].Note = data.Note
+			store.versions[c.Name] = "8:1024"
+			return nil, nil
+		}).
+		VisibleFor(func(*clipping) auth.Ability[staffer] {
+			return func(_ context.Context, s *staffer) error { return auth.Allow(s.ID == 1) }
+		}).
+		HeadingFunc(func(_ *staffer, c *clipping, data *clippingNote) string {
+			return "Note on " + c.Name + ": " + data.Note
+		})
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordSubNavigation(halogen.NewSubNavigation[clipping, staffer]().View().Edit().Page(note)))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+	const page = "/admin/clippings/hanoi.png/note"
+
+	editor.Get(page).AssertOK().
+		AssertProp("page.title", "Note on hanoi.png: Old Quarter").
+		AssertProp("record.version", "7:1024").
+		AssertProp("subNavigation.2.url", page)
+	reader := client.ActingAs(&staffer{ID: 2})
+	reader.Get(page).AssertForbidden()
+	if items := reader.Get("/admin/clippings/hanoi.png").AssertOK().Prop[[]schema.SubNavigationItem]("subNavigation"); len(items) != 2 {
+		t.Errorf("a staffer whom the page denies sees %+v", items)
+	}
+
+	editor.From(page).PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "6:1024"}).
+		AssertOK().
+		AssertFlash("conflict.theirs.note", "Old Quarter").
+		AssertFlash("conflict.version", "7:1024")
+	if store.rows[0].Note != "Old Quarter" {
+		t.Errorf("a stale save wrote %q", store.rows[0].Note)
+	}
+	editor.From(page).WithoutRedirects().PatchJSON(page, map[string]any{"note": "Hoàn Kiếm", "version": "7:1024"}).AssertRedirectContains(page)
+	if store.rows[0].Note != "Hoàn Kiếm" {
+		t.Errorf("the save wrote %q", store.rows[0].Note)
+	}
+}
