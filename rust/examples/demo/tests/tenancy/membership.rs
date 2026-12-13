@@ -5,6 +5,7 @@
 use app::admin::pages::{NewPublication, RegisterPublicationPage};
 use app::admin::resources::PostResource;
 use app::models::{Post, Publication, Role, User};
+use halogen::ai::Scope;
 use halogen::testing::prelude::*;
 use laravel::http::Method;
 use laravel::model::create;
@@ -65,12 +66,16 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         })
         .collect();
     assert!(routes.len() > 50, "the panel's routes under a title: {}", routes.len());
+    // The API reads no session, so it takes the writer's own token, which reaches no further.
+    let token = app.halogen().access_token(&writer).scopes(Scope::ALL).create().await?;
+    let api = format!("/admin/{}/api", anvil.slug);
     for (method, path) in routes {
-        let response = app
-            .request(method.clone(), &path)
-            .header("accept", "application/json")
-            .acting_as_staff(&writer)
-            .await;
+        let request = app.request(method.clone(), &path).header("accept", "application/json");
+        let response = if path.starts_with(&api) {
+            request.token(&token).await
+        } else {
+            request.acting_as_staff(&writer).await
+        };
         assert_eq!(response.status(), 404, "{method} {path}");
     }
     assert_eq!(Post::find_or_fail(theirs.id).await?.title, "Rust on the RP2350");
