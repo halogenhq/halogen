@@ -24,14 +24,16 @@ const (
 	emailColumn    = "has_email_authentication"
 )
 
-// MultiFactorAuthentication offers app and email codes to a panel's users.
+// MultiFactorAuthentication offers app and email codes, and the host's and
+// the plugins' own providers, to a panel's users.
 type MultiFactorAuthentication[U auth.Authenticatable] struct {
-	app      *AppAuthentication
-	email    *EmailAuthentication
-	order    []string
-	required func(*U) bool
-	key      string
-	fields   map[string][]int
+	app       *AppAuthentication
+	email     *EmailAuthentication
+	providers []MultiFactorAuthenticationProvider[U]
+	order     []string
+	required  func(*U) bool
+	key       string
+	fields    map[string][]int
 }
 
 // NewMultiFactorAuthentication returns a second step for users who enable a provider.
@@ -95,12 +97,13 @@ func (m *MultiFactorAuthentication[U]) Check() error {
 		if slices.Contains(m.order[:i], id) {
 			problems = append(problems, fmt.Errorf("multi-factor authentication lists the %s provider twice", id))
 		}
-		if (id == "app" && m.app == nil) || (id == "email" && m.email == nil) {
+		_, custom := m.ProviderOf(id)
+		if !custom && ((id == "app" && m.app == nil) || (id == "email" && m.email == nil)) {
 			problems = append(problems, fmt.Errorf("multi-factor authentication needs settings for %s", id))
 		}
 	}
 	if len(m.order) == 0 {
-		problems = append(problems, errors.New("multi-factor authentication needs at least one provider: add App or Email"))
+		problems = append(problems, errors.New("multi-factor authentication needs at least one provider: add App, Email or a Provider"))
 	}
 	if m.app != nil {
 		check(secretColumn, reflect.TypeFor[*crypt.Encrypted[string]]())
@@ -175,14 +178,18 @@ func (m *MultiFactorAuthentication[U]) hasEmail(user *U) bool {
 
 // IsEnabled reports whether the user has a second factor.
 func (m *MultiFactorAuthentication[U]) IsEnabled(user *U) bool {
-	return m.secret(user) != "" || m.hasEmail(user)
+	return len(m.Enabled(user)) > 0
 }
 
 // Enabled lists the IDs of the user's active providers in challenge order.
 func (m *MultiFactorAuthentication[U]) Enabled(user *U) []string {
 	var ids []string
 	for _, id := range m.order {
-		if (id == "app" && m.secret(user) != "") || (id == "email" && m.hasEmail(user)) {
+		provider, custom := m.ProviderOf(id)
+		switch {
+		case custom && provider.IsEnabled(user),
+			!custom && id == "app" && m.secret(user) != "",
+			!custom && id == "email" && m.hasEmail(user):
 			ids = append(ids, id)
 		}
 	}

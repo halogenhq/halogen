@@ -74,6 +74,7 @@ type Panel[U auth.Authenticatable] struct {
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
 	mfa                   *factors.MultiFactorAuthentication[U]
+	factorActions         map[string][]*bind.Action
 	passwordReset         bool
 	account               accountOptions
 	customPages           []*RegisteredPage[U]

@@ -1,9 +1,11 @@
 package halogen
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -14,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -23,10 +26,26 @@ const (
 	setupPath     = factorPath + "/set-up"
 )
 
-// MultiFactorAuthentication challenges every session of a user with a second factor.
+// MultiFactorAuthentication challenges every session of a user with a second
+// factor. It replaces the providers that MultiFactorAuthenticationProvider
+// added before it.
 func (p *Panel[U]) MultiFactorAuthentication(m *factors.MultiFactorAuthentication[U]) *Panel[U] {
 	p.checks.sets("MultiFactorAuthentication")
 	p.mfa = m
+	return p
+}
+
+// MultiFactorAuthenticationProvider adds provider to the panel's
+// MultiFactorAuthentication, after the host's providers, or turns it on
+// with provider alone: a plugin's second factor, such as codes by text
+// message, beside the host's own. A later MultiFactorAuthentication
+// replaces it.
+func (p *Panel[U]) MultiFactorAuthenticationProvider(provider factors.MultiFactorAuthenticationProvider[U]) *Panel[U] {
+	if p.mfa == nil {
+		p.mfa = factors.NewMultiFactorAuthentication[U]()
+	}
+	p.mfa.Provider(provider)
+
 	return p
 }
 
@@ -41,6 +60,40 @@ func (p *Panel[U]) factorProblems() []error {
 	if err := p.mfa.Check(); err != nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, err))
 	}
+	return append(problems, p.bindFactorActions()...)
+}
+
+// bindFactorActions checks the IDs of the host's and the plugins' own
+// providers and binds the actions that manage each.
+func (p *Panel[U]) bindFactorActions() []error {
+	var problems []error
+	p.factorActions = map[string][]*bind.Action{}
+	for _, provider := range p.mfa.Providers() {
+		id := provider.ID()
+		if !IsKebab(id) || id == "app" || id == "email" {
+			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider ID %q isn't one of its own in kebab case, such as sms: app and email are the built-in providers'", p.id, id))
+			continue
+		}
+		managed, ok := provider.(factors.MultiFactorAuthenticationProviderActions)
+		if !ok {
+			continue
+		}
+		names := map[string]bool{}
+		for _, item := range managed.Actions() {
+			action, err := item.BindMenuAction(bind.ActionTarget{User: reflect.TypeFor[U]()})
+			if err != nil {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider %s: %w", p.id, id, err))
+				continue
+			}
+			if names[action.Schema.Name] {
+				problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider %s has the action %s twice: add it once", p.id, id, action.Schema.Name))
+				continue
+			}
+			names[action.Schema.Name] = true
+			p.factorActions[id] = append(p.factorActions[id], action)
+		}
+	}
+
 	return problems
 }
 
@@ -74,6 +127,10 @@ func (p *Panel[U]) factorManagement(challenged *routing.Router) {
 		challenged.Post(factorPath+"/email/codes", p.sendEmailCode)
 		challenged.Post(factorPath+"/email", p.manageEmail)
 		challenged.Delete(factorPath+"/email", p.manageEmail)
+	}
+	// One route per provider: a {provider} segment would meet the tenant's.
+	for _, provider := range p.mfa.Providers() {
+		challenged.Post(factorPath+"/"+provider.ID()+"/actions/{action}", p.runFactorAction(provider.ID())).Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 	}
 }
 
@@ -217,7 +274,10 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 		input.Provider = enabled[0]
 	}
 	var accepted bool
+	provider, custom := p.mfa.ProviderOf(input.Provider)
 	switch {
+	case custom && slices.Contains(enabled, input.Provider) && input.Recovery == "":
+		accepted, err = provider.Verify(r, p.factorChallenge(r, user), input.Code)
 	case input.Recovery != "" || input.Provider == "app":
 		accepted, err = p.mfa.VerifyApp(r, user, input.Code, input.Recovery)
 	case input.Provider == "email" && slices.Contains(enabled, "email"):
@@ -247,10 +307,19 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 		URL: urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
 	}
 	for _, id := range enabled {
-		props.Providers = append(props.Providers, schema.MultiFactorChallengeProvider{
+		offered := schema.MultiFactorChallengeProvider{
 			ID: id, Label: p.trans(r, "auth.multi_factor."+id+".label", nil),
 			Input: schema.MultiFactorChallengeInput{Type: schema.MultiFactorChallengeInputTypeCode, Length: new(6)},
-		})
+		}
+		if custom, ok := p.mfa.ProviderOf(id); ok {
+			offered.Label, offered.Input = custom.Label(r), custom.Input()
+		}
+		props.Providers = append(props.Providers, offered)
+	}
+	if custom, ok := p.mfa.ProviderOf(provider); ok && !r.IsPrefetch() {
+		if err := custom.Prepare(r, p.factorChallenge(r, user)); err != nil {
+			return web.Fail(err)
+		}
 	}
 	if provider == "email" && !r.IsPrefetch() {
 		if !factors.IsPrepared(r, *user) {
@@ -263,4 +332,55 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
 	return render(string(schema.PageComponentAuthMultiFactorChallenge), props, nil)
+}
+
+// factorChallenge returns the challenge of user on the panel, in the
+// session of r.
+func (p *Panel[U]) factorChallenge(r *web.Request, user *U) factors.Challenge[U] {
+	return factors.Challenge[U]{User: user, Panel: p.path, Session: r.Session().ID()}
+}
+
+// runFactorAction returns the handler that runs an action that manages the
+// provider id of the host's or a plugin's own for the logged-in user, POST
+// {panel}/multi-factor-authentication/{id}/actions/{action}, as the user
+// menu's actions run. An action that the provider doesn't have is a 404.
+func (p *Panel[U]) runFactorAction(id string) func(r *web.Request) *web.Response {
+	return func(r *web.Request) *web.Response {
+		name := r.PathValue("action")
+		at := slices.IndexFunc(p.factorActions[id], func(action *bind.Action) bool { return action.Schema.Name == name })
+		if at < 0 {
+			return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+		}
+
+		return p.runMenuAction(r, p.factorActions[id][at], "multi-factor-authentication|"+id+"|"+name)
+	}
+}
+
+// factorStates returns the state of the host's and the plugins' own
+// providers for the user on ctx, each with the actions that they may run on
+// it.
+func (p *Panel[U]) factorStates(ctx context.Context, user *U) ([]schema.MultiFactorAuthenticationProviderState, error) {
+	var states []schema.MultiFactorAuthenticationProviderState
+	for _, provider := range p.mfa.Providers() {
+		state := schema.MultiFactorAuthenticationProviderState{ID: provider.ID(), Label: provider.Label(ctx), IsEnabled: provider.IsEnabled(user)}
+		for _, action := range p.factorActions[provider.ID()] {
+			if action.Visible != nil && !action.Visible(ctx, nil) {
+				continue
+			}
+			if allowed, err := isAllowed(action.Authorize(ctx, nil)); err != nil || !allowed {
+				if err != nil {
+					return nil, err
+				}
+				continue
+			}
+			shown, err := shownAction(ctx, action)
+			if err != nil {
+				return nil, err
+			}
+			state.Actions = append(state.Actions, shown)
+		}
+		states = append(states, state)
+	}
+
+	return states, nil
 }
