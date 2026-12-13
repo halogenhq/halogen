@@ -45,6 +45,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `TextColumn::loaded` shows a lazy column whose values one async call reads for a page's records.
 - `TextColumn` and `IconColumn` take `url_with` and `open_url_in_new_tab`, which link a cell to its row's URL in `$cells`, and the row's link moves to the next column where the title's cell links elsewhere.
 - `SelectColumn::relationship` chooses a related record in a row, searched through `GET {panel}/{resource}/columns/{column}/options` and labelled by the row's `$cells`, clears only where a static select column would and refuses `disabled_options_with` at boot; `TestPanel::column_options` requests it.
+- The MCP server answers `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action` over each resource that `fn mcp() -> McpAccess<Self>` opens, reads by default; experimental (D60).
+- MCP confirms deletes and destructive actions with the user through form or URL elicitation, follows queued actions as tasks, and serves each tenant at `{panel}/{tenant}/mcp`.
+- `Mcp::rate_limit`, `Mcp::write_rate_limit` and `Mcp::action::<A>()` limit calls per credential and user and open a page's action.
+- `Panel::api(Api::new())` serves `{panel}/api` with bearer tokens, `ETag` preconditions, RFC 9457 problems, queued runs and an OpenAPI 3.1 document; `halogen:openapi` writes it.
+- `fn api() -> ApiAccess<Self>` opens a resource's reads, writes, actions and relation managers to the API, none by default, with `representation::<T>()` and `input::<I>()`.
+- `Panel::without_ui()` boots a panel that serves only its API or MCP server.
+- Write events carry `halogen::events::Origin`, and the activity log reads "via Claude" or "via the API".
+- `TestPanel::mcp` and `TestPanel::api` call the MCP server and the API in tests.
 
 ### Changed
 
@@ -115,6 +123,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Export plans recheck panel access, tenant and export policy, stop at `PLAN_TIMEOUT` after 30 minutes, notify failures and delete frozen keys.
 - Queue-fake tests run `BatchAssertions::queued_export_plan` with `app.job` before `assert_export_queued` or `queued_export` can find the batch.
 - A live list doesn't poll while a Reverb connection reaches its panel, as a live widget doesn't.
+- `#[halogen::activity_log]` needs an `origin: Option<Json<Origin>>` column; queued runs, exports and imports carry their panel and tenant as `workplace`, so drain the queue before deploying.
+- A list's page links keep the request's query string.
+- A record action's run checks any version it sends on the locked record, not only an action's that requires one.
 
 ### Removed
 
