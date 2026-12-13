@@ -298,6 +298,7 @@ describe('CommandPalette', () => {
         page();
         palette();
         const input = screen.getByRole('combobox', { name: 'Type a page, an action or a record…' });
+        expect(input.dataset.slot).toBe('input-group-control');
         expect(input.closest('.bg-input\\/30')).toBeNull();
         expect(input.closest('[data-slot="input-group"]')?.className).toContain('dark:bg-transparent');
         const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;

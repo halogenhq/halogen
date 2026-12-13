@@ -21,7 +21,8 @@ export interface ToolbarItem {
 export function fittingCount(widths: number[], available: number, gap: number, reserve: number): number {
     const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);
     if (total <= available) return widths.length;
-    let used = reserve;
+    // A permanent menu has already taken its gap out of the available width.
+    let used = reserve || -gap;
     let count = 0;
     for (const width of widths) {
         if (used + gap + width > available) break;

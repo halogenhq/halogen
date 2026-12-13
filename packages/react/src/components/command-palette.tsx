@@ -254,6 +254,7 @@ function SearchInput({ placeholder }: { placeholder: string }) {
                     <SearchIcon aria-hidden="true" />
                 </InputGroupAddon>
                 <CommandInput
+                    render={<input data-slot="input-group-control" />}
                     aria-label={placeholder}
                     placeholder={placeholder}
                     className="w-full text-sm outline-hidden placeholder:text-muted-foreground"

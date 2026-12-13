@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { Button } from '@ui-sdk/react/button';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -14,6 +15,6 @@ export function AuthLink({ className, ...props }: ComponentProps<typeof Link>) {
     return <Link className={cn(SECONDARY, className)} {...props} />;
 }
 
-export function AuthLinkButton({ className, ...props }: ComponentProps<'button'>) {
-    return <button type="button" className={cn(SECONDARY, className)} {...props} />;
+export function AuthLinkButton({ className, ...props }: ComponentProps<typeof Button>) {
+    return <Button type="button" className={cn(SECONDARY, className)} {...props} />;
 }

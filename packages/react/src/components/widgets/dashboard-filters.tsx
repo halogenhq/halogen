@@ -19,16 +19,17 @@ type Props = {
 // The page header's row of filters, which the server validates from the query string before any widget reads them.
 export function DashboardFilters(props: Props) {
     const t = useTranslator();
+    const [resetCount, setResetCount] = useState(0);
     return (
-        <FiltersForm {...props} inline>
-            {(reset) => (
-                <>
-                    <Button type="submit">{t('widgets.filters.apply')}</Button>
-                    <Button type="button" variant="outline" onClick={reset}>
-                        {t('widgets.filters.reset')}
-                    </Button>
-                </>
-            )}
+        <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
+            <Button type="submit">{t('widgets.filters.apply')}</Button>
+            <Button
+                type="button"
+                variant="outline"
+                onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
+            >
+                {t('widgets.filters.reset')}
+            </Button>
         </FiltersForm>
     );
 }
@@ -44,12 +45,10 @@ export function DashboardFilterTrigger(props: Props) {
             open={open}
             onOpenChange={setOpen}
         >
-            <FiltersForm {...props} onApplied={() => setOpen(false)}>
-                {() => (
-                    <Button type="submit" className="self-end">
-                        {t('widgets.filters.apply')}
-                    </Button>
-                )}
+            <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
+                <Button type="submit" className="self-end">
+                    {t('widgets.filters.apply')}
+                </Button>
             </FiltersForm>
         </FilterTrigger>
     );
@@ -63,7 +62,7 @@ function visit(dashboard: Dashboard, filters: FormStoreValues, onApplied?: () =>
 type FormProps = Props & {
     onApplied?: () => void;
     inline?: boolean;
-    children: (reset: () => void) => ReactNode;
+    children: ReactNode;
 };
 
 function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inline = false, children }: FormProps) {
@@ -78,7 +77,6 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
             columns={form.columns}
         />
     );
-    const buttons = children(() => visit(dashboard, {}, onApplied));
 
     return (
         <form
@@ -94,12 +92,12 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
                 <>
                     {/* The fields' grid sizes by its container, which has no width of its own inside a flex row. */}
                     <div className="min-w-0 grow basis-lg">{fields}</div>
-                    <div className="flex flex-none gap-2">{buttons}</div>
+                    <div className="flex flex-none gap-2">{children}</div>
                 </>
             ) : (
                 <FieldGroup>
                     {fields}
-                    {buttons}
+                    {children}
                 </FieldGroup>
             )}
         </form>

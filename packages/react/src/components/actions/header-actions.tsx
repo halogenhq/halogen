@@ -41,6 +41,12 @@ export type PrimaryChoice = 'none' | 'auto' | BuiltinActionName;
 
 export type HeaderSlots = { primary?: Action; rest: ActionItem[]; folded: ActionGroup[]; destructive: Action[] };
 
+function groupKey(group: ActionGroup) {
+    return `group:${actionsOf(group.group)
+        .map((action) => action.name)
+        .join(' ')}`;
+}
+
 function isDestructive(action: Action): boolean {
     const builtin = builtinName(action);
     return action.color === 'danger' || builtin === 'delete' || builtin === 'force-delete';
@@ -115,10 +121,10 @@ export function HeaderActionBar({ items, states, running, run, choice, primary, 
             onRun={() => run(action, more.current)}
         />
     );
-    const toolbar: ToolbarItem[] = slots.rest.map((item, index) =>
+    const toolbar: ToolbarItem[] = slots.rest.map((item) =>
         'group' in item
             ? {
-                  key: `group:${index}`,
+                  key: groupKey(item),
                   control: (
                       <ActionGroupMenu
                           group={{ ...item, size: item.size ?? 'md' }}
@@ -149,11 +155,7 @@ export function HeaderActionBar({ items, states, running, run, choice, primary, 
     const menuEnd = (folded.length > 0 || destructive.length > 0) && (
         <>
             {folded.map((group, index) => (
-                <Fragment
-                    key={actionsOf(group.group)
-                        .map((action) => action.name)
-                        .join(' ')}
-                >
+                <Fragment key={groupKey(group)}>
                     {index > 0 && <DropdownMenuSeparator />}
                     <DropdownMenuGroup>
                         <MenuItems

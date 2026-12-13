@@ -90,14 +90,12 @@ function NavigationCards() {
 Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     const { dashboard } = props;
     const filters = dashboard?.filters && {
-        // The form starts again from the values that the server read once a visit changes them.
-        key: JSON.stringify(props.filters ?? {}),
         dashboard,
         values: (props.filters ?? {}) as FormStoreValues,
         errors: props.filterErrors ?? {},
         optionLabels: props.optionLabels ?? undefined,
     };
-    const trigger = filters && dashboard.filtersInModal && <DashboardFilterTrigger {...filters} />;
+    const trigger = filters && dashboard.filtersInModal && <DashboardFilterTrigger key={dashboard.url} {...filters} />;
     // The Filters button joins the toolbar as the page's own control, so that the toolbar is the header's and measures
     // the room the header gives it.
     const actions = dashboard?.headerActions?.length ? (
@@ -117,7 +115,7 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
         actions:
             filters && !dashboard.filtersInModal ? (
                 <div className="flex min-w-0 flex-1 items-end justify-end gap-2">
-                    <DashboardFilters {...filters} />
+                    <DashboardFilters key={dashboard.url} {...filters} />
                     {actions && <div className="flex min-w-0 flex-1 justify-end">{actions}</div>}
                 </div>
             ) : (

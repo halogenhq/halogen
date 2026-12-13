@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { DashboardProps, SharedProps } from '@halogenhq/core';
-import { usePage } from '@inertiajs/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { router, usePage } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import Dashboard from '@/pages/Dashboard';
@@ -87,6 +87,29 @@ describe("a dashboard's filters", () => {
         const { container } = render(<Dashboard {...props} />);
         expect(screen.queryByRole('form')).toBeNull();
         expect(container.querySelector('[data-halogen-section]')).toBeNull();
+    });
+
+    it('discards unapplied edits on Reset even when the server returns the same defaults', () => {
+        mockPage();
+        const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
+        try {
+            render(<>{Dashboard.layout(page({ filters })).actions}</>);
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: 'draft' } });
+            fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            expect(visit).toHaveBeenCalledWith('/admin', { filters: {} }, expect.anything());
+            expect(screen.getByRole('textbox')).toHaveProperty('value', 'rust');
+        } finally {
+            visit.mockRestore();
+        }
+    });
+
+    it('preserves the modal trigger for focus restoration when applied values change', () => {
+        mockPage();
+        const props = page({ filters, filtersInModal: true });
+        const { rerender } = render(<>{Dashboard.layout(props).actions}</>);
+        const trigger = screen.getByRole('button', { name: /^Filters/ });
+        rerender(<>{Dashboard.layout({ ...props, filters: {} }).actions}</>);
+        expect(screen.getByRole('button', { name: 'Filters' })).toBe(trigger);
     });
 
     it("opens from a Filters button in the page header when they're in a modal", () => {
