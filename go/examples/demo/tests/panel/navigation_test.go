@@ -63,6 +63,10 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
 		t.Errorf("the posts hold %v", got)
 	}
+	// The archive, a clone of the posts, has an icon of its own.
+	if archive := newsroom.Items[1]; archive.Icon != "archive" {
+		t.Errorf("the archive's item is %+v", archive)
+	}
 	// The Website cluster, which holds the settings and the Redirects
 	// plugin's pages, follows the resources, and the panel's own items and
 	// the plugin's link to Search Console follow it.

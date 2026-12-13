@@ -72,6 +72,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .equals("panel.navigation.0.items.0.children.0.url", "/admin/forge/categories")
         .equals("panel.navigation.0.items.0.children.0.icon", "folder")
         .equals("panel.navigation.0.items.1.url", "/admin/forge/archived-posts")
+        .equals("panel.navigation.0.items.1.icon", "archive")
         .equals(
             "panel.navigation.0.items.2.url",
             "http://localhost/admin/forge/posts/create",

@@ -83,6 +83,13 @@ impl ResourceConfiguration for Shelf {
         }
     }
 
+    fn navigation_icon(&self) -> Option<Icon> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some(Icon::Archive),
+        }
+    }
+
     fn has_create_page(&self) -> bool {
         *self == Self::All
     }

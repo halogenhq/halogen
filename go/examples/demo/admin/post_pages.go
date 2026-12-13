@@ -51,7 +51,7 @@ func postHeading(key newsroomKey) func(context.Context, halogen.RecordLessPage, 
 }
 
 func archivedPosts(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[models.Post, models.User] {
-	return posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").NavigationLabel("Archived posts").WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
+	return posts.Clone().Slug("archived-posts").PluralModelLabel("archived posts").NavigationLabel("Archived posts").NavigationIcon("archive").WithoutCreatePage().PageHeadingFunc(postHeading("posts.archived_subheading")).
 		QueryFunc(func(q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {
 				q = q.WhereEq("user_id", u.ID)
