@@ -131,6 +131,9 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			if problem := queuedProblem(action); problem != "" {
 				problems = append(problems, fmt.Errorf("its %s actions hold the %s action, %s", what[place], action.Schema.Name, problem))
 			}
+			if action.Builtin == bind.BuiltinEdit && action.Save != nil && (place != placeRecord || !r.editsInModal()) {
+				problems = append(problems, fmt.Errorf("its %s actions hold the Edit action with a SaveFunc, which replaces the write of the modal that a simple resource's list or a relation manager's rows edit in, but this Edit opens the edit page, whose save is the resource's own: drop the SaveFunc", what[place]))
+			}
 			seen[action.Schema.Name] = true
 		}
 	}
@@ -157,6 +160,12 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	}
 
 	return problems
+}
+
+// editsInModal reports whether the rows' Edit edits a record in a modal, as
+// a simple resource's list and a relation manager's rows do.
+func (r *Resource[M, U]) editsInModal() bool {
+	return r.IsSimple() || r.managed
 }
 
 // keyBindingProblems returns what is wrong with the key bindings of the
@@ -290,6 +299,14 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 	case bind.ActionPage:
 		if place == placeRecord {
 			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
+		}
+	case bind.ActionURL:
+		resourceURL := action.Schema.IsResourceAction != nil && *action.Schema.IsResourceAction
+		switch {
+		case resourceURL && !recordLess:
+			return "which opens a URL for the user on no record: show it in IndexHeaderActions or CreateHeaderActions"
+		case !resourceURL && (recordLess || place == placeToolbar):
+			return "which opens a URL of a record: show it in RecordActions, EditHeaderActions or ViewHeaderActions"
 		}
 	default:
 		if place == placeToolbar {

@@ -228,6 +228,13 @@ type Action struct {
 	// SuccessTitle and FailureTitle head a bulk run's toast in place of the
 	// panel's count, when it ran on every record or skipped some.
 	SuccessTitle, FailureTitle string
+	// Save is the built-in Edit's write in place of the model's update, a
+	// func(ctx context.Context, record *M, values db.Values) error, nil for
+	// the update.
+	Save any
+	// Delete is the built-in Delete's write in place of the model's delete,
+	// a func(ctx context.Context, record *M) error, nil for the delete.
+	Delete any
 	// Create is a relation manager's Create's write in place of the insert,
 	// a func(ctx context.Context, record *M) (*M, error) over the related
 	// model M, nil for the insert.

@@ -138,7 +138,7 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 	states := map[string]schema.RecordActionState{}
 	for _, place := range places {
 		for _, action := range bind.Actions(pg.placed(place)) {
-			if action.Kind != bind.ActionPage {
+			if action.Kind != bind.ActionPage && (action.Kind != bind.ActionURL || action.Schema.IsResourceAction == nil) {
 				continue
 			}
 			state, err := pg.actionState(r, action, nil)
@@ -403,7 +403,7 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	case bind.BuiltinRestore, bind.BuiltinForceDelete:
 		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
-		return pg.delete(r, trace, record)
+		return pg.delete(replacingWrite(r, action.Delete), trace, record)
 	}
 	input, err := pg.prepare(r, action)
 	if err != nil {
@@ -668,6 +668,19 @@ func (pg *resourcePages[U]) delete(r *web.Request, trace trace, record any) *web
 	}
 
 	return pg.redirect(r, "index", "")
+}
+
+// withEditWrite returns r with the write that the rows' Edit puts in place
+// of the model's update, which a simple resource's or a relation manager's
+// edit modal saves through.
+func (pg *resourcePages[U]) withEditWrite(r *web.Request) *web.Request {
+	for _, action := range bind.Actions(pg.placed(placeRecord)) {
+		if action.Builtin == bind.BuiltinEdit && action.Save != nil {
+			return replacingWrite(r, action.Save)
+		}
+	}
+
+	return r
 }
 
 // offers checks that record offers action to the user: a 403 for one that

@@ -1,6 +1,12 @@
 package action
 
 import (
+	"context"
+	"fmt"
+	"reflect"
+
+	"go.laravel.com/db"
+
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -42,19 +48,62 @@ func (b *builtin[T]) bind(kind bind.ActionKind) *bind.Action {
 // which the policy's Update allows.
 type EditAction struct {
 	builtin[*EditAction]
+
+	save any
 }
 
 // NewEditAction returns the built-in Edit.
 func NewEditAction() *EditAction {
-	a := &EditAction{builtin[*EditAction]{kind: bind.BuiltinEdit}}
+	a := &EditAction{builtin: builtin[*EditAction]{kind: bind.BuiltinEdit}}
 	a.trigger.self, a.modal.self = a, a
 
 	return a
 }
 
+// SaveFunc saves the record through write in place of the model's update,
+// where the action edits in a modal: a simple resource's list and a
+// relation manager's rows. A resource whose Edit opens its edit page fails
+// to boot with it. The save still authorizes, checks the version,
+// validates, runs MutateBeforeSave and BeforeSave and opens the
+// transaction, then calls write with the record as it is stored and the
+// columns that the form writes, by name, as model.Update takes them, which
+// write saves and reads back into record, then runs AfterSave, the write
+// events and the activity log:
+//
+//	action.NewEditAction().SaveFunc(func(ctx context.Context, tag *models.Tag, values db.Values) error {
+//		return model.Update(ctx, tag, values)
+//	})
+func (a *EditAction) SaveFunc[M any](write func(ctx context.Context, record *M, values db.Values) error) *EditAction {
+	a.save = write
+
+	return a
+}
+
 // BindAction binds the action over its resource.
-func (a *EditAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+func (a *EditAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	action := a.bind(bind.ActionRecord)
+	if a.save != nil {
+		if err := checkWrite(a.save, target.Model, "SaveFunc", reflect.TypeFor[db.Values]()); err != nil {
+			return bind.ActionItem{}, err
+		}
+		action.Save = a.save
+	}
+
+	return bind.ActionItem{Action: action}, nil
+}
+
+// checkWrite fails for a write of setter that isn't a
+// func(context.Context, *M, args...) error over the model M.
+func checkWrite(write any, model reflect.Type, setter string, args ...reflect.Type) error {
+	if model == nil {
+		return nil
+	}
+	in := append([]reflect.Type{reflect.TypeFor[context.Context](), reflect.PointerTo(model)}, args...)
+	if want := reflect.FuncOf(in, []reflect.Type{reflect.TypeFor[error]()}, false); reflect.TypeOf(write) != want {
+		return fmt.Errorf("its %s's write is of type %T: the records are %s, so give it a %s", setter, write, model.Name(), want)
+	}
+
+	return nil
 }
 
 // ViewAction is the built-in action that goes to a record's View page,
@@ -80,19 +129,40 @@ func (a *ViewAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 // confirms, which the policy's Delete allows, and goes to the list.
 type DeleteAction struct {
 	builtin[*DeleteAction]
+
+	delete any
 }
 
 // NewDeleteAction returns the built-in Delete.
 func NewDeleteAction() *DeleteAction {
-	a := &DeleteAction{builtin[*DeleteAction]{kind: bind.BuiltinDelete}}
+	a := &DeleteAction{builtin: builtin[*DeleteAction]{kind: bind.BuiltinDelete}}
 	a.trigger.self, a.modal.self = a, a
 
 	return a
 }
 
+// DeleteFunc deletes the record through write in place of the model's
+// delete, for this action alone, such as a record that its domain retires
+// rather than deletes. The delete still authorizes, opens the transaction
+// and runs BeforeDelete, then calls write with the record, and runs the
+// delete's event and AfterDelete.
+func (a *DeleteAction) DeleteFunc[M any](write func(ctx context.Context, record *M) error) *DeleteAction {
+	a.delete = write
+
+	return a
+}
+
 // BindAction binds the action over its resource.
-func (a *DeleteAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
-	return bind.ActionItem{Action: a.bind(bind.ActionRecord)}, nil
+func (a *DeleteAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	action := a.bind(bind.ActionRecord)
+	if a.delete != nil {
+		if err := checkWrite(a.delete, target.Model, "DeleteFunc"); err != nil {
+			return bind.ActionItem{}, err
+		}
+		action.Delete = a.delete
+	}
+
+	return bind.ActionItem{Action: action}, nil
 }
 
 // DeleteBulkAction is the built-in bulk action that deletes the selected

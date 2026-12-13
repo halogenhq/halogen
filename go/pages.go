@@ -748,7 +748,7 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	}
 	attached := &attachedDocuments{}
 	r = r.WithContext(context.WithValue(r.Context(), attachedKey{}, attached))
-	err = trace.write(r, func(r *web.Request) error {
+	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	})
 	if conflict, ok := errors.AsType[*ConflictError](err); ok {
