@@ -328,11 +328,18 @@ func (r *Resource[M, U]) liveEvents() []bind.LiveEvent {
 // writes of its records arrive, and the channels of the host's events that
 // its list follows.
 func (p *Panel[U]) resourceListeners(ctx context.Context, resource AnyResource) []liveListener {
+	return p.listenersAt(ctx, resource, resource.Labels().Slug)
+}
+
+// listenersAt returns resourceListeners' listeners of resource at slug,
+// such as a nested resource's under one parent record, whose writes there
+// arrive on its channel at that slug.
+func (p *Panel[U]) listenersAt(ctx context.Context, resource AnyResource, slug string) []liveListener {
 	if !p.broadcasting.isConnected() {
 		return nil
 	}
 	tenant, _ := tenantOf(ctx)
-	listeners := []liveListener{{broadcast.Private(resourceChannel(p.channelPath(), tenant.Segment, resource.Labels().Slug)), RecordsChanged{}}}
+	listeners := []liveListener{{broadcast.Private(resourceChannel(p.channelPath(), tenant.Segment, slug)), RecordsChanged{}}}
 	for _, followed := range liveEventsOf(resource) {
 		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.Segment)
 		listeners = append(listeners, liveListener{broadcast.Private(channel), followed.Event})

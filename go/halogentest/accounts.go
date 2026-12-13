@@ -5,12 +5,36 @@ import (
 	"testing"
 
 	laravel "go.laravel.com/auth"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/schema"
 )
+
+// WithPasswordConfirmed starts a session in which user confirmed their
+// password at the test clock's now, so that a page or an action behind the
+// panel's PasswordConfirmation lets them through until it times out. The
+// session is a new one, for a client that acts as user with ActingAs:
+//
+//	halogentest.WithPasswordConfirmed(client.ActingAs(&admin), &admin).PostJSON(change, input)
+func WithPasswordConfirmed(client *laraveltest.Client, user laravel.Authenticatable) *laraveltest.Client {
+	return client.WithSession(map[string]any{
+		accountsession.ConfirmedKey: accountsession.Confirmed{User: user.AuthIdentifier(), At: client.Now()},
+	})
+}
+
+// ImpersonatedBy starts a session in which impersonator acts as user, from
+// the panel at panel, such as /admin, as the panel's Impersonation starts
+// one, so that its pages show the banner that stops it. The session is a new
+// one, for a client that acts as user with ActingAs.
+func ImpersonatedBy(client *laraveltest.Client, panel string, impersonator, user laravel.Authenticatable) *laraveltest.Client {
+	return client.WithSession(map[string]any{
+		accountsession.ImpersonatorKey: accountsession.Impersonation{Panel: panel, Actor: impersonator.AuthIdentifier(), Target: user.AuthIdentifier()},
+	})
+}
 
 // AccountEvent is an account event that AssertSecurityEvent checks with Laravel's fake.
 type AccountEvent interface {

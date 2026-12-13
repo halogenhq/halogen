@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -295,4 +296,45 @@ func TestTheSignUpPageAnswersAtItsRouteSlug(t *testing.T) {
 	if message := boot(t, halogen.NewPanel("write", everyone()).RegistrationRouteSlug("sign up")); !strings.Contains(message, `the login page's slug "sign up" isn't one path segment`) {
 		t.Errorf("the boot error doesn't refuse the slug:\n%s", message)
 	}
+}
+
+// CanImpersonate lets every member act as another, as a panel's
+// Impersonation needs.
+func (member) CanImpersonate() bool { return true }
+
+// guardedDesk is a page that a member opens once they confirmed their
+// password.
+type guardedDesk struct{}
+
+func (guardedDesk) Component() string                        { return "Desk" }
+func (guardedDesk) Slug() string                             { return "desk" }
+func (guardedDesk) Title(context.Context) string             { return "Desk" }
+func (guardedDesk) Authorize(context.Context, *member) error { return nil }
+
+func (guardedDesk) Props(ctx context.Context, _ *member, _ struct{}) (map[string]string, error) {
+	return map[string]string{}, factors.RequirePasswordConfirmation(ctx)
+}
+
+func TestATestStartsWithAConfirmedPasswordOrAnImpersonation(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *member) error { return nil }).Renderer(renderer).
+		PasswordConfirmation(time.Hour).
+		Impersonation().
+		CustomPages(halogen.NewCustomPage(guardedDesk{})).
+		AssetModules(testModule(renderer).Pages("Desk"))
+	admin, author := &member{ID: 1}, &member{ID: 3}
+
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	client.ActingAs(admin).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
+	halogentest.WithPasswordConfirmed(client.ActingAs(admin), admin).Get("/admin/desk").AssertOK()
+	client.ActingAs(author).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
+	client.TravelTo(client.Now().Add(2 * time.Hour))
+	client.ActingAs(admin).WithoutRedirects().Get("/admin/desk").AssertRedirect("/admin/confirm-password")
+
+	impersonated := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer, panel}})
+	page := halogentest.ImpersonatedBy(impersonated.ActingAs(author), "/admin", admin, author).Get("/admin").AssertOK()
+	if stop := page.Prop[schema.Auth]("auth").Impersonation; stop == nil || stop.StopURL != "http://example.com/admin/impersonation" {
+		t.Errorf("the impersonation's banner is %+v", stop)
+	}
+	halogentest.AssertNotImpersonating(t, impersonated.ActingAs(admin).Get("/admin").AssertOK())
 }
