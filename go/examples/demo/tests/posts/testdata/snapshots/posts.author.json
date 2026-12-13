@@ -942,6 +942,9 @@
         "descending": true
       }
     ],
+    "emptyStateActions": [
+      "sync-partner-feed"
+    ],
     "exporter": {
       "columns": [
         {

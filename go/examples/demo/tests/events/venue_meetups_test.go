@@ -37,3 +37,16 @@ func TestAVenuesPageComesWithItsMeetupsAndBooksAnotherThere(t *testing.T) {
 		t.Errorf("the meetup is booked at %v: %v", booked.VenueID, err)
 	}
 }
+
+func TestAVenuesPageCountsItsMeetups(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	loft := room(t, client, "The busy loft", 40)
+	for _, title := range []string{"Rust night", "Go night"} {
+		if err := model.Create(ctx, &models.Meetup{Title: title, VenueID: &loft.ID, StartsAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moderator := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "moderator")
+	moderator.Get("/admin/forge/venues/"+strconv.FormatInt(loft.ID, 10)).AssertOK().AssertProp("record.meetups_count", float64(2))
+}

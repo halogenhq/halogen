@@ -333,7 +333,13 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				).
 				Selectable().
 				ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-				ColumnManagerColumns(2)
+				ColumnManagerColumns(2).
+				// Board members read the list, and nothing on it writes for
+				// them.
+				ReadOnlyFor(policies.ReadPostsOnly).
+				// An empty list offers to pull the syndication partners'
+				// feed.
+				EmptyStateAction[SyncPartnerFeed]()
 		}).
 		// An editor publishes a post from its row, features it on the home
 		// page or hands it over from the menu's Editorial section, and opens

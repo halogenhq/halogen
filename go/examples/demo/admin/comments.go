@@ -79,7 +79,13 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
 				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
 				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
-				Density(schema.TableDensityComfortable)
+				Density(schema.TableDensityComfortable).
+				RecordColorFunc(func(c *models.Comment) schema.Color {
+					if c.Status == models.CommentStatusSpam {
+						return schema.ColorDanger
+					}
+					return ""
+				})
 		}).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).

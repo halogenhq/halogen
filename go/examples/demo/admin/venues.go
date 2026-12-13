@@ -56,6 +56,8 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 					Props(LocationProps{Zoom: 16}).
 					Label("Location").
 					ColumnSpanFull(),
+				// How busy a venue is, counted by the query that finds it.
+				entries.NewCountTextEntry(&v.Meetups).Label("Meetups booked").Numeric(0).ColumnSpan(1),
 				entries.NewRelationshipRepeatableEntry(&v.Meetups).
 					Label("Meetups").
 					Placeholder("No meetups yet").
