@@ -17,6 +17,7 @@ use super::{
 use crate::form::{FileRules, Form};
 use crate::page::PanelPage;
 use crate::panel_id::PanelKey;
+use crate::resource::exposed::{ActionTarget, ExposedAction};
 use crate::resource::{BoxFuture, PageHeader};
 use crate::schema::{self, DropdownPlacement};
 use crate::{PanelId, Width};
@@ -204,6 +205,19 @@ impl<P: PanelPage> PageActions<P> {
     /// `user` uploads a file, once it checks that the page offers the action to them, as a run does.
     pub(crate) async fn upload_rules(&self, user: &P::User, name: &str, path: &str) -> laravel::Result<FileRules> {
         self.find(name)?.upload_rules(user, path).await
+    }
+
+    /// The action named `name` as a client outside the panel's pages runs it, with the JSON Schema
+    /// of the input that `user` gives it. An unknown action is a `404`.
+    pub(crate) async fn exposed(&self, user: &P::User, name: &str) -> laravel::Result<ExposedAction> {
+        let action = self.find(name)?;
+        let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
+        Ok(ExposedAction::of(
+            action.localized_schema(),
+            ActionTarget::Resource,
+            action.is_destructive(),
+            input,
+        ))
     }
 
     fn find(&self, name: &str) -> laravel::Result<&RecordLessAction<P::User>> {

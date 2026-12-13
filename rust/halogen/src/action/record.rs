@@ -261,7 +261,7 @@ impl<R: ModelResource> RecordAction<R> {
     }
 
     /// The action's schema as every record shows it, with its label in the request's locale.
-    pub(super) fn localized_schema(&self) -> schema::Action {
+    pub(crate) fn localized_schema(&self) -> schema::Action {
         super::definition::localized(self.schema.clone(), self.label.as_ref())
     }
 

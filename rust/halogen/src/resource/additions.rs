@@ -1033,7 +1033,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         self.inner.actions().undo_offer(user, key, undo)
     }
 
-    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, ()> {
+    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, laravel::queue::BatchId> {
         self.inner.actions().queue_run(user, run)
     }
 }

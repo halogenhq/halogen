@@ -5,18 +5,25 @@
 //! [`Exposure`] narrows what the resource opens, and the user, whose policies and scope narrow it
 //! further (D49).
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use laravel::queue::BatchId;
 use laravel::task;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Exposure, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
-use crate::action::{ActionName, Actions, BulkActions, DeleteAction};
+use crate::action::{
+    ActionName, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
+    Selection, version_text,
+};
 use crate::form::input::save_alone;
 use crate::form::{Form, Operation};
 use crate::http::PanelUser;
+use crate::http::handlers::resources;
+use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::schema::RECORD_TITLE;
 use crate::table::{FilterValue, PaginationMode, TAB, Table};
@@ -102,12 +109,50 @@ pub struct ExposedField {
 pub struct ExposedAction {
     /// The action's wire name.
     pub name: String,
+    /// The action's label in the request's locale.
+    pub label: String,
     /// What it runs on.
     pub target: ActionTarget,
     /// Whether it changes what can't be changed back, which a client confirms with the user first.
     pub is_destructive: bool,
+    /// Whether the panel asks the user before it runs.
+    pub requires_confirmation: bool,
+    /// Whether the panel asks for the user's password before it runs, which no client outside the
+    /// panel's pages can give.
+    pub requires_password_confirmation: bool,
+    /// Whether a run carries the version of each record as the client read it.
+    pub requires_version: bool,
+    /// Whether it runs on the queue.
+    pub is_queued: bool,
     /// The JSON Schema of its input, or none for an action that opens a URL.
     pub input: Option<Value>,
+}
+
+impl ExposedAction {
+    pub(crate) fn of(
+        definition: crate::schema::Action,
+        target: ActionTarget,
+        is_destructive: bool,
+        input: Option<Value>,
+    ) -> Self {
+        Self {
+            name: definition.name,
+            label: definition.label,
+            target,
+            is_destructive,
+            requires_confirmation: definition.requires_confirmation,
+            requires_password_confirmation: definition.requires_password_confirmation,
+            requires_version: definition.requires_version,
+            is_queued: definition.queued,
+            input,
+        }
+    }
+
+    /// Whether the user confirms a client's run first: a destructive action's, and one that the
+    /// panel asks the user about.
+    pub fn needs_confirmation(&self) -> bool {
+        self.is_destructive || self.requires_confirmation
+    }
 }
 
 /// What an [`ExposedAction`] runs on.
@@ -247,12 +292,13 @@ async fn exposed_actions<R: ModelResource>(
     let mut exposed = Vec::new();
     for &name in exposure.actions() {
         if let Some(action) = actions.records.iter().find_map(|list| list.find(name).ok()) {
-            exposed.push(ExposedAction {
-                name: name.to_owned(),
-                target: ActionTarget::Record,
-                is_destructive: action.is_destructive(),
-                input: action.input_json_schema(user).await?.map(schemars::Schema::to_value),
-            });
+            let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
+            exposed.push(ExposedAction::of(
+                action.localized_schema(),
+                ActionTarget::Record,
+                action.is_destructive(),
+                input,
+            ));
             continue;
         }
         let record_less = actions
@@ -261,22 +307,24 @@ async fn exposed_actions<R: ModelResource>(
             .find_map(|list| list.find_record_less(name).ok())
             .or_else(|| actions.toolbar.find_record_less(name).ok());
         if let Some(action) = record_less {
-            exposed.push(ExposedAction {
-                name: name.to_owned(),
-                target: ActionTarget::Resource,
-                is_destructive: action.is_destructive(),
-                input: action.input_json_schema(user).await?.map(schemars::Schema::to_value),
-            });
+            let input = action.input_json_schema(user).await?.map(schemars::Schema::to_value);
+            exposed.push(ExposedAction::of(
+                action.localized_schema(),
+                ActionTarget::Resource,
+                action.is_destructive(),
+                input,
+            ));
         }
     }
     for &name in exposure.bulk_actions() {
         if let Ok(action) = actions.toolbar.find(name) {
-            exposed.push(ExposedAction {
-                name: name.to_owned(),
-                target: ActionTarget::Records,
-                is_destructive: action.is_destructive(),
-                input: Some(action.input_json_schema(user).await?.to_value()),
-            });
+            let input = Some(action.input_json_schema(user).await?.to_value());
+            exposed.push(ExposedAction::of(
+                action.localized_schema(),
+                ActionTarget::Records,
+                action.is_destructive(),
+                input,
+            ));
         }
     }
     Ok(exposed)
@@ -290,14 +338,19 @@ pub(crate) struct Exposed<'a, U> {
     interface: Interface,
 }
 
-/// What a client asks of a list: its search, filters, sort and page size, or the cursor of a list
-/// that it reads on.
+/// What a client asks of a list: its named read, a tab of the list, its search, filters, sort,
+/// group and page size, and whether it reads the columns' summaries, or the cursor of a list that it
+/// reads on.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ListRequest {
+    pub(crate) read: Option<String>,
     pub(crate) search: Option<String>,
     pub(crate) filters: Map<String, Value>,
     /// The levels of the sort, as `-published_at,title`.
     pub(crate) sort: Option<String>,
+    /// The group that keeps the records together, as `stage`, or `-stage` from the highest value down.
+    pub(crate) group: Option<String>,
+    pub(crate) summaries: bool,
     pub(crate) per_page: Option<u64>,
     pub(crate) cursor: Option<String>,
 }
@@ -313,6 +366,11 @@ pub(crate) struct ExposedPage {
     pub(crate) is_count_capped: bool,
     /// The cursor of the next page, if there is one.
     pub(crate) next: Option<String>,
+    /// The page's groups, in order, when the query groups the records, with their summaries.
+    pub(crate) groups: Option<Value>,
+    /// The columns' summaries, of the page and of every record that the query matches, when the
+    /// client asks for them.
+    pub(crate) summaries: Option<Value>,
 }
 
 /// A record as a client reads it.
@@ -349,6 +407,51 @@ pub(crate) enum Updated {
     Stale {
         values: Map<String, Value>,
         version: Value,
+    },
+}
+
+/// What a client's run of an action runs on.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum RunOn {
+    /// One record, with its version as the client read it, for an action that requires it.
+    Record { key: String, version: Option<String> },
+    /// The resource as a whole, on no record.
+    Resource,
+    /// The records of a selection, with the versions that the client read of them, by route key.
+    Records {
+        selection: ClientSelection,
+        versions: BTreeMap<String, String>,
+    },
+}
+
+/// The records that a client selects for a bulk action.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum ClientSelection {
+    /// The records with these route keys.
+    Keys(Vec<String>),
+    /// Every record that the list's tab `read`, the search and the filters match, as the list's
+    /// "select all" does, but those with the route keys in `except`.
+    All {
+        read: Option<String>,
+        search: Option<String>,
+        filters: Map<String, Value>,
+        except: Vec<String>,
+    },
+}
+
+/// What a client's run of an action did.
+#[derive(Debug)]
+pub(crate) enum Ran {
+    /// A record action or an action of the resource ran, with its result.
+    Result(ActionResult),
+    /// A bulk action ran, with its outcome on each record of the selection.
+    Outcome(BulkOutcome),
+    /// A queued action's run was queued: the batch that runs it, its label, and how many records
+    /// it runs on.
+    Queued {
+        batch: BatchId,
+        label: String,
+        records: usize,
     },
 }
 
@@ -409,11 +512,14 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     /// a `403` when the policy doesn't let the user list the records.
     pub(crate) async fn list(&self, request: ListRequest) -> laravel::Result<ExposedPage> {
         let schema = self.schema().await?;
+        let summaries = request.summaries;
         let query = match request.cursor.as_deref() {
             Some(cursor) => {
                 let asks = request.search.is_some()
+                    || request.read.is_some()
                     || !request.filters.is_empty()
                     || request.sort.is_some()
+                    || request.group.is_some()
                     || request.per_page.is_some();
                 if asks {
                     return Err(InvalidInput::new()
@@ -422,17 +528,18 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 }
                 self.read_cursor(cursor)?
             }
-            None => client_query(&schema, request)?,
+            None => client_query(&schema, &self.resource.schema().declared().table, request)?,
         };
         let excluded = self.exposure().excluded_fields();
+        let narrowing = Narrowing::of_client(excluded.to_vec(), MAX_PER_PAGE);
+        let narrowing = match summaries {
+            true => narrowing.summarizing(),
+            false => narrowing,
+        };
         let index = self
             .resource
             .reads()
-            .index(
-                Some(self.user),
-                query.clone(),
-                Narrowing::of_client(excluded.to_vec(), MAX_PER_PAGE),
-            )
+            .index(Some(self.user), query.clone(), narrowing)
             .await?;
         let declared = self.resource.schema().declared();
         let labels = column_labels(&declared.table);
@@ -468,11 +575,18 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .next_query(&index.records, query)
             .map(|query| self.cursor(query))
             .transpose()?;
+        let groups = index.groups.map(serde_json::to_value).transpose()?;
+        let summaries = match summaries {
+            true => index.summaries.map(serde_json::to_value).transpose()?,
+            false => None,
+        };
         Ok(ExposedPage {
             rows,
             count,
             is_count_capped,
             next,
+            groups,
+            summaries,
         })
     }
 
@@ -692,6 +806,298 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         Ok(())
     }
 
+    /// Checks a [`delete`](Self::delete) of the record whose route key is `key` as the delete checks
+    /// it, and deletes nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`delete`](Self::delete) fails.
+    pub(crate) async fn check_delete(&self, key: &str) -> laravel::Result<()> {
+        precognition::check(self.delete(key)).await
+    }
+
+    /// The action named `name` that the interface opens and that runs on what `run` names: a record
+    /// action on one key, a bulk action on a selection, and an action of the resource on none. A
+    /// name that both a record action and a bulk action carry, as `delete`, is the bulk action's
+    /// for a selection.
+    ///
+    /// # Errors
+    ///
+    /// A `404` for an action that the interface doesn't open, or doesn't open on what `run` names.
+    pub(crate) async fn action(&self, name: &str, run: &RunOn) -> laravel::Result<ExposedAction> {
+        let target = match run {
+            RunOn::Record { .. } => ActionTarget::Record,
+            RunOn::Resource => ActionTarget::Resource,
+            RunOn::Records { .. } => ActionTarget::Records,
+        };
+        self.schema()
+            .await?
+            .actions
+            .into_iter()
+            .find(|action| action.name == name && action.target == target)
+            .ok_or_else(|| laravel::abort(404))
+    }
+
+    /// The route keys of the records that `run` runs `action` on, as the run resolves them: the
+    /// record's key, none for an action of the resource, or a selection's, without repeats, or of
+    /// every record that its search and filters match in the user's scope but those it excepts, up
+    /// to the table's `max_selectable_records`, or [`MAX_QUEUED_RECORDS`] for a queued action.
+    ///
+    /// # Errors
+    ///
+    /// A `422` for a selection of more records than that, for one of every record of an action that
+    /// requires their versions, which a client reads one record at a time, and for a search or a
+    /// filter that the list doesn't offer.
+    pub(crate) async fn keys(&self, action: &ExposedAction, run: &RunOn) -> laravel::Result<Vec<String>> {
+        let selection = match run {
+            RunOn::Record { key, .. } => return Ok(vec![key.clone()]),
+            RunOn::Resource => return Ok(Vec::new()),
+            RunOn::Records { selection, .. } => selection,
+        };
+        let (selection, query) = match selection {
+            ClientSelection::Keys(keys) => (Selection::Keys(keys.clone()), TableQuery::default()),
+            ClientSelection::All { .. } if action.requires_version => {
+                return Err(InvalidInput::new()
+                    .with(
+                        "selection",
+                        "This action runs on the records whose versions it sends: select them by their keys.",
+                    )
+                    .into());
+            }
+            ClientSelection::All {
+                read,
+                search,
+                filters,
+                except,
+            } => {
+                let request = ListRequest {
+                    read: read.clone(),
+                    search: search.clone(),
+                    filters: filters.clone(),
+                    ..ListRequest::default()
+                };
+                let query = client_query(&self.schema().await?, &self.resource.schema().declared().table, request)?;
+                (Selection::All { except: except.clone() }, query)
+            }
+        };
+        let max = match action.is_queued {
+            true => MAX_QUEUED_RECORDS,
+            false => self.resource.schema().declared().table.max_selectable_records,
+        };
+        selection
+            .resolve_up_to(self.resource, self.user, query, max)
+            .await?
+            .ok_or_else(|| {
+                InvalidInput::new()
+                    .with("selection", format!("The selection holds more than {max} records."))
+                    .into()
+            })
+    }
+
+    /// The titles of the records whose route keys are `keys`, up to `limit` of them, each found in
+    /// the user's scope and under the policy's `view`, as a confirmation names them.
+    ///
+    /// # Errors
+    ///
+    /// A `404` for a key outside the user's scope, and a `403` when the policy denies one.
+    pub(crate) async fn titles(&self, keys: &[String], limit: usize) -> laravel::Result<Vec<String>> {
+        let mut titles = Vec::new();
+        for key in keys.iter().take(limit) {
+            let owner = self
+                .resource
+                .authorization()
+                .owner(self.user, key, RecordPage::View)
+                .await?;
+            titles.push(self.resource.identity().record_title(owner.record())?);
+        }
+        Ok(titles)
+    }
+
+    /// Checks a run of `action` on `keys` with `input` as the run checks it, its policy, its
+    /// records' versions and its input's rules, and runs nothing, so that a client never asks the
+    /// user to confirm a run that would fail.
+    ///
+    /// # Errors
+    ///
+    /// As [`run_action`](Self::run_action) fails.
+    pub(crate) async fn check_action(
+        &self,
+        action: &ExposedAction,
+        run: &RunOn,
+        keys: &[String],
+        input: Map<String, Value>,
+    ) -> laravel::Result<()> {
+        self.refuse_read_only(action).await?;
+        let related = self.panel.related_resources(self.resource);
+        let actions = self.resource.actions();
+        let transactions = self.panel.database_transactions;
+        precognition::check(async {
+            match run {
+                RunOn::Record { key, version } => actions
+                    .run_action(
+                        self.user,
+                        key,
+                        &action.name,
+                        input,
+                        version.as_deref(),
+                        &related,
+                        transactions,
+                    )
+                    .await
+                    .map(drop),
+                RunOn::Resource => actions
+                    .run_record_less_action(self.user, &action.name, input, &related)
+                    .await
+                    .map(drop),
+                RunOn::Records { versions, .. } => {
+                    self.stale_versions(keys, versions).await?;
+                    actions
+                        .run_bulk_action(
+                            self.user,
+                            &action.name,
+                            &[],
+                            BTreeMap::new(),
+                            input,
+                            &related,
+                            transactions,
+                        )
+                        .await
+                        .map(drop)
+                }
+            }
+        })
+        .await
+    }
+
+    /// Runs `action` on `keys`, which [`keys`](Self::keys) resolved for `run`, with `input`, through
+    /// the resource's own runs (see [`ResourceActions`](crate::ResourceActions)): its policy and
+    /// `authorize` per record, its rate limit, its input's rules, its transaction, its events and its
+    /// log. A queued action's run is checked and queued, and runs on the queue.
+    ///
+    /// # Errors
+    ///
+    /// A `404` for a key outside the user's scope, a `403` for a run that the policy or the action
+    /// denies, or of a table that is read-only for the user, a `409` for a record whose version is
+    /// stale, a `422` for invalid input, a `423` for an action that asks for the user's password, a
+    /// `406` for an action that answers with a file or opens a page, and a `429` over the action's
+    /// rate limit.
+    pub(crate) async fn run_action(
+        &self,
+        action: &ExposedAction,
+        run: RunOn,
+        keys: Vec<String>,
+        input: Map<String, Value>,
+    ) -> laravel::Result<Ran> {
+        self.refuse_read_only(action).await?;
+        let slug = self.resource.identity().slug().to_owned();
+        let related = self.panel.related_resources(self.resource);
+        let actions = self.resource.actions();
+        let transactions = self.panel.database_transactions;
+        match run {
+            RunOn::Record { key, version } => {
+                let mut result = actions
+                    .run_action(
+                        self.user,
+                        &key,
+                        &action.name,
+                        input,
+                        version.as_deref(),
+                        &related,
+                        transactions,
+                    )
+                    .await?;
+                if let Some((input, label)) = result.take_pending_queue() {
+                    let run = QueuedRun::record(self.user, (&slug, &action.name, &label), key, version, input);
+                    let batch = actions.queue_run(self.user, run).await?;
+                    return Ok(Ran::Queued {
+                        batch,
+                        label,
+                        records: 1,
+                    });
+                }
+                Ok(Ran::Result(refuse_download(result)?))
+            }
+            RunOn::Resource => {
+                let result = actions
+                    .run_record_less_action(self.user, &action.name, input, &related)
+                    .await?;
+                Ok(Ran::Result(refuse_download(result)?))
+            }
+            RunOn::Records { versions, .. } => {
+                if action.is_queued {
+                    self.stale_versions(&keys, &versions).await?;
+                    // A run on no record checks the input and counts the run against the rate limit;
+                    // the queue's jobs then run it on the selected records.
+                    actions
+                        .run_bulk_action(
+                            self.user,
+                            &action.name,
+                            &[],
+                            BTreeMap::new(),
+                            input.clone(),
+                            &related,
+                            transactions,
+                        )
+                        .await?;
+                    let records = keys.len();
+                    let run = QueuedRun::bulk(self.user, (&slug, &action.name, &action.label), keys, versions, input);
+                    let batch = actions.queue_run(self.user, run).await?;
+                    return Ok(Ran::Queued {
+                        batch,
+                        label: action.label.clone(),
+                        records,
+                    });
+                }
+                let outcome = actions
+                    .run_bulk_action(self.user, &action.name, &keys, versions, input, &related, transactions)
+                    .await?;
+                Ok(Ran::Outcome(outcome))
+            }
+        }
+    }
+
+    /// Refuses with a `403` a run of `action` when the table is read-only for the user and no page
+    /// besides it offers the action, as the panel's own runs do, and with a `423` one that asks for
+    /// the user's password, which a client can't give.
+    async fn refuse_read_only(&self, action: &ExposedAction) -> laravel::Result<()> {
+        if action.requires_password_confirmation {
+            return Err(laravel::abort_with(
+                423,
+                "This action asks for the user's password, which only the panel's pages take: run it there.",
+            ));
+        }
+        let run = match action.target {
+            ActionTarget::Record => resources::Run::Record,
+            ActionTarget::Resource => resources::Run::NoRecord,
+            ActionTarget::Records => resources::Run::Selection,
+        };
+        resources::refuse_read_only(self.resource, self.user, &action.name, run).await
+    }
+
+    /// Refuses with a `409` a bulk run of records whose `versions`, as a client read them, a save
+    /// changed since: a client's run of the selection checks them all before it runs, where the
+    /// panel's skips each such record.
+    async fn stale_versions(&self, keys: &[String], versions: &BTreeMap<String, String>) -> laravel::Result<()> {
+        for key in keys {
+            let Some(sent) = versions.get(key) else {
+                continue;
+            };
+            let owner = self
+                .resource
+                .authorization()
+                .owner(self.user, key, RecordPage::View)
+                .await?;
+            let current = self.resource.reads().record_version(owner.record())?;
+            if current.as_ref().is_some_and(|current| version_text(current) != *sent) {
+                return Err(laravel::abort_with(
+                    409,
+                    format!("The record `{key}` changed since its version was read."),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn writes(&self) -> laravel::Result<&'a dyn crate::ResourceWrites<U>> {
         self.resource.writes().ok_or_else(|| laravel::abort(404))
     }
@@ -768,13 +1174,37 @@ pub(crate) async fn search<U: PanelUser>(
         .collect())
 }
 
-/// The table's query that `request` asks for, once each part is one that `schema`'s list offers:
-/// a filter by its name, a sort by a sortable column, a search of a list that searches, and a page
-/// size up to [`MAX_PER_PAGE`]. Unlike the panel's list, which drops what it doesn't offer, a
-/// client hears what it asked for wrong.
-fn client_query(schema: &ExposedSchema, request: ListRequest) -> laravel::Result<TableQuery> {
+/// The table's query that `request` asks for, once each part is one that `schema`'s list offers,
+/// as `table` declares it: a tab by its name, a filter by its name, a sort by a sortable column, a
+/// group by its name, a search of a list that searches, and a page size up to [`MAX_PER_PAGE`].
+/// Unlike the panel's list, which drops what it doesn't offer, a client hears what it asked for
+/// wrong.
+fn client_query(
+    schema: &ExposedSchema,
+    table: &crate::schema::Table,
+    request: ListRequest,
+) -> laravel::Result<TableQuery> {
     let mut invalid = InvalidInput::new();
     let mut query = TableQuery::default();
+    if let Some(read) = request.read {
+        match table.tabs.iter().any(|tab| tab.name == read) {
+            true => {
+                query.filters.insert(TAB.to_owned(), FilterValue::One(read));
+            }
+            false => {
+                invalid.add("read", format!("`{read}` isn't a tab of these records' list."));
+            }
+        }
+    }
+    if let Some(group) = request.group {
+        let level = crate::table::sort::parse_levels(&group).into_iter().next();
+        match level.filter(|level| table.groups.iter().any(|offered| offered.name == level.name)) {
+            Some(level) => query.group = Some(level),
+            None => {
+                invalid.add("group", format!("These records can't be grouped by `{group}`."));
+            }
+        }
+    }
     if let Some(search) = request.search.filter(|search| !search.trim().is_empty()) {
         match schema.is_searchable {
             true => query.search = Some(search),
@@ -912,6 +1342,17 @@ fn is_excluded(name: &str, excluded: &[&str]) -> bool {
     excluded.contains(&name) || excluded.contains(&column)
 }
 
+/// `result`, refused with a `406` when it is a download's, whose file only a page's link takes.
+fn refuse_download(result: ActionResult) -> laravel::Result<ActionResult> {
+    match result.is_pending_download() {
+        true => Err(laravel::abort_with(
+            406,
+            "This action answers with a file, which only the panel's pages download: run it there.",
+        )),
+        false => Ok(result),
+    }
+}
+
 /// A key or a value as text: a string as it is, and a number or a boolean as it prints.
 fn text(value: &Value) -> Option<String> {
     match value {
@@ -956,9 +1397,9 @@ mod tests {
             filters: Map::from_iter([("stage".to_owned(), json!("draft"))]),
             sort: Some("-published_at,title".into()),
             per_page: Some(25),
-            cursor: None,
+            ..ListRequest::default()
         };
-        let query = client_query(&schema(), request).unwrap();
+        let query = client_query(&schema(), &crate::schema::Table::default(), request).unwrap();
         assert_eq!(query.search.as_deref(), Some("rust"));
         assert_eq!(query.filters["stage"], FilterValue::One("draft".into()));
         assert_eq!(query.sort.len(), 2);
@@ -969,7 +1410,7 @@ mod tests {
             sort: Some("fee".into()),
             ..ListRequest::default()
         };
-        let error = client_query(&schema(), request).unwrap_err();
+        let error = client_query(&schema(), &crate::schema::Table::default(), request).unwrap_err();
         let invalid = error.downcast_ref::<InvalidInput>().unwrap();
         assert_eq!(
             invalid.errors()["filters.fee"],
