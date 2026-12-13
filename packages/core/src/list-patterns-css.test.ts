@@ -50,9 +50,13 @@ it('pulls a row of line tabs back to its first label', async () => {
     expect(css).toContain('margin-inline-start: calc(-3px - 1px - 0.375rem);');
 });
 
-// Its controls are the small height, so the padding keeps them off the edge in both densities.
-it("pads the selection bar's controls off its edge", () => {
+// Its controls are the small height, and the padding is what that leaves of a control's, at every pointer: a coarse
+// one drew 44 px controls in a 48 px bar, which moved the list as a row was selected.
+it("pads the selection bar's controls off its edge to one control's height", () => {
     const bar = utility(pattern('selection-bar'), 'selection-bar');
-    expect(bar).toMatch(/@apply [^;]*\bpy-0\.5\b/);
-    expect(bar).toMatch(/@apply [^;]*\bpe-0\.5\b/);
+    expect(bar).toContain('padding-block: calc((var(--control-h) - var(--control-h-sm)) / 2);');
+    expect(bar).toContain('padding-inline-end: calc((var(--control-h) - var(--control-h-sm)) / 2);');
+    expect(bar).toMatch(
+        /@media \(pointer: coarse\) \{\s*--control-h-sm: calc\(var\(--control-h\) - var\(--spacing\) \* 2\);/,
+    );
 });

@@ -275,7 +275,8 @@ export function ActionTrigger({
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
     const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined, inline);
-    if (inline) props.className = cn(props.className, 'relative hit-area');
+    // A line of text and the selection bar each draw the trigger under a coarse pointer's target.
+    if (inline || bulk) props.className = cn(props.className, 'relative hit-area');
     const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;

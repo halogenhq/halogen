@@ -291,6 +291,9 @@ describe('SelectionBar', () => {
         expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain(
             'size-control-sm',
         );
+        expect(screen.getByRole('button', { name: 'Select all 40 posts matching' }).className.split(' ')).toEqual(
+            expect.arrayContaining(['relative', 'hit-area', 'h-control-sm']),
+        );
     });
 });
 
