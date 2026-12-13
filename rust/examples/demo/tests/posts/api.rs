@@ -45,12 +45,8 @@ async fn the_weekly_digest_lists_the_published_posts_by_section_without_their_fe
         .await?;
 
     let api = app.halogen().tenant(&forge).api(&admin);
-    let response = api
-        .request(
-            Method::GET,
-            "/posts?filter%5Bpublished%5D=true&sort=-published_at&group=category__name&summaries=true",
-        )
-        .await;
+    let query = "filter%5Bpublished%5D=true&sort=-published_at&group=category__name&summaries=true";
+    let response = api.request(Method::GET, &format!("/posts?{query}")).await;
     response.assert_ok().assert_header("cache-control", "private, no-cache");
     let page = response.json();
     let titles: Vec<&str> = page["data"]
@@ -64,6 +60,10 @@ async fn the_weekly_digest_lists_the_published_posts_by_section_without_their_fe
     // The framework's paginator, as it is, with the sections beside it.
     assert_eq!(page["current_page"], 1);
     assert_eq!(page["total"], 2);
+    let first = page["first_page_url"].as_str().expect("the digest's first page");
+    for parameter in query.split('&') {
+        assert!(first.contains(parameter), "{first}");
+    }
     let groups = page["groups"].as_array().expect("the page's sections");
     assert_eq!(groups.len(), 2, "{page}");
     // An admin budgets the fees in the panel, never through a script: there is nothing to sum.

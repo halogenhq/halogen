@@ -551,7 +551,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             None => client_query(&schema, &self.resource.schema().declared().table, request)?,
         };
         let excluded = self.exposure().excluded_fields();
-        let narrowing = Narrowing::of_client(excluded.to_vec(), MAX_PER_PAGE);
+        let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
         let narrowing = match summaries {
             true => narrowing.summarizing(),
             false => narrowing,
@@ -627,7 +627,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let mut query = client_query(&schema, &declared.table, request)?;
         (query.page, query.cursor) = (page, cursor);
         let excluded = self.exposure().excluded_fields();
-        let narrowing = Narrowing::of_client(excluded.to_vec(), MAX_PER_PAGE);
+        let narrowing = Narrowing::of_client(self.interface, excluded.to_vec(), MAX_PER_PAGE);
         let narrowing = match summaries {
             true => narrowing.summarizing(),
             false => narrowing,
