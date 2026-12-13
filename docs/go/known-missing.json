@@ -39,36 +39,16 @@
     {
       "page": "concepts/performance",
       "phase": "P70",
-      "reason": "Go benchmark results and lean list queries remain open (T70.24)"
+      "reason": "its published budgets and benchmark need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, and its cost model T70.24's lean SQL projection and the streamed export by keyset"
     },
     {
       "page": "concepts/three-doors",
       "phase": "P59"
     },
     {
-      "page": "deployment/checklist",
-      "phase": "P70",
-      "reason": "halogen:doctor lacks the checks that deployment/doctor waits on"
-    },
-    {
-      "page": "deployment/deployment",
-      "phase": "P70",
-      "reason": "panel domains and the halogen:down and halogen:up commands need T70.41"
-    },
-    {
-      "page": "deployment/doctor",
-      "phase": "P70",
-      "reason": "the doctor lacks the plugin inventory (T70.40) and checks for workflow tables and imported rows (T70.24)"
-    },
-    {
-      "page": "deployment/index",
-      "phase": "P70",
-      "reason": "it leads to the deployment checklist, whose Go page waits too"
-    },
-    {
       "page": "deployment/performance",
       "phase": "P70",
-      "reason": "the Go measurements and streamed export by keyset remain open (T70.24)"
+      "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection, its export section the streamed export by keyset, and its compression section the bundle's compression, which the Go edition doesn't send yet"
     },
     {
       "page": "extending/asset-modules",
