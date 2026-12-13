@@ -1,5 +1,5 @@
 import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
-import { Link } from '@inertiajs/react';
+import { config, Link } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
@@ -349,8 +349,17 @@ function RowLink({ target, panelPath, focusable, newTab, children }: RowLinkProp
                 {children}
             </Link>
         );
+    // A click prefetch expires immediately by default. A second press would fetch the same edit page again
+    // and could replace the form just as its user saves it. Keep it until the usual expiry or a tagged write.
     return (
-        <Link href={target.url} prefetch="click" cacheTags={target.cacheTags} tabIndex={tabIndex} data-row-link="">
+        <Link
+            href={target.url}
+            prefetch="click"
+            cacheFor={config.get('prefetch.cacheFor')}
+            cacheTags={target.cacheTags}
+            tabIndex={tabIndex}
+            data-row-link=""
+        >
             {children}
         </Link>
     );

@@ -7,6 +7,7 @@ import {
     type Component,
     type FormStoreValues,
     type OptionLabels,
+    type Translator,
 } from '@halogenhq/core';
 import { actionUploadTarget } from '@halogenhq/core/upload';
 import { router, usePage } from '@inertiajs/react';
@@ -14,7 +15,7 @@ import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
-import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
+import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { FormRenderer } from '@/components/form-renderer';
@@ -132,15 +133,8 @@ function ConfirmationModal(props: ModalProps) {
     const danger = action.color === 'danger';
     const run = () =>
         options.optimistic
-            ? optimistically(props)
-            : router.post(runUrl(url, options.version), body(options.selection, options.input ?? {}), {
-                  ...(options.only && { only: options.only }),
-                  preserveScroll: true,
-                  invalidateCacheTags: resourceCacheTag(slug),
-                  onStart: () => setProcessing(true),
-                  onFinish: () => setProcessing(false),
-                  onSuccess: (page) => !failed(page) && succeeded(props),
-              });
+            ? optimistically(props, t)
+            : void runAction(url, slug, { ...options, onSuccess: () => succeeded(props) }, setProcessing);
     return (
         <AlertDialog
             open={open}
@@ -532,7 +526,7 @@ function ActionForm(props: ActionFormProps) {
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (options.optimistic) return optimistically(props);
+                    if (options.optimistic) return optimistically(props, t);
                     store.submit(
                         'post',
                         runUrl(url, options.version),
@@ -609,9 +603,9 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
  * Runs an optimistic action, which has no input, and closes its modal as the run starts, since the page shows the
  * outcome at once (see `runOptimistic`).
  */
-function optimistically({ url, slug, options, onOpenChange }: ActionModalProps) {
+function optimistically({ url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
     onOpenChange(false);
-    runOptimistic(url, slug, options);
+    runOptimistic(url, slug, options, t);
 }
 
 /** Closes the modal once its action has run, and runs what follows the run. */

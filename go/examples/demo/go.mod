@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/pquerna/otp v1.5.0
+	github.com/reearth/ygo v1.60.0
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.3.0
 	go.opentelemetry.io/otel v1.47.0

@@ -74,11 +74,13 @@ test("a required legend's mark matches a label's, and a disabled radio dims its 
     const colour = (locator: Locator) =>
         locator.evaluate((text) => getComputedStyle(text.parentElement!.querySelector('[aria-hidden="true"]')!).color);
     await page.goto('/admin/forge/posts/create');
-    const label = await colour(page.getByText('Title', { exact: true }));
+    const title = page.getByText('Title', { exact: true });
+    await expect.poll(() => colour(title)).not.toBe('');
+    const label = await colour(title);
 
     await page.goto('/admin/forge/issues/6/edit');
     await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Schedule/ }).click();
-    expect(await colour(page.getByText(/^Track opens/)), "the legend's asterisk is a label's colour").toBe(label);
+    await expect.poll(() => colour(page.getByText(/^Track opens/)), "the legend's asterisk is a label's colour").toBe(label);
     const sent = page.getByText('Sent', { exact: true });
-    expect(await sent.evaluate((text) => getComputedStyle(text).opacity), 'the disabled option dims').toBe('0.5');
+    await expect(sent, 'the disabled option dims').toHaveCSS('opacity', '0.5');
 });

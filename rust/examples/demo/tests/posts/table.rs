@@ -116,6 +116,7 @@ async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
             { "value": "ready", "color": "success" },
         ])
     );
+    // A writer corrects the reading time in its row, as a number of minutes.
     let reading_time = column(&index, "reading_time").expect("the reading time column");
     assert_eq!(
         (
@@ -308,6 +309,7 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
 ) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    // Eleven posts, the last of which goes on to the list's second page of ten.
     for (title, stage, fee) in [
         ("A pitch", Stage::Pitch, 100),
         ("B pitch", Stage::Pitch, 200),
@@ -338,7 +340,7 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
         "summaries",
         json!({ "page": { "fee": { "sum": 3_600 } }, "all": { "fee": { "sum": 6_800 } } }),
     );
-    // The ready stage goes on to the next page, and its total counts both of its posts.
+    // The ready stage goes on to the next page, and its total counts each of its posts.
     page.equals(
         "groups",
         json!([
@@ -470,6 +472,43 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     assert_eq!(
         titles(&page),
         ["Ownership in practice", "Borrow checker errors, explained"]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
+async fn the_posts_that_a_search_finds_by_their_authors_name_come_after_those_it_finds_by_their_words(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = create!(User::factory().has(User::publications, &forge) { name: "Odalys Brennecke" }).await?;
+    create!(Post::factory() { user: &author, title: "Notes from the build farm" })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() {
+        user: &editor,
+        title: "Brennecke's pipeline, step by step",
+        excerpt: "How Brennecke cut the deploy to a minute",
+    })
+    .recycle(&forge)
+    .await?;
+
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .search("brennecke")
+        .index::<PostResource>()
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(
+        titles(&page),
+        ["Brennecke's pipeline, step by step", "Notes from the build farm"]
     );
     Ok(())
 }

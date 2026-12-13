@@ -73,13 +73,13 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
 
     // The catalog is a once prop keyed by its locale, so a visit in another locale fetches that locale's.
     await chooseLanguage(page, 'English', 'Lưu thay đổi', 'Save changes');
-    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.waitForURL('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Search' }).waitFor();
     await expect(html, 'once the editor chooses English, a visit sets <html lang="en">').toHaveAttribute('lang', 'en');
 
     await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');
-    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(html, 'and back in Vietnamese once they choose it again').toHaveAttribute('lang', 'vi');
 });

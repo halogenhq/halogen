@@ -3,12 +3,12 @@
 // sidebar's navigation, whose count of the redirects that lead nowhere the page asks for once it shows, with the link
 // that downloads their list from the plugin's own route. The scenario adds a redirect to a post link that no post has,
 // named for the run, and deletes it at the end.
-import { audit, expect, logIn, records, test, toast } from './support';
+import { audit, expect, logIn, records, redirectsNotice, test, toast } from './support';
 
 test("the plugin's stylesheet styles its banner", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/forge/posts/1/edit');
-    const banner = page.getByText(/^Renamed posts keep their old .+ links\.$/);
+    const banner = redirectsNotice(page);
     await expect(banner).toBeVisible();
     expect(
         await banner.evaluate((element) => getComputedStyle(element).borderTopStyle),

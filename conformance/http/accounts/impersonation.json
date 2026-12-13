@@ -1,0 +1,86 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin signs in with the case's recovery code, opens a writer's panel through the signed action redirect and returns through the banner.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/impersonate",
+                "json": {},
+                "followRedirects": true
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "auth": {
+                        "user": {
+                            "name": "An Pham (Author)",
+                            "$etc": true
+                        },
+                        "impersonation": {
+                            "stopUrl": "http://localhost/admin/impersonation"
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/impersonation"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard",
+                "props": {
+                    "auth": {
+                        "user": {
+                            "name": "Linh Tran (Admin)",
+                            "$etc": true
+                        }
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

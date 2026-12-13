@@ -1,7 +1,7 @@
 // The newsroom's activity log: a post's View page asks for its timeline only once the Activity section scrolls into
 // view, shows the admin's create and edit with the title's change, and passes axe; its link opens the panel's
 // Activity page filtered by the post, which passes axe too. It creates a post named for the run.
-import { audit, expect, logIn, records, test } from './support';
+import { audit, expect, logIn, records, test, toast } from './support';
 
 // A window short enough that the View page's last section starts below the fold.
 test.use({ viewport: { width: 1280, height: 640 } });
@@ -16,7 +16,7 @@ test("a post's timeline loads as its section scrolls into view", async ({ page, 
     const edit = page.url().split('?')[0];
     await page.getByLabel('Title', { exact: true }).fill(`${title}, revised`);
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await page.waitForResponse((response) => response.request().method() === 'GET' && response.url().startsWith(edit));
+    await expect(toast(page, 'Post saved')).toBeVisible();
 
     // Every partial reload that asks for the timeline.
     const asked: string[] = [];

@@ -262,7 +262,10 @@ function UserAvatar({ user }: { user: PanelUser }) {
     return (
         <Avatar aria-hidden="true" className="size-8 rounded-lg after:rounded-lg">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
-            <AvatarFallback className="rounded-lg text-foreground">{initials(user.name)}</AvatarFallback>
+            {/* Decorative, as the image is: the user's name follows it. */}
+            <AvatarFallback aria-hidden="true" className="rounded-lg text-foreground">
+                {initials(user.name)}
+            </AvatarFallback>
         </Avatar>
     );
 }

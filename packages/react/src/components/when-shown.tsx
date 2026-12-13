@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useIsWriting } from '@/lib/writes';
 
-type WhenShownProps = { prop: string; eager?: boolean; fallback: ReactNode; children: ReactNode };
+type WhenShownProps = { prop: string; eager?: boolean; wait?: boolean; fallback: ReactNode; children: ReactNode };
 
 /**
  * `children` once the page has `prop`, or once its load failed and the page rescued it, and `fallback` until then,
@@ -12,7 +12,7 @@ type WhenShownProps = { prop: string; eager?: boolean; fallback: ReactNode; chil
  * `isWriting`), and asks again for a prop that the page rescued for as long as it shows; this waits for the save to
  * finish, and asks once.
  */
-export function WhenShown({ prop, eager = false, fallback, children }: WhenShownProps) {
+export function WhenShown({ prop, eager = false, wait = false, fallback, children }: WhenShownProps) {
     const page = usePage();
     // The server leaves `rescuedProps` out when it rescued none.
     const loaded = page.props[prop] !== undefined || new Set(page.rescuedProps).has(prop);
@@ -29,10 +29,10 @@ export function WhenShown({ prop, eager = false, fallback, children }: WhenShown
     }, [loaded, eager]);
 
     useEffect(() => {
-        if (loaded || !(shown || eager) || writing || isWriting() || fetching.current) return;
+        if (loaded || wait || !(shown || eager) || writing || isWriting() || fetching.current) return;
         fetching.current = true;
         router.reload({ only: [prop], preserveErrors: true, onFinish: () => (fetching.current = false) });
-    }, [loaded, shown, eager, writing, prop]);
+    }, [loaded, wait, shown, eager, writing, prop]);
 
     return loaded ? children : <div ref={ref}>{fallback}</div>;
 }

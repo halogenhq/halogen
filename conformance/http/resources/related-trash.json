@@ -1,0 +1,19 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The first published article has five comments. Moving the first to the trash removes it from the article's count.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "search": "Rust 1.92 in practice" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "records": { "data": [{ "id": 1, "comments_count": 5, "$etc": true }], "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/comments/1/actions/delete", "from": "/admin/forge/comments", "json": {} },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts", "query": { "search": "Rust 1.92 in practice" } },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "records": { "data": [{ "id": 1, "comments_count": 4, "$etc": true }], "$etc": true }, "$etc": true } }
+        }
+    ]
+}

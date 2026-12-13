@@ -3,11 +3,6 @@
     "missing": [
         {
             "language": "go",
-            "declaration": "forms/rich-editor-collaborative",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
             "declaration": "forms/ai-access",
             "phase": "P54"
         },
@@ -24,11 +19,6 @@
         {
             "language": "go",
             "declaration": "tables/icon-column-labels",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/select-column-relationship",
             "phase": "P70"
         },
         {

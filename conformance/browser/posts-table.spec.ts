@@ -126,7 +126,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // The sidebar stays mounted across visits.
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     await sidebar.evaluate((element) => (element.dataset.e2e = 'kept'));
-    await visit(page, /\/admin\/forge\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
+    await visit(page, /\/admin\/forge\/posts$/, () => sidebar.getByRole('link', { name: 'Posts', exact: true }).click());
     await expect(sidebar, 'the persistent layout keeps the sidebar mounted').toHaveAttribute('data-e2e', 'kept');
 
     // Number pages, which a wide window has room for.
@@ -233,7 +233,12 @@ test('the posts table', async ({ page, browser, run }) => {
     await logIn(viewer, 'viewer@example.com');
     await viewer.goto('/admin/forge/posts');
     await rows(viewer).first().waitFor();
-    await expect(viewer.getByRole('checkbox'), "a viewer's rows have no checkbox").toHaveCount(0);
+    const count = await rows(viewer).count();
+    await expect(
+        rows(viewer).getByRole('checkbox', { name: 'Comments open', exact: true, disabled: true }),
+        'each viewer row shows whether comments are open without allowing a change',
+    ).toHaveCount(count);
+    await expect(viewer.getByRole('checkbox'), 'a viewer has no selection checkboxes').toHaveCount(count);
     await expect(viewer.getByRole('button', { name: 'Publish', exact: true }), 'and no Publish').toHaveCount(0);
     await expect(viewer.getByRole('button', { name: 'Open actions' }), 'and no row actions').toHaveCount(0);
     await viewer.context().close();
@@ -392,14 +397,17 @@ test('the posts toolbar keeps one row, and its filters open in a wide modal of t
     // Its first grid lays its filters out three to a row: Published, Cover and Stage, then Author under them.
     // The author's select searches the staff as it is typed into, so its field is found by its label.
     const top = async (field: Locator) => (await field.boundingBox())!.y;
-    const [published, cover, stage, author] = await Promise.all(
-        [
-            filters.getByRole('combobox', { name: 'Published' }),
-            filters.getByRole('combobox', { name: 'Cover' }),
-            filters.getByRole('combobox', { name: 'Stage' }),
-            filters.getByLabel(/^Author/),
-        ].map(top),
-    );
-    expect([cover, stage], 'the first three filters share a row').toEqual([published, published]);
-    expect(author, 'the fourth starts the next').toBeGreaterThan(published);
+    // The modal recentres as its fields load, so compare the positions once they share a layout.
+    await expect(async () => {
+        const [published, cover, stage, author] = await Promise.all(
+            [
+                filters.getByRole('combobox', { name: 'Published' }),
+                filters.getByRole('combobox', { name: 'Cover' }),
+                filters.getByRole('combobox', { name: 'Stage' }),
+                filters.getByLabel(/^Author/),
+            ].map(top),
+        );
+        expect([cover, stage], 'the first three filters share a row').toEqual([published, published]);
+        expect(author, 'the fourth starts the next').toBeGreaterThan(published);
+    }).toPass();
 });

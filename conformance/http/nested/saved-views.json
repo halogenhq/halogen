@@ -1,0 +1,30 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor's default Agenda view applies at every meetup. Its redirect keeps the meetup that the editor opened.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "POST", "path": "/admin/forge/meetups/6/agenda-items/saved-views",
+                "from": "/admin/forge/meetups/6/agenda-items",
+                "json": { "name": "Talks", "query": "search=web", "layout": null, "shared": false, "isDefault": true }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/6/agenda-items" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items" },
+            "response": { "status": 302, "redirect": "/admin/forge/meetups/7/agenda-items?search=web" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/7/agenda-items", "query": { "search": "web" } },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": { "slug": "meetups/7/agenda-items", "$etc": true },
+                    "savedViews": { "views": [{ "isOwn": true, "name": "Talks", "isDefault": true, "$etc": true }], "$etc": true },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

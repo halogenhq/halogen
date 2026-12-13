@@ -150,13 +150,13 @@ fn cases(version: u32) -> Vec<(String, Map<String, Value>)> {
 fn every_corpus_renders_one_page_and_expects_what_it_shows() {
     for version in versions() {
         for (name, case) in cases(version) {
-            let pages = ["dashboard", "form", "infolist", "resource", "widgets"]
+            let pages = ["form", "infolist", "resource", "widgets", "dashboard"]
                 .iter()
                 .filter(|key| case.contains_key(**key));
             assert_eq!(
                 pages.count(),
                 1,
-                "{name} renders a form, an infolist, a list page, a dashboard's widgets or a dashboard's page"
+                "{name} renders a form, an infolist, a list page, a dashboard's widgets or a dashboard"
             );
             if case.contains_key("form") {
                 assert!(case["operation"].is_string(), "{name} has no operation");

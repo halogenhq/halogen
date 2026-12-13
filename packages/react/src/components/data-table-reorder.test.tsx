@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { withRecordOrder, type Resource, type ResourceRecord, type TableQuery } from '@halogenhq/core';
+import { withRecordOrder, type Resource, type ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import type { Row } from '@tanstack/react-table';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -30,17 +30,6 @@ const rows = records.map((record) => ({ id: String(record.slug), original: recor
     ListFeatures,
     ResourceRecord
 >[];
-
-const query: TableQuery = {
-    search: null,
-    searchColumns: {},
-    sort: [],
-    group: null,
-    page: null,
-    cursor: null,
-    perPage: null,
-    filters: {},
-};
 
 function renderRows() {
     return render(
@@ -95,17 +84,17 @@ describe('DataTableReorder', () => {
 describe('ReorderToggle', () => {
     it('turns the rows into ones that move, and back', () => {
         const onToggle = vi.fn();
-        const { rerender } = render(<ReorderToggle reordering={false} onToggle={onToggle} query={query} />);
+        const { rerender } = render(<ReorderToggle reordering={false} onToggle={onToggle} inTableOrder />);
         fireEvent.click(screen.getByRole('button', { name: 'Reorder records' }));
         expect(onToggle).toHaveBeenCalledWith(true);
-        rerender(<ReorderToggle reordering onToggle={onToggle} query={query} />);
+        rerender(<ReorderToggle reordering onToggle={onToggle} inTableOrder />);
         fireEvent.click(screen.getByRole('button', { name: 'Finish reordering' }));
         expect(onToggle).toHaveBeenLastCalledWith(false);
     });
 
     it("says why it can't while a search, filter or sort leaves records or their order out", () => {
         const onToggle = vi.fn();
-        render(<ReorderToggle reordering={false} onToggle={onToggle} query={{ ...query, search: 'news' }} />);
+        render(<ReorderToggle reordering={false} onToggle={onToggle} inTableOrder={false} />);
         const button = screen.getByRole('button', { name: 'Reorder records' });
         expect(button.getAttribute('aria-disabled')).toBe('true');
         const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');

@@ -78,7 +78,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         asked.push(dialog.message());
         void dialog.dismiss();
     });
-    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.waitForTimeout(300);
     expect(asked, 'a visit away from a dirty form asks').toEqual(["Leave this page? Your changes aren't saved."]);
     await expect(page, 'staying keeps the form').toHaveURL('/admin/forge/venues/create');
@@ -96,7 +96,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
 
     // Accepting the prompt leaves.
     page.once('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.waitForURL('/admin/forge/posts');
 
     // An edit page keeps the user's values, still unsaved, across a save that expired and one whose record is gone,
@@ -133,7 +133,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         stillAsked.push(dialog.message());
         void dialog.accept();
     });
-    await page.getByRole('link', { name: 'Posts' }).click();
+    await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.waitForURL('/admin/forge/posts');
     expect(stillAsked, 'the edit form is still unsaved after the failed saves, so leaving asks').toHaveLength(1);
     await page.goto(`${update}/edit`);

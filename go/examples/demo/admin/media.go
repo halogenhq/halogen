@@ -1,0 +1,47 @@
+package admin
+
+import (
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/table"
+
+	"demo/models"
+	"demo/policies"
+	"demo/stores"
+)
+
+// Media is the Media library: the images that writers attach to their
+// articles, which MediaStore reads from the rich editor's folder, with no
+// table. Editors find the newest uploads first and the largest by size,
+// rename an image for what it shows, which its articles follow, and delete
+// the ones that no article shows. The store creates nothing, since images
+// arrive through the editor, and an image has nothing to show on a page of
+// its own beyond its row.
+func Media() *halogen.Resource[stores.MediaFile, models.User] {
+	return halogen.NewStoreResource(stores.MediaStore{}, func(f *stores.MediaFile) *string { return &f.Name }).
+		Slug("media").
+		ModelLabel("image").
+		PluralModelLabel("images").
+		NavigationLabel("Media").
+		NavigationIcon("images").
+		NavigationGroup(deskNewsroom).
+		NavigationSort(3).
+		RecordTitleAttribute(func(f *stores.MediaFile) *string { return &f.Name }).
+		Policy(policies.Media()).
+		WithoutCreatePage().
+		WithoutViewPage().
+		Form(func(f *stores.MediaFile) *form.Form {
+			return form.New(form.NewTextInput(&f.Name).
+				Label("File name").
+				HelperText("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.").
+				Required().
+				MaxLength(255))
+		}).
+		Table(func(f *stores.MediaFile) *table.Table {
+			return table.New(
+				table.NewTextColumn(&f.Name).Label("File name").Searchable().Sortable(),
+				table.NewTextColumn(&f.Size).Numeric(0).Suffix(" bytes").Sortable(),
+				table.NewTextColumn(&f.ModifiedAt).Label("Uploaded").Since().Sortable(),
+			).DefaultSort(&f.ModifiedAt, table.SortDirectionDesc).Paginated(25, 50)
+		})
+}

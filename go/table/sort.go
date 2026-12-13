@@ -60,7 +60,7 @@ func matching(table *bind.Table, column bound, options columnOptions) error {
 			return fmt.Errorf("the %s column holds %s, but %s text alone: leave it off", name, shown.field.Type, setter)
 		}
 		shown.related.Exact = options.exact
-	case shown.count != "" || shown.aggregate != nil || !isText(shown.field.Type):
+	case shown.aggregate != nil || !isText(shown.field.Type):
 		return fmt.Errorf("the %s column holds %s, but %s text alone: leave it off", name, shown.field.Type, setter)
 	default:
 		columns = []string{name}

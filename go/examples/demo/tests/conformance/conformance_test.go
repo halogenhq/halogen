@@ -71,7 +71,7 @@ func TestTheForgeAnswersEveryCase(t *testing.T) {
 				}
 			}
 		}
-		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") {
+		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") || strings.HasSuffix(t.Name(), "/accounts/impersonation") {
 			ctx := client.Context()
 			digest, err := hash.Make(ctx, "forgeadmin-singlecode")
 			if err != nil {

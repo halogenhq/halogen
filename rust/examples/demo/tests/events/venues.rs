@@ -476,7 +476,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
 }
 
 #[laravel::test]
-async fn the_venues_own_query_counts_the_meetups_booked_there(app: Application) -> laravel::Result<()> {
+async fn the_view_page_counts_the_meetups_booked_there_with_the_record(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;

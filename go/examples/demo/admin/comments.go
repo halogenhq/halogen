@@ -10,20 +10,24 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
+	"demo/events"
 	"demo/models"
 	"demo/policies"
 )
 
 var moderation = []models.CommentStatus{models.CommentStatusPending, models.CommentStatusApproved, models.CommentStatusSpam}
 
-// Comments is the moderation queue for the current title's posts.
+// Comments is the moderation queue for the current title's posts, whose
+// comments belong to the title of their post. Its Comments badge counts
+// those that wait for a moderator.
 func Comments() *halogen.Resource[models.Comment, models.User] {
 	comments := halogen.NewResource[models.Comment, models.User]()
-	return comments.TenantOwnershipThrough(func(c *models.Comment) **models.Post { return &c.Post }, func(p *models.Post) *int64 { return &p.PublicationID }).
+	return comments.TenantOwnershipRelationship(func(c *models.Comment) **models.Post { return &c.Post }).
 		SoftDeletes(func(c *models.Comment) **time.Time { return &c.DeletedAt }).
 		NavigationGroup(deskNewsroom).NavigationIcon("message-square").NavigationSort(2).
 		NavigationBadgeFunc(func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
@@ -47,12 +51,17 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				form.NewTextInput(&c.IPAddress).Label("IP address").ReadOnly(),
 			)
 		}).
+		// The queue picks up new comments while a moderator works through it:
+		// a reader's comment as the website announces it, the other
+		// moderators' work as they save it, or where no Reverb server reaches
+		// the panel, a poll every 30 seconds, which a moderator pauses. A
+		// row's chevron opens the whole comment under it.
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
-				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable().Description(&c.AuthorEmail),
-				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow(),
-				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }),
-				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().Sortable(),
+				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable().Description(&c.AuthorEmail).CardTitle(),
+				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
+				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
+				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().CardMeta(),
 			).Filters(
 				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
@@ -61,7 +70,12 @@ func Comments() *halogen.Resource[models.Comment, models.User] {
 				table.NewTab("pending").Icon("clock").Filter(&c.Status, models.CommentStatusPending).BadgeCount().BadgeColor(schema.ColorWarning),
 				table.NewTab("approved").Icon("check").Filter(&c.Status, models.CommentStatusApproved),
 				table.NewTab("spam").Icon("shield-x").Filter(&c.Status, models.CommentStatusSpam).BadgeCount().BadgeColor(schema.ColorDanger),
-			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).CursorPaginate().MaxSelectableRecords(500)
+			).DefaultSort(&c.CreatedAt, table.SortDirectionDesc).DefaultGroup(table.NewDateGroup(&c.CreatedAt).Label("Received").Descending()).
+				EmptyStateHeading("No comments yet").EmptyStateDescription("Comments show here once a reader writes one.").EmptyStateIcon("message-square").
+				LiveOnChannel[events.CommentPosted]("comments.{tenant}").Poll(30 * time.Second).PollingToggle().
+				WithoutSplitSearchTerms().InfiniteScroll().MaxSelectableRecords(500).RecordClick(schema.RecordClickSelect).
+				Expand(entries.New(entries.NewTextEntry(&c.Body).Label("Comment"))).ExpandSingle().
+				Density(schema.TableDensityComfortable)
 		}).
 		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
@@ -100,12 +114,26 @@ func decision(d *action.Definition[models.Comment, struct{}], status models.Comm
 	return d.Label("Mark as spam").Icon("shield-x")
 }
 
-// Approve publishes a comment.
+// Approve shows a comment on the website, from the comment queue or a
+// post's comments, once the moderator has read it whole in the modal, which
+// the row cuts short. A comment that a colleague moderated since the queue
+// loaded keeps their decision.
 type Approve struct{ moderate }
 
-// Definition offers to undo an approval.
+// Definition shows the comment and when it was posted in the modal, and
+// offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).RequiresVersion()
+	return decision(d, models.CommentStatusApproved).Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
+		ModalHeadingFunc(func(c *models.Comment) string { return "Approve " + c.AuthorName + "'s comment?" }).
+		Content(func(c *models.Comment) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&c.Body).HiddenLabel(),
+				entries.NewTextEntry(&c.CreatedAt).Label("Posted").Since(),
+			)
+		}).
+		ModalSubmitActionLabel("Approve").ModalIcon("check").ModalIconColor(schema.ColorSuccess).
+		KeyBindings(action.NewKeyBinding(action.KeyA)).
+		RequiresVersion()
 }
 
 // Handle publishes the reader's comment.

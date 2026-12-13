@@ -198,7 +198,8 @@ func (i Input) RulesOn(operation schema.Operation, required bool) []validation.R
 // Table is a resource's table once its columns are resolved: the schema it
 // sends and what its query string may ask of the list.
 type Table struct {
-	Schema schema.Table
+	WholeSearch bool
+	Schema      schema.Table
 	// Model is the model whose records the table lists.
 	Model reflect.Type
 	// Sortable are the columns that ?sort= may name.
@@ -241,8 +242,7 @@ type Table struct {
 	// their names, each with the relationship that it counts, which the list
 	// loads and sorts by.
 	Counts map[string]string
-	// Aggregates are the columns that aggregate each record's related
-	// records other than by counting them, which the list loads.
+	// Aggregates are the calculations loaded with the list, including counts.
 	Aggregates []Aggregate
 	// Related are the columns of the record that a belongs-to relationship
 	// relates to each record, by their names, which the list loads, and
@@ -317,7 +317,7 @@ type LiveEvent struct {
 // index only over all the columns that it covers, and a match in the
 // withheld column would tell its value.
 func (t *Table) Searched() Searched {
-	searched := Searched{Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
+	searched := Searched{Whole: t.WholeSearch, Columns: t.Searchable, Exact: t.Exact, Related: t.SearchRelated, Mode: t.SearchMode, Language: t.SearchLanguage, Table: TableOf(t.Model)}
 	searched.Key, _ = KeyColumn(t.Model)
 	if t.SearchMode == schema.SearchModeFullText {
 		if slices.ContainsFunc(t.FullText, func(column string) bool { return !slices.Contains(t.Searchable, column) }) {
@@ -411,7 +411,7 @@ func (t *Table) For(ctx context.Context) (*Table, []string, error) {
 		delete(narrowed.Related, name)
 		delete(narrowed.Render, name)
 	}
-	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Name()) })
+	narrowed.Aggregates = slices.DeleteFunc(slices.Clone(t.Aggregates), func(aggregate Aggregate) bool { return out(aggregate.Field.Column) })
 	narrowed.Computed = slices.DeleteFunc(slices.Clone(t.Computed), func(computed Computed) bool { return out(computed.Name) })
 	narrowed.Cells = slices.DeleteFunc(slices.Clone(t.Cells), func(cell Cell) bool { return out(cell.Name) })
 	narrowed.Images = slices.DeleteFunc(slices.Clone(t.Images), func(image ImageColumn) bool { return out(image.Name) })
@@ -471,10 +471,12 @@ type Cell struct {
 // Options, or null when Clears; Disabled, when set, reports the records
 // whose cell is read-only.
 type Editable struct {
-	Choice   bool
-	Options  []string
-	Clears   bool
-	Disabled func(record any) bool
+	Relationship   *CellRelationship
+	InfiniteScroll bool
+	Choice         bool
+	Options        []string
+	Clears         bool
+	Disabled       func(record any) bool
 	// Label is the column's header, or Message its catalog's label in a
 	// request's locale.
 	Label   string
@@ -515,21 +517,11 @@ type ImageColumn struct {
 	Storage files.Storage
 }
 
-// Aggregate is a column that aggregates the records that a relationship
-// relates to each record: Fn, exists, sum or avg, of the related model's
-// Column, which sum and avg name.
+// Aggregate describes a relationship calculation and its destination field.
 type Aggregate struct {
-	Fn, Relation, Column string
-}
-
-// Name returns the aggregate's attribute, as in author_sum_id.
-func (a Aggregate) Name() string {
-	name := a.Relation + "_" + a.Fn
-	if a.Column != "" {
-		name += "_" + a.Column
-	}
-
-	return name
+	Fn, Column string
+	Relation   Relation
+	Field      Field
 }
 
 // Computed is a column whose value State computes from each record, a

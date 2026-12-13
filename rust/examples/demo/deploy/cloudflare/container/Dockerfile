@@ -1,5 +1,7 @@
-# The Forge, cross-compiled for x86_64 Linux and copied in as is: no step runs inside the image while it builds.
-FROM --platform=linux/amd64 debian:trixie-slim
+# The Forge, built on the demo workflow's Ubuntu 26.04 runner and copied in as is, since the binary needs the C library it
+# was linked against. The scheduler reads its cron timezones from the system's tz database, which the base image leaves out.
+FROM --platform=linux/amd64 ubuntu:26.04
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY app/ /app/
 ENV APP_NAME="The Forge" \

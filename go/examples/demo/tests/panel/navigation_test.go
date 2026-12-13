@@ -57,7 +57,7 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	// Writers start a post from the sidebar, beside the posts, which file
 	// their categories under them. The posts' create URL is the route's,
 	// with the application's host.
-	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "/admin/forge/archived-posts", "http://example.com/admin/forge/posts/create", "/admin/forge/comments"}) {
+	if got := urls(newsroom.Items); !slices.Equal(got, []string{"/admin/forge/posts", "/admin/forge/archived-posts", "http://example.com/admin/forge/posts/create", "/admin/forge/comments", "/admin/forge/media"}) {
 		t.Errorf("the Newsroom holds %v", got)
 	}
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
@@ -95,11 +95,11 @@ func TestTheStyleGuideIsInTheWritersUserMenu(t *testing.T) {
 	client := tests.New(t)
 	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
 
-	// The profile leads every member's user menu, and a writer's ends with
-	// their drafts' action in a group of its own.
+	// The profile leads every member's user menu, a writer's links their
+	// portal, and ends with their drafts' action in a group of its own.
 	contributor := actAs(client.Client.NewBrowser(), "contributor").Get("/admin/forge/posts").AssertOK()
 	links := contributor.Prop[[][]schema.MenuItem]("panel.userMenu.groups")
-	if len(links) != 2 || len(links[0]) != 2 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
+	if len(links) != 2 || len(links[0]) != 3 || links[0][0].Label != "Profile" || links[0][1].Label != "Style guide" || *links[0][1].URL != "https://theforge.example/style-guide" || links[0][2].Label != "Contributor portal" || len(links[1]) != 1 || links[1][0].Label != "Clear my drafts" {
 		t.Errorf("the contributor's user menu holds %+v", links)
 	}
 

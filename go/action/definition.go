@@ -32,6 +32,7 @@ type Definition[M, I any] struct {
 
 	name                 string
 	requiresConfirmation bool
+	confirmPassword      bool
 	schema               func(in *I) []form.Component
 	visible              func(record *M) bool
 	disabled             func(record *M) bool
@@ -51,6 +52,7 @@ type Definition[M, I any] struct {
 	optimistic           func(p *M) *RowPatch
 	optimisticFunc       func(record *M) *RowPatch
 	atomic               bool
+	selected             func(*I) any
 	undoable             bool
 	queued               bool
 }
@@ -74,6 +76,12 @@ func (d *Definition[M, I]) Name(name string) *Definition[M, I] {
 func (d *Definition[M, I]) RequiresConfirmation() *Definition[M, I] {
 	d.requiresConfirmation = true
 
+	return d
+}
+
+// RequiresPasswordConfirmation requires a recent identity check before the action runs.
+func (d *Definition[M, I]) RequiresPasswordConfirmation() *Definition[M, I] {
+	d.confirmPassword = true
 	return d
 }
 
@@ -313,6 +321,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		Schema: schema.Action{
 			Name:                           name,
 			RequiresConfirmation:           d.requiresConfirmation,
+			RequiresPasswordConfirmation:   flagOn(d.confirmPassword),
 			DeselectRecordsAfterCompletion: flagOn(d.deselect),
 			InModal:                        flagOn(d.inModal),
 			RequiresVersion:                flagOn(d.requiresVersion),
@@ -344,6 +353,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		action.Schema.Schema, action.Adjustments, inputs = bound.Schema.Components, bound.Adjustments, bound.Inputs
 	}
 	action.Inputs = inputs
+	problems = append(problems, d.bindSelection(action))
 	if err := d.bindOptimistic(action); err != nil {
 		problems = append(problems, err)
 	}
@@ -354,6 +364,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		problems = append(problems, err)
 	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
+	d.bindLabel(action)
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {
 		action.Schema.KeyBindings = new(written(d.keyBindings))

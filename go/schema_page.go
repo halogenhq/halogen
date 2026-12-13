@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/validate"
@@ -51,11 +52,16 @@ type Page[D any, U auth.Authenticatable] struct {
 	form            func(probe *bind.Probe, p *D) (bind.Form, error)
 	mount           func(ctx context.Context, user *U) (*D, error)
 	submit          func(ctx context.Context, user *U, data D) (*Notification, error)
+	redirect        func(ctx context.Context, user *U, data D) (string, error)
+	subscription    *bool
 	heading         func(user *U, data *D) string
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
 	headerActions   []ActionItem
 	widgets         [2][]WidgetItem
+	discussions     bool
+	moderators      func() auth.Ability[U]
+	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 
 	booted       bool
 	bootErr      error
@@ -65,14 +71,18 @@ type Page[D any, U auth.Authenticatable] struct {
 	boundHeader  []bind.ActionItem
 	formActions  []bind.FormAction
 	boundWidgets [2][]bind.Widget
+	tableProblem error
+	table        func(*web.Request) (schema.TableWidgetData, error)
 }
 
-// pageNavigation is where the sidebar shows a page's item.
+// pageNavigation is where the sidebar shows a page's item, and its label
+// when it isn't the page's title.
 type pageNavigation struct {
 	icon    schema.Icon
 	group   string
 	sort    *int64
 	without bool
+	label   func(ctx context.Context) string
 }
 
 // NewPage returns a schema page titled title, at the slug that the naming
@@ -142,6 +152,39 @@ func (pg *Page[D, U]) NavigationSort(sort int) *Page[D, U] {
 	return pg
 }
 
+// NavigationLabel sets the label of the page's item in the sidebar, its
+// title unless set: words, or a catalog's label, which reads in the
+// request's locale.
+func (pg *Page[D, U]) NavigationLabel[T i18n.Words](label T) *Page[D, U] {
+	pg.navigation.label = wordsFunc(label)
+
+	return pg
+}
+
+// NavigationBadgeFunc shows the badge that badge returns for the user beside
+// the page's item, such as a count, or none when it returns nil. The page
+// loads the badges after it shows.
+func (pg *Page[D, U]) NavigationBadgeFunc(badge func(ctx context.Context, user *U) (*schema.NavigationBadge, error)) *Page[D, U] {
+	pg.badge = badge
+
+	return pg
+}
+
+// navigationBadge returns the function that reads the badge of the page's
+// item for the user on ctx, nil when it has none.
+func (pg *Page[D, U]) navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error) {
+	if pg.badge == nil || pg.navigation.without {
+		return nil
+	}
+
+	return func(ctx context.Context) (*schema.NavigationBadge, error) {
+		if allowed, err := isAllowed(pg.allows(ctx)); err != nil || !allowed {
+			return nil, err
+		}
+		return pg.badge(ctx, auth.User[U](ctx))
+	}
+}
+
 // WithoutNavigation leaves the page's item out of the sidebar.
 func (pg *Page[D, U]) WithoutNavigation() *Page[D, U] {
 	pg.navigation.without = true
@@ -181,6 +224,11 @@ func (pg *Page[D, U]) SubmitFor(ability func() auth.Ability[U]) *Page[D, U] {
 	pg.submitAccess = ability
 
 	return pg
+}
+
+// badgedPage is a schema page whose item may show a badge.
+type badgedPage interface {
+	navigationBadge() func(ctx context.Context) (*schema.NavigationBadge, error)
 }
 
 // PanelPage is a page that a panel registers beside its resources, such as
@@ -247,6 +295,9 @@ func (pg *Page[D, U]) boot() error {
 		}
 		pg.declared, pg.inputs, pg.adjustments = bound.Schema, bound.Inputs, bound.Adjustments
 	}
+	if pg.tableProblem != nil {
+		problems = append(problems, fmt.Errorf("the %s page table: %w", pg.slug, pg.tableProblem))
+	}
 	problems = append(problems, pg.bootParts(bound)...)
 	pg.bootErr = errors.Join(problems...)
 
@@ -281,9 +332,13 @@ func (pg *Page[D, U]) navigationEntry(ctx context.Context, base string) (navigat
 		return navigationEntry{}, false, err
 	}
 	url := base + "/" + pg.path()
+	label := pg.title
+	if pg.navigation.label != nil {
+		label = pg.navigation.label(ctx)
+	}
 
 	return navigationEntry{group: pg.navigation.group, item: schema.NavigationItem{
-		Label:         pg.title,
+		Label:         label,
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          pg.navigation.icon,
@@ -303,6 +358,7 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 			Middleware(web.MiddlewareFunc(handlePrecognitiveRequests))
 	}
 	pg.partRoutes(p, route)
+	p.pageDiscussionRoutes(route, pg)
 }
 
 // operation returns the operation of the page's form: a page that submits
@@ -413,6 +469,22 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		maps.Copy(widgets, badges)
 	}
 
+	if pg.table != nil {
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		widgets["table"] = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
+	}
+	discussion, err := p.pageDiscussionProp(r, pg)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if discussion != nil {
+		if widgets == nil {
+			widgets = inertia.Props{}
+		}
+		widgets["discussion"] = discussion
+	}
 	return render(pageShow, props, widgets)
 }
 
@@ -519,6 +591,13 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 	}
 	if err := notification.Send(r); err != nil {
 		return web.Fail(err)
+	}
+	if pg.redirect != nil {
+		url, err := pg.redirect(r, auth.User[U](r), input)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return p.redirectAcross(url)
 	}
 
 	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
@@ -648,7 +727,7 @@ func (p *Panel[U]) profileItem(ctx context.Context, base string) (schema.MenuIte
 }
 
 // sidebarPages returns the panel's pages but its profile, which leads the
-// user menu instead.
+// user menu instead, and the tenant's pages, which the tenant menu links.
 func (p *Panel[U]) sidebarPages() []PanelPage[U] {
-	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile })
+	return slices.DeleteFunc(slices.Clone(p.pages), func(page PanelPage[U]) bool { return page == p.profile || p.isTenantPage(page) })
 }

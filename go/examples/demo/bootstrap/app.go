@@ -1,5 +1,5 @@
-// Package bootstrap configures The Forge: its database, its seed and its
-// admin panel, which React draws.
+// Package bootstrap configures The Forge: its database, its seed, its admin
+// panel and its contributors' portal, which React draws.
 package bootstrap
 
 import (
@@ -21,14 +21,16 @@ import (
 	"demo/resources"
 	"demo/routes"
 	"demo/services"
+	"demo/write"
 )
 
 // Options returns The Forge's application: PostgreSQL, MySQL, MariaDB or
-// SQLite, as DATABASE_URL says, the admin panel at /admin with the renderer
-// whose bundle it serves, the page that its verification links open, and
-// Halogen's commands, whose halogen:doctor checks the panel.
+// SQLite, as DATABASE_URL says, the admin panel at /admin and the
+// contributors' portal at /write with the renderer whose bundle they serve,
+// the magazine's login page, the page that verification links open, and
+// Halogen's commands, whose halogen:doctor checks the panels.
 func Options() laravel.Options {
-	panel := admin.Panel()
+	panel, portal := admin.Panel(), write.Panel()
 
 	return laravel.Options{
 		Routes: laravel.Routes{Web: routes.Web, Health: "/up"},
@@ -40,8 +42,8 @@ func Options() laravel.Options {
 		Seeders:    seeders.All,
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
-		Packages:   []laravel.Package{react.New(), admin.Notifications, panel},
+		Packages:   []laravel.Package{react.New(), admin.Notifications, admin.Discussions, panel, portal},
 		Jobs:       []any{admin.ReindexPost{}},
-		Commands:   console.Commands[models.User](panel),
+		Commands:   console.Commands[models.User](panel, portal),
 	}
 }

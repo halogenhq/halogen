@@ -7,6 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::bundle::Page;
+use crate::plans::Plan;
 
 /// How much a measure that doesn't depend on the machine may grow before the run fails: the payload, the bundle.
 const SIZE_TOLERANCE: f64 = 0.05;
@@ -15,6 +16,8 @@ const HEAP_TOLERANCE: f64 = 0.25;
 /// Below these, a slower median or a larger heap is noise.
 const MIN_SLOWER_MS: f64 = 5.0;
 const MIN_HEAP_GROWTH_KB: usize = 256;
+/// The plans of a case that the Markdown shows, of its slowest queries.
+const PLANS_SHOWN: usize = 3;
 
 #[derive(Serialize, Deserialize)]
 pub struct Report {
@@ -50,6 +53,10 @@ pub struct Case {
     /// The rows an export wrote.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<u64>,
+    /// The plans of the queries that the case's request read with, the slowest first, on the engines that explain a
+    /// statement without its values.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<Plan>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -159,6 +166,7 @@ impl Report {
                 let _ = writeln!(text, "\nFailed: {}, which {}.", failed.name, failed.error);
             }
             text.push('\n');
+            plans(&mut text, scale);
         }
         text.push_str("### Initial JavaScript per page\n\n| Page | Files | Size | gzip |\n|---|--:|--:|--:|\n");
         for page in &self.bundle {
@@ -173,6 +181,34 @@ impl Report {
         }
         text
     }
+}
+
+/// The plans of each case's slowest queries at a scale, in a block that the summary shows folded: the JSON report
+/// keeps every query's.
+fn plans(text: &mut String, scale: &Scale) {
+    if scale.cases.iter().all(|case| case.plans.is_empty()) {
+        return;
+    }
+    let _ = writeln!(
+        text,
+        "<details><summary>The plans of each case's {PLANS_SHOWN} slowest queries at {} rows</summary>\n",
+        thousands(scale.rows)
+    );
+    for case in scale.cases.iter().filter(|case| !case.plans.is_empty()) {
+        let _ = writeln!(text, "#### {}\n", case.name);
+        for plan in case.plans.iter().take(PLANS_SHOWN) {
+            let _ = writeln!(text, "{:.1} ms\n\n```sql\n{}\n```\n", plan.ms, plan.sql);
+            match &plan.error {
+                Some(error) => {
+                    let _ = writeln!(text, "No plan: {error}\n");
+                }
+                None => {
+                    let _ = writeln!(text, "```text\n{}\n```\n", plan.lines.join("\n"));
+                }
+            }
+        }
+    }
+    text.push_str("</details>\n\n");
 }
 
 fn grew(now: usize, was: usize, tolerance: f64) -> bool {

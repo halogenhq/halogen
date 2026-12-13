@@ -321,6 +321,7 @@ describe('SelectColumnCell', () => {
                 write={vi.fn()}
             />,
         );
+        expect(screen.getByRole('button', { name: 'Value', description: 'Pending' })).toBeTruthy();
         fireEvent.click(screen.getByText('Pending'));
         const search = await screen.findByRole('combobox', { name: 'Search Value' });
         const announced = () => screen.queryAllByRole('status').map((region) => region.textContent ?? '');
@@ -345,18 +346,18 @@ describe('SelectColumnCell', () => {
             />
         );
         const { rerender } = render(cell('3', 'Rust'));
-        const trigger = () => screen.getByRole('button', { name: 'Value' });
-        expect(trigger().textContent).toContain('Rust');
-        fireEvent.click(trigger());
+        const trigger = (description: string) => screen.getByRole('button', { name: 'Value', description });
+        expect(trigger('Rust').textContent).toContain('Rust');
+        fireEvent.click(trigger('Rust'));
         fireEvent.click(await screen.findByRole('option', { name: 'Go' }));
         expect(write).toHaveBeenCalledWith('5', expect.any(Function));
         // The write failed, and the row holds its first record again, which the search's results leave out.
         rerender(cell('3', 'Rust'));
-        expect(trigger().textContent).toContain('Rust');
+        expect(trigger('Rust').textContent).toContain('Rust');
         // A reload renames the record, and another moves the row to a record the cell hasn't shown.
         rerender(cell('3', 'Rust in production'));
-        expect(trigger().textContent).toContain('Rust in production');
+        expect(trigger('Rust in production').textContent).toContain('Rust in production');
         rerender(cell('8', 'Zig'));
-        expect(trigger().textContent).toContain('Zig');
+        expect(trigger('Zig').textContent).toContain('Zig');
     });
 });

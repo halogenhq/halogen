@@ -410,10 +410,11 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         "vite build --config vite.halogen.config.ts --watch"
     );
     let panel = skeleton.read("src/admin/mod.rs");
-    let compact: String = panel.split_whitespace().collect();
+    // rustfmt breaks a long call after its parenthesis.
+    let unwrapped: String = panel.split_whitespace().collect();
     assert_eq!(
-        compact.matches(".asset_module(AssetModule::new::<").count()
-            + compact.matches(".asset_module(halogen::AssetModule::new::<").count(),
+        unwrapped.matches(".asset_module(AssetModule::new::<").count()
+            + unwrapped.matches(".asset_module(halogen::AssetModule::new::<").count(),
         2,
         "{panel}"
     );

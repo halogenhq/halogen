@@ -30,6 +30,9 @@ func createUsersTable(ctx context.Context) error {
 		table.Text("bio").Nullable()
 		table.String("avatar").Nullable()
 		table.String("locale").Length(5).Default("en")
+		// The language that a writer chose in the contributors' portal, apart
+		// from the admin panel's.
+		table.String("portal_locale").Length(35).Nullable()
 		table.String("timezone").Nullable()
 		table.String("api_token").Nullable()
 		// The second factors: the authenticator app's encrypted secret, the

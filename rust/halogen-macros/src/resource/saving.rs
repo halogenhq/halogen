@@ -325,8 +325,8 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                     let mut files = ::halogen::form::StoredFiles::default();
                     #child_keys
                     let saved = transaction(#store_transactions, async || {
-                        let mut form = trace
-                            .validate(validate(
+                        let mut form = ::halogen::macro_support::boxed(|| {
+                            trace.validate(validate(
                                 declared,
                                 ::halogen::form::Operation::Create,
                                 user,
@@ -335,16 +335,19 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                                 related,
                                 imported,
                             ))
-                            .await?;
+                        })
+                        .await?;
                         #take_extra_input
-                        files = form
-                            .store_files(declared, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None, #child_keys_ref)
-                            .await?;
+                        let child_keys = #child_keys_ref;
+                        files = ::halogen::macro_support::boxed(|| {
+                            form.store_files(declared, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None, child_keys)
+                        })
+                        .await?;
                         #take_links
                         #take_children
                         #mutate_before_create
                         #before_create
-                        let record = trace.write(create_record(form, scope, user, using)).await?;
+                        let record = ::halogen::macro_support::boxed(|| trace.write(create_record(form, scope, user, using))).await?;
                         tenant_created(&record).await?;
                         #sync_create
                         #write_create_children
@@ -352,17 +355,20 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #add_changes
                         #add_child_changes
                         let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                        ::laravel::event::dispatch(::halogen::events::RecordCreated {
-                            panel,
-                            resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
-                            key: key_value(&record)?,
-                            actor,
-                            origin,
-                            changes,
+                        let key = key_value(&record)?;
+                        ::halogen::macro_support::boxed(|| {
+                            ::laravel::event::dispatch(::halogen::events::RecordCreated {
+                                panel,
+                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                                key,
+                                actor,
+                                origin,
+                                changes,
+                            })
                         })
                         .await?;
                         #after_create
-                        saved(user, &record, scope, true).await
+                        ::halogen::macro_support::boxed(|| saved(user, &record, scope, true)).await
                     })
                     .await;
                     settle(files, saved.is_ok()).await?;
@@ -403,8 +409,8 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #declare_checked
                         #check_version
                         ::halogen::macro_support::check_written_cell(&self.table, &record)?;
-                        let mut form = trace
-                            .validate(validate(
+                        let mut form = ::halogen::macro_support::boxed(|| {
+                            trace.validate(validate(
                                 &self.form,
                                 ::halogen::form::Operation::Edit,
                                 user,
@@ -413,20 +419,24 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                                 related,
                                 imported,
                             ))
-                            .await?;
+                        })
+                        .await?;
                         #take_extra_input
                         let stored = to_json(&record)?;
                         #stored_children
-                        files = form
-                            .store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key_value(&record)?), #child_keys_ref)
-                            .await?;
+                        let key = key_value(&record)?;
+                        let child_keys = #child_keys_ref;
+                        files = ::halogen::macro_support::boxed(|| {
+                            form.store_files(&self.form, ::halogen::ResourceIdentity::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key), child_keys)
+                        })
+                        .await?;
                         #take_links
                         #take_children
                         #mutate_before_save
                         #before_save
                         // Called as a function, so that a struct that isn't a model stays one error.
                         let before = ::core::clone::Clone::clone(&record);
-                        trace.write(update_record(&mut record, form, user, using)).await?;
+                        ::halogen::macro_support::boxed(|| trace.write(update_record(&mut record, form, user, using))).await?;
                         tenant_saved(&record).await?;
                         #sync_update
                         #write_update_children
@@ -435,18 +445,21 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                         #add_child_changes
                         if !changes.is_empty() {
                             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
-                            ::laravel::event::dispatch(::halogen::events::RecordUpdated {
-                                panel,
-                                resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
-                                key: key_value(&record)?,
-                                actor,
-                                origin,
-                                changes,
+                            let key = key_value(&record)?;
+                            ::halogen::macro_support::boxed(|| {
+                                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                                    panel,
+                                    resource: ::std::string::String::from(::halogen::ResourceIdentity::<#user>::slug(self)),
+                                    key,
+                                    actor,
+                                    origin,
+                                    changes,
+                                })
                             })
                             .await?;
                         }
                         #after_save
-                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
+                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(::halogen::macro_support::boxed(|| saved(user, &record, scope, false)).await?))
                     })
                     .await;
                     settle(files, updated.is_ok()).await?;

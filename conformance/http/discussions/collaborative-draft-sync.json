@@ -1,0 +1,70 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Minh, an editor, syncs the collaborative article of his post 7, in review, over the HTTP sync route: the document has no draft until his browser starts it, a second start finds it started, an edit merges into it, and a browser that holds the start fetches the rest by its state vector. Bytes that aren't an update are a 422. Bao, a contributor, doesn't reach the post, and the board, which reads it, edits none of it. The updates are those that yjs writes for a paragraph, Begin small., and then Measure first. appended to it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/7/fields/content/collaboration", "headers": { "Accept": "application/json" } },
+            "response": { "status": 200, "json": { "update": null } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "json": { "update": "AQMBAAcBB2RlZmF1bHQDCXBhcmFncmFwaAcAAQAGBAABAQxCZWdpbiBzbWFsbC4A", "initial": true }
+            },
+            "response": { "status": 200, "json": { "accepted": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "json": { "update": "AQMBAAcBB2RlZmF1bHQDCXBhcmFncmFwaAcAAQAGBAABAQxCZWdpbiBzbWFsbC4A", "initial": true }
+            },
+            "response": { "status": 200, "json": { "accepted": false } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "json": { "update": "AQEBDoQBDQ8gTWVhc3VyZSBmaXJzdC4A" }
+            },
+            "response": { "status": 200, "json": { "accepted": true } }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "query": { "state_vector": "AQEO" },
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 200, "json": { "update": "$any" } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "json": { "update": "not base64!" }
+            },
+            "response": { "status": 422 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "persona": "contributor",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 404 }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/posts/7/fields/content/collaboration",
+                "persona": "viewer",
+                "headers": { "Accept": "application/json" }
+            },
+            "response": { "status": 403 }
+        }
+    ]
+}

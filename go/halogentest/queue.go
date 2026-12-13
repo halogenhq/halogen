@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/workflowtest"
+
+	"halogenhq.dev/halogen/schema"
 )
 
 // actionBatchPrefix starts the name of each queued action's batch:
@@ -39,8 +41,7 @@ func AssertActionQueued(t testing.TB, fake *queuetest.Fake, slug, action string)
 
 // AssertBulkBatch fails the test unless fake recorded a queued action's
 // batch of jobs jobs: one for each chunk of at most 100 selected records of
-// a bulk action, and one for an atomic bulk action's run or a record
-// action's.
+// a bulk action, or one for a collection, atomic or record action.
 func AssertBulkBatch(t testing.TB, fake *queuetest.Fake, jobs int) {
 	t.Helper()
 	for _, batch := range fake.Batches() {
@@ -49,6 +50,32 @@ func AssertBulkBatch(t testing.TB, fake *queuetest.Fake, jobs int) {
 		}
 	}
 	t.Fatalf("halogentest: no queued action's run of %d job(s) was queued; queued %v", jobs, actionBatches(fake))
+}
+
+// AssertQueuedOutcome checks a record after the jobs run and before the finishing job.
+func AssertQueuedOutcome(t testing.TB, ctx context.Context, batch queue.Batched, key string, want schema.Outcome) {
+	t.Helper()
+	for _, job := range batch.Jobs {
+		source, ok := job.(interface {
+			Outcomes(context.Context) ([]schema.RecordOutcome, error)
+		})
+		if !ok {
+			t.Fatalf("halogentest: %T isn't a queued action job", job)
+		}
+		records, err := source.Outcomes(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, record := range records {
+			if record.Key == key {
+				if record.Outcome != want {
+					t.Fatalf("halogentest: record %s got %s, want %s", key, record.Outcome, want)
+				}
+				return
+			}
+		}
+	}
+	t.Fatalf("halogentest: no outcome for record %s in %s", key, batch.Name)
 }
 
 // QueuedRun returns the batch of the run of one of the resource's own

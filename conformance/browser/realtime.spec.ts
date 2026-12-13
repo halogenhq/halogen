@@ -17,6 +17,17 @@ async function staffPage(browser: Browser, email = 'test@example.com') {
     return page;
 }
 
+/** A broadcast reaches only browsers that have joined its channel before the write. */
+async function listen(page: Page, url: string, channel: RegExp) {
+    const joined = page.waitForEvent('websocket').then((socket) =>
+        socket.waitForEvent('framereceived', ({ payload }) => {
+            const frame = JSON.parse(String(payload));
+            return frame.event === 'pusher_internal:subscription_succeeded' && channel.test(frame.channel);
+        }),
+    );
+    await Promise.all([joined, page.goto(url)]);
+}
+
 /** Files a pending comment from `name` on a seeded post. */
 async function filePending(page: Page, name: string) {
     await page.goto('/admin/forge/comments/create');
@@ -38,7 +49,7 @@ test('a change in one browser shows in the lists of the others', async ({ browse
     const [first, second] = await Promise.all([staffPage(browser), staffPage(browser)]);
     await filePending(first, reader);
     const queue = `/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`;
-    await Promise.all([first.goto(queue), second.goto(queue)]);
+    await Promise.all([first.goto(queue), listen(second, queue, /^private-halogen\.admin\.[^.]+\.comments$/)]);
 
     await rows(first).filter({ hasText: reader }).getByRole('button', { name: 'Approve', exact: true }).click();
     await first.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
@@ -59,7 +70,7 @@ test("a publish shows the post's author a toast", async ({ browser, run }) => {
     // The contributor reads the panel in Vietnamese.
     await contributor.getByRole('button', { name: 'Tạo', exact: true }).click();
     await contributor.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
-    await contributor.goto('/admin/forge');
+    await listen(contributor, '/admin/forge', /^private-halogen-user\./);
 
     const editor = await staffPage(browser);
     await editor.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);

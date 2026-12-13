@@ -12,11 +12,11 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 )
@@ -33,7 +33,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	// that the path names, as the panel prop's own path is.
 	ctx := context.WithValue(r.Context(), panelKey{}, requestPanel(p))
 	if _, identified := tenantOf(ctx); !identified && p.tenancy != nil && r.PathValue("tenant") != "" {
-		ctx = context.WithValue(ctx, tenantKey{}, currentTenant{segment: r.PathValue("tenant")})
+		ctx = p.withTenant(ctx, tenant.Current{Segment: r.PathValue("tenant")})
 	}
 	r = r.WithContext(ctx)
 	logged := auth.User[U](r)
@@ -60,7 +60,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 	if logged == nil {
-		panel.LoginURL = new(urls.To(r, p.path+"/"+p.loginSlug()))
+		panel.LoginURL = new(p.loginURL(r))
 	}
 	var admitted *U
 	if member {
@@ -86,10 +86,11 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 	props := inertia.Props{
-		"auth":         schema.Auth{User: user},
+		"auth":         schema.Auth{User: user, Impersonation: p.ImpersonationBanner(r)},
 		"panel":        shared,
 		"translations": inertia.Once(catalog.messages).As(catalog.key),
 	}
+	p.shareTenant(r, shared, props, admitted)
 	if member && p.hasLazyHookProps() {
 		page := p.hookPage(r.URL.Path, panel.Path)
 		props["renderHookProps"] = inertia.Optional(func(ctx context.Context) (map[string]jsontext.Value, error) {
@@ -98,7 +99,7 @@ func (p *Panel[U]) share(r *web.Request) (inertia.Props, error) {
 	}
 	if member {
 		p.notifications.share(r, props, (*logged).AuthIdentifier(), p.broadcasting.isConnected())
-		p.shareQueuedRuns(props, (*logged).AuthIdentifier(), panel.Path)
+		p.shareQueuedRuns(props, (*logged).AuthIdentifier(), base)
 	}
 	if deref(panel.HasNavigationBadges) {
 		base := panel.Path
@@ -159,7 +160,7 @@ func creatable(r *web.Request, base string, resources []AnyResource) ([]schema.C
 		if !creates {
 			continue
 		}
-		labels := resource.Labels()
+		labels := resource.Labels().In(r)
 		url := base + "/" + labels.Slug + "/create"
 		if resource.IsSimple() {
 			url = base + "/" + labels.Slug + "?create=1"
@@ -191,6 +192,8 @@ func (s *panelShell[U]) hasBadges(user *U, targets []navigationTarget) bool {
 			return target.HasNavigationBadge()
 		case *RegisteredPage[U]:
 			return target.badge != nil
+		case badgedPage:
+			return target.navigationBadge() != nil
 		}
 		return false
 	}
@@ -359,6 +362,7 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	panel.Density = cmp.Or(panel.Density, schema.DensityComfortable)
 	panel.FormattingLocale = i18n.FormattingLocale(r)
 	panel.Locale = i18n.Locale(r)
+	panel.Locales = p.languages.offered
 	panel.LoginField = p.loginField
 	panel.Path = p.path
 	panel.Timezone = i18n.Timezone(r).String()
@@ -367,17 +371,18 @@ func (p *Panel[U]) panel(r *web.Request, user *U, member bool) (schema.Panel, st
 	if p.account.withoutRevealablePasswords {
 		panel.WithoutRevealablePasswords = new(true)
 	}
+	if p.IsGuestRead(r) {
+		return panel, p.path, nil
+	}
 	if !member {
 		return panel, "", nil
 	}
-	base := p.path
-	if segment := r.PathValue("tenant"); p.tenancy != nil && segment != "" {
-		// The renderer builds the URLs of the tenant's pages on the path.
-		base += "/" + segment
-		panel.Path = base
-	} else if p.tenancy != nil {
+	if p.isOutsideTenant(r) {
 		return panel, "", nil
 	}
+	// The renderer builds the URLs of the tenant's pages on the path.
+	base := p.base(r)
+	panel.Path = base
 	panel.GlobalSearch = p.paletteOptions()
 	if !deref(panel.WithoutNavigation) && p.shell.hasBadges(user, p.shell.targets(base, p.resources, p.sidebarPages(), p.customPages)) {
 		panel.HasNavigationBadges = new(true)
@@ -404,7 +409,7 @@ func (p *Panel[U]) shareNavigation(r *web.Request, panel inertia.Props, user *U,
 	panel["creatableResources"] = inertia.Lazy(func(context.Context) ([]schema.CreatableResource, error) {
 		return creatable(r, base, p.resources)
 	}).Once().As("halogen.creatableResources." + key)
-	if p.look.withoutUserMenu {
+	if user == nil || p.look.withoutUserMenu {
 		return nil
 	}
 	panel["userMenu"] = inertia.Lazy(func(context.Context) (schema.UserMenu, error) {

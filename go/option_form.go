@@ -166,12 +166,12 @@ func (pg *resourcePages[U]) optionFormCreate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	labels := related.resource.Labels()
+	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
 		Heading:      upperFirst(pg.panel.trans(r, "resources.pages.create.title", map[string]string{"label": labels.ModelLabel})),
 		Resource:     labels.Slug,
-		ResourceURL:  pg.resourceBase(r) + "/" + labels.Slug,
+		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
 		OptionLabels: schema.OptionLabels{},
 		FileURLs:     schema.FileURLs{},
@@ -252,12 +252,12 @@ func (pg *resourcePages[U]) optionFormEdit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	labels := related.resource.Labels()
+	labels := related.resource.Labels().In(r)
 
 	return web.JSON(schema.OptionForm{
 		Heading:      upperFirst(pg.panel.trans(r, "resources.pages.edit.title", map[string]string{"title": labels.ModelLabel})),
 		Resource:     labels.Slug,
-		ResourceURL:  pg.resourceBase(r) + "/" + labels.Slug,
+		ResourceURL:  pg.panel.base(r) + "/" + labels.Slug,
 		Form:         declared.Form,
 		Record:       schema.NewNullable(map[string]jsontext.Value(attributes)),
 		RecordKey:    &key,
@@ -332,15 +332,4 @@ func (r *Resource[M, U]) fieldOptionLabels(ctx context.Context, field string, ke
 	}
 
 	return nil, nil
-}
-
-// resourceBase returns the path that the panel's resources are under for
-// r: the panel's, and the tenant's segment in a panel with tenants.
-func (pg *resourcePages[U]) resourceBase(r *web.Request) string {
-	base := pg.panel.path
-	if segment := r.PathValue("tenant"); pg.panel.tenancy != nil && segment != "" {
-		base += "/" + segment
-	}
-
-	return base
 }

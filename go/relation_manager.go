@@ -617,7 +617,7 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	inner := *m.declared
 	inner.labels, inner.activitySource = resource.labels, resource
 	inner.policy, inner.trash = resource.policy, resource.trash
-	inner.query, inner.tenantThrough = resource.query, resource.tenantThrough
+	inner.query, inner.parentKeys = resource.query, resource.parentKeys
 	inner.owner, inner.shared = resource.owner, resource.shared
 	inner.version, inner.withoutVersionCheck = resource.version, resource.withoutVersionCheck
 	inner.booted, inner.bootErr = false, nil

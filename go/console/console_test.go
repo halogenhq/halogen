@@ -89,6 +89,8 @@ func TestATextColumnIsATextareaOrAnInputBoundedByItsLength(t *testing.T) {
 func TestThePanelStubRendersGo(t *testing.T) {
 	source, err := render(t.TempDir(), "panel.go.stub", map[string]string{
 		"Package":      "admin",
+		"ID":           "admin",
+		"Title":        "admin",
 		"Module":       "app",
 		"Renderer":     "example.com/renderer",
 		"RendererName": "renderer",

@@ -206,7 +206,7 @@ function Value({ change, value, old = false }: { change: ActivityChange; value: 
 
 function Loading() {
     return (
-        <div className="flex flex-col gap-3 py-3">
+        <div aria-busy="true" className="flex flex-col gap-3 py-3">
             {[0, 1].map((row) => (
                 <div key={row} className="flex gap-3">
                     <Skeleton className="size-8 rounded-lg" />

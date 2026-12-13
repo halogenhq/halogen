@@ -304,10 +304,12 @@ impl Request {
                 .header("x-inertia", "true")
                 .header("x-requested-with", "XMLHttpRequest")
                 .header("accept", "text/html, application/xhtml+xml");
-            if self.method == "GET" {
-                let version = self.version.as_deref().or(version).unwrap_or_else(|| {
-                    panic!("{at} is an Inertia visit before any page: start the case with a full visit")
-                });
+            // The client sends its version with every request, and a redirect it follows is a visit.
+            let version = self.version.as_deref().or(version);
+            if version.is_none() && (self.method == "GET" || self.follow_redirects) {
+                panic!("{at} is an Inertia visit before any page: start the case with a full visit");
+            }
+            if let Some(version) = version {
                 request = request.header("x-inertia-version", version);
             }
         }

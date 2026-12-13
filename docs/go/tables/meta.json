@@ -1,11 +1,15 @@
 {
   "title": "Tables",
   "pages": [
+    "index",
     "---Guides---",
+    "pagination",
     "tabs",
     "grouping",
     "summaries",
+    "editable-cells",
     "saved-views",
+    "custom-data",
     "client-side",
     "filter-layout",
     "---Columns---",
@@ -14,10 +18,12 @@
     "color-column",
     "toggle-column",
     "checkbox-column",
+    "select-column",
     "---Filters---",
     "filter-basics",
     "ternary-filter",
     "date-filter",
+    "trashed-filter",
     "query-filter",
     "query-builder"
   ]

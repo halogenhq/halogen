@@ -39,7 +39,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin/forge").acting_as_staff(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
-    // Admins and the board review the day's changes from the Administration desk.
+    // The Website cluster groups Redirects and Check a link under one sidebar item.
     assert_eq!(
         sidebar(&page),
         json!([

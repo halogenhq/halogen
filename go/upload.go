@@ -207,6 +207,10 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	document, err := p.uploadDocument(r, sent, field)
+	if err != nil {
+		return web.Fail(err)
+	}
 	var form uploadRequest
 	rules := append([]validation.Rule{rule.Required, rule.File}, field.Upload.Rules.Validation()...)
 	if err := r.ValidateInto(&form, validate.Field{Ptr: &form.File, Rules: rules, Label: field.AttributeIn(r)}); err != nil {
@@ -226,7 +230,7 @@ func (p *Panel[U]) upload(r *web.Request) *web.Response {
 				return &web.InputError{Fields: quota}
 			}
 		}
-		token, err = files.Keep(ctx, p.files(), owner, binding, r.Session().Token(), form.File)
+		token, err = files.Keep(ctx, p.files(), owner, binding, r.Session().Token(), document, form.File)
 		return err
 	}
 	if p.maxPendingUploadBytes > 0 {
@@ -662,9 +666,11 @@ type storedFile struct {
 }
 
 // storedFiles is the files that a save, or an action's run, stored: once it
-// commits, it deletes the uploads it took and the files that the record no
-// longer holds; when it fails before anything could hold the copies it made,
-// it deletes them, and the uploads stay for the user to save again.
+// commits, it deletes the uploads it took, but those of a collaborative
+// document, whose draft holds their tokens until settleAttachments settles
+// it, and the files that the record no longer holds; when it fails before
+// anything could hold the copies it made, it deletes them, and the uploads
+// stay for the user to save again.
 type storedFiles struct {
 	uploads  []storedFile
 	stored   []storedFile
@@ -748,6 +754,13 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 		if stored, err = wireRecord(record); err != nil {
 			return nil, err
 		}
+	}
+	if attached, ok := req.Context().Value(attachedKey{}).(*attachedDocuments); ok && record != nil {
+		key, err := r.RecordKey(record)
+		if err != nil {
+			return nil, err
+		}
+		attached.key = fmt.Sprint(key)
 	}
 	names := func(column string) (bind.Input, bool) { return r.input(column, OperationEdit) }
 	settled, inputs, err := storeForm(req, files.ResourceTarget(r.labels.Slug), written.inputs, names, written.scratch, stored)
@@ -904,12 +917,14 @@ type settling struct {
 	invalid  validation.Errors
 	pending  []pendingCopy
 	replaced []storedFile
+	attached *attachedDocuments
 }
 
-// pendingCopy is an upload that a save copies: where it waits, and where
-// the save stores it.
+// pendingCopy is an upload that a save copies: its token, as the form sent
+// it and read, where it waits, and where the save stores it.
 type pendingCopy struct {
 	storage     files.Storage
+	id          string
 	token       files.Token
 	destination string
 }
@@ -923,7 +938,9 @@ func newSettling(req *web.Request, target files.Target) *settling {
 		session = req.Session().Token()
 	}
 
-	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix()}
+	attached, _ := req.Context().Value(attachedKey{}).(*attachedDocuments)
+
+	return &settling{req: req, target: target, session: session, now: date.Now(req).Unix(), attached: attached}
 }
 
 // field settles value, the decoded value of input, a field that takes
@@ -963,6 +980,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 			return value, nil, nil
 		}
 		settled[id] = destination
+		s.attach(upload, path, id, destination)
 	}
 	if input.Content != nil {
 		// Rich content holds its public files by their URLs, as Filament
@@ -1008,7 +1026,7 @@ func (s *settling) field(input bind.Input, path, key string, value any, stored [
 func (s *settling) take(upload *files.Upload, binding, id, attribute string, uploaded map[string]string) (string, string, error) {
 	rejected := fmt.Sprintf("The selected %s is invalid.", attribute)
 	token, ok := files.Read(s.req, id)
-	if !ok || token.Binding != binding || s.session == "" || token.Session != s.session || token.Expires < s.now {
+	if !ok || token.Binding != binding || !s.holds(token) || token.Expires < s.now {
 		return "", rejected, nil
 	}
 	for _, other := range s.pending {
@@ -1027,7 +1045,7 @@ func (s *settling) take(upload *files.Upload, binding, id, attribute string, upl
 	}
 	destination := upload.Destination(token.Name, token.Path)
 	uploaded[destination] = token.Name
-	s.pending = append(s.pending, pendingCopy{storage: upload.Storage, token: token, destination: destination})
+	s.pending = append(s.pending, pendingCopy{storage: upload.Storage, id: id, token: token, destination: destination})
 
 	return destination, "", nil
 }
@@ -1093,7 +1111,9 @@ func (s *settling) items(lists []bind.Input, values map[string]any, path, key st
 
 // copy copies each upload that the save takes to its field's disk, and
 // returns the files that it stored, or deletes them all when one copy
-// fails.
+// fails. An upload of the collaborative document of the record that the
+// save writes waits for its draft to hold its stored path, which
+// settleAttachments deletes it after.
 func (s *settling) copy() (*storedFiles, error) {
 	settled := &storedFiles{replaced: s.replaced}
 	for _, pending := range s.pending {
@@ -1102,7 +1122,15 @@ func (s *settling) copy() (*storedFiles, error) {
 			deleteAll(s.req, settled.stored)
 			return nil, err
 		}
-		settled.uploads = append(settled.uploads, storedFile{storage: waiting, path: pending.token.Path})
+		upload := storedFile{storage: waiting, path: pending.token.Path}
+		if document := pending.token.Document; document != "" && s.attached != nil && document == s.attached.key {
+			if s.attached.waiting == nil {
+				s.attached.waiting = map[string]storedFile{}
+			}
+			s.attached.waiting[pending.id] = upload
+		} else {
+			settled.uploads = append(settled.uploads, upload)
+		}
 		settled.stored = append(settled.stored, storedFile{storage: pending.storage, path: pending.destination})
 	}
 

@@ -9,7 +9,7 @@
 // impersonation banner keeps its button on its row (UX-084). It changes no data.
 import type { Page } from '@playwright/test';
 
-import { expect, logIn, test } from './support';
+import { expect, logIn, redirectsNotice, test } from './support';
 
 /**
  * How much of the focused element's box the elements over it hide, as the share of its middle and corners they cover,
@@ -165,7 +165,7 @@ test("a render hook's element paints with its page", async ({ page }) => {
         }).observe(document, { childList: true, subtree: true });
     });
     await page.goto('/admin/forge/posts/1/edit');
-    await expect(page.getByText('Renamed posts keep their old /posts/ links.', { exact: true })).toBeVisible();
+    await expect(redirectsNotice(page)).toBeVisible();
     expect(
         await page.evaluate(() => (window as unknown as { e2eHeading: { alone: boolean } }).e2eHeading.alone),
         'the heading never shows before the notice under it',

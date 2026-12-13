@@ -83,7 +83,7 @@ pub struct Note {
     text: String,
 }
 
-/// The notes, two of them.
+/// The notes, two of them, in the order of their text.
 #[derive(Default)]
 pub struct Notes;
 
@@ -222,7 +222,7 @@ impl DraftResource {
     }
 }
 
-#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", view = true)]
+#[halogen::resource(store = Notes, policy = ArchivePolicy, user = User, slug = "archive", view = true, without_create_page)]
 impl ArchiveResource {
     fn form(form: Form<Note>) -> Form<Note> {
         form.components((TextInput::new(Note::text),))
@@ -245,7 +245,7 @@ impl ShredderResource {
 }
 
 /// The resources that `ImportNotes` ran on.
-static IMPORTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static IMPORTED_NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Imports notes into any resource, for a user whom its policy lets create one.
 #[derive(Action)]
@@ -261,7 +261,7 @@ impl PanelResourceAction<User> for ImportNotes {
     }
 
     async fn handle(_user: &User, resource: &dyn ResourceIdentity<User>, _input: ()) -> laravel::Result<ActionResult> {
-        IMPORTED.lock().unwrap().push(resource.slug().to_owned());
+        IMPORTED_NOTES.lock().unwrap().push(resource.slug().to_owned());
         Ok(ActionResult::success("Imported."))
     }
 }
@@ -569,7 +569,7 @@ async fn a_plugins_header_action_shows_on_each_resource_whose_policy_allows_it(a
         .acting_as(&EDITOR)
         .await
         .assert_forbidden();
-    assert_eq!(*IMPORTED.lock().unwrap(), ["drafts"]);
+    assert_eq!(*IMPORTED_NOTES.lock().unwrap(), ["drafts"]);
 }
 
 #[laravel::test(app = create)]

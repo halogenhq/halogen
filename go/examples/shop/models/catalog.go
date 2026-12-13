@@ -104,6 +104,7 @@ type Product struct {
 	Featured    bool            `json:"featured" db:",default"`
 	CreatedAt   time.Time       `json:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+	DeletedAt   *time.Time      `json:"deleted_at"`
 	// StockLevels is the stock the warehouse keeps: it reorders below the
 	// low end, up to the high end.
 	StockLevels *db.JSON[[2]int] `json:"stock_levels"`

@@ -98,6 +98,7 @@ async fn a_writer_corrects_their_posts_reading_time_in_its_row(app: Application)
             .await
             .assert_halogen_invalid(&["reading_time"]);
     }
+    // A writer's list holds their own posts alone, so a colleague's isn't found.
     app.halogen()
         .tenant(&forge)
         .update_column::<PostResource, _>(colleagues.id, Post::reading_time, 12)

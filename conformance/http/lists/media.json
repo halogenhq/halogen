@@ -1,0 +1,28 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Editors browse the article images on the private disk. The library searches file names without regard to case and orders the matches by name. A writer cannot browse it.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media", "query": { "search": "HANOI-MEETUP", "sort": "name", "per_page": "50" } },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": { "slug": "media", "recordRouteKeyName": "name", "$etc": true },
+                    "records": {
+                        "data": [
+                            { "name": "hanoi-meetup-crowd.jpg", "size": "$any", "modified_at": "$any", "$etc": true },
+                            { "name": "hanoi-meetup-room.jpg", "size": "$any", "modified_at": "$any", "$etc": true }
+                        ],
+                        "total": 2, "per_page": 50, "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media", "persona": "author" },
+            "response": { "status": 403 }
+        }
+    ]
+}

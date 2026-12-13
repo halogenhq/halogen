@@ -243,7 +243,8 @@ func (r *Resource[M, U]) exportKeys(ctx context.Context, body exportRequest, lim
 	}
 	query := bind.ParseQuery(body.Query, list)
 	query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-	builder, _, err := bind.List(ctx, r.trashScope(ctx, query), list, query, r.keyColumn, r.withCount)
+	filtered := r.aggregateQueries(ctx, list.Aggregates)
+	builder, _, err := bind.List(ctx, r.trashScope(ctx, query), list, query, r.keyColumn, filtered)
 	if err != nil {
 		return nil, err
 	}
@@ -282,22 +283,15 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 			if relations := slices.Compact(slices.Sorted(slices.Values(append(list.Relations(), r.export.Relations...)))); len(relations) > 0 {
 				builder = builder.With(relations...)
 			}
-			counts := slices.Concat(slices.Collect(mapValues(list.Counts)), slices.Collect(mapValues(r.export.Counts)))
-			if len(counts) > 0 {
-				builder = builder.WithCount(slices.Compact(slices.Sorted(slices.Values(counts)))...)
-			}
-			for _, aggregate := range slices.Concat(list.Aggregates, r.export.Aggregates) {
-				switch aggregate.Fn {
-				case "exists":
-					builder = builder.WithExists(aggregate.Relation)
-				case "sum":
-					builder = builder.WithSum(aggregate.Relation, aggregate.Column)
-				case "avg":
-					builder = builder.WithAvg(aggregate.Relation, aggregate.Column)
-				}
-			}
+			aggregates := slices.Concat(list.Aggregates, r.export.Aggregates)
+			filtered := r.aggregateQueries(ctx, aggregates)
+			builder = bind.WithAggregates(builder, aggregates, filtered)
 			records, err := builder.Get(ctx)
 			if err != nil {
+				yield(nil, err)
+				return
+			}
+			if err := r.loadAggregates(ctx, records, aggregates, filtered); err != nil {
 				yield(nil, err)
 				return
 			}
@@ -330,16 +324,6 @@ func (r *Resource[M, U]) exportRows(ctx context.Context, sheet bind.Sheet, keys 
 				if !yield(sheet.Cells(&records[i], row, zone), nil) {
 					return
 				}
-			}
-		}
-	}
-}
-
-func mapValues(values map[string]string) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		for _, value := range values {
-			if !yield(value) {
-				return
 			}
 		}
 	}
@@ -475,8 +459,10 @@ func (p *Panel[U]) expired(ctx context.Context, id string) *web.Response {
 // exports and imports last written more than its ExportsRetention ago, on
 // the panel's files disk and each disk that an export's or an import's
 // FileDisk names, with the record of the rows of its imports that started
-// as long ago. The panel runs it every hour on the application's schedule,
-// and halogen:prune at once.
+// as long ago. It deletes the discussions' messages of the records that no
+// longer exist, and the collaborative drafts left idle past their
+// retention, too. The panel runs it every hour on the application's
+// schedule, and halogen:prune at once.
 func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 	deleted, err := files.Prune(ctx, p.files())
 	if err != nil {
@@ -519,6 +505,13 @@ func (p *Panel[U]) Prune(ctx context.Context) (int, error) {
 				return deleted, err
 			}
 		}
+	}
+
+	if err := p.pruneDiscussions(ctx); err != nil {
+		return deleted, err
+	}
+	if err := p.pruneDrafts(ctx); err != nil {
+		return deleted, err
 	}
 
 	return deleted, p.pruneActivity(ctx)

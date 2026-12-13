@@ -167,6 +167,12 @@ export async function passChallenge(page: Page, email = 'test@example.com', labe
  */
 const sessions = new Map<string, Cookie[]>();
 
+async function dashboardReady(page: Page) {
+    await page.getByRole('main').waitFor();
+    // Navigating away during a dashboard reload can leave the session locked until its lease expires.
+    await page.waitForLoadState('networkidle');
+}
+
 /**
  * Logs in as the seeded staff member whose email is `email`: `test@example.com` is the admin, and `editor@`,
  * `author@`, `contributor@`, `moderator@` and `viewer@example.com` have the other roles. All use `password`, and the
@@ -179,19 +185,24 @@ export async function logIn(page: Page, email = 'test@example.com') {
         await page.context().addCookies(cookies);
         await page.goto('/admin/forge');
         if (new URL(page.url()).pathname === '/admin/forge') {
-            await page.getByRole('main').waitFor();
+            await dashboardReady(page);
             return;
         }
         await page.context().clearCookies();
     }
+    await logInFresh(page, email);
+    sessions.set(email, await page.context().cookies());
+}
+
+/** Logs in from a fresh browser context without sharing the run's session or its flash data. */
+export async function logInFresh(page: Page, email = 'test@example.com') {
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
     if (SECRETS[email]) await passChallenge(page, email);
     await page.waitForURL('/admin/forge');
-    await page.getByRole('main').waitFor();
-    sessions.set(email, await page.context().cookies());
+    await dashboardReady(page);
 }
 
 /** The sidebar's navigation, in the panel's language. */
@@ -227,6 +238,14 @@ export const columnHeaders = (table: Locator) =>
  */
 export const cards = (page: Page, name: string) =>
     page.getByRole('list', { name, exact: true }).getByRole('listitem');
+
+// The seed gives each of the first three published posts, post 1 among them, an old link: its own with `-first-look`.
+export const redirectsNotice = (page: Page, withOldLinks = true) =>
+    page.getByText(
+        withOldLinks
+            ? /^Renamed posts keep their old \/posts\/ links\. This post's old links lead here: \/posts\/[a-z0-9-]+-first-look\.$/
+            : /^Renamed posts keep their old \/posts\/ links\./,
+    );
 
 /** Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical. */
 export async function audit(page: Page, name: string) {

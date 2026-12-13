@@ -279,9 +279,10 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 		if count == 0 {
 			continue
 		}
-		label := pg.resource.Labels().PluralModelLabel
+		labels := pg.resource.Labels().In(r)
+		label := labels.PluralModelLabel
 		if count == 1 {
-			label = pg.resource.Labels().ModelLabel
+			label = labels.ModelLabel
 		}
 		text := pg.panel.transChoice(r, []string{"actions.undo.kept", "actions.undo.refused"}[i], count)
 		lines = append(lines, strings.ReplaceAll(text, ":label", label))

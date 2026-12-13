@@ -1,5 +1,4 @@
 import {
-    breadcrumbItems,
     cspNonce,
     hasToasts,
     isMember,
@@ -8,25 +7,16 @@ import {
     retryingLockedSession,
     subscribeToToasts,
     translator,
-    type CustomPageProps,
     type SharedProps,
-    type SubNavigationItem,
 } from '@halogenhq/core';
-import {
-    defineHalogenElement,
-    describeMissing,
-    loadAssetModules,
-    registeredElement,
-    registeredPage,
-} from '@halogenhq/core/registry';
+import { defineHalogenElement, loadAssetModules, registeredElement } from '@halogenhq/core/registry';
 import { xhrHttpClient, type Page, type SharedPageProps } from '@inertiajs/core';
-import { createInertiaApp, router, setLayoutProps, usePage } from '@inertiajs/react';
-import { createElement, lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createInertiaApp, router } from '@inertiajs/react';
+import { lazy, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { HostElement } from '@/components/host-element';
-import { renderHooksOn } from '@/components/render-hook';
+import { needsHeadingProps, renderHooksOn } from '@/components/render-hook';
 import { initializeAppearance } from '@/hooks/use-appearance';
-import { loadHostComponent, type CustomPage } from '@/lib/registry';
+import { loadHostComponent } from '@/lib/registry';
 import { isHalogenPage, pages } from '@/lib/pages';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
@@ -50,120 +40,6 @@ const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutPr
 function layoutOf(name: string, page?: Page<SharedPageProps>): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
     return name.startsWith('Halogen/Auth/') || name.startsWith('Halogen/OAuth/') ? 'auth' : 'app';
-}
-
-/** The host's page components, as Inertia renders them, by name, each with the layout's header. */
-const hostPages = new Map<string, CustomPage<never>>();
-
-// Loaded with the first host page that has header actions, since the shell draws no action of its own.
-const PageHeaderActions = lazy(() =>
-    import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
-);
-
-// Loaded with the first host page in a cluster.
-const SubNavigation = lazy(() =>
-    import('@/components/sub-navigation').then((module) => ({ default: module.SubNavigation })),
-);
-
-/** A host page's content, beside the sub-navigation of the cluster that it joins. */
-function HostContent({ items, children }: { items?: SubNavigationItem[]; children: ReactNode }) {
-    if (!items?.length) return children;
-    return (
-        <Suspense>
-            <SubNavigation items={items}>{children}</SubNavigation>
-        </Suspense>
-    );
-}
-
-/**
- * The header of a host's page in the panel's layout: what the page's own `layout` gives, or else its title and content
- * width, with the breadcrumbs of the cluster that it joins unless its `layout` gives its own, followed by the header
- * actions that the server gives it. Both functions are arrow functions, since Inertia takes a `layout` that has a
- * prototype for a layout component rather than for one that returns the layout's props.
- */
-const hostLayout =
-    (layout?: CustomPage<never>['layout']) =>
-    (props: CustomPageProps<never> & SharedProps): LayoutProps => {
-        const own = layout?.(props) ?? { title: props.title, maxContentWidth: props.maxContentWidth };
-        const server = props.headerActions?.length ? (
-            <Suspense>
-                <PageHeaderActions actions={props.headerActions} states={props.actionStates ?? {}} />
-            </Suspense>
-        ) : undefined;
-        return {
-            ...own,
-            breadcrumbs: own.breadcrumbs ?? breadcrumbItems(props.breadcrumbs),
-            actions:
-                own.actions && server ? (
-                    <>
-                        {own.actions}
-                        {server}
-                    </>
-                ) : (
-                    (own.actions ?? server)
-                ),
-        };
-    };
-
-/**
- * The host's page `name`, which an asset module registers as a component (`registerHalogenPage`) or a custom element
- * (`registerHalogenElement`), in a wrapper made once, so that a visit back to the page keeps it mounted. The wrapper
- * draws the page beside the sub-navigation of the cluster that it joins, and passes the panel's layout the page's
- * header with the actions that the server gives it; an element's page passes it what its `halogen-layout` says too. A page that no asset module registers, or whose code fails to load, is the
- * panel's error page (`missingPage`).
- */
-async function hostPage(name: string): Promise<ComponentType> {
-    const made = hostPages.get(name);
-    if (made) return made as ComponentType;
-    let wrapper: CustomPage<never>;
-    if (registeredElement(name)) {
-        wrapper = Object.assign(
-            ({ title, maxContentWidth, props, subNavigation }: CustomPageProps<never>) => (
-                <HostContent items={subNavigation}>
-                    <Suspense>
-                        <HostElement name={name} props={{ title, maxContentWidth, props }} onLayout={setLayoutProps} />
-                    </Suspense>
-                </HostContent>
-            ),
-            { layout: hostLayout() },
-        );
-    } else {
-        const load = registeredPage(name);
-        if (!load) return missingPage(name, false);
-        let page: CustomPage<never>;
-        try {
-            page = (await load()).default as CustomPage<never>;
-        } catch (error) {
-            console.error(`halogen: the code of the page ${name} failed to load:`, error);
-            return missingPage(name, true);
-        }
-        wrapper = Object.assign(
-            (props: CustomPageProps<never>) => (
-                <HostContent items={props.subNavigation}>{createElement(page, props)}</HostContent>
-            ),
-            { layout: hostLayout(page.layout) },
-        );
-    }
-    hostPages.set(name, wrapper);
-    return wrapper as ComponentType;
-}
-
-/**
- * The panel's error page in place of the host's page `name`, in the panel's layout, which names the page and says why
- * it doesn't render (`describeMissing`): no asset module registers it, its module failed to load, or its own code did
- * when `isBroken`.
- */
-async function missingPage(name: string, isBroken: boolean): Promise<ComponentType> {
-    const { default: ErrorPage } = await pages['Halogen/Error']();
-    const error = { status: 404, message: '' };
-    return Object.assign(
-        () => {
-            const { props } = usePage();
-            const description = describeMissing(translator(props), name, props.panel.assetModules ?? [], isBroken);
-            return <ErrorPage error={error} description={description} />;
-        },
-        { layout: (props: SharedProps) => ErrorPage.layout({ ...props, error }) },
-    );
 }
 
 /** The shared props of the page shown, which a failed visit's toast is worded in. */
@@ -214,13 +90,12 @@ void createInertiaApp({
         // The host's components and pages render in the panel's layout, whose pages wait for its asset modules, and in
         // the login pages' only through the render hooks that guests get.
         const hasModules = layout === 'app' || (layout === 'auth' && !!page?.props.panel?.renderHooks?.length);
-        // The page waits for its render hooks' custom elements and components too, so that they paint with it rather
-        // than push it down as they load; one whose props the page asks for later waits for them anyway.
+        // Heading hooks paint with the heading even when their props arrive on a partial reload.
         const modules = hasModules
             ? loadAssetModules(page?.props.panel?.assetModules ?? []).then(() =>
                   Promise.all(
                       (page ? renderHooksOn(page) : [])
-                          .filter((item) => item.propsKey == null)
+                          .filter((item) => item.propsKey == null || needsHeadingProps(item))
                           .map((item) =>
                               registeredElement(item.component)
                                   ? defineHalogenElement(item.component)
@@ -231,7 +106,9 @@ void createInertiaApp({
             : Promise.resolve();
         // Loaded with the page, so that `layout` can return the component synchronously.
         const [component] = await Promise.all([
-            name.startsWith('Halogen/') ? halogenPage(name) : modules.then(() => hostPage(name)),
+            name.startsWith('Halogen/')
+                ? halogenPage(name)
+                : Promise.all([modules, import('@/lib/host-page')]).then(([, host]) => host.hostPage(name)),
             layout && !loadedLayouts[layout]
                 ? layouts[layout]().then((module) => (loadedLayouts[layout] = module.default))
                 : null,

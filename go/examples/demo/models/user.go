@@ -13,6 +13,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
@@ -101,6 +102,10 @@ type User struct {
 	Avatar *string `json:"avatar"`
 	// Locale is the language the panel speaks to them, en or vi.
 	Locale string `json:"locale" db:",default"`
+	// PortalLocale is the language that a writer chose in the contributors'
+	// portal's user menu, which follows them to another browser, or none
+	// for the portal's Vietnamese.
+	PortalLocale *string `json:"portal_locale"`
 	// Timezone is the IANA time zone that the panel shows them times in, for
 	// staff who work away from the newsroom, or none for the newsroom's own,
 	// Hanoi's.
@@ -184,6 +189,14 @@ func (u User) EmailForVerification() string {
 // password reset and verification links.
 func (u *User) MailAddress() mail.Address {
 	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+// CanImpersonate lets only admins see a colleague's panel.
+func (u *User) CanImpersonate() bool { return u.IsAdmin() }
+
+// ChangeEmail marks the address verified when its signed link is accepted.
+func (u *User) ChangeEmail(ctx context.Context, email string) error {
+	return model.Update(ctx, u, db.Values{"email": email, "email_verified_at": date.Now(ctx)})
 }
 
 // IsAdmin reports whether the staff member is an admin.

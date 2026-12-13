@@ -382,7 +382,10 @@ func actionSchema(ctx context.Context, items []bind.ActionItem) ([]schema.Action
 // components as they are for its user.
 func shownAction(ctx context.Context, action *bind.Action) (schema.Action, error) {
 	shown := action.Schema
-	if action.LabelKey != "" {
+	switch {
+	case action.LabelFunc != nil:
+		shown.Label = action.LabelFunc(ctx)
+	case action.LabelKey != "":
 		shown.Label = translate(ctx, action.LabelKey, action.LabelReplace)
 	}
 	if len(action.Adjustments) > 0 {

@@ -73,7 +73,7 @@ async fn passes(app: &Application, name: &str) {
                 .unwrap();
         }
     }
-    if name == "authentication/recovery-code" {
+    if matches!(name, "authentication/recovery-code" | "accounts/impersonation") {
         halogen::auth::AppAuthentication::new()
             .recoverable()
             .save_recovery_codes(&mut member("admin").await, &["forgeadmin-singlecode".to_owned()])
@@ -117,6 +117,10 @@ macro_rules! cases {
 }
 
 cases! {
+    accounts_registration => "accounts/registration",
+    accounts_guest_list => "accounts/guest-list",
+    accounts_confirmation => "accounts/confirmation",
+    accounts_impersonation => "accounts/impersonation",
     activity_log_tenant => "activity-log/tenant",
     global_search_staff_by_role => "global-search/staff-by-role",
     authentication_challenge => "authentication/challenge",
@@ -127,6 +131,7 @@ cases! {
     authentication_password_reset_throttle => "authentication/password-reset-throttle",
     authentication_password_update => "authentication/password-update",
     authentication_csrf_token_mismatch => "authentication/csrf-token-mismatch",
+    lists_media => "lists/media",
     lists_search => "lists/search",
     lists_sort_and_pages => "lists/sort-and-pages",
     lists_per_page => "lists/per-page",
@@ -134,6 +139,9 @@ cases! {
     lists_summaries => "lists/summaries",
     lists_query_filters => "lists/query-filters",
     lists_tab_counts => "lists/tab-counts",
+    lists_scroll => "lists/scroll",
+    lists_copy_category => "lists/copy-category",
+    editable_category => "editable-columns/category",
     lists_cursor => "lists/cursor",
     lists_date_filter => "lists/date-filter",
     lists_group => "lists/group",
@@ -151,6 +159,10 @@ cases! {
     uploads_private_cover => "uploads/private-cover",
     precognition_validate_only => "precognition/validate-only",
     tenancy_tenant_url => "tenancy/tenant-url",
+    tenancy_forged_tenant_key => "tenancy/forged-tenant-key",
+    tenancy_portal_drafts => "tenancy/portal-drafts",
+    discussions_mention_of_a_non_reader => "discussions/mention-of-a-non-reader",
+    discussions_collaborative_draft_sync => "discussions/collaborative-draft-sync",
     protected_state_forged_values => "protected-state/forged-values",
     protected_state_hidden_by_expression => "protected-state/hidden-by-expression",
     protected_state_relationship_scope => "protected-state/relationship-scope",
@@ -158,6 +170,8 @@ cases! {
     exports_queued => "exports/queued",
     imports_example => "imports/example",
     imports_import => "imports/import",
+    imports_refused => "imports/refused",
+    actions_queued_collection => "actions/queued-collection",
     actions_record_action => "actions/record-action",
     actions_denied_action => "actions/denied-action",
     actions_bulk_action => "actions/bulk-action",
@@ -177,9 +191,12 @@ cases! {
     security_throttled_action => "security/throttled-action",
     pages_custom_page_handler => "pages/custom-page-handler",
     pages_plugin_resource_in_cluster => "pages/plugin-resource-in-cluster",
+    nested_saved_views => "nested/saved-views",
     nested_bulk_action => "nested/bulk-action",
     nested_cell_write => "nested/cell-write",
     nested_other_parent => "nested/other-parent",
+    resources_related_trash => "resources/related-trash",
+    resources_record_page_unique => "resources/record-page-unique",
     resources_soft_deletes => "resources/soft-deletes",
     resources_undo => "resources/undo",
     resources_access => "resources/access",

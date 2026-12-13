@@ -5,7 +5,9 @@ description: Develop Halogen's framework-free core, React renderer, conformance 
 
 # Developing Halogen's frontend
 
-Follow D57 when placing behavior. `packages/core` (`@halogenhq/core`) holds the framework-free wire types, rules, stores, registry, custom-element contracts, colours, page cards, UI SDK primitives, tokens, pattern CSS and the `en` catalog. `packages/react` (`@halogenhq/react`) draws them through pages, layouts, components, hooks and thin bindings, and builds the panel's bundle into its own `dist/panel`. Each backend embeds a copy of that bundle, the `halogen-react` crate in `rust/halogen-react/dist` and the Go package `go/react` in `go/react/dist`, and a copy of core's catalog, `rust/halogen/resources/lang/en.json` and `go/lang/en.json`; CI alone writes and commits those copies. `packages/conformance` supplies the framework-free corpus and element suites that each renderer binds.
+Follow D57 when placing behavior. `packages/core` (`@halogenhq/core`) holds the framework-free wire types, rules, stores, registry, custom-element contracts, colours, page cards, UI SDK primitives, tokens, pattern CSS and the `en` catalog. `packages/react` (`@halogenhq/react`) draws them through pages, layouts, components, hooks and thin bindings. `packages/conformance` supplies the framework-free corpus and element suites that each renderer binds.
+
+The renderer builds the panel into `packages/react/dist/panel`. Rust and Go each embed a copy of the bundle and core's catalog. Build and copy them locally for testing, then leave the [build output](#build-output-and-ci) for CI to commit.
 
 Load `writing-laravel-rust-packages` for the Rust renderer contract, assets, import maps and props, `writing-halogen-go-packages` for the Go side of them, `halogen-components` for components end to end, and `testing-halogen` for verification. A host application's `resources/js` belongs to `inertia-frontend`. `writing-halogen-docs` governs preview samples and alt text; this skill governs their drawing, the preview frame and its protocol with the website.
 
@@ -357,13 +359,15 @@ runCorpus mounts every supported schema version's corpus from `conformance/corpu
 
 ### Preview frame, protocol and sizing
 
-Build the independent frame with:
+Build the independent frame with the renderer's preview script.
 
 ```shell
 npm run build:preview --workspace @halogenhq/react -- --outDir <folder>
 ```
 
-`vite.preview.config.ts` sets the preview root, a relative base, no public directory and file-based fonts. The default output, `preview/dist`, is outside the panel's bundle and the published package. The separate halogenhq.dev website repository builds the committed sources and scenes without Rust and embeds one frame per marked sample over light and dark PNG posters; check the integration there when changing embedding or layout. A lazy `import.meta.glob` selects only `rust/examples/shop/previews/<section>/<page>/<n>.json`, addressed as `?scene=forms/text-input/3`; unknown names fail. Frames can share scripts, styles and fonts.
+`vite.preview.config.ts` sets the preview root, a relative base, no public directory and file-based fonts. The default output, `preview/dist`, sits outside the panel bundle and the published package. A lazy `import.meta.glob` loads only the requested `rust/examples/shop/previews/<section>/<page>/<n>.json`, addressed as `?scene=forms/text-input/3`. Unknown names fail. Frames can share scripts, styles and fonts.
+
+The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand from its separate repository. No workflow here deploys it. The site builds the frame from the committed sources and scenes without Rust and embeds one frame per marked sample over light and dark PNG posters. Check the integration there when changing embedding or layout.
 
 `main.tsx` imports the panel's CSS and fonts and initializes createInertiaApp from explicit scenePage props and SceneView, apart from the production app.tsx. Rendered marks the first committed render through an effect. `?appearance=dark` selects the dark theme. Iframes isolate styles and Inertia's history. Cancel router visits in before; http.setClient answers only decoded `fields/{field}/options` requests from scene.options, with case-insensitive search. Missing options and other requests throw HttpNetworkError. Local controls work; the prepared list state supplies server sort, group and filter results instead of requests. index.html clears the layout's min-height and adds 1.5rem of scene padding, so the document's height tracks the content.
 
@@ -407,9 +411,18 @@ Measure gzip before adding a heavy dependency or raising a budget, and record th
 
 ### Build output and CI
 
-CI alone writes and commits the build output and the copies that each backend carries, so a clone builds without Node and a published crate or Go module carries what it embeds: the bundle's copies in `rust/halogen-react/dist` and `go/react/dist` (copied from `packages/react/dist/panel` as real files), the catalog's copies in `rust/halogen/resources/lang/en.json` and `go/lang/en.json`, and The Forge's `rust/examples/demo/public/build`, which holds only `halogen/theme.css` from `build:theme` and `halogen-extensions.js` with `halogen/*.js` from `build:halogen`. The contract's copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` are committed by hand with each contract change. Pull requests and agent branches contain no build output or CI copy.
+A checkout can serve the panel without Node because each published crate or Go module carries the files it embeds. Copy the bundle as real files and the catalog from core.
 
-Build and copy locally to verify, in this order, at the repository's root:
+| Source | Rust copy | Go copy |
+|---|---|---|
+| `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+
+The fifth path is `rust/examples/demo/public/build`. It holds only `halogen/theme.css` from `build:theme` and the asset module, `halogen-extensions.js` and `halogen/*.js`, from `build:halogen`. CI alone commits these five outputs. Keep them out of agent branches and pull requests. Commit the contract copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` with each change to `contract/v1`.
+
+#### Verify a local build
+
+Run these commands from the repository root after `npm ci`.
 
 ```shell
 npm run build
@@ -418,23 +431,44 @@ cp -R packages/react/dist/panel rust/halogen-react/dist
 cp -R packages/react/dist/panel go/react/dist
 cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
 cp packages/core/lang/en.json go/lang/en.json
+rm -rf rust/examples/demo/public/build
 npm --prefix rust/examples/demo run build:theme
 npm --prefix rust/examples/demo run build:halogen
 npm run check
 ```
 
-Rebuild the demo's binary to embed the fresh copy, or use APP_DEBUG=true for disk reads. Keep the build through the tests and the browser suite. The phase integrator in `.claude/workflows/halogen-phase.js` keeps it for the browser suite and restores it only afterwards, just before committing. Restore the committed output and remove added hashed chunks at that last step:
+Rebuild the demo binary to embed the bundle or set `APP_DEBUG=true` to read it from disk. Keep the local build through the tests and browser suite. Follow the order in `.claude/workflows/halogen-phase.js` and restore the output and remove added hashed chunks just before committing.
 
 ```shell
 git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
 git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
 ```
 
-The `frontend` job of `.github/workflows/tests.yml` runs npm ci and `npm run build`, copies the bundle and the catalog into both backends, and diffs every copy against its source, the contract's included. It then clears `rust/examples/demo/public/build` and runs build:theme and build:halogen into the empty directory; clearing matters because the demo's Vite keeps its outDir and would otherwise keep stale chunks. It uploads `frontend-build` (the crate's bundle and catalog copies and the demo's build) and `go-copies` (the Go package's). The `go`, `rust`, `databases`, `skeleton`, `e2e` and `mcp-authorization-server` jobs replace the committed output with them. `.github/workflows/bench.yml` has its own `frontend` job, which copies into the crates only.
+#### Check a pull request
 
-The `assets` workflow runs `npm audit`, then builds before `npm run check`, `npm run types:check`, `npm test` and size-limit, and its `extension` job type-checks and builds the demo's components in a project of their own against the packed core and renderer. The bench runs on pull requests that change `rust/halogen*/**`, `rust/examples/demo/**`, `packages/core/**`, `packages/react/**`, the root `package.json` or `package-lock.json`, `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock` or its workflow, and on pushes to main.
+Both `.github/workflows/tests.yml` and `.github/workflows/bench.yml` build from the commit under test. Their `frontend` jobs run `npm ci` and `npm run build`, copy the bundle and catalog into both backends, then clear `rust/examples/demo/public/build` before running `build:theme` and `build:halogen`. The demo's Vite config preserves the output directory so the theme survives the asset build. Starting with an empty directory keeps obsolete chunks out.
 
-On a push to main that changes a build source, `.github/workflows/build.yml` builds main's latest commit, copies the bundle and the catalog into both backends, builds the demo into a cleared public/build, and commits the five outputs as github-actions[bot]. Its watched sources are `contract/**`, `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json` under `rust/examples/demo`, the root `package.json`, `package-lock.json` and `.node-version`, and its own workflow. A push with its GITHUB_TOKEN starts no workflow run, its own included.
+| Artifact | Contents | Jobs that replace the committed output |
+|---|---|---|
+| `frontend-build` | Rust bundle and catalog copies and The Forge's theme and asset module | `tests` runs `rust`, `databases`, `plugin-template`, `skeleton`, `e2e` and `mcp-authorization-server`. The Rust benchmark runs in `bench`. |
+| `go-copies` | Go bundle and catalog copies | `tests` runs `go` and `go-databases`. The Go benchmark runs in `go-bench`. |
+
+The `tests` workflow checks every bundle, catalog and contract copy against its source. The `bench` workflow runs on pushes to `main` and on pull requests that change `rust/halogen*/**`, `rust/examples/demo/**`, `go/**`, `packages/core/**`, `packages/react/**`, `package.json`, `package-lock.json`, `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock` or `.github/workflows/bench.yml`.
+
+The `assets` workflow runs `npm audit`, then builds before `npm run check`, `npm run types:check`, `npm test` and size-limit. Its `extension` job type-checks and builds the demo's components in a separate project against the packed core and renderer.
+
+#### Build and deploy from main
+
+A push to `main` starts `build` when it changes a watched path. These include the inputs to The Forge's binary, so a Rust change can trigger a deploy even when the bundle and catalog stay the same.
+
+- The contract and frontend live under `contract/**`, `packages/core/**` and `packages/react/**`.
+- The root files are `package.json`, `package-lock.json` and `.node-version`.
+- The Rust workspace files are `rust/Cargo.toml` and `rust/Cargo.lock`. The crates are `rust/halogen/**`, `rust/halogen-macros/**`, `rust/halogen-react/**` and `rust/halogen-schema/**`.
+- The workflow also watches all of `rust/examples/demo/**` and its own file, `.github/workflows/build.yml`.
+
+With the `halogen-bot` GitHub App token, `build` checks out the latest commit on `main`. It builds the workspaces, copies the bundle and catalog into both backends, checks those copies and the contract copies, then builds the theme and asset module in an empty `public/build`. If any of the five outputs changed, it commits as `halogen-bot[bot]` and pushes with the same token. The commit message includes `[skip ci]`, so the push starts no workflow.
+
+The `demo` workflow in `.github/workflows/demo.yml` runs when `build` completes on `main`. A successful run deploys The Forge from the latest commit on `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev), even if there was nothing to commit. Any other build result skips the deployment. Both workflows also accept manual runs on `main`.
 
 ### Checks
 

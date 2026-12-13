@@ -1,6 +1,6 @@
 import { frameDraft, loginLabel, translator, type SharedProps, type AuthLoginProps } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
@@ -46,10 +46,6 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
     useLayoutEffect(() => {
         document.querySelector(FRAME)?.closest('[data-halogen-shell]')?.remove();
     }, []);
-    // After the form's autofocus, which its fields' effects run first.
-    useEffect(() => {
-        if (frame?.focused) document.getElementById(frame.focused)?.focus({ preventScroll: true });
-    }, []);
 
     return (
         <>
@@ -62,7 +58,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
                 }}
             >
                 <FieldGroup>
-                    <FormRenderer store={store} resourceUrl={url} columns={form.columns} />
+                    <FormRenderer store={store} resourceUrl={url} columns={form.columns} autofocus={frame?.focused} />
                     <SubmitButton pending={store.processing} className="w-full">
                         {t('auth.login.actions.login')}
                     </SubmitButton>

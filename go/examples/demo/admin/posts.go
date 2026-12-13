@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/imports"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
 	"demo/policies"
@@ -52,7 +53,8 @@ import (
 // a date goes out at once, and a save of a live post tells whoever saved it
 // that readers see it at once. Two posts of a title never share an address:
 // a save that would give a post another one's slug writes nothing, its tags
-// included.
+// included. A post's writer and the editors talk it over in its review
+// thread, which the board and the moderators read.
 func Posts() *halogen.Resource[models.Post, models.User] {
 	posts := halogen.NewResource[models.Post, models.User]()
 
@@ -97,7 +99,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			Delete:  policies.DeletePost,
 			// Editors share their views of the posts with the newsroom.
 			ShareViews: policies.ShareViewsOfPosts,
+			Discuss:    policies.DiscussPost,
 		}).
+		Discussions().
 		Form(func(p *models.Post) *form.Form {
 			return form.New(
 				// The policy sees a post as it was before the write, so it
@@ -224,7 +228,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewTextColumn(&p.Slug).FontFamily(schema.FontFamilyMono).Size(schema.TextSizeXS),
 				table.NewTextColumn(&p.Stage).Badge().Labels(stageLabels()...).Colors(stageValueColors()...).CardBadge(),
 				table.NewRelationshipTextColumn(&p.User, "name").Label("Author").Sortable().Searchable().CardMeta(),
-				table.NewRelationshipTextColumn(&p.Category, "name").Label("Category").Placeholder("Uncategorized"),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").Placeholder("Uncategorized").SearchableOptions().VisibleFor(policies.ViewAnyCategories),
 			).ColumnGroup(table.NewColumnGroup("Publishing",
 				table.NewIconColumn(&p.Published).Boolean().Alignment(schema.AlignmentCenter),
 				table.NewTextColumn(&p.PublishedAt).DateTime().SinceTooltip().Sortable().CardMeta(),
@@ -315,8 +319,9 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		// one.
 		RecordActions(
 			publish(posts),
+			action.NewRecordAction(SubmitForReview{}),
 			action.NewActionGroup(
-				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts})).Label("Editorial"),
+				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts}), action.NewRecordAction(CopyCategoryToSelected{})).Label("Editorial"),
 				openOriginal(),
 				action.NewEditAction(),
 				action.NewDeleteAction(),
@@ -756,7 +761,7 @@ func uniqueSlug(ctx context.Context, post *models.Post) error {
 // subcategories returns the children of the post's section, which its
 // subsection is one of, among the sections of the request's title.
 func subcategories(ctx context.Context, parents []string) ([]schema.SelectOption, error) {
-	title, ok := halogen.TenantKey[int64](ctx)
+	title, ok := tenancy.Key[int64](ctx)
 	if !ok {
 		return nil, errors.New("a post's subsections are those of the request's title, which it names")
 	}
@@ -858,7 +863,7 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 	if err != nil {
 		return nil, err
 	}
-	publication, _ := halogen.TenantKey[int64](ctx)
+	publication, _ := tenancy.Key[int64](ctx)
 	var filed, updated int
 	err = db.TransactionWithAttempts(ctx, 3, func(ctx context.Context) error {
 		filed, updated = 0, 0

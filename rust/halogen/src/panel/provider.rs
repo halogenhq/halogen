@@ -8,13 +8,12 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use laravel::auth::Authenticatable;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
-use laravel::http::MiddlewareGroup;
 use serde::Serialize;
 
 use super::Panel;
 use super::mounted::Panels;
 use crate::api::problem::{self, ApiPaths};
-use crate::csp::{ContentSecurityPolicy, Directive, SendContentSecurityPolicy};
+use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::panel_id::PanelId;
 use crate::plugin::{PluginInstalls, Source};
@@ -90,7 +89,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         for preset in &panel.branding.presets {
             app.routing().assets(preset.id, preset.assets);
         }
-        // The policy's nonce comes first in the host's middleware, which may read it.
+        // The broadcasting connection's origin, which only the final configuration names, joins the policy that
+        // the routes send.
         let mut routed = panel.clone();
         if let Some(connection) = panel
             .broadcasting
@@ -102,12 +102,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
                 ContentSecurityPolicy::clone(&panel.content_security_policy).add(Directive::ConnectSrc, [origin]),
             );
         }
-        routed.middleware = MiddlewareGroup::new()
-            .with(SendContentSecurityPolicy(
-                Arc::clone(&routed.content_security_policy),
-                panel.path.clone(),
-            ))
-            .with(panel.middleware.clone());
         app.routing()
             .routes(move |route| crate::routes::routes::<U, I>(route, &routed));
     }

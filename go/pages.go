@@ -67,7 +67,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if view != nil {
 		return view
 	}
-	query := resource.Query(r)
+	query := pg.panel.GuestQuery(r, resource.Query(r), declared.Table)
 	lazyLoaded := deref(declared.Table.IsLazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, trace, query) })
 	// The list's states hold its toolbar's too, which run on no record.
@@ -125,7 +125,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			if err != nil {
 				return schema.Nullable[schema.RecordVersions]{}, err
 			}
-			return pg.recordVersions(r, read.listing.Rows)
+			return pg.recordVersions(r, read.listing.Rows, hasEditableCells(declared.Table))
 		}),
 		"filterIndicators": loadedAfterPage(lazyLoaded, func(context.Context) (map[string][]schema.FilterIndicator, error) {
 			read, err := rows()
@@ -145,6 +145,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
 	pg.listProps(r, query, rows, lazy, lazyLoaded)
+	scrollProps(declared, rows, lazy)
 	lazy["savedViews"] = pg.savedViewsProp(r, declared.Table)
 	if lazyLoaded {
 		lazy["query"] = inertia.Defer(func(context.Context) (*schema.TableQuery, error) {
@@ -169,12 +170,15 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 			return read.listing.SearchCapped, err
 		})
 	}
+	if pg.panel.IsGuestRead(r) {
+		return pg.panel.GuestList(page, lazy, resource.IsSimple())
+	}
 	if resource.IsSimple() {
 		page.Simple = new(true)
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
-	pg.panel.liveList(r, resource, lazy)
+	pg.panel.liveList(r, resource, lazy, deref(declared.Table.InfiniteScroll))
 	maps.Copy(lazy, widgetProps)
 	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
 		return web.Fail(err)
@@ -210,12 +214,18 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
 		}
+		if pg.panel.IsGuestRead(r) {
+			continue
+		}
 		if read.recordActions[key], err = pg.actionStates(r, pg.placed(placeRecord), row); err != nil {
 			return indexRows{}, err
 		}
 		if read.bulkActions[key], err = pg.bulkNames(r, row); err != nil {
 			return indexRows{}, err
 		}
+	}
+	if err := pg.labelCells(r, listing.Records); err != nil {
+		return indexRows{}, err
 	}
 	if err := pg.imageURLs(r, &read.listing.Records, read.can); err != nil {
 		return indexRows{}, err
@@ -543,6 +553,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if pg.panel.IsGuestRead(r) {
+		return pg.panel.GuestView(r, record, attributes, pg.viewEntries)
+	}
 	resourceProp, err := pg.schemaProp(r)
 	if err != nil {
 		return web.Fail(err)
@@ -579,6 +592,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if props.SubNavigation, err = pg.pageSubNavigation(r, record, "view", lazy); err != nil {
+		return web.Fail(err)
+	}
+	if err := pg.panel.addDiscussionProp(r, pg.resource, record, lazy); err != nil {
 		return web.Fail(err)
 	}
 
@@ -675,6 +691,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		lazy["record"] = live
 		page.Presence = schema.NewNullable(presence)
 	}
+	if err := pg.panel.addDiscussionProp(r, pg.resource, record, lazy); err != nil {
+		return web.Fail(err)
+	}
 
 	return render(pageEdit, page, lazy)
 }
@@ -727,6 +746,8 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
+	attached := &attachedDocuments{}
+	r = r.WithContext(context.WithValue(r.Context(), attachedKey{}, attached))
 	err = trace.write(r, func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	})
@@ -737,6 +758,7 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
+	pg.panel.settleAttachments(r, pg.resource.Labels().Slug, attached)
 	autosave, _ := strconv.ParseBool(r.URL.Query().Get("_autosave"))
 	if !autosave {
 		if err := pg.savedToast(r, record, false); err != nil {
@@ -969,11 +991,10 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 	return abilities, nil
 }
 
-// recordVersions returns the version of each of rows that a toolbar action
-// requiring versions may select, none when no toolbar action requires them.
-func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any) (schema.Nullable[schema.RecordVersions], error) {
+// recordVersions supplies versions for editable cells and actions that check them.
+func (pg *resourcePages[U]) recordVersions(r *web.Request, rows []any, editable bool) (schema.Nullable[schema.RecordVersions], error) {
 	locks, ok := pg.resource.(recordLocks)
-	if !ok || !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
+	if !ok || !editable && !slices.ContainsFunc(bind.Actions(pg.placed(placeToolbar)), requiresVersion) {
 		return schema.Nullable[schema.RecordVersions]{}, nil
 	}
 	versions := schema.RecordVersions{}
@@ -1017,7 +1038,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 	if created {
 		message = "resources.notifications.created"
 	}
-	labels := pg.resource.Labels()
+	labels := pg.resource.Labels().In(r)
 	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)

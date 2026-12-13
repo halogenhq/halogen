@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"slices"
 
+	"go.laravel.com/numeric"
+
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -175,6 +177,7 @@ type SelectColumn struct {
 	column[*SelectColumn]
 	editable[*SelectColumn]
 
+	relationship                 func(*bind.Probe, bind.Field) (*bind.CellRelationship, error)
 	choices                      []schema.SelectOption
 	disabledOptions              func(value string) bool
 	searchableOptions            bool
@@ -256,7 +259,7 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 	if !isScalarKind(value.Kind()) || value.Kind() == reflect.Bool || value.Kind() == reflect.Float32 || value.Kind() == reflect.Float64 {
 		problems = append(problems, fmt.Errorf("the %s select column chooses text or an integer, which its column, whose type is %s, doesn't hold: use a ToggleColumn for a bool, or a TextInputColumn", name, shown.field.Type))
 	}
-	if len(c.choices) == 0 {
+	if c.relationship == nil && len(c.choices) == 0 {
 		problems = append(problems, fmt.Errorf("the %s select column offers no options: set them with Options or EnumOptions", name))
 	}
 	selectColumn := &schema.SelectColumn{ColumnBase: base, Options: slices.Clone(c.choices)}
@@ -287,6 +290,16 @@ func (c *SelectColumn) bind(probe *bind.Probe) (bound, error) {
 	editable, cell, optimistic, err := c.bindEditable(probe, name, bind.Editable{Options: writable, Clears: clears, Choice: true})
 	problems = append(problems, err)
 	selectColumn.WithoutOptimistic = optimistic
+	if c.relationship != nil {
+		if len(c.choices) > 0 || c.disabledOptions != nil {
+			problems = append(problems, fmt.Errorf("the %s column chooses related records: remove Options, EnumOptions and DisabledOptionsFunc", name))
+		}
+		editable.Relationship, err = c.relationship(probe, shown.field)
+		problems = append(problems, err)
+		if err == nil {
+			selectColumn.Relationship = &schema.Relationship{TitleAttribute: editable.Relationship.Title}
+		}
+	}
 
 	return bound{base: &selectColumn.ColumnBase, label: c.labelKey, source: shown, cell: cell, editable: &editable, builtin: schema.BuiltinColumn{SelectColumn: selectColumn}}, errors.Join(problems...)
 }
@@ -401,7 +414,7 @@ func (c *TextInputColumn) bind(probe *bind.Probe) (bound, error) {
 	if nullable {
 		value = value.Elem()
 	}
-	number := isScalarKind(value.Kind()) && value.Kind() != reflect.String && value.Kind() != reflect.Bool
+	number := value == reflect.TypeFor[numeric.Decimal]() || isScalarKind(value.Kind()) && value.Kind() != reflect.String && value.Kind() != reflect.Bool
 	if !number && value.Kind() != reflect.String {
 		problems = append(problems, fmt.Errorf("the %s input column writes text or a number, which its column, whose type is %s, doesn't hold", name, shown.field.Type))
 	}

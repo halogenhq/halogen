@@ -381,7 +381,8 @@ async fn resource_channel_access<U: PanelUser, I: PanelId>(
     if !tenant.is_current() {
         return Ok(false);
     }
-    if let Some(resource) = find(&panel, &resource) {
+    // Nested channels name the parent as well. Resolve the same scoped resource as the list.
+    if let Ok(resource) = panel.resource_at(&user, &resource.replace(';', "/")).await {
         return resource.authorization().can_view_any(Some(&user)).await;
     }
     match panel.pages.iter().find(|page| segment(page.slug()) == resource) {
@@ -449,7 +450,7 @@ async fn record_presence<U: PanelUser, I: PanelId>(
 /// Whether `user` may open the record whose primary key is `key` of the resource whose segment is
 /// `resource`: its View page, or else its edit page, within their query scope.
 async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, key: &str) -> laravel::Result<bool> {
-    let Some(resource) = find(panel, resource) else {
+    let Ok(resource) = panel.resource_at(user, &resource.replace(';', "/")).await else {
         return Ok(false);
     };
     let Some(route_key) = resource.identity().route_key_of(user, key).await? else {
@@ -470,14 +471,6 @@ async fn user_channel_access<U: PanelUser>(
     Params(key): Params<String>,
 ) -> laravel::Result<bool> {
     Ok(key_text(&serde_json::to_value(user.auth_id())?) == key)
-}
-
-/// The resource of the panel whose channel segment is `segment`.
-fn find<'a, U>(panel: &'a AnyPanel<U>, segment_of: &str) -> Option<&'a Arc<dyn Resource<U>>> {
-    panel
-        .resources
-        .iter()
-        .find(|resource| segment(resource.identity().slug()) == segment_of)
 }
 
 /// How the browser connects to the panel's Reverb server, from the application's default broadcast

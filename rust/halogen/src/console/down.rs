@@ -15,6 +15,9 @@ pub(super) async fn down(
     /// opens it through for 12 hours: letters, digits, `-` and `_`.
     #[arg(long)]
     secret: Option<String>,
+    /// Generates the secret, of 32 letters and digits, and prints its URL, as Laravel's `--with-secret` does.
+    #[arg(long, conflicts_with = "secret")]
+    with_secret: bool,
     /// The seconds that the `Retry-After` header tells clients to wait.
     #[arg(long)]
     retry: Option<u64>,
@@ -32,6 +35,10 @@ pub(super) async fn down(
         ));
         return Ok(1);
     }
+    let secret = match with_secret {
+        true => Some(laravel::str::random(32)),
+        false => secret,
+    };
     if let Some(secret) = &secret
         && !is_url_segment(secret)
     {

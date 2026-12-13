@@ -1,10 +1,10 @@
 # The Forge, Halogen's reference app
 
-The Forge is Halogen's reference app: an independent software magazine and its community, run through a staff panel and a writers' portal. Editors commission, review and publish articles. Moderators manage comments, meetups and newsletter readers, and admins pay the writers. Halogen's feature tests, browser scenarios and benchmark exercise this app. The [coverage map](#coverage-map) places every builder, option, page, widget and test helper where the magazine needs it and explains that choice.
+[The Forge](https://demo.halogenhq.dev) is an independent software magazine and its community. Editors commission, review and publish articles. Moderators manage comments, meetups and newsletter readers, and admins pay the writers. Halogen's feature tests, browser scenarios and benchmark exercise this app. The [coverage map](#coverage-map) explains where the magazine uses each builder, option, page, widget and test helper.
 
-Built on [Laravel for Rust](https://laravel.com/rust), the app mounts two `halogen::Panel`s: `/admin` for staff and `/write` for contributors. The `halogen-react` crate's React renderer draws both. The app uses the MIT-licensed Laravel for Rust skeleton (see `LICENSE.md`) without its Vite frontend, so serving it requires no Node. Its own React components live as TSX under `resources/js/`. Their Vite-built asset module and compiled theme are committed under `public/build/`.
+Built on [Laravel for Rust](https://laravel.com/rust), The Forge mounts two `halogen::Panel`s, `/admin` for staff and `/write` for contributors. The `halogen-react` crate's React renderer draws both. The app uses the MIT-licensed Laravel for Rust skeleton (see `LICENSE.md`) without its Vite frontend. The Forge's own React components live under `resources/js/` as TSX. CI commits their Vite-built asset module and the compiled theme under `public/build/`, so you can [serve a checkout](#serving-the-app) without Node.
 
-The app, its tests, scenarios and benchmark live in `rust/examples/demo` within Halogen's repository. It is a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react`, and of the npm workspace at the repository's root, which supplies `@halogenhq/react`. Both keep the served bundle and the packages used to build extensions on the same commit, so a framework change and the corresponding Forge use land in one pull request.
+The app, its feature tests and benchmark live in `rust/examples/demo`. The shared browser suite lives in `conformance/browser`. The Cargo workspace in `rust/` supplies `halogen` and `halogen-react` by path. The root npm workspace resolves `@halogenhq/react` and `@halogenhq/core` to `packages/react` and `packages/core` in the same checkout. A framework change and its use in The Forge land in one pull request. [Building the theme](#building-the-theme) explains how to test them together and how CI supplies the public demo.
 
 ## The domain
 
@@ -113,38 +113,69 @@ Reverb broadcasts staff writes to the lists, forms and toasts in other open pane
 
 ## Building the theme
 
-The panel serves `public/build/halogen/theme.css` as its stylesheet, in place of the renderer's `app.css`. Its source, `resources/css/halogen/theme.css`, follows the renderer's entry from `make:halogen-theme`:
+The panel serves `public/build/halogen/theme.css` in place of the renderer's `app.css`. The theme entry, `resources/css/halogen/theme.css`, follows the template from `make:halogen-theme`. Its first rule imports `@halogenhq/react/app.css`, which brings in core's design tokens and the renderer's component classes. The renderer declares the `ui-sdk` layer first so Halogen's classes and The Forge's own take precedence over UI SDK's CSS. The theme's `@source` includes `resources/js/halogen/` so the Tailwind CLI compiles all the classes in one pass.
 
-- its first rule imports the React renderer's stylesheet, `@halogenhq/react/app.css`, which brings in `@halogenhq/core`'s design tokens and every class of the renderer's components;
-- it declares UI SDK's `ui-sdk` cascade layer ahead of all the others, so the renderer's classes and The Forge's own win over the components' CSS;
-- its `@source` names the components' sources in `resources/js/halogen/`, and the Tailwind CLI compiles everything in one pass.
+`resources/js/halogen-extensions.ts` registers the app's components. The renderer template that `make:halogen-component` supplies, `vite.halogen.config.ts`, builds that asset module into `public/build/halogen-extensions.js` and `public/build/halogen/*.js`. The module, its chunks and the theme are the only files in `public/build/`. Vite keeps the directory to preserve the theme. Clear it before building both so obsolete chunks disappear.
 
-`resources/js/halogen-extensions.ts` registers the app's components. `vite.halogen.config.ts`, generated from the renderer's template by `make:halogen-component`, builds that module into `public/build/halogen-extensions.js` and `public/build/halogen/*.js`. These files and `public/build/halogen/theme.css` are all that `public/build/` holds.
+### Testing a local build
 
-CI alone commits the repository's two build outputs: `rust/halogen-react/dist`, which `halogen-react` embeds and ships on crates.io, and `rust/examples/demo/public/build`. A checkout therefore serves without Node. Agent branches and pull requests carry the sources without changes to the build output.
+CI alone commits the demo's `rust/examples/demo/public/build` and the four copies that the crates and Go packages embed. This lets `halogen-react` ship its bundle on crates.io and keeps a checkout ready to serve.
 
-After changes to the app's components, `packages/core` or `packages/react`, use Node 24 or later to build the renderer, then the demo's theme and asset module, from the repository's root. Run `npm run check` after the build, since its renderer bundle and tree checks read `dist`:
+| Source | Rust copy | Go copy |
+|---|---|---|
+| `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
+| `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+
+After changing the app's components, `packages/core` or `packages/react`, use Node 24 or later at the repository root. Install every workspace from the root lock file, build the renderer and copy its bundle and the catalog, then build the theme and asset module. Run `npm run check` after building because the renderer's bundle check reads `packages/react/dist/panel`.
 
 ```sh
-npm ci                                            # installs every workspace from the root lock
-npm run build                                     # builds the renderer bundle served by the app
+npm ci
+npm run build
+rm -rf rust/halogen-react/dist go/react/dist
+cp -R packages/react/dist/panel rust/halogen-react/dist
+cp -R packages/react/dist/panel go/react/dist
+cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
+cp packages/core/lang/en.json go/lang/en.json
+rm -rf rust/examples/demo/public/build
 npm --prefix rust/examples/demo run build:theme
 npm --prefix rust/examples/demo run build:halogen
 npm run check
 ```
 
-Rebuild the demo binary to embed that `dist`, or set `APP_DEBUG=true` to read it from disk. Keep the local build throughout the feature tests and E2E. The integrator in `.claude/workflows/halogen-phase.js` follows the same sequence and restores the output after E2E, immediately before its commit. At that final step, restore the output from `HEAD` and remove added hashed chunks:
+Rebuild the demo binary to embed the copied bundle or set `APP_DEBUG=true` to read the bundle from disk. Keep the build through the feature tests and E2E scenarios. The integrator in `.claude/workflows/halogen-phase.js` restores its output after E2E, immediately before committing. At that point, restore the five paths from `HEAD` and remove added chunks so agent branches and pull requests contain only the source changes.
 
 ```sh
-git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/examples/demo/public/build
-git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build
+git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
+git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
 ```
 
-The workspace in the root `package.json` resolves `@halogenhq/react` and `@halogenhq/core` to this checkout's `packages/react` and `packages/core`. The `frontend` jobs in `.github/workflows/tests.yml` and `.github/workflows/bench.yml` run `npm ci` and `npm run build`, clear `rust/examples/demo/public/build`, then run `build:theme` and `build:halogen` into that empty directory. The demo's Vite config preserves `outDir`, so clearing it removes chunks that the sources don't produce. Both jobs upload `frontend-build`. The `rust`, `databases`, `skeleton`, `e2e` and `mcp-authorization-server` jobs, and the benchmark jobs, replace the committed output with that artifact, and their Cargo steps run in `rust/`.
+### Testing the source in CI
 
-The `assets` workflow in `.github/workflows/assets.yml` builds before running `npm run check`, `types:check`, `npm test` and size-limit. It doesn't compare the committed output with the sources. Its `extension` job builds these sources in a separate project against packed packages, matching an application's npm installation.
+Both `.github/workflows/tests.yml` and `.github/workflows/bench.yml` build from the commit under test. Their `frontend` jobs run `npm ci` and `npm run build`, copy the bundle and catalog into both backends, then clear `rust/examples/demo/public/build` before running `build:theme` and `build:halogen`. The demo's Vite config preserves the output directory so the theme survives the asset build. Starting with an empty directory keeps obsolete chunks out.
 
-After a push to `main` that changes the sources, `.github/workflows/build.yml` builds `main`'s latest commit into a cleared `public/build` and commits the output as `github-actions[bot]`. Its source paths are `packages/core/**`, `packages/react/**`, the demo's `resources/css/**`, `resources/js/**`, `vite.halogen.config.ts` and `package.json`, and the root's `package.json`, `package-lock.json` and `.node-version`. Its `GITHUB_TOKEN` push starts no workflow run.
+| Artifact | Contents | Jobs that replace the committed output |
+|---|---|---|
+| `frontend-build` | Rust bundle and catalog copies and The Forge's theme and asset module | `tests` runs `rust`, `databases`, `plugin-template`, `skeleton`, `e2e` and `mcp-authorization-server`. The Rust benchmark runs in `bench`. |
+| `go-copies` | Go bundle and catalog copies | `tests` runs `go` and `go-databases`. The Go benchmark runs in `go-bench`. |
+
+The `tests` workflow compares both backends' copies of the bundle, catalog and contract with their sources. The Rust jobs use the Cargo workspace in `rust/`.
+
+The `assets` workflow in `.github/workflows/assets.yml` builds before running `npm run check`, `npm run types:check`, `npm test` and size-limit. It doesn't compare the committed output with the sources. Its `extension` job builds the demo components in a separate project against packed packages, matching an application's npm installation.
+
+### Deploying The Forge
+
+A push to `main` starts `build` if it changes any of the following paths. They cover the Rust binary as well as the files it embeds and serves.
+
+- The contract and frontend live under `contract/**`, `packages/core/**` and `packages/react/**`.
+- The root files are `package.json`, `package-lock.json` and `.node-version`.
+- The Rust workspace files are `rust/Cargo.toml` and `rust/Cargo.lock`. The crates are `rust/halogen/**`, `rust/halogen-macros/**`, `rust/halogen-react/**` and `rust/halogen-schema/**`.
+- The workflow also watches all of `rust/examples/demo/**` and its own file, `.github/workflows/build.yml`.
+
+The workflow uses the `halogen-bot` GitHub App token to check out the latest commit on `main`. It builds the workspaces, copies the bundle and catalog into both backends, checks those copies and the contract copies, and builds the theme and asset module in an empty `public/build`. If the output changed, it commits as `halogen-bot[bot]` and pushes with the same token. The commit message includes `[skip ci]`, so that push starts no workflow.
+
+When `build` completes on `main`, the `demo` workflow in `.github/workflows/demo.yml` runs. If the build succeeded, it deploys the latest commit on `main` to [demo.halogenhq.dev](https://demo.halogenhq.dev), even when the build had nothing to commit. Otherwise it skips deployment. Both workflows also accept manual runs on `main`. See the [Cloudflare deployment guide](deploy/cloudflare/README.md) for the container and deployment steps.
+
+The [halogenhq.dev](https://halogenhq.dev) website is built and deployed by hand. Nothing in this repository deploys it.
 
 ## Layout
 
@@ -188,9 +219,10 @@ Rust declares the panels and behavior; the asset module supplies the app's compo
   - `smoke`: each resource walked through as each role;
   - `snapshots`: the posts' schema as each role receives it;
   - `install.rs`: `halogen:install` and the generators, run on the skeleton in `tests/fixtures`.
-- `e2e/`: the browser scenarios, which drive the served app in headless Chromium once for each renderer that the panel runs on.
 - `benches/panel/`: the benchmark, which grows The Forge to the scale you choose and times the requests that its staff make most often.
-- `deploy/cloudflare/`: the public deployment at demo.halogenhq.dev, whose README describes the cross-build and the deploy.
+- `deploy/cloudflare/`: the [public deployment](#deploying-the-forge) of The Forge.
+
+The [browser scenarios](#running-the-e2e-scenarios) live at the repository root in `conformance/browser/` and drive the served app in headless Chromium for each renderer.
 
 ## Running the tests
 
@@ -216,7 +248,7 @@ The audience tests move a moderator to the editors' desk before planning. The pl
 
 ## Running the E2E scenarios
 
-The [Playwright](https://playwright.dev) package in `e2e/` drives the served app. A comment at the start of each `*.spec.ts` states its coverage and mutations. Shared support in `support.ts` provides:
+The [Playwright](https://playwright.dev) package in `conformance/browser/` drives the served app. A comment at the start of each `*.spec.ts` states its coverage and mutations. Shared support in `support.ts` provides:
 
 - the seed's logins, with the admin's and the editor's codes, which `node:crypto` computes from their seeded secrets, and the sessions they open, which later scenarios reuse, since a code passes once in its 30 seconds;
 - a name for each test, under which the test creates its records;
@@ -224,7 +256,7 @@ The [Playwright](https://playwright.dev) package in `e2e/` drives the served app
 - a check that fails the test on a console error, on an uncaught exception, or on a request to a Vite dev server that the test didn't expect;
 - a blank tile that answers the venue map picker's requests for OpenStreetMap's tiles, so that no scenario reaches the network and the map looks the same in every screenshot.
 
-Scenarios locate content by role, label and text and identify the panel frame through `data-halogen-*` hooks. This keeps scenarios applicable to every renderer. `eslint-plugin-playwright`'s `no-raw-locators` rule in `e2e/.oxlintrc.json` rejects other CSS selectors. Shared helpers in `support.ts` locate rows (`records`), headers below column groups (`columnHeaders`), list cards (`cards`) and individual toasts (`toast`). The toast helper distinguishes a visible toast from the same text in a live region.
+Scenarios locate content by role, label and text and identify the panel frame through `data-halogen-*` hooks. This keeps scenarios applicable to every renderer. `eslint-plugin-playwright`'s `no-raw-locators` rule in `conformance/browser/.oxlintrc.json` rejects other CSS selectors. Shared helpers in `support.ts` locate rows (`records`), headers below column groups (`columnHeaders`), list cards (`cards`) and individual toasts (`toast`). The toast helper distinguishes a visible toast from the same text in a live region.
 
 `playwright.config.ts` declares supported renderers in `renderers`, which contains `react` alone. Each renderer gets its own server and named projects running all scenarios. Tests of renderer internals carry that renderer's tag and run only in its projects. The `@react` cases in `asset-delivery.spec.ts`, `custom-components.spec.ts` and `page-capabilities.spec.ts` follow this rule.
 
@@ -237,7 +269,7 @@ Prepare the app before running Playwright; Playwright doesn't build it:
 1. Build the app with its engine's feature. The config serves the binary in the Cargo workspace's target directory, `rust/target`, or under `CARGO_TARGET_DIR` when set. For frontend changes, keep the local build from [Building the theme](#building-the-theme) and use a rebuilt demo binary or `APP_DEBUG=true`.
 2. Give the app an `.env` with an `APP_KEY`, as [Serving the app](#serving-the-app) shows.
 3. Set `DATABASE_URL` in the environment to a database that the run is allowed to empty. Without it the config refuses to start the app, so a run can never empty the database that `.env` names.
-4. Start Docker. `visual.spec.ts` takes its screenshots in the same browser on every machine: the config starts Playwright's Linux image, at the release that `e2e/` installs, as one more web server on port `E2E_PORT` + 1000, and each renderer's `visual.spec.ts` project drives the browser inside it. The baselines in `__screenshots__/react/` come from the image's arm64 build, which runs natively on an Apple silicon Mac and on CI's arm64 runner.
+4. Start Docker. `visual.spec.ts` takes its screenshots in the same browser on every machine: the config starts Playwright's Linux image, at the release that `conformance/browser/` installs, as one more web server on port `E2E_PORT` + 1000, and each renderer's `visual.spec.ts` project drives the browser inside it. The baselines in `__screenshots__/react/` come from the image's arm64 build, which runs natively on an Apple silicon Mac and on CI's arm64 runner.
 
 The config runs `migrate:fresh --seed` and serves the app on `http://localhost:8001`, or `E2E_PORT` when set. Further renderers use successive ports. `localhost` satisfies WebAuthn's domain requirement for passkeys; `127.0.0.1` doesn't.
 
@@ -249,7 +281,7 @@ The config also starts `reverb:start`, supplied by `laravel-rust`'s `reverb` fea
 npm ci                                 # installs every workspace, the E2E's included
 cd rust
 cargo build -p halogen-demo            # or --no-default-features --features mysql or sqlite
-cd examples/demo/e2e
+cd ../conformance/browser
 npx playwright install chromium
 export DATABASE_URL=postgres://postgres@127.0.0.1/halogen_e2e
 npx playwright test                    # every scenario
@@ -260,17 +292,17 @@ npx playwright test --project=react visual --update-snapshots   # the React base
 
 To test an app already serving, set `BASE_URL`. Prepare it with a fresh seed and direct its stderr to `SERVER_LOG`.
 
-Visual scenarios run before mutations, wait for deferred props and scroll loading content, such as charts, into view before capturing it. They use UTC, US English and reduced motion in the configured Playwright Linux Docker image. `e2e/visual.css` bypasses the Content Security Policy; `csp.spec.ts` tests the enforced policy.
+Visual scenarios run before mutations, wait for deferred props and scroll loading content, such as charts, into view before capturing it. They use UTC, US English and reduced motion in the configured Playwright Linux Docker image. `conformance/browser/visual.css` bypasses the Content Security Policy; `csp.spec.ts` tests the enforced policy.
 
-The seed's dates follow the run's day, so `e2e/visual.spec.ts` and `e2e/visual.css` hide or mask content that depends on the calendar or clock without changing its geometry. Every `<time>` has a fixed width and is masked, along with monthly audience growth and this month's writer fees. Date-field text is transparent, preserving the field's box. Stats that compare periods hide both the figure and the comparison and keep them one line tall: their windows count back from the request's moment across the seed's days, so both depend on the hour.
+The seed's dates follow the run's day, so `conformance/browser/visual.spec.ts` and `conformance/browser/visual.css` hide or mask content that depends on the calendar or clock without changing its geometry. Every `<time>` has a fixed width and is masked, along with monthly audience growth and this month's writer fees. Date-field text is transparent, preserving the field's box. Stats that compare periods hide both the figure and the comparison and keep them one line tall: their windows count back from the request's moment across the seed's days, so both depend on the hour.
 
 The posts list's **Published per week** drawing is hidden: its Monday-based buckets make its bars depend on the weekday. Hiding it preserves its space and the edge behind a phone's bottom sheet. Daily charts count back from the run's day and stay visible. Chart-axis dates use `visibility: hidden` through the renderer contract's `data-halogen-chart-labels` hook. Masking them would expose the date through the mask's width; hiding them preserves their space. Comments are grouped by arrival day, so the same stylesheet hides group-title text while retaining the rows. It uses the React renderer's `data-group-row` attribute because the renderer contract supplies no group-row hook.
 
-Whole-page screenshots use a window as tall as the document. This keeps the sticky top bar and form action bar in place without stitching scrolled captures. Separate captures show each bar over a scrolling page. Overlays—modals, sheets, the command palette and toasts—are captured individually without their background pages. Compact captures set density on the shell's root as `Panel::density(Density::Compact)` does; The Forge's staff panel uses comfortable density.
+Whole-page screenshots use a window as tall as the document. This keeps the sticky top bar and form action bar in place without stitching scrolled captures. Separate captures show each bar over a scrolling page. Each modal, sheet, command palette and toast is captured on its own without the page behind it. Compact captures set density on the shell's root as `Panel::density(Density::Compact)` does; The Forge's staff panel uses comfortable density.
 
-Baselines belong to each renderer's project. For an intended change of appearance, run `npx playwright test --project=react visual --update-snapshots` in `rust/examples/demo/e2e`. The config captures the React baselines in its Playwright Linux Docker image. Inspect every changed image against the committed version.
+Baselines belong to each renderer's project. For an intended change of appearance, run `npx playwright test --project=react visual --update-snapshots` in `conformance/browser`. The config captures the React baselines in its Playwright Linux Docker image. Inspect every changed image against the committed version.
 
-For each Halogen change, the `e2e` job in `.github/workflows/tests.yml` runs every scenario against PostgreSQL on `ubuntu-24.04-arm` and retains failing traces. The workflow's `databases` job runs feature tests and an E2E smoke against each engine's oldest and newest supported releases. The smoke comprises `posts-table`, `relation-managers`, `conflict-merge` and `dashboard`.
+For each Halogen change, the `e2e` job in `.github/workflows/tests.yml` runs every scenario against PostgreSQL on `ubuntu-24.04-arm` and retains failing traces. The workflow's `databases` job runs feature tests and an E2E smoke against each engine's oldest and newest supported releases. The smoke comprises `posts-table`, `relation-managers`, `conflict-merge`, `session-lock` and `dashboard`.
 
 ### The scenarios
 
@@ -386,11 +418,11 @@ DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 cargo b
 
 Select the engine's Cargo feature as for tests. `benches/panel/main.rs` documents the remaining variables: samples per case, report path and a baseline report for regression checks. Reports go to `rust/target/bench/` unless `BENCH_OUT` names another path. The `bench` workflow in `.github/workflows/bench.yml` runs every engine at 10,000 and 1,000,000 rows. It fails pull requests that regress against main's latest report. [Performance](../../../docs/rust/concepts/performance.md) publishes the results.
 
-The pull-request triggers cover the crates (`rust/halogen*/**`), `rust/examples/demo/**`, `packages/core/**`, `packages/react/**`, the root's `package.json`, `package-lock.json` and `.node-version`, `rust/Cargo.lock` and `rust/Cargo.toml`, and the benchmark workflow itself. Its `frontend` job builds and uploads `frontend-build`, and the benchmark jobs replace the committed frontend output with that artifact.
+The `bench` workflow runs on pushes to `main` and on pull requests that change `rust/halogen*/**`, `rust/examples/demo/**`, `go/**`, `packages/core/**`, `packages/react/**`, `package.json`, `package-lock.json`, `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock` or `.github/workflows/bench.yml`. Its `frontend` job uploads `frontend-build` for the Rust benchmark and `go-copies` for the Go benchmark. Each benchmark replaces the committed output with its artifact.
 
 ## Coverage map
 
-The map records each feature's domain placement, its reason and its [documentation](../../../docs/rust/getting-started/index.md). Changes that add, move or remove a feature update its row in the same commit. Read from the shell through resources, pages, forms, lists and actions to plugins and widgets. [Test helpers](#test-helpers) identifies the tests using each `halogen::testing` helper. [Planned phases](#planned-phases) records where unfinished features belong. [Not placed](#not-placed) retains features without an honest magazine use and identifies their coverage elsewhere.
+In this map, `e2e/` refers to the shared suite in `conformance/browser/`. The map records each feature's domain placement, its reason and its [documentation](../../../docs/rust/getting-started/index.md). Changes that add, move or remove a feature update its row in the same commit. Read from the shell through resources, pages, forms, lists and actions to plugins and widgets. [Test helpers](#test-helpers) identifies the tests using each `halogen::testing` helper. [Planned phases](#planned-phases) records where unfinished features belong. [Not placed](#not-placed) retains features without an honest magazine use and identifies their coverage elsewhere.
 
 **Runs on:** PostgreSQL 15 to 19, MySQL 8.4 and 9.7, MariaDB 10.11 to 12.3, and SQLite. Use the commands in [Running the tests](#running-the-tests) with the presets in `.env.example`. The `databases` job in `.github/workflows/tests.yml` runs the feature suite and E2E smoke on each engine's oldest and newest supported releases, SQLite's on files.
 
@@ -511,7 +543,7 @@ The map records each feature's domain placement, its reason and its [documentati
 | Asset modules and the files they import, at their content hashes (`?id=`, through the import map), folded into the Inertia version | `/build/halogen-extensions.js` and the `halogen/*.js` files it imports, hashed from `public`; the Redirects plugin's embedded `redirects.js` and its `redirects-notice.js`; `tests/panel/routes.rs` | When a deploy changes the map picker, the Calendar or the Redirects notice, the editors' open pages reload, so no browser keeps running an old file. | [Plugins](../../../docs/rust/extending/asset-modules.md) |
 | Lazy page props: each prop of the list and record pages is a closure, the sidebar and the user menu are `once` props for each user, a resource's schema is a `once` prop keyed by what the user may see, and the list's relationship filters' options are a prop of their own | The posts list, with the bell, the sidebar's badges and the weekly chart; `tests/posts/query_counts.rs` | The posts list stays open all day while the bell polls, so reloading the bell, the badges or the chart runs only their own queries. Moving between the list and a post sends the sidebar and the schema once, and the Category filter still offers a section filed, renamed or deleted since the last visit. | [Positioning](../../../docs/rust/concepts/performance.md) |
 | `halogen:doctor`, `--strict`, `--json`, `readiness_route` at `/admin/ready`, with a tenant-owned resource's unique values and sorts checked against indexes after its tenant column, the imports' `imported_rows` table on each importing model's connection and the workflow tables of a database store, and each panel's plugins with their crate's version, schema version, asset modules and their renderers, and config section | The deploy's check before a release takes traffic; `tests/panel/doctor.rs` drops the index of a writer's posts, the unique index of a title's section slugs, the notifications table, `imported_rows` and, with `WORKFLOW_STORE=database`, `workflow_runs`, and reads the Redirects plugin's row and its JSON | A migration that drops the index behind a writer's posts, a title's unique slugs, the table the bell reads, or a table that the subscribers import runs in, is caught before the lists slow down, two editors save one slug, the bell breaks, or a meetup's sheet fails halfway; and a bug report on the Redirects plugin starts from the doctor's line of it. | [Deployment](../../../docs/rust/deployment/doctor.md) |
-| `halogen:down` with `--secret`, `--retry` and `--refresh`, `halogen:up`, the maintenance page as a page and as an Inertia response, the bypass link's cookie, and `/admin/ready`'s `503` | A release of The Forge on servers of its own, around its migrations; `tests/panel/maintenance.rs`. The Cloudflare demo migrates a fresh database as each container starts, before it serves, so it has none | Nobody saves a post into tables that a migration is changing, operations opens the release through the secret's link before the newsroom returns, and the platform admits the release once `halogen:up` turns the readiness route back to `204`. | [Deployment](../../../docs/rust/deployment/deployment.md) |
+| `halogen:down` with `--with-secret`, `--secret`, `--retry` and `--refresh`, `halogen:up`, the maintenance page as a page and as an Inertia response under the panel's Content Security Policy, the bypass link's cookie, and `/admin/ready`'s `503` | A release of The Forge on servers of its own, around its migrations; `tests/panel/maintenance.rs`. The Cloudflare demo migrates a fresh database as each container starts, before it serves, so it has none | Nobody saves a post into tables that a migration is changing, operations opens the release through the link of a secret that the command generated, before the newsroom returns, and the platform admits the release once `halogen:up` turns the readiness route back to `204`. | [Deployment](../../../docs/rust/deployment/deployment.md) |
 | The session's lock, `Panel::session_lock` and `session_lock_wait` at their 10 seconds, and the renderer's retry of its `423` | Every request of a staff member's session: a post saved while the posts list polls, and a logout while the bell polls; `tests/panel/session_lock.rs`, `e2e/session-lock.spec.ts`, and `e2e/conflict-merge.spec.ts` in the smoke of every engine | Editors keep the posts list open all day while the bell polls, so a save's toast shows once and a logout holds whatever the poll does at that moment, on SQLite's database sessions as on every engine. | [Deployment](../../../docs/rust/deployment/deployment.md) |
 | `halogen:prune` in the schedule (`src/console/mod.rs`, hourly), and `Panel::exports_retention(2.days())`, whose expired downloads answer a `410` that says so | The post covers' abandoned uploads after a day, and the subscribers' workbooks two days after their export, whose link then says that the workbook expired; `tests/audience/export.rs` | Uploads of abandoned drafts leave the disk. The mailing service picks a workbook up the day it's exported, so readers' addresses leave the disk soon after, and a member who follows an old link learns to export again rather than meeting a missing page. | [Panel](../../../docs/rust/panels/middleware.md) |
 | The benchmark, `benches/panel`, and its `bench` workflow | The subscribers, posts and comments at 10,000 and 1,000,000 rows: a moderator's subscribers and comments lists, searched, sorted and filtered, a subscriber saved and 50 deleted at once; an admin's posts list, its bell reload, a post's edit page, the CSV export and the dashboard; and each page's initial JavaScript | The audience desk's list will pass a million readers, and a change that costs the newsroom a query, a bigger payload or a slower list fails its pull request. | [Positioning](../../../docs/rust/concepts/performance.md) |
@@ -759,14 +791,14 @@ Resources provide list, create and edit pages unless configured otherwise. These
 | `SelectColumn::new(Comment::status).enum_options()`, whose cell writes the status through the comment form's field under the policy's `update` and the row's version | Comment `status` in the moderation queue; `tests/comments/inline_status.rs` | A moderator moves a comment between pending, approved and spam right in its row, which shows the chosen status at once and rolls back if the save fails or a colleague changed the comment since the queue loaded. The dashboard's pending comments, an embedded table, show it only. | [Columns](../../../docs/rust/tables/editable-cells.md) |
 | `SelectColumn::relationship(Post::category_id, Category::name)`, `searchable_options`, `placeholder("Uncategorized")`, `visible_for(CategoryPolicy::view_any)`, whose cell searches the title's sections through the column's options endpoint, shows each row's section by the label its row carries, and writes through the form's relationship select | Post `category_id` ("Category"); `tests/posts/editable_cells.rs`, `tests/posts/query_counts.rs`, `conformance/http/lists/select-column-relationship.json` | The desk files a post under a section from the list as it plans the week, among the title's sections alone, and a contributor, whom an editor files, has no such cell. One `in (..)` query labels a page's sections. | [Columns](../../../docs/rust/tables/select-column.md) |
 | `disabled_with` on an editable column, which disables the cell's control for one record and refuses its write with a `403` | Comment `status`, on a comment in the trash; `tests/comments/inline_status.rs` | A deleted comment waits for an editor to restore it or an admin to delete it for good, so moderating it means nothing. | [Columns](../../../docs/rust/tables/editable-cells.md) |
-| A cell's write on a list that scrolls infinitely, which reloads the written row alone (`row`), matched in place by its route key | The moderation queue's status cell; `tests/comments/inline_status.rs`, `conformance/http/lists/cell-write-row.json`, `e2e/cell-write-row.spec.ts` | The queue scrolls without end, and a moderator who approves a comment deep in it keeps their place, with the comment's status and version fresh in its row though its tab no longer lists it. | [Columns](../../../docs/rust/tables/editable-cells.md) |
+| A cell's write on a list that scrolls infinitely, which reloads the written row alone (`row`), matched in place by its route key | The moderation queue's status cell; `tests/comments/inline_status.rs`, `conformance/http/lists/cell-write-row.json`, `e2e/cell-write-row.spec.ts` | The queue scrolls without end, and a moderator who approves a comment deep in it keeps their place, with the comment's status and version fresh in its row even when the saved status falls outside the tab's filter. | [Columns](../../../docs/rust/tables/editable-cells.md) |
 | `ToggleColumn::new(Post::featured)`, `on_icon(Icon::Pin)`, `off_icon(Icon::PinOff)`, `visible_for(PostPolicy::feature)` | Post `featured`, in the Publishing group; `tests/posts/editable_cells.rs` | An editor pins a post to the home page from the list as they plan the front page, and a writer's table has no such column, as their form has no field for it. | [Columns](../../../docs/rust/tables/toggle-column.md) |
 | `ToggleColumn::new(AgendaItem::confirmed)` on a nested list, written under the parent record | Agenda item `confirmed`, on a meetup's Agenda page; `tests/events/agenda_pages.rs`, `conformance/http/nested/cell-write.json` | The editors confirm a slot from the list as each speaker agrees, and a slot of another meetup is out of the page's reach. | [Columns](../../../docs/rust/tables/toggle-column.md) |
 | `CheckboxColumn::new(Post::comments_enabled)`, `label("Comments open")` | Post `comments_enabled`, beside its comments' count; `tests/posts/editable_cells.rs` | Whoever may edit a post closes its comments from the list when it draws abuse, and a write over a newer save of the post writes nothing. | [Columns](../../../docs/rust/tables/checkbox-column.md) |
 | `column_group(ColumnGroup::new("Publishing", ..))` | Posts: published, published at and expires on | | [Columns](../../../docs/rust/tables/layout.md) |
 | `IconColumn::boolean` | Post `published` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `true_icon`, `false_icon`, `true_color`, `false_color`, `IconColumn::labels`, `icon_only` | Meetup `online` (`Icon::Video`, `Icon::MapPin`), named "Streamed" or "In the room only" on hover; `tests/events/list.rs` | An organiser tells a streamed meetup from a room-only one without a column of words, and a screen reader hears which. | [Columns](../../../docs/rust/tables/icon-column.md) |
-| `url_with`, `open_url_in_new_tab`, a cell that links to its row's URL in place of the row's link | Meetup `online`, whose camera opens a streamed meetup's stream in a new tab; `tests/events/list.rs` | An organiser checks that a meetup's stream is up from the list, and keeps the list open beside it. | [Columns](../../../docs/rust/tables/icon-column.md) |
+| `url_with`, `open_url_in_new_tab`, a cell that links to its row's URL in place of the row's link | Meetup `online`, whose camera opens a streamed meetup's stream in a separate tab; `tests/events/list.rs` | An organiser checks that a meetup's stream is up from the list, and keeps the list open beside it. | [Columns](../../../docs/rust/tables/icon-column.md) |
 | `IconColumn::icons`, `colors` | Meetup `kind` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `IconColumn::list`, `icons`, `size(IconSize::Small)` | Meetup `audiences` | | [Columns](../../../docs/rust/tables/image-column.md) |
 | `ImageColumn::alt`, `disk`, `image_width(48)`, `image_height(32)` | Post `cover` | Covers are landscape, as the website crops them. | [Columns](../../../docs/rust/tables/image-column.md) |
@@ -905,7 +937,7 @@ Exports follow the list's scope, order and choices. A queued export starts with 
 | A nested resource's `fn export`, placed with `add_export()` in its toolbar, over the parent record's records | Agenda items: a meetup's programme as a CSV file, in the order of its slots; `tests/events/agenda_pages.rs` | The venue prints the evening's programme. | [Resources](../../../docs/rust/resources/exports.md) |
 | The export's dialog: the columns as checkboxes, checked as the table shows them, the formats, the row count, a pending state and a toast | Posts: a partner picks the title, the author, the tags and the comment count; "Reading time", which the list hides until shown, starts unchecked; `tests/posts/export.rs`, `ExportChoice` | Each partner wants a different sheet of the same list, without asking an editor to cut columns by hand. | [Resources](../../../docs/rust/resources/exports.md) |
 | `ExportBulkAction`, the selection's keys through the same scoped export | Subscribers: the readers selected for a sponsor's report, in its toolbar; `tests/audience/export.rs` | A sponsor gets the readers who opted into its edition, never the whole list. | [Resources](../../../docs/rust/resources/exports.md) |
-| `ResourceAbility::Export` and `::Import`: the policy's optional `export` and `import`, with their `view_any` and `create` defaults, checked on the trigger, on every request and in every job | `SubscriberPolicy::export` for admins and moderators; Posts' import, which a viewer's `create` refuses; `tests/audience/export.rs`, `tests/posts/import.rs`, `tests/posts/page_actions.rs` | Editors help with the readers but the mailing list leaves the panel only through the community team, and a viewer, who writes no post, files none from a feed. | [Security](../../../docs/rust/concepts/security.md) |
+| `ResourceAbility::Export` and `::Import`: the policy's optional `export` and `import`, with their `view_any` and `create` defaults, checked on the trigger, on every request before its file and in every job | `SubscriberPolicy::export` for admins and moderators; Posts' import, which a viewer's `create` refuses whatever the file; `tests/audience/export.rs`, `tests/posts/import.rs`, `tests/posts/page_actions.rs`, the HTTP case `imports/refused` | Editors help with the readers but the mailing list leaves the panel only through the community team, and a viewer, who writes no post, files none from a feed. | [Security](../../../docs/rust/concepts/security.md) |
 | A queued export above the row cap, planned by a job before its `queue::batch`, with the download notification for its initiator alone | Posts, above 50,000 rows; `tests/posts/export.rs` runs the recorded plan before checking its six range jobs | A partner's archive audit is too large to stream or plan during a request. | [Resources](../../../docs/rust/resources/exports.md) |
 | Queued exports, runs and imports, and discussion deliveries, under the panel and the tenant of the request that queued them, which each job checks the user still belongs to; their files kept to that tenant | Subscribers: a workbook and a queued Unsubscribe over every match, which a moderator who left The Forge cannot reach; `tests/audience/export.rs` also refuses a moderator moved to the editors' desk before planning, with no batch or key written, and checks a permanently failed plan's "Export failed" notification and frozen-key cleanup; `tests/audience/subscribers.rs` | A title's readers leave with no member who left it, and a job finishes under the title it was asked for. | [Resources](../../../docs/rust/resources/exports.md) |
 | `ExportAction::formats((Xlsx, Csv))`, a workbook always queued, which needs `database_notifications` to boot | Subscribers | The newsletter's mailing service and the sponsors' reports want a workbook, and a quick count wants a CSV file. | [Resources](../../../docs/rust/resources/exports.md) |
@@ -996,7 +1028,7 @@ Lists sort, filter and count in the database using the indexes below. Every fore
 | `authorization_notification`, `authorization_message` | `Feature` on posts, for writers, whose policy says `false` | Writers find Feature on their published posts, and its toast tells them that featuring is up to an editor. | [Actions](../../../docs/rust/actions/results.md) |
 | `rate_limit(Limit::per_hour(5))`, `rate_limited_notification_with` | `SendTestEmail` beside the contact address on Settings | The mail provider never takes the magazine for a spammer, and the warning says when the next test may go. | [Actions](../../../docs/rust/actions/rate-limits.md) |
 | `key_bindings` with `KeyBinding` and `Key`, written in UI SDK's syntax and run on the row that has the focus; the boot's refusal of two actions of one page on one binding | `Publish` on posts (`alt+shift+p`), `Approve` on comments (`a`); the refusals in `tests/panel/boot_check.rs`, on resources of that test | Editors publish from the list without reaching for the mouse, and moderators clear the queue one key per comment. | [Actions](../../../docs/rust/actions/key-bindings.md) |
-| An action's address, `action_url`, opened after the page authorizes it | The reviewer's notification: "Review now" opens `Publish` on the post | A reviewer goes from the notification to the decision in one click, and a user who may not publish is refused instead of shown a modal. | [Actions](../../../docs/rust/resources/linking.md) |
+| An action's address, `action_url`, opened after the page authorizes it | The review action in the reviewer's notification opens `Publish` on the post | A reviewer goes from the notification to the decision in one click, and a user who may not publish is refused instead of shown a modal. | [Actions](../../../docs/rust/resources/linking.md) |
 | `ActionGroup`, `EditAction`, `DeleteAction` | The rows of Posts and Meetups | | [Actions](../../../docs/rust/actions/built-in-actions.md) |
 | A group's section, `ActionGroup::group` with a `label` | The post rows' menu: "Editorial", with `Feature`, `ChangeAuthor` and `CopyCategoryToSelected`, apart from Open original, Edit and Delete | An editor's decisions about a post stay apart from its links and its deletion. | [Actions](../../../docs/rust/actions/placing-actions.md) |
 | `button_group()`, an icon button outlined in its color | Comments: `Approve` and `MarkAsSpam` joined | Each comment calls for one decision, show it or hide it, and the pair reads as one control. | [Actions](../../../docs/rust/actions/placing-actions.md) |

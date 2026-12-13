@@ -44,7 +44,9 @@
             [data-halogen-shell="auth"] .field { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem; font-weight: 500; }
             [data-halogen-shell="auth"] input:not([type="checkbox"]) { height: var(--control-h); padding-inline: 0.75rem; border: 1px solid var(--input); border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-weight: 400; }
             [data-halogen-shell="auth"] input:focus-visible, [data-halogen-shell="auth"] button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-            [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+            [data-halogen-shell="auth"] .check { display: flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); font-size: 0.875rem; }
+            [data-halogen-shell="auth"] .check input { position: relative; }
+            [data-halogen-shell="auth"] .check input::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--hit)) / 2)); }
             [data-halogen-shell="auth"] .error { margin: 0; color: var(--danger-text); font-weight: 400; }
             [data-halogen-shell="auth"] button { height: var(--control-h); border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 500; cursor: pointer; }
             @media (min-width: 40rem) { [data-breakpoint="sm"] .sidebar { display: flex; } }
@@ -96,7 +98,8 @@
         {#
             The login, the password and "Remember me", labelled as the page's form labels them, or else as Halogen's
             catalog does, with the error and the old input that a refused login flashes. A form of the host's that asks
-            for more gets its other fields' errors back once the bundle runs.
+            for more gets its other fields' errors back once the bundle runs. The errors come from the page's props, since
+            Inertia takes them from the session as it builds the page, before this view reads it.
         #}
         {% set translations = page.props.translations or {} %}
         {% set login_field = page.props.panel.loginField %}
@@ -104,7 +107,7 @@
         {% set login = components|selectattr("name", "eq", login_field)|first %}
         {% set password = components|selectattr("name", "eq", "password")|first %}
         {% set remember = components|selectattr("name", "eq", "remember")|first %}
-        {% set login_error = page.props.errors[login_field] %}
+        {% set login_error = (page.props.errors or {})[login_field] %}
         <div data-halogen-shell="auth">
             <form class="card" method="post" action="{{ page.props.url }}" data-halogen-login>
                 {{ csrf_field() }}

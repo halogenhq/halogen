@@ -35,6 +35,10 @@ export function useRenderHook(hook: Hook): RenderHookComponent[] {
     return renderHooksOn(usePage()).filter((item) => item.hook === hook);
 }
 
+export function needsHeadingProps(item: RenderHookComponent) {
+    return item.propsKey != null && (item.hook === 'pageHeaderHeadingBefore' || item.hook === 'pageHeaderHeadingAfter');
+}
+
 /** The components that render in any hook on `page`. */
 export function renderHooksOn(page: Page): RenderHookComponent[] {
     const { panel, resource } = page.props as {

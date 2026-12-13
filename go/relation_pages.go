@@ -311,6 +311,9 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
+	if err := mp.labelCells(r, listing.Records); err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	table := schema.RelationManagerTable{
 		Resource:      declared,
 		OptionLabels:  schema.OptionLabels{},
@@ -362,7 +365,7 @@ func (mp *managed[U]) table(r *web.Request, page recordPage) (schema.RelationMan
 		table.Resource.Table.ToolbarActions = []schema.ActionItem{}
 		return table, nil
 	}
-	versions, err := mp.recordVersions(r, listing.Rows)
+	versions, err := mp.recordVersions(r, listing.Rows, hasEditableCells(declared.Table))
 	if err != nil {
 		return schema.RelationManagerTable{}, err
 	}
@@ -448,7 +451,7 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 			relationship.Preload = new(true)
 		}
 		field := &schema.Select{
-			FieldBase:    schema.FieldBase{Name: linkedField, Label: Title(mp.resource.Labels().PluralModelLabel), Required: true},
+			FieldBase:    schema.FieldBase{Name: linkedField, Label: Title(mp.resource.Labels().In(r).PluralModelLabel), Required: true},
 			Multiple:     new(true),
 			Relationship: relationship,
 		}

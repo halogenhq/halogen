@@ -1,0 +1,31 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An editor can clear a category unless a subsection depends on it. A contributor has no such cell and an ordinary text input has no relationship options.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/1/columns/category_id", "from": "/admin/forge/posts", "headers": { "Accept": "application/json" }, "json": { "value": null } },
+            "response": { "status": 422, "json": { "errors": { "subcategory_id": "$any", "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/9/columns/category_id", "from": "/admin/forge/posts", "headers": { "Accept": "application/json" }, "json": { "value": null } },
+            "response": { "status": 302, "redirect": "/admin/forge/posts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/9/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit", "props": { "record": { "category_id": null, "$etc": true }, "$etc": true } }
+        },
+        {
+            "request": { "method": "PATCH", "path": "/admin/forge/posts/1/columns/category_id", "persona": "contributor", "json": { "value": null } },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/columns/reading_time/options", "headers": { "Accept": "application/json" } },
+            "response": { "status": 404 }
+        }
+    ]
+}

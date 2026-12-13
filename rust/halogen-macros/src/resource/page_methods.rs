@@ -450,7 +450,9 @@ mod tests {
                 code.contains("PostResource :: page_heading (page , user , & self . configuration)"),
                 "{code}"
             );
-            let heading = &code[code.find("fn page_heading").unwrap()..code.find("fn header_widgets").unwrap()];
+            // The title and key methods downcast their own records independently of the heading.
+            let heading = page_heading(declaration).unwrap().to_string();
+            assert!(code.contains(&heading), "{code}");
             assert!(!heading.contains("downcast"), "{heading}");
             assert!(!code.contains("has_record_headings"), "{code}");
         });
@@ -472,6 +474,8 @@ mod tests {
                 code.contains("PostResource :: page_heading (page , user , & self . configuration) . await"),
                 "{code}"
             );
+            let heading = page_heading(declaration).unwrap().to_string();
+            assert!(heading.contains("downcast_ref :: < ResourceModel >"), "{heading}");
             assert!(
                 code.contains("fn has_record_headings (& self) -> bool { true }"),
                 "{code}"

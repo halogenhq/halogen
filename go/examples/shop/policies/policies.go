@@ -62,6 +62,20 @@ func DeleteProduct(*models.Product) auth.Ability[models.User] {
 
 //#endregion tutorial/roles/2
 
+//#region tables/trashed-filter/3
+
+// RestoreProduct lets an admin return a product to the catalog.
+func RestoreProduct(*models.Product) auth.Ability[models.User] {
+	return keepsCatalog
+}
+
+// ForceDeleteProduct lets an admin permanently remove a deleted product.
+func ForceDeleteProduct(*models.Product) auth.Ability[models.User] {
+	return keepsCatalog
+}
+
+//#endregion tables/trashed-filter/3
+
 //#region tutorial/roles/1
 
 // keepsCatalog allows the admins, who keep the catalog.

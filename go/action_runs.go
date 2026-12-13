@@ -203,6 +203,9 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 // says so. A URL action shows where it leads, and is hidden on a record
 // whose URL isn't one that the panel opens.
 func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
+	if pg.panel.IsGuestRead(r) {
+		return nil, nil
+	}
 	if action.Visible != nil && !action.Visible(r, record) {
 		return nil, nil
 	}
@@ -650,7 +653,8 @@ func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record a
 		return web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 
-	return pg.authorizeAction(r, action, record)
+	_, precognitive := precognitionOf(r)
+	return pg.panel.CheckAction(r, action.Schema, pg.authorizeAction(r, action, record), precognitive)
 }
 
 // runTransaction runs run in a database transaction, which a run that
@@ -685,7 +689,7 @@ func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, recor
 		return nil, err
 	}
 	if version.String() != query.Get("version") {
-		label := pg.resource.Labels().ModelLabel
+		label := pg.resource.Labels().In(ctx).ModelLabel
 		return nil, web.Errorf(http.StatusConflict, "%s", pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label}))
 	}
 
@@ -844,6 +848,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.CheckAction(r, action.Schema, nil, false); err != nil {
+		return web.Fail(err)
+	}
 	r = r.WithContext(context.WithValue(r.Context(), batchKey{}, str.ULID()))
 	run, err := r.Bind[bulkRun]()
 	if err != nil {
@@ -870,6 +877,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	r = pg.collectUndo(r, action)
 	outcome := schema.BulkOutcome{Records: []schema.RecordOutcome{}}
 	trace := newTrace(pg.resource, action.Schema.Name)
+	if action.HandleCollection != nil {
+		return pg.runCollection(r, trace, action, keys, run.Versions, input)
+	}
 	if action.Atomic {
 		outcome.Records = pg.runAtomic(r, trace, action, keys, run.Versions, input)
 	} else {
@@ -1262,6 +1272,9 @@ func (pg *resourcePages[U]) formAction(r *web.Request) *web.Response {
 // user may see, and keeps of what it changed the values of the fields that
 // they may change and how the page shows those that they may see.
 func (p *Panel[U]) runFormAction(r *web.Request, action bind.FormAction, reach reach, state map[string]jsontext.Value) (schema.FormActionResult, error) {
+	if err := p.CheckAction(r, action.Schema.Action, nil, false); err != nil {
+		return schema.FormActionResult{}, err
+	}
 	values := maps.Clone(state)
 	maps.DeleteFunc(values, func(name string, _ jsontext.Value) bool { return !reach.isShown(name) })
 	if values == nil {
@@ -1418,7 +1431,7 @@ func (pg *resourcePages[U]) prepare(r *web.Request, action *bind.Action) (any, e
 		return nil, err
 	}
 
-	return input, checkChosen(r, pg.resource, action.Inputs, input)
+	return pg.withSelection(r, action, input, checkChosen(r, pg.resource, action.Inputs, input))
 }
 
 // checkChosen checks that each relationship select of a modal's inputs

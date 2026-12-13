@@ -1,0 +1,31 @@
+package admin
+
+//#region users-and-access/password-confirmation/3
+import (
+	"testing"
+
+	"go.laravel.com/eventtest"
+
+	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/halogentest"
+
+	"shop/database/factories"
+	"shop/tests"
+)
+
+func TestConfirmPassword(t *testing.T) {
+	client := tests.New(t)
+	events := eventtest.New(client)
+	user := client.Create(factories.User)
+	browser := client.ActingAs(&user).Client
+	halogentest.ConfirmPassword(browser, "/admin", "wrong").AssertUnprocessable().AssertInvalid("password")
+	halogentest.AssertSecurityEvent(t, events, func(e auth.PasswordConfirmationFailed) bool {
+		return e.Actor == user.AuthIdentifier()
+	})
+	halogentest.ConfirmPassword(browser, "/admin", "password").AssertRedirect("/admin")
+	halogentest.AssertSecurityEvent(t, events, func(e auth.PasswordConfirmed) bool {
+		return e.Actor == user.AuthIdentifier()
+	})
+}
+
+//#endregion users-and-access/password-confirmation/3

@@ -66,12 +66,16 @@ func (r *Resource[M, U]) lazyStates(req *web.Request, query schema.TableQuery, k
 		records = listing.Rows
 	} else {
 		query.Sort = slices.DeleteFunc(slices.Clone(query.Sort), func(level schema.SortLevel) bool { return slices.Contains(withheld, level.Name) })
-		builder, _, err := bind.List(req, r.trashScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, r.withCount)
+		filtered := r.aggregateQueries(req, list.Aggregates)
+		builder, _, err := bind.List(req, r.trashScope(req, query).WhereIn(r.routeKey, keys), list, query, r.keyColumn, filtered)
 		if err != nil {
 			return nil, err
 		}
 		found, err := builder.Limit(len(keys)).Get(req)
 		if err != nil {
+			return nil, err
+		}
+		if err := r.loadAggregates(req, found, list.Aggregates, filtered); err != nil {
 			return nil, err
 		}
 		for i := range found {

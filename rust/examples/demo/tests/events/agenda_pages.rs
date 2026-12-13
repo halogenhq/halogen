@@ -228,6 +228,17 @@ async fn a_write_of_the_meetups_slots_reloads_its_agenda_badge(app: Application)
     // The slots' writes under the meetup arrive on the channel of its agenda's path.
     let channel = format!("halogen.admin.forge.meetups;{};agenda-items", hanoi.id);
 
+    let subscribe = |name: &str| {
+        app.post("/admin/forge/broadcasting/auth")
+            .json(json!({ "socket_id": "1234.5678", "channel_name": format!("private-{name}") }))
+            .acting_as_staff(&editor)
+    };
+    subscribe(&channel).await.assert_ok();
+    subscribe("halogen.admin.forge.agenda-items").await.assert_forbidden();
+    subscribe("halogen.admin.forge.meetups;0;agenda-items")
+        .await
+        .assert_forbidden();
+
     for page in [
         app.halogen()
             .tenant(&forge)

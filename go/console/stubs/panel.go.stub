@@ -1,4 +1,4 @@
-// Package {{.Package}} is the application's admin panel.
+// Package {{.Package}} is the application's {{.Title}} panel.
 package {{.Package}}
 
 import (
@@ -13,25 +13,25 @@ import (
 	"{{.Module}}/models"
 )
 
-// Panel returns the admin panel at /{{.Package}}, which {{.RendererName}} draws.
+// Panel returns the {{.Title}} panel at /{{.ID}}, which {{.RendererName}} draws.
 // List it in Packages in bootstrap/app.go, after {{.RendererName}}.New(){{if .Notifications}} and
 // Notifications{{end}}.
 func Panel() *halogen.Panel[models.User] {
-	return halogen.NewPanel("{{.Package}}", viewPanel()).
+	return halogen.NewPanel("{{.ID}}", viewPanel()).
 		Renderer({{.RendererName}}.New()){{if .Notifications}}.
 		DatabaseNotifications(Notifications){{end}}
 }
 
 // viewPanel lets signed-in users in while the application runs locally or
 // in its tests, and nobody in any other environment. Replace it with the
-// application's own rule, such as an admin role, before deploying.
+// application's own rule, such as a role, before deploying.
 func viewPanel() auth.Ability[models.User] {
 	return func(ctx context.Context, _ *models.User) error {
 		switch config.From(ctx).App.Env {
 		case config.Local, config.Testing:
 			return nil
 		default:
-			return auth.Deny("The admin panel admits nobody outside local development and tests until the application sets its access rule.")
+			return auth.Deny("The {{.Title}} panel admits nobody outside local development and tests until the application sets its access rule.")
 		}
 	}
 }

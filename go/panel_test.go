@@ -119,7 +119,7 @@ func TestAPanelWithTenantsRefusesUsersOfNoTenantAndAResourceThatNoTenantOwns(t *
 
 	message := boot(t, halogen.NewPanel("admin", everyone()).Tenant[publication]().Resources(posts))
 	for _, want := range []string{
-		`its users belong to no tenants: implement halogen.HasTenants[publication] on user`,
+		`its users belong to no tenants: implement tenancy.HasTenants[publication] on user`,
 		`the admin panel's posts resource doesn't say which tenant owns its records`,
 	} {
 		if !strings.Contains(message, want) {

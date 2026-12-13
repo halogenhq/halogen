@@ -1,5 +1,6 @@
 package admin
 
+//#region actions/bulk-actions/1
 import (
 	"context"
 
@@ -12,29 +13,6 @@ import (
 	"shop/models"
 	"shop/policies"
 )
-
-// MarkAsShipped hands a pending or processing order to the carrier, from its
-// row.
-type MarkAsShipped struct{}
-
-// Definition shows the action with a truck.
-func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
-	return d.Icon("truck")
-}
-
-// Authorize lets the team ship an open order.
-func (MarkAsShipped) Authorize(ctx context.Context, user *models.User, order *models.Order) error {
-	return policies.ShipOrder(order)(ctx, user)
-}
-
-// Handle ships order, with a toast that names it.
-func (MarkAsShipped) Handle(ctx context.Context, order *models.Order, _ *models.User, _ struct{}) (*action.Result, error) {
-	if err := ship(ctx, order); err != nil {
-		return nil, err
-	}
-
-	return action.Success("Order #" + order.Number + " shipped."), nil
-}
 
 // MarkSelectedAsShipped hands every selected order that is still open to the
 // carrier, and skips the others.
@@ -58,7 +36,31 @@ func (MarkSelectedAsShipped) Handle(ctx context.Context, order *models.Order, _ 
 	return ship(ctx, order)
 }
 
-// ship marks order shipped now.
 func ship(ctx context.Context, order *models.Order) error {
 	return model.Update(ctx, order, db.Values{"status": models.OrderStatusShipped, "shipped_at": date.Now(ctx).UTC()})
+}
+
+//#endregion actions/bulk-actions/1
+
+// MarkAsShipped hands a pending or processing order to the carrier, from its
+// row.
+type MarkAsShipped struct{}
+
+// Definition shows the action with a truck.
+func (MarkAsShipped) Definition(d *action.Definition[models.Order, struct{}]) *action.Definition[models.Order, struct{}] {
+	return d.Icon("truck")
+}
+
+// Authorize lets the team ship an open order.
+func (MarkAsShipped) Authorize(ctx context.Context, user *models.User, order *models.Order) error {
+	return policies.ShipOrder(order)(ctx, user)
+}
+
+// Handle ships order, with a toast that names it.
+func (MarkAsShipped) Handle(ctx context.Context, order *models.Order, _ *models.User, _ struct{}) (*action.Result, error) {
+	if err := ship(ctx, order); err != nil {
+		return nil, err
+	}
+
+	return action.Success("Order #" + order.Number + " shipped."), nil
 }

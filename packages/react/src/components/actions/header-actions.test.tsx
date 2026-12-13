@@ -93,6 +93,22 @@ describe('ResourceHeaderActions', () => {
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
 
+    it("waits for the list's deferred props before posting an action", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        render(<ResourceHeaderActions resource={resource} actions={[sync]} states={{ 'sync-partner-feed': {} }} />);
+        const detail = { visit: { method: 'get', only: ['tabCounts'] } };
+        document.dispatchEvent(new CustomEvent('inertia:start', { detail }));
+        try {
+            fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
+            await new Promise((resolve) => setTimeout(resolve));
+            expect(post).not.toHaveBeenCalled();
+        } finally {
+            document.dispatchEvent(new CustomEvent('inertia:finish', { detail }));
+        }
+        await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+        expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
+    });
+
     it("exports the checked columns of every record that the list's query selects, rather than its page", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(<ResourceHeaderActions resource={resource} actions={[exporting]} states={{ export: {} }} />);

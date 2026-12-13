@@ -90,6 +90,7 @@ describe('SubNavigation', () => {
             { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
             { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
         ];
+        // A new element each time, as the page's new props render it: the mocked `usePage` subscribes to nothing.
         const page = () => (
             <SubNavigation items={members}>
                 <p>The settings</p>

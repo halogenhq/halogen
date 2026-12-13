@@ -78,7 +78,7 @@ afterEach(() => {
 describe("a host's page", () => {
     it("keeps the server's header actions beside what its own layout gives", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const { layout } = await hostPage('CalendarPage', [share]);
+        const { layout } = await hostPage('CalendarPage', [share], { actionStates: { [share.name]: {} } });
 
         expect(layout.title).toBe('Calendar');
         expect(layout.breadcrumbs).toEqual([{ title: 'Calendar', href: '/admin/calendar' }]);

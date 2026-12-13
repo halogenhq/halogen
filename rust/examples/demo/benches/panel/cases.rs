@@ -10,12 +10,13 @@ use halogen::action::DeleteBulkAction;
 use halogen::export::MAX_ROWS;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
-use laravel::model::row;
+use laravel::model::{create, row};
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 use laravel::{queue, storage};
 
+use crate::plans;
 use crate::report::{Case, Failed, Scale, thousands};
 use crate::seed::forge;
 use crate::{HEAP, QUERIES, Settings};
@@ -48,6 +49,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     let panel = || app.halogen::<User>().tenant(&forge);
     let mut run = Run {
         settings,
+        indexes: plans::Indexes::of(&settings.engine).await?,
         scale: Scale {
             rows,
             seed_seconds,
@@ -56,9 +58,32 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         },
     };
 
-    // The subscribers: the long list the community team works in, at its defaults, searched, sorted and filtered.
-    run.measure("subscribers: list", async |_| {
-        Ok(visit(
+    // The subscribers: the long list the community team works in, at its defaults, searched, sorted and filtered. The
+    // list loads its records after its page (`lazy_loaded`), so each case measures the partial reload that the
+    // browser makes for them once the page is in, which runs the list's queries.
+    let page = visit(
+        panel()
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
+            .with_multi_factor_challenge_passed(&moderator),
+    )
+    .await
+    .assert_inertia();
+    let records = page
+        .page()
+        .metadata
+        .deferred_props
+        .values()
+        .find(|props| props.iter().any(|prop| prop == "records"))
+        .map(|props| props.join(","))
+        .ok_or_else(|| laravel::Error::msg("the subscribers list loads its records with its page"))?;
+    let reload = |request: TestRequest| {
+        visit(request)
+            .header("x-inertia-partial-component", "Halogen/Resources/Index")
+            .header("x-inertia-partial-data", &records)
+    };
+    run.visit("subscribers: list", async |_| {
+        Ok(reload(
             panel()
                 .index::<SubscriberResource>()
                 .acting_as(&moderator)
@@ -66,8 +91,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("subscribers: search", async |_| {
-        Ok(visit(
+    run.visit("subscribers: search", async |_| {
+        Ok(reload(
             panel()
                 .search("pham")
                 .index::<SubscriberResource>()
@@ -76,8 +101,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("subscribers: sort by name", async |_| {
-        Ok(visit(
+    run.visit("subscribers: sort by name", async |_| {
+        Ok(reload(
             panel()
                 .sort_computed("name", SortDirection::Asc)
                 .index::<SubscriberResource>()
@@ -86,11 +111,11 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("subscribers: filter", async |_| {
+    run.visit("subscribers: filter", async |_| {
         let list = panel()
             .filter(Subscriber::status, SubscriberStatus::Pending)
             .filter(Subscriber::confirmed_at, false);
-        Ok(visit(
+        Ok(reload(
             list.index::<SubscriberResource>()
                 .acting_as(&moderator)
                 .with_multi_factor_challenge_passed(&moderator),
@@ -99,8 +124,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     .await;
     // A page deep in the list, turned from the one before it, which carries the total that the list counted.
     let readers = Subscriber::query().count().await?;
-    run.measure("subscribers: deep page", async |_| {
-        Ok(visit(
+    run.visit("subscribers: deep page", async |_| {
+        Ok(reload(
             panel()
                 .query([("page", (readers / 50 / 2).max(1)), ("total", readers)])
                 .index::<SubscriberResource>()
@@ -165,7 +190,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     }
 
     // The posts: the editors' list, numbered and counted, searched, sorted and filtered, and the bell's reload.
-    run.measure("posts: list", async |_| {
+    run.visit("posts: list", async |_| {
         Ok(visit(
             panel()
                 .index::<PostResource>()
@@ -174,7 +199,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("posts: search", async |_| {
+    run.visit("posts: search", async |_| {
         Ok(visit(
             panel()
                 .search("kubernetes")
@@ -184,7 +209,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("posts: search an author", async |_| {
+    run.visit("posts: search an author", async |_| {
         Ok(visit(
             panel()
                 .search("linh tran")
@@ -194,9 +219,45 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
+    // A reader's dish, searched as an editor types it, without its accents, which the full-text index folds. No seeded
+    // post names it, so the case files one and takes it away after.
+    let title = "Phở Hà Nội, from the stall to the stack";
+    let pho = create!(Post {
+        publication_id: forge.id,
+        user_id: admin.id,
+        title,
+        slug: "pho-ha-noi-from-the-stall-to-the-stack",
+        excerpt: Some(title.to_owned()),
+        content: Some(format!("<p>{title}.</p>")),
+    })
+    .await?;
+    let search_pho = || {
+        visit(
+            panel()
+                .search("pho")
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        )
+    };
+    run.visit("posts: search for pho", async |_| Ok(search_pho())).await;
+    let shown = search_pho().await;
+    let found = serde_json::from_str::<serde_json::Value>(&shown.text())
+        .ok()
+        .and_then(|page| {
+            page.pointer("/props/records/data")?
+                .as_array()
+                .map(|records| records.iter().any(|record| record["id"].as_i64() == Some(pho.id)))
+        })
+        .unwrap_or_default();
+    if !found {
+        run.fail("posts: search for pho", format!("didn't find \"{title}\""));
+    }
+    Post::query().filter(Post::id.eq(pho.id)).delete().await?;
+
     // The oldest posts, on the list's last page, which the list reads from its end.
     let total = Post::query().count().await?;
-    run.measure("posts: last page", async |_| {
+    run.visit("posts: last page", async |_| {
         Ok(visit(
             panel()
                 .query([("page", total.div_ceil(10).max(1)), ("total", total)])
@@ -206,7 +267,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("posts: sort by title", async |_| {
+    run.visit("posts: sort by title", async |_| {
         Ok(visit(
             panel()
                 .sort(Post::title, SortDirection::Asc)
@@ -216,7 +277,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("posts: filter", async |_| {
+    run.visit("posts: filter", async |_| {
         Ok(visit(
             panel()
                 .filter(Post::published, true)
@@ -226,7 +287,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         ))
     })
     .await;
-    run.measure("posts: bell reload", async |_| {
+    run.visit("posts: bell reload", async |_| {
         Ok(visit(
             panel()
                 .index::<PostResource>()
@@ -238,7 +299,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     })
     .await;
     let post: i64 = Post::query().max(Post::id).await?.unwrap_or_default();
-    run.measure("posts: edit", async |_| {
+    run.visit("posts: edit", async |_| {
         Ok(visit(
             panel()
                 .edit::<PostResource>(post)
@@ -312,19 +373,21 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         );
     }
 
-    // The moderation queue, whose Post filter and tab badges read the posts and the comments.
-    run.measure("comments: list", async |_| {
+    // The moderation queue, whose Post filter and tab badges read the posts and the comments. The moderator's default
+    // view, their spam sweep, redirects the list to its tab, which the browser follows.
+    run.visit("comments: list", async |_| {
         Ok(visit(
             panel()
                 .index::<CommentResource>()
                 .acting_as(&moderator)
                 .with_multi_factor_challenge_passed(&moderator),
-        ))
+        )
+        .follow_redirects())
     })
     .await;
 
     // The dashboard, whose widgets aggregate the posts, the comments and the subscribers.
-    run.measure("dashboard", async |_| {
+    run.visit("dashboard", async |_| {
         Ok(visit(
             app.get("/admin/forge")
                 .acting_as(&admin)
@@ -347,11 +410,24 @@ async fn staff(role: Role) -> laravel::Result<User> {
 
 struct Run<'a> {
     settings: &'a Settings,
+    indexes: Option<plans::Indexes>,
     scale: Scale,
 }
 
 impl Run<'_> {
-    /// Measures the case `name` and returns its numbers, or records why it failed.
+    /// Measures the visit `name`, an Inertia page the panel answers with, and returns its numbers, or records why it
+    /// failed.
+    async fn visit(
+        &mut self,
+        name: &str,
+        request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
+    ) -> Option<&mut Case> {
+        let case = self.sample(name, Answer::Page, request, async || Ok(())).await;
+        self.record(name, case)
+    }
+
+    /// Measures the write or the download `name`, which the panel answers with a redirect or a file, and returns its
+    /// numbers, or records why it failed.
     async fn measure(
         &mut self,
         name: &str,
@@ -368,8 +444,19 @@ impl Run<'_> {
         request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
         then: impl AsyncFnMut() -> laravel::Result<()>,
     ) -> Option<&mut Case> {
-        match self.sample(name, request, then).await {
+        let case = self.sample(name, Answer::Done, request, then).await;
+        self.record(name, case)
+    }
+
+    /// Keeps the numbers of the case `name`, and fails it when it didn't answer, or when one of its plans lacks
+    /// an index that it counts on.
+    fn record(&mut self, name: &str, case: laravel::Result<Case>) -> Option<&mut Case> {
+        match case {
             Ok(case) => {
+                let (engine, rows, indexes) = (&self.settings.engine, self.scale.rows, self.indexes.as_ref());
+                if let Err(error) = plans::check(engine, name, rows, &case.plans, indexes) {
+                    self.fail(name, error);
+                }
                 self.scale.cases.push(case);
                 self.scale.cases.last_mut()
             }
@@ -394,6 +481,7 @@ impl Run<'_> {
     async fn sample(
         &self,
         name: &str,
+        answer: Answer,
         mut request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
         mut then: impl AsyncFnMut() -> laravel::Result<()>,
     ) -> laravel::Result<Case> {
@@ -404,7 +492,9 @@ impl Run<'_> {
             ..
         } = *self.settings;
         let started = Instant::now();
-        check(&request(0).await?.await)?;
+        let first = request(0).await?;
+        let (response, statements) = plans::capture(async { first.await }).await;
+        check(&response, answer)?;
         then().await?;
 
         let (mut times, mut queries, mut heap) = (Vec::new(), Vec::new(), Vec::new());
@@ -417,7 +507,7 @@ impl Run<'_> {
             let live = HEAP.start();
             let began = Instant::now();
             let response = request.await;
-            check(&response)?;
+            check(&response, answer)?;
             then().await?;
             times.push(began.elapsed());
             heap.push(HEAP.peak_since(live));
@@ -437,17 +527,34 @@ impl Run<'_> {
             gzip_bytes: crate::bundle::gzip_len(&payload),
             peak_heap_kb: percentile(&sorted(heap), 50) / 1024,
             rows: None,
+            plans: plans::explain(&self.settings.engine, statements).await,
         })
     }
 }
 
+/// What a case's request answers with when it works.
+#[derive(Clone, Copy)]
+enum Answer {
+    /// The Inertia page a visit asked for.
+    Page,
+    /// The redirect or the file of a write.
+    Done,
+}
+
 /// Fails the case on a response that isn't the page, the file or the redirect it expects, with the error behind it.
-fn check(response: &TestResponse) -> laravel::Result<()> {
+fn check(response: &TestResponse, answer: Answer) -> laravel::Result<()> {
     let status = response.status();
-    match (status.is_success() || status.is_redirection(), response.error()) {
+    let answered = match answer {
+        Answer::Page => status.as_u16() == 200 && response.header("x-inertia") == Some("true"),
+        Answer::Done => status.is_success() || status.is_redirection(),
+    };
+    match (answered, response.error()) {
         (true, _) => Ok(()),
         (false, Some(error)) => Err(laravel::Error::msg(format!("answered {status}: {error}"))),
-        (false, None) => Err(laravel::Error::msg(format!("answered {status}"))),
+        (false, None) => match response.header("location") {
+            Some(location) => Err(laravel::Error::msg(format!("answered {status}, to {location}"))),
+            None => Err(laravel::Error::msg(format!("answered {status}"))),
+        },
     }
 }
 

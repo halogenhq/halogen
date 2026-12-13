@@ -76,6 +76,11 @@ type CalendarQuery struct {
 // those the user reaches on the posts list, so a writer sees only their
 // own, and a post that was unpublished keeps its publication time but is no
 // longer out.
+//
+// The contributors' portal registers a value without the staff's posts and
+// meetups resources: its month shows the meetups alone, which writers pitch
+// their posts around, with no links, since the posts that are out and the
+// meetups' own pages are the staff's, in /admin.
 type CalendarPage struct {
 	posts   *halogen.Resource[models.Post, models.User]
 	meetups *halogen.Resource[models.Meetup, models.User]
@@ -92,7 +97,7 @@ func Calendar(posts *halogen.Resource[models.Post, models.User], meetups *haloge
 		NavigationGroup(deskEvents).
 		NavigationSort(3).
 		MaxContentWidth(schema.WidthFull).
-		NavigationBadgeFunc(weekBadge).
+		NavigationBadgeFunc(WeekBadge("Meetups this week")).
 		Handler(MoveMeetup{})
 }
 
@@ -121,13 +126,15 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 		first = date.Date{Year: today.Year, Month: today.Month, Day: 1}
 	}
 	from, to := first.In(zone).UTC(), first.AddMonths(1).In(zone).UTC()
-	posts, err := c.posts.ScopedQuery(ctx).
-		WhereEq("published", true).
-		WhereGe("published_at", from).
-		WhereLt("published_at", to).
-		Get(ctx)
-	if err != nil {
-		return CalendarProps{}, err
+	var posts []models.Post
+	if c.posts != nil {
+		if posts, err = c.posts.ScopedQuery(ctx).
+			WhereEq("published", true).
+			WhereGe("published_at", from).
+			WhereLt("published_at", to).
+			Get(ctx); err != nil {
+			return CalendarProps{}, err
+		}
 	}
 	meetups, err := model.Query[models.Meetup]().WhereGe("starts_at", from).WhereLt("starts_at", to).Get(ctx)
 	if err != nil {
@@ -147,9 +154,11 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 	}
 	for _, meetup := range meetups {
 		event := newEvent("meetup", meetup.Title, meetup.StartsAt, nil, nil)
-		organises, err := auth.Allows(ctx, user, policies.UpdateMeetup(&meetup))
-		if err != nil {
-			return CalendarProps{}, err
+		organises := false
+		if c.meetups != nil {
+			if organises, err = auth.Allows(ctx, user, policies.UpdateMeetup(&meetup)); err != nil {
+				return CalendarProps{}, err
+			}
 		}
 		if organises {
 			url, err := c.meetups.EditURL(ctx, &meetup)
@@ -168,7 +177,7 @@ func (c CalendarPage) Props(ctx context.Context, user *models.User, query Calend
 		NextMonth:     first.AddMonths(1).Format("2006-01"),
 		Weeks:         weeks(first, events, zone),
 	}
-	if canMoveMeetups(user) {
+	if c.meetups != nil && canMoveMeetups(user) {
 		url, err := halogen.HandlerURL(ctx, c, MoveMeetup{})
 		if err != nil {
 			return CalendarProps{}, err
@@ -237,9 +246,25 @@ func sinceMonday(day date.Date) int {
 	return (int(day.Weekday()) + 6) % 7
 }
 
-// weekBadge counts the meetups of the next seven days, which organisers and
-// writers plan around, from today in the panel's time zone.
-func weekBadge(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
+// WeekBadge returns the badge that counts the meetups of the next seven
+// days, which organisers and writers plan around, from today in the panel's
+// time zone, with tooltip, which each panel words in its own language: words,
+// or a catalog's label.
+func WeekBadge[T i18n.Words](tooltip T) func(ctx context.Context, user *models.User) (*schema.NavigationBadge, error) {
+	return func(ctx context.Context, _ *models.User) (*schema.NavigationBadge, error) {
+		var words string
+		switch tooltip := any(tooltip).(type) {
+		case i18n.Label:
+			words = tooltip.Message(ctx)
+		case string:
+			words = tooltip
+		}
+		return weekBadge(ctx, words)
+	}
+}
+
+// weekBadge counts the meetups of the next seven days, with tooltip.
+func weekBadge(ctx context.Context, tooltip string) (*schema.NavigationBadge, error) {
 	zone := i18n.Timezone(ctx)
 	today := date.TodayIn(ctx, zone)
 	meetups, err := model.Query[models.Meetup]().
@@ -250,7 +275,7 @@ func weekBadge(ctx context.Context, _ *models.User) (*schema.NavigationBadge, er
 		return nil, err
 	}
 
-	return &schema.NavigationBadge{Label: fmt.Sprint(meetups), Tooltip: new("Meetups this week")}, nil
+	return &schema.NavigationBadge{Label: fmt.Sprint(meetups), Tooltip: &tooltip}, nil
 }
 
 // MoveMeetupInput is the meetup that an organiser drops on another day of

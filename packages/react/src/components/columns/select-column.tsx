@@ -1,5 +1,5 @@
 import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core';
-import { useState } from 'react';
+import { useId, useState, type Ref } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
@@ -69,20 +69,12 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                     }}
                     disabled={disabled}
                 >
-                    <ComboboxTrigger
+                    <CellTrigger
                         ref={setButton}
-                        aria-label={column.label}
-                        aria-invalid={!!error}
-                        render={
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal"
-                            />
-                        }
-                    >
-                        <span className="truncate">{labels[chosen] ?? placeholder}</span>
-                    </ComboboxTrigger>
+                        label={column.label}
+                        value={labels[chosen] ?? placeholder}
+                        invalid={!!error}
+                    />
                     <ComboboxContent anchor={button}>
                         <ComboboxInput
                             autoFocus
@@ -184,20 +176,7 @@ function RelationshipCell({
                 }}
                 disabled={disabled || optionsUrl === undefined}
             >
-                <ComboboxTrigger
-                    ref={setButton}
-                    aria-label={column.label}
-                    aria-invalid={!!error}
-                    render={
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal"
-                        />
-                    }
-                >
-                    <span className="truncate">{chosen === '' ? placeholder : labelFor(chosen)}</span>
-                </ComboboxTrigger>
+                <CellTrigger ref={setButton} label={column.label} value={labelFor(chosen)} invalid={!!error} />
                 <ComboboxContent anchor={button}>
                     {column.searchableOptions === true && (
                         <ComboboxInput
@@ -226,5 +205,39 @@ function RelationshipCell({
                 </ComboboxContent>
             </Combobox>
         </CellControl>
+    );
+}
+
+// The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
+function CellTrigger({
+    ref,
+    label,
+    value,
+    invalid,
+}: {
+    ref: Ref<HTMLButtonElement>;
+    label: string;
+    value: string;
+    invalid: boolean;
+}) {
+    const valueId = useId();
+    return (
+        <ComboboxTrigger
+            ref={ref}
+            aria-describedby={valueId}
+            aria-invalid={invalid}
+            render={
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal"
+                />
+            }
+        >
+            <span className="sr-only">{label}</span>
+            <span id={valueId} aria-hidden="true" className="truncate">
+                {value}
+            </span>
+        </ComboboxTrigger>
     );
 }

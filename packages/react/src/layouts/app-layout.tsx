@@ -10,9 +10,10 @@ import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/app
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
-import { RenderHook, useRenderHook } from '@/components/render-hook';
+import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { WhenShown } from '@/components/when-shown';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
@@ -67,13 +68,21 @@ export default function AppLayout({
     maxContentWidth,
     children,
 }: LayoutProps & { children: ReactNode }) {
-    const { panel } = usePage().props;
+    const page = usePage();
+    const { panel } = page.props;
     const t = useTranslator();
     const pageTitle = `${title} · ${panel.brandName}`;
     const place = navigationPlace(panel);
     const crumbs = breadcrumbs.length ? breadcrumbs : [{ title }];
     const width = maxContentWidth ?? panel.maxContentWidth;
-    const heading = useRef<HTMLHeadingElement>(null);
+    const heading = useRef<HTMLElement | null>(null);
+    // Transfer focus from the placeholder only if the user left it there.
+    const focused = useRef(false);
+    const headingRef = useCallback((node: HTMLElement | null) => {
+        if (!node) focused.current = heading.current === document.activeElement;
+        else if (focused.current) node.focus({ preventScroll: true });
+        heading.current = node;
+    }, []);
     const [palette, setPalette] = useState({ open: false, loaded: false });
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
@@ -81,7 +90,7 @@ export default function AppLayout({
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     const slowVisit = useSlowVisit();
-    useRouteFocus(heading, pageTitle);
+    useRouteFocus(heading, pageTitle, slowVisit);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
     useEffect(() => {
@@ -92,6 +101,36 @@ export default function AppLayout({
     // screen readers need.
     useEffect(() => prepareAnnouncements(document), []);
 
+    const header = (
+        <PageHeader
+            data-halogen-page-header=""
+            breadcrumbs={
+                (panel.withoutTopbar || place === 'topbar') && (
+                    <ContentBreadcrumbs
+                        title={title}
+                        breadcrumbs={crumbs}
+                        withToggle={!!panel.withoutTopbar && place !== 'none'}
+                    />
+                )
+            }
+            title={headingText ?? title}
+            description={description}
+            actions={
+                actionsBefore.length || actionsAfter.length ? (
+                    <>
+                        <RenderHook hook="pageHeaderActionsBefore" />
+                        {actions}
+                        <RenderHook hook="pageHeaderActionsAfter" />
+                    </>
+                ) : (
+                    actions
+                )
+            }
+            beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
+            afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
+            headingProps={{ id: CONTENT_ID, ref: headingRef, tabIndex: -1 }}
+        />
+    );
     return (
         <SidebarProvider
             data-halogen-layout=""
@@ -142,34 +181,25 @@ export default function AppLayout({
                     {slowVisit && <PageSkeleton />}
                     <div hidden={slowVisit} className="contents">
                         <RenderHook hook="contentBefore" />
-                        <PageHeader
-                            data-halogen-page-header=""
-                            breadcrumbs={
-                                (panel.withoutTopbar || place === 'topbar') && (
-                                    <ContentBreadcrumbs
-                                        title={title}
-                                        breadcrumbs={crumbs}
-                                        withToggle={!!panel.withoutTopbar && place !== 'none'}
+                        {renderHooksOn(page).some(needsHeadingProps) ? (
+                            <WhenShown
+                                prop="renderHookProps"
+                                eager
+                                fallback={
+                                    <Skeleton
+                                        id={CONTENT_ID}
+                                        ref={headingRef}
+                                        tabIndex={-1}
+                                        aria-busy="true"
+                                        className="h-20 w-full"
                                     />
-                                )
-                            }
-                            title={headingText ?? title}
-                            description={description}
-                            actions={
-                                actionsBefore.length || actionsAfter.length ? (
-                                    <>
-                                        <RenderHook hook="pageHeaderActionsBefore" />
-                                        {actions}
-                                        <RenderHook hook="pageHeaderActionsAfter" />
-                                    </>
-                                ) : (
-                                    actions
-                                )
-                            }
-                            beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
-                            afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
-                            headingProps={{ id: CONTENT_ID, ref: heading, tabIndex: -1 }}
-                        />
+                                }
+                            >
+                                {header}
+                            </WhenShown>
+                        ) : (
+                            header
+                        )}
                         {children}
                         <RenderHook hook="contentAfter" />
                     </div>

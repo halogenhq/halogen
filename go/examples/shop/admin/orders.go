@@ -155,5 +155,7 @@ func Orders() *halogen.Resource[models.Order, models.User] {
 			action.NewRecordAction(MarkAsShipped{}),
 			action.NewActionGroup(action.NewViewAction(), action.NewEditAction(), action.NewDeleteAction()),
 		).
+		//#region actions/bulk-actions/2
 		ToolbarActions(action.NewBulkAction(MarkSelectedAsShipped{}), action.NewDeleteBulkAction())
+	//#endregion actions/bulk-actions/2
 }

@@ -755,13 +755,10 @@ func (p *Panel[U]) dashboardProblems() []error {
 }
 
 // base returns the path of the panel's pages for the request: the panel's
-// own, under the request's tenant in a panel with tenants.
+// own, under the request's tenant in a panel with tenants, whose host holds
+// the tenant with a tenant domain.
 func (p *Panel[U]) base(r *web.Request) string {
-	if segment := r.PathValue("tenant"); p.tenancy != nil && segment != "" {
-		return p.path + "/" + segment
-	}
-
-	return p.path
+	return p.path + p.tenantPath(r)
 }
 
 // sidebarPlace names the dashboard in a boot problem and returns the

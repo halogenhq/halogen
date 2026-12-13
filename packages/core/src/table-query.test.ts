@@ -80,9 +80,13 @@ describe('table query', () => {
 });
 
 describe('listsTableOrder', () => {
-    it("holds for a list without a search, filter, tab, group or sort of the user's", () => {
-        expect(listsTableOrder(query)).toBe(true);
-        expect(listsTableOrder({ ...query, search: '', filters: { status: '', tags: [] } })).toBe(true);
+    const sections = { ...table, defaultSort: { column: 'position', descending: false } };
+    const sorted = { ...query, sort: [{ name: 'position', descending: false }] };
+
+    it("holds for a list in the table's default sort, without a search, filter, tab, group or sort of the user's", () => {
+        expect(listsTableOrder(sorted, sections)).toBe(true);
+        expect(listsTableOrder(query, sections)).toBe(true);
+        expect(listsTableOrder({ ...sorted, search: '', filters: { status: '', tags: [] } }, sections)).toBe(true);
         const changes: Partial<TableQuery>[] = [
             { search: 'news' },
             { searchColumns: { name: 'news' } },
@@ -90,9 +94,16 @@ describe('listsTableOrder', () => {
             { filters: { tab: 'drafts' } },
             { group: { name: 'parent_id', descending: false } },
             { sort: [{ name: 'name', descending: false }] },
+            { sort: [{ name: 'position', descending: true }] },
+            {
+                sort: [
+                    { name: 'position', descending: false },
+                    { name: 'name', descending: false },
+                ],
+            },
         ];
         for (const changed of changes) {
-            expect(listsTableOrder({ ...query, ...changed })).toBe(false);
+            expect(listsTableOrder({ ...sorted, ...changed }, sections)).toBe(false);
         }
     });
 });

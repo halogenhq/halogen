@@ -1,0 +1,27 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "Contact details checks a colleague's address against every staff member except that colleague, including during live validation.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH", "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "precognition": "true", "precognition-validate-only": "email" },
+                "json": { "email": "author@example.com" }
+            },
+            "response": { "status": 204, "headers": { "precognition-success": "true" } }
+        },
+        {
+            "request": {
+                "method": "PATCH", "path": "/admin/forge/staff/3/contact-details",
+                "headers": { "precognition": "true", "precognition-validate-only": "email" },
+                "json": { "email": "editor@example.com" }
+            },
+            "response": { "status": 422, "json": { "errors": { "email": ["A colleague already has this address."] }, "$etc": true } }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/contact-details" },
+            "response": { "status": 200, "component": "Halogen/Pages/Show", "props": { "record": { "email": "author@example.com", "$etc": true }, "$etc": true } }
+        }
+    ]
+}

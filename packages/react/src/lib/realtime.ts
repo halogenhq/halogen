@@ -3,6 +3,7 @@
 // the channels of the page shown and reloads the props that an event feeds. pusher-js loads only in a panel that
 // broadcasts, once its first page has painted.
 import {
+    afterRequests,
     afterWrites,
     isWriting,
     NOTIFICATION,
@@ -40,6 +41,7 @@ let authEndpoint = '';
 export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
     authEndpoint = broadcasting.authEndpoint;
     connected ??= import('pusher-js').then(({ default: Pusher }) => {
+        let authorizations = new AbortController();
         const client = new Pusher(broadcasting.key, {
             cluster: '',
             wsHost: broadcasting.wsHost,
@@ -49,13 +51,20 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
             enabledTransports: ['ws', 'wss'],
             channelAuthorization: {
                 customHandler: ({ socketId, channelName }, callback) => {
-                    http.getClient()
-                        .request({
-                            method: 'post',
-                            url: authEndpoint,
-                            data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
-                            headers: { Accept: 'application/json', 'content-type': 'application/json' },
-                        })
+                    // Opening several channels at once contends for the session lock. Take a turn like a
+                    // write, so none can take the toast between a save and its redirect.
+                    const url = authEndpoint;
+                    const { signal } = authorizations;
+                    void afterRequests()
+                        .then(() =>
+                            http.getClient().request({
+                                method: 'post',
+                                url,
+                                signal,
+                                data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
+                                headers: { Accept: 'application/json', 'content-type': 'application/json' },
+                            }),
+                        )
                         .then((response) => callback(null, JSON.parse(response.data)))
                         .catch((error: unknown) =>
                             callback(error instanceof Error ? error : new Error(String(error)), null),
@@ -66,9 +75,24 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
         router.on('live', ({ detail }) => {
             if (detail.event === NOTIFICATION) void toast(detail.payload as Notification);
         });
+        // Channel requests queued behind a change of identity would use the old session.
+        router.on('start', ({ detail: { visit } }) => {
+            const path = visit.url.pathname;
+            if (
+                (visit.method === 'post' && path.endsWith('/logout')) ||
+                (visit.method === 'delete' && path.endsWith('/impersonation'))
+            )
+                authorizations.abort();
+        });
+        router.on('location', ({ detail: { url } }) => {
+            if (/\/impersonation\/[^/]+$/.test(url.pathname)) authorizations.abort();
+        });
         router.on('beforeUpdate', ({ detail }) => {
             const next = (detail.page.props as Partial<SharedProps>).panel?.broadcasting?.authEndpoint;
-            if (next) authEndpoint = next;
+            if (next) {
+                authEndpoint = next;
+                if (authorizations.signal.aborted) authorizations = new AbortController();
+            }
         });
         router.on('live', ({ detail }) => {
             if (!isWriting()) return;

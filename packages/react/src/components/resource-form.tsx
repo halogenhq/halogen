@@ -158,12 +158,11 @@ function DraftedForm({
 
     // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A visit
     // that stays on the page, such as the sidebar's badges or a tab written to the URL, writes the remembered state it
-    // read before it landed, so the draft is remembered again after each new page.
+    // read before it landed, which may hold a draft since saved or discarded, so after each new page the draft is
+    // remembered again, or forgotten again.
     const unsaved = store.isDirty && !store.processing;
-    const remembered = useRef(!!draft);
     useEffect(() => {
-        if (!unsaved && !remembered.current) return;
-        remembered.current = unsaved;
+        if (!unsaved && !restoreDraft(key, record?.version)) return;
         rememberDraft(key, store.fields, unsaved ? store.values : null, record?.version);
     }, [unsaved, store.values, page]);
 

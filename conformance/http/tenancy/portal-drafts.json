@@ -1,0 +1,36 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A freelance writer opens the contributors' portal of The Forge on their drafts, in Vietnamese with English on offer: their own unpublished posts of the title, and neither a colleague's post nor their own published one.",
+    "persona": "contributor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/write/forge" },
+            "response": { "status": 302, "redirect": "/write/forge/drafts" }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "panel": { "locale": "vi", "locales": ["vi", "en"], "$etc": true },
+                    "resource": { "slug": "drafts", "navigationLabel": "Bài của tôi", "$etc": true },
+                    "records": { "total": 8, "$etc": true },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts/2/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts/1/edit" },
+            "response": { "status": 404 }
+        },
+        {
+            "request": { "method": "GET", "path": "/write/forge/drafts/6/edit" },
+            "response": { "status": 404 }
+        }
+    ]
+}

@@ -54,7 +54,7 @@ pub struct TestPanel<'a, U, T = ()> {
     path: String,
     query: String,
     /// The records' versions as the page showed them, by route key, which the runs of actions that
-    /// require them send.
+    /// require them and the cells' writes send.
     versions: BTreeMap<String, Value>,
     /// The path of the parent record that a nested resource's pages are under, such as
     /// `/meetups/1`, or nothing.

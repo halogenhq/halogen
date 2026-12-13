@@ -22,6 +22,10 @@ type Relation struct {
 	Kind string
 	// Related is the related model's type.
 	Related reflect.Type
+	// Scope names the related model's query scope.
+	Scope string
+	// JoinTable, ParentColumn and RelatedColumn identify a belongs-to-many join.
+	JoinTable, ParentColumn, RelatedColumn string
 	// ForeignKey is a belongs-to relationship's column of the probe's model,
 	// which holds the related record's key: the tag's foreign_key, or the
 	// relationship's name and _id. Of a has-one or has-many relationship, it
@@ -72,7 +76,14 @@ func (p *Probe) Relation(ptr any) (Relation, error) {
 			key, value, _ := strings.Cut(option, "=")
 			tagged[key] = value
 		}
+		relation.Scope = tagged["scope"]
 		switch kind {
+		case "belongs_to_many":
+			names := []string{db.ColumnName(model.Name()), db.ColumnName(relation.Related.Name())}
+			relation.ParentColumn = cmp.Or(tagged["parent_column"], names[0]+"_id")
+			relation.RelatedColumn = cmp.Or(tagged["related_column"], names[1]+"_id")
+			slices.Sort(names)
+			relation.JoinTable = cmp.Or(tagged["table"], strings.Join(names, "_"))
 		case "belongs_to":
 			relation.ForeignKey = cmp.Or(tagged["foreign_key"], relation.Name+"_id")
 			relation.OwnerKey = tagged["owner_key"]

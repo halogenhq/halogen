@@ -1,0 +1,52 @@
+package admin
+
+import (
+	"net/url"
+	"reflect"
+	"testing"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
+
+	"shop/admin"
+	"shop/database/factories"
+	"shop/models"
+	"shop/policies"
+	"shop/tests"
+)
+
+func TestPastAndFutureOrderPages(t *testing.T) {
+	for name, build := range map[string]func(*models.Order) *table.Table{"history": OrderHistory, "feed": OrderFeed} {
+		t.Run(name, func(t *testing.T) {
+			client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+				panel := halogen.NewPanel("admin", policies.ViewPanel()).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
+					Resources(admin.Orders().Table(build), admin.Customers().Table(CustomersTable), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())
+				options.Packages = []laravel.Package{react.New(), admin.Notifications, panel}
+			}))
+			staff := client.Create(factories.User.State(factories.Staff))
+			browser := client.ActingAs(&staff)
+			read := func(cursor string) schema.CursorPaginator {
+				return browser.Get("/admin/orders?cursor=" + url.QueryEscape(cursor)).AssertOK().Prop[schema.CursorPaginator]("records")
+			}
+			first := read("")
+			if first.NextCursor == nil || first.PrevCursor != nil {
+				t.Fatal("expected only a next cursor")
+			}
+			second := read(*first.NextCursor)
+			if second.PrevCursor == nil || !reflect.DeepEqual(first.Data, read(*second.PrevCursor).Data) {
+				t.Fatal("did not return to the first orders")
+			}
+		})
+	}
+}
+
+func TestSimpleOrders(t *testing.T) {
+	if err := admin.Orders().Table(SimpleOrders).Boot(); err != nil {
+		t.Fatal(err)
+	}
+}

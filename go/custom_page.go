@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
@@ -85,22 +86,31 @@ type PageHandler[U, I, O any] interface {
 	Handle(ctx context.Context, user *U, input I) (O, error)
 }
 
-// RegisteredPage is a custom page as the panel registers it: its sidebar
-// item, its content's width, the actions in its header and its handlers.
+// RegisteredPage is a custom page as the panel registers it: its title, its
+// sidebar item, its content's width, the actions in its header and its
+// handlers. Each panel registers a value of its own, so one page shows in
+// two panels with options of each:
+//
+//	admin.CustomPages(halogen.NewCustomPage(CalendarPage{}).NavigationGroup("Events"))
+//	portal.CustomPages(halogen.NewCustomPage(CalendarPage{}).Title(portal.Label(PortalCalendar)))
 type RegisteredPage[U auth.Authenticatable] struct {
-	component  string
-	slug       string
-	title      func(ctx context.Context) string
-	authorize  func(ctx context.Context, user *U) error
-	props      func(r *web.Request, user *U) (any, error)
-	navigation resourceNavigation
-	badge      func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
-	width      schema.Width
-	in         *Cluster
-	actions    []ActionItem
-	bound      []bind.ActionItem
-	handlers   []pageHandler[U]
-	problems   []error
+	component       string
+	slug            string
+	title           func(ctx context.Context) string
+	navigationLabel func(ctx context.Context) string
+	authorize       func(ctx context.Context, user *U) error
+	props           func(r *web.Request, user *U) (any, error)
+	navigation      resourceNavigation
+	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
+	width           schema.Width
+	in              *Cluster
+	actions         []ActionItem
+	bound           []bind.ActionItem
+	handlers        []pageHandler[U]
+	problems        []error
+	// subscription is whether the page needs the tenant's subscription,
+	// nil to follow the panel.
+	subscription *bool
 }
 
 // pageHandler is a handler of a custom page: its name, and its run for the
@@ -136,6 +146,33 @@ func NewCustomPage[U auth.Authenticatable, P, Q any](page CustomPage[U, P, Q]) *
 	}
 
 	return c
+}
+
+// Title sets the page's heading and the title of its browser tab in this
+// panel, in place of the page's Title: words, or a catalog's label, which
+// reads in the request's locale.
+func (c *RegisteredPage[U]) Title[T i18n.Words](title T) *RegisteredPage[U] {
+	c.title = wordsFunc(title)
+
+	return c
+}
+
+// NavigationLabel sets the label of the page's item in the sidebar, its
+// title unless set: words, or a catalog's label.
+func (c *RegisteredPage[U]) NavigationLabel[T i18n.Words](label T) *RegisteredPage[U] {
+	c.navigationLabel = wordsFunc(label)
+
+	return c
+}
+
+// wordsFunc returns the function that reads words in a request's locale.
+func wordsFunc[T i18n.Words](words T) func(ctx context.Context) string {
+	if label, ok := any(words).(i18n.Label); ok {
+		return label.Message
+	}
+	text := any(words).(string)
+
+	return func(context.Context) string { return text }
 }
 
 // Cluster puts the page in cl, under its path, as website/redirect-check,
@@ -343,9 +380,13 @@ func (c *RegisteredPage[U]) navigationEntry(ctx context.Context, base string) (n
 		return navigationEntry{}, false, err
 	}
 	url := base + "/" + c.slug
+	label := c.title
+	if c.navigationLabel != nil {
+		label = c.navigationLabel
+	}
 
 	return navigationEntry{group: c.navigation.group, item: schema.NavigationItem{
-		Label:         c.title(ctx),
+		Label:         label(ctx),
 		URL:           url,
 		ActivePattern: url,
 		Icon:          c.navigation.icon,

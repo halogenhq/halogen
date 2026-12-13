@@ -4,22 +4,7 @@
     {
       "page": "actions/built-in-actions",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
-    },
-    {
-      "page": "actions/bulk-actions",
-      "phase": "P70",
-      "reason": "a bulk handler over the whole selection and access to that selection from a record action remain open (T70.28)"
-    },
-    {
-      "page": "actions/confirmation",
-      "phase": "P70",
-      "reason": "requiring recent password confirmation before an action runs needs the panel's identity check (T70.36)"
-    },
-    {
-      "page": "actions/index",
-      "phase": "P70",
-      "reason": "the handler that receives the entire selection in one call is missing (T70.28)"
+      "reason": "copying a record with ReplicateAction and replacing the built-in edit and delete writes need T70.9"
     },
     {
       "page": "actions/modals",
@@ -34,32 +19,22 @@
     {
       "page": "actions/placing-actions",
       "phase": "P70",
-      "reason": "actions have no place in other panels (T70.38), and there is no ResourceURLAction, the header's link to a list with a count (T70.17)"
+      "reason": "ResourceURLAction with a count badge needs T70.17 and per-panel action lists on a shared declaration need T70.9"
     },
     {
       "page": "actions/reference",
       "phase": "P70",
-      "reason": "undo (T70.29), a bulk handler over the whole selection (T70.28) and ResourceURLAction with its count badge (T70.17) remain open"
+      "reason": "ResourceURLAction and per-request count badges need T70.17, and per-record trigger styling, fallback denial messages, bulk notification headings and readers for result data and partial outcomes need T70.9"
     },
     {
       "page": "actions/results",
       "phase": "P70",
-      "reason": "action.Result.Data has no public reader for the encoded value and its error (T70.9), and download links need the recent password check (T70.36)"
-    },
-    {
-      "page": "actions/undo",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "action.Result.Data has no public reader for the encoded value and its error (T70.9)"
     },
     {
       "page": "actions/url-actions",
       "phase": "P70",
       "reason": "the header link with a count badge needs ResourceURLAction (T70.17)"
-    },
-    {
-      "page": "concepts/authorization",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
     },
     {
       "page": "concepts/performance",
@@ -79,22 +54,17 @@
     {
       "page": "deployment/deployment",
       "phase": "P70",
-      "reason": "panels have no domain of their own (T70.38)"
+      "reason": "panel domains and the halogen:down and halogen:up commands need T70.41"
     },
     {
       "page": "deployment/doctor",
       "phase": "P70",
-      "reason": "the doctor still needs the plugin inventory (T70.40), workflow tables and imported rows (T70.24), activity log (T70.41) and discussions (T70.37)"
+      "reason": "the doctor lacks the plugin inventory (T70.40) and checks for workflow tables and imported rows (T70.24)"
     },
     {
       "page": "deployment/index",
       "phase": "P70",
       "reason": "it leads to the deployment checklist, whose Go page waits too"
-    },
-    {
-      "page": "deployment/observability",
-      "phase": "P70",
-      "reason": "the security events of registration, email change, password confirmation and impersonation, which its catalogue lists, wait on accounts (T70.36)"
     },
     {
       "page": "deployment/performance",
@@ -119,12 +89,12 @@
     {
       "page": "extending/generators",
       "phase": "P70",
-      "reason": "Go has no extensions.vite.config template that make:halogen-component and make:halogen-page write from (T70.25), make:halogen-plugin writes an application's plugin but no plugin module of its own (T70.40), and no make:halogen-panel (T70.38)"
+      "reason": "component and custom page generation need the extensions.vite.config template (T70.25), and make:halogen-plugin needs standalone module generation (T70.40)"
     },
     {
       "page": "extending/index",
       "phase": "P70",
-      "reason": "record stores, theme generation and component generators remain open (T70.25, T70.38, T70.40)"
+      "reason": "component and theme generation need T70.25 and standalone plugin modules need T70.40"
     },
     {
       "page": "extending/renderer-integration",
@@ -169,7 +139,7 @@
     {
       "page": "forms/rich-editor",
       "phase": "P70",
-      "reason": "the editor takes no extensions of its own (Rust's plugin), which an asset module would register (T70.25), and its shared editing waits on T70.37"
+      "reason": "the rich editor has no way to register editor plugins (T70.14)"
     },
     {
       "page": "forms/select",
@@ -268,7 +238,7 @@
     {
       "page": "pages/custom-pages",
       "phase": "P70",
-      "reason": "a page that two panels share takes no options of its own in each, as Rust's custom_page_with gives (T70.38)"
+      "reason": "make:halogen-page --custom lacks the client component and registration (T70.25), and generated page tests and make:halogen-action --page need T70.41"
     },
     {
       "page": "pages/index",
@@ -278,17 +248,17 @@
     {
       "page": "pages/schema-pages",
       "phase": "P70",
-      "reason": "schema pages have no table beside the form (T70.17), and no options of their own in another panel, as Rust's page_with gives (T70.38)"
+      "reason": "make:halogen-page lacks --form and --read-only, page titles lack catalog keys and UniqueIn lacks automatic tenant scoping (T70.41)"
     },
     {
       "page": "panels/breadcrumbs",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "record title callbacks and record-specific Edit and View headings need T70.41"
     },
     {
       "page": "panels/clusters",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "resources have no cluster setter and navigation items cannot target a cluster (T70.41)"
     },
     {
       "page": "panels/command-palette",
@@ -298,7 +268,7 @@
     {
       "page": "panels/configuration",
       "phase": "P70",
-      "reason": "registration, social login and impersonation (T70.36), tenant billing and per-panel page options (T70.38) are missing"
+      "reason": "panel domains, general and authenticated middleware and RegistrationRouteSlug need T70.41"
     },
     {
       "page": "panels/index",
@@ -308,27 +278,22 @@
     {
       "page": "panels/languages",
       "phase": "P70",
-      "reason": "ModelLabel, PluralModelLabel and NavigationLabel take words alone, not a catalog key, and panels have no language switcher (T70.38)"
+      "reason": "page titles cannot use catalog keys and registration does not require explicit plural and navigation labels for translated model names (T70.41)"
     },
     {
       "page": "panels/middleware",
       "phase": "P70",
-      "reason": "panels have no middleware or routes of their own (T70.38)"
+      "reason": "Panel.Middleware and Panel.AuthMiddleware need T70.41"
     },
     {
       "page": "panels/multiple-panels",
       "phase": "P70",
-      "reason": "the panel generator, per-panel page options and links to a different panel are missing (T70.38)"
+      "reason": "panel domains and typed links to resources and pages in another panel need T70.41"
     },
     {
       "page": "panels/navigation",
       "phase": "P70",
-      "reason": "the panel builds no navigation for each user, as Rust's navigation_with does, no navigation item stands for a resource or a page, as NavigationItem::resource does, and a resource's item has no active icon (T70.15); its items' and groups' labels take text, not a catalog key (T70.38); and the panel doesn't refuse TopNavigation beside WithoutTopbar or WithoutNavigation, or WithoutNavigation beside WithoutTopbar, at boot, which no task owns yet"
-    },
-    {
-      "page": "panels/user-menu",
-      "phase": "P70",
-      "reason": "the user menu has no language switcher (T70.38)"
+      "reason": "navigation items cannot target clusters and group labels cannot use catalog keys (T70.41)"
     },
     {
       "page": "plugins/build",
@@ -352,26 +317,18 @@
     },
     {
       "page": "realtime/collaborative-editing",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "halogen:install --collaboration needs to generate the draft migration (T70.41)"
     },
     {
       "page": "realtime/discussions",
-      "phase": "P70"
-    },
-    {
-      "page": "realtime/presence",
       "phase": "P70",
-      "reason": "its field-level collaborative editing waits on T70.37"
-    },
-    {
-      "page": "reference/boot-actions",
-      "phase": "P70",
-      "reason": "impersonation, whose refusal the page lists, remains open (T70.36)"
+      "reason": "halogen:install --discussions needs to generate the discussion migration (T70.41)"
     },
     {
       "page": "reference/boot-configuration",
       "phase": "P70",
-      "reason": "the boot checks for social login providers (T70.36), discussions (T70.37) and panel domains (T70.38) need those features"
+      "reason": "panel domains and boot checks for panels sharing a path on the same host need T70.41"
     },
     {
       "page": "reference/boot-errors",
@@ -381,52 +338,42 @@
     {
       "page": "reference/boot-forms",
       "phase": "P70",
-      "reason": "there is no collaborative field, whose missing drafts one of its errors names (T70.37)"
+      "reason": "the fix for missing collaborative drafts needs the migration from halogen:install --collaboration (T70.41)"
     },
     {
       "page": "reference/boot-resources",
       "phase": "P70",
-      "reason": "tenant domains, ownership through a parent and subscription billing checks need T70.38"
+      "reason": "registration does not reject a resource or page subscription override without a billing provider (T70.41)"
     },
     {
       "page": "reference/boot-tables",
       "phase": "P70",
-      "reason": "the checks for TableSource, infinite scrolling and the trash filter need T70.27, T70.28 and T70.29"
+      "reason": "custom search checks need T70.27, and the empty-state action check needs T70.10"
     },
     {
       "page": "reference/commands",
       "phase": "P70",
-      "reason": "the command set lacks make:halogen-cluster (T70.29), make:halogen-panel (T70.38), make:halogen-theme and generation of a standalone plugin module (T70.40)"
+      "reason": "theme and standalone plugin generation need T70.40, and storage migration flags, account and tenant page generators and maintenance commands need T70.41"
     },
     {
       "page": "reference/configuration",
       "phase": "P70",
-      "reason": "social login settings need T70.36, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
-    },
-    {
-      "page": "reference/events",
-      "phase": "P70",
-      "reason": "the account events (T70.36) and the discussions' events (T70.37) remain open"
+      "reason": "panel domains need T70.41, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
     },
     {
       "page": "reference/filament-map",
       "phase": "P70",
-      "reason": "the map needs relationship repeaters (T70.14), soft deletes and undo (T70.29), queued actions (T70.32) and tenant billing (T70.38)"
+      "reason": "relationship repeaters need T70.14, themes and standalone plugins T70.40 and panel domains and passkeys T70.41"
     },
     {
       "page": "reference/routes",
       "phase": "P70",
-      "reason": "the URL helpers lack tenant domains and links across panels (T70.38)"
-    },
-    {
-      "page": "reference/server-api",
-      "phase": "P70",
-      "reason": "the package map needs the discussion and collaborative draft stores (T70.37) and the record store and tenant billing interfaces (T70.38)"
+      "reason": "typed links to another panel and panel-wide middleware need T70.41"
     },
     {
       "page": "resources/activity-log",
       "phase": "P70",
-      "reason": "halogen:install lacks activity log storage generation (T70.41), and ActivityURL cannot target another panel (T70.38)"
+      "reason": "halogen:install lacks activity log migration generation and ActivityURL cannot target another panel (T70.41)"
     },
     {
       "page": "resources/authorization",
@@ -441,7 +388,7 @@
     {
       "page": "resources/definition",
       "phase": "P70",
-      "reason": "the record source and nested trash sections need store-backed resources (T70.38) and soft deletes (T70.29)"
+      "reason": "replacing edit and delete writes needs T70.9, extra form input for hooks T70.45 and cluster membership and record title callbacks T70.41"
     },
     {
       "page": "resources/exports",
@@ -461,7 +408,7 @@
     {
       "page": "resources/labels-and-urls",
       "phase": "P70",
-      "reason": "resource labels lack catalog keys (T70.38), nested items lack parent badges (T70.29) and resources lack record title and page heading callbacks (T70.41)"
+      "reason": "resource clusters, record title callbacks, record-specific page headings and typed links to another panel need T70.41"
     },
     {
       "page": "resources/lenses",
@@ -476,27 +423,27 @@
     {
       "page": "resources/linking",
       "phase": "P70",
-      "reason": "resources need URLs for another panel (T70.38)"
+      "reason": "the resource URL helpers cannot select another panel or bind a nested record to its parent (T70.41)"
     },
     {
       "page": "resources/list-page",
       "phase": "P70",
-      "reason": "a table has no EmptyStateAction (T70.10), a panel adds no actions or columns to every resource's list, as Rust's resources_with with PanelColumn and the panel's actions does (T70.40), and the page shows atomic bulk runs (T70.28) and password confirmation (T70.36)"
+      "reason": "EmptyStateAction needs T70.10 and adding actions and columns to every resource list on a panel needs T70.40"
     },
     {
       "page": "resources/nested-resources",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "nested resource URL helpers need a parent key and deferred parent badges need to reload on child broadcasts (T70.41)"
     },
     {
       "page": "resources/record-pages",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "record pages lack an access ability, a title callback, version checks on save and automatic tenant scoping for uniqueness (T70.41)"
     },
     {
       "page": "resources/record-stores",
       "phase": "P70",
-      "reason": "TableSource (T70.27), record store capabilities, version tokens and the store conformance assertion (T70.38) are missing"
+      "reason": "store resources lack WithoutEditPage and bulk actions (T70.41)"
     },
     {
       "page": "resources/relation-managers",
@@ -511,7 +458,7 @@
     {
       "page": "resources/scoping",
       "phase": "P70",
-      "reason": "ScopedQuery lacks trash exclusion (T70.29) and the required tenant context check outside a request (T70.38)"
+      "reason": "ScopedQuery does not reject a missing tenant context outside a request (T70.41)"
     },
     {
       "page": "resources/simple-resources",
@@ -521,27 +468,17 @@
     {
       "page": "resources/soft-deletes",
       "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "replacing the delete write needs T70.9"
     },
     {
       "page": "resources/stale-saves",
       "phase": "P70",
-      "reason": "store-backed resources need version tokens (T70.38)"
+      "reason": "version checks on record pages need T70.41"
     },
     {
       "page": "tables/column-basics",
       "phase": "P70",
-      "reason": "URLFunc and URLToRelated wait on P26, which the Rust page ignores and T70.28 ports"
-    },
-    {
-      "page": "tables/custom-data",
-      "phase": "P70",
-      "reason": "TableSource and its source page and query types remain open (T70.27)"
-    },
-    {
-      "page": "tables/editable-cells",
-      "phase": "P70",
-      "reason": "the write on a scrolling list needs infinite scrolling and a single-row reload (T70.28)"
+      "reason": "column URL callbacks and links to a related record need T70.10"
     },
     {
       "page": "tables/empty-state",
@@ -554,24 +491,14 @@
       "reason": "IconColumn lacks value labels and the IconOnly display option (T70.10, T70.41)"
     },
     {
-      "page": "tables/index",
-      "phase": "P70",
-      "reason": "tables need a custom data source (T70.27)"
-    },
-    {
       "page": "tables/large-tables",
       "phase": "P70",
-      "reason": "the index checks in the doctor, streamed keyset exports, infinite scrolling and single-row reloads need T70.24 and T70.28"
+      "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
     },
     {
       "page": "tables/layout",
       "phase": "P70",
-      "reason": "the row color function and the ability that makes a table read-only remain open (T70.27)"
-    },
-    {
-      "page": "tables/pagination",
-      "phase": "P70",
-      "reason": "reverse keyset reads and infinite scrolling remain open (T70.28)"
+      "reason": "tables need a per-record color callback and a policy ability for read-only access (T70.27)"
     },
     {
       "page": "tables/relationship-columns",
@@ -581,17 +508,12 @@
     {
       "page": "tables/reordering",
       "phase": "P70",
-      "reason": "the position write has no before or after reorder hook (T70.28)"
+      "reason": "the position write needs before and after reorder hooks (T70.41)"
     },
     {
       "page": "tables/search",
       "phase": "P70",
-      "reason": "custom search functions and whole-input search remain open (T70.27, T70.28)"
-    },
-    {
-      "page": "tables/select-column",
-      "phase": "P70",
-      "reason": "the editable select has no relationship choices or options endpoint (T70.28)"
+      "reason": "tables lack a custom search callback, search on blur and search over an undisplayed relationship field (T70.27)"
     },
     {
       "page": "tables/select-filter",
@@ -601,7 +523,7 @@
     {
       "page": "tables/sort",
       "phase": "P70",
-      "reason": "the default sort accepts stored columns but no named sort function (T70.27)"
+      "reason": "DefaultSortBy needs a named sort callback for orders that stored columns alone cannot express (T70.27)"
     },
     {
       "page": "tables/text-formatting",
@@ -611,54 +533,36 @@
     {
       "page": "tables/text-input-column",
       "phase": "P70",
-      "reason": "the price preview needs a numeric.Decimal input column, which the table rejects at boot (T70.28)"
-    },
-    {
-      "page": "tables/trashed-filter",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
     },
     {
       "page": "tenancy/billing",
-      "phase": "P70"
-    },
-    {
-      "page": "tenancy/domains",
-      "phase": "P70"
-    },
-    {
-      "page": "tenancy/index",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "registration does not require a billing provider for a resource or page that explicitly requires or waives a subscription (T70.41)"
     },
     {
       "page": "tenancy/ownership",
-      "phase": "P70"
-    },
-    {
-      "page": "tenancy/set-up",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "there is no public way to enter a tenant scope outside a request and ScopedQuery does not reject a missing tenant context (T70.41)"
     },
     {
       "page": "tenancy/tenant-pages",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "make:halogen-page lacks --tenant-registration and --tenant-profile (T70.41)"
     },
     {
       "page": "testing/accounts",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "passkey challenges and test helpers for starting with a confirmed password or an impersonated user need T70.41"
     },
     {
       "page": "testing/actions",
       "phase": "P70",
-      "reason": "the undo assertions wait on undoable runs (T70.29)"
+      "reason": "unblocked by T70.29"
     },
     {
       "page": "testing/assistant",
       "phase": "P56"
-    },
-    {
-      "page": "testing/authorization",
-      "phase": "P70",
-      "reason": "the page checks the restore and force-delete controls (T70.29) and a guest-access panel's reads (T70.36)"
     },
     {
       "page": "testing/events-and-notifications",
@@ -685,36 +589,27 @@
     {
       "page": "testing/pages-and-widgets",
       "phase": "P70",
-      "reason": "the examples need a second panel (T70.38)"
+      "reason": "assertions for disabled page actions and their tooltips, render hook props and record page helpers need T70.11"
     },
     {
       "page": "testing/reference",
       "phase": "P70",
-      "reason": "the account helpers need impersonation and email change assertions (T70.36), the extension checks need store conformance (T70.38) and the fakes need discussion assertions (T70.37)"
-    },
-    {
-      "page": "testing/resources",
-      "phase": "P70",
-      "reason": "unblocked by T70.29"
+      "reason": "plugin and custom second-factor fakes need T70.40 and global search provider fakes and passkey helpers need T70.41"
     },
     {
       "page": "testing/set-up",
       "phase": "P70",
-      "reason": "the page passes the second factor (T70.34) and selects another panel (T70.38)"
+      "reason": "generated action and page tests need T70.41 and generated plugin tests need T70.40"
     },
     {
       "page": "testing/smoke-tests",
       "phase": "P70",
-      "reason": "the examples select a second panel (T70.38)"
-    },
-    {
-      "page": "testing/tables",
-      "phase": "P70",
-      "reason": "the source and global search tests need TableSource and global search (T70.27, T70.41)"
+      "reason": "the smoke assertion for a nested resource under a parent record needs T70.11"
     },
     {
       "page": "testing/tenancy",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "the test kit lacks a tenant scope for code outside a request and AssertTenantIsolation over record stores (T70.41)"
     },
     {
       "page": "users-and-access/customize-auth-pages",
@@ -722,26 +617,14 @@
       "reason": "the panel's own login fields need configurable defaults (T70.18)"
     },
     {
-      "page": "users-and-access/email-change",
-      "phase": "P70"
-    },
-    {
       "page": "users-and-access/guest-access",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/impersonation",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/index",
       "phase": "P70",
-      "reason": "the profile cannot verify a change of email address (T70.36)"
+      "reason": "guest View pages lack the read-only form fallback and its policy-scoped relationship labels (T70.41)"
     },
     {
       "page": "users-and-access/login",
       "phase": "P70",
-      "reason": "the panel has no WithoutLogin (T70.38), and its root view draws no plain login form before the bundle runs (T70.41)"
+      "reason": "the panel root view lacks the plain login form shown before the bundle loads (T70.41)"
     },
     {
       "page": "users-and-access/mfa",
@@ -749,26 +632,14 @@
       "reason": "T70.34 covers app, recovery and email codes. The guide also needs passkeys (T70.41) and custom providers with profile actions (T70.40)"
     },
     {
-      "page": "users-and-access/password-confirmation",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/policies",
-      "phase": "P70",
-      "reason": "impersonation and guest abilities need T70.36, and discussion and moderation abilities need T70.37"
-    },
-    {
       "page": "users-and-access/profile",
       "phase": "P70",
-      "reason": "make:halogen-page writes no profile (T70.20), the profile can't request an email change (T70.36), and there are no second factors (T70.34)"
+      "reason": "make:halogen-page --profile and managing passkeys on the profile need T70.41"
     },
     {
       "page": "users-and-access/registration",
-      "phase": "P70"
-    },
-    {
-      "page": "users-and-access/social-login",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "make:halogen-page --registration, RegistrationRouteSlug and the EndsWith rule need T70.41"
     },
     {
       "page": "widgets/write-a-widget",

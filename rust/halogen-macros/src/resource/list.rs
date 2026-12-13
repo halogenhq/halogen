@@ -505,7 +505,7 @@ pub(super) fn sorting(
                 builder = match &level.by {
                     By::Column => order(builder, &level.name, level.direction, level.ordering, &sort.trash),
                     By::Method(name) => sort_method(builder, name, level.direction),
-                    By::Relevance(relevance) => builder.order_by(::core::clone::Clone::clone(relevance).order(level.direction)),
+                    By::Relevance(relevance) => ranked(builder, relevance, level.direction),
                     By::Labels(values) => {
                         // The records of the first label first, each label's a run of its own.
                         let values: ::std::vec::Vec<&Value> = match level.direction {
@@ -558,7 +558,7 @@ pub(super) fn sorting(
             /// group's labels.
             Labels(::std::vec::Vec<Value>),
             /// How relevant each record is to a full-text search, as `relevance` gives it.
-            Relevance(::laravel::db::Expr),
+            Relevance(Relevance),
         }
 
         impl Sort {
@@ -617,11 +617,11 @@ pub(super) fn sorting(
                 if let ::core::option::Option::Some(search) = &query.search
                     && query.sort.is_empty()
                     && table.orders_by_relevance(::core::option::Option::Some(search))
-                    && let ::core::option::Option::Some((relevance, direction)) = relevance(table, search)?
+                    && let ::core::option::Option::Some(relevance) = relevance(table, search)?
                 {
                     levels.push(Level {
                         name: ::std::string::String::from("relevance"),
-                        direction,
+                        direction: relevance.direction,
                         ordering: ::core::option::Option::None,
                         by: By::Relevance(relevance),
                     });

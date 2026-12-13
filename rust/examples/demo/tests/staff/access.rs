@@ -37,16 +37,15 @@ async fn the_panel_lists_every_ability_that_the_forge_checks(_app: Application) 
             .iter()
             .any(resource("staff", PolicyAbility::of_record("UserPolicy", "view")))
     );
-    // The grant hook also sees an export that uses its default policy.
-    assert!(abilities.iter().any(resource(
-        "subscribers",
-        PolicyAbility::new("SubscriberPolicy", "export")
-    )));
-    assert!(
-        abilities
-            .iter()
-            .any(resource("posts", PolicyAbility::new("PostPolicy", "export")))
-    );
+    // A resource that exports lists its policy's `export`: the mailing list's and the posts'.
+    for (slug, policy) in [("subscribers", "SubscriberPolicy"), ("posts", "PostPolicy")] {
+        assert!(
+            abilities
+                .iter()
+                .any(resource(slug, PolicyAbility::new(policy, "export"))),
+            "{slug} lacks its export"
+        );
+    }
     // A schema page lists the policy method that lets a user open it.
     assert!(
         abilities

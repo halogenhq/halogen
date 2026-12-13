@@ -126,7 +126,7 @@
     },
     "size-limit": [
         {
-            "name": "The shell, which every page loads",
+            "name": "The shell (132.57 to 134.8 kB after waves V to Y and splitting host pages)",
             "path": [
                 "dist/panel/app.js",
                 "dist/panel/assets/app-????????.js",
@@ -134,16 +134,16 @@
                 "dist/panel/assets/icon-runtime-*.js"
             ],
             "gzip": true,
-            "limit": "132.8 kB"
+            "limit": "135.1 kB"
         },
         {
-            "name": "The posts list's page and table",
+            "name": "The posts list's page and table (34.19 to 35.2 kB with wave X and Y table features)",
             "path": [
                 "dist/panel/assets/Index-*.js",
                 "dist/panel/assets/data-table-????????.js"
             ],
             "gzip": true,
-            "limit": "34.7 kB"
+            "limit": "35.4 kB"
         },
         {
             "name": "The posts list's whole first load: the shell, the layout, the page, and every chunk and icon they import",

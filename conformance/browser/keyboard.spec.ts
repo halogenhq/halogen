@@ -43,7 +43,13 @@ test('the palette offers the pages a moderator may list, and the records opened 
         palette(moderator, VI).getByRole('option', { name: /^Staff/ }),
         "the palette leaves out the staff list, which a moderator can't list",
     ).toHaveCount(0);
-    await palette(moderator, VI).getByRole('combobox').fill('comm');
+    const input = palette(moderator, VI).getByRole('combobox');
+    const comments = palette(moderator, VI).getByRole('option', { name: /^Comments/ });
+    await input.fill('comm');
+    await expect(comments).toBeVisible();
+    while ((await input.getAttribute('aria-activedescendant')) !== (await comments.getAttribute('id'))) {
+        await moderator.keyboard.press('ArrowDown');
+    }
     await moderator.keyboard.press('Enter');
     // The queue opens on the moderator's default view.
     await moderator.waitForURL('/admin/forge/comments?group=&tab=spam');
@@ -51,13 +57,15 @@ test('the palette offers the pages a moderator may list, and the records opened 
     const reader = `Keyboard reader ${run}`;
     await logIn(page);
     await filePending(page, reader);
+    const title = `Comment by ${reader} on React 19 in practice`;
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Edit ${title}`);
     // From the dashboard, so that the wait below waits for the palette's visit, which starts once the palette has
     // closed: on the comment's own page it would still be on its way after the logout.
     await page.goto('/admin/forge');
     await page.getByRole('main').waitFor();
     await page.keyboard.press('ControlOrMeta+k');
     await palette(page)
-        .getByRole('option', { name: new RegExp(`^${reader}`) })
+        .getByRole('option', { name: new RegExp(`^${title}`) })
         .click();
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 
@@ -68,7 +76,7 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await page.keyboard.press('ControlOrMeta+k');
     await expect(palette(page, VI).getByRole('option').first()).toBeVisible();
     await expect(
-        palette(page, VI).getByRole('option', { name: new RegExp(`^${reader}`) }),
+        palette(page, VI).getByRole('option', { name: new RegExp(reader) }),
         "the next user of the browser sees none of the last one's records",
     ).toHaveCount(0);
 });

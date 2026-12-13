@@ -15,7 +15,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, forge, staff};
+use crate::support::{draft, forge, script_nonce, staff};
 
 /// The `class` of the page's `<html>` element.
 fn html_class(response: &TestResponse) -> String {
@@ -220,24 +220,6 @@ async fn the_panels_middleware_runs_on_its_routes(app: Application) -> laravel::
         .assert_ok()
         .assert_header("cache-control", "private, no-store");
     Ok(())
-}
-
-/// The nonce of the response's `Content-Security-Policy`, after checking that its scripts run only
-/// with it and what they load.
-fn script_nonce(response: &TestResponse) -> String {
-    let policy = response
-        .header("content-security-policy")
-        .expect("a Content-Security-Policy");
-    let scripts = policy
-        .split("; ")
-        .find_map(|directive| directive.strip_prefix("script-src "))
-        .expect("a script-src");
-    let nonce = scripts
-        .strip_prefix("'nonce-")
-        .and_then(|rest| rest.strip_suffix("' 'strict-dynamic'"))
-        .unwrap_or_else(|| panic!("scripts run only with the nonce: {policy}"));
-    assert!(!policy.contains("unsafe-eval"), "{policy}");
-    nonce.to_owned()
 }
 
 #[laravel::test]

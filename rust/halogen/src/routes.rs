@@ -56,9 +56,12 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
 
 /// The panel's routes under its path.
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
-    // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
+    // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
+    let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.content_security_policy), panel.path.clone());
     let mut web = MiddlewareGroup::new()
         .with(compression())
+        .with(csp)
+        // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
         .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
         .with(PreventRequestsDuringMaintenance(panel.clone()));
     // Around the session, which is read before the request and written back after it.

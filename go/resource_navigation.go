@@ -100,12 +100,12 @@ func (r *Resource[M, U]) WithoutNavigation() *Resource[M, U] {
 }
 
 // NavigationItem returns the resource's item in the navigation of the panel
-// whose resources are under base, such as /admin.
-func (r *Resource[M, U]) NavigationItem(base string) schema.NavigationItem {
+// whose resources are under base, such as /admin, in the locale of ctx.
+func (r *Resource[M, U]) NavigationItem(ctx context.Context, base string) schema.NavigationItem {
 	url := base + "/" + r.labels.Slug
 
 	return schema.NavigationItem{
-		Label:         r.labels.NavigationLabel,
+		Label:         r.labels.In(ctx).NavigationLabel,
 		URL:           url,
 		ActivePattern: url + "*",
 		Icon:          r.navigation.icon,

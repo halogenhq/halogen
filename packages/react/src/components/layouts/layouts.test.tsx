@@ -75,6 +75,21 @@ describe('TabsLayout', () => {
         expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?tab=recovery', preserveState: true }));
     });
 
+    it('opens a tab at once but writes its URL after an earlier reload lands', async () => {
+        render(<Form schema={tabs} overrides={{}} />);
+        const recovery = await screen.findByRole('tab', { name: 'Recovery' });
+        const detail = { visit: { method: 'get', only: ['navigationBadges'] } };
+        fireEvent(document, new CustomEvent('inertia:start', { detail }));
+        try {
+            fireEvent.click(recovery);
+            expect(recovery.getAttribute('aria-selected')).toBe('true');
+            expect(replace).not.toHaveBeenCalled();
+        } finally {
+            fireEvent(document, new CustomEvent('inertia:finish', { detail }));
+        }
+        expect(replace).toHaveBeenCalledWith(expect.objectContaining({ url: '/?tab=recovery', preserveState: true }));
+    });
+
     it('opens the tab that the URL names', async () => {
         window.history.replaceState(null, '', '/?tab=recovery');
         render(<Form schema={tabs} overrides={{}} />);
