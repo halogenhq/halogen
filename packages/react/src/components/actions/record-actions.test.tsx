@@ -768,7 +768,7 @@ describe('ActionTrigger', () => {
         expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
     });
 
-    it('sizes a trigger, puts its icon after its label, and shows a count on its corner', () => {
+    it('sizes a trigger, puts its icon after its label, and shows a count after them', () => {
         render(
             <ActionTrigger
                 action={{
@@ -792,8 +792,24 @@ describe('ActionTrigger', () => {
         const badge = trigger.lastElementChild as HTMLElement;
         expect(badge.textContent).toBe('3 Three waiting');
         expect(badge.className).toContain('bg-warning-subtle');
-        expect(badge.className).toContain('absolute');
+        expect(badge.className).not.toContain('absolute');
         expect(badge.className).toContain('text-count');
+    });
+
+    // P72: on a labelled button the corner's ring met the next button and covered the label's descender.
+    it("shows an icon button's count on its corner, where it has no room after a label", () => {
+        render(
+            <ActionTrigger
+                action={{ ...archive, icon: 'pencil', badge: { label: '3', color: 'warning' } }}
+                state={{}}
+                view="iconButton"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const badge = screen.getByRole('button', { name: 'Archive' }).lastElementChild as HTMLElement;
+        expect(badge.textContent).toBe('3');
+        expect(badge.className.split(' ')).toEqual(expect.arrayContaining(['absolute', 'ring-card']));
     });
 
     it('shows the count of a badge after its label, where it covers none of it', () => {

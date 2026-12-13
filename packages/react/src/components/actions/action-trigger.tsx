@@ -210,13 +210,13 @@ export function TriggerContent({
                     {text}
                 </>
             )}
-            {style.badge && <CountBadge badge={style.badge} inline={view === 'badge'} />}
+            {style.badge && <CountBadge badge={style.badge} inline={view !== 'iconButton'} />}
         </>
     );
 }
 
-// Ringed by the card on the corner, so that it holds over any trigger. A badge's count follows its label instead,
-// which the corner would cover.
+// A labelled trigger's count follows its label inside it, as a navigation item's does. An icon button has no room for
+// it, so its count sits on the corner, ringed by the card to hold over the button.
 function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean }) {
     return (
         <span
