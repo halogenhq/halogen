@@ -50,9 +50,11 @@ pub(crate) async fn store<U: PanelUser>(
 }
 
 /// Unlinks the records whose keys the body's `keys` lists from the record that the path names,
-/// through its relation manager's detach or dissociate, its toolbar's on the selection or else its
-/// rows' on each record, under the related policy, as the panel's tables run them. It answers what it
-/// did with each record, as an action's run does: `{ "records": [..], "data": null }`.
+/// through its relation manager's detach or dissociate, whichever the manager declares, whether or
+/// not its header links records: its toolbar's on the selection or else its rows' on each record,
+/// under the related policy, as the panel's tables run them. It answers what it did with each record,
+/// as an action's run does: `{ "records": [..], "data": null }`. A manager that unlinks no record is
+/// a `403`.
 pub(crate) async fn destroy<U: PanelUser>(
     panel: &AnyPanel<U>,
     place: &Place,
@@ -62,22 +64,24 @@ pub(crate) async fn destroy<U: PanelUser>(
     let (user, manager) = bound(panel, &request, place, &params).await?;
     let body = body(&mut request).await?;
     let keys = keys(&body)?;
-    let unlink = match linking(&*manager, &user).await?.ok_or_else(|| laravel::abort(403))? {
-        ManagerAction::Associate => BuiltinActionName::Dissociate,
-        _ => BuiltinActionName::Detach,
-    }
-    .as_str();
+    let table = manager.schema().declared().table;
+    let declared = |items: &[ActionItem]| -> Vec<String> {
+        items
+            .iter()
+            .flat_map(ActionItem::actions)
+            .map(|action| action.name.clone())
+            .collect()
+    };
+    let (toolbar, rows) = (declared(&table.toolbar_actions), declared(&table.record_actions));
+    let unlink = [BuiltinActionName::Detach, BuiltinActionName::Dissociate]
+        .into_iter()
+        .map(BuiltinActionName::as_str)
+        .find(|name| toolbar.iter().chain(&rows).any(|declared| declared == name))
+        .ok_or_else(|| laravel::abort(403))?;
     let related = panel.related_resources(&*manager);
     let transactions = panel.database_transactions;
     let actions = manager.actions();
-    let in_toolbar = manager
-        .schema()
-        .declared()
-        .table
-        .toolbar_actions
-        .iter()
-        .flat_map(ActionItem::actions)
-        .any(|action| action.name == unlink);
+    let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = match in_toolbar {
         true => {
             let outcome = actions
