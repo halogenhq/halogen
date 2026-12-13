@@ -1,5 +1,5 @@
 use halogen::form::Textarea;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Input, Notification};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Input, Notification};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,6 @@ impl Action<MeetupsRelationManager> for CancelMeetup {
     ) -> ActionDefinition<Meetup, CancelMeetupInput> {
         definition
             .label("Cancel meetup")
-            .icon(Icon::CalendarX)
             .color(Color::Danger)
             .slide_over()
             .modal_description_with(|meetup| format!("“{}” comes off the calendar.", meetup.title))

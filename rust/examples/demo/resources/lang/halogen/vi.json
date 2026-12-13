@@ -64,6 +64,9 @@
     "command_palette.create": "Tạo :label",
     "command_palette.navigation": "Các trang",
     "command_palette.help": "Trợ giúp",
+    "command_palette.keys.move": "Di chuyển",
+    "command_palette.keys.open": "Mở",
+    "command_palette.keys.close": "Đóng",
 
     "global_search.searching": "Đang tìm trong các bản ghi…",
     "global_search.empty": "Không có bản ghi nào khớp",

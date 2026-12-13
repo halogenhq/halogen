@@ -1,9 +1,21 @@
 import { storageOwnerKey, type Translator } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
-import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
+import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
+import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { fuzzyScore } from '@ui-sdk/react/text-match';
-import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapIcon } from 'lucide-react';
+import {
+    ArrowDownIcon,
+    ArrowUpIcon,
+    CornerDownLeftIcon,
+    FileTextIcon,
+    HistoryIcon,
+    KeyboardIcon,
+    LayoutGridIcon,
+    PlusIcon,
+    SearchIcon,
+    ZapIcon,
+} from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
@@ -13,11 +25,12 @@ import {
     CommandDialog,
     CommandEmpty,
     CommandGroup,
-    CommandInput,
     CommandItem,
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
+import { InputGroup, InputGroupAddon } from '@/components/ui/input-group';
+import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
@@ -28,32 +41,24 @@ import { useTranslator } from '@/lib/i18n';
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Opens the sheet of the keyboard shortcuts, once the palette has closed. */
+    // Runs once the palette has closed.
     onShowShortcuts: () => void;
 };
 
-/** A command's label, which takes the row's room and is cut short before the detail's column. */
 function Title({ children }: { children: string }) {
     return <span className="min-w-0 flex-1 truncate">{children}</span>;
 }
 
-/**
- * Text at the end of a command, such as a record's model label, which the search doesn't match: a column of its own at
- * the row's end, so that the details of the rows line up whatever their labels' lengths.
- */
+// A column of its own at the row's end, so that the details of the rows line up whatever their labels' lengths.
 function Detail({ children }: { children: string }) {
     return <span className="w-1/3 shrink-0 truncate text-end text-xs text-muted-foreground">{children}</span>;
 }
 
-/**
- * Keeps the global search's records, which the server already matched and ordered, and filters the other commands by
- * their labels and keywords with UI SDK's fuzzy score, a keyword counting a little less than the label.
- */
+// The server already matched and ordered the global search's records; a keyword counts a little less than the label.
 const filter: ListFilter<string> = (item, query) =>
     item.value.startsWith(RECORD_VALUE) ||
     Math.max(fuzzyScore(item.label, query), ...(item.keywords ?? []).map((word) => fuzzyScore(word, query) * 0.9));
 
-/** What the records' status says: their count, or why there are none to show. */
 function searchStatus(t: Translator, state: GlobalSearchState, count: number, others: number): string {
     switch (state) {
         case 'loading':
@@ -71,19 +76,9 @@ function searchStatus(t: Translator, state: GlobalSearchState, count: number, ot
     }
 }
 
-/** The path of `url`, a URL of the panel or a path, without its query string. */
 const pathOf = (url: string) => new URL(url, 'http://localhost').pathname;
 
-/**
- * The command palette that the panel's key bindings, ⌘K or Ctrl+K unless set, and the top bar's search field open, on
- * UI SDK's Command: the records that the user opened last, Create for each resource whose policy lets the user create,
- * from any page, the page's actions that declare key bindings, and the sidebar's pages, which the server has already left the user's
- * forbidden resources out of. Typing filters them by their labels and keywords with UI SDK's fuzzy score, and, in a
- * panel with a global search, searches the records too, whose groups follow the pages in the server's order (see
- * `useGlobalSearch`). The search's status line says that it's searching, that it was throttled or failed, that no
- * record matches, or how many did, which screen readers hear. An action's keys run it from the palette too, and its
- * item names them for screen readers through `aria-keyshortcuts`.
- */
+// The sidebar's pages arrive without the user's forbidden resources, which the server already left out.
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const { props, url } = usePage();
     const { panel, auth } = props;
@@ -136,7 +131,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             className="sm:max-w-lg"
         >
             <Command filter={filter} status={search.status} announcement={announcement} onQueryChange={search.setQuery}>
-                <CommandInput placeholder={t('command_palette.placeholder')} />
+                <SearchInput placeholder={t('command_palette.placeholder')} />
                 {search.isEnabled && (
                     <CommandStatus
                         className={cn(
@@ -244,7 +239,61 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                         </CommandItem>
                     </CommandGroup>
                 </CommandList>
+                <KeyHints />
             </Command>
         </CommandDialog>
+    );
+}
+
+// The registry's input sits in a filled box; this one keeps a field's plain boundary and surface.
+function SearchInput({ placeholder }: { placeholder: string }) {
+    return (
+        <div className="p-1 pb-0">
+            <InputGroup className="dark:bg-transparent">
+                <InputGroupAddon>
+                    <SearchIcon aria-hidden="true" />
+                </InputGroupAddon>
+                <CommandInput
+                    aria-label={placeholder}
+                    placeholder={placeholder}
+                    className="w-full text-sm outline-hidden placeholder:text-muted-foreground"
+                />
+            </InputGroup>
+        </div>
+    );
+}
+
+// The arrows and Enter as icons, since a platform's names for them are English words outside Apple's; a keyboard user
+// hears the list's own semantics, so the hints are for the eye alone.
+function KeyHints() {
+    const t = useTranslator();
+    const escape = useShortcutHint('esc');
+    return (
+        <div
+            aria-hidden="true"
+            className="-mx-1 -mb-1 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground max-md:hidden"
+        >
+            <span className="flex items-center gap-1.5">
+                <KbdGroup>
+                    <Kbd>
+                        <ArrowUpIcon />
+                    </Kbd>
+                    <Kbd>
+                        <ArrowDownIcon />
+                    </Kbd>
+                </KbdGroup>
+                {t('command_palette.keys.move')}
+            </span>
+            <span className="flex items-center gap-1.5">
+                <Kbd>
+                    <CornerDownLeftIcon />
+                </Kbd>
+                {t('command_palette.keys.open')}
+            </span>
+            <span className="flex items-center gap-1.5">
+                <Kbd>{escape.text}</Kbd>
+                {t('command_palette.keys.close')}
+            </span>
+        </div>
     );
 }

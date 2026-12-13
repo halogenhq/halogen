@@ -11,7 +11,7 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { lazy, useEffect, useRef, type ReactNode } from 'react';
+import { lazy, useEffect, useRef } from 'react';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,38 +26,18 @@ const PageHeaderActions = lazy(() =>
     import('@/components/actions/page-header-actions').then((module) => ({ default: module.PageHeaderActions })),
 );
 
-/**
- * A dashboard: its filters, above its widgets or behind a Filters button in its header, and its widgets in a container
- * grid, beside the sub-navigation of the cluster that it joins. The panel's home page without a dashboard shows a card
- * for each page of its navigation instead.
- */
-export default function Dashboard({ dashboard, filters, filterErrors, optionLabels, subNavigation }: Props) {
+// The panel's home page without a dashboard shows a card for each page of its navigation instead.
+export default function Dashboard({ dashboard, filterErrors, subNavigation }: Props) {
     useRememberedFilters(dashboard, filterErrors);
     if (!dashboard) return <NavigationCards />;
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-region">
-                {dashboard.filters && !dashboard.filtersInModal && (
-                    // The form starts again from the values that the server read once a visit changes them.
-                    <DashboardFilters
-                        key={JSON.stringify(filters ?? {})}
-                        dashboard={dashboard}
-                        values={(filters ?? {}) as FormStoreValues}
-                        errors={filterErrors ?? {}}
-                        optionLabels={optionLabels ?? undefined}
-                    />
-                )}
-                <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
-            </div>
+            <Widgets widgets={dashboard.widgets} columns={dashboard.columns} />
         </SubNavigation>
     );
 }
 
-/**
- * The filters that the user applied last, which the browser keeps per user and dashboard (D22) when the dashboard
- * remembers them: a visit without filters in its query string, such as from the sidebar, returns to them, while one
- * whose query string sets them shows those. Applying none forgets them, and invalid ones are never kept.
- */
+// A visit without filters in its query string returns to the ones last applied (D22); applying none forgets them.
 function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: DashboardProps['filterErrors']) {
     const { url, props } = usePage();
     const restored = useRef(false);
@@ -83,7 +63,6 @@ function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: Da
     }, [url]);
 }
 
-/** The part of a query string that holds a dashboard's filters, `filters[from]=…`. */
 function filtersQuery(search: string) {
     const params = new URLSearchParams(search);
     return new URLSearchParams([...params].filter(([name]) => name.startsWith('filters['))).toString();
@@ -110,15 +89,14 @@ function NavigationCards() {
 
 Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     const { dashboard } = props;
-    const filters = dashboard?.filters && dashboard.filtersInModal && (
-        <DashboardFilterTrigger
-            key={JSON.stringify(props.filters ?? {})}
-            dashboard={dashboard}
-            values={(props.filters ?? {}) as FormStoreValues}
-            errors={props.filterErrors ?? {}}
-            optionLabels={props.optionLabels ?? undefined}
-        />
-    );
+    const filters = dashboard?.filters && {
+        // The form starts again from the values that the server read once a visit changes them.
+        key: JSON.stringify(props.filters ?? {}),
+        dashboard,
+        values: (props.filters ?? {}) as FormStoreValues,
+        errors: props.filterErrors ?? {},
+        optionLabels: props.optionLabels ?? undefined,
+    };
     const actions = dashboard?.headerActions?.length ? (
         <Suspense>
             <PageHeaderActions actions={dashboard.headerActions} states={props.actionStates ?? {}} />
@@ -127,16 +105,19 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     return {
         title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
         breadcrumbs: breadcrumbItems(props.breadcrumbs),
-        actions: filters || actions ? <DashboardHeader filters={filters} actions={actions} /> : undefined,
+        actions:
+            filters || actions ? (
+                <div className="flex min-w-0 flex-1 items-end justify-end gap-2">
+                    {filters &&
+                        (dashboard.filtersInModal ? (
+                            <div className="flex-none">
+                                <DashboardFilterTrigger {...filters} />
+                            </div>
+                        ) : (
+                            <DashboardFilters {...filters} />
+                        ))}
+                    {actions && <div className="flex min-w-0 flex-1 justify-end">{actions}</div>}
+                </div>
+            ) : undefined,
     };
 };
-
-/** The dashboard's header controls: its filters' trigger, then its actions, which take the rest of the row. */
-function DashboardHeader({ filters, actions }: { filters: ReactNode; actions: ReactNode }) {
-    return (
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-            {filters && <div className="flex-none">{filters}</div>}
-            {actions && <div className="flex min-w-0 flex-1 justify-end">{actions}</div>}
-        </div>
-    );
-}

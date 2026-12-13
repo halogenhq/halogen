@@ -1,4 +1,3 @@
-use halogen::Icon;
 use halogen::action::UrlAction;
 
 use crate::admin::resources::CommentResource;
@@ -8,7 +7,6 @@ use crate::models::{Comment, CommentPolicy, Post};
 /// files it: only staff who moderate comments see it.
 pub fn add_comment() -> UrlAction<Post> {
     UrlAction::new("Add comment")
-        .icon(Icon::MessageSquarePlus)
         .url_with(|post: &Post| CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)).ok())
         .visible_for(CommentPolicy::create)
 }

@@ -6,12 +6,11 @@ import { useIsBelow } from '@/hooks/use-breakpoint';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A dialog centred in the window from `sm` up, and a bottom sheet below it, decided each time it opens. */
+// Decided each time it opens: a dialog centred in the window from `sm` up, and a bottom sheet below it.
 export function ResponsiveDialog(props: Omit<ComponentProps<typeof Dialog>, 'presentation'>) {
     return <Dialog presentation={useIsBelow('sm') ? 'sheet' : 'dialog'} {...props} />;
 }
 
-/** The responsive dialog's content, with its close button worded in the panel's language. */
 export function ResponsiveDialogContent({
     className,
     children,
@@ -22,7 +21,7 @@ export function ResponsiveDialogContent({
     return (
         <DialogContent
             data-halogen-modal=""
-            className={cn('responsive-dialog', className)}
+            className={cn('responsive-dialog modal', className)}
             showCloseButton={false}
             {...props}
         >

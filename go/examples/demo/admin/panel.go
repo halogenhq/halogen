@@ -209,8 +209,6 @@ func locale(r *web.Request, user *models.User) (string, error) {
 // their invitation sets their password.
 func StaffLogin() *halogen.AccountPage[struct{}] {
 	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
-		return form.New(form.NewCallout("For The Forge's staff").
-			Description("New colleagues set their password from the link in their invitation.").
-			Status(halogen.StatusInfo))
+		return form.New(form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))
 	})
 }

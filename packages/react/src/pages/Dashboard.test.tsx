@@ -49,3 +49,50 @@ describe('a dashboard in a cluster', () => {
         ]);
     });
 });
+
+describe("a dashboard's filters", () => {
+    const filters = {
+        columns: {},
+        components: [{ component: 'TextInput', name: 'q', label: 'Query', required: false }],
+    };
+    const page = (dashboard: object) =>
+        ({
+            dashboard: { title: 'Home', url: '/admin', widgets: [], ...dashboard },
+            filters: { q: 'rust' },
+            breadcrumbs: [],
+            translations,
+        }) as unknown as DashboardProps & SharedProps;
+
+    function mockPage() {
+        vi.mocked(usePage).mockReturnValue({
+            url: '/admin',
+            props: { panel: { path: '/admin', locale: 'en' }, translations },
+        } as unknown as ReturnType<typeof usePage>);
+    }
+
+    it("sits in the page header as a row of fields with Apply and Reset, and leaves the page's body to the widgets", () => {
+        mockPage();
+        const props = page({ filters });
+        render(<>{Dashboard.layout(props).actions}</>);
+        const form = screen.getByRole('form', { name: 'Filters' });
+        expect((within(form).getByRole('textbox', { name: 'Query' }) as HTMLInputElement).value).toBe('rust');
+        expect(
+            within(form)
+                .getAllByRole('button')
+                .map((button) => button.textContent),
+        ).toEqual(['Apply', 'Reset']);
+        expect(form.closest('[data-halogen-section], [data-halogen-card]')).toBeNull();
+        cleanup();
+
+        const { container } = render(<Dashboard {...props} />);
+        expect(screen.queryByRole('form')).toBeNull();
+        expect(container.querySelector('[data-halogen-section]')).toBeNull();
+    });
+
+    it("opens from a Filters button in the page header when they're in a modal", () => {
+        mockPage();
+        render(<>{Dashboard.layout(page({ filters, filtersInModal: true })).actions}</>);
+        expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
+        expect(screen.queryByRole('form')).toBeNull();
+    });
+});

@@ -209,6 +209,19 @@ describe('ResponsiveDialog', () => {
         );
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('sheet');
     });
+
+    it('is a modal, whose buttons sit on its own surface rather than in a band', async () => {
+        render(
+            <ResponsiveDialog open>
+                <ResponsiveDialogContent>
+                    <DialogTitle>Schedule</DialogTitle>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>,
+        );
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.classList).toContain('responsive-dialog');
+        expect(dialog.classList).toContain('modal');
+    });
 });
 
 describe('FilterTrigger', () => {
