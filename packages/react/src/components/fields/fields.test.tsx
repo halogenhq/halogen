@@ -1573,6 +1573,14 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('sizes each segment of the designed input to its text, which an input otherwise takes from its size', () => {
+        controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
+        const time = screen.getByRole('group', { name: 'Title' });
+        expect(time.className).toContain(
+            '[&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content',
+        );
+    });
+
     it('steps each part of the designed input with the arrow keys', () => {
         const component = { ...base, withoutSeconds: true };
         const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
