@@ -1,5 +1,5 @@
 // The accessibility baseline (WCAG 2.2 AA): axe, whose WCAG 2.2 AA rules include its target-size check, finds no
-// serious or critical violation, in light and dark mode, on the login and the forgotten password pages; the dashboard;
+// violation of any impact, in light and dark mode, on the login and the forgotten password pages; the dashboard;
 // the posts' list, create, edit and View pages; the Comments queue with its filters' popover, and on a phone its View
 // sheet; the Venue and Subscriber View pages; a writer's edit page with its relation managers; the Settings page; the
 // Calendar; each step of the Issue wizard; the error page; the Publish modal, the delete confirmation, the command
@@ -49,7 +49,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
         test.use({ colorScheme });
 
-        test('axe finds no serious violation', async ({ page, run }) => {
+        test('axe finds no violation', async ({ page, run }) => {
             await page.goto('/admin/login');
             await audit(page, 'the login page');
             await logIn(page);
@@ -97,7 +97,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
         test.use({ colorScheme });
 
-        test('axe finds no serious violation on the dashboard, the error page and the overlays', async ({
+        test('axe finds no violation on the dashboard, the error page and the overlays', async ({
             browser,
             page,
             errors,
@@ -171,7 +171,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await audit(page, 'a toast');
         });
 
-        test("axe finds no serious violation in a phone's View sheet", async ({ browser }) => {
+        test("axe finds no violation in a phone's View sheet", async ({ browser }) => {
             const context = await browser.newContext({
                 colorScheme,
                 viewport: { width: 390, height: 844 },

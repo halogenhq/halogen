@@ -52,12 +52,9 @@ test("a venue's amenities keep their gap, and its postal code and city share one
     expect(shadows.row, 'the row draws the focus ring').not.toBe('none');
 });
 
-/**
- * How a post's Stage lays its buttons out once it has settled: whether UI SDK's toggle group joins them, with no space
- * between them, how many rows they take, how many there are, and by how much the row ends past its field.
- */
+// How a post's Stage lays its buttons out once it has settled. UI SDK's toggle group joins its buttons with no space
+// between them, and its fieldset, named by its legend, holds it.
 async function stage(page: Page) {
-    // The field's fieldset, named by its legend, holds the toggle group that its legend names too.
     const field = page.getByRole('group', { name: 'Stage' }).first();
     const read = () =>
         field.evaluate((fieldset) => {

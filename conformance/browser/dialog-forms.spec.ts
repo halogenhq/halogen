@@ -11,13 +11,9 @@ import { expect, logIn, test, toast } from './support';
 /** The forms that sit inside another form in the document, which the browser would submit natively. */
 const nestedForms = (page: Page) => page.evaluate(() => document.querySelectorAll('form form').length);
 
-/** The post form's Tags field, whose input searches the tags. */
 const tags = (page: Page) => page.getByRole('combobox', { name: 'Tags', exact: true });
 
-/**
- * Types `name` into the Tags field, which finds no such tag and offers to create it as its last option, highlighted,
- * and presses Enter, which opens the Create tag dialog.
- */
+// The Tags field offers to create a tag that it doesn't find as its last option, highlighted, which Enter opens.
 async function createFromTags(page: Page, name: string) {
     await tags(page).fill(name);
     await expect(page.getByRole('option', { name: `Create “${name}”` })).toBeVisible();

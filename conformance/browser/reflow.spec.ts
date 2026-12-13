@@ -283,7 +283,6 @@ async function at(browser: Browser, widths: typeof WIDTHS, colorScheme: 'light' 
     return page;
 }
 
-/** Walks `pages` at every width, in light and dark mode, as `email`, and expects each to hold its layout and targets. */
 async function holdEveryWidth(browser: Browser, pages: string[], email: string) {
     for (const [touch, colorScheme] of [
         [true, 'light'],
@@ -438,10 +437,7 @@ test("the comment queue's status and time sit level with each comment", async ({
     expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
 });
 
-/**
- * The variants that the panel's details hold in (P72): light and dark mode, at 1440 px with a mouse in the comfortable
- * and the compact density and at 390 px with touch, each with its control height and its small one.
- */
+// The variants that P72's details hold in, each with the density's control height and its small one.
 const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
     [
         { width: 1440, density: 'comfortable', touch: false, control: 32, small: 28 },
@@ -451,7 +447,6 @@ const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
 );
 type Variant = (typeof DETAILS)[number];
 
-/** Opens a context in `variant`, logged in as `email`. */
 async function open(browser: Browser, variant: Variant, email = 'test@example.com') {
     const context = await browser.newContext({
         viewport: { width: variant.width, height: 900 },
@@ -465,14 +460,13 @@ async function open(browser: Browser, variant: Variant, email = 'test@example.co
     return page;
 }
 
-/** A computed style of `locator`'s element, or of its `pseudo` element. */
 const style = (locator: Locator, property: string, pseudo?: string) =>
     locator.evaluate(
         (element, [property, pseudo]) => getComputedStyle(element, pseudo).getPropertyValue(property),
         [property, pseudo] as const,
     );
 
-/** The colour that `var(--name)` gives `property` on the page, in the form the browser computes colours in. */
+// Read through a probe, so that it compares with what an element computes from the same variable.
 const token = (page: Page, name: string, property = 'background-color') =>
     page.evaluate(
         ([name, property]) => {
@@ -486,7 +480,7 @@ const token = (page: Page, name: string, property = 'background-color') =>
         [name, property] as const,
     );
 
-/** The colour that shows behind `locator`'s element: its own background, or the nearest one around it. */
+// The colour that shows behind an element: its own background, or the nearest one around it.
 const surface = (locator: Locator) =>
     locator.evaluate((element) => {
         for (let node: Element | null = element; node; node = node.parentElement) {
@@ -496,7 +490,6 @@ const surface = (locator: Locator) =>
         return '';
     });
 
-/** The heights of `locators`' elements that show, each named, rounded to a tenth of a pixel. */
 async function heights(locators: Locator[]) {
     const found: Record<string, number> = {};
     for (const locator of locators) {
@@ -509,14 +502,11 @@ async function heights(locators: Locator[]) {
     return found;
 }
 
-/** Each of `found`'s heights that isn't `height`. */
 const other = (found: Record<string, number>, height: number) =>
     Object.entries(found).filter(([, value]) => Math.abs(value - height) > 0.5);
 
-/**
- * Whether the box that clips `list`, the list itself or the scroller around it, cuts its tabs or their selected line
- * short: a box that scrolls sideways clips up and down too.
- */
+// The box that clips a tab list is the list or the scroller around it, and one that scrolls sideways clips up and down
+// too, the selected tab's line among what it would cut.
 const clipsTabs = (list: Element) => {
     let box: Element | null = list;
     for (let depth = 0; box && depth < 3; box = box.parentElement, depth++) {
@@ -525,7 +515,6 @@ const clipsTabs = (list: Element) => {
     return false;
 };
 
-/** The labelled action buttons and links in `root` that draw an icon beside their label. */
 const iconsBesideLabels = (root: Locator) =>
     root.evaluate((element) =>
         [...element.querySelectorAll('[data-halogen-button]:not([data-halogen-button="icon"])')]

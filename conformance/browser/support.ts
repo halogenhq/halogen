@@ -10,10 +10,8 @@ import { test as base, expect, type BrowserContext, type Cookie, type Locator, t
 
 export { expect };
 
-/**
- * What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
- * control.
- */
+// What a page reports as it fails a load: a fetch's or an import's failure, or a fetch that WebKit blames on access
+// control.
 const FAILED_LOAD = /^HttpNetworkError: Network error|Importing a module script failed|^TypeError: Load failed|due to access control checks/;
 
 /**
@@ -155,7 +153,6 @@ function readSpent(file: string): Record<string, number> {
     }
 }
 
-/** Waits, away from any page, for a period whose code `secret` hasn't spent on the server at `url`. */
 async function unspentPeriod(url: string, secret: string) {
     const last = readSpent(spentCodes(url))[secret] ?? -1;
     if (period() <= last) await new Promise((resolve) => setTimeout(resolve, (last + 1) * 30_000 - Date.now() + 250));
@@ -230,11 +227,8 @@ export async function logInFresh(page: Page, email = 'test@example.com') {
     await dashboardReady(page);
 }
 
-/**
- * Draws the pages that `page` opens in the compact density, as `Panel::density(Density::Compact)` has the shell do: the
- * shell's root, the app's, the auth pages' or the error page's, carries the panel's density, and a table's own density,
- * inside it, stays.
- */
+// As `Panel::density(Density::Compact)` has the shell do: the shell's root, the app's, the auth pages' or the error
+// page's, carries the panel's density, and a table's own density, inside it, stays.
 export function compactDensity(page: Page) {
     return page.addInitScript(() => {
         const compact = () => {
@@ -295,7 +289,7 @@ export const redirectsNotice = (page: Page, withOldLinks = true) =>
     );
 
 /**
- * Runs axe against WCAG 2.2 A and AA on `name`, and expects nothing serious or critical, apart from the `disabled`
+ * Runs axe against WCAG 2.2 A and AA on `name`, and expects no violation of any impact, apart from the `disabled`
  * rules, which another check of the suite holds the page to.
  */
 export async function audit(page: Page, name: string, disabled: string[] = []) {
@@ -320,10 +314,11 @@ export async function audit(page: Page, name: string, disabled: string[] = []) {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
         .disableRules(disabled)
         .analyze();
-    const serious = violations
-        .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
-        .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
-    expect(serious, `axe finds no serious violation on ${name}`).toEqual([]);
+    const found = violations.map(
+        (violation) =>
+            `${violation.id} (${violation.impact}): ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`,
+    );
+    expect(found, `axe finds no violation on ${name}`).toEqual([]);
 }
 
 /**

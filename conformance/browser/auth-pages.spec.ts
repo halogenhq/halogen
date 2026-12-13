@@ -1,7 +1,7 @@
 // The panel's auth pages: the "Forgot password?" link, the reset link that the email carries, which works once, the
 // prompt that keeps an unverified user out until their link verifies them, the password form below the profile, and
-// a new email that waits aside until the link sent to it is opened. axe finds no serious or critical violation on the reset and verification
-// pages. The links come from the emails that the `log` mailer writes to the server's stderr, in SERVER_LOG; the server
+// a new email that waits aside until the link sent to it is opened. axe finds no violation on the reset and
+// verification pages. The links come from the emails that the `log` mailer writes to the server's stderr, in SERVER_LOG; the server
 // runs with `QUEUE_CONNECTION=sync` and `APP_URL` set to its own URL, for which the verification link is signed. It
 // adds a staff member whose email is unique to the run.
 import { readFileSync } from 'node:fs';
