@@ -109,7 +109,10 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
             if (!pages.includes(found)) pages.push(found);
         }
     }
-    return pages;
+    // A record's edit page is found by its key, which a member who may only view the record is refused.
+    const reached = [];
+    for (const url of pages) if ((await page.request.get(url)).ok()) reached.push(url);
+    return reached;
 }
 
 /**

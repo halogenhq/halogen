@@ -322,11 +322,11 @@ export async function audit(page: Page, name: string, disabled: string[] = []) {
 }
 
 /**
- * The controls that a pointer aims at, the navigation's links among them. A link in running text is exempt from WCAG
- * 2.5.8, and so is the sidebar's rail, which the top bar's toggle duplicates and Tab skips.
+ * The controls that a pointer aims at, the navigation's links among them, found in any language. A link in running
+ * text is exempt from WCAG 2.5.8, and so is the sidebar's rail, which the top bar's toggle duplicates and Tab skips.
  */
 const CONTROLS = [
-    'button:not([tabindex="-1"][aria-label="Toggle Sidebar"])',
+    'button:not([data-halogen-sidebar] [tabindex="-1"])',
     'input:not([type="hidden"])',
     'select',
     'textarea',
@@ -339,7 +339,7 @@ const CONTROLS = [
     '[role="menuitemcheckbox"]',
     '[role="menuitemradio"]',
     '[role="option"]',
-    'nav[aria-label="Navigation"] a[href]',
+    '[data-halogen-navigation] a[href]',
 ].join(', ');
 
 /**
