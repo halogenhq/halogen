@@ -2,27 +2,30 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * The Forge that the suite runs against, in each backend's language, chosen by `HALOGEN_BACKEND`: `rust`, the default,
- * or `go`. Each serves the same domain from the same deterministic seed, so the scenarios are the same.
- */
+// The Forge that the suite runs against, chosen by HALOGEN_BACKEND (`rust` by default). Both serve the same domain
+// from the same deterministic seed, so the scenarios are the same.
 const backends = {
     rust: {
-        /** The app's directory, which its console runs in for its `.env`. */
+        // The console runs in the app's directory, where it reads its .env.
         app: fileURLToPath(new URL('../../rust/examples/demo', import.meta.url)),
-        /** The app's console, which empties and seeds its database, serves it and starts its Reverb server. */
         console: join(
             process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../rust/target', import.meta.url)),
             'debug/halogen-demo',
         ),
-        /** The directory of the app's translations of Halogen's messages, by locale. */
         catalogs: fileURLToPath(new URL('../../rust/examples/demo/resources/lang/halogen', import.meta.url)),
+        missing: [] as RegExp[],
     },
     go: {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
-        /** The binary that `go build` writes in the app's directory, named after its module. */
+        // `go build` names the binary after the module.
         console: fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url)),
-        catalogs: fileURLToPath(new URL('../../go/examples/demo/resources/lang/halogen', import.meta.url)),
+        catalogs: fileURLToPath(new URL('../../go/examples/demo/admin/lang/halogen', import.meta.url)),
+        // P54's AI access and its OAuth consent come to Go with wave G12, and T70.55 empties this list.
+        missing: [
+            /^\S+ ai-access\.spec\.ts /,
+            /^\S+ oauth-consent\.spec\.ts /,
+            /^\S+ form-layout\.spec\.ts the profile's AI access is one card/,
+        ],
     },
 };
 
@@ -33,7 +36,7 @@ if (!(name in backends)) {
 
 export const backend = backends[name as keyof typeof backends];
 
-/** The Forge's translation of Halogen's messages into `locale`, as its panel shows them. */
+// The Forge's translation of Halogen's messages into `locale`, as its panel shows them.
 export function catalog(locale: string): Record<string, string> {
     return JSON.parse(readFileSync(join(backend.catalogs, `${locale}.json`), 'utf8'));
 }
