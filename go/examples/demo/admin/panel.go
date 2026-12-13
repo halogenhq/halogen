@@ -113,6 +113,10 @@ func Panel() *halogen.Panel[models.User] {
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
+		// A record's pages and the Website's sit in a row above the page,
+		// which leaves an editor's form and its aside the window's width
+		// beside the sidebar.
+		SubNavigationPosition(schema.SubNavigationPositionTop).
 		UserMenuItems(userMenuLinks()...).
 		// Writers start their pitches over, apart from the links above.
 		UserMenuItems(userMenuActions()...).

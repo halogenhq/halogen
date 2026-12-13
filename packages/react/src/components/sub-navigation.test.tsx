@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '@halogenhq/core';
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { router } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { SubNavigation } from '@/components/sub-navigation';
 
@@ -22,8 +25,28 @@ vi.mock('@inertiajs/react', async (original) => ({
     }),
 }));
 
+// A window `px` wide, as `matchMedia` answers the theme's `(width < …rem)` queries.
+function windowWidth(px: number) {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+        const rem = /^\(width < ([\d.]+)rem\)$/.exec(query);
+        return {
+            matches: rem ? px < Number(rem[1]) * 16 : false,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+        } as unknown as MediaQueryList;
+    });
+}
+
+let visit: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+    visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+});
+
 afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     layout.position = undefined;
     layout.badges = undefined;
 });
@@ -34,58 +57,107 @@ const pages: SubNavigationItem[] = [
     { label: 'Tags', icon: 'tags', url: 'http://localhost/admin/posts/4/tags', isActive: true },
 ];
 
+function renderTags(items: SubNavigationItem[] = pages) {
+    return render(
+        <SubNavigation items={items}>
+            <p>The tags</p>
+        </SubNavigation>,
+    );
+}
+
+const tabNames = (nav: HTMLElement) =>
+    within(nav)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent);
+
 describe('SubNavigation', () => {
-    it("links the record's pages beside the content and marks the open one", () => {
-        render(
-            <SubNavigation items={pages}>
-                <p>The tags</p>
-            </SubNavigation>,
-        );
+    it("links the record's pages as tabs in its landmark, the open one selected and current", async () => {
+        renderTags();
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        const links = within(nav).getAllByRole('link');
-        expect(links.map((link) => link.textContent)).toEqual(['View', 'Comments', 'Tags']);
-        expect(links.map((link) => link.getAttribute('href'))).toEqual(pages.map((page) => page.url));
-        expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Tags');
-        expect(screen.getByText('The tags')).toBeTruthy();
+        const list = within(nav).getByRole('tablist', { name: 'Pages' });
+        const tabs = within(list).getAllByRole('tab');
+        expect(tabs.map((tab) => tab.textContent)).toEqual(['View', 'Comments', 'Tags']);
+        expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(pages.map((page) => page.url));
+        const selected = within(list).getByRole('tab', { selected: true });
+        expect(selected.textContent).toBe('Tags');
+        expect(selected.getAttribute('aria-current')).toBe('page');
+        const { violations } = await axe.run(document.body, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'] },
+            rules: { 'color-contrast': { enabled: false } },
+        });
+        expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
+    });
+
+    it('holds the page in the panel that the open tab names', () => {
+        renderTags();
+        const panel = screen.getByRole('tabpanel', { name: 'Tags' });
+        expect(within(panel).getByText('The tags')).toBeTruthy();
+        expect(screen.getByRole('tab', { selected: true }).getAttribute('aria-controls')).toBe(panel.id);
     });
 
     it.each([
-        [undefined, 'start', 'lg:flex-row'],
-        ['end', 'end', 'lg:flex-row-reverse'],
-        ['top', 'top', 'flex-col'],
-    ] as const)('draws the links at the position %s that the panel sets', (set, position, frameClass) => {
-        layout.position = set;
-        render(
-            <SubNavigation items={pages}>
-                <p>The tags</p>
-            </SubNavigation>,
-        );
-        const frame = screen.getByRole('navigation', { name: 'Pages' }).parentElement!;
-        expect(frame.dataset.halogenSubNavigation).toBe(position);
-        expect(frame.className).toContain(frameClass);
-        expect(frame.className.includes('lg:flex-row'), 'a row above the content at the top').toBe(position !== 'top');
+        [undefined, 1440, 'start', 'vertical'],
+        ['end', 1440, 'end', 'vertical'],
+        ['top', 1440, 'top', 'horizontal'],
+        [undefined, 390, 'start', 'horizontal'],
+        ['end', 390, 'end', 'horizontal'],
+    ] as const)(
+        'lays the tabs out at the position %s that the panel sets, in a %i px window',
+        (set, width, position, orientation) => {
+            layout.position = set;
+            windowWidth(width);
+            renderTags();
+            const list = screen.getByRole('tablist', { name: 'Pages' });
+            expect(list.getAttribute('aria-orientation') ?? 'horizontal').toBe(orientation);
+            const frame = list.closest<HTMLElement>('[data-halogen-sub-navigation]')!;
+            expect(frame.dataset.halogenSubNavigation).toBe(position);
+            const nav = screen.getByRole('navigation', { name: 'Pages' });
+            expect(nav.className.includes('w-56'), 'a column beside the page').toBe(orientation === 'vertical');
+        },
+    );
+
+    it('visits the page of a tab that is clicked', () => {
+        renderTags();
+        fireEvent.click(screen.getByRole('tab', { name: 'Comments' }));
+        expect(visit).toHaveBeenCalledWith('http://localhost/admin/posts/4/comments', expect.anything());
     });
 
-    it('fades the edge of its row where links scroll out of view, and sizes its links as navigation items (UX-053, UX-055)', () => {
+    it('moves the focus with the arrow keys without a visit, and visits the focused tab on Enter', async () => {
+        layout.position = 'top';
+        const user = userEvent.setup();
+        renderTags();
+        await user.tab();
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Tags' }));
+        await user.keyboard('{Home}');
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'View' }));
+        await user.keyboard('{ArrowRight}');
+        expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Comments' }));
+        expect(visit).not.toHaveBeenCalled();
+        expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Tags');
+        await user.keyboard('{Enter}');
+        expect(visit).toHaveBeenCalledWith('http://localhost/admin/posts/4/comments', expect.anything());
+    });
+
+    it('fades the edge of its row where tabs scroll out of view (UX-053)', () => {
+        layout.position = 'top';
         vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(504);
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(358);
-        render(
-            <SubNavigation items={pages}>
-                <p>The tags</p>
-            </SubNavigation>,
-        );
+        renderTags();
         const nav = screen.getByRole('navigation', { name: 'Pages' });
         const edges = nav.querySelector<HTMLElement>('[data-scrolled-end]');
         expect(edges?.hasAttribute('data-scrolled-start')).toBe(false);
         expect(edges?.className).toContain('data-[scrolled-end]:after:opacity-100');
-        for (const link of within(nav).getAllByRole('link')) {
-            expect(link.className).toMatch(/(^|\s)min-h-nav-item(\s|$)/);
-            expect(link.className).toContain('focus-visible:ring-3');
-        }
-        vi.restoreAllMocks();
     });
 
-    it("draws each member's badge once the page loads them", () => {
+    it('keeps the rows of a column at the height of navigation items (UX-055)', () => {
+        windowWidth(1440);
+        renderTags();
+        for (const tab of screen.getAllByRole('tab')) {
+            expect(tab.className).toContain('group-data-vertical/tabs:min-h-nav-item');
+        }
+    });
+
+    it("draws each member's count as plain text once the page loads them", () => {
         const members: SubNavigationItem[] = [
             { label: 'Settings', icon: 'settings', url: 'http://localhost/admin/website/settings', isActive: true },
             { label: 'Redirects', icon: 'route', url: 'http://localhost/admin/website/redirects' },
@@ -98,22 +170,18 @@ describe('SubNavigation', () => {
         );
         const { rerender } = render(page());
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(
-            within(nav)
-                .getAllByRole('link')
-                .map((link) => link.textContent),
-        ).toEqual(['Settings', 'Redirects']);
+        expect(tabNames(nav)).toEqual(['Settings', 'Redirects']);
 
         layout.badges = { 'http://localhost/admin/website/redirects': { label: '4', color: 'danger' } };
         rerender(page());
-        expect(
-            within(nav)
-                .getAllByRole('link')
-                .map((link) => link.textContent),
-        ).toEqual(['Settings', 'Redirects4']);
+        expect(tabNames(nav)).toEqual(['Settings', 'Redirects4']);
+        const count = within(nav).getByText('4');
+        expect(count.className).toContain('tabular-nums');
+        expect(count.className).toContain('text-danger-text');
+        expect(count.className).not.toMatch(/rounded|bg-/);
     });
 
-    it('redraws the badges that a write reloads, and drops one whose count is gone', () => {
+    it('redraws the counts that a write reloads, and drops one whose count is gone', () => {
         const records: SubNavigationItem[] = [
             { label: 'View', icon: 'eye', url: 'http://localhost/admin/posts/4', isActive: true },
             { label: 'Comments', icon: 'message-square', url: 'http://localhost/admin/posts/4/comments' },
@@ -126,27 +194,15 @@ describe('SubNavigation', () => {
         layout.badges = { 'http://localhost/admin/posts/4/comments': { label: '2', color: 'warning' } };
         const { rerender } = render(page());
         const nav = screen.getByRole('navigation', { name: 'Pages' });
-        expect(
-            within(nav)
-                .getAllByRole('link')
-                .map((link) => link.textContent),
-        ).toEqual(['View', 'Comments2']);
+        expect(tabNames(nav)).toEqual(['View', 'Comments2']);
 
         layout.badges = { 'http://localhost/admin/posts/4/comments': { label: '3', color: 'warning' } };
         rerender(page());
-        expect(
-            within(nav)
-                .getAllByRole('link')
-                .map((link) => link.textContent),
-        ).toEqual(['View', 'Comments3']);
+        expect(tabNames(nav)).toEqual(['View', 'Comments3']);
 
         layout.badges = {};
         rerender(page());
-        expect(
-            within(nav)
-                .getAllByRole('link')
-                .map((link) => link.textContent),
-        ).toEqual(['View', 'Comments']);
+        expect(tabNames(nav)).toEqual(['View', 'Comments']);
     });
 
     it('shows the content alone on a page outside a record', () => {
@@ -156,6 +212,7 @@ describe('SubNavigation', () => {
             </SubNavigation>,
         );
         expect(screen.queryByRole('navigation')).toBeNull();
+        expect(screen.queryByRole('tabpanel')).toBeNull();
         expect(screen.getByText('The list')).toBeTruthy();
     });
 });
