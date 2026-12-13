@@ -1444,9 +1444,9 @@ describe('the list’s quiet chrome', () => {
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('h-control-sm');
     });
 
-    // P72 audits 2 and 18: the list's fields show the card under them in dark mode, as a form's do, without the
-    // registry's translucent grey fill.
-    it('draws the searches and the per-page select on the surface under them in dark mode', () => {
+    // P72 audits 2 and 18: the list's fields take the card in light mode, as the outline buttons beside them do, and
+    // show the surface under them in dark mode, as a form's do, without the registry's translucent grey fill.
+    it('draws the searches and the per-page select on the card, and on the surface under them in dark mode', () => {
         renderTable(
             undefined,
             {
@@ -1463,7 +1463,7 @@ describe('the list’s quiet chrome', () => {
             screen.getByRole('textbox', { name: 'Search Status' }),
             screen.getByRole('combobox', { name: t('table.pagination.per_page') }),
         ]) {
-            expect(classes(control)).toContain('dark:bg-transparent');
+            expect(classes(control)).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
             expect(classes(control)).not.toContain('dark:bg-input/30');
         }
     });

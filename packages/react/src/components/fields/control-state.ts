@@ -1,8 +1,8 @@
-// The registry's fields take a translucent grey fill in dark mode; Halogen's show the surface under them, card or
-// popover, as in light mode, inside the same 3:1 boundary.
-export const fieldSurface = 'dark:bg-transparent';
+// A field sits on the card in light mode, as an outline control beside it does, so a row on the page has one fill. In
+// dark mode it shows the surface under it, card or popover, where the registry's take a translucent grey.
+export const fieldSurface = 'bg-card dark:bg-transparent';
 
-// An outline control beside them takes the same surface, and the card in light mode, over the registry's page grey.
+// An outline control takes the field's surface, over the registry's page grey and grey slab.
 export const controlSurface = 'bg-card dark:bg-transparent';
 
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.

@@ -239,7 +239,7 @@ function CellTrigger({
                 <Button
                     variant="outline"
                     size="sm"
-                    className={cn('w-full justify-between border-input bg-transparent font-normal', fieldSurface)}
+                    className={cn('w-full justify-between border-input font-normal', fieldSurface)}
                 />
             }
         >
