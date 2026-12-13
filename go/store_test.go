@@ -468,7 +468,10 @@ func TestAStoreResourceWithoutAnEditPageShowsItsRecordsAlone(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
 	editor := client.ActingAs(&staffer{ID: 1})
 
-	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.recordActions.0.name", "view")
+	list := editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.recordActions.0.name", "view")
+	if urls := list.Prop[schema.RecordURLs]("recordUrls"); urls["hanoi.png"] == nil || !strings.HasSuffix(*urls["hanoi.png"], "/admin/clippings/hanoi.png") {
+		t.Errorf("the row leads to %v, not its View page", urls)
+	}
 	view := editor.Get("/admin/clippings/hanoi.png").AssertOK()
 	if actions := view.Prop[[]schema.ActionItem]("headerActions"); len(actions) != 0 {
 		t.Errorf("the View page offers %+v", actions)

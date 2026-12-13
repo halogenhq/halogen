@@ -147,6 +147,14 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 	if deref(declared.Table.ReadOnly) {
 		lazy["recordActions"], lazy["bulkActions"], lazy["recordVersions"] = nil, nil, nil
 	}
+	if !hasEditPage(resource) {
+		// The renderer leads a row that the user may update to its edit page
+		// unless the row has a URL of its own.
+		lazy["recordUrls"] = loadedAfterPage(lazyLoaded, func(context.Context) (schema.RecordURLs, error) {
+			read, err := rows()
+			return read.recordURLs, err
+		})
+	}
 	pg.listProps(r, query, rows, lazy, lazyLoaded)
 	scrollProps(declared, rows, lazy)
 	lazy["savedViews"] = pg.savedViewsProp(r, declared.Table)
@@ -196,6 +204,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 type indexRows struct {
 	listing       Listing
 	can           schema.RecordAbilities
+	recordURLs    schema.RecordURLs
 	recordActions schema.RecordActionStates
 	bulkActions   schema.BulkActionNames
 }
@@ -208,7 +217,7 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 	if err != nil {
 		return indexRows{}, err
 	}
-	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
+	read := indexRows{listing: listing, can: schema.RecordAbilities{}, recordURLs: schema.RecordURLs{}, recordActions: schema.RecordActionStates{}, bulkActions: schema.BulkActionNames{}}
 	keys := make([]string, 0, len(listing.Rows))
 	for _, row := range listing.Rows {
 		key, err := pg.resource.RouteKey(row)
@@ -218,6 +227,11 @@ func (pg *resourcePages[U]) rows(r *web.Request, trace trace, query schema.Table
 		keys = append(keys, key)
 		if read.can[key], err = pg.abilities(r, row); err != nil {
 			return indexRows{}, err
+		}
+		if !hasEditPage(pg.resource) && slices.Contains(read.can[key], schema.RecordAbilityUpdate) {
+			if read.recordURLs[key], err = pg.viewURL(r, read.can[key], key); err != nil {
+				return indexRows{}, err
+			}
 		}
 		if pg.panel.IsGuestRead(r) {
 			continue
@@ -1008,6 +1022,20 @@ func (pg *resourcePages[U]) abilities(r *web.Request, record any) ([]schema.Reco
 	}
 
 	return abilities, nil
+}
+
+// viewURL returns the URL of the View page of the record whose route key is
+// key, when can holds view, or nil for a row that leads nowhere.
+func (pg *resourcePages[U]) viewURL(r *web.Request, can []schema.RecordAbility, key string) (*string, error) {
+	if !slices.Contains(can, schema.RecordAbilityView) {
+		return nil, nil
+	}
+	location, err := pageURL(r, pg.resource, "show", key)
+	if err != nil {
+		return nil, err
+	}
+
+	return &location, nil
 }
 
 // recordVersions supplies versions for editable cells and actions that check them.

@@ -241,9 +241,9 @@ func (r *Resource[M, U]) WithoutViewPage() *Resource[M, U] {
 
 // WithoutEditPage leaves out the records' edit page, such as a store's that
 // keeps files it can't change: its route and its save answer a 404, the
-// list and the View page offer no Edit action, a create goes to the View
-// page or the list, and EditURL fails. A resource that lists EditAction
-// fails to boot.
+// list and the View page offer no Edit action, the list's rows lead to the
+// View page, a create goes to the View page or the list, and EditURL fails.
+// A resource that lists EditAction fails to boot.
 func (r *Resource[M, U]) WithoutEditPage() *Resource[M, U] {
 	r.withoutEdit = true
 
