@@ -1426,4 +1426,14 @@ describe('the list’s quiet chrome', () => {
             expect(classes(control)).not.toContain('dark:bg-input/30');
         }
     });
+
+    it("cuts a search's placeholder with an ellipsis where its field is narrower", () => {
+        renderTable(undefined, {
+            searchable: true,
+            columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
+        } as Partial<Resource['table']>);
+        for (const name of [t('table.search'), 'Search Status']) {
+            expect(classes(screen.getByRole('textbox', { name }))).toContain('text-ellipsis');
+        }
+    });
 });

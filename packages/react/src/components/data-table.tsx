@@ -898,7 +898,7 @@ function ListTable({
                             placeholder={searchPlaceholder(resource.table, t, panel.locale)}
                             aria-label={t('table.search')}
                             maxLength={1000}
-                            className={cn('h-control ps-8', fieldSurface)}
+                            className={cn('h-control ps-8 text-ellipsis', fieldSurface)}
                         />
                     </div>
                 )}
@@ -975,7 +975,7 @@ function ListTable({
                             placeholder={t('table.search_column', { label: column.label })}
                             aria-label={t('table.search_column', { label: column.label })}
                             maxLength={1000}
-                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32', fieldSurface)}
+                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32 text-ellipsis', fieldSurface)}
                         />
                     ))}
                 </div>
