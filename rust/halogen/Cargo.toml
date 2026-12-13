@@ -108,9 +108,7 @@ tokio = { version = "1.54.1", default-features = false, features = ["net", "time
 # The HTTP API's OpenAPI 3.1 document, whose Schema Object holds a schemars 1 schema as it is, keywords and boolean
 # schemas included; without its axum integration. Its schemars 1 line has no release but alphas, so the pin is exact.
 aide = { version = "=0.16.0-alpha.4", default-features = false }
-# The panel's MCP server, on the streamable HTTP transport's stateless JSON mode, until laravel-rust ships its own
-# (U33): its tools are data, so without the `macros` that `#[tool]` needs.
-rmcp = { version = "3.13.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+rmcp = { version = "3.13.0", default-features = false, features = ["macros", "server", "transport-streamable-http-server"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]

@@ -33,8 +33,6 @@ const PROTOCOL_VERSION: &str = "2026-07-28";
 /// mcp.accept(&asked).await.assert_ok();
 /// mcp.call("tools/call", json!({ "name": "unknown" })).await.assert_error_code(-32602);
 /// ```
-///
-/// **Experimental:** as the [server](crate::mcp) is.
 #[must_use = "a client calls the server only through its methods"]
 pub struct TestMcp<'a, U, T> {
     panel: TestPanel<'a, U, T>,

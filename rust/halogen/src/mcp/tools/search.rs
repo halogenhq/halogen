@@ -1,49 +1,37 @@
 //! `search-records`: the panel's global search (P12) across the resources that the client reaches,
 //! with each record's resource and key, which get-record reads.
 
-use rmcp::model::JsonObject;
-use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
-use super::{Answer, Call, Failure, can, output, reachable, schema};
+use super::{Answer, Call, Failure, can, reachable};
 use crate::ai::Operation;
 use crate::http::PanelUser;
 use crate::resource::exposed::{self, Interface};
 
-pub(super) fn definition() -> (&'static str, &'static str, Value, Value) {
-    (
-        "Search records",
-        "Searches the records of every resource that you may search, as the admin panel's global search does, and \
-         gives each record found with its resource and key, which get-record reads.",
-        schema(
-            json!({ "query": { "type": "string", "minLength": 1, "maxLength": 1000 } }),
-            &["query"],
-        ),
-        output(json!({
-            "results": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "resource": { "type": "string" },
-                        "key": { "type": "string" },
-                        "title": { "type": "string" },
-                        "details": { "type": "object" },
-                    },
-                },
-            },
-        })),
-    )
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+pub(super) struct Arguments {
+    #[schemars(length(min = 1, max = 1000))]
     query: String,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject) -> Result<Answer, Failure> {
-    let Arguments { query } = super::arguments(arguments)?;
+#[derive(Serialize, JsonSchema)]
+pub(super) struct Output {
+    results: Vec<Hit>,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Hit {
+    resource: String,
+    key: String,
+    title: String,
+    details: Map<String, Value>,
+}
+
+pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+    let Arguments { query } = arguments;
     let mut resources = Vec::new();
     for resource in reachable(call.panel).filter(|resource| resource.global_search().is_some()) {
         if can(call.caller, resource, Operation::Search).await?.is_allowed() {
@@ -51,7 +39,7 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject
         }
     }
     let found = exposed::search(&call.caller.user, &resources, Interface::Mcp, &query).await?;
-    let results: Vec<Value> = found
+    let results: Vec<Hit> = found
         .into_iter()
         .flat_map(|found| {
             let resource = found.resource;
@@ -61,12 +49,17 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject
                     .into_iter()
                     .map(|(label, value)| (label, Value::String(value)))
                     .collect();
-                json!({ "resource": resource, "key": record.key, "title": record.title, "details": details })
+                Hit {
+                    resource: resource.clone(),
+                    key: record.key,
+                    title: record.title,
+                    details,
+                }
             })
         })
         .collect();
     Ok(Answer {
         about: "the records that the search found".to_owned(),
-        value: json!({ "results": results }),
+        value: super::payload(Output { results }),
     })
 }

@@ -1,24 +1,27 @@
 ---
 title: Test the MCP server
-description: Test personal access tokens, the tools a credential reaches, their results and errors, the user's confirmation and queued runs as tasks.
+description: Check which tools a credential can use, inspect structured results and verify confirmation, policy denials and queued actions.
 type: how-to
 related:
   - testing/index
   - integrations/mcp-server
   - concepts/writes
+  - shared/mcp-tools
 prerequisites:
   - testing/set-up
-roadmap: [P55]
 ---
 
-Test what an AI client reaches through the panel's MCP server as the user whose credential it holds: the tools it lists, what each answers, what the user confirms first and what runs on the queue. Set up [AI access](../integrations/access.md) and [the tests](set-up.md) first. The server and these helpers are experimental, outside 1.0's compatibility promise.
+Use `app.halogen().mcp(&user)` to send requests through the panel's [MCP endpoint](../integrations/mcp-server.md). The test client exercises the same middleware and tool handlers as a connected assistant. The server and its public testing helpers are covered by the 1.0 compatibility promise.
+
+Set up [the test application](set-up.md) and [credential storage](../integrations/access.md) first.
 
 ## Create an access token
 
-With `access_tokens::<AccessToken>()` registered, `access_token(&user)` creates a personal access token of the user's and answers its plain text. Its scopes, the resources it's narrowed to, its name and its lifetime are the test's to set, and it grants `read` over every resource, for the panel's longest lifetime, unless the test sets them. It skips the profile's password confirmation, which a test of the profile page checks on its own.
+The test client creates a read-only personal access token on its first request. Use `scopes` and `only::<R>()` to change the grant. To test the token itself, issue it explicitly and pass its plain text to `token`.
 
-```rust,no_run,test_harness {title="tests/ai_access.rs"}
-use app::admin::pages::ProfilePage;
+This test grants read access to orders for 30 days. It checks the creation event, the tools the client can see and a call to the list tool.
+
+```rust,no_run,test_harness {title="tests/mcp.rs"}
 use app::admin::resources::OrderResource;
 use app::models::User;
 use halogen::ai::Scope;
@@ -31,7 +34,9 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 
 #[laravel::test]
-async fn a_token_authenticates_as_its_user(app: Application) -> laravel::Result<()> {
+async fn staff_can_list_orders_with_a_read_token(
+    app: Application,
+) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
     let events = event::fake();
     let token = app
@@ -42,139 +47,93 @@ async fn a_token_authenticates_as_its_user(app: Application) -> laravel::Result<
         .expires_in(30.days())
         .create()
         .await?;
-    let page = app.halogen().page::<ProfilePage>().acting_as(&staff).await;
-    let access = page.assert_halogen().ai_access().expect("AI access is shown");
-    assert_eq!(access.tokens.len(), 1);
-    assert_security_event::<AccessTokenCreated>(&events, |event| event.actor == json!(staff.id));
-    app.halogen()
-        .mcp(&staff)
-        .token(token)
-        .tools()
-        .await
-        .assert_listed([Tool::DescribeResources, Tool::ListRecords, Tool::GetRecord])
+    assert_security_event::<AccessTokenCreated>(&events, |event| {
+        event.actor == json!(staff.id)
+    });
+
+    let client = app.halogen().mcp(&staff).token(token);
+    client.tools().await
+        .assert_listed([Tool::DescribeResources, Tool::ListRecords])
         .assert_not_listed([Tool::UpdateRecord, Tool::RunAction]);
+    client.tool(Tool::ListRecords, json!({ "resource": "orders" })).await
+        .assert_ok()
+        .assert_structured(json!({ "resource": "orders" }));
     Ok(())
 }
 ```
 
-Test a missing, expired or revoked credential (`401`), a refused origin or a user whom the panel refuses (`403`), and a request with the session alone. The profile and [the token events](../integrations/access.md#follow-token-and-client-events) show a token's creation and revocation without its secret.
+Issuing a token this way skips the profile's password prompt. Test the prompt separately. You can also pass an OAuth access token to `token`.
 
 ## Call the tools
 
-`app.halogen().mcp(&user)` is a client of the panel's server that acts as `user`, through a personal access token that its first call creates, with `read` alone unless `scopes(..)` grants more and `only::<R>()` narrows it. After `tenant(&tenant)`, it calls the tenant's endpoint. Each call speaks MCP 2026-07-28 and declares form elicitation, which `capabilities(json!(..))` replaces.
+`tools().await.definition(Tool::ListRecords)` gives you the advertised schema and hints. Inspect the allowed resources, then test a request the user must be unable to complete. Listing a tool doesn't imply access to every record.
 
-```rust,ignore {title="tests/mcp.rs"}
-use app::models::{Order, OrderStatus, User};
+| Case | Assertion |
+|---|---|
+| Allowed read | `assert_ok()` and `assert_structured(json!(..))` check the expected subset. |
+| Record outside the user's scope | `assert_tool_error("not_found")` |
+| Excluded field | Inspect `structured()` and check that the key is absent. |
+| Application text in the reply | `assert_untrusted(text)` checks the text block's boundary. |
+| Stale update | `assert_tool_error("stale")`, then read the stored record to verify it didn't change. |
+| Unknown tool | `call("tools/call", params)` followed by `assert_error_code(-32602)` |
+| Expired or revoked token | `assert_status(401)` on the HTTP response |
+
+For a tenant, start with `app.halogen().tenant(&tenant).mcp(&user)`. Check a record from another tenant as well as a record the caller owns.
+
+## Confirm a call
+
+Enable `McpAccess::read().delete()` on the orders resource for this example. Shop permits only an administrator to delete an order. Check the stored record before answering the prompt and after declining it. Use a fresh prompt for acceptance.
+
+```rust,no_run,test_harness {title="tests/mcp.rs"}
+use app::models::{Order, User};
 use halogen::ai::Scope;
 use halogen::mcp::Tool;
 use halogen::testing::prelude::*;
-use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn an_ai_client_ships_the_processing_orders(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = create!(Order::factory() { number: "10263", status: OrderStatus::Processing }).await?;
-    let client = app.halogen().mcp(&staff).scopes([Scope::Read, Scope::Actions]);
+async fn deleting_an_order_requires_confirmation(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    let order = Order::factory().create().await?;
+    let client = app.halogen().mcp(&admin).scopes([Scope::Read, Scope::Delete]);
+    let args = json!({ "resource": "orders", "key": order.id });
 
-    client
-        .tools()
-        .await
-        .assert_listed([Tool::ListRecords, Tool::RunAction])
-        .assert_not_listed([Tool::DeleteRecord]);
-    client
-        .tool(Tool::ListRecords, json!({ "resource": "orders", "read": "processing" }))
-        .await
-        .assert_ok()
-        .assert_structured(json!({ "resource": "orders", "count": 1 }));
-    client
-        .tool(
-            Tool::RunAction,
-            json!({
-                "resource": "orders",
-                "action": "mark-selected-as-shipped",
-                "selection": { "all": true, "read": "processing" },
-            }),
-        )
-        .await
-        .assert_ok()
-        .assert_structured(json!({ "outcomes": [{ "key": "10263", "outcome": "succeeded" }] }));
-    assert_eq!(Order::find_or_fail(order.id).await?.status, OrderStatus::Shipped);
+    let asked = client.tool(Tool::DeleteRecord, args.clone()).await;
+    asked.assert_input_required();
+    assert!(Order::find(order.id).await?.is_some());
+    client.decline(&asked).await.assert_tool_error("cancelled");
+    assert!(Order::find(order.id).await?.is_some());
+
+    let asked = client.tool(Tool::DeleteRecord, args).await;
+    client.accept(&asked).await.assert_ok();
+    assert!(Order::find(order.id).await?.is_none());
+    client.accept(&asked).await.assert_tool_error("invalid_confirmation");
     Ok(())
 }
 ```
 
-Assert what a client mustn't reach as well: a record outside the user's scope answers `not_found`, a field kept out appears in no result, and a stale version answers `stale` with the current values.
+`assert_input_required()` returns the message shown to the user. `accept`, `decline` and `cancel` repeat the original arguments and state. Use `answer(&asked, json!(..))` for a specific elicitation result. Advance time with `app.travel(6.minutes())` to check expiry.
 
-## Confirm a call
-
-A call that the user confirms first answers `assert_input_required()`, which gives the message that the client shows. `accept(&asked)`, `decline(&asked)` and `cancel(&asked)` call the tool again with the same arguments, the state it answered and the user's answer, and `answer(&asked, json!(..))` with any elicitation result:
-
-```rust,ignore {title="tests/mcp.rs"}
-let client = app.halogen().mcp(&staff).scopes([Scope::Read, Scope::Delete]);
-let asked = client
-    .tool(Tool::DeleteRecord, json!({ "resource": "orders", "key": "10263" }))
-    .await;
-assert_eq!(asked.assert_input_required(), "Delete “#10263”?");
-assert!(Order::find(order.id).await?.is_some());
-client.decline(&asked).await.assert_tool_error("cancelled");
-let asked = client
-    .tool(Tool::DeleteRecord, json!({ "resource": "orders", "key": "10263" }))
-    .await;
-client.accept(&asked).await.assert_ok();
-client.accept(&asked).await.assert_tool_error("invalid_confirmation");
-```
-
-A client that opens links alone, `capabilities(json!({ "elicitation": { "url": {} } }))`, answers `assert_input_required_at(url)` with the panel's page, and one without elicitation, `capabilities(json!({}))`, the tool error `confirmation_unavailable`. `app.travel(6.minutes())` before the answer tests an expired confirmation.
+The client declares form elicitation by default. Replace its capabilities with `capabilities(json!({ "elicitation": { "url": {} } }))` to test a link using `assert_input_required_at(url)`. With `capabilities(json!({}))`, expect `confirmation_unavailable`.
 
 ## Follow a queued run
 
-Under `queue::fake()`, a client that declares MCP's tasks extension starts a task, which `assert_task_started::<A>(&queue)` checks and whose ID it gives. `get_task(&id)` and `cancel_task(&id)` send `tasks/get` and `tasks/cancel`:
+Keep a `laravel::queue::fake()` handle alive while you call `Tool::RunAction`. Include the tasks extension in the capabilities you pass to the client.
 
-```rust,ignore {title="tests/mcp.rs"}
-let queue = queue::fake();
-let client = app
-    .halogen()
-    .mcp(&staff)
-    .scopes([Scope::Read, Scope::Actions])
-    .capabilities(json!({ "elicitation": { "form": {} }, "extensions": { "io.modelcontextprotocol/tasks": {} } }));
-let started = client
-    .tool(Tool::RunAction, json!({ "resource": "orders", "action": "export-invoices", "keys": [] }))
-    .await;
-let task = started.assert_task_started::<ExportInvoices>(&queue);
-assert_eq!(client.get_task(&task).await.assert_ok().result()["status"], "working");
-client.cancel_task(&task).await.assert_ok();
+```json
+{
+  "elicitation": { "form": {} },
+  "extensions": { "io.modelcontextprotocol/tasks": {} }
+}
 ```
 
-Without the extension, the call answers at once with `queued: true` and the batch's handle in `run`.
-
-## Assertions
-
-| Assertion | Checks |
-|---|---|
-| `assert_ok()` | The tool answered without an error |
-| `assert_structured(json!(..))` | `structuredContent` holds these keys and values |
-| `assert_tool_error(code)` | The tool error `code`, such as `not_found`, `invalid`, `stale` or `cancelled` |
-| `assert_untrusted(text)` | `text` comes back only inside the untrusted data's boundary |
-| `assert_input_required()` | A form that asks the user to confirm, whose message it gives |
-| `assert_input_required_at(url)` | A link to the panel's page that confirms the call |
-| `assert_task_started::<A>(&queue)` | A task of the queued run of `A`, whose ID it gives |
-| `tools().await.assert_listed([..])`, `assert_not_listed([..])` | The tools that the client reaches |
-| `call(method, params)` with `assert_error_code(code)` | A JSON-RPC request of any method, and its error |
-
-## Helpers
-
-| Helper | Does |
-|---|---|
-| [`app.halogen().access_token(&user)`](#create-an-access-token) | Creates a personal access token with `scopes`, `only::<R>()` and `expires_in`, and answers its plain text |
-| [`app.halogen().mcp(&user)`](#call-the-tools) | A client of the server with `scopes`, `only::<R>()`, `token`, `capabilities`, `tool`, `tools` and `call` |
-| [`accept`, `decline`, `cancel`, `answer`](#confirm-a-call) | The tool called again with the user's answer to its confirmation |
-| [`get_task`, `cancel_task`](#follow-a-queued-run) | `tasks/get` and `tasks/cancel` of a started task |
-
-They start from `app.halogen()`, beside [the panel's other test helpers](reference.md).
+After any confirmation, `assert_task_started::<A>(&queue)` checks that the fake recorded action `A` and returns the task ID. Use `get_task(&id)` to read its status and `cancel_task(&id)` to cancel pending jobs. Without the extension, check for `queued: true` and a batch handle in `run`.
 
 ## See also
 
-- How-to: [Serve an MCP server](../integrations/mcp-server.md)
-- Reference: [MCP tools, results and confirmation](../../shared/mcp-tools.md)
-- Testing: [Test authorization](authorization.md)
+- Reference | [MCP tools, results and confirmation](../../shared/mcp-tools.md)
+- Testing | [Test authorization](authorization.md)
+- Reference | [Testing helpers and assertions](reference.md)
+- Explanation | [The life of a write](../concepts/writes.md)

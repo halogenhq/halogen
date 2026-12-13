@@ -22,9 +22,6 @@ use crate::resource::{Exposure, ModelResource};
 /// The credential's scopes and the user's policies narrow what it opens, and never the other way
 /// round (see [`ai::can`](crate::ai::can)). An action or a bulk action that the resource doesn't
 /// run fails the panel's boot, naming both.
-///
-/// **Experimental:** outside 1.0's compatibility promise until the server moves onto laravel-rust's
-/// own MCP (D60).
 pub struct McpAccess<R> {
     exposure: Exposure,
     resource: PhantomData<fn() -> R>,

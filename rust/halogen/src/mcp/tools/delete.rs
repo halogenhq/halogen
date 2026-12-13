@@ -2,51 +2,44 @@
 //! the resource soft-deletes its records, with its policy, hooks, events and log, once the user
 //! confirms it (D49).
 
-use rmcp::model::JsonObject;
-use serde::Deserialize;
-use serde_json::{Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
-use super::{Answer, Call, Failure, Key, Tool, key_schema, output, parent_schema, resource_schema, schema};
+use super::{Answer, Call, Failure, Key, Tool};
 use crate::action::{ActionName, DeleteAction};
 use crate::ai::Operation;
 use crate::http::PanelUser;
 use crate::mcp::confirmation::{self, Ask};
 use crate::schema::ActionItem;
 
-pub(super) fn definition(slugs: &[&str]) -> (&'static str, &'static str, Value, Value) {
-    (
-        "Delete a record",
-        "Deletes a record of a resource, as the admin panel's delete action does, once the user confirms it.",
-        schema(
-            json!({ "resource": resource_schema(slugs), "parent": parent_schema(), "key": key_schema() }),
-            &["resource", "key"],
-        ),
-        output(json!({
-            "resource": { "type": "string" },
-            "key": { "type": "string" },
-            "deleted": { "type": "boolean" },
-        })),
-    )
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+pub(super) struct Arguments {
+    /// The resource slug from describe-resources.
     resource: String,
+    /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
+    /// The record key from list-records, get-record or search-records.
     key: Key,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, raw: JsonObject) -> Result<Answer, Failure> {
+#[derive(Serialize, JsonSchema)]
+pub(super) struct Output {
+    resource: String,
+    key: String,
+    deleted: bool,
+}
+
+pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
     let Arguments {
         resource: slug,
         parent,
         key,
-    } = super::arguments(raw.clone())?;
+    } = arguments;
     let key = key.into_text();
     let resource = call.resource(&slug, parent, Operation::Delete).await?;
     let exposed = call.exposed(&*resource);
-    if !confirmation::is_accepted(call, Tool::DeleteRecord, &raw).await? {
+    if !confirmation::is_accepted(call, Tool::DeleteRecord).await? {
         exposed.check_delete(&key).await?;
         let title = exposed.titles(std::slice::from_ref(&key), 1).await?.join("");
         let label = call.panel.trans("actions.delete", &[]);
@@ -65,16 +58,15 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, raw: JsonObject) -> R
             let list = call.panel.url(&format!("/{}", resource.identity().slug()));
             crate::macro_support::action_url(list, DeleteAction::NAME, key.as_str())
         });
-        return Err(confirmation::ask(
-            call,
-            Tool::DeleteRecord,
-            &raw,
-            Ask { message, deep_link },
-        ));
+        return Err(confirmation::ask(call, Tool::DeleteRecord, Ask { message, deep_link }));
     }
     exposed.delete(&key, None).await?;
     Ok(Answer {
         about: format!("the record of `{slug}` that was deleted"),
-        value: json!({ "resource": slug, "key": key, "deleted": true }),
+        value: super::payload(Output {
+            resource: slug,
+            key,
+            deleted: true,
+        }),
     })
 }

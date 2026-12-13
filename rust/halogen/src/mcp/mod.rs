@@ -5,9 +5,6 @@
 //! policies allow, through the [`Tool`]s, each a door into the panel's own reads and writes, within
 //! the panel's [rate limits](crate::ai::Mcp::rate_limit) and in a `halogen.mcp` span that names the
 //! tool and the resource.
-//!
-//! **Experimental:** the server runs on rmcp until laravel-rust ships its own MCP, and stays outside
-//! 1.0's compatibility promise until it moves onto it (D60).
 
 mod access;
 mod confirmation;

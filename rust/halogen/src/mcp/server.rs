@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::context::Context;
+use rmcp::handler::server::common::reject_cursor;
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
     CacheScope, CallToolRequestParams, CallToolResponse, CancelTaskParams, GetTaskParams, GetTaskResult, Icon,
     Implementation, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -11,7 +13,7 @@ use serde_json::Value;
 use tracing::Instrument;
 
 use super::context::Round;
-use super::tools::{self, Failure, Reply, Tool, ToolError};
+use super::tools::{self, Failure, Tool, ToolError};
 use super::{limits, tasks};
 use crate::ai::{Credential, Grant, ResourceScope};
 use crate::events::{AuthorizationDenied, Origin, dispatch_security};
@@ -93,12 +95,19 @@ impl<U: PanelUser> McpServer<U> {
         }
     }
 
-    /// Runs `tool` with `arguments` in the client's `round`, once the rate limits let the call in.
+    pub(super) fn call<'a>(&'a self, round: &'a Round) -> tools::Call<'a, U> {
+        tools::Call {
+            panel: &self.panel,
+            caller: &self.caller,
+            round,
+        }
+    }
+
     async fn run(
         &self,
         tool: Tool,
-        arguments: rmcp::model::JsonObject,
-        round: &Round,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         if let Some(seconds) = limits::admit(&self.panel, &self.caller, tool).await.map_err(internal)? {
             return Ok(ToolError::new(
@@ -109,9 +118,26 @@ impl<U: PanelUser> McpServer<U> {
             .into_result()
             .into());
         }
-        match tools::call(tool, arguments, &self.panel, &self.caller, round).await {
-            Ok(Reply::Answer(answer)) => Ok(answer.into_result().into()),
-            Ok(Reply::Task(task)) => Ok(task.into()),
+        let response = Self::tool_router()
+            .call(ToolCallContext::new(self, request, context))
+            .await?;
+        // rmcp returns parameter errors as text. Clients also use Halogen's structured error code.
+        if let CallToolResponse::Complete(result) = &response
+            && result.is_error == Some(true)
+            && result.structured_content.is_none()
+            && let Some(text) = result.content.first().and_then(|block| block.as_text())
+        {
+            return Ok(ToolError::new("invalid", text.text.clone()).into_result().into());
+        }
+        Ok(response)
+    }
+
+    pub(super) async fn respond(
+        &self,
+        result: Result<impl Into<CallToolResponse>, Failure>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        match result {
+            Ok(response) => Ok(response.into()),
             Err(Failure::InputRequired(input)) => Ok((*input).into()),
             Err(Failure::Tool(error)) => {
                 if error.code == "forbidden" {
@@ -159,10 +185,11 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
     // A tool's listing differs by user and credential, so no client or proxy reuses one.
     async fn list_tools(
         &self,
-        _request: Option<PaginatedRequestParams>,
+        request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         self.scoped(async {
+            reject_cursor(request.as_ref())?;
             let listed = tools::listed(&self.panel, &self.caller).await.map_err(internal)?;
             Ok(ListToolsResult::with_all_items(listed)
                 .with_ttl_ms(0)
@@ -183,12 +210,12 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
                     None,
                 ));
             };
-            let round = Round::of(&context, request.input_responses, request.request_state);
-            let arguments = request.arguments.unwrap_or_default();
             // The span names the resource that the call asks for, when the panel has one of that slug,
             // and never the arguments or the result (T41.2).
-            let resource = arguments
-                .get("resource")
+            let resource = request
+                .arguments
+                .as_ref()
+                .and_then(|args| args.get("resource"))
                 .and_then(Value::as_str)
                 .filter(|slug| {
                     self.panel
@@ -198,7 +225,7 @@ impl<U: PanelUser> ServerHandler for McpServer<U> {
                 .unwrap_or_default()
                 .to_owned();
             let span = tracing::info_span!("halogen.mcp", halogen.tool = tool.name(), halogen.resource = resource);
-            self.run(tool, arguments, &round).instrument(span).await
+            self.run(tool, request, context).instrument(span).await
         })
         .await
     }

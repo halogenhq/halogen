@@ -24,12 +24,16 @@ mod update;
 use std::sync::Arc;
 
 use laravel::validation::InvalidInput;
-use rmcp::model::{CallToolResult, ContentBlock, CreateTaskResult, InputRequiredResult, JsonObject, ToolAnnotations};
-use serde::de::DeserializeOwned;
+use rmcp::handler::server::tool::{ToolRouter, schema_for_output};
+use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, InputRequiredResult, ToolAnnotations};
+use rmcp::{ErrorData, tool, tool_router};
+use schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::context::Round;
-use super::server::Caller;
+use super::server::{Caller, McpServer};
 use crate::Resource;
 use crate::ai::{self, AiAccess, Decision, Operation, ResourceScope, Scope};
 use crate::http::PanelUser;
@@ -38,8 +42,6 @@ use crate::resource::exposed::{Exposed, Interface};
 use crate::tenancy::{Identified, TenantOwnership};
 
 /// A tool of the panel's MCP server, which a client calls by its wire name.
-///
-/// **Experimental:** as the [server](crate::mcp) is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Tool {
@@ -120,17 +122,17 @@ impl Tool {
 
     /// The tool as the server lists it, whose `resource` takes one of `slugs`, and for
     /// `run-action`, whether an action that it runs can't be undone.
-    fn definition(self, slugs: &[&str], is_destructive: bool) -> rmcp::model::Tool {
-        let (title, description, input, output) = match self {
-            Self::DescribeResources => describe::definition(slugs),
-            Self::ListRecords => list::definition(slugs),
-            Self::GetRecord => get::definition(slugs),
-            Self::SearchRecords => search::definition(),
-            Self::CreateRecord => create::definition(slugs),
-            Self::UpdateRecord => update::definition(slugs),
-            Self::DeleteRecord => delete::definition(slugs),
-            Self::RunAction => run_action::definition(slugs),
-        };
+    fn definition<U: PanelUser>(
+        self,
+        router: &ToolRouter<McpServer<U>>,
+        slugs: &[&str],
+        is_destructive: bool,
+    ) -> rmcp::model::Tool {
+        let mut definition = router.get(self.name()).expect("each panel tool has a route").clone();
+        if self != Self::SearchRecords {
+            let input = Arc::make_mut(&mut definition.input_schema);
+            input["properties"]["resource"]["enum"] = json!(slugs);
+        }
         let annotations = match self {
             Self::DescribeResources | Self::ListRecords | Self::GetRecord | Self::SearchRecords => {
                 ToolAnnotations::new().read_only(true)
@@ -153,10 +155,7 @@ impl Tool {
                 .destructive(is_destructive)
                 .idempotent(false),
         };
-        rmcp::model::Tool::new(self.name(), description, Arc::new(object(input)))
-            .with_title(title)
-            .with_raw_output_schema(Arc::new(object(output)))
-            .with_annotations(annotations.open_world(false))
+        definition.with_annotations(annotations.open_world(false))
     }
 }
 
@@ -194,10 +193,11 @@ pub(super) async fn listed<U: PanelUser>(
     }
     let panel_actions = run_action::panel_actions(panel, caller).await?;
     is_destructive |= panel_actions.iter().any(|action| action.needs_confirmation());
+    let router = McpServer::<U>::tool_router();
     Ok(reached
         .into_iter()
         .filter(|(tool, slugs)| !slugs.is_empty() || (*tool == Tool::RunAction && !panel_actions.is_empty()))
-        .map(|(tool, slugs)| tool.definition(&slugs, is_destructive))
+        .map(|(tool, slugs)| tool.definition(&router, &slugs, is_destructive))
         .collect())
 }
 
@@ -325,33 +325,148 @@ fn has_every_action<U>(caller: &Caller<U>) -> bool {
     caller.grant.scopes().any(|scope| *scope == every)
 }
 
-/// Runs `tool` with `arguments` as `caller`, in the round that the client sent.
-pub(super) async fn call<U: PanelUser>(
-    tool: Tool,
-    arguments: JsonObject,
-    panel: &AnyPanel<U>,
-    caller: &Caller<U>,
-    round: &Round,
-) -> Result<Reply, Failure> {
-    let call = Call { panel, caller, round };
-    let answer = match tool {
-        Tool::DescribeResources => describe::call(&call, arguments).await,
-        Tool::ListRecords => list::call(&call, arguments).await,
-        Tool::GetRecord => get::call(&call, arguments).await,
-        Tool::SearchRecords => search::call(&call, arguments).await,
-        Tool::CreateRecord => create::call(&call, arguments).await,
-        Tool::UpdateRecord => update::call(&call, arguments).await,
-        Tool::DeleteRecord => delete::call(&call, arguments).await,
-        Tool::RunAction => return run_action::call(&call, arguments).await,
-    };
-    answer.map(Reply::Answer)
+#[tool_router(vis = "pub(super)")]
+impl<U: PanelUser> McpServer<U> {
+    #[tool(name = "describe-resources", title = "Describe resources",
+        description = "Describes the admin panel's resources that you may reach, or the one you name: what each holds, its \
+         fields with the JSON Schema of their values and their options, the filters, sorts and search of its \
+         list, the JSON Schemas of what create-record and update-record take, its actions, and the tools that \
+         apply to it. Call it before you list, read or write a resource's records.",
+        output_schema = schema_for_output::<Payload<describe::Output>>()
+    )]
+    async fn describe_resources(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<describe::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(describe::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "list-records", title = "List records",
+        description = "Lists a page of a resource's records, as its list in the admin panel does: in one of its tabs, searched, \
+         filtered, sorted and grouped by what describe-resources says the list offers, each with its key, its title \
+         and its attributes, and with `summaries`, its columns' summaries of the page and of every record that \
+         matches. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` \
+         back as `cursor`, alone, for the next page.",
+        output_schema = schema_for_output::<Payload<list::Output>>()
+    )]
+    async fn list_records(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<list::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(list::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "get-record", title = "Get a record",
+        description = "Reads one record of a resource as the admin panel's View page shows it, with its `version`, which \
+         update-record takes, and the related records that get-record reads in turn. Long texts come cut, with \
+         their length: name one attribute in `field` to read it whole.",
+        output_schema = schema_for_output::<Payload<get::Output>>()
+    )]
+    async fn get_record(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<get::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(get::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "search-records", title = "Search records",
+        description = "Searches the records of every resource that you may search, as the admin panel's global search does, and \
+         gives each record found with its resource and key, which get-record reads.",
+        output_schema = schema_for_output::<Payload<search::Output>>()
+    )]
+    async fn search_records(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<search::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(search::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "create-record", title = "Create a record",
+        description = "Creates a record of a resource from `values`, by field name, as the JSON Schema of the resource's `create` \
+         in describe-resources describes them. Invalid values answer each field's error, and nothing is written.",
+        output_schema = schema_for_output::<Payload<Saved>>()
+    )]
+    async fn create_record(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<create::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(create::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "update-record", title = "Update a record",
+        description = "Saves the fields in `values` of a record, and leaves its others as they are, as the JSON Schema of the \
+         resource's `update` in describe-resources describes them. `version` is the one get-record gave: when \
+         someone saved the record since, nothing is written, and the error holds the record's current values and \
+         version to read before you try again. Invalid values answer each field's error.",
+        output_schema = schema_for_output::<Payload<Saved>>()
+    )]
+    async fn update_record(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<update::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(update::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "delete-record", title = "Delete a record",
+        description = "Deletes a record of a resource, as the admin panel's delete action does, once the user confirms it.",
+        output_schema = schema_for_output::<Payload<delete::Output>>()
+    )]
+    async fn delete_record(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<delete::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(delete::call(&self.call(&round), args).await).await
+    }
+
+    #[tool(name = "run-action", title = "Run an action",
+        description = "Runs an action of a resource, as describe-resources lists it with the JSON Schema of its `input`: one that \
+         runs on a record takes its key in `keys`, a bulk action takes the keys of its records in `keys` or a \
+         `selection`, and one of the resource as a whole takes none. Without `resource`, it runs an action of the \
+         admin panel that describe-resources lists in `panelActions`. An action that requires versions takes the \
+         `version` that get-record gave, or the `versions` of a selection by key. An action that can't be undone \
+         asks the user to confirm it first. The result holds the action's outcome on each record and its data.",
+        output_schema = schema_for_output::<Payload<run_action::Output<'static>>>()
+    )]
+    async fn run_action(
+        &self,
+        round: Round,
+        Parameters(args): Parameters<run_action::Arguments>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        self.respond(run_action::call(&self.call(&round), args).await).await
+    }
 }
 
-/// What a call answers: the tool's answer, or a task that the client polls for it.
-#[derive(Debug)]
-pub(super) enum Reply {
-    Answer(Answer),
-    Task(CreateTaskResult),
+impl From<Answer> for CallToolResponse {
+    fn from(answer: Answer) -> Self {
+        answer.into_result().into()
+    }
+}
+
+#[derive(Serialize, JsonSchema)]
+struct Saved {
+    resource: String,
+    key: String,
+    title: Option<String>,
+}
+
+// The same output schema covers successful calls and structured tool errors.
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+#[schemars(extend("type" = "object"))]
+enum Payload<T> {
+    Success(T),
+    Error(ToolError),
+}
+
+fn payload<T: Serialize>(value: T) -> Value {
+    json!(Payload::Success(value))
 }
 
 /// What a tool answers: what it holds, in the words of the text block's lead, and the JSON itself.
@@ -427,10 +542,12 @@ impl From<ToolError> for Failure {
 }
 
 /// A tool execution error: its code, its message, and what else the model needs to correct itself.
-#[derive(Debug)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub(super) struct ToolError {
+    #[serde(rename = "error")]
     pub(super) code: &'static str,
     message: String,
+    #[serde(flatten)]
     details: Map<String, Value>,
 }
 
@@ -464,16 +581,12 @@ impl ToolError {
     /// The error as a result: its message, and its JSON, which may hold a record's values, within
     /// the untrusted data's boundary.
     pub(super) fn into_result(self) -> CallToolResult {
-        let mut value = Map::from_iter([
-            ("error".to_owned(), Value::from(self.code)),
-            ("message".to_owned(), Value::from(self.message.clone())),
-        ]);
         let has_details = !self.details.is_empty();
-        value.extend(self.details);
-        let value = Value::Object(value);
+        let message = self.message.clone();
+        let value = json!(Payload::<()>::Error(self));
         let text = match has_details {
-            true => format!("{}\n\n{}", self.message, untrusted("the error's details", &value)),
-            false => self.message,
+            true => format!("{message}\n\n{}", untrusted("the error's details", &value)),
+            false => message,
         };
         let mut result = CallToolResult::structured_error(value);
         result.content = vec![ContentBlock::text(text)];
@@ -517,22 +630,12 @@ fn unknown_resource(slug: &str) -> Failure {
     ))
 }
 
-/// The tool's arguments as `T`, or the error that says what is wrong with them.
-fn arguments<T: DeserializeOwned>(arguments: JsonObject) -> Result<T, Failure> {
-    serde_json::from_value(Value::Object(arguments)).map_err(|error| {
-        Failure::Tool(ToolError::new(
-            "invalid",
-            format!("The arguments aren't valid: {error}."),
-        ))
-    })
-}
-
 /// A record's key as a client may send it, text or a number, as text.
-#[derive(Debug, Clone, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize, JsonSchema)]
 #[serde(untagged)]
 enum Key {
     Text(String),
-    Number(serde_json::Number),
+    Number(#[schemars(with = "i64")] serde_json::Number),
 }
 
 impl Key {
@@ -541,56 +644,6 @@ impl Key {
             Self::Text(text) => text,
             Self::Number(number) => number.to_string(),
         }
-    }
-}
-
-/// The schema of a tool's `resource`, one of `slugs`.
-fn resource_schema(slugs: &[&str]) -> Value {
-    json!({
-        "type": "string",
-        "description": "The resource's slug, as describe-resources lists it.",
-        "enum": slugs,
-    })
-}
-
-/// The schema of a nested resource's parent record's key.
-fn parent_schema() -> Value {
-    json!({
-        "type": ["string", "integer"],
-        "description": "For a nested resource, the key of the parent record whose records the call reaches, as \
-                        describe-resources names its parent resource.",
-    })
-}
-
-/// The schema of a record's key.
-fn key_schema() -> Value {
-    json!({
-        "type": ["string", "integer"],
-        "description": "The record's key, as list-records, get-record and search-records give it.",
-    })
-}
-
-/// An input or output schema: an object of `properties`, of which `required` must be given, closed
-/// to any other key.
-fn schema(properties: Value, required: &[&str]) -> Value {
-    json!({
-        "type": "object",
-        "properties": properties,
-        "required": required,
-        "additionalProperties": false,
-    })
-}
-
-/// An output schema: an object of `properties`, open to the keys of a tool error, which no
-/// property requires.
-fn output(properties: Value) -> Value {
-    json!({ "type": "object", "properties": properties })
-}
-
-fn object(value: Value) -> JsonObject {
-    match value {
-        Value::Object(object) => object,
-        _ => JsonObject::new(),
     }
 }
 
@@ -615,8 +668,40 @@ mod tests {
     }
 
     #[test]
+    fn routes_describe_the_arguments_and_results_of_every_tool() {
+        let router = McpServer::<crate::testing::FixtureUser>::tool_router();
+        assert_eq!(router.list_all().len(), Tool::ALL.len());
+        for tool in Tool::ALL {
+            let listed = tool.definition(&router, &["posts"], false);
+            assert_eq!(listed.name, tool.name());
+            assert_eq!(listed.input_schema["additionalProperties"], false);
+            assert_eq!(listed.output_schema.unwrap()["type"], "object");
+            if tool == Tool::SearchRecords {
+                assert_eq!(listed.input_schema["properties"]["query"]["minLength"], 1);
+            } else {
+                assert_eq!(listed.input_schema["properties"]["resource"]["enum"], json!(["posts"]));
+                assert!(
+                    router.get(tool.name()).unwrap().input_schema["properties"]["resource"]
+                        .get("enum")
+                        .is_none()
+                );
+            }
+        }
+        let list = router.get(Tool::ListRecords.name()).unwrap();
+        assert_eq!(list.input_schema["properties"]["per_page"]["maximum"], 50);
+        let update = router.get(Tool::UpdateRecord.name()).unwrap();
+        assert!(
+            update.input_schema["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("version"))
+        );
+    }
+
+    #[test]
     fn a_tool_lists_its_schemas_and_hints() {
-        let tool = Tool::UpdateRecord.definition(&["posts"], false);
+        let router = McpServer::<crate::testing::FixtureUser>::tool_router();
+        let tool = Tool::UpdateRecord.definition(&router, &["posts"], false);
         assert_eq!(tool.input_schema["additionalProperties"], false);
         assert_eq!(tool.input_schema["properties"]["resource"]["enum"], json!(["posts"]));
         assert_eq!(tool.output_schema.as_ref().unwrap()["type"], "object");
@@ -625,16 +710,28 @@ mod tests {
         assert_eq!(hints.destructive_hint, Some(false));
         assert_eq!(hints.idempotent_hint, Some(true));
         assert_eq!(hints.open_world_hint, Some(false));
-        let hints = Tool::DeleteRecord.definition(&["comments"], false).annotations.unwrap();
+        let hints = Tool::DeleteRecord
+            .definition(&router, &["comments"], false)
+            .annotations
+            .unwrap();
         assert_eq!(hints.destructive_hint, Some(true));
-        let hints = Tool::ListRecords.definition(&["posts"], false).annotations.unwrap();
+        let hints = Tool::ListRecords
+            .definition(&router, &["posts"], false)
+            .annotations
+            .unwrap();
         assert_eq!(hints.read_only_hint, Some(true));
-        let hints = Tool::RunAction.definition(&["comments"], true).annotations.unwrap();
+        let hints = Tool::RunAction
+            .definition(&router, &["comments"], true)
+            .annotations
+            .unwrap();
         assert_eq!(hints.read_only_hint, Some(false));
         assert_eq!(hints.idempotent_hint, Some(false));
         assert_eq!(hints.destructive_hint, Some(true));
         assert_eq!(hints.open_world_hint, Some(false));
-        let hints = Tool::RunAction.definition(&["posts"], false).annotations.unwrap();
+        let hints = Tool::RunAction
+            .definition(&router, &["posts"], false)
+            .annotations
+            .unwrap();
         assert_eq!(hints.destructive_hint, Some(false));
     }
 

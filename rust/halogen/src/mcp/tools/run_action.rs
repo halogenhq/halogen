@@ -7,14 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use rmcp::model::JsonObject;
-use serde::Deserialize;
+use rmcp::model::CallToolResponse;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::{
-    Answer, Call, Failure, Key, Reply, Tool, ToolError, can, has_every_action, key_schema, output, parent_schema,
-    resource_schema, schema,
-};
+use super::{Answer, Call, Failure, Key, Tool, ToolError, can, has_every_action};
 use crate::Resource;
 use crate::action::version_text;
 use crate::ai::{Operation, ResourceScope, Scope};
@@ -30,105 +28,82 @@ use crate::schema::ActionItem;
 /// How many records a confirmation names by their titles, before "and 2 more".
 const NAMED_RECORDS: usize = 3;
 
-pub(super) fn definition(slugs: &[&str]) -> (&'static str, &'static str, Value, Value) {
-    (
-        "Run an action",
-        "Runs an action of a resource, as describe-resources lists it with the JSON Schema of its `input`: one that \
-         runs on a record takes its key in `keys`, a bulk action takes the keys of its records in `keys` or a \
-         `selection`, and one of the resource as a whole takes none. Without `resource`, it runs an action of the \
-         admin panel that describe-resources lists in `panelActions`. An action that requires versions takes the \
-         `version` that get-record gave, or the `versions` of a selection by key. An action that can't be undone \
-         asks the user to confirm it first. The result holds the action's outcome on each record and its data.",
-        schema(
-            json!({
-                "resource": resource_schema(slugs),
-                "parent": parent_schema(),
-                "action": { "type": "string", "description": "The action's name, as describe-resources lists it." },
-                "keys": {
-                    "type": "array",
-                    "items": key_schema(),
-                    "description": "The record of a record action, or the records of a bulk action, by key.",
-                },
-                "selection": {
-                    "type": "object",
-                    "description": "A bulk action's records: `keys`, or with `all`, every record that the tab `read`, \
-                                    `search` and `filters` match, as list-records takes them, but those in `except`.",
-                    "properties": {
-                        "keys": { "type": "array", "items": key_schema() },
-                        "all": { "type": "boolean" },
-                        "read": { "type": "string" },
-                        "search": { "type": "string", "maxLength": 1000 },
-                        "filters": { "type": "object" },
-                        "except": { "type": "array", "items": key_schema() },
-                    },
-                    "additionalProperties": false,
-                },
-                "input": { "type": "object", "description": "The action's input, as its JSON Schema describes it." },
-                "version": { "description": "The record's version, as get-record gave it." },
-                "versions": {
-                    "type": "object",
-                    "description": "The versions of the selected records, by key, as get-record gave them.",
-                },
-            }),
-            &["action"],
-        ),
-        output(json!({
-            "resource": { "type": ["string", "null"] },
-            "action": { "type": "string" },
-            "outcomes": { "type": "array", "items": { "type": "object" } },
-            "data": {},
-            "queued": { "type": "boolean" },
-            "run": { "type": "string" },
-        })),
-    )
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+pub(super) struct Arguments {
+    /// The resource slug from describe-resources.
     resource: Option<String>,
+    /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
+    /// The action name from describe-resources.
     action: String,
+    /// Record keys for a record or bulk action.
     #[serde(default)]
     keys: Vec<Key>,
+    /// Choose keys or set all to select matching records, excluding the keys in except.
     selection: Option<SelectionArgument>,
+    /// Action input following the schema in describe-resources.
     #[serde(default)]
     input: Map<String, Value>,
+    /// The version from get-record.
     version: Option<Value>,
+    /// Record versions by key.
     #[serde(default)]
     versions: BTreeMap<String, Value>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct SelectionArgument {
     #[serde(default)]
     keys: Vec<Key>,
     #[serde(default)]
     all: bool,
+    /// A list tab named by describe-resources.
     read: Option<String>,
+    /// Words that each record matches.
+    #[schemars(length(max = 1000))]
     search: Option<String>,
+    /// Values by filter name, following the schemas in describe-resources.
     #[serde(default)]
     filters: Map<String, Value>,
     #[serde(default)]
     except: Vec<Key>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, raw: JsonObject) -> Result<Reply, Failure> {
-    let arguments: Arguments = super::arguments(raw.clone())?;
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+pub(super) enum Output<'a> {
+    Queued {
+        resource: Option<&'a str>,
+        action: &'a str,
+        queued: bool,
+        run: String,
+        label: String,
+        records: usize,
+    },
+    Ran {
+        resource: Option<&'a str>,
+        action: &'a str,
+        #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+        outcomes: Vec<Value>,
+        data: Option<Value>,
+    },
+}
+
+pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<CallToolResponse, Failure> {
     match arguments.resource.clone() {
-        Some(slug) => resource_action(call, &raw, slug, arguments).await,
-        None => panel_action(call, &raw, arguments).await,
+        Some(slug) => resource_action(call, slug, arguments).await,
+        None => panel_action(call, arguments).await,
     }
 }
 
 /// Runs an action of the resource `slug`.
 async fn resource_action<U: PanelUser>(
     call: &Call<'_, U>,
-    raw: &JsonObject,
     slug: String,
     arguments: Arguments,
-) -> Result<Reply, Failure> {
+) -> Result<CallToolResponse, Failure> {
     let Arguments {
         parent,
         action: name,
@@ -178,14 +153,14 @@ async fn resource_action<U: PanelUser>(
     }
     let keys = exposed.keys(&action, &run).await?;
     require_versions(&action, &run, &keys)?;
-    if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction, raw).await? {
+    if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction).await? {
         exposed.check_action(&action, &run, &keys, input).await?;
         let titles = exposed.titles(&keys, NAMED_RECORDS).await?;
         let ask = Ask {
             message: message(call, &*resource, &action, &keys, &titles),
             deep_link: deep_link(call, &*resource, &action, &keys),
         };
-        return Err(confirmation::ask(call, Tool::RunAction, raw, ask));
+        return Err(confirmation::ask(call, Tool::RunAction, ask));
     }
     let title = match &run {
         RunOn::Record { .. } => exposed.titles(&keys, 1).await?.pop(),
@@ -197,11 +172,7 @@ async fn resource_action<U: PanelUser>(
 
 /// Runs an action of one of the panel's pages, which [`Mcp::action`](crate::ai::Mcp::action)
 /// opens, with no resource.
-async fn panel_action<U: PanelUser>(
-    call: &Call<'_, U>,
-    raw: &JsonObject,
-    arguments: Arguments,
-) -> Result<Reply, Failure> {
+async fn panel_action<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<CallToolResponse, Failure> {
     let has_records = arguments.parent.is_some()
         || !arguments.keys.is_empty()
         || arguments.selection.is_some()
@@ -248,13 +219,13 @@ async fn panel_action<U: PanelUser>(
         )
         .into());
     }
-    if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction, raw).await? {
+    if action.needs_confirmation() && !confirmation::is_accepted(call, Tool::RunAction).await? {
         precognition::check((runner.run)(call.panel, user, &name, arguments.input.clone())).await?;
         let ask = Ask {
             message: call.panel.trans("mcp.confirmation.run", &[("action", &action.label)]),
             deep_link: None,
         };
-        return Err(confirmation::ask(call, Tool::RunAction, raw, ask));
+        return Err(confirmation::ask(call, Tool::RunAction, ask));
     }
     let result = (runner.run)(call.panel, user, &name, arguments.input).await?;
     if result.is_pending_download() {
@@ -275,24 +246,25 @@ fn reply<U: PanelUser>(
     keys: &[String],
     title: Option<String>,
     ran: Ran,
-) -> Result<Reply, Failure> {
+) -> Result<CallToolResponse, Failure> {
     let (outcomes, data) = match ran {
         Ran::Queued { batch, label, records } => {
             if call.round.has_tasks() {
                 let task = tasks::started(call.panel, call.caller, batch, &label, records)?;
-                return Ok(Reply::Task(task));
+                return Ok(task.into());
             }
-            return Ok(Reply::Answer(Answer {
+            return Ok(Answer {
                 about: format!("the queued run of `{}`", action.name),
-                value: json!({
-                    "resource": slug,
-                    "action": action.name,
-                    "queued": true,
-                    "run": batch.to_string(),
-                    "label": label,
-                    "records": records,
+                value: super::payload(Output::Queued {
+                    resource: slug,
+                    action: &action.name,
+                    queued: true,
+                    run: batch.to_string(),
+                    label,
+                    records,
                 }),
-            }));
+            }
+            .into());
         }
         Ran::Result(result) => {
             let outcomes = match keys {
@@ -315,15 +287,16 @@ fn reply<U: PanelUser>(
             (outcomes, data)
         }
     };
-    Ok(Reply::Answer(Answer {
+    Ok(Answer {
         about: format!("what the action `{}` did", action.name),
-        value: json!({
-            "resource": slug,
-            "action": action.name,
-            "outcomes": outcomes.into_iter().map(super::truncated).collect::<Vec<_>>(),
-            "data": data.map(super::truncated),
+        value: super::payload(Output::Ran {
+            resource: slug,
+            action: &action.name,
+            outcomes: outcomes.into_iter().map(super::truncated).collect::<Vec<_>>(),
+            data: data.map(super::truncated),
         }),
-    }))
+    }
+    .into())
 }
 
 /// The actions of `resource` that `caller` may run through the server: those that its MCP access
