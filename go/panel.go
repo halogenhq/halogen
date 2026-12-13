@@ -35,6 +35,7 @@ type Panel[U auth.Authenticatable] struct {
 	discussions           panelDiscussions[U]
 	collaboration         panelCollaboration
 	palette               searchPalette
+	searchProviders       []GlobalSearchProvider[U]
 	id                    string
 	path                  string
 	brandName             string
