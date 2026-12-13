@@ -141,7 +141,7 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
 
 /// Whether `resource` is the first registration of its type, which the API serves, as the global
 /// search does: a resource registered again with a configuration answers under its own slug.
-fn is_first<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> bool {
+pub(crate) fn is_first<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> bool {
     panel
         .resource_slugs
         .values()
@@ -205,10 +205,18 @@ impl Described<'_> {
             insert(paths, base.to_owned(), |item| item.get = Some(self.list()));
             insert(paths, record.clone(), |item| item.get = Some(self.read()));
         }
-        let fields = || resource.schema().form_fields().into_iter();
+        // A field that the API keeps out is no input of its writes either.
+        let fields = || {
+            resource
+                .schema()
+                .form_fields()
+                .into_iter()
+                .filter(|field| !access.excluded_fields().contains(&field.name()))
+        };
+        let every = FieldAccess::default();
         let input = |operation| match access.input {
             Some(_) => Schema::from(true),
-            None => fields_json_schema(fields(), operation, &FieldAccess::default(), true),
+            None => fields_json_schema(fields(), operation, &every, true),
         };
         if access.creates {
             let body = input(Write::Create);
@@ -273,13 +281,17 @@ impl Described<'_> {
                 "The page's size.",
                 json!({ "type": "integer", "minimum": 1 }),
             ),
-            ("group", "The grouping.", json!({ "type": "string" })),
             (
-                "summaries",
-                "The summaries of the columns to compute.",
+                "group",
+                "One of the list's groups, prefixed with `-` for the groups from the highest value down.",
                 json!({ "type": "string" }),
             ),
-            ("read", "The list's tab or lens.", json!({ "type": "string" })),
+            (
+                "summaries",
+                "`true` for the summaries of the columns that the list sums up.",
+                json!({ "type": "boolean" }),
+            ),
+            ("read", "One of the list's tabs, by name.", json!({ "type": "string" })),
         ] {
             operation
                 .parameters
@@ -293,8 +305,13 @@ impl Described<'_> {
         ));
         let page = json!({
             "type": "object",
-            "description": "The framework's paginator, with the records in `data`.",
-            "properties": { "data": { "type": "array", "items": self.record.as_value() } },
+            "description": "The framework's paginator, with the records in `data`, the page's groups when it is \
+                            grouped, and the summaries when it asks for them.",
+            "properties": {
+                "data": { "type": "array", "items": self.record.as_value() },
+                "groups": { "type": "array", "items": reference("RecordGroup").to_value() },
+                "summaries": reference("TableSummaries").to_value(),
+            },
             "required": ["data"],
         });
         operation.responses = Some(responses(
@@ -343,10 +360,16 @@ impl Described<'_> {
         operation.parameters.push(if_match());
         operation.request_body = Some(request_body(body.to_value()));
         operation.responses = Some(responses(
-            [(
-                200,
-                json_response("The record, updated.", self.record.clone().to_value(), true),
-            )],
+            [
+                (
+                    200,
+                    json_response("The record, updated.", self.record.clone().to_value(), true),
+                ),
+                (
+                    204,
+                    plain_response("The record is updated, and out of what the user may read."),
+                ),
+            ],
             &[401, 403, 404, 412, 422, 428, 429],
         ));
         operation
@@ -382,6 +405,7 @@ impl Described<'_> {
                             "all": { "const": true },
                             "filters": { "type": "object" },
                             "search": { "type": "string" },
+                            "read": { "type": "string", "description": "One of the list's tabs, by name." },
                             "except": { "type": "array", "items": { "type": "string" } },
                         },
                         "required": ["all"],
@@ -404,19 +428,22 @@ impl Described<'_> {
             },
             "additionalProperties": false,
         })));
+        let mut parameters = vec![header_parameter(
+            "If-Match",
+            "For an action that requires the records' versions, the `ETag` of each selected record: without it the \
+             run is a `428`, and an action of one record with an older one a `412` that carries the record as it is \
+             now.",
+        )];
+        operation.parameters.append(&mut parameters);
         operation.responses = Some(responses(
             [
                 (
                     200,
-                    json_response(
-                        "The outcome of each record, and the action's data.",
-                        json!({ "type": "object" }),
-                        false,
-                    ),
+                    json_response("The outcome of each record, and the action's data.", outcomes(), false),
                 ),
                 (202, accepted()),
             ],
-            &[401, 403, 404, 412, 422, 428, 429],
+            &[401, 403, 404, 406, 412, 422, 423, 428, 429],
         ));
         operation
     }
@@ -427,21 +454,47 @@ impl Described<'_> {
             format!("{} records of `{relation}`", capitalized(verb)),
         );
         operation.parameters.push(path_parameter("key", "The record's key."));
-        operation.request_body = Some(request_body(json!({
-            "type": "object",
-            "properties": {
-                "keys": { "type": "array", "items": { "type": "string" } },
-                "input": { "type": "object", "description": "The pivot's input, as the attach form takes it." },
-            },
-            "required": ["keys"],
-            "additionalProperties": false,
-        })));
-        operation.responses = Some(responses(
-            [(204, plain_response("The records are linked as asked."))],
-            &[401, 403, 404, 422, 429],
-        ));
+        operation.request_body = Some(request_body(match verb {
+            "attach" => json!({
+                "type": "object",
+                "properties": {
+                    "keys": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                    "input": { "type": "object", "description": "The join row's input, as the attach form takes it." },
+                },
+                "required": ["keys"],
+                "additionalProperties": false,
+            }),
+            _ => json!({
+                "type": "object",
+                "properties": { "keys": { "type": "array", "items": { "type": "string" }, "minItems": 1 } },
+                "required": ["keys"],
+                "additionalProperties": false,
+            }),
+        }));
+        operation.responses = Some(match verb {
+            "attach" => responses(
+                [(204, plain_response("The records are linked as asked."))],
+                &[401, 403, 404, 422, 429],
+            ),
+            _ => responses(
+                [(200, json_response("The outcome of each record.", outcomes(), false))],
+                &[401, 403, 404, 422, 429],
+            ),
+        });
         operation
     }
+}
+
+/// The answer of an action's run: what it did with each selected record, and the action's data.
+fn outcomes() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "records": { "type": "array", "items": reference("RecordOutcome").to_value() },
+            "data": { "description": "The action's data, or `null` without any." },
+        },
+        "required": ["records", "data"],
+    })
 }
 
 /// The schema of the records of the resource `slug`: the representation that its `ApiAccess`
@@ -487,15 +540,22 @@ fn to_components(schema: &mut Schema) {
     .transform(schema);
 }
 
-/// The contract's problem details, and the open object of a record, as the document's schemas.
+/// The contract's problem details, the open object of a record, a list's groups and summaries, and
+/// an action's outcome on a record, as the document's schemas.
 fn contract_schemas() -> Vec<(String, Schema)> {
     let errors: Value = serde_json::from_str(halogen_schema::contract::file("errors.schema.json")).unwrap_or_default();
     let records: Value =
         serde_json::from_str(halogen_schema::contract::file("records.schema.json")).unwrap_or_default();
+    let flash: Value = serde_json::from_str(halogen_schema::contract::file("flash.schema.json")).unwrap_or_default();
     [
         ("Problem", &errors["$defs"]["Problem"]),
         ("ProblemError", &errors["$defs"]["ProblemError"]),
         ("Record", &records["$defs"]["ResourceRecord"]),
+        ("RecordGroup", &records["$defs"]["RecordGroup"]),
+        ("TableSummaries", &records["$defs"]["TableSummaries"]),
+        ("ColumnSummaries", &records["$defs"]["ColumnSummaries"]),
+        ("RecordOutcome", &flash["$defs"]["RecordOutcome"]),
+        ("Outcome", &flash["$defs"]["Outcome"]),
     ]
     .into_iter()
     .filter_map(|(name, definition)| {
@@ -579,9 +639,23 @@ fn run() -> Operation {
         responses: Some(responses(
             [(
                 200,
-                json_response("The run's status and outcome.", json!({ "type": "object" }), false),
+                json_response(
+                    "The run's status and, once it ended, its outcome on each record.",
+                    json!({
+                        "type": "object",
+                        "properties": {
+                            "id": { "type": "string" },
+                            "action": { "type": "string" },
+                            "status": { "enum": ["queued", "finished", "cancelled"] },
+                            "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+                            "records": { "type": "array", "items": reference("RecordOutcome").to_value() },
+                        },
+                        "required": ["id", "action", "status", "progress"],
+                    }),
+                    false,
+                ),
             )],
-            &[401, 404, 429],
+            &[401, 404, 405, 429],
         )),
         ..Default::default()
     }
@@ -705,7 +779,15 @@ fn plain_response(description: &str) -> Answer {
 
 /// The `202` of a queued run, which leads to the run's status.
 fn accepted() -> Answer {
-    let mut response = plain_response("The run is queued: its status is at `Location`.");
+    let mut response = json_response(
+        "The run is queued: its status is at `Location`, which `run` repeats.",
+        json!({
+            "type": "object",
+            "properties": { "run": { "type": "string", "format": "uri" } },
+            "required": ["run"],
+        }),
+        false,
+    );
     response.headers.insert(
         "Location".to_owned(),
         ReferenceOr::Item(header_of("The URL of the run, `{api}/runs/{id}`.")),

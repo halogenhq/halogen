@@ -2,7 +2,7 @@
 //! describes as `Problem`: the status's reason phrase as the `title`, since the `type` is left out
 //! and so is `about:blank` (RFC 9457, section 4.2.1), the error's message as the `detail` of a
 //! client error, one entry of `errors` per failed input with its JSON Pointer (RFC 6901), and, for a
-//! `412`, the record as it is now.
+//! `412`, the record as it is now, which [`precondition_failed`] answers.
 //!
 //! The panel's provider registers [`respond`] with the application's error handler, so every error
 //! of a request under the API's path becomes a problem: a handler's, a middleware's such as the
@@ -112,6 +112,89 @@ impl Problem {
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(CONTENT_TYPE));
         Ok(response)
     }
+}
+
+/// A `412`: the record changed since the version that the request's `If-Match` names, so nothing
+/// was written. The problem holds `record` as it is now, and the response its `etag`, which the
+/// client sends again once it has read the record.
+///
+/// # Errors
+///
+/// Fails when the problem doesn't serialize.
+pub(crate) fn precondition_failed(record: Value, etag: Option<&str>) -> laravel::Result<Response> {
+    let mut problem = Problem::status(StatusCode::PRECONDITION_FAILED);
+    problem.detail = Some(
+        "The record changed since the version that `If-Match` names, so nothing was written: read it as it is \
+         now, then send its `ETag` again."
+            .to_owned(),
+    );
+    problem.record = Some(record);
+    let mut headers = HeaderMap::new();
+    if let Some(etag) = etag {
+        headers.insert(header::ETAG, HeaderValue::from_str(etag)?);
+    }
+    problem.into_response_with(&headers)
+}
+
+/// The `422` of `error`, invalid input of a query string, which no JSON Pointer locates (RFC 6901
+/// points into the body): one entry for each failure, with no pointer, whose detail names the
+/// parameter, as `filter[fee]`.
+///
+/// # Errors
+///
+/// Fails when the problem doesn't serialize.
+pub(crate) fn invalid_query(error: &laravel::Error) -> laravel::Result<Response> {
+    let mut problem = Problem::status(StatusCode::UNPROCESSABLE_ENTITY);
+    problem.detail = Some(error.to_string());
+    if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
+        problem.errors = invalid
+            .errors()
+            .iter()
+            .flat_map(|(key, messages)| {
+                let parameter = match key.split_once('.') {
+                    Some(("filters", name)) => format!("filter[{name}]"),
+                    _ => key.clone(),
+                };
+                messages.iter().map(move |message| ProblemError {
+                    detail: format!("`{parameter}`: {message}"),
+                    pointer: None,
+                })
+            })
+            .collect();
+    }
+    problem.into_response_with(&HeaderMap::new())
+}
+
+/// A `428`: the write needs the record's version (RFC 6585, section 3), which the client reads as
+/// the record's `ETag` and sends in `If-Match`.
+pub(crate) fn precondition_required() -> laravel::Error {
+    laravel::abort_with(
+        428,
+        "Send the record's `ETag`, as reading it answers it, in `If-Match`, so that the write can't overwrite a \
+         change you haven't read.",
+    )
+}
+
+/// `error`, whose failure under the dotted `key` is one of the request as a whole, such as a create
+/// that the resource refuses, as a general entry with no pointer.
+pub(crate) fn general(key: &str, error: laravel::Error) -> laravel::Error {
+    let Some(invalid) = error.downcast_ref::<InvalidInput>() else {
+        return error;
+    };
+    invalid
+        .errors()
+        .iter()
+        .flat_map(|(name, messages)| {
+            let name = match name == key {
+                true => String::new(),
+                false => name.clone(),
+            };
+            messages.iter().map(move |message| (name.clone(), message.clone()))
+        })
+        .fold(InvalidInput::new(), |general, (name, message)| {
+            general.with(name, message)
+        })
+        .into()
 }
 
 /// The JSON Pointer (RFC 6901) of the input at the dotted `key`, such as `/items/0/name` for
@@ -253,6 +336,38 @@ mod tests {
         );
         let problem = Problem::of(&error, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(problem.errors[0].pointer.as_deref(), Some("/input/note"));
+    }
+
+    #[test]
+    fn a_stale_write_is_a_412_with_the_record_and_its_etag() {
+        let response = precondition_failed(json!({ "title": "Rust" }), Some("\"abc\"")).unwrap();
+        assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+        assert_eq!(response.headers()[header::ETAG], "\"abc\"");
+        assert_eq!(response.headers()[header::CONTENT_TYPE], CONTENT_TYPE);
+        let required = Problem::of(&precondition_required(), StatusCode::PRECONDITION_REQUIRED);
+        assert_eq!(
+            (required.status, required.title.as_str()),
+            (428, "Precondition Required")
+        );
+    }
+
+    #[test]
+    fn a_failure_of_the_whole_request_has_no_pointer() {
+        let error = general(
+            "values",
+            InvalidInput::new()
+                .with("values", "A record can't be created here.")
+                .with("title", "The title field is required.")
+                .into(),
+        );
+        let problem = Problem::of(&error, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(problem.errors.iter().any(|error| error.pointer.is_none()));
+        assert!(
+            problem
+                .errors
+                .iter()
+                .any(|error| error.pointer.as_deref() == Some("/title"))
+        );
     }
 
     #[test]
