@@ -120,7 +120,7 @@ function ConfirmationModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <AlertDialogHeader className={alignment.header}>
-                    <AlertDialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                    <AlertDialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                         <ModalIcon action={action} />
                         {text.heading}
                     </AlertDialogTitle>
@@ -224,7 +224,7 @@ function FormModal(props: ModalProps) {
                     finalFocus={finalFocus}
                 >
                     <SheetHeader className={cn('pe-12', alignment.header)}>
-                        <SheetTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                        <SheetTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                             <ModalIcon action={action} />
                             {text.heading}
                         </SheetTitle>
@@ -248,7 +248,7 @@ function FormModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <DialogHeader className={cn('pe-8', alignment.header)}>
-                    <DialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                    <DialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                         <ModalIcon action={action} />
                         {text.heading}
                     </DialogTitle>
