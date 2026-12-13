@@ -7,6 +7,7 @@
 mod support;
 
 mod actions;
+mod api;
 mod archive;
 mod bulk_actions;
 mod collaboration;
