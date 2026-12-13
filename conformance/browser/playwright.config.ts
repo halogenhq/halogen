@@ -75,6 +75,9 @@ export default defineConfig({
     reporter: process.env.CI ? [['github'], ['list']] : 'list',
     snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
     use: { browserName: 'chromium', trace: 'retain-on-failure' },
+    // The baselines come from one image, so a pixel differs only when the panel does: Playwright's default of 0.2 lets
+    // a ring's tint or a hairline's shade pass.
+    expect: { toHaveScreenshot: { threshold: 0.05 } },
     // Each renderer's screenshots in Chromium and then in WebKit, both in the image; then every scenario in the local
     // Chromium; then the layout scenarios in the image's WebKit.
     projects: [
