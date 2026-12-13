@@ -660,17 +660,12 @@ describe('ActionTrigger', () => {
     });
 
     // P72 audit: the registry's outline is the page's grey in light mode and a grey slab with a grey border in dark.
-    it.each(COLORS)(
-        'outlines a button and a joined icon button in %s on the card, in its colour in dark mode',
-        (color) => {
-            const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
-            expect(outlined).toEqual(
-                expect.arrayContaining(['bg-card', 'dark:bg-transparent', `dark:border-${color}`]),
-            );
-            expect(outlined).not.toContain('dark:border-input');
-            expect(outlined).not.toContain('bg-background');
-        },
-    );
+    it.each(COLORS)('outlines a button in %s on the card, in its colour in dark mode', (color) => {
+        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
+        expect(outlined).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', `dark:border-${color}`]));
+        expect(outlined).not.toContain('dark:border-input');
+        expect(outlined).not.toContain('bg-background');
+    });
 
     it('outlines a button without a color on the card, and on the surface under it in dark mode', () => {
         const classes = triggerClasses(archive, 'button').split(' ');
@@ -969,7 +964,7 @@ describe('ActionGroupMenu', () => {
         expect(screen.queryByText('Review')).toBeNull();
     });
 
-    it('shows a button group as joined buttons that run their actions, its icon buttons outlined', () => {
+    it('shows a button group as joined buttons that run their actions, its icon buttons in a neutral outline', () => {
         const onRun = vi.fn();
         const approve: Action = { ...archive, icon: 'check', view: 'iconButton', color: 'success' };
         render(
@@ -980,9 +975,11 @@ describe('ActionGroupMenu', () => {
             />,
         );
         expect(screen.getByRole('group').getAttribute('data-slot')).toBe('button-group');
-        const joined = screen.getByRole('button', { name: 'Archive' }).className;
-        expect(joined).toContain('border-success text-success-text');
-        expect(joined.split(' ')).toEqual(expect.arrayContaining(['bg-card', 'dark:border-success']));
+        // P72: outlines in two colours met at the seam; the group's outline is neutral and its icons keep their colour.
+        const joined = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(joined).toEqual(expect.arrayContaining(['bg-card', 'text-success-text']));
+        expect(joined).not.toContain('border-success');
+        expect(joined).not.toContain('dark:border-success');
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
     });

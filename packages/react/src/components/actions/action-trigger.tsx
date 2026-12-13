@@ -108,7 +108,8 @@ type ButtonHooks = {
 };
 
 // A link and an icon button are neutral ghost buttons unless the action gives them a color, which then colors their
-// text: color marks what means something, as danger does, rather than every row's action.
+// text: color marks what means something, as danger does, rather than every row's action. A joined icon button keeps
+// the group's neutral outline, since outlines in two colours meet at its seam.
 export function triggerButton(
     view: ActionView,
     style: TriggerStyle,
@@ -149,7 +150,7 @@ export function triggerButton(
                 ? {
                       variant: 'outline',
                       size: size.icon,
-                      className: cn(size.square, controlSurface, color && colorClass(color, 'outline'), disabled),
+                      className: cn(size.square, controlSurface, color && colorClass(color, 'text'), disabled),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
