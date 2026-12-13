@@ -690,6 +690,14 @@ describe('ActionTrigger', () => {
         expect((await screen.findByRole('menuitem', { name: 'Edit' })).querySelector('svg')).not.toBeNull();
     });
 
+    // A field's hint is a line of text: its action keeps that height, and its hit area takes a coarse pointer's target.
+    it('keeps an inline trigger a line high, with its target in its hit area', () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" inline running={false} onRun={() => {}} />);
+        const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['h-6', 'relative', 'hit-area']));
+        expect(classes).not.toContain('h-control-sm');
+    });
+
     // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
     it.each([
         ['sm', 'button', 'h-7', 'h-control-sm'],
