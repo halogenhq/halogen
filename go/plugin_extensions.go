@@ -85,7 +85,7 @@ func (p *Panel[U]) Stylesheet(path string) *Panel[U] {
 }
 
 func (p *Panel[U]) extensionProblems() []error {
-	problems := p.searchProviderProblems()
+	problems := append(p.searchProviderProblems(), p.themeProblems()...)
 	for _, plugin := range p.checks.plugins {
 		if settings, ok := plugin.value.(PluginSettings); ok {
 			if err := settings.CheckSettings(); err != nil {

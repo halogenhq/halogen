@@ -589,7 +589,7 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "appearance", string(choice))
 	inertia.ViewData(r, "modules", modules)
 	inertia.ViewData(r, "stylesheet", stylesheet)
-	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(stylesheets))
+	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(append(p.themeLinks(r), stylesheets...)))
 	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
 	inertia.ViewData(r, "preloads", func(component string) []string {
 		files := p.assets.bundle.preloads(component)

@@ -39,6 +39,7 @@ type Panel[U auth.Authenticatable] struct {
 	grants                []func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)
 	resourcesFuncs        []func(resource ResourceIdentity, additions *ResourceAdditions[U]) *ResourceAdditions[U]
 	additions             map[AnyResource]*boundAdditions[U]
+	presets               []*Theme
 	id                    string
 	path                  string
 	brandName             string

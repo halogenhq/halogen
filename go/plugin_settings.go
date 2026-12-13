@@ -1,6 +1,9 @@
 package halogen
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // settingOwner is who set a panel's setting of one value first: the host,
 // or the plugin whose ID it holds.
@@ -33,4 +36,9 @@ func (c *bootChecks) sets(setting string) {
 		return
 	}
 	c.settings = append(c.settings, settingOwner{setting: setting, plugin: plugin, byPlugin: byPlugin})
+}
+
+// isSet reports whether a setter set setting.
+func (c *bootChecks) isSet(setting string) bool {
+	return slices.ContainsFunc(c.settings, func(owner settingOwner) bool { return owner.setting == setting })
 }

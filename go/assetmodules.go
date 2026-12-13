@@ -519,6 +519,11 @@ func (p *Panel[U]) registerAssets(app *laravel.Registrar) error {
 		return err
 	}
 	parts := append([]string{bundle.hash}, p.extensions.links...)
+	themes, err := p.registerThemes(app)
+	if err != nil {
+		return err
+	}
+	parts = append(parts, themes...)
 	if p.look.theme != "" {
 		content, err := os.ReadFile(public + p.look.theme)
 		if err != nil {
