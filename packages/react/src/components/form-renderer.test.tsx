@@ -7,7 +7,7 @@ import {
     type FormStoreValues,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
@@ -562,11 +562,12 @@ describe('FormRenderer on the View page', () => {
             const store = useFormStore(schema, 'view', values);
             return <FormRenderer store={store} resourceUrl="/admin/staff" />;
         }
-        render(<View />);
-        const label = async (text: string) =>
-            (await screen.findByText(text, { selector: 'label, legend, span, div' })).className;
+        const { container } = render(<View />);
+        // The lazy fields draw their label over a placeholder until their code loads.
+        await waitFor(() => expect(container.querySelector('.animate-pulse')).toBeNull());
+        expect(screen.getByText('Beats').tagName).toBe('LEGEND');
         for (const text of ['Name', 'Avatar', 'Email verified', 'Beats']) {
-            const classes = (await label(text)).split(' ');
+            const classes = screen.getByText(text).className.split(' ');
             expect(classes, text).toEqual(expect.arrayContaining(['text-xs', 'font-medium', 'text-muted-foreground']));
             expect(
                 classes.filter((name) => name.endsWith('text-sm')),
