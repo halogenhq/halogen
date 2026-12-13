@@ -12,10 +12,12 @@ async function compiled(name: string, candidate: string) {
     return styles.build([candidate]);
 }
 
-it('marks the pressed segment inside its edge, leaving the focus ring outside', async () => {
+// A 2 px edge in the foreground read as a second border or the focus ring on the pressed fill.
+it('marks the pressed segment with a faint edge inside it, leaving the focus ring outside', async () => {
     const css = await compiled('fields', 'data-pressed:selected-segment');
     expect(css).toContain('[data-pressed]');
-    expect(css).toContain('inset 0 0 0 2px var(--tw-inset-ring-color, currentcolor)');
+    expect(css).toContain('inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor)');
+    expect(css).toContain('color-mix(in oklab, currentcolor 40%, transparent)');
 });
 
 // P72 audit 7: a status is a small rounded rectangle, never a pill, drawn whole by the pattern.
