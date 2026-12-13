@@ -123,7 +123,7 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	err = trace.write(written, func(w *web.Request) error {
 		return pg.transaction(w, func(w *web.Request) error { return writes.Update(w, record) })
 	})
-	labels := pg.resource.Labels()
+	labels := pg.resource.Labels().In(r)
 	var toast *Notification
 	_, conflict := errors.AsType[*ConflictError](err)
 	switch {

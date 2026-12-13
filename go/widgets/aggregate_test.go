@@ -72,7 +72,7 @@ func TestAStatRefusesACurrencyOrALocaleItCantFormat(t *testing.T) {
 	overview := NewStatsOverview(NewStat("Revenue", 1250).Money("euro"), NewStat("Visitors", 3).Locale("vi_VN"))
 	_, err := overview.data(context.Background(), bind.WidgetRun{})
 	for _, want := range []string{
-		`the currency of the Revenue stat is an ISO 4217 code, such as "EUR", not "euro"`,
+		`the currency of the Revenue stat: "euro" isn't an ISO 4217 currency code of three letters`,
 		`the locale of the Visitors stat: "vi_VN" isn't a BCP 47 language tag`,
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -81,5 +81,15 @@ func TestAStatRefusesACurrencyOrALocaleItCantFormat(t *testing.T) {
 	}
 	if got := *NewStat("Revenue", 1250).Money("vnd").stat.Numeric.Currency; got != "VND" {
 		t.Errorf("a stat's currency is %s, not VND", got)
+	}
+}
+
+func TestAChartRefusesALocaleItCantFormat(t *testing.T) {
+	_, err := NewBarChart().Locale("vi_VN").data(context.Background(), bind.WidgetRun{})
+	if want := `the chart's locale: "vi_VN" isn't a BCP 47 language tag`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the chart fails with %v, not %q", err, want)
+	}
+	if _, err := NewBarChart().Locale("vi-VN").data(context.Background(), bind.WidgetRun{}); err != nil {
+		t.Errorf("a chart in vi-VN fails with %v", err)
 	}
 }

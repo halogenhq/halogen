@@ -96,6 +96,7 @@ type HeadingBlock struct {
 type StoryBlock struct {
 	// PostID is the magazine's post that the story is, if it is one.
 	PostID  *int64 `json:"post_id"`
+	Post    *Post  `json:"post,omitzero" model:"belongs_to"`
 	Title   string `json:"title"`
 	Summary string `json:"summary"`
 	URL     string `json:"url"`

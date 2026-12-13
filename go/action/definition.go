@@ -364,6 +364,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 		problems = append(problems, err)
 	}
 	d.trigger.apply(&action.Schema, defaultLabel(name))
+	d.bindLabel(action)
 	d.modal.apply(&action.Schema)
 	if len(d.keyBindings) > 0 {
 		action.Schema.KeyBindings = new(written(d.keyBindings))

@@ -26,3 +26,19 @@ type Publication struct {
 func (Publication) RouteKeyName() string {
 	return "slug"
 }
+
+// TenantName names the title in the tenant menu.
+func (p Publication) TenantName() string {
+	return p.Name
+}
+
+// TenantAvatarURL shows the title's logo, on the public disk, in the tenant
+// menu, or its initials without one.
+func (p Publication) TenantAvatarURL() *string {
+	if p.Logo == nil {
+		return nil
+	}
+	url := "/storage/" + *p.Logo
+
+	return &url
+}

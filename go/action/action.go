@@ -88,6 +88,7 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 		return bind.ActionItem{}, fmt.Errorf("the record action %s runs on one record: only a bulk action runs atomically", bound.Schema.Name)
 	}
 	a.trigger.apply(&bound.Schema, "")
+	a.bindLabel(bound)
 	a.modal.apply(&bound.Schema)
 	bound.Kind = bind.ActionRecord
 	bound.Type = TypeOf(a.action)
@@ -156,6 +157,7 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on the selected records, so its modal shows no one record's content: remove its Content", bound.Schema.Name)
 	}
 	a.trigger.apply(&bound.Schema, "")
+	a.bindLabel(bound)
 	a.modal.apply(&bound.Schema)
 	bound.Kind = bind.ActionBulk
 	// A bulk run's body holds the modal's input beside the selection.

@@ -43,7 +43,9 @@ func TestTheForgesTablesMatchItsResources(t *testing.T) {
 	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
 		t.Fatalf("the report isn't JSON: %v\n%s", err, result.Stdout)
 	}
-	if report.Problems != 0 || len(report.Panels) != 1 || report.Panels[0].ID != "admin" || len(report.Panels[0].Findings) != 0 {
+	if report.Problems != 0 || len(report.Panels) != 2 ||
+		report.Panels[0].ID != "admin" || len(report.Panels[0].Findings) != 0 ||
+		report.Panels[1].ID != "write" || len(report.Panels[1].Findings) != 0 {
 		t.Fatalf("the report is %+v", report)
 	}
 	posts := report.Panels[0].Resources[0]

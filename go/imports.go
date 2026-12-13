@@ -156,7 +156,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 		}
 		run.Chunks++
 	}
-	if err := startImport(req, p, run, r.labels.NavigationLabel); err != nil {
+	if err := startImport(req, p, run, r.labels.In(req).NavigationLabel); err != nil {
 		return web.Fail(err)
 	}
 	dispatch(req, ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
@@ -199,7 +199,7 @@ func ImportRow[U auth.Authenticatable](ctx context.Context, panel, tenant, resou
 	}
 	at.Owner = auth.ID(ctx)
 	if tenant, ok := tenantOf(ctx); ok {
-		at.TenantKey = fmt.Sprint(tenant.key)
+		at.TenantKey = fmt.Sprint(tenant.Key)
 	}
 	chosen := make(map[string]*string, len(mapping))
 	for column, header := range mapping {

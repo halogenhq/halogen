@@ -143,6 +143,7 @@
                 "rows": 3
               },
               {
+                "collaborative": true,
                 "columnSpan": {
                   "default": "full"
                 },
@@ -1217,6 +1218,15 @@
             "withoutSeconds": true
           }
         ]
+      },
+      {
+        "color": "warning",
+        "hasRecordModal": true,
+        "icon": "scan-eye",
+        "label": "Submit for review",
+        "modalWidth": "md",
+        "name": "submit-for-review",
+        "requiresConfirmation": true
       },
       {
         "group": [

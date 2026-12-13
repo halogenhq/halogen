@@ -442,7 +442,7 @@ func (p *Panel[U]) searchGroups(ctx context.Context, text string) ([]GlobalSearc
 				return
 			}
 			failures[i] = err
-			groups[i] = GlobalSearchGroup{Resource: t.labels.Slug, Label: t.labels.NavigationLabel, Results: results}
+			groups[i] = GlobalSearchGroup{Resource: t.labels.Slug, Label: t.labels.In(ctx).NavigationLabel, Results: results}
 		})
 	}
 	wg.Wait()

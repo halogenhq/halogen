@@ -55,6 +55,19 @@ func TestTheFirstPagePreloadsTheChunksOfTheEntryAndOfItsPage(t *testing.T) {
 	}
 }
 
+func TestTheRootViewPaintsARightToLeftLocaleRightToLeft(t *testing.T) {
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", everyone()).Renderer(renderer).
+		Locale("ar").
+		Translations("ar", []byte(`{"layout.direction": "rtl", "auth.login.fields.password": "كلمة المرور"}`))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+
+	response := client.Get("/admin/login").AssertOK().AssertProp("panel.locale", "ar")
+	if want := `<html lang="ar" dir="rtl"`; !strings.Contains(response.Body, want) {
+		t.Errorf("the login page doesn't hold %s:\n%s", want, response.Body)
+	}
+}
+
 func TestAGuestGoesToThePanelsLoginPage(t *testing.T) {
 	guestClient(t).WithoutRedirects().Get("/admin").AssertRedirect("/admin/login")
 }

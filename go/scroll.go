@@ -66,6 +66,8 @@ func (p scrollPage) ScrollMetadata() pagination.ScrollMetadata {
 	return p.metadata
 }
 
+var rowProps = []string{"can", "recordUrls", "recordActions", "bulkActions", "recordVersions", "groups"}
+
 func scrollProps(resource schema.Resource, rows func() (indexRows, error), props inertia.Props) {
 	if !deref(resource.Table.InfiniteScroll) {
 		return
@@ -80,7 +82,7 @@ func scrollProps(resource schema.Resource, rows func() (indexRows, error), props
 	if _, exists := props["recordUrls"]; !exists {
 		props["recordUrls"] = inertia.Lazy(func(context.Context) (schema.RecordURLs, error) { return nil, nil })
 	}
-	for _, name := range []string{"can", "recordUrls", "recordActions", "bulkActions", "recordVersions", "groups"} {
+	for _, name := range rowProps {
 		if prop, ok := props[name].(*inertia.Prop); ok {
 			prop.Merge()
 		}

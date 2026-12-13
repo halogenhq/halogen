@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -251,10 +252,11 @@ func (t *TextInput) Integer() *TextInput {
 // the input loses focus, shows the currency's symbol where the locale writes
 // it, and submits the number.
 func (t *TextInput) Money(currency string) *TextInput {
-	if len(currency) != 3 || strings.IndexFunc(currency, func(r rune) bool { return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') }) >= 0 {
-		t.problems = append(t.problems, fmt.Errorf("the currency %q isn't an ISO 4217 code, such as \"EUR\"", currency))
+	code, err := i18n.CheckCurrency(currency)
+	if err != nil {
+		t.problems = append(t.problems, fmt.Errorf("the input's currency: %w", err))
 	}
-	t.currency = strings.ToUpper(currency)
+	t.currency = code
 
 	return t.Numeric()
 }

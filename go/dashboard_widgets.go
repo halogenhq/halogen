@@ -316,7 +316,7 @@ func (p *Panel[U]) widgetData(ctx context.Context, widget bind.Widget, run bind.
 	}
 	tenant := ""
 	if current, ok := tenantOf(ctx); ok {
-		tenant = fmt.Sprint(current.key)
+		tenant = fmt.Sprint(current.Key)
 	}
 	hash := sha256.Sum256(fmt.Appendf(nil, "%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s\x00%s", filters, auth.ID(ctx), run.Page, run.RecordKey, run.Query.Encode(), list, tenant, p.id))
 	key := "halogen:widget:" + widget.Type.PkgPath() + "." + widget.Type.Name() + ":" + hex.EncodeToString(hash[:8])

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
@@ -50,6 +51,26 @@ func TestTheForgeAnswersEveryCase(t *testing.T) {
 			with = append(with, laraveltest.Env(reverb))
 		}
 		client := tests.New(t, with...)
+		if strings.HasSuffix(t.Name(), "/lists/query-builder") {
+			// The regular seed rolls forward daily. Exercise both boundaries of the year in Hanoi.
+			for _, group := range []struct {
+				first, last int
+				joined      string
+			}{
+				{1, 14, "2025-01-01T00:00:00+07:00"},
+				{15, 28, "2025-12-31T23:59:00+07:00"},
+				{29, 500, "2026-01-01T00:00:00+07:00"},
+			} {
+				joined, err := time.Parse(time.RFC3339, group.joined)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := model.Query[models.Subscriber]().WhereBetween("id", group.first, group.last).
+					Update(client.Context(), db.Values{"created_at": joined.UTC()}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
 		if strings.HasSuffix(t.Name(), "/authentication/recovery-code") || strings.HasSuffix(t.Name(), "/accounts/impersonation") {
 			ctx := client.Context()
 			digest, err := hash.Make(ctx, "forgeadmin-singlecode")

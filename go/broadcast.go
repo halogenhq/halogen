@@ -274,7 +274,7 @@ func (p *Panel[U]) announce(ctx context.Context, resource string, key any, actor
 	}
 	changed := RecordsChanged{Panel: p.path, Resource: resource, Key: wireKey(key), Actor: wireKey(actor), Deleted: deleted}
 	if tenant, ok := tenantOf(ctx); ok {
-		changed.Tenant = &tenant.segment
+		changed.Tenant = &tenant.Segment
 	}
 	if err := broadcast.From(ctx).Event(broadcast.ToOthers(ctx), changed); err != nil {
 		laravel.Report(ctx, err)
@@ -325,28 +325,29 @@ func (p *Panel[U]) resourceListeners(ctx context.Context, resource AnyResource) 
 		return nil
 	}
 	tenant, _ := tenantOf(ctx)
-	listeners := []liveListener{{broadcast.Private(resourceChannel(p.path, tenant.segment, resource.Labels().Slug)), RecordsChanged{}}}
+	listeners := []liveListener{{broadcast.Private(resourceChannel(p.path, tenant.Segment, resource.Labels().Slug)), RecordsChanged{}}}
 	for _, followed := range liveEventsOf(resource) {
-		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.segment)
+		channel := strings.ReplaceAll(followed.Channel, channelTenant, tenant.Segment)
 		listeners = append(listeners, liveListener{broadcast.Private(channel), followed.Event})
 	}
 
 	return listeners
 }
 
-// liveListProps are the list's props that its page of records gives, which
-// each write of one of its records reloads. The filters' indicators follow
-// the query string alone.
-var liveListProps = []string{"records", "can", "recordActions", "bulkActions", "recordVersions", "groups", "summaries", "searchCapped", "tabCounts"}
-
 // liveList makes the props of resource's list that its records give live,
 // throttled, in a panel that the browser is connected to.
-func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, props inertia.Props) {
+func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, props inertia.Props, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
 		return
 	}
-	for _, name := range liveListProps {
+	names := []string{"summaries", "searchCapped", "tabCounts"}
+	// Inertia can't make the props that infinite scroll merges live.
+	if !infinite {
+		names = append(names, "records")
+		names = append(names, rowProps...)
+	}
+	for _, name := range names {
 		if prop, ok := props[name].(*inertia.Prop); ok && prop != nil {
 			live(prop, listeners)
 		}
@@ -370,7 +371,7 @@ func (p *Panel[U]) liveRecord(ctx context.Context, resource AnyResource, record 
 		return nil, "", err
 	}
 	tenant, _ := tenantOf(ctx)
-	channel, ok := recordChannel(p.path, tenant.segment, resource.Labels().Slug, fmt.Sprint(key))
+	channel, ok := recordChannel(p.path, tenant.Segment, resource.Labels().Slug, fmt.Sprint(key))
 	if !ok {
 		return nil, "", nil
 	}
@@ -501,8 +502,11 @@ func (p *Panel[U]) channels() *routing.Channels {
 			return false, nil
 		}
 		resource, err := p.channelResource(r, r.PathValue("resource"))
-		if resource == nil || err != nil {
+		if err != nil {
 			return false, err
+		}
+		if resource == nil {
+			return p.mayFollowPageDiscussion(r, r.PathValue("resource"))
 		}
 		return isAllowed(resource.AuthorizeViewAny(r))
 	})
@@ -523,6 +527,9 @@ func (p *Panel[U]) channels() *routing.Channels {
 	channels.Private[U]("halogen-user.{user}", func(r *web.Request, user *U) (bool, error) {
 		return (*user).AuthIdentifier() == r.PathValue("user"), nil
 	})
+	channels.Private[U](collaborationChannel(p.path, tenant, "{resource}", "{key}", "{field}"), func(r *web.Request, _ *U) (bool, error) {
+		return p.mayJoinChannel(r)
+	})
 	for _, channel := range p.followedChannels() {
 		channels.Private[U](channel, func(r *web.Request, _ *U) (bool, error) {
 			return p.mayFollow(r, channel)
@@ -539,7 +546,7 @@ func (p *Panel[U]) channels() *routing.Channels {
 func isCurrentTenant(r *web.Request) bool {
 	tenant, _ := tenantOf(r)
 
-	return r.PathValue("tenant") == tenant.segment
+	return r.PathValue("tenant") == tenant.Segment
 }
 
 // channelResource returns the panel's resource whose segment of a channel's

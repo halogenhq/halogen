@@ -303,3 +303,16 @@ func TestTheCatalogHasEveryKeyThatHalogenLooksUp(t *testing.T) {
 		t.Errorf("no message in the en catalog for:\n%s", strings.Join(missing, "\n"))
 	}
 }
+
+func TestCheckCurrencyTakesThreeLettersInAnyCase(t *testing.T) {
+	for given, want := range map[string]string{"VND": "VND", "vnd": "VND", "eUr": "EUR"} {
+		if code, err := i18n.CheckCurrency(given); err != nil || code != want {
+			t.Errorf("CheckCurrency(%q) = %q, %v, not %q", given, code, err, want)
+		}
+	}
+	for _, given := range []string{"", "EU", "EURO", "E1R", "đồng"} {
+		if _, err := i18n.CheckCurrency(given); err == nil {
+			t.Errorf("CheckCurrency(%q) takes it", given)
+		}
+	}
+}

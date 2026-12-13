@@ -78,14 +78,14 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 	for _, resource := range p.resources {
 		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []string{}}
 		if inspected, ok := resource.(interface {
-			inspect(ctx context.Context) (doctor.Inspection, []doctor.Policy, error)
+			inspect(ctx context.Context) ([]string, []doctor.Policy, error)
 		}); ok {
-			inspection, policy, err := inspected.inspect(ctx)
+			findings, policy, err := inspected.inspect(ctx)
 			if err != nil {
 				return doctor.Report{}, err
 			}
 			checked.Policy = policy
-			checked.Findings = append(checked.Findings, inspection.Findings()...)
+			checked.Findings = append(checked.Findings, findings...)
 		}
 		report.Resources = append(report.Resources, checked)
 	}
@@ -118,6 +118,7 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 		}
 	}
 	findings = append(findings, p.activityFindings(ctx)...)
+	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {
 		findings = append(findings, doctor.SavedViews(ctx, p.savedViews)...)
 	}
@@ -142,10 +143,11 @@ func probeFilesDisk(ctx context.Context, disk files.Storage) error {
 // the database's value itself, NULL included.
 var scannerType = reflect.TypeFor[sql.Scanner]()
 
-// inspect returns what halogen:doctor reads of the resource: its model's
-// table as the database on ctx has it, how the resource reads the table, and
-// the policy function that decides each ability.
-func (r *Resource[M, U]) inspect(ctx context.Context) (doctor.Inspection, []doctor.Policy, error) {
+// inspect reports the resource's table problems and policy functions.
+func (r *Resource[M, U]) inspect(ctx context.Context) ([]string, []doctor.Policy, error) {
+	if r.records != nil {
+		return nil, r.policyFunctions(), nil
+	}
 	t := reflect.TypeFor[M]()
 	var inspection doctor.Inspection
 	for _, field := range db.Fields(t) {
@@ -187,10 +189,10 @@ func (r *Resource[M, U]) inspect(ctx context.Context) (doctor.Inspection, []doct
 	inspection.Counted = !r.list.Cursor && !r.list.Simple
 	inspection.WholeRecords = r.wholeRecords
 	if err := inspection.Read(ctx, bind.TableOf(t)); err != nil {
-		return doctor.Inspection{}, nil, err
+		return nil, nil, err
 	}
 
-	return inspection, r.policyFunctions(), nil
+	return inspection.Findings(), r.policyFunctions(), nil
 }
 
 // policyFunctions returns the function that decides each of the resource's

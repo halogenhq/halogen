@@ -178,7 +178,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
-	pg.panel.liveList(r, resource, lazy)
+	pg.panel.liveList(r, resource, lazy, deref(declared.Table.InfiniteScroll))
 	maps.Copy(lazy, widgetProps)
 	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
 		return web.Fail(err)
@@ -594,6 +594,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 	if props.SubNavigation, err = pg.pageSubNavigation(r, record, "view", lazy); err != nil {
 		return web.Fail(err)
 	}
+	if err := pg.panel.addDiscussionProp(r, pg.resource, record, lazy); err != nil {
+		return web.Fail(err)
+	}
 
 	return pg.viewWithActivity(r, record, props, lazy)
 }
@@ -688,6 +691,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		lazy["record"] = live
 		page.Presence = schema.NewNullable(presence)
 	}
+	if err := pg.panel.addDiscussionProp(r, pg.resource, record, lazy); err != nil {
+		return web.Fail(err)
+	}
 
 	return render(pageEdit, page, lazy)
 }
@@ -740,6 +746,8 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
+	attached := &attachedDocuments{}
+	r = r.WithContext(context.WithValue(r.Context(), attachedKey{}, attached))
 	err = trace.write(r, func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	})
@@ -750,6 +758,7 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if err != nil {
 		return pg.failed(r, err)
 	}
+	pg.panel.settleAttachments(r, pg.resource.Labels().Slug, attached)
 	autosave, _ := strconv.ParseBool(r.URL.Query().Get("_autosave"))
 	if !autosave {
 		if err := pg.savedToast(r, record, false); err != nil {
@@ -1029,7 +1038,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 	if created {
 		message = "resources.notifications.created"
 	}
-	labels := pg.resource.Labels()
+	labels := pg.resource.Labels().In(r)
 	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)

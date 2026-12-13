@@ -301,7 +301,7 @@ func (pg *resourcePages[U]) viewSlug() string {
 // own.
 func viewScope(ctx context.Context, path string) string {
 	if tenant, ok := tenantOf(ctx); ok {
-		return fmt.Sprintf("%s/%v", path, tenant.key)
+		return fmt.Sprintf("%s/%v", path, tenant.Key)
 	}
 
 	return path

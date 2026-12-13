@@ -51,6 +51,9 @@ func (e *ConflictError) Error() string {
 // in a transaction, with its hooks and its event, so that a link that fails
 // creates nothing.
 func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
+	if r.records != nil {
+		return r.createStored(req)
+	}
 	if _, precognitive := precognitionOf(req); precognitive || !r.links() {
 		return r.store(req)
 	}
@@ -97,7 +100,7 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	}
 	r.apply(record, written)
 	if tenant, ok := tenantOf(req); ok && r.ownerField != nil {
-		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.ownerField.Index), tenant.key); err != nil {
+		if err := setField(reflect.ValueOf(record).Elem().FieldByIndex(r.ownerField.Index), tenant.Key); err != nil {
 			return nil, fmt.Errorf("halogen: the %s resource's tenant's column: %w", r.labels.Slug, err)
 		}
 	}
@@ -122,6 +125,9 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 			return nil, fmt.Errorf("halogen: the %s resource's create returned no record", r.labels.Slug)
 		}
 		record = created
+	}
+	if err := r.attachTenant(req, record); err != nil {
+		return nil, err
 	}
 	if r.relation != nil && r.relation.created != nil {
 		key, err := model.RouteKey(record, r.keyColumn)
@@ -182,6 +188,9 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 // fails saves nothing and the rows that the tree's check reads stay locked
 // until the save ends.
 func (r *Resource[M, U]) Update(req *web.Request, record any) error {
+	if r.records != nil {
+		return r.updateStored(req, record.(*M))
+	}
 	sent, ok, err := sentVersion(req)
 	if err != nil {
 		return err
@@ -351,7 +360,7 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 	if err := r.deleteRecord(ctx, deleted); err != nil {
 		return err
 	}
-	key, err := model.RouteKey(deleted, r.keyColumn)
+	key, err := r.RecordKey(deleted)
 	if err != nil {
 		return err
 	}
@@ -777,13 +786,21 @@ func optionText(value any) string {
 }
 
 // unique returns the rule that no other record of the resource's holds the
-// value of field's column: of the request's tenant's records, under a
+// value of field's column: of the request's tenant's records, by the column
+// that holds the tenant or the join table that links its records, under a
 // tenant, as two titles may each have a tag of the same name, and of those
 // that the field's UniqueWhere keeps.
 func (r *Resource[M, U]) unique(ctx context.Context, field bind.Input, record *M) model.UniqueRule[M] {
 	unique := model.Unique[M](field.Field.Column).Ignore(record)
-	if tenant, ok := tenantOf(ctx); ok && r.ownerField != nil {
-		unique = unique.Where(r.ownerField.Column, tenant.key)
+	if tenant, ok := tenantOf(ctx); ok {
+		switch {
+		case r.ownerField != nil:
+			unique = unique.Where(r.ownerField.Column, tenant.Key)
+		case r.ownedBy != nil && r.ownedBy.by == ownedByPivot:
+			unique = unique.WhereGroup(func(builder *model.Builder[M]) *model.Builder[M] {
+				return r.tenantScope(builder, tenant.Key)
+			})
+		}
 	}
 	if scope, ok := field.UniqueWhere.(func(*model.Builder[M]) *model.Builder[M]); ok {
 		unique = unique.WhereGroup(scope)
@@ -1111,6 +1128,11 @@ func sameJSON(a, b jsontext.Value) bool {
 // updated_at, or else a hash of attributes, the record as its edit page
 // receives it.
 func (r *Resource[M, U]) versionOf(record *M, attributes schema.ResourceRecord) (schema.RecordVersion, error) {
+	if r.records != nil {
+		if version, ok := r.storedVersion(record); ok {
+			return version, nil
+		}
+	}
 	fields := reflect.ValueOf(record).Elem()
 	if r.versionField != nil {
 		return schema.IntVersion(fields.FieldByIndex(r.versionField.Index).Int()), nil

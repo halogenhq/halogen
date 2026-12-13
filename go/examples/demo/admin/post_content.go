@@ -91,10 +91,14 @@ func upcomingMeetups(ctx context.Context) ([]schema.SelectOption, error) {
 // side, its FAQ in collapsible sections and a sponsor's disclosure in small
 // print. A meetup's write-up invites readers to the next one with its card,
 // and a writer asks a colleague to check a passage with an @-mention. Images
-// stay on the private disk. Once the editor passes the post as ready, the
-// copy is frozen: changing it takes the post back to review.
+// stay on the private disk. During review, the writer and the editor write
+// the article together, each seeing the other's caret and the images the
+// other attaches, in a draft that reaches the post only when one of them
+// saves. Once the editor passes the post as ready, the copy is frozen:
+// changing it takes the post back to review.
 func contentEditor(p *models.Post) *form.RichEditor {
 	return form.NewRichEditor(&p.Content).
+		Collaborative().
 		DisabledWhen(form.Field(&p.Stage).Eq(models.StageReady)).
 		ToolbarItems(
 			[]form.ToolbarItem{

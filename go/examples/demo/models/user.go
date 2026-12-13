@@ -102,6 +102,10 @@ type User struct {
 	Avatar *string `json:"avatar"`
 	// Locale is the language the panel speaks to them, en or vi.
 	Locale string `json:"locale" db:",default"`
+	// PortalLocale is the language that a writer chose in the contributors'
+	// portal's user menu, which follows them to another browser, or none
+	// for the portal's Vietnamese.
+	PortalLocale *string `json:"portal_locale"`
 	// Timezone is the IANA time zone that the panel shows them times in, for
 	// staff who work away from the newsroom, or none for the newsroom's own,
 	// Hanoi's.

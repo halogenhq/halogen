@@ -1,5 +1,6 @@
 // Package console holds Halogen's console commands: halogen:install, which
 // scaffolds an application's admin panel and the test that it boots,
+// make:halogen-panel, which scaffolds another panel beside it,
 // halogen:stubs, which copies the generators' templates into the
 // application, make:halogen-resource, which writes a resource over a model,
 // make:halogen-action, which writes an action of its rows or its table's
@@ -57,6 +58,7 @@ const panelDir = "admin"
 func Commands[U auth.Authenticatable](panels ...*halogen.Panel[U]) []laravel.Command {
 	return []laravel.Command{
 		&Install{},
+		&MakePanel{},
 		&Stubs{},
 		&MakeResource{},
 		&MakeAction{},

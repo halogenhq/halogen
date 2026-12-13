@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/tenancy"
 	halogenwidgets "halogenhq.dev/halogen/widgets"
 
 	"demo/admin/widgets"
@@ -45,7 +46,11 @@ func days(f *widgets.DashboardFilters) *form.DateRangePicker {
 // dashboards returns the panel's dashboards: its home, the newsroom's
 // figures for the days and the section that its filters choose, which the
 // browser keeps, and the audience desk's overview, for the staff who may see
-// readers, whose filters open from its header.
+// readers, whose filters open from its header. The pending comments' count
+// follows the moderators' work as they approve and file comments, and the
+// queue's table on both dashboards follows the comments as they come in and
+// as the moderators work through them, and holds its place as it loads;
+// where no Reverb server reaches the panel, it polls instead.
 func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen.DashboardPage[models.User] {
 	home := halogen.NewDashboard[models.User, widgets.DashboardFilters]("").
 		PersistFilters().
@@ -60,10 +65,11 @@ func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen
 			).Columns(2)
 		}).
 		Widgets(
-			halogenwidgets.New(widgets.AudienceOverview{}).Eager().ColumnSpanFull(),
+			halogenwidgets.New(widgets.AudienceOverview{}).Eager().ColumnSpanFull().Live[models.Comment](),
 			halogenwidgets.New(widgets.WriterFees{}).VisibleFor(policies.ViewFee),
 			halogenwidgets.New(widgets.NewSubscribers{}).VisibleFor(policies.ManageSubscribers).Cache(10*time.Minute, time.Hour),
 			halogenwidgets.New(widgets.PostsByCategory{}),
+			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
 			halogenwidgets.New(widgets.NextMeetup{Calendar: func(ctx context.Context) (string, error) {
 				return halogen.PageURL(ctx, CalendarPage{})
 			}}),
@@ -79,6 +85,7 @@ func dashboards(meetups *halogen.Resource[models.Meetup, models.User]) []halogen
 		Filters(func(f *widgets.DashboardFilters) *form.Form { return form.New(days(f)) }).
 		Widgets(
 			halogenwidgets.New(widgets.NewSubscribers{}).Cache(10*time.Minute, time.Hour).VisibleFrom(schema.ContainerSizeLG),
+			halogenwidgets.New(widgets.PendingComments{}).Poll(30*time.Second).PlaceholderHeight(320),
 		).
 		HeaderActions(action.NewPageAction(RemoveBouncedReaders{}))
 
@@ -101,7 +108,7 @@ func (RemoveBouncedReaders) Authorize(ctx context.Context, user *models.User) er
 }
 
 func (RemoveBouncedReaders) Handle(ctx context.Context, _ *models.User, _ struct{}) (*action.Result, error) {
-	publication, _ := halogen.TenantKey[int64](ctx)
+	publication, _ := tenancy.Key[int64](ctx)
 	removed, err := model.Query[models.Subscriber]().
 		WhereEq("publication_id", publication).
 		WhereEq("status", models.SubscriberStatusBounced).

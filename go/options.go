@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"iter"
 	"net/http"
 	"reflect"
 	"strings"
@@ -69,6 +70,7 @@ type scopedResource interface {
 	AnyResource
 	modelType() reflect.Type
 	scopedQuery(ctx context.Context) any
+	scopedChoices(ctx context.Context, keys []string) any
 	// holdsAll reports whether the user may reach each record of keys, which
 	// are distinct.
 	holdsAll(ctx context.Context, keys []any) (bool, error)
@@ -91,6 +93,10 @@ func (r *Resource[M, U]) scopedQuery(ctx context.Context) any {
 	return r.scoped(ctx)
 }
 
+func (r *Resource[M, U]) scopedChoices(ctx context.Context, keys []string) any {
+	return r.scoped(ctx).WhereIn(r.keyColumn, keys)
+}
+
 // holdsAll reports whether the user may reach each record of keys, which
 // are distinct, in ctx's request.
 func (r *Resource[M, U]) holdsAll(ctx context.Context, keys []any) (bool, error) {
@@ -111,12 +117,38 @@ func (p *Panel[U]) resourceOf(model reflect.Type) (scopedResource, bool) {
 	return nil, false
 }
 
+// optionFields yields selects by their paths, including those in list items.
+func optionFields(inputs []bind.Input, prefix string) iter.Seq2[string, bind.Input] {
+	return func(yield func(string, bind.Input) bool) {
+		for _, input := range inputs {
+			path := prefix + input.Field.Column
+			if input.Options != nil && !yield(path, input) {
+				return
+			}
+			if input.Items == nil {
+				continue
+			}
+			for _, kind := range input.Items.Kinds {
+				child := path + "."
+				if kind.Block != "" {
+					child += kind.Block + "."
+				}
+				for name, field := range optionFields(kind.Inputs, child) {
+					if !yield(name, field) {
+						return
+					}
+				}
+			}
+		}
+	}
+}
+
 // FieldRelated returns the model whose records the select field chooses,
 // nil for a select whose options depend on other fields', and false when
 // the form has no field that loads its options under field.
 func (r *Resource[M, U]) FieldRelated(field string) (reflect.Type, bool) {
-	for _, input := range r.inputs {
-		if input.Field.Column == field && input.Options != nil {
+	for path, input := range optionFields(r.inputs, "") {
+		if path == field {
 			return input.Related, true
 		}
 	}
@@ -126,8 +158,8 @@ func (r *Resource[M, U]) FieldRelated(field string) (reflect.Type, bool) {
 
 // FieldOptions returns the options of the select field for query.
 func (r *Resource[M, U]) FieldOptions(ctx context.Context, field string, query OptionsQuery) ([]schema.SelectOption, error) {
-	for _, input := range r.inputs {
-		if input.Field.Column == field && input.Options != nil {
+	for path, input := range optionFields(r.inputs, "") {
+		if path == field {
 			return input.Options(ctx, boundQuery(ctx, query))
 		}
 	}
@@ -182,7 +214,10 @@ func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.O
 	if err != nil {
 		return nil, err
 	}
-	labels := schema.OptionLabels{}
+	labels, err := r.itemOptionLabels(ctx, record.(*M), access)
+	if err != nil {
+		return nil, err
+	}
 	fields := reflect.ValueOf(record.(*M)).Elem()
 	for _, input := range r.inputs {
 		if input.OptionLabels == nil || input.Related == nil || access.IsHidden(input.Field.Column) {
@@ -226,6 +261,88 @@ func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.O
 	return labels, nil
 }
 
+func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access bind.Access) (schema.OptionLabels, error) {
+	labels := schema.OptionLabels{}
+	panel, ok := ctx.Value(panelKey{}).(requestPanel)
+	if !ok {
+		return labels, nil
+	}
+	var attributes schema.ResourceRecord
+	var err error
+	for path, input := range optionFields(r.inputs, "") {
+		if input.Related == nil || !strings.Contains(path, ".") {
+			continue
+		}
+		if attributes == nil {
+			attributes, err = r.editAttributes(record)
+			if err != nil {
+				return nil, err
+			}
+			access.Hide(attributes)
+		}
+		keys := itemOptionValues(r.inputs, attributes, path)
+		if len(keys) == 0 {
+			continue
+		}
+		related, ok := panel.resourceOf(input.Related)
+		if !ok {
+			continue
+		}
+		allowed, err := isAllowed(related.AuthorizeViewAny(ctx))
+		if err != nil {
+			return nil, err
+		}
+		if !allowed {
+			continue
+		}
+		found, err := input.Options(ctx, bind.OptionsQuery{Base: related.scopedChoices(ctx, keys), Limit: len(keys)})
+		if err != nil {
+			return nil, err
+		}
+		labels[path] = schema.OptionLabel{Options: nonNil(found)}
+	}
+
+	return labels, nil
+}
+
+// itemOptionValues gathers a select's choices across items of the same kind.
+func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path string) []string {
+	column, rest, nested := strings.Cut(path, ".")
+	raw := record[column]
+	if !nested {
+		if key := keyOf(raw); len(raw) > 0 && key != "" {
+			return []string{key}
+		}
+		return nil
+	}
+	list, ok := inputAt(inputs, column, OperationEdit)
+	if !ok || list.Items == nil {
+		return nil
+	}
+	var block string
+	if list.Items.Blocks {
+		block, rest, _ = strings.Cut(rest, ".")
+	}
+	kind, ok := list.Items.Kind(block)
+	var items []schema.ResourceRecord
+	if !ok || json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	var keys []string
+	for _, item := range items {
+		if block != "" {
+			var data schema.ResourceRecord
+			if keyOf(item["type"]) != block || json.Unmarshal(item["data"], &data) != nil {
+				continue
+			}
+			item = data
+		}
+		keys = append(keys, itemOptionValues(kind.Inputs, item, rest)...)
+	}
+
+	return keys
+}
+
 // boundQuery returns query as the bound options read it, with the related
 // resource's scope as their base.
 func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
@@ -263,7 +380,8 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if access.IsHidden(field) || related != nil && access.IsLocked(field) {
+		owner, _, nested := strings.Cut(field, ".")
+		if access.IsHidden(owner) || (nested || related != nil) && access.IsLocked(owner) {
 			return web.Abort(http.StatusForbidden)
 		}
 	}

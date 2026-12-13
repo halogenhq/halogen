@@ -689,7 +689,7 @@ func (pg *resourcePages[U]) current(ctx *web.Request, action *bind.Action, recor
 		return nil, err
 	}
 	if version.String() != query.Get("version") {
-		label := pg.resource.Labels().ModelLabel
+		label := pg.resource.Labels().In(ctx).ModelLabel
 		return nil, web.Errorf(http.StatusConflict, "%s", pg.panel.trans(ctx, "actions.changed_since_opened", map[string]string{"label": label}))
 	}
 

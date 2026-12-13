@@ -257,7 +257,7 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 	if err != nil {
 		return recordFrame{}, err
 	}
-	labels := pg.resource.Labels()
+	labels := pg.resource.Labels().In(r)
 	path := labels.Slug + "/" + url.PathEscape(key)
 	crumbs := slices.Clone(declared.Breadcrumbs)
 	if c := clusterOf(pg.resource); c != nil {
