@@ -1,7 +1,10 @@
 package tenancy
 
 import (
+	"strconv"
 	"testing"
+
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/halogentest"
 
@@ -61,17 +64,31 @@ func TestTheAnvilsIssuesStayOutOfTheForgesReach(t *testing.T) {
 	ctx := client.Context()
 	forge, anvil, editor := title(t, ctx, "forge"), title(t, ctx, "anvil"), staff(t, client, models.RoleEditor)
 	issue := create(t, ctx, &models.Issue{PublicationID: anvil.ID, Number: 7, Subject: "Boards of the month"})
+	ours := create(t, ctx, &models.Post{PublicationID: forge.ID, UserID: editor.ID, Title: "Rust on the Pico", Slug: "rust-on-the-pico"})
 	theirs := create(t, ctx, &models.Post{PublicationID: anvil.ID, UserID: editor.ID, Title: "Rust on the RP2350", Slug: "rust-on-the-rp2350"})
-	story := []any{map[string]any{"type": models.IssueSectionStory, "data": map[string]any{
-		"post_id": theirs.ID, "title": "Rust on the RP2350", "summary": "Two cores, and a driver for each.",
-		"url": "https://theforge.example/posts/rust-on-the-rp2350",
-	}}}
+	story := func(post *models.Post) []any {
+		return []any{map[string]any{"type": models.IssueSectionStory, "data": map[string]any{
+			"post_id": post.ID, "title": post.Title, "summary": "Two cores, and a driver for each.",
+			"url": "https://theforge.example/posts/" + post.Slug,
+		}}}
+	}
 
 	halogentest.AssertTenantIsolation(t, client, "admin", admin.Issues(), editor, forge, issue)
 	halogentest.AssertTenantOwns(t, client, "admin", admin.Issues(), editor, forge,
-		map[string]any{"number": 1, "subject": "Rust 1.92 lands", "status": models.IssueStatusDraft, "publication_id": anvil.ID},
-		map[string]any{"number": 2, "subject": "Rust 1.93 lands", "status": models.IssueStatusDraft, "sections": story},
+		map[string]any{"number": 7, "subject": "Rust 1.92 lands", "status": models.IssueStatusDraft, "publication_id": anvil.ID, "sections": story(ours)},
+		map[string]any{"number": 8, "subject": "Rust 1.93 lands", "status": models.IssueStatusDraft, "sections": story(theirs)},
 	)
+	saved, err := model.Query[models.Issue]().WhereEq("publication_id", forge.ID).WhereEq("number", 7).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	options := []map[string]string{{"value": strconv.FormatInt(ours.ID, 10), "label": ours.Title}}
+	browser.GetJSON("/admin/forge/issues/fields/sections.story.post_id/options?search=Rust+on+the+Pico").AssertOK().AssertExactJSON(options)
+	browser.GetJSON("/admin/forge/issues/fields/sections.story.post_id/options?search=RP2350").AssertOK().AssertExactJSON([]any{})
+	browser.Get("/admin/forge/issues/"+strconv.FormatInt(saved.ID, 10)+"/edit").AssertOK().
+		AssertProp("record.sections.0.data.post_id", ours.ID).
+		AssertProp("optionLabels", map[string]any{"sections.story.post_id": options})
 }
 
 func TestTheAnvilsReadersStayOutOfTheForgesReach(t *testing.T) {

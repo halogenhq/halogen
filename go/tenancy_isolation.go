@@ -63,9 +63,9 @@ func TenantIsolationTargets[U auth.Authenticatable](ctx context.Context, panel s
 // relationshipsTo returns the resource's relationship fields and filters
 // that choose records of model, by name.
 func (r *Resource[M, U]) relationshipsTo(model reflect.Type) (fields, filters []string) {
-	for _, input := range r.inputs {
-		if input.Related == model && input.Options != nil {
-			fields = append(fields, input.Field.Column)
+	for path, input := range optionFields(r.inputs, "") {
+		if input.Related == model {
+			fields = append(fields, path)
 		}
 	}
 	for _, filter := range r.list.Filters {

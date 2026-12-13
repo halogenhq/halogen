@@ -241,6 +241,8 @@ func sections(i *models.Issue) *form.Builder {
 		}).Icon("heading-2")).
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
+				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
+					HelperText("The magazine's post that the story is, if it is one."),
 				form.NewTextInput(&s.Title).Required().MaxLength(150),
 				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),
 				form.NewTextInput(&s.URL).Label("URL").Required().URL(),

@@ -246,7 +246,7 @@ func (r *Resource[M, U]) attachTenant(ctx context.Context, record *M) error {
 // and write.
 func (r *Resource[M, U]) relatedModels() []reflect.Type {
 	var related []reflect.Type
-	for _, input := range r.inputs {
+	for _, input := range optionFields(r.inputs, "") {
 		if input.Related != nil && !slices.Contains(related, input.Related) {
 			related = append(related, input.Related)
 		}

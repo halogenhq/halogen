@@ -90,15 +90,11 @@ func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation s
 			continue
 		}
 		validated = append(validated, i)
-		own := field.RulesOn(operation, states.IsRequired(column))
-		chosen, err := chosenRule(r, field)
+		spec, err := fieldRules(r, field, wire.Elem().Field(i), operation, states.IsRequired(column))
 		if err != nil {
 			return err
 		}
-		if chosen != nil {
-			own = append(own[:len(own):len(own)], chosen)
-		}
-		rules = append(rules, Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: WithMessages(own, field.Messages), Label: field.AttributeIn(r)})
+		rules = append(rules, spec)
 		if _, sent := submitted[column]; sent {
 			written = append(written, i)
 		}
@@ -128,6 +124,19 @@ func Fill[I any](r *web.Request, member string, inputs []bind.Input, operation s
 	}
 
 	return nil
+}
+
+func fieldRules(ctx context.Context, field bind.Input, value reflect.Value, operation schema.Operation, required bool) (Field, error) {
+	own := field.RulesOn(operation, required)
+	chosen, err := chosenRule(ctx, field)
+	if err != nil {
+		return Field{}, err
+	}
+	if chosen != nil {
+		own = append(own[:len(own):len(own)], chosen)
+	}
+
+	return Field{Ptr: value.Addr().Interface(), Rules: WithMessages(own, field.Messages), Label: field.AttributeIn(ctx)}, nil
 }
 
 // chosenKey is the context key of what gives a relationship select's rule.
