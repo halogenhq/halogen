@@ -161,10 +161,11 @@ describe('SelectField', () => {
         const options = [{ value: '1', label: 'News' }];
         controlled('1', { ...base, name: 'subcategory_id', label: 'Subcategory', options, nullable: true });
         const trigger = screen.getByRole('combobox');
-        // The chevron stays the trigger's last part, at its end, and the clear sits just before it.
+        // The chevron stays the trigger's last part, at its end, and the clear sits just before it, where a searchable
+        // select's input group puts its clear before its chevron button.
         expect(trigger.lastElementChild?.tagName.toLowerCase()).toBe('svg');
         expect(trigger.className).not.toMatch(/\bpe-14\b/);
-        expect(screen.getByRole('button', { name: 'Clear' }).className).toContain('end-8');
+        expect(screen.getByRole('button', { name: 'Clear' }).className).toContain('end-9');
         cleanup();
         controlled('1', { ...base, name: 'category_id', label: 'Category', options, nullable: true, searchable: true });
         const clear = screen.getByRole('button', { name: 'Clear' });
