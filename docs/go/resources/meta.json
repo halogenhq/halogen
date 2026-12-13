@@ -9,6 +9,7 @@
     "authorization",
     "scoping",
     "simple-resources",
+    "nested-resources",
     "widgets",
     "stale-saves",
     "soft-deletes",
