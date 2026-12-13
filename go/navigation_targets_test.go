@@ -206,3 +206,27 @@ func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *
 		}
 	}
 }
+
+func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testing.T) {
+	website := halogen.NewCluster("Website").NavigationIcon("globe")
+	redirects := lister("redirects", admin).Cluster(website)
+	articles := lister("articles", anyone)
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(articles, redirects).Pages(preferences).
+			NavigationFunc(func(*staffer) *navigation.Builder[staffer] {
+				return navigation.NewBuilder[staffer]().Items(navigation.NewResourceItem[staffer](articles)).
+					Group(navigation.NewGroup("Administration"), navigation.NewClusterItem[staffer](website))
+			})
+	})
+
+	page := as(1).Get("/admin/preferences").AssertOK()
+	if got := outline(page.Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": articles | Administration: website" {
+		t.Errorf("the admin's sidebar is %q", got)
+	}
+	as(1).Get("/admin/redirects").AssertNotFound()
+	as(1).WithoutRedirects().Get("/admin/website").AssertRedirect("/admin/website/redirects")
+	as(2).Get("/admin/website/redirects").AssertForbidden()
+	if got := outline(as(2).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")); got != ": articles" {
+		t.Errorf("a staffer who may open no member sees %q", got)
+	}
+}

@@ -128,6 +128,15 @@ func NewPageItem[U any](page any) *Item[U] {
 	return &Item[U]{target: page}
 }
 
+// NewClusterItem returns the item of cluster, a *halogen.Cluster that the
+// panel's resources or pages join, which leads to the first member that the
+// user may open: with the cluster's navigation label, icon, group and sort
+// unless the item sets its own, and shown only to the users who may open one
+// of its members.
+func NewClusterItem[U any](cluster any) *Item[U] {
+	return &Item[U]{target: cluster}
+}
+
 // URL sets where the item leads, such as another site.
 func (i *Item[U]) URL(url string) *Item[U] {
 	i.url = url
