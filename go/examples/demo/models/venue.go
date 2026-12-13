@@ -87,4 +87,7 @@ type Venue struct {
 	UpdatedAt time.Time          `json:"updated_at"`
 
 	Meetups []Meetup `json:"meetups,omitzero" model:"has_many"`
+	// MeetupsCount is how many meetups the venue has hosted or will host,
+	// when a query counts them.
+	MeetupsCount *int64 `json:"meetups_count,omitzero" model:"count"`
 }

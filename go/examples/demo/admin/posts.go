@@ -54,7 +54,8 @@ import (
 // that readers see it at once. Two posts of a title never share an address:
 // a save that would give a post another one's slug writes nothing, its tags
 // included. A post's writer and the editors talk it over in its review
-// thread, which the board and the moderators read.
+// thread, which the board and the moderators read. A writer starts no post
+// past MaxDrafts unpublished ones.
 func Posts() *halogen.Resource[models.Post, models.User] {
 	posts := halogen.NewResource[models.Post, models.User]()
 
@@ -83,6 +84,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			publishNow(data)
 			return nil
 		}).
+		BeforeCreate(capDrafts).
 		// The model's hooks derive the slug from the title as they write, so
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
@@ -132,6 +134,25 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").Label("Category").EditableFor(policies.ViewAnyCategories),
 							form.NewSelect(&p.SubcategoryID).Label("Subcategory").OptionsFunc(subcategories, &p.CategoryID).EditableFor(policies.ViewAnyCategories),
 						),
+						// Writers see the reviewer an editor chose but can't
+						// change it. Only verified staff review, found by name
+						// or email, and the editor tells them apart by their
+						// portraits.
+						form.NewSelect(&p.ReviewerID).Relationship(&p.Reviewer, "name").
+							Label("Reviewer").
+							EditableFor(policies.AssignReviewer).
+							QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
+								return query.WhereNotNull("email_verified_at")
+							}).
+							SearchableColumns("name", "email").
+							OptionLabelFunc(func(reviewer *models.User) string { return reviewer.Name + " (" + reviewer.Email + ")" }).
+							OptionImageFunc(func(reviewer *models.User) string {
+								if url := avatar(reviewer); url != nil {
+									return *url
+								}
+								return ""
+							}).
+							VisibleWhen(form.Field(&p.Stage).IsIn(models.StageInReview, models.StageReady)),
 						form.NewTextarea(&p.Excerpt).
 							Rows(3).
 							Autosize().
@@ -312,16 +333,26 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				).
 				Selectable().
 				ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-				ColumnManagerColumns(2)
+				ColumnManagerColumns(2).
+				// Board members read the list, and nothing on it writes for
+				// them.
+				ReadOnlyFor(policies.ReadPostsOnly).
+				// An empty list offers to pull the syndication partners'
+				// feed.
+				EmptyStateAction[SyncPartnerFeed]()
 		}).
-		// An editor publishes a post from its row, hands it over from the
-		// menu's Editorial section, and opens the original of a syndicated
-		// one.
+		// An editor publishes a post from its row, features it on the home
+		// page or hands it over from the menu's Editorial section, and opens
+		// the original of a syndicated one.
 		RecordActions(
 			publish(posts),
 			action.NewRecordAction(SubmitForReview{}),
 			action.NewActionGroup(
-				action.NewActionGroup(action.NewRecordAction(ChangeAuthor{posts: posts}), action.NewRecordAction(CopyCategoryToSelected{})).Label("Editorial"),
+				action.NewActionGroup(
+					action.NewRecordAction(Feature{}),
+					action.NewRecordAction(ChangeAuthor{posts: posts}),
+					action.NewRecordAction(CopyCategoryToSelected{}),
+				).Label("Editorial"),
 				openOriginal(),
 				action.NewEditAction(),
 				action.NewDeleteAction(),
@@ -897,4 +928,26 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 	}
 
 	return action.Success(fmt.Sprintf("Synced the partner feed: %d new, %d updated.", filed, updated)), nil
+}
+
+// MaxDrafts is how many unpublished posts a writer keeps at once, in /admin
+// and in the contributors' portal.
+const MaxDrafts = 20
+
+// capDrafts refuses a writer a post past their MaxDrafts unpublished ones;
+// the editors' drafts are the magazine's own.
+func capDrafts(ctx context.Context) error {
+	user := auth.User[models.User](ctx)
+	if !user.Role.IsWriter() {
+		return nil
+	}
+	drafts, err := model.Query[models.Post]().WhereEq("user_id", user.ID).WhereEq("published", false).Count(ctx)
+	if err != nil {
+		return err
+	}
+	if drafts >= MaxDrafts {
+		return web.Errorf(http.StatusConflict, "You have %d drafts. Publish or delete one before starting another.", drafts)
+	}
+
+	return nil
 }

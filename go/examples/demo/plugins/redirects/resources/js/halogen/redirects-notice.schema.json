@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "RedirectsNoticeProps",
+    "description": "What `RedirectsNotice` receives as `props`.",
+    "type": "object",
+    "properties": {
+        "postPath": {
+            "type": "string",
+            "description": "Where the website serves a post, before its slug."
+        },
+        "oldLinks": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "The old links of the post whose edit page it heads, oldest first, which still lead to it."
+        }
+    },
+    "required": [
+        "postPath",
+        "oldLinks"
+    ],
+    "additionalProperties": false
+}

@@ -2,6 +2,7 @@
 package routes
 
 import (
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
@@ -9,17 +10,23 @@ import (
 	"demo/handlers/comments"
 	"demo/handlers/login"
 	"demo/handlers/verification"
+	"demo/handlers/welcome"
 )
 
-// Web registers the magazine's login page, under the name login by which
-// the contributors' portal sends its guests there, the page that
-// verification links open, under the name verification.verify by which
-// Laravel for Go's links reach it, throttled so that no one can guess links,
-// and the form that readers comment on a post with, throttled so that no one
-// floods the moderation queue.
+// Web registers the magazine's home page, under the name home, where a
+// writer's login falls back, the magazine's login page, under the name login
+// by which the contributors' portal sends its guests there, which sends a
+// logged-in visitor home, the page that verification links open, under the
+// name verification.verify by which Laravel for Go's links reach it,
+// throttled so that no one can guess links, and the form that readers
+// comment on a post with, throttled so that no one floods the moderation
+// queue.
 func Web(route *routing.Router, _ *config.Config) {
-	route.Get("/login", login.Show).Name("login")
-	route.Post("/login", login.Store)
+	route.Get("/", welcome.Show).Name("home")
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", login.Show).Name("login")
+		route.Post("/login", login.Store)
+	})
 	route.Get("/email/verify/{id}/{hash}", verification.Verify).Name("verification.verify").
 		Middleware(middleware.ThrottlePerMinute(6).WithBucket("verification-verify"))
 	route.Post("/posts/{post}/comments", comments.Store).Name("comments.store").

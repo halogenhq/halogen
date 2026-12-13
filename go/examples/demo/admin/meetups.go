@@ -1,6 +1,11 @@
 package admin
 
 import (
+	"context"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen"
@@ -52,7 +57,10 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 					// A moderator books a new venue, or fixes one's details,
 					// from the meetup.
 					CreateOptionForm().
-					EditOptionForm(),
+					EditOptionForm().
+					// A meetup fills the room it is in, and the organiser
+					// can still lower the capacity for a smaller event.
+					AfterStateUpdated(fillCapacity(m)),
 				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
 				// The website shows the blurb, so its images keep their public
 				// URLs, and it links the chapter's calendar feed for
@@ -89,7 +97,10 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 				table.NewTextColumn(&m.StartsAt).DateTime().Timezone(meetupZone).Sortable(),
 			)
 		}).
-		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewEditAction(), action.NewDeleteAction()).
+		// Most meetups come back monthly, so an organiser plans the next
+		// one from this one: the same meetup a month later, without this
+		// month's slides.
+		RecordActions(action.NewRecordAction(UploadSlides{}), action.NewActionGroup(action.NewEditAction(), nextMonth(), action.NewDeleteAction())).
 		ToolbarActions(action.NewBulkAction(AddSpeakersToSelected{}), action.NewDeleteBulkAction())
 }
 
@@ -133,4 +144,48 @@ func speakers(m *models.Meetup) *form.Repeater {
 		Cloneable().
 		Collapsible().
 		ColumnSpanFull()
+}
+
+// fillCapacity fills the meetup's capacity with its venue's, once the
+// organiser chooses one.
+func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State) error {
+	return func(ctx context.Context, state *form.State) error {
+		venue, ok := state.Get(&m.VenueID)
+		if !ok || venue == nil {
+			return nil
+		}
+		room, err := model.Find[models.Venue](ctx, *venue)
+		switch {
+		case db.IsNotFound(err):
+			return nil
+		case err != nil:
+			return err
+		}
+		state.Set(&m.Capacity, &room.Capacity)
+
+		return nil
+	}
+}
+
+// nextMonth copies a meetup a month later, through the create form's
+// validation, hooks and events.
+func nextMonth() *action.ReplicateAction {
+	later := func(at *time.Time) *time.Time {
+		if at == nil {
+			return nil
+		}
+		next := at.AddDate(0, 1, 0)
+		return &next
+	}
+
+	return action.NewReplicateAction().
+		Label("Duplicate as next month's meetup").
+		ModalDescription("The copy starts a month later, without this meetup's slides and agenda.").
+		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.SlideNames} }).
+		MutateRecordDataFunc(func(data *halogen.FormData[models.Meetup], meetup *models.Meetup) {
+			copied := data.Record()
+			data.Set(&copied.StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
+			data.Set(&copied.EndsAt, later(meetup.EndsAt))
+			data.Set(&copied.RegistrationClosesAt, later(meetup.RegistrationClosesAt))
+		})
 }

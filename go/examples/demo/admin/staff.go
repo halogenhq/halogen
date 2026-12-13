@@ -57,7 +57,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 		BeforeDelete(handedOver).
 		ViewHeaderActions(staffActivity()).
 		Form(func(u *models.User) *form.Form {
-			return staffForm(
+			return staffForm(u,
 				form.NewTextInput(&u.Name).Required().MaxLength(255),
 				form.NewTextInput(&u.Email).Email().Required().Unique(),
 				form.NewSelect(&u.Role).EnumOptions(roles...).Required().DisabledOn(halogen.OperationEdit),

@@ -347,3 +347,15 @@ func TestATextInputSendsThePatternsOfItsTextRules(t *testing.T) {
 		t.Errorf("a text rule on a number fails with %v", err)
 	}
 }
+
+func TestABooleanFieldRefusesTheTextThatTheBinderTakesForABoolean(t *testing.T) {
+	build := func(s *story) *form.Form { return form.New(form.NewToggle(&s.Published)) }
+	for body, refused := range map[string]bool{
+		`{"published":true}`: false, `{"published":"1"}`: false, `{"published":"false"}`: false,
+		`{"published":"on"}`: true, `{"published":"yes"}`: true,
+	} {
+		if got := errorsOf(t, build, body); (len(got["published"]) > 0) != refused {
+			t.Errorf("%s gives %v", body, got)
+		}
+	}
+}

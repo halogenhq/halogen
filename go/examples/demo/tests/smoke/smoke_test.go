@@ -87,3 +87,14 @@ func TestEditorsCurateTheTagsAndContributorsSeeNone(t *testing.T) {
 		return &tag, model.Create(ctx, &tag)
 	}, staff(t, client, models.RoleContributor), staff(t, client, models.RoleViewer))
 }
+
+func TestModeratorsManageTheSubscribersWhomAuthorsAndViewersNeverSee(t *testing.T) {
+	client := tests.New(t)
+	publication := forge(t, client)
+	next := numbered("smoke")
+	halogentest.AssertResourceSmoke(t, client, "admin", admin.Subscribers(), staff(t, client, models.RoleModerator), func(ctx context.Context) (*models.Subscriber, error) {
+		_, n := next()
+		subscriber := models.Subscriber{PublicationID: publication.ID, Email: fmt.Sprintf("smoke%d@example.com", n), FirstName: "Smoke", Status: models.SubscriberStatusPending, Locale: "en"}
+		return &subscriber, model.Create(ctx, &subscriber)
+	}, staff(t, client, models.RoleAuthor), staff(t, client, models.RoleViewer))
+}

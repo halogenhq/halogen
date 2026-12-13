@@ -20,7 +20,8 @@ const (
 
 // Website is what keeps the magazine's website working, under one item of
 // the Administration desk and a sub-navigation, at /admin/{title}/website:
-// the publication's settings.
+// the publication's settings, and the Redirects plugin's redirects and
+// Check a link.
 var Website = halogen.NewCluster("Website").NavigationIcon("globe").NavigationGroup(deskAdministration)
 
 // desks returns the magazine's four desks. Every desk folds away: each role

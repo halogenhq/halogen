@@ -61,7 +61,7 @@ func (c *Checkbox) bind(probe *bind.Probe) (schema.Component, []bind.Input, erro
 	case c.declined:
 		own = append(own, rule.Declined)
 	}
-	resolved, err := c.resolve(probe, append(own, rule.Boolean)...)
+	resolved, err := c.resolve(probe, append(own, sentBoolean)...)
 	if err != nil {
 		return schema.Component{}, nil, err
 	}

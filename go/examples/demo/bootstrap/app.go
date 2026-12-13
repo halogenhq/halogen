@@ -43,6 +43,7 @@ func Options() laravel.Options {
 		Views:      resources.Views,
 		Services:   laravel.BuildServices(services.New),
 		Packages:   []laravel.Package{react.New(), admin.Notifications, admin.Discussions, panel, portal},
+		Listeners:  admin.Listeners(panel),
 		Jobs:       []any{admin.ReindexPost{}},
 		Commands:   console.Commands[models.User](panel, portal),
 	}

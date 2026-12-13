@@ -98,7 +98,7 @@ func (t *Toggle) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	case t.declined:
 		own = append(own, rule.Declined)
 	}
-	resolved, err := t.resolve(probe, append(own, rule.Boolean)...)
+	resolved, err := t.resolve(probe, append(own, sentBoolean)...)
 	if err != nil {
 		return schema.Component{}, nil, err
 	}

@@ -691,7 +691,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 			own = append(own, rule.Max(s.maxItems))
 		}
 	case s.boolean:
-		own = append(own, rule.Boolean)
+		own = append(own, sentBoolean)
 	}
 	if len(fixed) > 0 {
 		var allowed []string

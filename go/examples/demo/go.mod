@@ -11,6 +11,7 @@ require (
 	go.opentelemetry.io/otel/sdk v1.47.0
 	golang.org/x/text v0.45.0
 	halogenhq.dev/halogen v0.0.0
+	redirects v0.0.0
 )
 
 require (
@@ -74,3 +75,5 @@ require (
 )
 
 replace halogenhq.dev/halogen => ../..
+
+replace redirects => ./plugins/redirects

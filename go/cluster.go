@@ -79,6 +79,13 @@ func (c *Cluster) NavigationGroup[T i18n.Words](label T) *Cluster {
 	return c
 }
 
+// GroupLabel returns the label of the sidebar group that holds the
+// cluster's item, empty for none, as a plugin that files its own items
+// beside the cluster reads it.
+func (c *Cluster) GroupLabel() string {
+	return c.group
+}
+
 // NavigationSort orders the cluster's item in its group: the items with a
 // sort come first, lowest first.
 func (c *Cluster) NavigationSort(sort int) *Cluster {

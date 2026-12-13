@@ -105,6 +105,24 @@ func FeaturePosts() auth.Ability[models.User] {
 	}
 }
 
+// ReadPostsOnly holds for the board's viewers, who read the posts list
+// without acting on it.
+func ReadPostsOnly() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		return auth.Allow(user.Role == models.RoleViewer)
+	}
+}
+
+// AssignReviewer lets the editors choose a post's reviewer.
+func AssignReviewer() auth.Ability[models.User] {
+	return func(_ context.Context, user *models.User) error {
+		if !user.Role.CanEdit() {
+			return auth.Deny("An editor chooses the reviewer.")
+		}
+		return nil
+	}
+}
+
 // ShareViewsOfPosts lets the editors share their views of the posts with
 // the newsroom, such as the week's tutorials that the desk works through.
 func ShareViewsOfPosts() auth.Ability[models.User] {

@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -23,6 +24,7 @@ import (
 	"demo/admin"
 	"demo/models"
 	"demo/policies"
+	"demo/resources"
 )
 
 // Path is where the portal answers, which the staff panel's user menu links
@@ -55,12 +57,16 @@ func Panel() *halogen.Panel[models.User] {
 		HomeURLFunc(func(ctx context.Context, _ *models.User) (string, error) { return drafts.IndexURL(ctx) }).
 		Locale("vi").
 		Locales("vi", "en").
-		Translations("vi", admin.Vietnamese).
+		Translations("vi", resources.Vietnamese).
 		LocaleFunc(locale).
 		OnLocaleChanged(saveLocale).
 		Catalog(Words).
 		Timezone("Asia/Ho_Chi_Minh").
 		TopNavigation().
+		// Browsers revalidate the portal's pages, and keep no copy of a
+		// writer's.
+		Middleware(middleware.CacheHeaders{Private: true, NoCache: true}).
+		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true}).
 		DatabaseTransactions().
 		Resources(drafts).
 		CustomPages(halogen.NewCustomPage(admin.CalendarPage{}).
@@ -99,7 +105,7 @@ type byline struct {
 // account with their name, email and password.
 func signUpForm(p *byline) *form.Form {
 	return form.New(
-		form.NewCallout("Cộng tác viết bài").Description("Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho.").Status(halogen.StatusInfo),
+		form.NewCallout(Words.Label(PortalSignUpHeading)).Description(Words.Label(PortalSignUpNotice)).Status(halogen.StatusInfo),
 		form.NewTextInput(&p.Name).Label("Họ và tên").Required().MaxLength(255).Autocomplete(schema.AutocompleteName).Autofocus().HelperText(Words.Label(PortalSignUpByline)),
 		form.NewTextInput(&p.Email).Label("Địa chỉ email").Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername),
 	).Columns(1)

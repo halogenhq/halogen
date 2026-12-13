@@ -56,3 +56,21 @@ func TestOnlyTheWrittenRowReloadsWithinItsTitle(t *testing.T) {
 	halogentest.UpdateColumn(viewer.WithoutRedirects(), queue+"/1", "status", "approved", nil).AssertForbidden()
 	halogentest.UpdateColumn(as(client.Client.NewBrowser(), "moderator").WithoutRedirects(), queue+"/1", "status", "unknown", nil).AssertUnprocessable().AssertInvalid("status")
 }
+
+func TestSpamShowsTintedInTheQueue(t *testing.T) {
+	client := tests.New(t)
+	moderator := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "moderator")
+	rows := moderator.Get("/admin/forge/comments?tab=spam").AssertOK().Prop[[]map[string]any]("records.data")
+	if len(rows) == 0 {
+		t.Fatal("the spam tab lists no comment")
+	}
+	for _, row := range rows {
+		if row[schema.RecordColor] != "danger" {
+			t.Errorf("the spam comment %v is tinted %v", row["id"], row[schema.RecordColor])
+		}
+	}
+	pending := moderator.Get("/admin/forge/comments?tab=pending").AssertOK().Prop[[]map[string]any]("records.data")
+	if len(pending) == 0 || pending[0][schema.RecordColor] != nil {
+		t.Errorf("a pending comment is tinted %v", pending)
+	}
+}
