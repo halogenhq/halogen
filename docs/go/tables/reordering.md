@@ -63,6 +63,8 @@ The panel refuses to boot when a reorderable table can't show the whole order in
 | `it keeps its order in the position column, so it lists its records by it: set DefaultSortBy(table.NewSort(&...position, table.SortDirectionAsc)) alone as its default sort` | Sort by the position column alone, in the reorder direction. |
 | `its ReorderDirection orders nothing: add Reorderable to the table` | Add `Reorderable`, or remove the direction. |
 
+A relation manager's table can't be reorderable either, and its boot error says `its table is Reorderable, which orders every record of the related resource's scope`: reorder the related records in their own resource. Nor can a table whose rows come from a [table source](custom-data.md) or a record store, since the positions are written through the model's query.
+
 ## When the list's order is out of view
 
 **Reorder records** is disabled while the list has a search, a filter, a tab, a group or a sort of the user's, with the hint “Clear the search, filters and sort to reorder”. Each of them hides records or shows them in another order, and the server writes the position of every record.
