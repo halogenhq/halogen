@@ -79,15 +79,17 @@ The answer is the framework's paginator as it serializes, its records in `data`,
 }
 ```
 
-A grouped page holds `groups` beside `data`, each group's `key`, `title`, `start` and `count`, as the contract's `RecordGroup` describes it. With `summaries=true` it holds `summaries`, the sums, averages, counts and ranges of each summarized column over the page and over every matching record, as its `TableSummaries` does. The pages' links in the paginator keep the request's `page` alone.
+A grouped page holds `groups` beside `data`, each group's `key`, `title`, `start` and `count`, as the contract's `RecordGroup` describes it. With `summaries=true` it holds `summaries`, the sums, averages, counts and ranges of each summarized column over the page and over every matching record, as its `TableSummaries` does. The paginator's links to other pages, such as `next_page_url`, keep the request's query string with their own `page` or `cursor`, so a script that follows them reads the same search, filters, sort and group.
+
+A representation answers for a record that the user may view, so a list leaves out a record that the user may list but not view, and holds no field of the representation that the resource keeps out or that the user's policies hide in the panel.
 
 ## Records
 
-`GET /{resource}/{key}` answers the record as its View page projects it, or as the resource's representation answers, with no field that the resource keeps out. `Cache-Control: private, no-cache` tells a client to ask again each time.
+`GET /{resource}/{key}` answers the record as its View page projects it, or as the resource's representation answers, with no field that the resource keeps out or that the user's policies hide. `Cache-Control: private, no-cache` tells a client to ask again each time.
 
 The record's version is its `ETag`, a strong entity tag that names the record and its version. Keep it whole, quotes included, and never read anything into it. A read with `If-None-Match` that names the current tag is a `304` with no body. A resource that checks no version sends no `ETag`.
 
-`POST /{resource}` creates a record from the body's fields and answers `201` with the record, its `ETag` and its URL in `Location`, or with no body when the user may not read what they created. `PATCH` saves the body's fields alone and answers the record with its new `ETag`. `DELETE` answers `204`.
+`POST /{resource}` creates a record from the body's fields and answers `201` with the record, its `ETag` and its URL in `Location`, or with no body when the user may not read what they created. `PATCH` saves the body's fields alone, so none of them is required, and answers the record with its new `ETag`. `DELETE` answers `204`.
 
 ## Preconditions
 
@@ -97,7 +99,7 @@ The record's version is its `ETag`, a strong entity tag that names the record an
 |---|---|
 | Absent | `428 Precondition Required`; nothing is written |
 | A tag of another version | `412 Precondition Failed`, with the record as it is now in `record` and its `ETag`; nothing is written |
-| The record's tag | The write runs its authorization, validation and hooks |
+| The record's tag | The write runs its authorization, validation and hooks, and checks the version again on the record that it locks, so a save that lands in between is a `412` too |
 | `*` | The write runs whatever the version |
 
 A bulk action that requires the versions takes one tag per selected record in one `If-Match`, `"tag1", "tag2"`, and names its records by their keys: a record without a tag is a `428`, and one whose tag names another version a `412` before any record runs. A weak tag, `W/"..."`, never matches.
@@ -153,7 +155,7 @@ The body repeats the URL as `{ "run": "..." }`. `GET` at that URL reads the run:
 
 ## Relationships
 
-`POST /{resource}/{key}/relationships/{relation}` links the records whose keys `keys` lists through the relation manager's attach or associate, with its attach form's join row values in `input`, and answers `204`. `DELETE` with `keys` unlinks them through its detach or dissociate and answers each record's outcome, as an action does. A record that the manager can't link is a `422` at `/keys`.
+`POST /{resource}/{key}/relationships/{relation}` links the records whose keys `keys` lists through the relation manager's attach or associate, with its attach form's join row values in `input`, and answers `204`. `DELETE` with `keys` unlinks them through the detach or dissociate that the manager declares, whether or not it also links records, and answers each record's outcome, as an action does. A record that the manager can't link is a `422` at `/keys`, and a manager that links or unlinks nothing a `403`.
 
 ## Errors
 
@@ -173,7 +175,7 @@ A `422` holds one entry per failed input, its `pointer` a JSON Pointer (RFC 6901
 | Status | Meaning |
 |---|---|
 | `401` | No working token |
-| `403` | A scope that the token lacks, or a policy's denial |
+| `403` | A scope that the token lacks, a policy's denial, or a table that is read-only for the user |
 | `404` | A resource, operation, record, action or run out of the caller's reach |
 | `405` | A method that the path never takes |
 | `406` | An action that answers with a file |
@@ -186,7 +188,7 @@ The browser's pages answer validation otherwise, with the [Inertia errors](flash
 
 ## OpenAPI
 
-`GET {panel}/api/openapi.json` is an OpenAPI 3.1 document of what the panel opens: each resource's operations under a tag of its slug, their parameters, the JSON Schemas 2020-12 of their records, inputs, outcomes and runs, the problem details as a shared response, and the bearer scheme. In a panel with tenants its server's URL holds a `{tenant}` variable. Generate a client from it, or compare it in CI to catch a change to what scripts read.
+`GET {panel}/api/openapi.json` is an OpenAPI 3.1 document of what the panel opens: each resource's operations under a tag of its slug, their parameters, the JSON Schemas 2020-12 of their records, inputs, outcomes and runs, the problem details as a shared response, and the bearer scheme. An update's body requires none of its fields, as `PATCH` saves those it sends alone, and a resource that takes its own input describes that input's type. In a panel with tenants its server's URL holds a `{tenant}` variable. Generate a client from it, or compare it in CI to catch a change to what scripts read.
 
 ## See also
 

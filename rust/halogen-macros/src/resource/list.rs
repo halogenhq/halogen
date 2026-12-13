@@ -280,7 +280,8 @@ pub(super) fn sorting(
             let sort = Sort::of(table, &query, trash)?;
             let builder = in_order(::core::clone::Clone::clone(&matching), &sort);
             let per_page = narrowing.limit().unwrap_or_else(|| narrowing.per_page(table.per_page(query.per_page)));
-            // The framework serializes the paginator, around the projected records.
+            // The framework serializes the paginator, around the projected records, and its pages' links keep
+            // the request's query string, so that a client that follows them reads the same list.
             let mut scroll = ::core::option::Option::None;
             let (mut records, (mut groups, group_values), paged, (can, record_urls, record_actions, bulk_actions, record_versions, lazy_states)) = match table.pagination_mode() {
                 _ if narrowing.limit().is_some() => {
@@ -291,7 +292,9 @@ pub(super) fn sorting(
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, false, states)
                 }
                 ::halogen::table::PaginationMode::Default => {
-                    let page = numbered_page(&matching, &sort, per_page, query.page, query.total, table.counts_up_to()).await?;
+                    let page = numbered_page(&matching, &sort, per_page, query.page, query.total, table.counts_up_to())
+                        .await?
+                        .with_query_string();
                     let groups = record_groups(table, &query, page.items())?;
                     let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
@@ -299,7 +302,7 @@ pub(super) fn sorting(
                     (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, paged, states)
                 }
                 ::halogen::table::PaginationMode::Simple => {
-                    let page = simple_page(&builder, per_page, query.page).await?;
+                    let page = simple_page(&builder, per_page, query.page).await?.with_query_string();
                     let groups = record_groups(table, &query, page.items())?;
                     let paged = page.previous_page_url().is_some() || page.next_page_url().is_some();
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
@@ -308,7 +311,7 @@ pub(super) fn sorting(
                 }
                 // A list that scrolls on holds no page to summarize apart from all its records.
                 ::halogen::table::PaginationMode::Cursor | ::halogen::table::PaginationMode::Infinite => {
-                    let page = cursor_page(builder, per_page, query.cursor.clone()).await?;
+                    let page = cursor_page(builder, per_page, query.cursor.clone()).await?.with_query_string();
                     scroll = ::core::option::Option::Some(::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page));
                     let groups = record_groups(table, &query, page.items())?;
                     let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
