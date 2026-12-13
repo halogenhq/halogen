@@ -98,11 +98,6 @@ func (p *Panel[U]) LocaleFunc(locale func(r *web.Request, user *U) (string, erro
 // The panel fails to boot when a locale isn't a language tag or has no
 // messages, or when the locales leave out the panel's own.
 func (p *Panel[U]) Locales(locales ...string) *Panel[U] {
-	for _, locale := range locales {
-		if err := i18n.CheckTag(locale); err != nil {
-			p.checks.problem(fmt.Errorf("the panel's locales: %w", err))
-		}
-	}
 	p.languages.locales = locales
 
 	return p
@@ -256,12 +251,13 @@ func offeredLocales(translator *i18n.Translator, locales []string, locale, own s
 	var problems []error
 	var offered []string
 	for _, requested := range locales {
+		if err := i18n.CheckTag(requested); err != nil {
+			problems = append(problems, fmt.Errorf("the panel's locales: %w", err))
+			continue
+		}
 		tag, ok := translator.Negotiate(requested)
 		if !ok {
-			// Locales already refuses what isn't a tag.
-			if i18n.CheckTag(requested) == nil {
-				problems = append(problems, fmt.Errorf("the user menu's locale %q has no messages: add them with Translations(%q, ...)", requested, requested))
-			}
+			problems = append(problems, fmt.Errorf("the user menu's locale %q has no messages: add them with Translations(%q, ...)", requested, requested))
 			continue
 		}
 		offered = append(offered, tag)
