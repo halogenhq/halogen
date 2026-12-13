@@ -69,15 +69,15 @@ async function recordPages(page: Page, list: string): Promise<string[]> {
     return [...create, ...view, `${base}/${key}/edit`];
 }
 
-/** The pages of the cluster whose member the page is, which its sub-navigation links to. */
+/** The pages of the cluster whose member the page is, which its sub-navigation's tabs link to. */
 async function clusterPages(page: Page): Promise<string[]> {
     return page
         .getByRole('main')
         .getByRole('navigation', { name: 'Pages' })
-        .getByRole('link')
-        .evaluateAll((links) =>
-            links.flatMap((link) =>
-                link instanceof HTMLAnchorElement && link.origin === location.origin ? [link.pathname] : [],
+        .getByRole('tab')
+        .evaluateAll((tabs) =>
+            tabs.flatMap((tab) =>
+                tab instanceof HTMLAnchorElement && tab.origin === location.origin ? [tab.pathname] : [],
             ),
         );
 }
