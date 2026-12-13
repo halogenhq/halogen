@@ -1298,15 +1298,7 @@ func (r *Resource[M, U]) imageURLs(ctx context.Context, records *schema.Records,
 	if len(r.list.Images) == 0 {
 		return nil
 	}
-	var rows []schema.ResourceRecord
-	switch {
-	case records.Paginator != nil:
-		rows = records.Paginator.Data
-	case records.Simple != nil:
-		rows = records.Simple.Data
-	case records.Cursor != nil:
-		rows = records.Cursor.Data
-	}
+	rows := recordRows(*records)
 	for _, row := range rows {
 		var key any
 		_ = json.Unmarshal(row[r.routeKey], &key)

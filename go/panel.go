@@ -37,6 +37,8 @@ type Panel[U auth.Authenticatable] struct {
 	palette               searchPalette
 	searchProviders       []GlobalSearchProvider[U]
 	grants                []func(ctx context.Context, user *U, ability PolicyAbility) (*bool, error)
+	resourcesFuncs        []func(resource ResourceIdentity, additions *ResourceAdditions[U]) *ResourceAdditions[U]
+	additions             map[AnyResource]*boundAdditions[U]
 	id                    string
 	path                  string
 	brandName             string
@@ -373,6 +375,7 @@ func (p *Panel[U]) problems() []error {
 		problems = append(problems, p.ownershipProblems(resource, owner)...)
 	}
 	problems = append(problems, p.wireParentOwners(booted)...)
+	problems = append(problems, p.bindAdditions(booted)...)
 	for i, page := range p.customPages {
 		owner := p.owner(page.slug+" page", p.checks.pluginOf(func(plugin installedPlugin) [2]int { return plugin.pages }, i))
 		for _, problem := range page.boot() {
