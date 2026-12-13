@@ -9,6 +9,7 @@ import (
 	"halogenhq.dev/halogen/react"
 	"halogenhq.dev/halogen/savedviews"
 
+	"shop/admin/plugins"
 	"shop/models"
 	"shop/policies"
 )
@@ -23,7 +24,9 @@ import (
 // profile, where they turn on a second factor, codes from an authenticator
 // app with recovery codes or codes by email, and finds what waits for them,
 // such as a product that runs low, behind the bell. Its pickers leave out
-// the seconds, since orders are placed and shipped to the minute.
+// the seconds, since orders are placed and shipped to the minute. The Stock
+// alerts plugin tells the admins at the end of the sidebar how many products
+// run low, and downloads their list.
 func Panel() *halogen.Panel[models.User] {
 	return halogen.NewPanel("admin", policies.ViewPanel()).
 		BrandName("Shop").
@@ -47,5 +50,6 @@ func Panel() *halogen.Panel[models.User] {
 		SavedViews(savedviews.New("saved_views")).
 		Dashboards(ShopDashboard()).
 		Resources(Orders(), Customers(), Products(), Categories(), OrderItems(), Tags()).
-		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings")))
+		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings"))).
+		Plugins(plugins.New())
 }
