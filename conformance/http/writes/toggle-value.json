@@ -1,0 +1,44 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A toggle writes a boolean and refuses a value that isn't one: an editor's save of an unpublished post whose published flag is the text \"on\", as an HTML checkbox submits it, fails on the flag and writes nothing, and the same save with true publishes the post.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "json": { "title": "TypeScript 6 in practice", "published": "on", "version": 0 }
+            },
+            "response": {
+                "status": 422,
+                "json": { "message": "$any", "errors": { "published": "$any" } }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "published": false, "version": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/posts/5",
+                "inertia": true,
+                "from": "/admin/forge/posts/5/edit",
+                "json": { "title": "TypeScript 6 in practice", "published": true, "version": 0 }
+            },
+            "response": { "status": 303, "redirect": "/admin/forge/posts/5/edit" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts/5/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "record": { "id": 5, "published": true, "version": 1, "$etc": true }, "$etc": true }
+            }
+        }
+    ]
+}
