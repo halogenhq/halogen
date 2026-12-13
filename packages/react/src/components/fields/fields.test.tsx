@@ -111,6 +111,23 @@ describe('TextInputField', () => {
         expect(affixed.input).toContain('opacity-100!');
     });
 
+    it('is as wide as a number, an amount of money or a short code needs, and other text spans its column', () => {
+        const width = (component: FieldBase) => {
+            controlled(null, (props) => <TextInputField component={component} {...props} />);
+            const input = screen.getByLabelText('Title');
+            const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
+            const shown = box.className;
+            cleanup();
+            return shown;
+        };
+        expect(width({ ...base, type: 'number', suffix: 'min' } as FieldBase)).toContain('max-w-field-number');
+        expect(width({ ...base, type: 'number', currency: 'VND' } as FieldBase)).toContain('max-w-field-money');
+        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('max-w-field-code');
+        expect(width(base)).not.toContain('max-w-field');
+        // A narrower column narrows it too.
+        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('w-full');
+    });
+
     it('shows the value and writes the text', () => {
         const { onChange, set } = controlled('Hello', (props) => <TextInputField component={base} {...props} />);
         const input = screen.getByLabelText('Title');
@@ -606,6 +623,9 @@ describe('DateTimePickerField', () => {
         ));
         const input = screen.getByLabelText('Title');
         expect(input.getAttribute('type')).toBe('date');
+        // As wide as a typed date, the schema's `inputWidth`, rather than its column.
+        expect(input.className).toContain('max-w-(--input-width)');
+        expect(input.parentElement!.style.getPropertyValue('--input-width')).toBe('10rem');
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual(['2026-01-01', '2026-12-31']);
         expect(input).toHaveProperty('value', '2026-12-02');
         fireEvent.change(input, { target: { value: '2026-12-04' } });

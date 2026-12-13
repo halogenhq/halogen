@@ -1,7 +1,9 @@
 /*
  * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
- * remove button; a colour picker's swatch without a colour, struck through; and the rich editor's placeholder in its
- * empty first paragraph, as Tiptap's placeholder extension marks it, and the marker of a collapsible section's toggle.
+ * remove button; a colour picker's swatch without a colour, struck through; the rich editor's placeholder in its
+ * empty first paragraph, as Tiptap's placeholder extension marks it, and the marker of a collapsible section's toggle;
+ * and the controls of a table repeater's cells, which fill the cell that their column sizes, whatever width their
+ * kind takes elsewhere (`max-w-field-*`).
  */
 
 @utility grid-cols-key-value {
@@ -30,5 +32,11 @@
 @utility disclosure-marker {
     &::before {
         content: '▸';
+    }
+}
+
+@utility fields-fill {
+    & :is([data-slot='input'], [data-slot='input-group']) {
+        max-width: none;
     }
 }

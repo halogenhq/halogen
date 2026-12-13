@@ -431,12 +431,13 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
-    const box = controlState({ readOnly, disabled });
+    // A date is as wide as a typed one; a date and time keeps the browser's wider input.
+    const box = cn(controlState({ readOnly, disabled }), withoutTime && 'max-w-(--input-width)');
 
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" style={withoutTime ? inputWidth(component) : undefined}>
                 {prefixIcon || suffixIcon ? (
                     <InputGroup aria-disabled={disabled || undefined} className={box}>
                         <InputGroupInput

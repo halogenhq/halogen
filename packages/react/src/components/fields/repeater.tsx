@@ -263,7 +263,7 @@ function RepeaterTable({
     const t = useTranslator();
     return (
         <div className="overflow-hidden rounded-lg border">
-            <Table className={cn(component.compact && 'text-sm')}>
+            <Table className={cn('fields-fill', component.compact && 'text-sm')}>
                 <TableHeader>
                     <TableRow>
                         {can.reorder && (
