@@ -100,7 +100,10 @@ func WithAggregates[M any](b *model.Builder[M], aggregates []Aggregate, filtered
 // that the column contains, through a trigram index in Trigram mode.
 func Searches[M any](ctx context.Context, b *model.Builder[M], table *Table, query schema.TableQuery) (*model.Builder[M], bool, error) {
 	capped := false
-	if query.Search != nil {
+	switch {
+	case query.Search != nil && table.SearchQuery != nil:
+		b = table.SearchQuery.Narrow(ctx, b, *query.Search).(*model.Builder[M])
+	case query.Search != nil:
 		var err error
 		if b, capped, err = Search(ctx, b, table.Searched(), *query.Search); err != nil {
 			return nil, false, err
@@ -145,11 +148,15 @@ func Narrow[M any](ctx context.Context, b *model.Builder[M], table *Table, query
 	return b, nil
 }
 
-// sort orders b's records by level: a count by its relationship's count,
-// with no related records as 0; a related record's column, as
-// [Table.relatedOrdering] says; a computed column by the model's columns
-// that it names; and a column by itself, as [Table.ordering] says.
+// sort orders b's records by level: a named sort by its function, a
+// count by its relationship's count, with no related records as 0; a
+// related record's column, as [Table.relatedOrdering] says; a computed
+// column by the model's columns that it names; and a column by itself, as
+// [Table.ordering] says.
 func sort[M any](ctx context.Context, b *model.Builder[M], table *Table, level schema.SortLevel) *model.Builder[M] {
+	if named, ok := table.NamedSorts[level.Name]; ok {
+		return named.Order(b, level.Descending).(*model.Builder[M])
+	}
 	if relation, ok := table.Counts[level.Name]; ok {
 		if level.Descending {
 			return b.OrderByCountDesc(relation)
@@ -253,6 +260,13 @@ func (t *Table) Row(record any, attributes schema.ResourceRecord, columns []stri
 	if len(cells) > 0 {
 		if encoded, err := json.Marshal(cells); err == nil {
 			row[schema.CellStates] = encoded
+		}
+	}
+	if t.RecordColor != nil {
+		if color := t.RecordColor(record); color != "" {
+			if encoded, err := json.Marshal(color); err == nil {
+				row[schema.RecordColor] = encoded
+			}
 		}
 	}
 	t.RenderRow(row)

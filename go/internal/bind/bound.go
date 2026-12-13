@@ -290,6 +290,26 @@ type Table struct {
 	// ClickActions are the record actions that a click on a column's cell
 	// runs, which the resource checks it offers.
 	ClickActions []string
+	// RecordColor, when set, gives each record the color that tints its
+	// row, which the row carries under schema.RecordColor, or "" for none.
+	RecordColor func(record any) schema.Color
+	// RecordColorModel is the model whose records RecordColor reads.
+	RecordColorModel reflect.Type
+	// ReadOnlyFor, when set, reports whether the table is read-only for the
+	// user on ctx: it offers them no action and no selection, and the panel
+	// refuses their runs of its actions.
+	ReadOnlyFor func(ctx context.Context) (bool, error)
+	// EmptyStateActions are the types of the list page's header actions
+	// that an empty list offers, which the resource names at boot.
+	EmptyStateActions []reflect.Type
+	// SearchQuery, when set, narrows the list's query, a *model.Builder of
+	// the resource's model, to what ?search= finds, in place of the
+	// searchable columns, for the request on ctx, and its Callback the
+	// model and the user that it takes.
+	SearchQuery *Narrowing
+	// NamedSorts order the list by the name that ?sort= or the default sort
+	// names, through their functions over its query.
+	NamedSorts map[string]NamedSort
 	// Editable are the columns whose cells write their column, by name.
 	Editable map[string]Editable
 	// Reorder, when set, is the column that keeps the order that the user
@@ -461,6 +481,21 @@ func (t *Table) Withhold(declared schema.Table, withheld []string) schema.Table 
 // creates a record to choose, and one that edits the chosen one.
 type OptionForms struct {
 	Create, Edit bool
+}
+
+// Narrowing is a function of the host's over the list's query, a
+// *model.Builder of Callback's model, for the request on ctx, with what it
+// takes beside it.
+type Narrowing struct {
+	Callback Callback
+	Narrow   func(ctx context.Context, query any, value string) any
+}
+
+// NamedSort is a sort that no column holds, which Order gives the list's
+// query, a *model.Builder of Callback's model, in a direction.
+type NamedSort struct {
+	Callback Callback
+	Order    func(query any, descending bool) any
 }
 
 // Cell is a column whose State gives each record's cell its state, or nil

@@ -1,8 +1,14 @@
 package table
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"reflect"
 	"slices"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -72,15 +78,108 @@ func (t *Table) SearchLanguage(language string) *Table {
 	return t
 }
 
+// SearchOnBlur searches only as the search input loses the focus or the
+// user presses Enter, rather than as the user types, for a search that
+// costs the database much.
+func (t *Table) SearchOnBlur() *Table {
+	t.searchOnBlur = true
+
+	return t
+}
+
+// SearchFunc searches the list through search, which receives the query,
+// the user and the search, rather than in the searchable columns: a search
+// that no column's text holds, such as an order's number typed whole or
+// any part of its notes. The table shows its search input without a
+// searchable column, so word its placeholder for what search looks in. It
+// runs on the server, over the resource's model M and its user U, which
+// the panel checks at boot.
+func (t *Table) SearchFunc[M, U any](search func(query *model.Builder[M], user *U, search string) *model.Builder[M]) *Table {
+	t.searchQuery = &bind.Narrowing{
+		Callback: bind.Callback{Model: reflect.TypeFor[M](), User: reflect.TypeFor[U]()},
+		Narrow: func(ctx context.Context, query any, text string) any {
+			return search(query.(*model.Builder[M]), auth.User[U](ctx), text)
+		},
+	}
+
+	return t
+}
+
+// RelatedSearch is a column of the record that a belongs-to relationship
+// relates to each record, which [Table.Searchable] makes the table's search
+// look in whether a column shows it or not.
+type RelatedSearch struct {
+	relation any
+	column   string
+}
+
+// NewRelatedSearch returns the column named column of the records that
+// relation, a pointer to the probe's field of a belongs-to relationship,
+// relates, for Table.Searchable, as staff find an order by its customer's
+// email while the list shows the customer's name:
+//
+//	table.New(...).Searchable(&o.Number, table.NewRelatedSearch(&o.Customer, "email"))
+func NewRelatedSearch[R any](relation **R, column string) *RelatedSearch {
+	return &RelatedSearch{relation: relation, column: column}
+}
+
+// bind resolves the related column over probe.
+func (s *RelatedSearch) bind(probe *bind.Probe) (bind.RelatedColumn, error) {
+	relation, err := probe.Relation(s.relation)
+	if err != nil {
+		return bind.RelatedColumn{}, err
+	}
+	if relation.Kind != "belongs_to" {
+		return bind.RelatedColumn{}, fmt.Errorf("the search looks in the %s relationship's %s column, whose kind is %s, but it looks through a belongs_to alone", relation.Name, s.column, relation.Kind)
+	}
+	related, err := bind.ColumnOf(relation.Related, s.column)
+	if err != nil {
+		return bind.RelatedColumn{}, err
+	}
+
+	return bind.RelatedColumn{
+		Relation:   relation.Name,
+		Table:      bind.TableOf(relation.Related),
+		Key:        relation.OwnerKey,
+		Owner:      probe.Table(),
+		ForeignKey: relation.ForeignKey,
+		Column:     s.column,
+		Text:       isText(related.Type),
+	}, nil
+}
+
 // searchProblem returns what the table's search mode asks of it that it
 // can't have: a full-text search, which orders what it finds by relevance,
 // on a table that pages by cursor, which orders by columns alone.
 func (t *Table) searchProblem() error {
+	contains := t.searchMode == "" || t.searchMode == schema.SearchModeContains
+	switch {
+	case t.searchQuery != nil && !contains:
+		return fmt.Errorf("the table searches through its SearchFunc, which leaves its search mode unused: remove SearchFunc or SearchMode(schema.SearchMode%s)", searchModeName(t.searchMode))
+	case t.searchQuery != nil && t.clientSide:
+		return errors.New("the table can't search through its SearchFunc in the browser: remove SearchFunc or ClientSide")
+	case t.clientSide && !contains:
+		return fmt.Errorf("the table searches in the browser, which leaves its search mode unused: remove SearchMode(schema.SearchMode%s) or ClientSide", searchModeName(t.searchMode))
+	}
 	if t.searchMode != schema.SearchModeFullText || t.pages != pagingCursor {
 		return nil
 	}
 
 	return fmt.Errorf("the table orders what its full-text search finds by relevance, which CursorPaginate() can't page by: remove SearchMode(schema.SearchModeFullText) or CursorPaginate()")
+}
+
+// searchModeName returns the name of mode's constant after SearchMode.
+func searchModeName(mode schema.SearchMode) string {
+	switch mode {
+	case schema.SearchModeTrigram:
+		return "Trigram"
+	case schema.SearchModeFullText:
+		return "FullText"
+	case schema.SearchModeEngine:
+		return "Engine"
+	}
+
+	return "Contains"
 }
 
 // searching records in table what the table's search mode asks of the

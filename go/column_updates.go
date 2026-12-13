@@ -91,6 +91,9 @@ func (pg *resourcePages[U]) updateColumn(r *web.Request) *web.Response {
 	if access.IsLocked(name) {
 		return web.Abort(http.StatusForbidden)
 	}
+	if err := pg.refuseReadOnly(r, "", runSelection); err != nil {
+		return web.Fail(err)
+	}
 	trace := newTrace(pg.resource, "update")
 	record, err := pg.find(r, trace)
 	if err != nil {

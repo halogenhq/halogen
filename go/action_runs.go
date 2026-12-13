@@ -356,6 +356,9 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 	if !ok || action.Kind == bind.ActionURL {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
 	}
+	if err := pg.refuseReadOnly(r, action.Schema.Name, runRecord); err != nil {
+		return web.Fail(err)
+	}
 	key := r.PathValue("record")
 	trace := newTrace(pg.resource, action.Schema.Name)
 	record, err := pg.find(r, trace)
@@ -593,6 +596,9 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 	action, ok := pg.recordLessAction(r.PathValue("action"))
 	if !ok {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	if err := pg.refuseReadOnly(r, action.Schema.Name, runNoRecord); err != nil {
+		return web.Fail(err)
 	}
 	if err := pg.offers(r, action, nil); err != nil {
 		return web.Fail(err)
@@ -840,6 +846,9 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 	action, ok := findAction(pg.placed(placeToolbar), r.PathValue("action"))
 	if !ok || action.Kind != bind.ActionBulk || action.Builtin == bind.BuiltinExport {
 		return web.Fail(web.Errorf(http.StatusNotFound, "Not Found"))
+	}
+	if err := pg.refuseReadOnly(r, action.Schema.Name, runSelection); err != nil {
+		return web.Fail(err)
 	}
 	input, err := pg.prepare(r, action)
 	if _, ok := precognitionOf(r); ok {

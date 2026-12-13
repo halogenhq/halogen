@@ -144,6 +144,9 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		}),
 		"canCreate": inertia.Lazy(func(context.Context) (bool, error) { return pg.canCreate(r) }),
 	}
+	if deref(declared.Table.ReadOnly) {
+		lazy["recordActions"], lazy["bulkActions"], lazy["recordVersions"] = nil, nil, nil
+	}
 	pg.listProps(r, query, rows, lazy, lazyLoaded)
 	scrollProps(declared, rows, lazy)
 	lazy["savedViews"] = pg.savedViewsProp(r, declared.Table)

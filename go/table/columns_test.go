@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
@@ -465,6 +466,76 @@ func TestACellLinksOnlyToASafeURL(t *testing.T) {
 		state := bound.Cells[0].State(&story{Title: url})
 		if got := state != nil && state.URL != nil && *state.URL == url; got != linked {
 			t.Errorf("a cell links to %q: %v, not %v", url, got, linked)
+		}
+	}
+}
+
+// featureStory is an action that an empty list offers.
+type featureStory struct{}
+
+func TestATableSearchesAndSortsThroughItsOwnFunctionsAndTintsItsRows(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(table.NewTextColumn(&s.Title)).
+			SearchFunc(func(query *model.Builder[story], _ *writer, search string) *model.Builder[story] {
+				return query.WhereEq("title", search)
+			}).
+			SearchOnBlur().
+			Searchable(table.NewRelatedSearch(&s.Writer, "name")).
+			DefaultSortBy(table.NewNamedSort("newest_first", table.SortDirectionDesc).
+				QueryFunc(func(query *model.Builder[story], _ table.SortDirection) *model.Builder[story] { return query })).
+			RecordColorFunc(func(s *story) schema.Color {
+				if s.Featured {
+					return schema.ColorWarning
+				}
+				return ""
+			}).
+			EmptyStateAction[featureStory]().
+			EmptyState("forge-empty-desk", map[string]string{"desk": "news"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := bound.Schema
+	if got.Searchable == nil || got.SearchOnBlur == nil || got.DefaultSort == nil || got.DefaultSort.Column != "newest_first" || !got.DefaultSort.Descending {
+		t.Errorf("the table is %+v", got)
+	}
+	if got.EmptyStateComponent == nil || got.EmptyStateComponent.Component != "forge-empty-desk" || string(got.EmptyStateComponent.Props) != `{"desk":"news"}` {
+		t.Errorf("the empty state is %+v", got.EmptyStateComponent)
+	}
+	if bound.SearchQuery == nil || len(bound.SearchRelated) != 1 || bound.SearchRelated[0].Column != "name" {
+		t.Errorf("the list searches %+v and %+v", bound.SearchQuery, bound.SearchRelated)
+	}
+	if _, ok := bound.NamedSorts["newest_first"]; !ok || !slices.Contains(bound.Sortable, "newest_first") {
+		t.Errorf("the list sorts by %v, with %v", bound.Sortable, bound.NamedSorts)
+	}
+	if color := bound.RecordColor(&story{Featured: true}); color != schema.ColorWarning {
+		t.Errorf("a featured story's row is %q", color)
+	}
+	if len(bound.EmptyStateActions) != 1 || bound.EmptyStateActions[0] != reflect.TypeFor[featureStory]() {
+		t.Errorf("the empty state offers %v", bound.EmptyStateActions)
+	}
+
+	for want, build := range map[string]func(s *story) *table.Table{
+		"orders by soonest, which has no function: give it one with QueryFunc": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).DefaultSortBy(table.NewNamedSort("soonest", table.SortDirectionAsc))
+		},
+		"searches through its SearchFunc, which leaves its search mode unused": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).SearchMode(schema.SearchModeTrigram).
+				SearchFunc(func(query *model.Builder[story], _ *writer, _ string) *model.Builder[story] { return query })
+		},
+		"the table pages by cursor, which can't sort by soonest": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).CursorPaginate().DefaultSortBy(table.NewNamedSort("soonest", table.SortDirectionAsc).
+				QueryFunc(func(query *model.Builder[story], _ table.SortDirection) *model.Builder[story] { return query }))
+		},
+		"the table's RecordColorFunc reads a *writer": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).RecordColorFunc(func(*writer) schema.Color { return "" })
+		},
+		"the props of the table's empty state, forge-empty-desk, don't encode as JSON": func(s *story) *table.Table {
+			return table.New(table.NewTextColumn(&s.Title)).EmptyState("forge-empty-desk", func() {})
+		},
+	} {
+		if _, err := bindTable(t, build); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the error doesn't say %q: %v", want, err)
 		}
 	}
 }
