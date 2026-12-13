@@ -85,7 +85,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                 <TabsList
                     variant="line"
                     data-halogen-tabs=""
-                    className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                    className="tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
                 >
                     {content && (
                         <TabsTrigger

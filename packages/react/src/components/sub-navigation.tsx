@@ -49,7 +49,7 @@ export function SubNavigation({ items, children }: Props) {
                     orientation={column ? 'vertical' : 'horizontal'}
                     className="flex-col"
                 >
-                    <div ref={edges} className={cn('relative', !column && [FADE.start, FADE.end])}>
+                    <div ref={edges} className={cn('relative', !column && ['tab-row', FADE.start, FADE.end])}>
                         {/* Room inside the scroller for the selected tab's underline and the focus ring, which it would clip. */}
                         <div ref={setRow} className={cn(!column && '-m-1 overflow-x-auto p-1')}>
                             <TabsList
