@@ -74,7 +74,7 @@ describe("a dashboard's filters", () => {
         mockPage();
         const props = page({ filters });
         expect(Dashboard.layout(props).actions).toBeUndefined();
-        render(<>{Dashboard.layout(props).filters}</>);
+        render(<>{Dashboard.layout(props).headerFilters}</>);
         const form = screen.getByRole('form', { name: 'Filters' });
         expect((within(form).getByRole('textbox', { name: 'Query' }) as HTMLInputElement).value).toBe('rust');
         expect(
@@ -100,7 +100,7 @@ describe("a dashboard's filters", () => {
         mockPage();
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         try {
-            render(<>{Dashboard.layout(page({ filters })).filters}</>);
+            render(<>{Dashboard.layout(page({ filters })).headerFilters}</>);
             fireEvent.change(screen.getByRole('textbox'), { target: { value: 'draft' } });
             fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
             expect(visit).toHaveBeenCalledWith('/admin', { filters: {} }, expect.anything());

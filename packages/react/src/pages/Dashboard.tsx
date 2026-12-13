@@ -113,6 +113,6 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
         title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
         breadcrumbs: breadcrumbItems(props.breadcrumbs),
         actions,
-        filters: filters && !dashboard.filtersInModal && <DashboardFilters key={dashboard.url} {...filters} />,
+        headerFilters: filters && !dashboard.filtersInModal && <DashboardFilters key={dashboard.url} {...filters} />,
     };
 };

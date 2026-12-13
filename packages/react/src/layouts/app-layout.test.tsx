@@ -89,6 +89,23 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+// Inertia hands a persistent layout the page's props beside the ones its `layout` returns, and a list's own `filters`
+// are its filters' schemas.
+describe("a page's own props", () => {
+    it("leave a list's filter schemas out of the header", () => {
+        renderLayout('/admin/posts');
+        const filters = [{ component: 'SelectFilter', name: 'stage', label: 'Stage' }];
+        const props = { title: 'Posts', filters } as unknown as Parameters<typeof AppLayout>[0];
+        render(
+            <AppLayout {...props}>
+                <p>List</p>
+            </AppLayout>,
+        );
+        expect(screen.getByText('List')).toBeTruthy();
+        expect(document.querySelector('.page-header-filters')).toBeNull();
+    });
+});
+
 describe('the page heading', () => {
     it('focuses the heading once a slow visit removes the skeleton', async () => {
         const { page } = renderLayout('/admin/categories');

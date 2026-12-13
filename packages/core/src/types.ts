@@ -16,14 +16,15 @@ export type FieldProps<C> = {
 export type BreadcrumbItem = { title: string; href?: string };
 
 // The title names the browser's tab and heads the page unless the page has a heading of its own. The renderer draws the
-// header's actions and the filters under them as its `Node`.
+// header's actions and the filters under them as its `Node`. The filters' key isn't `filters`, which a list's or a
+// dashboard's own props hold and Inertia hands its persistent layout beside these.
 export type LayoutProps<Node = unknown> = {
     title: string;
     heading?: string;
     description?: string;
     breadcrumbs?: BreadcrumbItem[];
     actions?: Node;
-    filters?: Node;
+    headerFilters?: Node;
     maxContentWidth?: Width | null;
 };
 
