@@ -82,7 +82,7 @@ export function FiltersPanel(props: FiltersProps) {
     if (!isCollapsible(props.layout)) return form;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
-            <CollapsibleTrigger render={<Button variant="outline" size="sm" className="self-start" />}>
+            <CollapsibleTrigger render={<Button variant="outline" className="h-control self-start" />}>
                 <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {open ? t('table.filters.hide') : t('table.filters.show')}
             </CollapsibleTrigger>

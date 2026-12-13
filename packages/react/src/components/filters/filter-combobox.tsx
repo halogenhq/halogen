@@ -111,7 +111,7 @@ export function FilterCombobox({
                     <Button
                         variant="outline"
                         className={cn(
-                            'w-full justify-between border-input bg-transparent font-normal',
+                            'h-control w-full justify-between border-input bg-transparent font-normal',
                             fieldSurface,
                             value === undefined && 'text-muted-foreground',
                         )}

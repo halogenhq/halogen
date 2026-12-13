@@ -304,7 +304,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
             >
                 <SelectTrigger
                     aria-label={t('table.filters.query_builder.constraint')}
-                    className={cn('min-w-32 flex-1', fieldSurface)}
+                    className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -328,7 +328,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
             >
                 <SelectTrigger
                     aria-label={t('table.filters.query_builder.operator')}
-                    className={cn('min-w-32 flex-1', fieldSurface)}
+                    className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -353,7 +353,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                         inputMode={kind === 'number' || kind === 'year' ? 'decimal' : undefined}
                         aria-label={t('table.filters.query_builder.value')}
                         placeholder={t('table.filters.query_builder.value')}
-                        className={cn('w-auto min-w-32 flex-1', fieldSurface)}
+                        className={cn('h-control w-auto min-w-32 flex-1', fieldSurface)}
                         value={typeof rule.value === 'string' ? rule.value : ''}
                         onValueChange={(value) => onChange({ ...rule, value })}
                     />
@@ -389,7 +389,7 @@ function OptionsValue({
         <Select multiple items={options} value={value} onValueChange={onChange}>
             <SelectTrigger
                 aria-label={t('table.filters.query_builder.value')}
-                className={cn('min-w-32 flex-1', fieldSurface)}
+                className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
             >
                 <SelectValue>
                     {() => (
