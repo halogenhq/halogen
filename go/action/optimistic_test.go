@@ -89,9 +89,19 @@ func TestARowShowsAnOptimisticRunsOutcome(t *testing.T) {
 	}
 }
 
+type syncCatalog struct{ pending }
+
+func (syncCatalog) Definition(d *Definition[struct{}, struct{}]) *Definition[struct{}, struct{}] {
+	return d.Optimistic(func(*struct{}) *RowPatch { return NewRowPatch() })
+}
+
 func TestAnOptimisticRunNeedsOneRowAndNoInput(t *testing.T) {
 	target := bind.ActionTarget{Model: reflect.TypeFor[comment]()}
 	for want, bind := range map[string]func() error{
+		"the sync-catalog action runs on no record, so it has no row to show its outcome in at once": func() error {
+			_, err := NewResourceAction[editor, struct{}](syncCatalog{}).BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()})
+			return err
+		},
 		"has fields, whose errors keep its modal open": func() error {
 			_, err := NewBulkAction[comment, editor, flagNote](flagWithNote{}).BindAction(target)
 			return err

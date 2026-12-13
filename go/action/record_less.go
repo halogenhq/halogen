@@ -124,6 +124,12 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 		return nil, nil, err
 	}
 	definition := define(newDefinition[struct{}, I]())
+	if definition.optimistic != nil || definition.optimisticFunc != nil {
+		if definition.name != "" {
+			name = definition.name
+		}
+		return nil, nil, fmt.Errorf("the %s action runs on no record, so it has no row to show its outcome in at once", name)
+	}
 	bound, err := definition.bind(name)
 	if err != nil {
 		return nil, nil, err

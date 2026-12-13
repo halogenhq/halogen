@@ -50,7 +50,7 @@ Only an action without input shows its outcome at once: an input modal waits for
 | An action with fields | `its record action 1: the add-note action has fields, whose errors keep its modal open, so it can't show its outcome at once: drop its Optimistic` |
 | A bulk action with `OptimisticFunc` | `its toolbar action 1: the bulk action mark-selected-as-shipped runs on the selected records, which have no one row to read a patch from: give it the same patch for every record with Optimistic` |
 | A queued action | `its toolbar action 1: the action mark-selected-as-shipped runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo` |
-| A resource's action on no record, whose probe has no field to set | `its list's header action 1: the sync-catalog action's optimistic patch: the patch sets no value: Set at least one` |
+| A resource's or a user menu's action on no record | `its list's header action 1: the sync-catalog action runs on no record, so it has no row to show its outcome in at once` |
 | A form action | `its form: the form's component 1: shipping_country's suffix actions: action 1: the use-customer-country form action patches no row: it runs on the form's state, which its Handle changes, so drop its Optimistic` |
 
 A queued run reports its progress apart from the request, so its rows wait for the job instead.
