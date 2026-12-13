@@ -29,6 +29,15 @@ func TestAccountsRegistrationValidatesAllFieldsBeforeCreatingAContributor(t *tes
 	guest.Get("/write/register").AssertOK()
 }
 
+func TestTheSignUpSpeaksThePortalsWords(t *testing.T) {
+	tests.New(t).Client.NewBrowser().Get("/write/register").AssertOK().
+		AssertProp("form.components.0.component", "Callout").
+		AssertProp("form.components.0.heading", "Cộng tác viết bài").
+		AssertProp("form.components.0.description", "Sau khi bạn xác minh địa chỉ email, biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho.").
+		AssertProp("form.components.1.name", "name").
+		AssertProp("form.components.1.helperText", "Tên in dưới các bài viết của bạn.")
+}
+
 func TestAccountsContributorSignsUpAndVerifiesInThePortal(t *testing.T) {
 	client := tests.New(t)
 	emails := mailtest.New(client)

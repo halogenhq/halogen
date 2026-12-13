@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"halogenhq.dev/halogen/halogentest"
+
+	"demo/models"
 	"demo/tests"
 )
 
@@ -25,4 +28,13 @@ func TestAWriterWhoAskedForNoPageLogsInToTheHomePageAndStaysThere(t *testing.T) 
 	writer.From("/login").Post("/login", url.Values{"email": {"contributor@example.com"}, "password": {"password"}}).
 		AssertRedirect("/")
 	writer.Get("/login").AssertRedirect("/")
+}
+
+func TestBrowsersRevalidateThePanelsPagesAndKeepNoCopyOfAMembers(t *testing.T) {
+	client := tests.New(t)
+	actAs := halogentest.ActAsFirst[models.User](t, client.Context(), "role")
+	client.Client.NewBrowser().Get("/admin/login").AssertOK().AssertHeader("Cache-Control", "private, no-cache")
+	actAs(client.Client.NewBrowser(), "editor").Get("/admin/forge").AssertOK().AssertHeader("Cache-Control", "private, no-store")
+	actAs(client.Client.NewBrowser(), "author").Get("/write/forge/drafts").AssertOK().AssertHeader("Cache-Control", "private, no-store")
+	client.Client.NewBrowser().Get("/write/register").AssertOK().AssertHeader("Cache-Control", "private, no-cache")
 }

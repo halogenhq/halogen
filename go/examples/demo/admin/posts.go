@@ -54,7 +54,8 @@ import (
 // that readers see it at once. Two posts of a title never share an address:
 // a save that would give a post another one's slug writes nothing, its tags
 // included. A post's writer and the editors talk it over in its review
-// thread, which the board and the moderators read.
+// thread, which the board and the moderators read. A writer starts no post
+// past MaxDrafts unpublished ones.
 func Posts() *halogen.Resource[models.Post, models.User] {
 	posts := halogen.NewResource[models.Post, models.User]()
 
@@ -83,6 +84,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 			publishNow(data)
 			return nil
 		}).
+		BeforeCreate(capDrafts).
 		// The model's hooks derive the slug from the title as they write, so
 		// only the saved post tells whether it's taken.
 		AfterCreate(uniqueSlug).
@@ -897,4 +899,26 @@ func (SyncPartnerFeed) Handle(ctx context.Context, user *models.User, _ struct{}
 	}
 
 	return action.Success(fmt.Sprintf("Synced the partner feed: %d new, %d updated.", filed, updated)), nil
+}
+
+// MaxDrafts is how many unpublished posts a writer keeps at once, in /admin
+// and in the contributors' portal.
+const MaxDrafts = 20
+
+// capDrafts refuses a writer a post past their MaxDrafts unpublished ones;
+// the editors' drafts are the magazine's own.
+func capDrafts(ctx context.Context) error {
+	user := auth.User[models.User](ctx)
+	if !user.Role.IsWriter() {
+		return nil
+	}
+	drafts, err := model.Query[models.Post]().WhereEq("user_id", user.ID).WhereEq("published", false).Count(ctx)
+	if err != nil {
+		return err
+	}
+	if drafts >= MaxDrafts {
+		return web.Errorf(http.StatusConflict, "You have %d drafts. Publish or delete one before starting another.", drafts)
+	}
+
+	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 	"golang.org/x/text/language"
 
@@ -77,6 +78,10 @@ func Panel() *halogen.Panel[models.User] {
 		// logo, in the line of the panel's other icons.
 		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
+		// Browsers revalidate the panel's pages, and keep no copy of a
+		// staff member's.
+		Middleware(middleware.CacheHeaders{Private: true, NoCache: true}).
+		AuthMiddleware(middleware.CacheHeaders{Private: true, NoStore: true}).
 		// Staff reset their password, which is how an invitee sets theirs,
 		// and verify their email before they use the panel.
 		PasswordReset().
