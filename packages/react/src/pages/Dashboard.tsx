@@ -97,27 +97,31 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
         errors: props.filterErrors ?? {},
         optionLabels: props.optionLabels ?? undefined,
     };
+    const trigger = filters && dashboard.filtersInModal && <DashboardFilterTrigger {...filters} />;
+    // The Filters button joins the toolbar as the page's own control, so that the toolbar is the header's and measures
+    // the room the header gives it.
     const actions = dashboard?.headerActions?.length ? (
         <Suspense>
-            <PageHeaderActions actions={dashboard.headerActions} states={props.actionStates ?? {}} />
+            <PageHeaderActions
+                actions={dashboard.headerActions}
+                states={props.actionStates ?? {}}
+                controls={trigger || undefined}
+            />
         </Suspense>
-    ) : undefined;
+    ) : (
+        trigger || undefined
+    );
     return {
         title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
         breadcrumbs: breadcrumbItems(props.breadcrumbs),
         actions:
-            filters || actions ? (
+            filters && !dashboard.filtersInModal ? (
                 <div className="flex min-w-0 flex-1 items-end justify-end gap-2">
-                    {filters &&
-                        (dashboard.filtersInModal ? (
-                            <div className="flex-none">
-                                <DashboardFilterTrigger {...filters} />
-                            </div>
-                        ) : (
-                            <DashboardFilters {...filters} />
-                        ))}
+                    <DashboardFilters {...filters} />
                     {actions && <div className="flex min-w-0 flex-1 justify-end">{actions}</div>}
                 </div>
-            ) : undefined,
+            ) : (
+                actions
+            ),
     };
 };
