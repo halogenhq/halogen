@@ -291,23 +291,40 @@ func (k *tenantKit[M, U, T]) listed() []int64 {
 	}
 	counts := make([]int64, 0, len(queries))
 	for _, query := range queries {
-		response := k.expect(k.browser.Get(k.route("index")+"?"+query), "list", isOK)
+		counts = append(counts, k.listedCount(k.route("index")+"?"+query))
+	}
+
+	return counts
+}
+
+// Simple and cursor paginators omit the total, so a full first page can hide a create.
+func (k *tenantKit[M, U, T]) listedCount(link string) int64 {
+	k.t.Helper()
+	var count int64
+	seen := map[string]bool{}
+	for link != "" {
+		if seen[link] {
+			k.t.Fatalf("the %s list repeated a page: %s", k.slug, link)
+		}
+		seen[link] = true
+		response := k.expect(k.browser.Get(link), "list", isOK)
 		loaded := readCheckedPage(k.t, LoadTable(k.t, response))
 		var records struct {
-			Total *int64           `json:"total"`
-			Data  []jsontext.Value `json:"data"`
+			Total       *int64           `json:"total"`
+			Data        []jsontext.Value `json:"data"`
+			NextPageURL string           `json:"next_page_url"`
 		}
 		if err := json.Unmarshal(loaded.Props["records"], &records, json.RejectUnknownMembers(false)); err != nil {
 			k.t.Fatalf("the %s list has no records: %v", k.slug, err)
 		}
 		if records.Total != nil {
-			counts = append(counts, *records.Total)
-		} else {
-			counts = append(counts, int64(len(records.Data)))
+			return *records.Total
 		}
+		count += int64(len(records.Data))
+		link = records.NextPageURL
 	}
 
-	return counts
+	return count
 }
 
 // lists asserts that the list, and the list searched for the record's title, leave it out.
