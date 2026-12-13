@@ -6,6 +6,7 @@
     "write-an-action",
     "confirmation",
     "results",
+    "optimistic",
     "bulk-actions",
     "queued-actions",
     "undo",
