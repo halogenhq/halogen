@@ -51,39 +51,21 @@
       "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection, its export section the streamed export by keyset, and its compression section the bundle's compression, which the Go edition doesn't send yet"
     },
     {
-      "page": "extending/asset-modules",
-      "phase": "P70",
-      "reason": "there is no AssertPluginConforms or Stock alerts plugin (T70.40), no panel stylesheet and no module stylesheet on another origin"
-    },
-    {
       "page": "extending/custom-components",
-      "phase": "P70",
-      "reason": "Go has no custom filter or layout (T70.25, T70.40), and make:halogen-component writes an entry or a render hook's component only, with no field, column, widget or custom element (T70.25)"
-    },
-    {
-      "page": "extending/custom-elements",
-      "phase": "P70",
-      "reason": "the generators don't read the renderer's stubs (T70.25)"
+      "phase": "P70"
     },
     {
       "page": "extending/generators",
-      "phase": "P70",
-      "reason": "component and custom page generation need the extensions.vite.config template (T70.25), and make:halogen-plugin needs standalone module generation (T70.40)"
-    },
-    {
-      "page": "extending/index",
-      "phase": "P70",
-      "reason": "component and theme generation need T70.25 and standalone plugin modules need T70.40"
+      "phase": "P70"
     },
     {
       "page": "extending/renderer-integration",
-      "phase": "P70",
-      "reason": "the generators don't read the renderer's stubs (T70.25)"
+      "phase": "P70"
     },
     {
       "page": "extending/themes",
       "phase": "P70",
-      "reason": "there is no make:halogen-theme (T70.40)"
+      "reason": "halogentest has no AssertThemeConforms, which its \"Check the theme\" section runs (T70.41)"
     },
     {
       "page": "forms/builder",
