@@ -263,3 +263,40 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	client.Command("make:halogen-page Other --element").AssertFailed().AssertErrorOutputContains("pass --custom")
 	client.Command("make:halogen-page Other --model Team").AssertFailed().AssertErrorOutputContains("tenant page's model")
 }
+
+func TestMakeActionWritesEachKindWithTheTestThatRunsIt(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/publish_test.go`, which runs the action.").
+		AssertErrorOutputContains("List it with `.RecordActions(action.NewRecordAction(Publish{}))` on the resource.").
+		AssertErrorOutputContains("give BlogPost a factory")
+	assertHolds(t, read(t, base, "admin/publish_test.go"),
+		"func TestPublishRunsOnABlogPost(t *testing.T) {",
+		"record := client.Create(factories.BlogPost)",
+		`list := "/admin/blog-posts"`,
+		`halogentest.CallAction(client.ActingAs(&user).From(list).Client, list+"/"+fmt.Sprint(key), "publish", nil).AssertOK()`,
+		`key, err := model.RouteKey(&record, "")`,
+		`halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")`,
+	)
+	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/archive_selected_test.go"),
+		"func TestArchiveSelectedRunsOnTheSelectedBlogPosts(t *testing.T) {",
+		`halogentest.CallBulkAction(browser.WithoutRedirects(), list, "archive-selected", []string{key}, nil).AssertFound()`,
+		"halogentest.AssertOutcome(t, browser.Get(list).AssertOK(), key, schema.OutcomeSucceeded)",
+	)
+	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful().
+		AssertErrorOutputContains("List it with `.HeaderActions(action.NewPageAction(RebuildIndex{}))` on the Reports page.")
+	assertHolds(t, read(t, base, "admin/rebuild_index.go"),
+		"func (RebuildIndex) Definition(d *action.Definition[struct{}, RebuildIndexInput]) *action.Definition[struct{}, RebuildIndexInput] {",
+		"func (RebuildIndex) Authorize(ctx context.Context, user *models.User) error {",
+		"func (RebuildIndex) Handle(context.Context, *models.User, RebuildIndexInput) (*action.Result, error) {",
+	)
+	assertHolds(t, read(t, base, "admin/rebuild_index_test.go"),
+		`page := "/admin/reports"`,
+		`halogentest.CallResourceAction(client.ActingAs(&user).From(page).Client, page, "rebuild-index", nil).AssertOK()`,
+	)
+
+	client.Command("make:halogen-action Publish --model BlogPost").AssertFailed().AssertErrorOutputContains("is there already")
+	client.Command("make:halogen-action Refresh --page Reports --bulk").AssertFailed().AssertErrorOutputContains("leave out --model and --bulk")
+}

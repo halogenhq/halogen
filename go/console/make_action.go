@@ -3,7 +3,6 @@ package console
 import (
 	"context"
 	"flag"
-	"fmt"
 	"go/token"
 	"path/filepath"
 	"strings"
@@ -17,10 +16,13 @@ import (
 // MakeAction is make:halogen-action, which writes an action over a model of
 // the application's models package: a record action, or with --bulk an
 // action on the records selected in a table, which the policy's Update
-// authorizes, and with --input the modal that asks for its input.
+// authorizes, or with --page an action in a page's header, which the panel's
+// access authorizes, with --input the modal that asks for its input, and
+// the test that runs it.
 type MakeAction struct {
 	dir   string
 	model string
+	page  string
 	bulk  bool
 	input bool
 }
@@ -30,7 +32,7 @@ func (*MakeAction) Name() string { return "make:halogen-action" }
 
 // Description returns the command's summary.
 func (*MakeAction) Description() string {
-	return "Create an action of a resource's rows or of its table's selection"
+	return "Create an action of a resource's rows, of its table's selection or of a page's header"
 }
 
 // Arguments declares NAME, the action's type.
@@ -38,21 +40,29 @@ func (*MakeAction) Arguments() []laravel.Argument {
 	return []laravel.Argument{{Name: "NAME", Description: "The action's type, such as Publish", Required: true}}
 }
 
-// Flags declares --model, --bulk, --input and --dir, the panel's package
-// directory.
+// Flags declares --model, --bulk, --page, --input and --dir, the panel's
+// package directory.
 func (m *MakeAction) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&m.model, "model", "", "The model's type in the models package that the action runs on, such as Post")
 	flags.BoolVar(&m.bulk, "bulk", false, "Run the action on the records selected in the resource's table")
+	flags.StringVar(&m.page, "page", "", "Run the action from the header of the page of this name, such as Reports, on no record")
 	flags.BoolVar(&m.input, "input", false, "Give the action an input, which its modal asks for before it runs")
 	flags.StringVar(&m.dir, "dir", panelDir, "The panel's package directory")
 }
 
-// Run writes the action.
+// Run writes the action and its test.
 func (m *MakeAction) Run(ctx context.Context, c *console.Console) error {
 	name := c.Args[0]
-	for _, identifier := range []string{name, m.model} {
+	if m.page != "" && (m.model != "" || m.bulk) {
+		return console.Usagef("--page writes an action of a page's header, which runs on no record: leave out --model and --bulk")
+	}
+	identifiers := []string{name, m.model}
+	if m.page != "" {
+		identifiers = []string{name, strings.TrimSuffix(str.Studly(m.page), "Page")}
+	}
+	for _, identifier := range identifiers {
 		if !token.IsExported(identifier) || !token.IsIdentifier(identifier) {
-			return console.Usagef("%q isn't an exported Go type: name the action, such as Publish, and its --model, such as Post", identifier)
+			return console.Usagef("%q isn't an exported Go type: name the action, such as Publish, and its --model, such as Post, or its --page, such as Reports", identifier)
 		}
 	}
 	if !token.IsIdentifier(m.dir) || token.IsKeyword(m.dir) {
@@ -67,33 +77,48 @@ func (m *MakeAction) Run(ctx context.Context, c *console.Console) error {
 	if m.input {
 		inputType = name + "Input"
 	}
-	source, err := render(base, "action.go.stub", map[string]any{
+	data := map[string]any{
 		"Package":   m.dir,
 		"Module":    module,
 		"Action":    name,
+		"Name":      str.Kebab(name),
 		"Model":     m.model,
+		"Plural":    str.Plural(m.model),
 		"Label":     strings.ToLower(str.Headline(m.model)),
 		"Bulk":      m.bulk,
 		"Input":     m.input,
 		"InputType": inputType,
-	})
-	if err != nil {
+		"URL":       "/" + m.dir + "/" + str.Kebab(str.Plural(m.model)),
+	}
+	stub := "action.go.stub"
+	if m.page != "" {
+		page := identifiers[1]
+		data["Page"], data["PageTitle"], data["URL"] = page, str.Headline(page), "/"+m.dir+"/"+str.Kebab(page)
+		stub = "action.page.go.stub"
+	}
+	file := filepath.Join(m.dir, str.Snake(name)+".go")
+	test := filepath.Join(m.dir, str.Snake(name)+"_test.go")
+	if err := missing(base, file, test); err != nil {
 		return err
 	}
-	file := str.Snake(name) + ".go"
-	display := filepath.ToSlash(filepath.Join(m.dir, file))
-	err = create(filepath.Join(base, m.dir, file), source)
-	if exists(err) {
-		return fmt.Errorf("an action is at `%s` already", display)
-	}
-	if err != nil {
+	if err := write(base, file, stub, data); err != nil {
 		return err
 	}
-	c.Successf("Action created at `%s`.", display)
-	if m.bulk {
+	c.Successf("Action created at `%s`.", filepath.ToSlash(file))
+	if err := write(base, test, "action_test.go.stub", data); err != nil {
+		return err
+	}
+	c.Successf("Created `%s`, which runs the action.", filepath.ToSlash(test))
+	switch {
+	case m.page != "":
+		c.Infof("List it with `.HeaderActions(action.NewPageAction(%s{}))` on the %s page.", name, data["PageTitle"])
+	case m.bulk:
 		c.Infof("List it with `.ToolbarActions(action.NewBulkAction(%s{}))` on the resource.", name)
-	} else {
+	default:
 		c.Infof("List it with `.RecordActions(action.NewRecordAction(%s{}))` on the resource.", name)
+	}
+	if m.page == "" {
+		c.Warnf("`%s` creates its %s with `factories.%s`: give %s a factory before you run it.", filepath.ToSlash(test), m.model, m.model, m.model)
 	}
 
 	return nil
