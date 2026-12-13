@@ -34,8 +34,6 @@ type TriggerProps = {
     joined?: boolean;
     // The model a built-in create makes, which names the trigger "New :label".
     modelLabel?: string;
-    // A place that is a line of text, as a field's hint, keeps the trigger that high, and its hit area takes the
-    // pointer's target instead.
     inline?: boolean;
 };
 
@@ -109,7 +107,8 @@ type ButtonHooks = {
 
 // A link and an icon button are neutral ghost buttons unless the action gives them a color, which then colors their
 // text: color marks what means something, as danger does, rather than every row's action. A joined icon button keeps
-// the group's neutral outline, since outlines in two colours meet at its seam.
+// the group's neutral outline, since outlines in two colours meet at its seam. An inline trigger, in a place that is a
+// line of text, as a field's hint or a record's card, keeps that high, and its hit area takes the pointer's target.
 export function triggerButton(
     view: ActionView,
     style: TriggerStyle,
@@ -117,9 +116,9 @@ export function triggerButton(
     joined = false,
     inline = false,
 ): ComponentProps<typeof Button> & ButtonHooks {
-    const size = SIZES[style.size ?? 'sm'];
+    const size = SIZES[inline ? 'xs' : (style.size ?? 'sm')];
     const color = style.color ?? undefined;
-    const disabled = 'data-disabled:cursor-not-allowed data-disabled:opacity-50';
+    const shared = cn('data-disabled:cursor-not-allowed data-disabled:opacity-50', inline && 'relative hit-area');
     const named = view === 'iconButton' || style.labeledFrom ? label : undefined;
     switch (view) {
         case 'button':
@@ -131,7 +130,7 @@ export function triggerButton(
                     color && !style.outlined
                         ? colorClass(color, 'solid')
                         : [controlSurface, color && colorClass(color, 'outline')],
-                    disabled,
+                    shared,
                 ),
                 'aria-label': named,
                 'data-halogen-button': color && !style.outlined ? 'solid' : 'outline',
@@ -142,7 +141,7 @@ export function triggerButton(
             if (inline)
                 return {
                     variant: 'link',
-                    className: cn('h-auto p-0', colorClass(color ?? 'primary', 'text'), disabled),
+                    className: cn('h-auto p-0', colorClass(color ?? 'primary', 'text'), shared),
                     'aria-label': named,
                     'data-halogen-button': 'link',
                     'data-halogen-color': color,
@@ -150,7 +149,7 @@ export function triggerButton(
             return {
                 variant: 'ghost',
                 size: size.label,
-                className: cn(size.height, color && colorClass(color, 'text'), disabled),
+                className: cn(size.height, color && colorClass(color, 'text'), shared),
                 'aria-label': named,
                 'data-halogen-button': 'link',
                 'data-halogen-color': color,
@@ -160,7 +159,7 @@ export function triggerButton(
                 ? {
                       variant: 'outline',
                       size: size.icon,
-                      className: cn(size.square, controlSurface, color && colorClass(color, 'text'), disabled),
+                      className: cn(size.square, controlSurface, color && colorClass(color, 'text'), shared),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
@@ -168,7 +167,7 @@ export function triggerButton(
                 : {
                       variant: 'ghost',
                       size: size.icon,
-                      className: cn(size.square, color && colorClass(color, 'text'), disabled),
+                      className: cn(size.square, color && colorClass(color, 'text'), shared),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
@@ -181,7 +180,7 @@ export function triggerButton(
                     'h-5 rounded-sm px-1.5 hover:ring-1 hover:ring-current/30 aria-expanded:ring-1',
                     colorClass(color ?? 'gray', 'subtle'),
                     style.outlined && 'border-current bg-card',
-                    disabled,
+                    shared,
                 ),
                 'aria-label': named,
                 'data-halogen-button': 'badge',
@@ -274,9 +273,9 @@ export function ActionTrigger({
     ) : null;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
-    const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined, inline);
-    // A line of text and the selection bar each draw the trigger under a coarse pointer's target.
-    if (inline || bulk) props.className = cn(props.className, 'relative hit-area');
+    const props = triggerButton(view, action, label, joined, inline);
+    // The selection bar draws the trigger under a coarse pointer's target.
+    if (bulk) props.className = cn(props.className, 'relative hit-area');
     const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;

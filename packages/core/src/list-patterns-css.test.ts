@@ -52,6 +52,14 @@ it('pulls a row of line tabs back to its first label', async () => {
     expect(css).toContain('margin-inline-start: calc(-3px - 1px - 0.375rem);');
 });
 
+// The selected tab's bar starts where its label does, at the content's edge, rather than in the tab's padding before it.
+it("insets a row's tab bar by the tab's padding, over the registry's own inset", async () => {
+    const css = await compiled('tab-row', 'tab-row');
+    expect(css).toMatch(
+        /& \[data-slot='tabs-tab'\]\[data-orientation='horizontal'\]::after \{\s*inset-inline: 0\.375rem;/,
+    );
+});
+
 // Its controls are the small height, and the padding is what that leaves of a control's, at every pointer: a coarse
 // one drew 44 px controls in a 48 px bar, which moved the list as a row was selected.
 it("pads the selection bar's controls off its edge to one control's height", () => {

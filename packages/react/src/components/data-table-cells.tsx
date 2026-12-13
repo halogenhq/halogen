@@ -33,7 +33,8 @@ export type RowsContextValue = {
     selectRow: (id: string, selected: boolean, range: boolean) => void;
     linkColumn: (record: ResourceRecord) => string | undefined;
     title: string | undefined;
-    actions: (record: ResourceRecord) => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to.
+    actions: (record: ResourceRecord, inline?: boolean) => ReactNode;
     panelPath: string;
     // A card's links take the focus themselves, since a card has no row to take it.
     focusableLinks: boolean;
@@ -45,7 +46,7 @@ export type RowsContextValue = {
         name: string,
     ) => { label: string; run: (trigger: HTMLElement) => void } | null;
     expands: boolean;
-    expandToggle: (record: ResourceRecord) => ReactNode;
+    expandToggle: (record: ResourceRecord, inline?: boolean) => ReactNode;
     expansion: (record: ResourceRecord, rowKey: string) => ReactNode;
     row: (record: ResourceRecord) => SelectableRow | undefined;
     tint: (record: ResourceRecord, index: number) => string | undefined;
@@ -133,7 +134,7 @@ export function ExpandCell({ record }: { record: ResourceRecord }) {
     return use(RowsContext)!.expandToggle(record);
 }
 
-type SelectableTable = {
+export type SelectableTable = {
     getIsAllPageRowsSelected: () => boolean;
     getIsSomePageRowsSelected: () => boolean;
     toggleAllPageRowsSelected: (value?: boolean) => void;
@@ -147,12 +148,14 @@ type SelectableRow = {
 
 // The registry's checkbox draws a partial selection as its check on no fill, which reads as a disabled checked box, so
 // the page's checkbox takes UI SDK's parts in the registry's look, filled with a dash while some rows are selected.
-export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
+// With `id`, a label of its own names it.
+export function SelectPageCheckbox({ table, id }: { table: SelectableTable; id?: string }) {
     const t = useTranslator();
     const all = table.getIsAllPageRowsSelected();
     return (
         <CheckboxRoot
-            aria-label={t('table.selection.select_page')}
+            id={id}
+            aria-label={id ? undefined : t('table.selection.select_page')}
             checked={all || (table.getIsSomePageRowsSelected() && 'indeterminate')}
             onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
             className={cn(

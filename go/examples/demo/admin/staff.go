@@ -89,7 +89,7 @@ func Staff(posts *halogen.Resource[models.Post, models.User]) *halogen.Resource[
 				table.NewTextColumn(&u.Name).Sortable().Searchable(),
 				table.NewTextColumn(&u.Email).Sortable().Searchable().Toggleable(),
 				table.NewTextColumn(&u.Role).Badge().Labels(roleLabels()...),
-				table.NewCountTextColumn(&u.Posts).Label("Posts").Sortable(),
+				table.NewCountTextColumn(&u.Posts).Label("Posts").Numeric(0).Sortable(),
 				table.NewSumTextColumn(&u.Posts, "fee").Label("Fees").Money("VND").
 					HeaderTooltip("What the magazine paid for their posts").
 					VisibleFor(policies.ViewFee),

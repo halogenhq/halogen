@@ -10,11 +10,12 @@
 // comment queue's status and time sit level with each comment (U19); and the details that P72 polished hold in both
 // modes, at 1440 px in both densities and at 390 px with touch: one control height in a list's header and toolbar and
 // a small one in its pager, the current page in the row's hover fill, the table on the card under a muted head, a row's
-// action in the text colour, badges as small rectangles, line tabs, Filters and labelled actions without a primary fill
-// or an icon, a record's tabs above its form and taken by the keyboard as tabs, a plain description, a select's clear
-// in one place, number fields as wide as their kind, fields on the card, no cards in a View's card, a quiet sidebar,
-// the dashboard's filters in its header and one layout for its tiles, dialogs without a footer band or an icon's disc,
-// the palette's unfilled input and key hints, and a calm login. It changes nothing.
+// action in the text colour, a card's a line high on its title's line, badges as small rectangles, line tabs whose line
+// starts at the content's edge, Filters and labelled actions without a primary fill or an icon, a record's tabs above
+// its form and taken by the keyboard as tabs, a plain description, a select's clear in one place, number fields as wide
+// as their kind, fields on the card, no cards in a View's card, a quiet sidebar, the dashboard's filters in its header
+// and one layout for its tiles, dialogs without a footer band or an icon's disc, the palette's unfilled input and key
+// hints, and a calm login. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import { cards, compactDensity, expect, logIn, records, redirectsNotice, smallTargets, test } from './support';
@@ -661,6 +662,27 @@ test.describe("the panel's details hold (P72)", () => {
             expect(await style(publish, 'text-decoration-line'), 'with no underline').toBe('none');
             expect(await style(publish, 'opacity'), 'and shows without a hover').toBe('1');
 
+            // A card's actions are a line high, in the middle of its title's first line, with a touch's target in their
+            // hit areas rather than in their size.
+            if (variant.touch) {
+                const card = cards(page, 'Posts').first();
+                // The middle of the first line of the title's text, which the card's first link holds.
+                const line = await card
+                    .getByRole('link')
+                    .first()
+                    .evaluate((link) => {
+                        const range = document.createRange();
+                        range.selectNodeContents(document.createTreeWalker(link, NodeFilter.SHOW_TEXT).nextNode()!);
+                        const first = range.getClientRects()[0];
+                        return first.top + first.height / 2;
+                    });
+                const menu = (await card.getByRole('button', { name: 'Open actions' }).boundingBox())!;
+                expect(
+                    Math.abs(menu.y + menu.height / 2 - line),
+                    "a card's actions sit in the middle of its title's line",
+                ).toBeLessThan(2);
+            }
+
             // Audit 7: badges and the tabs' counts are small rounded rectangles, not pills.
             const pills = await page
                 .locator('[data-halogen-badge]')
@@ -681,6 +703,17 @@ test.describe("the panel's details hold (P72)", () => {
             await expect(tabs).toHaveAttribute('data-variant', 'line');
             expect(await tabs.evaluate(clipsTabs), "the tabs' row clips nothing").toBe(false);
             expect(await style(tabs.getByRole('tab', { selected: true }), 'opacity', '::after'), 'the line shows').toBe('1');
+            // The line starts where the selected tab's label does, at the content's edge, as the search field does.
+            const start = await tabs
+                .getByRole('tab', { selected: true })
+                .evaluate(
+                    (tab) =>
+                        tab.getBoundingClientRect().left +
+                        Number.parseFloat(getComputedStyle(tab).borderLeftWidth) +
+                        Number.parseFloat(getComputedStyle(tab, '::after').left),
+                );
+            const edge = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!.x;
+            expect(Math.abs(start - edge), "the selected tab's line starts at the content's edge").toBeLessThan(1);
 
             // Audit 1: the Filters button counts in text, with no primary fill.
             const filters = main.getByRole('button', { name: /^Filters/ });

@@ -226,6 +226,22 @@ describe('the table’s chrome', () => {
         expect(second.classList).not.toContain('hover:bg-inset');
     });
 
+    // Its pinned edge would otherwise draw an empty strip at the card's end.
+    it('leaves the actions column out of a page whose rows have no action to show, or that has no rows', () => {
+        const heads = (table: HTMLElement) =>
+            within(table)
+                .getAllByRole('columnheader')
+                .map((head) => head.textContent);
+        expect(heads(renderTable(undefined, {}, { recordActions: {} }))).not.toContain(t('table.actions.label'));
+        cleanup();
+
+        const empty = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        expect(heads(renderTable(undefined, {}, { records: empty }))).not.toContain(t('table.actions.label'));
+        cleanup();
+
+        expect(heads(renderTable())).toContain(t('table.actions.label'));
+    });
+
     it('moves the actions before the checkboxes, or between them and the columns', () => {
         const before = within(renderTable('beforeCells')).getAllByRole('columnheader');
         expect(before[0].textContent).toBe(t('table.actions.label'));
@@ -274,7 +290,7 @@ describe('cards', () => {
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
     });
 
-    it('floats the actions on the first line and keeps the meta on one baseline, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
+    it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
         onPhone();
         renderTable(undefined, {
             columns: [
@@ -283,17 +299,35 @@ describe('cards', () => {
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const actions = within(card)
-            .getByRole('button', { name: t('table.actions.open') })
-            .closest('.float-end');
+        const menu = within(card).getByRole('button', { name: t('table.actions.open') });
+        const actions = menu.closest('.float-end');
         expect(actions).not.toBeNull();
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
+        // The triggers are a line high, centred on the title's line, with a coarse pointer's target in their hit area.
+        expect(actions!.className.split(' ')).toContain('-my-0.5');
+        expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+        expect(menu.className.split(' ')).not.toContain('size-control-sm');
         const meta = within(card).getByRole('definition');
-        expect(meta.closest('dl')!.className).toContain('items-baseline');
-        // Within a pair, an icon or a swatch centres on its label, since its baseline is its bottom edge.
+        expect(meta.closest('dl')!.className.split(' ')).toContain('items-center');
         expect(meta.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
+    });
+
+    // A table selects its page from its header's checkbox, which cards have no header to hold.
+    it('selects every card of the page from a labelled checkbox above them', async () => {
+        onPhone();
+        renderTable();
+        const page = await screen.findByRole('checkbox', { name: t('table.selection.select_page') });
+        expect(page.compareDocumentPosition(screen.getByRole('list', { name: 'Posts' }))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        await act(async () => {
+            fireEvent.click(screen.getByText(t('table.selection.select_page')));
+        });
+        for (const row of screen.getAllByRole('checkbox', { name: t('table.selection.select_row') }))
+            expect(row.getAttribute('aria-checked')).toBe('true');
+        expect(page.getAttribute('aria-checked')).toBe('true');
     });
 
     it('lets a badge move under a long title rather than narrow it (UX-039)', async () => {
@@ -311,7 +345,7 @@ describe('cards', () => {
         expect(title.className).not.toContain('wrap-anywhere');
         // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
         // its end beside the actions.
-        expect(title.className).not.toMatch(/(^|\s)basis-/);
+        expect(title.className).not.toMatch(/(^|\s)(basis-|grow)/);
         expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
     });
 
@@ -460,6 +494,17 @@ describe('table options', () => {
         expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
             '/admin/posts?edit=1',
         );
+    });
+
+    it("pins the record's title column where it has no link of its own, and links the row from the next", () => {
+        const table = renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), copyable: true }, column('status', 'Status')],
+        } as Partial<Resource['table']>);
+        const heads = within(table).getAllByRole('columnheader');
+        expect(heads.map((head) => head.textContent).slice(1, 3)).toEqual(['Title', 'Status']);
+        expect(heads[1].dataset.pinned).toBe('start');
+        const [first] = within(table).getAllByRole('row').slice(1);
+        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
     });
 
     it('keeps a row’s link in its next column where its title links to a URL of its own', () => {
@@ -677,6 +722,19 @@ describe('the table’s query', () => {
         expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
+    });
+
+    it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
+        const columns = [
+            { ...column('title', 'Title'), sortable: true },
+            { ...column('status', 'Status'), sortable: true, alignment: 'end' },
+        ];
+        const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
+        const [, title, status] = within(table).getAllByRole('columnheader');
+        expect(within(status).getByRole('button').className.split(' ')).toEqual(
+            expect.arrayContaining(['-me-2', 'flex-row-reverse']),
+        );
+        expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });
 
     it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {
