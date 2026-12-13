@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 
@@ -29,7 +30,7 @@ func Options() laravel.Options {
 			m.Web.Append(auth.Session[models.User]{})
 		},
 		//#endregion users-and-access/email-verification/3
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
 		Seeders:    seeders.All,
 		Packages:   []laravel.Package{react.New(), admin.Panel()},
