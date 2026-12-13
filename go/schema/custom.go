@@ -48,3 +48,44 @@ type CustomColumn struct {
 	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
 	Props jsontext.Value `json:"props"`
 }
+
+// CustomFilter is a table filter whose control a component of the host's
+// asset module renders, as a custom field is a field. The component writes
+// the filter's value, an object of the fields of the filter's typed input,
+// which the list's query string carries as filter[name][key]=value.
+type CustomFilter struct {
+	// AlwaysOn is whether the filter shows whatever the user chose.
+	AlwaysOn *bool `json:"alwaysOn,omitzero"`
+	// Component is the name that the host's asset module registers the component under.
+	Component string `json:"component"`
+	// Custom is always "filter".
+	Custom string `json:"custom"`
+	// Label is the filter's label, which names the component's control.
+	Label string `json:"label"`
+	// Name is the filter's key in filter[name].
+	Name string `json:"name"`
+	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
+	Props jsontext.Value `json:"props"`
+}
+
+// CustomLayout is a layout that a component of the host's asset module
+// renders around its children, each of which the panel draws in a slot that
+// the component places, as a custom field is a field.
+type CustomLayout struct {
+	Visibility
+
+	// Children are the fields, entries and layouts inside it, one slot each.
+	Children []Component `json:"children"`
+	// ColumnOrder is where the layout sits in its parent's grid's order.
+	ColumnOrder *Responsive[int] `json:"columnOrder,omitzero"`
+	// ColumnSpan is how many of its parent's grid columns the layout spans.
+	ColumnSpan *Responsive[ColumnSpan] `json:"columnSpan,omitzero"`
+	// ColumnStart is the column of its parent's grid that the layout starts at.
+	ColumnStart *Responsive[int] `json:"columnStart,omitzero"`
+	// Component is the name that the host's asset module registers the component under.
+	Component string `json:"component"`
+	// Custom is always "layout".
+	Custom string `json:"custom"`
+	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
+	Props jsontext.Value `json:"props"`
+}
