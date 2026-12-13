@@ -785,6 +785,38 @@ describe('ActionTrigger', () => {
         expect(trigger.querySelector('span')?.className).toBe('hidden @md:inline');
     });
 
+    it('shows the label of an action without an icon at every width, with no tooltip to stand for it', () => {
+        render(
+            <ActionTrigger
+                action={{ ...publish, labeledFrom: '4xl' }}
+                state={{}}
+                view="link"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Publish' });
+        expect(trigger.textContent).toBe('Publish');
+        expect(trigger.querySelector('span')?.className).toBe('');
+        expect(trigger.hasAttribute('aria-label')).toBe(false);
+        expect(trigger.querySelector('svg')).toBeNull();
+    });
+
+    it("swaps a built-in's icon for its label from `labeledFrom`, never drawing both", () => {
+        render(
+            <ActionTrigger
+                action={{ ...edit, labeledFrom: '4xl' }}
+                state={{}}
+                view="link"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Edit' });
+        expect(trigger.querySelector('svg')?.getAttribute('class')).toContain('@4xl:hidden');
+        expect(trigger.querySelector('span')?.className).toBe('hidden @4xl:inline');
+    });
+
     it("words, draws and colors the trigger as the record's state says", () => {
         const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false, icon: 'pin' };
         render(
