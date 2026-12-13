@@ -203,7 +203,7 @@ func (r *Resource[M, U]) storeProblems() []error {
 // that ends every sort, and returns what the table claims that the store
 // can't do.
 func (r *Resource[M, U]) bootStore(table bind.Table) []error {
-	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table}
+	r.records.table = &SourceTable[M, U]{source: r.records.source, key: r.keyColumn, list: table, title: r.titleFunc}
 	problems := r.storeProblems()
 	if err := r.records.table.check(r.records.source.Capabilities()); err != nil {
 		problems = append(problems, fmt.Errorf("its store %s: %w", r.records.storeName(), err))

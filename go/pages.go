@@ -588,6 +588,9 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
+	if props.Heading, err = pg.recordHeading(r, OperationView, record); err != nil {
+		return web.Fail(err)
+	}
 	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
 		return web.Fail(err)
 	}
@@ -682,6 +685,9 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		EntryURLs:                entryURLs,
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
+	}
+	if page.Heading, err = pg.recordHeading(r, OperationEdit, record); err != nil {
+		return web.Fail(err)
 	}
 	live, presence, err := pg.panel.liveRecord(r, pg.resource, record, attributes)
 	if err != nil {

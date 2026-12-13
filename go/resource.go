@@ -146,8 +146,11 @@ type Resource[M any, U auth.Authenticatable] struct {
 	withoutView bool
 	// store, when set, keeps the resource's records in place of a model's
 	// table.
-	records *recordStore[M, U]
-	heading func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
+	records       *recordStore[M, U]
+	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
+	recordHeading func(context.Context, Operation, *U, *M) (schema.PageHeading, error)
+	// titleFunc words each record's title in place of its title attribute.
+	titleFunc func(record *M) string
 
 	// What Boot resolves, once.
 	booted       bool
@@ -346,6 +349,19 @@ func (r *Resource[M, U]) databaseTransactions(panel bool) bool {
 // its title.
 func (r *Resource[M, U]) RecordTitleAttribute[V any](field func(p *M) *V) *Resource[M, U] {
 	r.title = func(probe *bind.Probe, p *M) (bind.Field, error) { return probe.Resolve(field(p)) }
+
+	return r
+}
+
+// RecordTitleFunc words each record's title from what it holds, for a
+// resource whose title isn't one attribute, such as a comment's "Comment by
+// Ada on Rust 2027", in place of its RecordTitleAttribute: the title of its
+// edit and View pages, its breadcrumbs and browser tab, the confirmations
+// and toasts that name it, and its global search results. The list and the
+// record pages send it with each record. A relation manager's records keep
+// their own resource's titles.
+func (r *Resource[M, U]) RecordTitleFunc(title func(record *M) string) *Resource[M, U] {
+	r.titleFunc = title
 
 	return r
 }
@@ -596,6 +612,9 @@ func (r *Resource[M, U]) savedPage(record any, created bool) (RedirectPage, bool
 // recordTitle returns record's title, its record title attribute's value as
 // text, and "" for a resource without one.
 func (r *Resource[M, U]) recordTitle(record any) (string, error) {
+	if r.titleFunc != nil {
+		return r.titleFunc(record.(*M)), nil
+	}
 	if r.titleColumn == "" {
 		return "", nil
 	}
@@ -1443,6 +1462,9 @@ func (r *Resource[M, U]) listed(ctx context.Context, filtered map[string]*db.Que
 			return nil, err
 		}
 		(*data)[i] = list.Row(&items[i], record, r.rowColumns(record, columns))
+		if err := r.addTitle((*data)[i], &items[i]); err != nil {
+			return nil, err
+		}
 	}
 	rows := make([]any, len(items))
 	for i := range items {
@@ -1522,6 +1544,9 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 	if err != nil {
 		return nil, err
 	}
+	if err := r.addTitle(attributes, stored); err != nil {
+		return nil, err
+	}
 	// A save compares the stored record's version, whatever the page shows.
 	version, err := r.versionOf(stored, attributes)
 	if err != nil {
@@ -1552,6 +1577,18 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 	attributes["version"] = jsontext.Value(encoded)
 
 	return attributes, nil
+}
+
+// addTitle adds the title that the resource's RecordTitleFunc gives record
+// to attributes, which a page sends of it, under schema.RecordTitle.
+func (r *Resource[M, U]) addTitle(attributes schema.ResourceRecord, record *M) error {
+	if r.titleFunc == nil {
+		return nil
+	}
+	encoded, err := json.Marshal(r.titleFunc(record))
+	attributes[schema.RecordTitle] = encoded
+
+	return err
 }
 
 // editAttributes returns the record's route key, its title attribute and its

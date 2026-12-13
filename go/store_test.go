@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -287,4 +288,32 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 	}
 	client.Disk("public").AssertExists(*rows[0].Path)
 	client.Disk("public").AssertMissing(first)
+}
+
+func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024"},
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
+			RecordTitleFunc(func(c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
+			RecordHeadingFunc(func(_ context.Context, operation halogen.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
+				if operation == halogen.OperationView {
+					return schema.PageHeading{Subheading: new("Seen in " + c.Note), Breadcrumb: new("Seen")}, nil
+				}
+				return schema.PageHeading{}, nil
+			}))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings").AssertOK().AssertProp("records.data.0.$title", "Clipping hanoi.png of Old Quarter")
+	editor.Get("/admin/clippings/hanoi.png/edit").AssertOK().
+		AssertProp("record.$title", "Clipping hanoi.png of Old Quarter").
+		AssertPropMissing("heading")
+	editor.Get("/admin/clippings/hanoi.png").AssertOK().
+		AssertProp("record.$title", "Clipping hanoi.png of Old Quarter").
+		AssertProp("heading.subheading", "Seen in Old Quarter").
+		AssertProp("heading.breadcrumb", "Seen")
 }
