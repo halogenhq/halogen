@@ -247,6 +247,8 @@ func TestAStoreTakesThePathsOfItsFormsUploadsNeverTheirTokens(t *testing.T) {
 		Resources(halogen.NewStoreResource(scans{&rows}, func(s *scan) *string { return &s.Name }).
 			Policy(halogen.Policy[scan, staffer]{ViewAny: all, Create: all, Update: each, Delete: each}).
 			WithoutViewPage().
+			RecordActions(action.NewEditAction()).
+			EditHeaderActions().
 			Form(func(s *scan) *form.Form {
 				return form.New(form.NewTextInput(&s.Name).Required(), form.NewFileUpload(&s.Path).Disk("public").Directory("scans"))
 			}).
