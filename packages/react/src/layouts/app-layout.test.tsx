@@ -229,6 +229,36 @@ describe('the sidebar', () => {
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
     });
 
+    it("dots a count on the rail in its tone, and a group's menu in its most urgent count's", () => {
+        const badges = {
+            '/admin/posts': { label: '12' },
+            '/admin/categories': { label: '2', color: 'danger' },
+            '/admin/comments': { label: '4', color: 'warning' },
+        };
+        const dots = (container: HTMLElement) =>
+            [...container.querySelectorAll<HTMLElement>('span[aria-hidden="true"].size-2')].map((dot) => dot.className);
+        const flat = renderLayout('/admin/posts', { sidebar: { isCollapsed: true } } as Partial<Panel>, null, {
+            navigationBadges: badges,
+        });
+        const [posts, comments] = dots(flat.container);
+        for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
+        expect(posts).toContain('text-sidebar-muted');
+        expect(comments).toContain('text-warning-text');
+        expect(`${posts} ${comments}`).not.toContain('bg-primary');
+        cleanup();
+
+        const menu = renderLayout(
+            '/admin/posts',
+            {
+                sidebar: { isCollapsed: true },
+                navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper' })),
+            } as Partial<Panel>,
+            null,
+            { navigationBadges: badges },
+        );
+        expect(dots(menu.container)).toEqual([expect.stringContaining('text-danger-text')]);
+    });
+
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
         const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
         renderLayout('/admin/posts', {

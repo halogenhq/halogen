@@ -4,6 +4,7 @@ import {
     isWriting,
     linkCacheTags,
     matches,
+    mostUrgentBadge,
     type NavigationBadge,
     type NavigationGroup,
     type NavigationItem,
@@ -227,7 +228,7 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                             {group.icon && <Icon name={group.icon} />}
                             <span>{group.label}</span>
                         </SidebarMenuButton>
-                        {items.some((item) => item.badge) && <BadgeDot />}
+                        <BadgeDot badge={mostUrgentBadge(items.flatMap((item) => (item.badge ? [item.badge] : [])))} />
                         <DropdownMenuContent side="inline-end" align="start" className="min-w-48">
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
@@ -292,7 +293,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                                 <SidebarMenuBadge id={badge} className={countTone(item.badge, 'text-sidebar-muted')}>
                                     <BadgeLabel badge={item.badge} />
                                 </SidebarMenuBadge>
-                                <BadgeDot />
+                                <BadgeDot badge={item.badge} />
                             </>
                         )}
                         {item.children.length > 0 && <NavChildren path={path} links={item.children} />}
@@ -364,12 +365,16 @@ export function NavBadge({ badge, id }: { badge: NavigationBadge; id?: string })
     );
 }
 
-// The rail has no room for the count.
-function BadgeDot() {
+// The rail has no room for the count, so a dot in its tone stands for it.
+function BadgeDot({ badge }: { badge: NavigationBadge | undefined }) {
+    if (!badge) return null;
     return (
         <span
             aria-hidden="true"
-            className="pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block"
+            className={cn(
+                'pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-current group-data-[collapsible=icon]:block',
+                countTone(badge, 'text-sidebar-muted'),
+            )}
         />
     );
 }
