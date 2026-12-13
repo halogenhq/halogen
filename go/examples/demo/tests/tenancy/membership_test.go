@@ -109,13 +109,16 @@ func TestAnAdminRunsEveryTitleWithoutBeingListed(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	// An admin whom no title lists.
-	admin := create(t, ctx, &models.User{Name: "Lan Pham", Email: "lan@example.com", Role: models.RoleAdmin})
+	admin := create(t, ctx, &models.User{
+		Name: "Lan Pham", Email: "lan@example.com", Role: models.RoleAdmin,
+		EmailVerifiedAt: new(client.Now()), HasEmailAuthentication: true,
+	})
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, admin)
 	})
 
 	for _, slug := range []string{"forge", "anvil"} {
-		browser.Get("/admin/" + slug + "/posts").AssertOK()
+		browser.Get("/admin/" + slug + "/posts").AssertOK().AssertInertia("Halogen/Resources/Index")
 	}
 	browser.Get("/admin/press").AssertNotFound()
 }
@@ -167,7 +170,7 @@ func TestANewTitleIsRegisteredUnderAButtonThatSaysSo(t *testing.T) {
 func TestAStaffMemberOfNoTitleWaitsForOne(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	newcomer := create(t, ctx, &models.User{Name: "Tuan Le", Email: "tuan@example.com", Role: models.RoleAuthor})
+	newcomer := create(t, ctx, &models.User{Name: "Tuan Le", Email: "tuan@example.com", Role: models.RoleAuthor, EmailVerifiedAt: new(client.Now())})
 	browser := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context {
 		return halogentest.WithMultiFactorChallengePassed(ctx, newcomer)
 	})

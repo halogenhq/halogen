@@ -115,7 +115,7 @@ func TestAnUnsubscribedTitlesWriteRunsNothing(t *testing.T) {
 		return stored.Name
 	}
 
-	editor.From("/press/anvil/tags").WithoutRedirects().PatchJSON(update, map[string]any{"name": "Reflow", "handle": "reflow"}).
+	editor.From("/press/anvil/tags").WithoutRedirects().PatchBody(update, "application/json", []byte(`{"name":"Reflow","handle":"reflow"}`)).
 		AssertStatus(303).
 		AssertRedirect("/press/anvil/billing")
 	editor.WithHeader("Accept", "application/json").PatchJSON(update, map[string]any{"name": "Reflow", "handle": "reflow"}).
