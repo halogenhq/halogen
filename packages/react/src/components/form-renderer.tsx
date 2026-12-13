@@ -228,7 +228,7 @@ function Items({
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
-                            inForm
+                            inForm={operation !== 'view'}
                         />
                     </Suspense>
                 </div>
@@ -300,7 +300,7 @@ function Items({
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
-                            inForm
+                            inForm={operation !== 'view'}
                         />
                     </Suspense>
                 </div>

@@ -17,6 +17,7 @@ import { IconEntryContent } from '@/components/entries/icon-entry';
 import { ImageEntryContent } from '@/components/entries/image-entry';
 import { KeyValueEntryContent } from '@/components/entries/key-value-entry';
 import { RepeatableEntryContent, type RenderSchema } from '@/components/entries/repeatable-entry';
+import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { CopyButton, TextEntryContent } from '@/components/entries/text-entry';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
@@ -52,7 +53,7 @@ type Props = {
     renderSuffixAction?: RenderSuffixAction;
     // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
     nested?: boolean;
-    // Whether the entry sits among a form's fields, whose labels its own matches.
+    // Whether the entry sits among the fields of a form that isn't a View page, whose labels its own matches.
     inForm?: boolean;
 };
 
@@ -104,7 +105,7 @@ export function EntryView({ component, value, url, renderSchema, renderSuffixAct
             <FieldTitle
                 id={labelId}
                 className={cn(
-                    inForm ? 'min-h-5 leading-snug' : 'text-xs font-medium text-muted-foreground',
+                    inForm ? 'min-h-5 leading-snug' : ENTRY_LABEL,
                     hiddenLabel && 'sr-only',
                     inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40',
                 )}

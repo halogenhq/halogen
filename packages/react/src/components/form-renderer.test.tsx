@@ -540,3 +540,38 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
         expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('mb-3');
     });
 });
+
+describe('FormRenderer on the View page', () => {
+    it('labels the fields that keep their control and the entries as it labels the fields it shows as values', async () => {
+        const schema = [
+            { component: 'TextInput', name: 'name', label: 'Name', required: false },
+            { component: 'FileUpload', name: 'avatar', label: 'Avatar', required: false, avatar: true, image: true },
+            { component: 'TextEntry', name: 'email_verified_at', label: 'Email verified' },
+            {
+                component: 'Repeater',
+                name: 'beats',
+                label: 'Beats',
+                required: false,
+                default: [],
+                columns: {},
+                children: [{ component: 'TextInput', name: 'name', label: 'Beat', required: false }],
+            },
+        ] as AnyComponent[];
+        function View() {
+            const values = { name: 'Bao Le', avatar: null, email_verified_at: null, beats: [] };
+            const store = useFormStore(schema, 'view', values);
+            return <FormRenderer store={store} resourceUrl="/admin/staff" />;
+        }
+        render(<View />);
+        const label = async (text: string) =>
+            (await screen.findByText(text, { selector: 'label, legend, span, div' })).className;
+        for (const text of ['Name', 'Avatar', 'Email verified', 'Beats']) {
+            const classes = (await label(text)).split(' ');
+            expect(classes, text).toEqual(expect.arrayContaining(['text-xs', 'font-medium', 'text-muted-foreground']));
+            expect(
+                classes.filter((name) => name.endsWith('text-sm')),
+                text,
+            ).toEqual([]);
+        }
+    });
+});

@@ -8,7 +8,8 @@ import {
     showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { HintActions } from '@/components/fields/form-actions';
+import { ENTRY_LABEL } from '@/components/entries/entry-label';
+import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,8 @@ type Props = {
 export function FieldHeading({ component, id, legendId, className }: Props) {
     const { label, hint, hintHtml, hintIcon, hintIconTooltip, hintColor, hiddenLabel, hintActions, afterLabel } =
         component;
-    const labelClass = cn(hiddenLabel && 'sr-only', className);
+    const viewing = useIsViewPage();
+    const labelClass = cn(hiddenLabel && 'sr-only', viewing && ENTRY_LABEL, className);
     const mark = showsRequiredMark(component) && <RequiredMark />;
     const live = useLiveIndicators(id, label);
     const slots = (!!afterLabel?.length || live) && (
@@ -91,7 +93,11 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
                     variant="label"
                     // A fieldset colours nothing when it's invalid, where a field colours its label. The legend is
                     // no flex item, so its margin alone sets it as far over the control as a label's gap.
-                    className={cn('mb-2 [[data-invalid=true]>&]:text-destructive', labelClass)}
+                    className={cn(
+                        'mb-2 [[data-invalid=true]>&]:text-destructive',
+                        viewing && 'data-[variant=label]:text-xs',
+                        labelClass,
+                    )}
                     data-field-control={id}
                 >
                     {label}
