@@ -331,7 +331,10 @@ export function TimeControl(props: TimeControlProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    className={cn('w-28 tabular-nums dark:hover:bg-transparent', controlState({ readOnly, disabled }))}
+                    className={cn(
+                        'w-full max-w-field-time tabular-nums dark:hover:bg-transparent',
+                        controlState({ readOnly, disabled }),
+                    )}
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -431,8 +434,10 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
-    // A date is as wide as a typed one; a date and time keeps the browser's wider input.
-    const box = cn(controlState({ readOnly, disabled }), withoutTime && 'max-w-(--input-width)');
+    const box = cn(
+        controlState({ readOnly, disabled }),
+        withoutTime ? 'max-w-(--input-width)' : 'max-w-field-date-time',
+    );
 
     return (
         <Field data-invalid={!!error}>

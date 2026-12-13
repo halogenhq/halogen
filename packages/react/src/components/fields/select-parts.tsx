@@ -2,7 +2,7 @@ import { type Select, type SelectOption } from '@halogenhq/core';
 import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
-import { type ReactNode, type RefObject } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import type { Choice, ListProps } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
@@ -62,6 +62,23 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
         >
             {children}
         </SelectTrigger>
+    );
+}
+
+// A plain select and a tree have button triggers, so the clear must be a sibling of the trigger.
+export function ClearButton({ className, ...props }: ComponentProps<typeof Button>) {
+    const t = useTranslator();
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('actions.clear')}
+            className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
+            {...props}
+        >
+            <XIcon aria-hidden="true" />
+        </Button>
     );
 }
 
@@ -293,7 +310,7 @@ export function Affixes({ component, children }: { component: Select; children: 
  */
 export function Reorder({ choice, value, onChange }: ListProps) {
     const t = useTranslator();
-    if (value.length < 2) return null;
+    if (isLocked(choice) || value.length < 2) return null;
     const move = (from: number, to: number) => {
         const next = [...value];
         next.splice(to, 0, ...next.splice(from, 1));
@@ -311,7 +328,7 @@ export function Reorder({ choice, value, onChange }: ListProps) {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('forms.fields.select.move_up', { label })}
-                            disabled={choice.disabled || index === 0}
+                            disabled={index === 0}
                             onClick={() => move(index, index - 1)}
                         >
                             <ArrowUpIcon />
@@ -321,7 +338,7 @@ export function Reorder({ choice, value, onChange }: ListProps) {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('forms.fields.select.move_down', { label })}
-                            disabled={choice.disabled || index === value.length - 1}
+                            disabled={index === value.length - 1}
                             onClick={() => move(index, index + 1)}
                         >
                             <ArrowDownIcon />

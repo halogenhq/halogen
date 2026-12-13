@@ -10,17 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** The toggle's size for each of an action's: the form's controls are `md`. */
 const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm', md: 'default', lg: 'lg' };
 
-// Buttons under the field's label, one per option, with its icon, its tooltip and, while chosen, its colour, in the
-// field's `columns` or stretched to its width with `fullWidth`. `grouped` joins them into one segmented row while the
-// row fits the field; once it doesn't, they part into separate buttons that wrap, as ungrouped ones do, since a
-// joined row can't wrap without tearing its shared borders. Arrows move along the row either way. With
-// `hiddenButtonLabels`, a button shows its icon alone and its label still names it. A disabled option's button shows
-// but can't be pressed. The value is the chosen option's, a boolean for a `boolean` field, or `null`, which only a
-// nullable column takes back by pressing the chosen button again; with `multiple`, the chosen options' values. A
-// `boolean` field without options offers `true` and `false` in the locale's words.
 export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { boolean, multiple, nullable, grouped, columns, gridDirection, hiddenButtonLabels, fullWidth } = component;
@@ -42,7 +33,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const layout = columns ? choiceLayout(gridColumns(columns), gridDirection) : null;
     const group = useRef<HTMLDivElement>(null);
     const parted = useParts(group, !!grouped && !layout);
-    const joined = !!grouped && !parted;
+    const joined = !!grouped && !layout && !parted;
     const spacing = joined ? 0 : 2;
 
     const choose = (next: string[]) => {
@@ -86,7 +77,9 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                             className={cn(
                                 colorClass(colors[option.value] ?? 'primary', 'pressed'),
                                 // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
-                                'data-disabled:opacity-50',
+                                'data-disabled:opacity-50 data-pressed:selected-segment',
+                                // Animating padding and shared borders would measure a partially joined row.
+                                grouped && 'transition-colors',
                                 (fullWidth || layout) && 'flex-1',
                                 // Columns filled top to bottom flow blocks, which an inline button isn't.
                                 layout && gridDirection === 'column' && 'flex w-full',
@@ -118,29 +111,24 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     );
 }
 
-// Whether a joined group parts: once its row is wider than the field, until the field holds that width again. The
-// row's width is measured while it is joined, since parted buttons wrap to the field's width.
+// Wrapped buttons have different padding and borders. Retry the joined layout when the field changes
+// width, since a font or a different set of labels can invalidate the previous measurement.
 function useParts(group: RefObject<HTMLDivElement | null>, joins: boolean) {
     const [parted, setParted] = useState(false);
-    const row = useRef(0);
     useLayoutEffect(() => {
         const element = group.current;
         const field = element?.parentElement;
         if (!joins || !element || !field) return;
+        const width = field.clientWidth;
         const measure = () => {
-            if (element.dataset.spacing === '0') {
-                if (element.scrollWidth <= field.clientWidth) return;
-                row.current = element.scrollWidth;
-                setParted(true);
-            } else if (field.clientWidth >= row.current) {
-                setParted(false);
-            }
+            if (!parted) setParted(element.scrollWidth > field.clientWidth);
+            else if (field.clientWidth !== width) setParted(false);
         };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(field);
-        observer.observe(element);
+        if (!parted) observer.observe(element);
         return () => observer.disconnect();
-    }, [joins]);
+    }, [joins, parted]);
     return joins && parted;
 }

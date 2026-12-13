@@ -103,6 +103,35 @@ describe('SelectField', () => {
         expect(onChange).toHaveBeenLastCalledWith(['en', 'vi']);
     });
 
+    it('keeps the order of a read-only multiple choice', () => {
+        controlled(['vi', 'en'], {
+            ...base,
+            options: [
+                { value: 'vi', label: 'Vietnamese' },
+                { value: 'en', label: 'English' },
+            ],
+            multiple: true,
+            reorderable: true,
+            readOnly: true,
+        });
+        expect(screen.getByRole('combobox').getAttribute('aria-readonly')).toBe('true');
+        expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
+    });
+
+    it('stops offering to create related records at the selection limit', async () => {
+        serve([]);
+        controlled(['1'], {
+            ...base,
+            multiple: true,
+            maxItems: 1,
+            relationship: { titleAttribute: 'name' },
+            createOptionForm: true,
+        });
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Another' } });
+        await screen.findByRole('listbox');
+        expect(screen.queryByRole('option', { name: /Create/ })).toBeNull();
+    });
+
     it("offers to create a record as the search's last option, and edits the chosen one from inside the field", async () => {
         serve([]);
         const relationship = { titleAttribute: 'name' };
@@ -313,6 +342,7 @@ describe('TreeSelectField', () => {
         );
         const trigger = screen.getByRole('button', { name: 'Parent' });
         expect(trigger.textContent).toContain('Rust');
+        expect(screen.getByRole('button', { name: 'Clear' }).classList).toContain('end-9');
         // It looks like the other inputs: their boundary, on the surface under it in both themes.
         expect(trigger.classList).toContain('border-input');
         expect(trigger.classList).toContain('bg-transparent');
@@ -324,8 +354,11 @@ describe('TreeSelectField', () => {
         expect(tree.textContent).toBe('EngineeringRustCulture');
         fireEvent.click(screen.getByRole('treeitem', { name: 'Culture' }));
         expect(onChange).toHaveBeenLastCalledWith('4');
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        const clear = screen.getByRole('button', { name: 'Clear' });
+        clear.focus();
+        fireEvent.click(clear);
         expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(document.activeElement).toBe(trigger);
     });
 
     it("shows the chosen record's label on a View page, rather than its key", () => {

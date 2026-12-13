@@ -103,7 +103,8 @@ export function RelationshipMultiple({
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const label = (key: string) => labelOf([...known, ...related.options], key);
-    const forms = useOptionForms({ ...search.optionForm, edit: false }, (option) => {
+    const create = search.optionForm.create && (choice.maxItems === null || value.length < choice.maxItems);
+    const forms = useOptionForms({ ...search.optionForm, create, edit: false }, (option) => {
         setKnown((known) => [...known.filter((other) => other.value !== option.value), option]);
         if (!value.includes(option.value)) onChange([...value, option.value]);
     });

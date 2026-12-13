@@ -9,12 +9,12 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { SelectClear } from '@ui-sdk/react/select';
-import { XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     Affixes,
     Chips,
+    ClearButton,
     isLocked,
     labelOf,
     listData,
@@ -25,7 +25,6 @@ import {
     Trigger,
 } from '@/components/fields/select-parts';
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
-import { Button } from '@/components/ui/button';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
@@ -318,7 +317,6 @@ export type ListProps = { choice: Choice; value: string[]; onChange: (keys: stri
 // trigger, since a button can't hold another. Like the plain multiple select, it keeps the focus on its trigger while
 // its list is open, as WAI-ARIA's select-only combobox does, with `virtualFocus`.
 function PlainSingle({ choice, value, onChange }: SingleProps) {
-    const t = useTranslator();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const clears = choice.clearable && !isLocked(choice);
 
@@ -339,20 +337,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
                 <Trigger choice={choice}>
                     <SelectValue className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>
-                {clears && (
-                    <SelectClear
-                        aria-label={t('actions.clear')}
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                className="absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground"
-                            />
-                        }
-                    >
-                        <XIcon />
-                    </SelectClear>
-                )}
+                {clears && <SelectClear render={<ClearButton />} />}
             </div>
             <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />

@@ -599,6 +599,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
+        expect(input.classList).toContain('max-w-field-date-time');
         fireEvent.change(input, { target: { value: local } });
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);
@@ -1176,6 +1177,7 @@ describe('ToggleButtonsField', () => {
         expect(onChange).toHaveBeenLastCalledWith('published');
         const published = screen.getByRole('button', { name: 'Published' });
         expect(published.className).toContain('data-pressed:bg-success');
+        expect(published.classList).toContain('data-pressed:selected-segment');
         fireEvent.click(published);
         expect(onChange).toHaveBeenCalledTimes(1);
     });
@@ -1233,6 +1235,14 @@ describe('ToggleButtonsField', () => {
         expect(draft.className).toContain('w-full');
     });
 
+    it('keeps separate edges when grouped choices have explicit columns', () => {
+        const component = { ...base, options, grouped: true, columns: { default: 2 } };
+        controlled('draft', (props) => <ToggleButtonsField component={component} {...props} />);
+        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(group.classList).toContain('grid');
+        expect(group.getAttribute('data-spacing')).toBe('2');
+    });
+
     it("keeps the registry's gap between separate buttons, which only wrap when they aren't joined", () => {
         controlled('draft', (props) => <ToggleButtonsField component={{ ...base, options }} {...props} />);
         const separate = screen.getByRole('button', { name: 'Draft' }).parentElement!;
@@ -1248,15 +1258,17 @@ describe('ToggleButtonsField', () => {
     });
 
     it('joins grouped buttons in one row while it fits, parts them to wrap once it does not, and joins them again', () => {
-        const observers: (() => void)[] = [];
+        const observers = new Set<() => void>();
         vi.stubGlobal(
             'ResizeObserver',
             class {
-                constructor(report: () => void) {
-                    observers.push(report);
+                constructor(private report: () => void) {}
+                observe() {
+                    observers.add(this.report);
                 }
-                observe() {}
-                disconnect() {}
+                disconnect() {
+                    observers.delete(this.report);
+                }
             },
         );
         const widths = { row: 400, field: 300 };
@@ -1275,6 +1287,14 @@ describe('ToggleButtonsField', () => {
         expect(group.getAttribute('data-orientation')).toBe('horizontal');
         expect(group.getAttribute('data-spacing')).toBe('2');
         expect(group.className).toContain('flex-wrap');
+        // A narrower font can make the joined row fit below its original width.
+        widths.row = 340;
+        widths.field = 350;
+        act(() => observers.forEach((report) => report()));
+        expect(group.getAttribute('data-spacing')).toBe('0');
+        widths.field = 300;
+        act(() => observers.forEach((report) => report()));
+        expect(group.getAttribute('data-spacing')).toBe('2');
         widths.field = 500;
         act(() => observers.forEach((report) => report()));
         expect(group.getAttribute('data-orientation')).toBe('horizontal');
@@ -1289,6 +1309,16 @@ describe('ToggleButtonsField', () => {
 });
 
 describe('TagsInputField', () => {
+    it('leaves Tab to the browser on a read-only field without offering to add tags', () => {
+        const { onChange } = controlled(['rust'], (props) => (
+            <TagsInputField component={{ ...base, readOnly: true, splitKeys: ['Tab'] }} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input.hasAttribute('placeholder')).toBe(false);
+        expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(true);
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
     it('moves a tag by the keys on the handle in its chip, and by its buttons with reorderableWithButtons', async () => {
         const component = { ...base, reorderable: true };
         const { onChange } = controlled(['rust', 'laravel', 'inertia'], (props) => (
@@ -1489,6 +1519,7 @@ describe('TimePickerField', () => {
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
+        expect(screen.getByLabelText('Title').classList).toContain('max-w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([

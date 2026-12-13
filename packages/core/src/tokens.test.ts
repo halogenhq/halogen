@@ -169,6 +169,14 @@ describe('layout', () => {
         expect(light.get('topbar-height')).toBe('3.5rem');
     });
 
+    it('caps short fields below the width of a full column', () => {
+        expect(light.get('field-width-number')).toBe('8rem');
+        expect(light.get('field-width-code')).toBe('8rem');
+        expect(light.get('field-width-money')).toBe('13rem');
+        expect(light.get('field-width-time')).toBe('7rem');
+        expect(light.get('field-width-date-time')).toBe('20rem');
+    });
+
     it('stacks the layers in order: raised, sticky, the shell, overlays, toasts', () => {
         const layers = ['raised', 'sticky', 'shell', 'overlay', 'toast'].map((layer) =>
             Number(light.get(`layer-${layer}`)),
