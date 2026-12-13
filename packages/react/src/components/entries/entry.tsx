@@ -52,17 +52,13 @@ type Props = {
     renderSuffixAction?: RenderSuffixAction;
     // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
     nested?: boolean;
+    // Whether the entry sits among a form's fields, whose labels its own matches.
+    inForm?: boolean;
 };
 
-/**
- * An entry's value, in the page's foreground, under its small muted label, or beside it with `inlineLabel` in a label
- * column of one width, which keeps the values of an infolist's inline entries in line. `alignment` aligns the value,
- * and its helper text follows it. A `hiddenLabel` is only read out. A URL links the value, with an Inertia visit to a
- * page of the panel, a `copyable` text, color or code entry has a copy button beside it, a `suffixAction` follows the
- * value as the record offers it, and `tooltip` shows on hover or focus of the value, whose link or a button around it
- * is the tooltip's trigger. It has no control, and no value in a form store.
- */
-export function EntryView({ component, value, url, renderSchema, renderSuffixAction, nested }: Props) {
+// An entry has no control and no value in a form store. An inline label keeps a column of one width, which keeps the
+// values of an infolist's inline entries in line; a tooltip's trigger is the value's link, or a button around it.
+export function EntryView({ component, value, url, renderSchema, renderSuffixAction, nested, inForm }: Props) {
     const { panel } = usePage().props;
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
@@ -108,7 +104,7 @@ export function EntryView({ component, value, url, renderSchema, renderSuffixAct
             <FieldTitle
                 id={labelId}
                 className={cn(
-                    'text-xs font-medium text-muted-foreground',
+                    inForm ? 'min-h-5 leading-snug' : 'text-xs font-medium text-muted-foreground',
                     hiddenLabel && 'sr-only',
                     inlineLabel && 'w-32 flex-none! pt-0.5 sm:w-40',
                 )}

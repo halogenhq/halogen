@@ -219,6 +219,7 @@ function Items({
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
+                            inForm
                         />
                     </Suspense>
                 </div>
@@ -290,6 +291,7 @@ function Items({
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
+                            inForm
                         />
                     </Suspense>
                 </div>
