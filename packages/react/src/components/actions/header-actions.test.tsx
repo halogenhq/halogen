@@ -445,7 +445,7 @@ describe("A page header's control height", () => {
         render(
             <ResourceHeaderActions
                 resource={resource}
-                actions={[sync, { group: [{ ...exporting, name: 'report', label: 'Report' }] }]}
+                actions={[sync, { view: 'iconButton', group: [{ ...exporting, name: 'report', label: 'Report' }] }]}
                 states={{ 'sync-partner-feed': {}, report: {} }}
             />,
         );
