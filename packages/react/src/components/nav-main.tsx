@@ -337,10 +337,11 @@ function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
 }
 
 // A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
-// quiet tone, `muted`, so that the primary marks only what is current.
-function countTone(badge: NavigationBadge, muted: string): string {
+// quiet tone, `muted`, so that the primary marks only what is current. A dot is a mark, so it takes the solid rather
+// than the text's darker shade.
+function countTone(badge: NavigationBadge, muted: string, role: 'text' | 'solidText' = 'text'): string {
     const { color } = badge;
-    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, 'text') : muted;
+    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, role) : muted;
 }
 
 // What the count counts is its tooltip, which assistive technology reads with the item.
@@ -374,7 +375,7 @@ function BadgeDot({ badge }: { badge: NavigationBadge | undefined }) {
             aria-hidden="true"
             className={cn(
                 'pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-current group-data-[collapsible=icon]:block',
-                countTone(badge, 'text-sidebar-muted'),
+                countTone(badge, 'text-sidebar-muted', 'solidText'),
             )}
         />
     );

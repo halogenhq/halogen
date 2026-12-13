@@ -247,7 +247,7 @@ describe('the sidebar', () => {
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
     });
 
-    it("dots a count on the rail in its tone, and a group's menu in its most urgent count's", () => {
+    it("dots a count on the rail in its colour's solid, and a group's menu in its most urgent count's", () => {
         const badges = {
             '/admin/posts': { label: '12' },
             '/admin/categories': { label: '2', color: 'danger' },
@@ -261,7 +261,8 @@ describe('the sidebar', () => {
         const [posts, comments] = dots(flat.container);
         for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
         expect(posts).toContain('text-sidebar-muted');
-        expect(comments).toContain('text-warning-text');
+        expect(comments.split(' '), "a mark in the warning's amber, not its text's brown").toContain('text-warning');
+        expect(comments).not.toContain('text-warning-text');
         expect(`${posts} ${comments}`).not.toContain('bg-primary');
         cleanup();
 
@@ -274,7 +275,9 @@ describe('the sidebar', () => {
             null,
             { navigationBadges: badges },
         );
-        expect(dots(menu.container)).toEqual([expect.stringContaining('text-danger-text')]);
+        const [group] = dots(menu.container);
+        expect(dots(menu.container)).toHaveLength(1);
+        expect(group.split(' ')).toContain('text-danger');
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
