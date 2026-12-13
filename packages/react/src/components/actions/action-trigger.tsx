@@ -239,7 +239,7 @@ export function ActionTrigger({
             view={view}
             style={action}
             label={label}
-            icon={<ActionIcon action={action} />}
+            icon={<ActionIcon action={action} labelled={view !== 'iconButton' && !action.labeledFrom} />}
             running={running}
         />
     );

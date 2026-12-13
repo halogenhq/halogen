@@ -672,6 +672,24 @@ describe('ActionTrigger', () => {
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
     });
 
+    // P72 audit 14: a built-in's icon stands for its label or marks a menu's item; beside a label it says nothing more.
+    it("draws a built-in's icon on an icon button and in a menu, never beside its label, and a host's everywhere", async () => {
+        const icon = (view: ActionView, action: Action = edit) => {
+            render(<ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />);
+            const svg = screen.getByRole('button', { name: action.label }).querySelector('svg');
+            cleanup();
+            return svg !== null;
+        };
+        expect(icon('button')).toBe(false);
+        expect(icon('link')).toBe(false);
+        expect(icon('iconButton')).toBe(true);
+        expect(icon('button', { ...edit, labeledFrom: 'md' })).toBe(true);
+        expect(icon('button', { ...archive, icon: 'pencil' })).toBe(true);
+        renderActions([{ group: [edit] }], { edit: { url: 'https://app.test/admin/posts/1/edit' } });
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        expect((await screen.findByRole('menuitem', { name: 'Edit' })).querySelector('svg')).not.toBeNull();
+    });
+
     // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
     it.each([
         ['sm', 'button', 'h-7', 'h-control-sm'],
