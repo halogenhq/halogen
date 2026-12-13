@@ -65,6 +65,23 @@ describe('Toaster', () => {
         }
     });
 
+    it("puts the notification's actions and the renderer's button in one row under the body", async () => {
+        render(<Toaster />);
+        await show({
+            status: 'warning',
+            title: 'Not saved',
+            body: 'The network is down.',
+            actions: [{ name: 'view', label: 'View post', url: '/admin/posts/1', requiresConfirmation: false }],
+            button: { label: 'Retry', onClick: () => {} },
+        });
+        const retry = screen.getByRole('button', { name: 'Retry' });
+        const row = retry.parentElement as HTMLElement;
+        expect([...row.children].map((child) => child.textContent)).toEqual(['View post', 'Retry']);
+        expect(screen.getByText('The network is down.').nextElementSibling).toBe(row);
+        // The close button keeps its own place at the toast's end.
+        expect(row.contains(screen.getByRole('button', { name: 'Close' }))).toBe(false);
+    });
+
     it('names each toast by its title and describes it by its body, with its status as its type', async () => {
         render(<Toaster />);
         await show({ status: 'danger', title: 'Not saved', body: 'The post changed since you opened it.' });

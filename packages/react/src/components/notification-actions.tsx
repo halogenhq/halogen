@@ -9,41 +9,29 @@ import { cn } from '@/lib/cn';
 
 type NotificationActionsProps = {
     actions: Action[];
-    /** The panel's path: an action's URL into the panel is an Inertia visit, any other a plain link. */
+    // An action's URL into the panel is an Inertia visit, any other a plain link.
     panelPath?: string;
-    /**
-     * Runs when the user picks an action, such as to mark the notification as read. A link's URL opens after it, unless
-     * it prevents the click's default. A run of a record action passes `run`, which sends the run: the callback calls
-     * it once its own request is done, since the run's visit would cancel a visit still on its way.
-     */
+    // A link's URL opens after it unless it prevents the click's default. A run passes `run`, which the callback calls
+    // once its own request is done, since the run's visit would cancel a visit still on its way.
     onAction?: (action: Action, event: MouseEvent, run?: () => void) => void;
-    /** Closes the notification once the user picks a link, or a run whose action says to close. */
     onClose?: () => void;
 };
 
-/**
- * The actions under a notification's body, links and runs of record actions, which show as links unless they say
- * otherwise. A toast shows them outside
- * Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles.
- * The server refuses a notification whose action opens a URL outside the allowed schemes, and the renderer leaves such
- * an action out too.
- */
+// The actions alone, which the caller lays out in its own row, beside a toast's own button. A toast shows them outside
+// Inertia's context, which the panel's `Button` reads its messages from, so they are UI SDK's buttons in its styles. The
+// renderer leaves out an action whose URL could run script, as the server refuses it.
 export function NotificationActions({ actions, panelPath, onAction, onClose }: NotificationActionsProps) {
-    const shown = actions.filter((action) => !action.url || isSafeUrl(action.url));
-    if (shown.length === 0) return null;
-    return (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-            {shown.map((action) => (
-                <NotificationAction
-                    key={action.name}
-                    action={action}
-                    panelPath={panelPath}
-                    onAction={onAction}
-                    onClose={onClose}
-                />
-            ))}
-        </div>
-    );
+    return actions
+        .filter((action) => !action.url || isSafeUrl(action.url))
+        .map((action) => (
+            <NotificationAction
+                key={action.name}
+                action={action}
+                panelPath={panelPath}
+                onAction={onAction}
+                onClose={onClose}
+            />
+        ));
 }
 
 function NotificationAction({
@@ -59,7 +47,9 @@ function NotificationAction({
                 variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : 'outline',
                 size: view === 'iconButton' ? 'icon-sm' : 'sm',
             }),
-            view === 'link' && 'h-auto px-0',
+            // A link keeps the text's start and the row's height, and reaches the target size beyond its box.
+            view === 'link' && 'relative px-0 hit-area',
+            view === 'link' && !action.color && 'text-primary-text',
             view !== 'button' && action.color && colorClass(action.color, 'text'),
         ),
         'aria-label': view === 'iconButton' ? action.label : undefined,
@@ -99,7 +89,6 @@ function NotificationAction({
     );
 }
 
-/** The link to an action's URL: an Inertia link into the panel in the same tab, and a plain link otherwise. */
 function link(url: string, action: Action, panelPath: string | undefined) {
     if (action.shouldOpenUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
     return panelPath && isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;

@@ -14,13 +14,9 @@ import {
 import { cn } from '@/lib/cn';
 import type { ToastData } from '@/lib/toast';
 
-/**
- * The panel's queue of toasts, which `toast()` (`lib/toast`) adds to. It keeps a toast until a region shows it, so a
- * toast added while the `Toaster` still loads shows once it mounts.
- */
+// It keeps a toast until a region shows it, so a toast added while the `Toaster` still loads shows once it mounts.
 export const toaster = createToaster<ReactNode>();
 
-/** Each status's icon, which stands beside the toast's title in the status's solid (core's colour map). */
 const statuses: Record<Status, typeof InfoIcon> = {
     success: CircleCheckIcon,
     warning: TriangleAlertIcon,
@@ -36,13 +32,8 @@ const REGION =
     'bottom-(--toast-offset-bottom) z-(--layer-toast) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-4 sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:inset-x-0 sm:data-[align=center]:mx-auto';
 const TOP = 'end-0 toast-top';
 
-/**
- * The panel's toasts, where the panel places them (`Panel::notifications_position`), the bottom end unless it says, on a
- * popover surface or tinted in the notification's color: the status's icon or the notification's own in its color, the
- * title, the body, as text or as the HTML that the server rendered from Markdown and sanitized, the actions, the
- * renderer's own button, such as Retry, and the close button. The region is named and its pending work announced in
- * the panel's language.
- */
+// The notification's actions and the renderer's own button, such as Retry, share one row under the body, and the close
+// button keeps the top end, which a persistent toast needs.
 export function Toaster() {
     const t = toastTranslator();
     const { side, align } = toastPlacement();
@@ -78,9 +69,11 @@ export function Toaster() {
                                 <ToastTitle className="font-semibold" />
                                 {/* The muted gray loses 4.5:1 against a tinted background. */}
                                 <ToastDescription className={cn(color && 'text-foreground/80')} />
-                                {actions}
+                                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+                                    {actions}
+                                    <ToastAction />
+                                </div>
                             </div>
-                            <ToastAction />
                             <ToastClose aria-label={t('layout.close')} />
                         </ToastContent>
                     </Toast>
