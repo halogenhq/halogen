@@ -32,6 +32,8 @@ type Form struct {
 	// Entries is the form's entries, which show the record beside its
 	// fields.
 	Entries []Entry
+	// StepHooks are the AfterValidation of its wizard's steps.
+	StepHooks []StepHook
 }
 
 // Input is a form field that writes its column from the request's value

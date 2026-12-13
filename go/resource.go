@@ -120,6 +120,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	beforeDelete        func(ctx context.Context, record *M) error
 	afterDelete         func(ctx context.Context, record *M) error
 	reorderHooks        reorderHooks[M]
+	stepHooks           []bind.StepHook
 	managers            []registeredManager
 	combineManagers     bool
 	// What a create and a save show and lead to.
@@ -799,7 +800,10 @@ func queryText(value jsontext.Value) string {
 //		return form.New(form.NewTextInput(&p.Name).Required())
 //	})
 func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] {
-	r.form = func(probe *bind.Probe, p *M) (bind.Form, error) { return build(p).BindForm(probe) }
+	r.form = func(probe *bind.Probe, p *M) (bind.Form, error) {
+		probe.AllowStepHooks()
+		return build(p).BindForm(probe)
+	}
 
 	return r
 }
@@ -931,7 +935,7 @@ func (r *Resource[M, U]) boot() []error {
 	if tableBound && table.Reorder == nil && (r.reorderHooks.before != nil || r.reorderHooks.after != nil) {
 		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
 	}
-	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
+	r.adjustments, r.disabledWhen, r.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen

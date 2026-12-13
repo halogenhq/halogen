@@ -110,6 +110,7 @@ func (f *Form) BindForm(probe *bind.Probe) (bind.Form, error) {
 		Adjustments: adjustments,
 		Actions:     probe.TakeFormActions(),
 		Entries:     probe.TakeEntries(),
+		StepHooks:   probe.TakeStepHooks(),
 	}
 	problems := []error{err, placeErr}
 	if f.disabledWhen != nil {

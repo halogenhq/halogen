@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -235,5 +237,27 @@ func TestALayoutAndAFieldSpanColumnsByTheContainersSize(t *testing.T) {
 		if got := component(t, bound, i)["columnSpan"]; !reflect.DeepEqual(got, map[string]any{"default": 1.0, "lg": 2.0}) {
 			t.Errorf("component %d spans %v", i, got)
 		}
+	}
+}
+
+func TestAStepsAfterValidationRunsInAResourcesFormAlone(t *testing.T) {
+	wizard := func(s *story) *form.Form {
+		return form.New(form.NewWizard().
+			Step(form.NewStep("Draft").
+				Schema(form.NewTextInput(&s.Title), form.NewSection("More").Schema(form.NewTextInput(&s.Status))).
+				AfterValidation(func(context.Context, *form.State) error { return nil })).
+			Step(form.NewStep("Publish").Schema(form.NewToggle(&s.Published))))
+	}
+	probe, s := bind.NewProbe[story]()
+	probe.AllowStepHooks()
+	bound, err := wizard(s).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound.StepHooks) != 1 || !slices.Equal(bound.StepHooks[0].Fields, []string{"title", "status"}) {
+		t.Errorf("the form's step hooks are %+v", bound.StepHooks)
+	}
+	if _, err := bindForm(t, wizard); err == nil || !strings.Contains(err.Error(), `the "Draft" step runs an AfterValidation, which only a resource's create and edit form run`) {
+		t.Errorf("a step hook outside a resource's form fails with %v", err)
 	}
 }
