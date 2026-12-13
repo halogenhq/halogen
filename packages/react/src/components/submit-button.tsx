@@ -16,7 +16,11 @@ export function SubmitButton({ pending = false, disabled, variant, className, ch
         <Button
             type="submit"
             variant={variant}
-            className={cn('h-control', (variant ?? 'default') === 'default' && colorClass('primary', 'solid'), className)}
+            className={cn(
+                'h-control',
+                (variant ?? 'default') === 'default' && colorClass('primary', 'solid'),
+                className,
+            )}
             disabled={pending || disabled}
             focusableWhenDisabled={pending}
             aria-busy={pending || undefined}
