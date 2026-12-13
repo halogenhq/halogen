@@ -13,6 +13,7 @@ pub mod resources;
 pub mod widgets;
 
 use halogen::ai::Mcp;
+use halogen::api::Api;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
@@ -182,6 +183,9 @@ pub fn panel() -> Panel<User> {
         // registers itself.
         .mcp(Mcp::new().oauth().dynamic_client_registration())
         .oauth_store::<OauthClient>()
+        // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
+        // staff member's personal access token.
+        .api(Api::new())
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())
