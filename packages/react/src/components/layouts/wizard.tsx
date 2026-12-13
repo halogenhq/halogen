@@ -4,6 +4,7 @@ import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
 import { createContext, Fragment, use, useRef, useState, type ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -178,7 +179,12 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
             </div>
             <div className="flex flex-wrap gap-2">
                 {index > 0 && (
-                    <Button type="button" variant="outline" className="h-control" onClick={() => go(index - 1)}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => go(index - 1)}
+                    >
                         {t('forms.wizard.back')}
                     </Button>
                 )}

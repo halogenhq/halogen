@@ -1,0 +1,83 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+
+// The registry's Button keeps shadcn's look, which Halogen's controls replace wherever the renderer composes one: a
+// test of each place would miss the next one, so this reads every composition in the renderer's sources.
+const src = fileURLToPath(new URL('..', import.meta.url));
+
+type Composition = { at: string; variant: string; size: string; className: string };
+
+function compositions(): Composition[] {
+    const found: Composition[] = [];
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+        (file) => file.endsWith('.tsx') && !file.startsWith('components/ui/') && !file.endsWith('.test.tsx'),
+    );
+    for (const file of files) {
+        const text = readFileSync(src + file, 'utf8');
+        if (!text.includes("from '@/components/ui/button'")) continue;
+        const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+        const at = (node: ts.Node) => `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+        const visit = (node: ts.Node) => {
+            if (
+                (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
+                node.tagName.getText() === 'Button'
+            ) {
+                const props = node.attributes.properties;
+                const attribute = (name: string) =>
+                    props.find(
+                        (prop): prop is ts.JsxAttribute => ts.isJsxAttribute(prop) && prop.name.getText() === name,
+                    );
+                const literal = (name: string, fallback: string) => {
+                    const value = attribute(name);
+                    if (!value) return fallback;
+                    return value.initializer && ts.isStringLiteral(value.initializer) ? value.initializer.text : '';
+                };
+                // A spread is a trigger's, whose classes the action trigger's tests check.
+                if (!props.some(ts.isJsxSpreadAttribute))
+                    found.push({
+                        at: at(node),
+                        variant: literal('variant', 'default'),
+                        size: literal('size', 'default'),
+                        className: attribute('className')?.initializer?.getText() ?? '',
+                    });
+            }
+            if (ts.isObjectLiteralExpression(node)) {
+                const property = (name: string) =>
+                    node.properties.find(
+                        (prop): prop is ts.PropertyAssignment =>
+                            ts.isPropertyAssignment(prop) && prop.name.getText() === name,
+                    );
+                const variant = property('variant')?.initializer;
+                if (variant && ts.isStringLiteral(variant) && variant.text === 'outline')
+                    found.push({
+                        at: at(node),
+                        variant: 'outline',
+                        size: 'default',
+                        className: property('className')?.initializer.getText() ?? '',
+                    });
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(source);
+    }
+    return found;
+}
+
+const all = compositions();
+
+describe('every registry button that the renderer composes', () => {
+    it('finds the compositions', () => {
+        expect(all.length).toBeGreaterThan(50);
+    });
+
+    // P72: the registry's outline is the page's grey in light mode and a grey slab in dark mode.
+    it('draws an outline button on the control surface', () => {
+        const bare = all.filter(
+            ({ variant, className }) =>
+                variant === 'outline' && !/\b(controlSurface|fieldSurface|controlState)\b/.test(className),
+        );
+        expect(bare.map(({ at }) => at)).toEqual([]);
+    });
+});

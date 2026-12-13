@@ -47,7 +47,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { copyText } from '@/lib/clipboard';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 /** The visits that revoke: they keep the page's scroll and state, and the page's props then show the list without it. */
@@ -156,7 +156,7 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
                     <FieldDescription>{t('ai.tokens.description')}</FieldDescription>
                 </div>
                 {state.newToken && (
-                    <Button variant="outline" onClick={() => setCreating(true)}>
+                    <Button variant="outline" className={controlSurface} onClick={() => setCreating(true)}>
                         {t('ai.tokens.new')}
                     </Button>
                 )}
@@ -511,7 +511,14 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                     </FieldSet>
                     <DialogFooter>
                         <DialogClose
-                            render={<Button type="button" variant="outline" className="h-control" disabled={pending} />}
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className={cn('h-control', controlSurface)}
+                                    disabled={pending}
+                                />
+                            }
                         >
                             {t('actions.cancel')}
                         </DialogClose>
@@ -547,6 +554,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 <Button
                     variant="outline"
                     size="icon"
+                    className={controlSurface}
                     aria-label={`${t('ai.copy')} ${label}`}
                     onClick={() => void copyText(value, t)}
                 >

@@ -1,6 +1,7 @@
 import { afterRequests } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
@@ -25,6 +26,7 @@ export function ImpersonationBanner() {
                     type="button"
                     variant="outline"
                     size="sm"
+                    className={controlSurface}
                     disabled={stopping}
                     onClick={() => {
                         // The stop logs the impersonator back in, which a request still in flight with the

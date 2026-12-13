@@ -32,7 +32,7 @@ import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/compo
 import { Input } from '@/components/ui/input';
 import { useTranslator } from '@/lib/i18n';
 import { useIsRequesting } from '@/lib/writes';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // As the server validates it.
 const MAX_NAME_LENGTH = 255;
@@ -89,7 +89,7 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" />}>
+                <DropdownMenuTrigger render={<Button variant="outline" className={controlSurface} />}>
                     <span className="max-w-40 truncate">
                         {active ? t('table.views.trigger', { name: active.name }) : t('table.views.label')}
                     </span>
@@ -300,7 +300,13 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         )}
                     </FieldGroup>
                     <DialogFooter>
-                        <Button type="button" variant="outline" disabled={processing} onClick={() => setOpen(false)}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={controlSurface}
+                            disabled={processing}
+                            onClick={() => setOpen(false)}
+                        >
                             {t('actions.cancel')}
                         </Button>
                         <Button

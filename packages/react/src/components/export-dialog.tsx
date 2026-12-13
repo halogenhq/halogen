@@ -3,6 +3,7 @@ import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -158,7 +159,12 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                     )}
                 </FieldGroup>
                 <DialogFooter>
-                    <Button variant="outline" disabled={processing} onClick={() => onOpenChange(false)}>
+                    <Button
+                        variant="outline"
+                        className={controlSurface}
+                        disabled={processing}
+                        onClick={() => onOpenChange(false)}
+                    >
                         {t('actions.cancel')}
                     </Button>
                     <Button

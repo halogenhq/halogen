@@ -8,6 +8,7 @@ import {
     showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
+import { controlSurface } from '@/components/fields/control-state';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
@@ -146,7 +147,7 @@ function useLiveIndicators(id: string, label: string) {
         <>
             <PresenceAvatars members={focused} size="sm" label={t('realtime.in_field', { label })} />
             {conflict && (
-                <Button type="button" variant="outline" size="xs" onClick={live.review}>
+                <Button type="button" variant="outline" size="xs" className={controlSurface} onClick={live.review}>
                     {t('realtime.saved_value', { name })}
                 </Button>
             )}

@@ -17,6 +17,7 @@ import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-m
 import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
@@ -373,7 +374,7 @@ function ActionForm(props: ActionFormProps) {
         <Button
             type="button"
             variant="outline"
-            className="h-control"
+            className={cn('h-control', controlSurface)}
             disabled={store.processing}
             onClick={() => close(false)}
         >
@@ -413,7 +414,7 @@ function ActionForm(props: ActionFormProps) {
             return (
                 <DisabledTrigger
                     key={footerAction.name}
-                    button={{ type: 'button', variant: 'outline', className: 'h-control' }}
+                    button={{ type: 'button', variant: 'outline', className: cn('h-control', controlSurface) }}
                     content={content}
                     reason={reason}
                 />
@@ -424,7 +425,7 @@ function ActionForm(props: ActionFormProps) {
                 key={footerAction.name}
                 type="button"
                 variant="outline"
-                className="h-control"
+                className={cn('h-control', controlSurface)}
                 disabled={busy || loaded.loading}
                 onClick={(event) => openFooter(footerAction, event.currentTarget)}
             >

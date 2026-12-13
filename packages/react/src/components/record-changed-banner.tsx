@@ -1,3 +1,4 @@
+import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/ui/button';
 import type { RecordChange } from '@/hooks/use-live-record';
@@ -26,7 +27,7 @@ export function RecordChangedBanner({
         <Banner
             tone="warning"
             actions={
-                <Button type="button" variant="outline" size="sm" onClick={onReview}>
+                <Button type="button" variant="outline" size="sm" className={controlSurface} onClick={onReview}>
                     {t('realtime.review_changes')}
                 </Button>
             }

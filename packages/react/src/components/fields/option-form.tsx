@@ -1,6 +1,7 @@
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -147,7 +148,7 @@ function OptionFormBody({
                 <Button
                     type="button"
                     variant="outline"
-                    className="h-control"
+                    className={cn('h-control', controlSurface)}
                     disabled={store.processing}
                     onClick={onCancel}
                 >

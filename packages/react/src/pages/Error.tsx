@@ -9,6 +9,7 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { Head, Link, usePage } from '@inertiajs/react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -30,7 +31,11 @@ export default function Error({ error, description }: Props) {
     const actions = (
         <div className={cn('flex flex-wrap gap-2', !member && 'justify-center')}>
             {window.history.length > 1 && (
-                <Button variant="outline" className="h-control" onClick={() => window.history.back()}>
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    onClick={() => window.history.back()}
+                >
                     {t('errors.actions.back')}
                 </Button>
             )}

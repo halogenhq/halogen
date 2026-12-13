@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { CopyIcon, DownloadIcon } from 'lucide-react';
 import { useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -32,11 +33,11 @@ export function RecoveryCodesDialog() {
                     ))}
                 </ul>
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => void copyText(text, t)}>
+                    <Button variant="outline" className={controlSurface} onClick={() => void copyText(text, t)}>
                         <CopyIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.copy')}
                     </Button>
-                    <Button variant="outline" onClick={() => download(text)}>
+                    <Button variant="outline" className={controlSurface} onClick={() => download(text)}>
                         <DownloadIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.download')}
                     </Button>

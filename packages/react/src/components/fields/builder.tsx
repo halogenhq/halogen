@@ -11,6 +11,7 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
@@ -240,7 +241,7 @@ export function BuilderField(props: Props) {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={cn('w-fit', addAlignment(component.addActionAlignment))}
+                                className={cn('w-fit', addAlignment(component.addActionAlignment), controlSurface)}
                                 id={items.length === 0 ? id : undefined}
                             />,
                             <>

@@ -45,7 +45,7 @@ import { useTranslator } from '@/lib/i18n';
 import { createPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { qrCode } from '@/lib/qr-code';
 import { toast } from '@/lib/toast';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 /** Where the user's multi-factor authentication is managed, under the panel's path. */
@@ -181,11 +181,11 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
             {app.isEnabled ? (
                 <>
                     {app.isRecoverable && app.canRegenerateRecoveryCodes && (
-                        <Button variant="outline" onClick={() => setDialog('regenerate')}>
+                        <Button variant="outline" className={controlSurface} onClick={() => setDialog('regenerate')}>
                             {t('auth.multi_factor.recovery_codes.regenerate')}
                         </Button>
                     )}
-                    <Button variant="outline" onClick={() => setDialog('disable')}>
+                    <Button variant="outline" className={controlSurface} onClick={() => setDialog('disable')}>
                         {t('auth.multi_factor.disable')}
                     </Button>
                 </>
@@ -278,6 +278,7 @@ function AppSetUp({ base, length, onDone }: { base: string; length: number; onDo
                             <Button
                                 variant="outline"
                                 size="icon"
+                                className={controlSurface}
                                 aria-label={t('auth.multi_factor.recovery_codes.copy')}
                                 onClick={() => void copyText(secret.secret, t)}
                             >

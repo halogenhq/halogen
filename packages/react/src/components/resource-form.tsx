@@ -23,6 +23,7 @@ import {
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
 import { FormRenderer } from '@/components/form-renderer';
 import { Banner } from '@/components/patterns/banner';
@@ -254,7 +255,7 @@ function DraftedForm({
             </>
         );
     const cancel = (
-        <Button variant="outline" className="h-control" render={<Link href={base} />}>
+        <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={base} />}>
             {t('actions.cancel')}
         </Button>
     );
@@ -312,7 +313,13 @@ function DraftedForm({
                     <Banner
                         tone="danger"
                         actions={
-                            <Button type="button" variant="outline" size="sm" onClick={retry}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className={controlSurface}
+                                onClick={retry}
+                            >
                                 {t('network.retry')}
                             </Button>
                         }
@@ -327,6 +334,7 @@ function DraftedForm({
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                className={controlSurface}
                                 onClick={() => {
                                     rememberDraft(key, store.fields, null, record?.version);
                                     onDiscard();

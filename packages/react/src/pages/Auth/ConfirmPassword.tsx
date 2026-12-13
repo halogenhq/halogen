@@ -11,7 +11,7 @@ import { useTranslator } from '@/lib/i18n';
 import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 type Props = AuthConfirmPasswordProps;
 
@@ -96,6 +96,7 @@ export default function ConfirmPassword({
                         <Button
                             key={other.id}
                             variant="outline"
+                            className={controlSurface}
                             render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
                         >
                             {other.label}

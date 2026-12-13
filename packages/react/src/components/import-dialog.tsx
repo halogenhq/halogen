@@ -20,7 +20,7 @@ import { DescriptionList } from '@/components/patterns/description-list';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 /** The files that the import reads: CSV files and Excel workbooks. */
@@ -213,7 +213,12 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                         <DownloadIcon aria-hidden="true" />
                         {t('imports.dialog.example')}
                     </Button>
-                    <Button variant="outline" disabled={processing} onClick={() => onOpenChange(false)}>
+                    <Button
+                        variant="outline"
+                        className={controlSurface}
+                        disabled={processing}
+                        onClick={() => onOpenChange(false)}
+                    >
                         {t('actions.cancel')}
                     </Button>
                     <Button disabled={!file || processing} aria-busy={processing || undefined} onClick={submit}>

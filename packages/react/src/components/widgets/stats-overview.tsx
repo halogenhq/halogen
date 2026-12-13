@@ -10,6 +10,7 @@ import {
 import { comparisonChange } from '@halogenhq/core/chart';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -134,7 +135,7 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
                 {state.description && <p className="empty-state-description">{state.description}</p>}
             </div>
             {state.action && (
-                <Button variant="outline" render={<Link href={state.action.url} />}>
+                <Button variant="outline" className={controlSurface} render={<Link href={state.action.url} />}>
                     {state.action.label}
                 </Button>
             )}

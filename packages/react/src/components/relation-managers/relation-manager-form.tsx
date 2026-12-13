@@ -15,6 +15,7 @@ import {
 } from '@halogenhq/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -177,7 +178,7 @@ function ManagerForm({
     const another = !record && !readOnly && resource.table.createAnother === true;
 
     const buttons = readOnly ? (
-        <Button type="button" variant="outline" className="h-control" onClick={onCancel}>
+        <Button type="button" variant="outline" className={cn('h-control', controlSurface)} onClick={onCancel}>
             {t('relation_managers.close')}
         </Button>
     ) : (
@@ -185,7 +186,7 @@ function ManagerForm({
             <Button
                 type="button"
                 variant="outline"
-                className="h-control"
+                className={cn('h-control', controlSurface)}
                 disabled={store.processing}
                 onClick={onCancel}
             >
@@ -196,7 +197,7 @@ function ManagerForm({
                     type="submit"
                     name={ANOTHER}
                     variant="outline"
-                    className="h-control"
+                    className={cn('h-control', controlSurface)}
                     disabled={store.processing}
                 >
                     {t('resources.form.create_another')}

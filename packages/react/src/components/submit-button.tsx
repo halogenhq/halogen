@@ -1,6 +1,7 @@
 import { colorClass } from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
@@ -19,6 +20,7 @@ export function SubmitButton({ pending = false, disabled, variant, className, ch
             className={cn(
                 'h-control',
                 (variant ?? 'default') === 'default' && colorClass('primary', 'solid'),
+                variant === 'outline' && controlSurface,
                 className,
             )}
             disabled={pending || disabled}

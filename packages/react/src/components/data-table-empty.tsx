@@ -9,6 +9,7 @@ import { InboxIcon, SearchXIcon } from 'lucide-react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
+import { controlSurface } from '@/components/fields/control-state';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
@@ -68,7 +69,7 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
                 </p>
             )}
             {narrowed ? (
-                <Button variant="outline" className="mt-2 h-control" onClick={onReset}>
+                <Button variant="outline" className={cn('mt-2 h-control', controlSurface)} onClick={onReset}>
                     {t('table.filters.reset')}
                 </Button>
             ) : (

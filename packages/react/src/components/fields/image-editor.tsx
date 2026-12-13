@@ -13,6 +13,7 @@ import {
 } from '@ui-sdk/react/image-cropper';
 import { FlipHorizontal2Icon, FlipVertical2Icon, RotateCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -152,17 +153,42 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                             className="me-auto w-40 accent-primary"
                                         />
                                     )}
-                                    <ImageCropperRotate render={<Button type="button" variant="outline" size="sm" />}>
+                                    <ImageCropperRotate
+                                        render={
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className={controlSurface}
+                                            />
+                                        }
+                                    >
                                         <RotateCwIcon aria-hidden="true" />
                                         {t('forms.fields.file_upload.editor.rotate')}
                                     </ImageCropperRotate>
-                                    <ImageCropperFlip render={<Button type="button" variant="outline" size="sm" />}>
+                                    <ImageCropperFlip
+                                        render={
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className={controlSurface}
+                                            />
+                                        }
+                                    >
                                         <FlipHorizontal2Icon aria-hidden="true" />
                                         {t('forms.fields.file_upload.editor.flip')}
                                     </ImageCropperFlip>
                                     <ImageCropperFlip
                                         direction="vertical"
-                                        render={<Button type="button" variant="outline" size="sm" />}
+                                        render={
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className={controlSurface}
+                                            />
+                                        }
                                     >
                                         <FlipVertical2Icon aria-hidden="true" />
                                         {t('forms.fields.file_upload.editor.flip_vertical')}
@@ -173,7 +199,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
                     </ImageCropper>
                 )}
                 <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => onDone(null)}>
+                    <Button type="button" variant="outline" className={controlSurface} onClick={() => onDone(null)}>
                         {t('forms.fields.file_upload.editor.cancel')}
                     </Button>
                     <Button type="button" disabled={!crop} onClick={() => crop && onDone(crop)}>

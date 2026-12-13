@@ -2,7 +2,7 @@ import { errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
-import { controlState } from '@/components/fields/control-state';
+import { controlState, controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
@@ -102,7 +102,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="w-fit"
+                        className={cn('w-fit', controlSurface)}
                         id={rows.length === 0 ? id : undefined}
                         onClick={() => setRows([...rows, { id: (lastRow += 1), key: '', value: '' }])}
                     >

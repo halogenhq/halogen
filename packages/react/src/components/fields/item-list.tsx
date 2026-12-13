@@ -16,6 +16,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import type { Item } from '@/components/fields/repeater';
 import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
@@ -308,7 +309,7 @@ export function AddButton({
             type="button"
             variant="outline"
             size="sm"
-            className={cn('w-fit', addAlignment(alignment))}
+            className={cn('w-fit', addAlignment(alignment), controlSurface)}
             id={id}
             onClick={onClick}
         >
