@@ -160,6 +160,12 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 // as any other action does beside its own Authorize, since each changes the
 // record.
 func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action, record any) error {
+	if action.Builtin == bind.BuiltinReplicate {
+		if _, ok := pg.resource.(replicates); !ok {
+			return auth.DenyAsNotFound()
+		}
+		return pg.resource.AuthorizeCreate(r)
+	}
 	if soft, ok := pg.resource.(SoftDeletes); ok {
 		switch action.Builtin {
 		case bind.BuiltinRestore:
@@ -404,6 +410,8 @@ func (pg *resourcePages[U]) action(r *web.Request) *web.Response {
 		return pg.recoverRecord(r, action, record)
 	case bind.BuiltinDelete:
 		return pg.delete(replacingWrite(r, action.Delete), trace, record)
+	case bind.BuiltinReplicate:
+		return pg.replicate(r, trace, action, record)
 	}
 	input, err := pg.prepare(r, action)
 	if err != nil {

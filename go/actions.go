@@ -276,6 +276,9 @@ func (r *Resource[M, U]) managedProblems() error {
 	var problems []error
 	for place := range places {
 		for _, action := range bind.Actions(r.actions.bound[place]) {
+			if action.Builtin == bind.BuiltinReplicate {
+				problems = append(problems, errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages"))
+			}
 			if slices.ContainsFunc(action.Inputs, takesUploads) {
 				problems = append(problems, fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name))
 			}

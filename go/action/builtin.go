@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 )
 
@@ -244,4 +245,78 @@ func NewForceDeleteBulkAction() *ForceDeleteBulkAction {
 // BindAction binds the action over its resource.
 func (a *ForceDeleteBulkAction) BindAction(bind.ActionTarget) (bind.ActionItem, error) {
 	return bind.ActionItem{Action: a.bind(bind.ActionBulk)}, nil
+}
+
+// ReplicateAction is the built-in action that copies a record through the
+// resource's create, once the user confirms, for the users whom the
+// policy's Create allows, then goes to the copy's edit page. The copy
+// starts from the record's values of the create's fields, without
+// passwords, leaves out ExcludedAttributes and takes what
+// MutateRecordDataFunc changes. The create's validation, hooks and
+// RecordCreated follow, as for the create page's save, so an invalid copy,
+// such as one whose unique slug the record holds, is a 422 that writes
+// nothing:
+//
+//	action.NewReplicateAction().Label("Duplicate as next month's meetup").
+//		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides} }).
+//		MutateRecordDataFunc(func(data *halogen.FormData[models.Meetup], meetup *models.Meetup) {
+//			data.Set(&data.Record().StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
+//		})
+type ReplicateAction struct {
+	builtin[*ReplicateAction]
+
+	excluded any
+	mutate   any
+}
+
+// NewReplicateAction returns the built-in Replicate.
+func NewReplicateAction() *ReplicateAction {
+	a := &ReplicateAction{builtin: builtin[*ReplicateAction]{kind: bind.BuiltinReplicate}}
+	a.trigger.self, a.modal.self = a, a
+
+	return a
+}
+
+// ExcludedAttributes leaves the fields that fields returns of p, a probe of
+// the model, out of the copy, so that the create form's defaults, or
+// MutateRecordDataFunc, fill them.
+func (a *ReplicateAction) ExcludedAttributes[M any](fields func(p *M) []any) *ReplicateAction {
+	a.excluded = fields
+
+	return a
+}
+
+// MutateRecordDataFunc changes the values that the copy takes from record
+// before the create runs on them, as next month's meetup moves the dates
+// of this one.
+func (a *ReplicateAction) MutateRecordDataFunc[M any](mutate func(data *halogen.FormData[M], record *M)) *ReplicateAction {
+	a.mutate = mutate
+
+	return a
+}
+
+// BindAction binds the action over its resource.
+func (a *ReplicateAction) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
+	action := a.bind(bind.ActionRecord)
+	if a.excluded != nil {
+		fields := reflect.ValueOf(a.excluded)
+		if target.Probe == nil || fields.Type() != reflect.FuncOf([]reflect.Type{reflect.PointerTo(target.Model)}, []reflect.Type{reflect.TypeFor[[]any]()}, false) {
+			return bind.ActionItem{}, fmt.Errorf("its ExcludedAttributes takes the fields of a %T: the records are %s", a.excluded, target.Model.Name())
+		}
+		for _, field := range fields.Call([]reflect.Value{reflect.ValueOf(target.Probe.Value())})[0].Interface().([]any) {
+			resolved, err := target.Probe.Resolve(field)
+			if err != nil {
+				return bind.ActionItem{}, fmt.Errorf("its ExcludedAttributes: %w", err)
+			}
+			action.Excluded = append(action.Excluded, resolved.Column)
+		}
+	}
+	if a.mutate != nil {
+		if kind := reflect.TypeOf(a.mutate); kind.NumIn() != 2 || kind.In(1) != reflect.PointerTo(target.Model) {
+			return bind.ActionItem{}, fmt.Errorf("its MutateRecordDataFunc is of type %T: the records are %s", a.mutate, target.Model.Name())
+		}
+		action.Mutate = a.mutate
+	}
+
+	return bind.ActionItem{Action: action}, nil
 }

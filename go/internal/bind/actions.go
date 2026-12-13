@@ -79,6 +79,7 @@ const (
 	BuiltinRestore     Builtin = "restore"
 	BuiltinForceDelete Builtin = "force-delete"
 	BuiltinCreate      Builtin = "create"
+	BuiltinReplicate   Builtin = "replicate"
 	// The built-ins of a relation manager, which link a record to the owner
 	// and unlink it.
 	BuiltinAttach     Builtin = "attach"
@@ -120,6 +121,11 @@ func NewBuiltinAction(builtin Builtin, kind ActionKind) *Action {
 		action.Schema.RequiresConfirmation, action.Schema.ModalWidth = true, schema.WidthMD
 	case BuiltinCreate:
 		action.Schema.Icon = "plus"
+	case BuiltinReplicate:
+		// The naming rule's label, as an action of the host's has, which
+		// the catalog has no key for.
+		action.LabelKey, action.Schema.Label = "", "Replicate"
+		action.Schema.Icon, action.Schema.RequiresConfirmation = "copy", true
 	case BuiltinAttach, BuiltinAssociate:
 		action.Schema.Icon = "link"
 	case BuiltinExport, BuiltinImport:
@@ -235,6 +241,11 @@ type Action struct {
 	// Delete is the built-in Delete's write in place of the model's delete,
 	// a func(ctx context.Context, record *M) error, nil for the delete.
 	Delete any
+	// Excluded are the columns that the built-in Replicate leaves out of the
+	// copy, and Mutate the func(data *halogen.FormData[M], record *M) that
+	// changes the copy's values, nil for none.
+	Excluded []string
+	Mutate   any
 	// Create is a relation manager's Create's write in place of the insert,
 	// a func(ctx context.Context, record *M) (*M, error) over the related
 	// model M, nil for the insert.
