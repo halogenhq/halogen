@@ -345,6 +345,7 @@ func (d *Dashboard[U, F]) authorize(ctx context.Context) error {
 // builds, which HomeURLFunc takes. The panel fails to boot when a dashboard
 // is its home.
 func (p *Panel[U]) HomeURL(url string) *Panel[U] {
+	p.checks.sets("HomeURL")
 	p.home = &homeURL[U]{url: url, setter: "HomeURL"}
 
 	return p
@@ -360,6 +361,7 @@ func (p *Panel[U]) HomeURL(url string) *Panel[U] {
 //		return admin.Orders().IndexURL(ctx)
 //	})
 func (p *Panel[U]) HomeURLFunc(url func(ctx context.Context, user *U) (string, error)) *Panel[U] {
+	p.checks.sets("HomeURLFunc")
 	p.home = &homeURL[U]{build: url, setter: "HomeURLFunc"}
 
 	return p

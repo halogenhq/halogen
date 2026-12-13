@@ -358,6 +358,7 @@ func (p *Panel[U]) WithoutSplitGlobalSearchTerms() *Panel[U] {
 
 // GlobalSearchDebounce sets how long the palette waits after a keystroke.
 func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
+	p.checks.sets("GlobalSearchDebounce")
 	if delay < 0 || delay > 5*time.Second {
 		p.checks.problem(fmt.Errorf("GlobalSearchDebounce must be between zero and five seconds"))
 	}
@@ -367,6 +368,7 @@ func (p *Panel[U]) GlobalSearchDebounce(delay time.Duration) *Panel[U] {
 
 // GlobalSearchKeyBindings sets the shortcuts that open the command palette.
 func (p *Panel[U]) GlobalSearchKeyBindings(keys ...string) *Panel[U] {
+	p.checks.sets("GlobalSearchKeyBindings")
 	p.palette.bindings = strings.Join(keys, " ")
 	return p
 }

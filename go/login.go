@@ -54,6 +54,7 @@ const loginTurn = 10 * time.Second
 // other out. The address is the request's IP: behind a load balancer, the
 // application trusts it as a proxy, or every user shares its address.
 func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
+	p.checks.sets("LoginRateLimit")
 	p.loginRateLimit = &limit
 
 	return p

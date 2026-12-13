@@ -28,6 +28,7 @@ import (
 // names a resource or a page that the panel doesn't register fails the
 // request that builds it.
 func (p *Panel[U]) NavigationFunc(build func(user *U) *navigation.Builder[U]) *Panel[U] {
+	p.checks.sets("NavigationFunc")
 	p.shell.build = build
 
 	return p

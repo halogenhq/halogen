@@ -4,31 +4,35 @@ import (
 	"fmt"
 	"reflect"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 
 	"halogenhq.dev/halogen/schema"
 )
 
-// Plugin adds resources, pages, navigation items, render hooks and the
-// sources of the Content Security Policy that its content needs to the
-// panels whose users are U, under an ID of its own:
+// Plugin adds resources, pages, navigation items, render hooks, widgets,
+// asset modules and the sources of the Content Security Policy that its
+// content needs to the panels whose users are U, under an ID of its own:
 //
 //	type Redirects struct{ group string }
 //
-//	func (Redirects) ID() string { return "redirects" }
+//	func New() *Redirects { return &Redirects{} }
 //
-//	func (Redirects) Schema() int { return 1 }
+//	func (r *Redirects) NavigationGroup(group string) *Redirects { r.group = group; return r }
 //
-//	func (r Redirects) Register(panel *halogen.Panel[models.User]) {
+//	func (*Redirects) ID() string { return "redirects" }
+//
+//	func (*Redirects) Schema() int { return 1 }
+//
+//	func (r *Redirects) Register(panel *halogen.Panel[models.User]) {
 //		panel.Resources(redirects().NavigationGroup(r.group))
 //	}
 //
-// The value is the plugin's own builder: what the application decides in
-// code for one panel, such as the group that files the plugin's items. A
-// plugin that brings settings of the deployment's, migrations, commands or
-// services to the application is also a laravel.Package of its own, which
-// the application lists beside the panel and which reads its settings from
-// the environment in its Register, as Laravel for Go's packages do.
+// The value is the plugin's own builder, one per panel: what the
+// application decides in code, such as the group that files the plugin's
+// items. What the deployment decides is the plugin's configuration, which
+// it reads from the environment in its Install, as a Laravel for Go package
+// does. A host installs it with go get and the panel's Plugins alone.
 type Plugin[U auth.Authenticatable] interface {
 	// ID returns the plugin's ID, unique among the panel's plugins, in kebab
 	// case, such as redirects.
@@ -38,17 +42,46 @@ type Plugin[U auth.Authenticatable] interface {
 	// it: a plugin whose bundle predates a schema change never draws a page.
 	Schema() int
 	// Register adds what the plugin brings to panel with the panel's own
-	// setters, after the host's. It adds to the host's settings with the
-	// setters that add, such as Resources, RenderHooks and
-	// ContentSecurityPolicy.
+	// setters, as Plugins adds it. It adds to the host's settings with the
+	// setters that add, such as Resources, NavigationGroups, RenderHooks and
+	// ContentSecurityPolicy, and sets a setting of one value, such as
+	// Density, only where the host leaves it: the panel fails to boot,
+	// naming the plugin, when the host or another plugin set it too.
 	Register(panel *Panel[U])
 }
 
-// Plugins installs plugins in the panel, in their order, each adding what it
-// brings at once. The panel fails to boot, naming the plugin, when two
-// plugins share an ID, when a plugin is added twice, when its ID isn't in
-// kebab case or it was built for another schema version, which keeps it
-// from adding anything, and with any problem of what it adds.
+// PluginInstaller is a plugin that brings the application what reaches past
+// its panels: its configuration, read from the environment, its
+// migrations, listeners, jobs, commands and services. The panel that first
+// adds the plugin calls Install once per application, as its Register runs,
+// so that two panels that add it never register a migration or a listener
+// twice:
+//
+//	func (r *Redirects) Install(app *laravel.Registrar) error {
+//		status := app.Env().Int("REDIRECTS_STATUS", 301)
+//		if status < 300 || status > 399 {
+//			return fmt.Errorf("REDIRECTS_STATUS is %d: set a redirect's status", status)
+//		}
+//		app.Services(&Config{Status: status})
+//		app.Migrations(migrations...)
+//		app.Listeners(prune{})
+//		return nil
+//	}
+//
+// The plugin's pages, handlers and jobs then read the configuration with
+// laravel.ServicesOf, and its value with PluginOf. An error stops the
+// application's startup, naming the panel and the plugin.
+type PluginInstaller interface {
+	Install(app *laravel.Registrar) error
+}
+
+// Plugins adds plugins to the panel, in their order, each registering what
+// it brings at once, as Filament's plugin does. The panel fails to boot,
+// naming the plugin, when two plugins share an ID, when a plugin is added
+// twice, when its ID isn't in kebab case or it was built for another schema
+// version, which keeps it from adding anything, and with any problem of what
+// it adds. Its Register then installs each PluginInstaller in the
+// application.
 func (p *Panel[U]) Plugins(plugins ...Plugin[U]) *Panel[U] {
 	for _, plugin := range plugins {
 		p.install(plugin)
@@ -76,7 +109,7 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 		p.checks.problem(fmt.Errorf("the plugin %s's ID %q isn't in kebab case: use lowercase letters and digits between single dashes, such as redirects", name, id))
 		return
 	}
-	p.checks.plugins = append(p.checks.plugins, installedPlugin{id: id, name: name, value: plugin})
+	p.checks.plugins = append(p.checks.plugins, installedPlugin{id: id, name: name, value: plugin, schema: plugin.Schema()})
 	index := len(p.checks.plugins) - 1
 	if built := plugin.Schema(); built != schema.VersionNumber {
 		p.checks.problem(fmt.Errorf("the %s plugin (%s) was built for schema version %d, but this Halogen's is version %d: update it to a release built for version %d", id, name, built, schema.VersionNumber, schema.VersionNumber))
@@ -90,4 +123,46 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 	p.checks.plugin = outer
 	installed = &p.checks.plugins[index]
 	installed.resources[1], installed.hooks[1], installed.pages[1] = len(p.resources), len(p.renderHooks), len(p.customPages)
+}
+
+// HasPlugin reports whether the panel added a plugin of type P, as a plugin
+// that builds on another checks for it.
+func (p *Panel[U]) HasPlugin[P any]() bool {
+	_, ok := pluginIn[P](p.pluginValues())
+
+	return ok
+}
+
+// PluginIDs returns the IDs of the panel's plugins, in the order they were
+// added.
+func (p *Panel[U]) PluginIDs() []string {
+	ids := make([]string, 0, len(p.checks.plugins))
+	for _, plugin := range p.checks.plugins {
+		ids = append(ids, plugin.id)
+	}
+
+	return ids
+}
+
+// pluginValues returns the values of the panel's plugins, in the order they
+// were added.
+func (p *Panel[U]) pluginValues() []any {
+	values := make([]any, 0, len(p.checks.plugins))
+	for _, plugin := range p.checks.plugins {
+		values = append(values, plugin.value)
+	}
+
+	return values
+}
+
+// pluginIn returns the first of values that is a P.
+func pluginIn[P any](values []any) (P, bool) {
+	for _, value := range values {
+		if plugin, ok := value.(P); ok {
+			return plugin, true
+		}
+	}
+	var none P
+
+	return none, false
 }

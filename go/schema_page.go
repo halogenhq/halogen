@@ -666,6 +666,7 @@ func (p *Panel[U]) Pages(pages ...PanelPage[U]) *Panel[U] {
 // user's password, which asks for the current one and logs the user out of
 // their other sessions.
 func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
+	p.checks.sets("Profile")
 	p.profile = page
 
 	return p.Pages(page)

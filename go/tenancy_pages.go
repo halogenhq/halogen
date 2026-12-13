@@ -18,6 +18,7 @@ import (
 //
 // The panel fails to boot as with Pages, and without Tenant.
 func (p *Panel[U]) TenantRegistration(page PanelPage[U]) *Panel[U] {
+	p.checks.sets("TenantRegistration")
 	p.tenantOptions.registration = page
 
 	return p.Pages(page)
@@ -33,6 +34,7 @@ func (p *Panel[U]) TenantRegistration(page PanelPage[U]) *Panel[U] {
 //
 // The panel fails to boot as with Pages, and without Tenant.
 func (p *Panel[U]) TenantProfile(page PanelPage[U]) *Panel[U] {
+	p.checks.sets("TenantProfile")
 	p.tenantOptions.profile = page
 
 	return p.Pages(page)

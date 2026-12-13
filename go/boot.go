@@ -31,6 +31,9 @@ type bootChecks struct {
 	plugins  []installedPlugin
 	// plugin is the plugin whose Register is adding to the panel, if any.
 	plugin *installedPlugin
+	// settings are the settings of one value that the setters set, each by
+	// who set it first.
+	settings []settingOwner
 }
 
 // installedPlugin is a plugin that the panel installed, by its ID, with the
@@ -40,6 +43,7 @@ type installedPlugin struct {
 	value     any
 	id        string
 	name      string
+	schema    int
 	resources [2]int
 	hooks     [2]int
 	pages     [2]int

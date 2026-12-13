@@ -74,6 +74,7 @@ type members[U any] interface {
 // user's default tenant; a user of none goes to the TenantRegistration
 // page, or gets a 403 when the panel has none.
 func (p *Panel[U]) Tenant[T any]() *Panel[U] {
+	p.checks.sets("Tenant")
 	p.tenancy = &tenants[U, T]{}
 
 	return p
@@ -86,6 +87,7 @@ func (p *Panel[U]) Tenant[T any]() *Panel[U] {
 // model or the field isn't a column of it, and with a TenantDomain, whose
 // host label is the route key.
 func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] {
+	p.checks.sets("TenantSlugAttribute")
 	p.tenantOptions.attribute = func() (reflect.Type, string, error) {
 		probe, t := bind.NewProbe[T]()
 		resolved, err := probe.Resolve(field(t))
@@ -102,6 +104,7 @@ func (p *Panel[U]) TenantSlugAttribute[T, V any](field func(t *T) *V) *Panel[U] 
 // fails to boot when prefix isn't one path segment of letters, digits, -
 // and _.
 func (p *Panel[U]) TenantRoutePrefix(prefix string) *Panel[U] {
+	p.checks.sets("TenantRoutePrefix")
 	if !isSegment(prefix) {
 		p.checks.problem(fmt.Errorf("the tenants' route prefix %q isn't one path segment of letters, digits, - and _", prefix))
 	}
@@ -138,6 +141,7 @@ func (p *Panel[U]) TenantMiddleware(middleware ...web.Middleware) *Panel[U] {
 // and with a TenantSlugAttribute or a TenantRoutePrefix, which shape the
 // tenant's path.
 func (p *Panel[U]) TenantDomain(domain string) *Panel[U] {
+	p.checks.sets("TenantDomain")
 	if problem := tenant.DomainProblem(domain); problem != "" {
 		p.checks.problem(fmt.Errorf("%s", problem))
 	}

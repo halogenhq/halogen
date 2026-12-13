@@ -25,7 +25,7 @@ func TestConfirmationReturnsToThePanelAndReopensOnlyTheListsOwnAction(t *testing
 
 func TestAccountProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T) {
 	type member struct{ auth.Authenticatable }
-	accounts := NewAccounts[member](struct{}{})
+	accounts := NewAccounts[member](struct{}{}, nil)
 	accounts.GuestAccess()
 	accounts.Impersonation()
 	accounts.EmailChangeVerification()
@@ -34,7 +34,7 @@ func TestAccountProblemsCollectInvalidSettingsBeforeMountingRoutes(t *testing.T)
 	if problems := accounts.AccountProblems(true, "email"); len(problems) != 7 {
 		t.Errorf("expected seven configuration errors, got %v", problems)
 	}
-	empty := NewAccounts[member](struct{}{})
+	empty := NewAccounts[member](struct{}{}, nil)
 	empty.SocialLogin(nil)
 	if problems := empty.AccountProblems(false, "email"); len(problems) != 1 {
 		t.Errorf("SocialLogin needs a provider, got %v", problems)

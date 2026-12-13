@@ -105,6 +105,7 @@ type panelCollaboration struct {
 // The prune deletes a draft left idle for 30 days, unless
 // CollaborationDraftRetention says otherwise.
 func (p *Panel[U]) CollaborationDrafts(drafts CollaborationDraftStore) *Panel[U] {
+	p.checks.sets("CollaborationDrafts")
 	p.collaboration.drafts = drafts
 
 	return p
@@ -113,6 +114,7 @@ func (p *Panel[U]) CollaborationDrafts(drafts CollaborationDraftStore) *Panel[U]
 // CollaborationDraftRetention sets how long a draft stays without an edit
 // before the prune deletes it, 30 days unless set.
 func (p *Panel[U]) CollaborationDraftRetention(retention time.Duration) *Panel[U] {
+	p.checks.sets("CollaborationDraftRetention")
 	if p.collaboration.drafts == nil || retention <= 0 {
 		p.checks.problem(errors.New("CollaborationDraftRetention needs CollaborationDrafts and a positive duration"))
 	}

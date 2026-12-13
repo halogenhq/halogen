@@ -62,6 +62,7 @@ const quotaLock = 30 * time.Second
 // bucket's policy, which the panel can't read, decides whether its files
 // are public.
 func (p *Panel[U]) FilesDisk(disk string) *Panel[U] {
+	p.checks.sets("FilesDisk")
 	p.filesDisk = disk
 
 	return p
@@ -145,6 +146,7 @@ func isPublicDisk(filesystems config.Filesystems, name string, depth int) bool {
 // waiting for a save, within their day: an upload past it is a 422 until the
 // user saves or the prune deletes the others.
 func (p *Panel[U]) MaxPendingUploadBytes(bytes int64) *Panel[U] {
+	p.checks.sets("MaxPendingUploadBytes")
 	p.maxPendingUploadBytes = bytes
 
 	return p

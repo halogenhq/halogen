@@ -25,6 +25,7 @@ const (
 
 // MultiFactorAuthentication challenges every session of a user with a second factor.
 func (p *Panel[U]) MultiFactorAuthentication(m *factors.MultiFactorAuthentication[U]) *Panel[U] {
+	p.checks.sets("MultiFactorAuthentication")
 	p.mfa = m
 	return p
 }
