@@ -81,7 +81,7 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
     }
     assert_eq!(Post::find_or_fail(theirs.id).await?.title, "Rust on the RP2350");
 
-    // The tenant menu names The Forge, and lists no other title.
+    // The tenant menu names The Forge under its label, and lists no other title.
     let page = app
         .halogen()
         .tenant(&forge)
@@ -90,6 +90,7 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         .await;
     let page = page.assert_halogen();
     page.equals("panel.tenant.name", "The Forge");
+    page.equals("panel.tenant.label", "Current publication");
     assert!(other_titles(&page).await.is_empty());
     Ok(())
 }

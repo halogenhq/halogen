@@ -1,7 +1,9 @@
+use halogen::i18n::Catalog;
 use laravel::model::{BelongsToMany, Faker, IntoCreate, create, factory, model};
 use laravel::str::Str;
 use laravel::time::Timestamp;
 
+use crate::admin::newsroom::Newsroom;
 use crate::models::User;
 
 /// A title of the publisher: The Forge, and its sister title The Anvil. Its staff belong to it through the
@@ -38,6 +40,11 @@ impl halogen::Tenant for Publication {
 
     fn avatar_url(&self) -> Option<String> {
         self.logo_url()
+    }
+
+    // The panel's brand is the magazine's name too, so the line tells the title from the brand above it.
+    fn current_tenant_label(&self) -> Option<String> {
+        Some(Newsroom::CurrentPublication.message())
     }
 }
 

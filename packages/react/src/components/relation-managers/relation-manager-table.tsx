@@ -15,49 +15,39 @@ import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
-import { useResourceActions } from '@/components/actions/header-actions';
+import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
 import { DataTable } from '@/components/data-table';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-/** The page prop that holds the table of the manager of the relation `name`. */
 export function managerProp(name: string) {
     return `relationManager:${name}`;
 }
 
 type Props = {
-    /** The relation's name, which names the manager's URLs and its table's query string keys. */
+    // Names the manager's URLs and its table's query string keys.
     name: string;
-    /** The owner record's resource and record. */
     owner: Resource;
     record: ResourceRecord;
     readOnly: boolean;
-    /** The manager's heading, when it shows as a section, which shares the row of its header's actions. */
+    // A section's heading, which shares the row of the header's actions.
     heading?: ReactNode;
 };
 
-/**
- * The manager's create, edit or View modal: a create, or an edit or a view of a record with the labels of its
- * relationships, opened by `action`, whose slide-over and width it takes.
- */
+// The manager's create, edit or view modal, which takes the slide-over and the width of `action`.
 type Opened = {
     action?: Action;
     record?: ResourceRecord;
     optionLabels?: OptionLabels;
     readOnly?: boolean;
-    /** The read-only form of a record that the manager's `form_locked` locks. */
+    // The read-only form of a record that the manager's `form_locked` locks.
     lockedForm?: Form;
 };
 
-/**
- * A relation manager's table: the owner's related records in a data table whose state lives under the relation's
- * name in the page's query string, with the header's actions above it, beside the manager's heading when it has one. Create, Edit and View open the manager's form
- * in a modal, View read-only; Attach and Associate open a search of the records to link; Export and Import open their
- * dialogs over the owner's related records, under the manager's URL; a row's Delete, Detach and
- * Dissociate confirm first, and the host's actions open their own modals. The selection's actions run under the
- * manager's URL. Each write comes back to the page with the manager's table alone.
- */
+// The table's state lives under the relation's name in the page's query string, and each write reloads the manager's
+// table alone. Without a heading to share their row, the header's actions sit in the table's toolbar, as a list's
+// Filters and View do.
 export function RelationManagerTable(props: Props) {
     const table = usePage().props[managerProp(props.name)] as Table | undefined;
     return table ? <ManagerTable {...props} table={table} /> : null;
@@ -102,51 +92,47 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
         },
     });
 
-    const header = readOnly ? [] : actionsOf(resource.table.headerActions);
+    const header = readOnly ? [] : resource.table.headerActions;
     const exchange = useResourceActions(resource, runner, url);
     const total = recordsTotal(table.records, resource.table.countLimit);
+    const create = header.find((item): item is Action => !('group' in item) && builtinName(item) === 'create');
+    // Attach, Associate and the host's actions run under `{manager}/actions/{name}`, as a list's header actions do
+    // under the resource's.
+    const run = (action: Action, trigger: HTMLElement | null) => {
+        if (builtinName(action) === 'create') return void setOpened({ action, optionLabels: table.optionLabels });
+        if (builtinName(action) === 'export') return void exchange.exportSelection({ count: total ?? undefined });
+        exchange.run(action, trigger);
+    };
+    const actions = header.length > 0 && (
+        <HeaderActionBar
+            items={header.filter((item) => item !== create)}
+            states={Object.fromEntries(actionsOf(header).map((action) => [action.name, {}]))}
+            running={actionsOf(header).find(exchange.isRunning)?.name}
+            run={run}
+            choice="none"
+            primary={
+                create && (
+                    <ActionTrigger
+                        action={{ ...create, size: create.size ?? 'md', color: create.color ?? 'primary' }}
+                        state={{}}
+                        view="button"
+                        running={false}
+                        modelLabel={resource.modelLabel}
+                        onRun={(trigger) => run(create, trigger)}
+                    />
+                )
+            }
+            label={t('table.actions.label')}
+            className={heading ? 'flex-1 justify-end' : undefined}
+        />
+    );
 
     return (
         <div className="flex flex-col gap-3">
-            {(heading || header.length > 0) && (
-                <div className="flex flex-wrap items-center gap-2">
+            {heading && (
+                <div className="flex items-center gap-2">
                     {heading}
-                    <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-                        {header.map((action) =>
-                            builtinName(action) === 'export' || builtinName(action) === 'import' ? (
-                                <ActionTrigger
-                                    key={action.name}
-                                    action={{ ...action, size: action.size ?? 'md' }}
-                                    state={{}}
-                                    view="button"
-                                    running={false}
-                                    onRun={(trigger) =>
-                                        builtinName(action) === 'export'
-                                            ? exchange.exportSelection({ count: total ?? undefined })
-                                            : exchange.run(action, trigger)
-                                    }
-                                />
-                            ) : builtinName(action) === 'create' ? (
-                                <ActionTrigger
-                                    key={action.name}
-                                    action={{ ...action, size: action.size ?? 'md' }}
-                                    state={{}}
-                                    view="button"
-                                    running={false}
-                                    modelLabel={resource.modelLabel}
-                                    onRun={() => setOpened({ action, optionLabels: table.optionLabels })}
-                                />
-                            ) : (
-                                <LinkAction
-                                    key={action.name}
-                                    action={action}
-                                    slug={resource.slug}
-                                    url={url}
-                                    prop={prop}
-                                />
-                            ),
-                        )}
-                    </div>
+                    {actions}
                 </div>
             )}
             <DataTable
@@ -159,7 +145,15 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 query={table.query}
                 groups={table.groups}
                 summaries={table.summaries}
-                embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor, url, runner }}
+                embedded={{
+                    namespace: name,
+                    prop,
+                    recordUrl: relatedUrl,
+                    runnerFor,
+                    url,
+                    runner,
+                    actions: heading ? undefined : actions || undefined,
+                }}
             />
             {rowRunner.modal}
             {exchange.dialog}
@@ -178,26 +172,5 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 />
             )}
         </div>
-    );
-}
-
-/**
- * A header action that links existing records, Attach or Associate: its modal searches the records to link under the
- * action's own URL, and runs the action on those chosen, which reloads the manager's table, the page prop `prop`.
- */
-function LinkAction({ action, slug, url, prop }: { action: Action; slug: string; url: string; prop: string }) {
-    const actionUrl = `${url}/actions/${encodeURIComponent(action.name)}`;
-    const runner = useActionRunner(slug, actionUrl);
-    return (
-        <>
-            <ActionTrigger
-                action={{ ...action, size: action.size ?? 'md' }}
-                state={{}}
-                view="button"
-                running={runner.running === actionUrl}
-                onRun={(trigger) => runner.run(action, actionUrl, trigger, { only: [prop] })}
-            />
-            {runner.modal}
-        </>
     );
 }

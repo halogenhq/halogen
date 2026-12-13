@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import type { Action, Records, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
+import { usePage } from '@inertiajs/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import translations from '@halogenhq/core/lang/en.json';
+import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+const create = { type: 'action', name: 'create', isBuiltin: true, color: null } as unknown as Action;
+const attach = { type: 'action', name: 'attach', isBuiltin: true } as unknown as Action;
+
+const query: TableQuery = {
+    search: null,
+    searchColumns: {},
+    sort: [],
+    group: null,
+    page: 1,
+    cursor: null,
+    perPage: 10,
+    filters: {},
+};
+
+function renderManager(heading?: string) {
+    const resource = {
+        version: 1,
+        slug: 'tags',
+        modelLabel: 'tag',
+        pluralModelLabel: 'tags',
+        navigationLabel: 'Tags',
+        recordRouteKeyName: 'id',
+        recordTitleAttribute: 'name',
+        table: {
+            columns: [{ component: 'TextColumn', name: 'name', label: 'Name', sortable: false, searchable: false }],
+            filters: [],
+            filtersLayout: 'dropdown',
+            searchable: true,
+            recordActions: [],
+            toolbarActions: [],
+            headerActions: [create, attach],
+            paginationPageOptions: [10],
+            defaultPaginationPageOption: 10,
+        },
+    } as unknown as Resource;
+    const records = { data: [], current_page: 1, last_page: 1, per_page: 10, total: 0, links: [] };
+    vi.mocked(usePage).mockReturnValue({
+        url: '/admin/posts/1/tags',
+        props: {
+            panel: { path: '/admin', locale: 'en', timezone: 'UTC' },
+            auth: { user: null },
+            translations,
+            [managerProp('tags')]: {
+                resource,
+                records: records as unknown as Records,
+                can: {},
+                recordActions: {},
+                bulkActions: {},
+                optionLabels: {},
+                query,
+            },
+        },
+    } as unknown as ReturnType<typeof usePage>);
+    render(
+        <RelationManagerTable
+            name="tags"
+            owner={{ slug: 'posts', recordRouteKeyName: 'id' } as Resource}
+            record={{ id: 1 } as ResourceRecord}
+            readOnly={false}
+            heading={heading && <h2>{heading}</h2>}
+        />,
+    );
+    return screen.getByRole('group', { name: 'Actions' });
+}
+
+describe('RelationManagerTable', () => {
+    it("fills the create as the page's primary action, as the list's New is", () => {
+        const button = within(renderManager()).getByRole('button', { name: 'New tag' });
+        expect(button.className.split(' ')).toEqual(expect.arrayContaining(['bg-primary', 'text-primary-foreground']));
+        expect(button.className.split(' ')).not.toContain('bg-card');
+    });
+
+    it("sits in the table's toolbar beside its search without a heading, rather than on a row of its own", () => {
+        const actions = renderManager();
+        const search = screen.getByRole('textbox', { name: 'Search' });
+        const row = actions.parentElement!.parentElement!;
+        expect(row.contains(search), 'on the search field’s row').toBe(true);
+        expect(within(actions).getByRole('button', { name: 'Attach' })).toBeTruthy();
+    });
+
+    it('shares the row of a heading', () => {
+        const actions = renderManager('Tags');
+        const heading = screen.getByRole('heading', { name: 'Tags' });
+        expect(actions.parentElement).toBe(heading.parentElement);
+        expect(actions.parentElement!.contains(screen.getByRole('textbox', { name: 'Search' }))).toBe(false);
+    });
+});

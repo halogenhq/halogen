@@ -11,11 +11,12 @@ import {
 } from '@halogenhq/core';
 import { Form, http, router, usePage } from '@inertiajs/react';
 import { CopyIcon, KeyRoundIcon, LoaderCircleIcon, MailIcon, ShieldCheckIcon, SmartphoneIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { OneTimeCodeInputField } from '@/components/fields/one-time-code-input';
 import { Icon } from '@/components/icon';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { Section, type SectionVariant } from '@/components/patterns/section';
 import { RecoveryCodesDialog } from '@/components/recovery-codes-dialog';
 import { SubmitButton } from '@/components/submit-button';
 import {
@@ -31,15 +32,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldGroup,
-    FieldLabel,
-    FieldLegend,
-    FieldSet,
-} from '@/components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
 import { useTranslator } from '@/lib/i18n';
@@ -58,26 +51,31 @@ const BASE = 'multi-factor-authentication';
  */
 const VISIT = { preserveScroll: true, preserveState: true } as const;
 
-/**
- * The user's second factors, on the profile and on the set-up page that a panel requiring one sends the user to: the
- * authenticator app with its recovery codes, codes by email and passkeys, each of those that the panel offers, with
- * whether it is on and the buttons that turn it on and off. Each change asks for proof of the factor: a code from the
- * app or the email, the passkey itself, or a recovery code. The recovery codes that turning the app on or replacing
- * them flashes show once, in a dialog.
- */
-export function MultiFactorAuthentication({ state }: { state: MultiFactorAuthenticationState }) {
+// Each change asks for proof of the factor: a code from the app or the email, the passkey itself, or a recovery code.
+// The set-up page draws it `flat`, inside its own card.
+export function MultiFactorAuthentication({
+    state,
+    variant,
+}: {
+    state: MultiFactorAuthenticationState;
+    variant?: SectionVariant;
+}) {
     const { panel } = usePage().props;
     const t = useTranslator();
+    const id = useId();
     const base = `${panel.path}/${BASE}`;
 
     return (
-        <section className="max-w-2xl rounded-lg border bg-card p-6">
-            <FieldSet>
-                <FieldLegend>{t('auth.multi_factor.title')}</FieldLegend>
-                <FieldDescription>
-                    {t('auth.multi_factor.description')}
-                    {state.isRequired && ` ${t('auth.multi_factor.is_required')}`}
-                </FieldDescription>
+        <Section
+            variant={variant}
+            title={<span id={id}>{t('auth.multi_factor.title')}</span>}
+            description={
+                state.isRequired
+                    ? `${t('auth.multi_factor.description')} ${t('auth.multi_factor.is_required')}`
+                    : t('auth.multi_factor.description')
+            }
+        >
+            <FieldSet aria-labelledby={id}>
                 <div className="flex flex-col divide-y">
                     {state.app && <AppAuthentication base={base} app={state.app} />}
                     {state.email && <EmailAuthentication base={base} email={state.email} />}
@@ -88,11 +86,11 @@ export function MultiFactorAuthentication({ state }: { state: MultiFactorAuthent
                 </div>
             </FieldSet>
             <RecoveryCodesDialog />
-        </section>
+        </Section>
     );
 }
 
-/** A factor's row: its icon, name, description, whether it is on, and its buttons. */
+// The icon stays beside the name at every width, and the buttons go under the text on a phone.
 function Factor(props: {
     icon: ReactNode;
     title: string;
@@ -103,23 +101,25 @@ function Factor(props: {
 }) {
     const t = useTranslator();
     return (
-        <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start">
+        <div className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
             <span className="mt-0.5 text-muted-foreground" aria-hidden>
                 {props.icon}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{props.title}</span>
-                    {props.isEnabled !== undefined && (
-                        <Badge variant={props.isEnabled ? 'default' : 'outline'}>
-                            {t(props.isEnabled ? 'auth.multi_factor.on' : 'auth.multi_factor.off')}
-                        </Badge>
-                    )}
+            <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">{props.title}</span>
+                        {props.isEnabled !== undefined && (
+                            <Badge variant={props.isEnabled ? 'default' : 'outline'}>
+                                {t(props.isEnabled ? 'auth.multi_factor.on' : 'auth.multi_factor.off')}
+                            </Badge>
+                        )}
+                    </div>
+                    {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
+                    {props.details}
                 </div>
-                {props.description && <p className="text-sm text-muted-foreground">{props.description}</p>}
-                {props.details}
+                <div className="flex flex-wrap gap-2">{props.children}</div>
             </div>
-            <div className="flex flex-wrap gap-2">{props.children}</div>
         </div>
     );
 }

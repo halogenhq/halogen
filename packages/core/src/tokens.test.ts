@@ -1,5 +1,6 @@
 import { oklch, parse, rgb, wcagContrast, wcagLuminance } from 'culori';
 import { readFileSync } from 'node:fs';
+import { compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../css/tokens.css', import.meta.url), 'utf8');
@@ -203,6 +204,32 @@ describe('sticky layers', () => {
         expect(css).toMatch(/:root:has\(\[data-halogen-layout\]\[data-without-topbar\]\) \{\s*--topbar-height: 0px;/);
         expect(pattern('sticky-action-bar')).toMatch(
             /:root:has\(\[data-sticky-action-bar\]\) \{\s*--sticky-offset-bottom:/,
+        );
+    });
+
+    it("draws the action bar's hairline and tone only while it sticks, across the page's padding", async () => {
+        const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
+        const styles = await compile(`${theme}\n${pattern('sticky-action-bar')}\n@tailwind utilities;`);
+        const built = styles.build(['sticky-action-bar', 'sticky-action-bar-row']);
+        const bar = built.slice(built.indexOf('.sticky-action-bar {'), built.indexOf('.sticky-action-bar-row {'));
+        expect(bar).toContain('container: sticky-action-bar / scroll-state;');
+        expect(bar).toContain('--sticky-action-bar-bleed-start: var(--page-padding);');
+        expect(bar).toContain(
+            'margin-inline: calc(var(--sticky-action-bar-bleed-start) * -1) calc(var(--sticky-action-bar-bleed-end) * -1);',
+        );
+        const row = built.slice(built.indexOf('.sticky-action-bar-row {'));
+        expect(row).toContain(
+            'padding-inline: var(--sticky-action-bar-bleed-start) var(--sticky-action-bar-bleed-end);',
+        );
+        expect(pattern('sticky-action-bar'), 'beside a column, up to its gap').toMatch(
+            /\[data-halogen-sub-navigation='start'\] \[data-sticky-action-bar\] \{\s*--sticky-action-bar-bleed-start: var\(--region-gap\);/,
+        );
+        expect(row).toContain('border-top: 1px solid transparent;');
+        const stuck = /@container sticky-action-bar scroll-state\(stuck: bottom\) \{([^}]*)\}/.exec(row)?.[1] ?? '';
+        expect(stuck).toContain('border-top-color: var(--border);');
+        expect(stuck).toContain('background-color: var(--sticky-action-bar-tone);');
+        expect(row, 'an engine without the query draws them at rest too').toMatch(
+            /@supports not \(container-type: scroll-state\) \{[^}]*border-top-color: var\(--border\);/,
         );
     });
 

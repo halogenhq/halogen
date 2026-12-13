@@ -1,4 +1,5 @@
 import { formatDate, type CustomPageProps } from '@halogenhq/core';
+import { todayIn } from '@halogenhq/core/date-filter';
 import {
     Button,
     EmptyState,
@@ -14,19 +15,13 @@ import { Link, router, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import type { CalendarDay, CalendarEvent, CalendarProps, MovedMeetup, MoveMeetupInput } from '../calendar.schema';
 
-/**
- * The month's published posts and meetups, in a section of the panel's layout headed by the month, with links to the
- * months before and after it, which reload only the month. The section lays the month out by its own width: as a grid,
- * Monday first, once it holds seven readable days, and below that, as on a phone, as the list of the days that have
- * events. Each event links to the record's page that the user may open, and its title wraps within its day, cut after
- * three lines with the whole title on hover. The month, the weekdays, the days and the times read in the panel's
- * formatting locale and time zone, as its columns read them. On the grid, an organiser drags a meetup onto another day to move it there. The panel's section, badge,
- * button and empty state draw it, and the demo's theme (`Panel::theme`) compiles its own utilities, such as the grid's
- * fixed layout and its days' height.
- */
+// The section lays the month out by its own width: a grid, Monday first, once it holds seven readable days, and below
+// that the list of the days that have events. The demo's theme (`Panel::theme`) compiles its own utilities, such as the
+// grid's fixed layout and its days' height.
 export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
     const move = useMove(props.moveUrl);
     const locale = useFormattingLocale();
+    const today = todayIn(useTimeZone());
     const name = monthName(props.month, locale);
     const days = props.weeks.flat().filter((day) => day.inMonth && day.events.length > 0);
     return (
@@ -44,11 +39,7 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
                 <thead>
                     <tr>
                         {props.weeks[0].map((day) => (
-                            <th
-                                key={day.date}
-                                scope="col"
-                                className="px-2 py-1 text-start font-medium text-muted-foreground"
-                            >
+                            <th key={day.date} scope="col" className="p-2 text-start font-medium text-muted-foreground">
                                 {weekday(day.date, locale)}
                             </th>
                         ))}
@@ -58,7 +49,7 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
                     {props.weeks.map((week) => (
                         <tr key={week[0].date}>
                             {week.map((day) => (
-                                <Day key={day.date} day={day} move={move} />
+                                <Day key={day.date} day={day} isToday={day.date === today} move={move} />
                             ))}
                         </tr>
                     ))}
@@ -68,7 +59,7 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
                 {days.length > 0 ? (
                     <ol aria-label={`Posts and meetups in ${name}`} className="flex flex-col divide-y">
                         {days.map((day) => (
-                            <Agenda key={day.date} day={day} />
+                            <Agenda key={day.date} day={day} isToday={day.date === today} />
                         ))}
                     </ol>
                 ) : (
@@ -151,18 +142,19 @@ function refusal(error: unknown): string {
     return 'The meetup stays on its day.';
 }
 
-/**
- * A day's cell of the grid: its number, and its events by time, onto which an organiser drops a meetup. Days of the
- * months around it are dimmed.
- */
-function Day({ day, move }: { day: CalendarDay; move: Move }) {
+const TODAY = 'bg-primary-subtle font-medium text-primary-text';
+
+// Days of the months around it are dimmed. Each day's number keeps its chip's inset outside the cell's padding, so it
+// lines up with its weekday's name, today's chip filled or not.
+function Day({ day, isToday, move }: { day: CalendarDay; isToday: boolean; move: Move }) {
     const date = formatDate('date', day.date, { locale: useFormattingLocale() });
     const [over, setOver] = useState(false);
     const isTarget = move?.dragged != null;
     return (
         <td
-            className={`h-24 border p-1 align-top ${day.inMonth ? '' : 'text-muted-foreground'} ${over ? 'bg-muted' : ''}`}
+            className={`h-24 border p-2 align-top ${day.inMonth ? '' : 'text-muted-foreground'} ${over ? 'bg-muted' : ''}`}
             data-day={day.date}
+            aria-current={isToday ? 'date' : undefined}
             onDragOver={(event) => {
                 if (!isTarget) return;
                 event.preventDefault();
@@ -175,7 +167,11 @@ function Day({ day, move }: { day: CalendarDay; move: Move }) {
                 move?.drop(day.date);
             }}
         >
-            <time dateTime={day.date} title={date?.full} className="tabular-nums">
+            <time
+                dateTime={day.date}
+                title={date?.full}
+                className={`-ms-1.5 rounded-md px-1.5 tabular-nums ${isToday ? TODAY : ''}`}
+            >
                 {Number(day.date.slice(8))}
             </time>
             {day.events.length > 0 && (
@@ -199,13 +195,12 @@ function Day({ day, move }: { day: CalendarDay; move: Move }) {
     );
 }
 
-/** A day of the list that stands for the grid where the grid has no room: its date, then its events by time. */
-function Agenda({ day }: { day: CalendarDay }) {
+function Agenda({ day, isToday }: { day: CalendarDay; isToday: boolean }) {
     const locale = useFormattingLocale();
     const date = formatDate('date', day.date, { locale });
     return (
-        <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-            <time dateTime={day.date} title={date?.full} className="text-label">
+        <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0" aria-current={isToday ? 'date' : undefined}>
+            <time dateTime={day.date} title={date?.full} className={`text-label ${isToday ? 'text-primary-text' : ''}`}>
                 {longDay(day.date, locale)}
             </time>
             <ul className="flex flex-col gap-2 text-sm">

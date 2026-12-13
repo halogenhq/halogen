@@ -24,7 +24,7 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
 
     return (
         <div className="flex flex-col gap-3">
-            <MultiFactorAuthentication state={multiFactorAuthentication} />
+            <MultiFactorAuthentication state={multiFactorAuthentication} variant="flat" />
             {continueUrl ? (
                 <Button
                     className={cn('h-control w-full', colorClass('primary', 'solid'))}

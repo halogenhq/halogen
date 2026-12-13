@@ -247,7 +247,7 @@ describe('the sidebar', () => {
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
     });
 
-    it("dots a count on the rail in its tone, and a group's menu in its most urgent count's", () => {
+    it("dots a count on the rail in its colour's solid, and a group's menu in its most urgent count's", () => {
         const badges = {
             '/admin/posts': { label: '12' },
             '/admin/categories': { label: '2', color: 'danger' },
@@ -261,7 +261,8 @@ describe('the sidebar', () => {
         const [posts, comments] = dots(flat.container);
         for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
         expect(posts).toContain('text-sidebar-muted');
-        expect(comments).toContain('text-warning-text');
+        expect(comments.split(' '), "a mark in the warning's amber, not its text's brown").toContain('text-warning');
+        expect(comments).not.toContain('text-warning-text');
         expect(`${posts} ${comments}`).not.toContain('bg-primary');
         cleanup();
 
@@ -274,7 +275,9 @@ describe('the sidebar', () => {
             null,
             { navigationBadges: badges },
         );
-        expect(dots(menu.container)).toEqual([expect.stringContaining('text-danger-text')]);
+        const [group] = dots(menu.container);
+        expect(dots(menu.container)).toHaveLength(1);
+        expect(group.split(' ')).toContain('text-danger');
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
@@ -386,6 +389,19 @@ describe('the topbar (U9)', () => {
         const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }).classList;
         expect([...search]).toEqual(expect.arrayContaining(['max-md:size-8', 'relative', 'hit-area']));
         expect(search).not.toContain('max-md:size-control');
+    });
+
+    it('divides the toggle from the breadcrumbs, and from nothing when none follow it', () => {
+        const divider = () => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="separator"]');
+        const { unmount } = renderLayout('/admin/categories/1/edit');
+        const crumbs = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Breadcrumb' });
+        expect(divider()!.compareDocumentPosition(crumbs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(divider()!.className, 'on a phone too, before the link back').not.toContain('max-sm:hidden');
+        unmount();
+
+        renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
+        expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' })).toBeTruthy();
+        expect(divider()).toBeNull();
     });
 
     it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {
