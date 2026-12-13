@@ -1,6 +1,10 @@
 package admin
 
 import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 
 	"halogenhq.dev/halogen"
@@ -52,7 +56,10 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 					// A moderator books a new venue, or fixes one's details,
 					// from the meetup.
 					CreateOptionForm().
-					EditOptionForm(),
+					EditOptionForm().
+					// A meetup fills the room it is in, and the organiser
+					// can still lower the capacity for a smaller event.
+					AfterStateUpdated(fillCapacity(m)),
 				form.NewTextInput(&m.Capacity).MinValue(1).Placeholder("Unlimited"),
 				// The website shows the blurb, so its images keep their public
 				// URLs, and it links the chapter's calendar feed for
@@ -133,4 +140,25 @@ func speakers(m *models.Meetup) *form.Repeater {
 		Cloneable().
 		Collapsible().
 		ColumnSpanFull()
+}
+
+// fillCapacity fills the meetup's capacity with its venue's, once the
+// organiser chooses one.
+func fillCapacity(m *models.Meetup) func(ctx context.Context, state *form.State) error {
+	return func(ctx context.Context, state *form.State) error {
+		venue, ok := state.Get(&m.VenueID)
+		if !ok || venue == nil {
+			return nil
+		}
+		room, err := model.Find[models.Venue](ctx, *venue)
+		switch {
+		case db.IsNotFound(err):
+			return nil
+		case err != nil:
+			return err
+		}
+		state.Set(&m.Capacity, &room.Capacity)
+
+		return nil
+	}
 }
