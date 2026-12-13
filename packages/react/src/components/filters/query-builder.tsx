@@ -13,7 +13,7 @@ import {
     type OrGroups,
     type Rule,
 } from '@halogenhq/core/query-builder';
-import { PlusIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { CheckboxMark, CHECKBOX_ITEM, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
@@ -184,7 +184,6 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                         disabled={full}
                         onClick={() => onChange(replacing(group, [...group, newRule(first)]))}
                     >
-                        <PlusIcon />
                         {t('table.filters.query_builder.add_rule')}
                     </Button>
                     {nests && (
@@ -195,7 +194,6 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                             disabled={full}
                             onClick={() => onChange(replacing(group, [...group, { or: [[newRule(first)]] }]))}
                         >
-                            <PlusIcon />
                             {t('table.filters.query_builder.add_or')}
                         </Button>
                     )}
@@ -264,7 +262,6 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
                     disabled={full}
                     onClick={() => onChange({ or: [...groups.or, [newRule(first)]] })}
                 >
-                    <PlusIcon />
                     {t('table.filters.query_builder.add_alternative')}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>

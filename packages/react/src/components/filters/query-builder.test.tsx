@@ -112,6 +112,16 @@ describe('the query builder', () => {
         expect(screen.getAllByRole('button', { name: t('table.filters.query_builder.add_or') })).toHaveLength(1);
     });
 
+    // P72 detail 14, as Add filter beside them: a labelled button draws no icon.
+    it('labels its add buttons without an icon', () => {
+        builder();
+        fireEvent.click(screen.getByRole('button', { name: t('table.filters.query_builder.add_or') }));
+        for (const name of ['add_rule', 'add_alternative'] as const) {
+            const button = screen.getAllByRole('button', { name: t(`table.filters.query_builder.${name}`) })[0];
+            expect(button.querySelector('svg')).toBeNull();
+        }
+    });
+
     it('keeps a rule and its focus in place as a rule before it goes (U14)', () => {
         builder({
             '0': { constraint: 'email', operator: 'contains', value: 'forge' },
