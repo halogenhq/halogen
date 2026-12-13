@@ -40,6 +40,7 @@ func (p *Panel[U]) Domain(domain string) *Panel[U] {
 	if !isHost(domain) {
 		p.checks.problem(fmt.Errorf("its domain %q isn't a host, such as write.example.com", domain))
 	}
+	p.checks.sets("Domain")
 	p.serving.domain = domain
 
 	return p

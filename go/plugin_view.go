@@ -17,8 +17,11 @@ import (
 // panel, as its setters and its plugins made it, as Filament's
 // Panel::getPath and Panel::hasPlugin.
 type PanelInfo struct {
-	ID        string
-	Path      string
+	ID   string
+	Path string
+	// Domain is the host that the panel answers on alone, such as
+	// write.example.com, empty for a panel on every host.
+	Domain    string
 	BrandName string
 	// Renderer is the renderer that draws the panel's pages, nil for none,
 	// whose ID names it, as a plugin's asset module does, and whose stubs
@@ -62,6 +65,7 @@ func (p *Panel[U]) Info() PanelInfo {
 	info := PanelInfo{
 		ID:        p.id,
 		Path:      p.path,
+		Domain:    p.serving.domain,
 		BrandName: p.brandName,
 		Renderer:  p.renderer,
 		Locale:    p.languages.panelLocale,

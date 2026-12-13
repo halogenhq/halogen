@@ -63,6 +63,7 @@ func (p *Panel[U]) ResetPasswordRouteSlug(slug string) *Panel[U] {
 // RegistrationRouteSlug sets the path segment of the sign-up page that
 // Registration offers, register unless set.
 func (p *Panel[U]) RegistrationRouteSlug(slug string) *Panel[U] {
+	p.checks.sets("RegistrationRouteSlug")
 	p.account.registrationSlug = p.accountSlug(slug)
 
 	return p
