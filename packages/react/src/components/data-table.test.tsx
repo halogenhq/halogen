@@ -279,6 +279,8 @@ describe('cards', () => {
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
         const meta = within(card).getByRole('definition');
         expect(meta.closest('dl')!.className).toContain('items-baseline');
+        // Within a pair, an icon or a swatch centres on its label, since its baseline is its bottom edge.
+        expect(meta.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
     });
