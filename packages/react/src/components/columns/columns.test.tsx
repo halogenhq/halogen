@@ -118,6 +118,24 @@ describe('TextColumnCell', () => {
         expect(screen.getByRole('button', { name: 'Show 2 more' }).getAttribute('aria-expanded')).toBe('false');
     });
 
+    // P72 audit 7: a badge is core's status badge, a small rounded rectangle, in its value's color or else gray.
+    it('shows each item of a badge column as a status badge', () => {
+        render(
+            <TextColumnCell
+                column={{ ...base, badge: true, colors: [{ value: 'review', color: 'warning' }] }}
+                value={['review', 'draft']}
+                record={{}}
+            />,
+        );
+        const review = screen.getByText('review').closest('[data-halogen-badge]');
+        expect(review?.className.split(' ')).toContain('status-badge');
+        expect(review?.getAttribute('data-halogen-color')).toBe('warning');
+        expect(review?.hasAttribute('data-slot')).toBe(false);
+        expect(screen.getByText('draft').closest('[data-halogen-badge]')?.getAttribute('data-halogen-color')).toBe(
+            'gray',
+        );
+    });
+
     it('sets the size, weight and font of the text', () => {
         const { container } = render(
             <TextColumnCell

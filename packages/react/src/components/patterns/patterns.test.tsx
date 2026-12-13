@@ -22,7 +22,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-/** A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries. */
+// A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries.
 function windowBelow(width: string) {
     vi.spyOn(window, 'matchMedia').mockImplementation(
         (query) =>
@@ -49,7 +49,7 @@ describe('useIsBelow', () => {
     });
 });
 
-/** Whether each of the toolbar's controls is out of its row, in its "More" menu. */
+// Whether each of the toolbar's controls is out of its row, in its "More" menu.
 function outOfRow() {
     const toolbar = screen.getByRole('group', { name: 'Post actions' });
     return [...toolbar.querySelectorAll('[data-toolbar-item]')].map((item) => item.hasAttribute('data-overflow'));
@@ -72,6 +72,12 @@ describe('Toolbar', () => {
         expect(outOfRow()).toEqual([false, true, true]);
         expect(screen.getByRole('button', { name: 'Archive' }).closest('[inert]')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
+    });
+
+    // P72 audit 3: the "More" button is as high as the band of controls it ends.
+    it('sizes its "More" button by the control height', () => {
+        render(<Toolbar items={items} label="Post actions" />);
+        expect(screen.getByRole('button', { name: 'More' }).className.split(' ')).toContain('size-control');
     });
 
     it('hides its "More" button while every control fits', () => {
@@ -169,6 +175,10 @@ describe('StatusBadge and Banner', () => {
         );
         const badge = screen.getByText('In review').parentElement;
         expect(badge?.className).toContain('bg-warning-subtle');
+        expect(badge?.tagName).toBe('SPAN');
+        // P72 audit 7: core's pattern draws the badge whole, as a small rounded rectangle, not the registry's pill.
+        expect(badge?.className.split(' ')).toContain('status-badge');
+        expect(badge?.hasAttribute('data-slot')).toBe(false);
         expect(badge?.hasAttribute('data-halogen-badge')).toBe(true);
         expect(badge?.getAttribute('data-halogen-color')).toBe('warning');
         expect(screen.getByRole('alert').textContent).toContain('Not saved');
@@ -209,7 +219,10 @@ describe('FilterTrigger', () => {
                 <p>Form</p>
             </FilterTrigger>,
         );
-        expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+        const trigger = screen.getByRole('button', { name: 'Filters (1)' });
+        // P72 audits 1 and 3: the count is text after the label, and the button is one control high.
+        expect(trigger.querySelector('.filter-count')?.textContent).toBe('1');
+        expect(trigger.className.split(' ')).toContain('h-control');
         fireEvent.click(screen.getByRole('button', { name: 'Remove Status: Draft' }));
         expect(onRemove).toHaveBeenCalledOnce();
     });
@@ -234,6 +247,10 @@ describe('SelectionBar', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
         expect(onSelect).toHaveBeenCalledOnce();
         expect(onClear).toHaveBeenCalledOnce();
+        expect(bar.className.split(' ')).toContain('selection-bar');
+        expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain(
+            'size-control-sm',
+        );
     });
 });
 

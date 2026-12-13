@@ -1,9 +1,8 @@
 import { colorClass, type Color } from '@halogenhq/core';
 import type { ReactNode } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 
-/** A record's state in a schema colour's subtle tint, with an optional icon before it. */
+// A span with core's pattern rather than the registry's pill Badge, whose radius the pattern can't win over.
 export function StatusBadge({
     color = 'gray',
     icon,
@@ -16,13 +15,13 @@ export function StatusBadge({
     children: ReactNode;
 }) {
     return (
-        <Badge
+        <span
             data-halogen-badge=""
             data-halogen-color={color}
             className={cn('status-badge', colorClass(color, 'subtle'), className)}
         >
             {icon}
             <span data-status-badge-label="">{children}</span>
-        </Badge>
+        </span>
     );
 }

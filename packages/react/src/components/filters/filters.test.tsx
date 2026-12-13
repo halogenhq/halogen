@@ -8,10 +8,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect } from '@/components/filters/filter-select';
+import { FiltersButton } from '@/components/filters/filters-button';
 
 afterEach(cleanup);
 
-/** Renders a filter over its value in React state, labelled by a heading as the filters' form labels it. */
+// Renders a filter over its value in React state, labelled by a heading as the filters' form labels it.
 function Filtered({ filter, initial, control }: { filter: Filter; initial?: FilterValue; control: typeof DateFilter }) {
     const [value, setValue] = useState(initial);
     const Control = control;
@@ -108,5 +109,19 @@ describe('FilterCombobox', () => {
         await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
         fireEvent.input(search, { target: { value: 'zz' } });
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
+    });
+});
+
+// P72 audits 1 and 3: the count is quiet text after the label, which the button's name says, at the control height.
+describe('FiltersButton', () => {
+    it('counts the filters that apply as text after its label, on a phone too', () => {
+        render(<FiltersButton values={{ featured: '1', status: ['draft'] }} />);
+        const button = screen.getByRole('button', { name: 'Filters (2)' });
+        expect(button.querySelector('.filter-count')?.textContent).toBe('2');
+        expect(button.querySelector('[data-slot="badge"]')).toBeNull();
+        expect(button.className.split(' ')).toContain('h-control');
+        cleanup();
+        render(<FiltersButton values={{}} />);
+        expect(screen.getByRole('button', { name: 'Filters' }).querySelector('.filter-count')).toBeNull();
     });
 });

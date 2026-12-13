@@ -121,6 +121,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Dark mode's primary solid and hover keep 85 % of the brand's chroma, in the default theme (`#4c6cd9`) and in `Colors`' derived shades in both editions.
 - Action triggers take the density's control heights, and a page header's and a relation manager's header actions the default one, as a list's toolbar actions do.
 - An action in a link's view is a neutral ghost button, colored and carrying `data-halogen-color` only when the action sets a color.
+- `StatusBadge`, a text column's or entry's badges and the filters form's change count are small rounded rectangles rather than pills, and `StatusBadge` is a plain `span`.
+- The Filters button's count is text after its label, and the selection bar is one control high, so selecting a row moves nothing.
 
 ### Removed
 
