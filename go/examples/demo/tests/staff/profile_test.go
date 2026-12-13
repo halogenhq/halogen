@@ -35,3 +35,28 @@ func TestOnlyTheProfileTellsWhenTheEmailWasVerified(t *testing.T) {
 	admin.Get(fmt.Sprintf("/admin/forge/staff/%d", invitee.ID)).AssertOK().AssertProp("record.email_verified_at", nil)
 	admin.Get(fmt.Sprintf("/admin/forge/staff/%d/edit", invitee.ID)).AssertOK().AssertPropMissing("record.email_verified_at")
 }
+
+func TestAColleaguesSettingsReadDownTabsWhoseBeatsCountTheSectionsTheyCover(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	admin := as(client, member(t, client, models.RoleAdmin))
+	editor := member(t, client, models.RoleEditor)
+	edit := fmt.Sprintf("/admin/forge/staff/%d", editor.ID)
+
+	page := admin.Get(edit+"/edit").AssertOK().
+		AssertProp("resource.form.components.0.vertical", true).
+		AssertProp("resource.form.components.0.children.2.label", "Beats").
+		AssertProp("resource.form.components.0.children.2.badgeCount", "categories")
+	if beats := page.Prop[[]any]("record.categories"); len(beats) != 2 {
+		t.Errorf("the editor covers %v", beats)
+	}
+	tutorials, err := model.Query[models.Category]().WhereEq("slug", "tutorials").WhereEq("publication_id", 1).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin.WithoutRedirects().PatchJSON(edit, map[string]any{"name": editor.Name, "email": editor.Email, "categories": []string{fmt.Sprint(tutorials.ID)}}).AssertFound()
+	covered, err := model.Related[models.Category](editor, "categories").Pluck[string](ctx, "slug")
+	if err != nil || len(covered) != 1 || covered[0] != "tutorials" {
+		t.Errorf("the editor covers %v: %v", covered, err)
+	}
+}
