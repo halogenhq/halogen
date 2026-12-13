@@ -44,9 +44,15 @@
     }
 }
 
-/* The inner edge marks selection even on an icon-only segment. Focus keeps the outer ring. */
+/*
+ * The pressed fill marks the selected segment. Forced colours drop the fill and every shadow, so there an outline
+ * inside the border marks it, apart from the focus ring outside.
+ */
 @utility selected-segment {
-    @apply inset-ring-2;
+    @media (forced-colors: active) {
+        outline: 2px solid;
+        outline-offset: -4px;
+    }
 }
 
 @utility fields-fill {

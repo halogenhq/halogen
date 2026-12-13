@@ -12,10 +12,14 @@ async function compiled(name: string, candidate: string) {
     return styles.build([candidate]);
 }
 
-it('marks the pressed segment inside its edge, leaving the focus ring outside', async () => {
+// A second frame in the text's colour inside the pressed fill read as a focus ring.
+it('marks the pressed segment by its fill, and inside its edge only where forced colours drop the fill', async () => {
     const css = await compiled('fields', 'data-pressed:selected-segment');
     expect(css).toContain('[data-pressed]');
-    expect(css).toContain('inset 0 0 0 2px var(--tw-inset-ring-color, currentcolor)');
+    expect(css).not.toContain('inset 0 0 0 2px');
+    expect(css).toMatch(
+        /@media \(forced-colors: active\) \{[^{}]*\[data-pressed\] \{\s*outline: 2px solid;\s*outline-offset: -4px;/,
+    );
 });
 
 // P72 audit 7: a status is a small rounded rectangle, never a pill, drawn whole by the pattern.
