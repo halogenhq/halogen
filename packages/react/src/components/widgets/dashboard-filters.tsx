@@ -57,7 +57,7 @@ export function DashboardFilterTrigger(props: Props) {
             onOpenChange={setOpen}
         >
             <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
-                <Button type="submit" className={cn('self-end', colorClass('primary', 'solid'))}>
+                <Button type="submit" className={cn('h-control self-end', colorClass('primary', 'solid'))}>
                     {t('widgets.filters.apply')}
                 </Button>
             </FiltersForm>

@@ -119,7 +119,7 @@ export function DiscussionComposer({
                 <Button
                     type="submit"
                     size="sm"
-                    className={colorClass('primary', 'solid')}
+                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
                     disabled={sending || value.trim() === ''}
                 >
                     {submitLabel}

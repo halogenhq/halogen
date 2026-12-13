@@ -61,7 +61,7 @@ export function FileDropZone({
             onBlur={onBlur}
             render={
                 replacing ? (
-                    <Button type="button" variant="outline" size="sm" className={controlSurface} />
+                    <Button type="button" variant="outline" size="sm" className={cn('h-control-sm', controlSurface)} />
                 ) : (
                     <Button type="button" variant="link" className="h-auto p-0 text-primary-text" />
                 )

@@ -159,7 +159,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
-                                                className={controlSurface}
+                                                className={cn('h-control-sm', controlSurface)}
                                             />
                                         }
                                     >
@@ -172,7 +172,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
-                                                className={controlSurface}
+                                                className={cn('h-control-sm', controlSurface)}
                                             />
                                         }
                                     >
@@ -186,7 +186,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
-                                                className={controlSurface}
+                                                className={cn('h-control-sm', controlSurface)}
                                             />
                                         }
                                     >
@@ -199,12 +199,17 @@ export function ImageEditor({ file, component, onDone }: Props) {
                     </ImageCropper>
                 )}
                 <DialogFooter>
-                    <Button type="button" variant="outline" className={controlSurface} onClick={() => onDone(null)}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => onDone(null)}
+                    >
                         {t('forms.fields.file_upload.editor.cancel')}
                     </Button>
                     <Button
                         type="button"
-                        className={colorClass('primary', 'solid')}
+                        className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={!crop}
                         onClick={() => crop && onDone(crop)}
                     >

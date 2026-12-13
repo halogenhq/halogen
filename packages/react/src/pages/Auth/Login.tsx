@@ -9,6 +9,7 @@ import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -75,7 +76,7 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
                         <Button
                             key={provider.name}
                             variant="outline"
-                            className={controlSurface}
+                            className={cn('h-control', controlSurface)}
                             render={<a href={provider.url} />}
                         >
                             {provider.icon && <Icon name={provider.icon} />}

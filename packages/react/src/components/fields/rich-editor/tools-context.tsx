@@ -154,7 +154,7 @@ function LinkPopover({
                                 {t('forms.fields.editor.unlink')}
                             </Button>
                         )}
-                        <Button type="submit" size="sm" className={colorClass('primary', 'solid')}>
+                        <Button type="submit" size="sm" className={cn('h-control-sm', colorClass('primary', 'solid'))}>
                             {t('forms.fields.editor.apply')}
                         </Button>
                     </div>

@@ -135,7 +135,11 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
                 {state.description && <p className="empty-state-description">{state.description}</p>}
             </div>
             {state.action && (
-                <Button variant="outline" className={controlSurface} render={<Link href={state.action.url} />}>
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    render={<Link href={state.action.url} />}
+                >
                     {state.action.label}
                 </Button>
             )}

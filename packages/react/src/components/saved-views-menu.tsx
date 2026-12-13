@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsRequesting } from '@/lib/writes';
 import { controlSurface, fieldSurface } from '@/components/fields/control-state';
@@ -89,7 +90,7 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" className={controlSurface} />}>
+                <DropdownMenuTrigger render={<Button variant="outline" className={cn('h-control', controlSurface)} />}>
                     <span className="max-w-40 truncate">
                         {active ? t('table.views.trigger', { name: active.name }) : t('table.views.label')}
                     </span>
@@ -303,7 +304,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         <Button
                             type="button"
                             variant="outline"
-                            className={controlSurface}
+                            className={cn('h-control', controlSurface)}
                             disabled={processing}
                             onClick={() => setOpen(false)}
                         >
@@ -311,7 +312,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         </Button>
                         <Button
                             type="submit"
-                            className={colorClass('primary', 'solid')}
+                            className={cn('h-control', colorClass('primary', 'solid'))}
                             disabled={!name.trim() || requesting || processing}
                             aria-busy={processing || undefined}
                         >

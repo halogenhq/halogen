@@ -24,7 +24,7 @@ export default function ResetPassword(props: Props) {
 function Expired({ url }: { url: string }) {
     const t = useTranslator();
     return (
-        <Button className={cn('w-full', colorClass('primary', 'solid'))} render={<Link href={url} />}>
+        <Button className={cn('h-control w-full', colorClass('primary', 'solid'))} render={<Link href={url} />}>
             {t('auth.password_reset.expired.action')}
         </Button>
     );

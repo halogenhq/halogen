@@ -145,7 +145,7 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
                         type="button"
                         size="sm"
                         variant={action.color === 'danger' ? 'destructive' : 'outline'}
-                        className={action.color === 'danger' ? undefined : controlSurface}
+                        className={cn('h-control-sm', action.color !== 'danger' && controlSurface)}
                         disabled={runner.running === endpoint}
                         onClick={() => runner.run(action, endpoint, triggers.current[action.name] ?? null)}
                     >
@@ -183,16 +183,24 @@ function AppAuthentication({ base, app }: { base: string; app: AppAuthentication
             {app.isEnabled ? (
                 <>
                     {app.isRecoverable && app.canRegenerateRecoveryCodes && (
-                        <Button variant="outline" className={controlSurface} onClick={() => setDialog('regenerate')}>
+                        <Button
+                            variant="outline"
+                            className={cn('h-control', controlSurface)}
+                            onClick={() => setDialog('regenerate')}
+                        >
                             {t('auth.multi_factor.recovery_codes.regenerate')}
                         </Button>
                     )}
-                    <Button variant="outline" className={controlSurface} onClick={() => setDialog('disable')}>
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => setDialog('disable')}
+                    >
                         {t('auth.multi_factor.disable')}
                     </Button>
                 </>
             ) : (
-                <Button className={colorClass('primary', 'solid')} onClick={() => setDialog('set-up')}>
+                <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={() => setDialog('set-up')}>
                     {t('auth.multi_factor.app.set_up')}
                 </Button>
             )}
@@ -282,7 +290,7 @@ function AppSetUp({ base, length, onDone }: { base: string; length: number; onDo
                             <Button
                                 variant="outline"
                                 size="icon"
-                                className={controlSurface}
+                                className={cn('size-control', controlSurface)}
                                 aria-label={t('auth.multi_factor.recovery_codes.copy')}
                                 onClick={() => void copyText(secret.secret, t)}
                             >
@@ -345,7 +353,7 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
         >
             <Button
                 variant={email.isEnabled ? 'outline' : 'default'}
-                className={email.isEnabled ? controlSurface : colorClass('primary', 'solid')}
+                className={cn('h-control', email.isEnabled ? controlSurface : colorClass('primary', 'solid'))}
                 onClick={() => {
                     setOpen(true);
                     send();
@@ -410,7 +418,7 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
         >
             <Button
                 variant={passkeys.length > 0 ? 'outline' : 'default'}
-                className={passkeys.length > 0 ? controlSurface : colorClass('primary', 'solid')}
+                className={cn('h-control', passkeys.length > 0 ? controlSurface : colorClass('primary', 'solid'))}
                 onClick={() => setAdding(true)}
             >
                 {t('auth.multi_factor.passkey.add')}

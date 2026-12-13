@@ -241,7 +241,11 @@ export function BuilderField(props: Props) {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={cn('w-fit', addAlignment(component.addActionAlignment), controlSurface)}
+                                className={cn(
+                                    'h-control-sm w-fit',
+                                    addAlignment(component.addActionAlignment),
+                                    controlSurface,
+                                )}
                                 id={items.length === 0 ? id : undefined}
                             />,
                             <>

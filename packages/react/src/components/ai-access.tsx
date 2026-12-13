@@ -157,7 +157,11 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
                     <FieldDescription>{t('ai.tokens.description')}</FieldDescription>
                 </div>
                 {state.newToken && (
-                    <Button variant="outline" className={controlSurface} onClick={() => setCreating(true)}>
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => setCreating(true)}
+                    >
                         {t('ai.tokens.new')}
                     </Button>
                 )}
@@ -555,7 +559,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 <Button
                     variant="outline"
                     size="icon"
-                    className={controlSurface}
+                    className={cn('size-control', controlSurface)}
                     aria-label={`${t('ai.copy')} ${label}`}
                     onClick={() => void copyText(value, t)}
                 >
@@ -575,7 +579,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 {copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
             </FieldGroup>
             <DialogFooter>
-                <Button className={colorClass('primary', 'solid')} onClick={onDone}>
+                <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={onDone}>
                     {t('ai.tokens.done')}
                 </Button>
             </DialogFooter>

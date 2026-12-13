@@ -192,7 +192,7 @@ function Failed({ prop }: { prop: string }) {
             <Button
                 variant="outline"
                 size="sm"
-                className={controlSurface}
+                className={cn('h-control-sm', controlSurface)}
                 onClick={() => router.reload({ only: [prop] })}
             >
                 {t('widgets.retry')}

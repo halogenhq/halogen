@@ -2,6 +2,7 @@ import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/ui/button';
 import type { RecordChange } from '@/hooks/use-live-record';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -27,7 +28,13 @@ export function RecordChangedBanner({
         <Banner
             tone="warning"
             actions={
-                <Button type="button" variant="outline" size="sm" className={controlSurface} onClick={onReview}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={cn('h-control-sm', controlSurface)}
+                    onClick={onReview}
+                >
                     {t('realtime.review_changes')}
                 </Button>
             }

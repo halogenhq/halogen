@@ -7,6 +7,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export function AddFilterMenu({ filters, onAdd }: { filters: Filter[]; onAdd: (name: string) => void }) {
@@ -14,7 +15,9 @@ export function AddFilterMenu({ filters, onAdd }: { filters: Filter[]; onAdd: (n
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                render={<Button type="button" variant="outline" size="sm" className={controlSurface} />}
+                render={
+                    <Button type="button" variant="outline" size="sm" className={cn('h-control-sm', controlSurface)} />
+                }
             >
                 {t('table.filters.add')}
             </DropdownMenuTrigger>

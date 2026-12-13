@@ -181,7 +181,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={controlSurface}
+                        className={cn('h-control-sm', controlSurface)}
                         disabled={full}
                         onClick={() => onChange(replacing(group, [...group, newRule(first)]))}
                     >

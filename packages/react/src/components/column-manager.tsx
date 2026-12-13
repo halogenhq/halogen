@@ -103,7 +103,7 @@ export function ColumnManager({
     const leave = useEffectEvent(flush);
     useEffect(() => () => leave(), []);
     const trigger = (
-        <Button variant="outline" className={cn(controlSurface, className)}>
+        <Button variant="outline" className={cn('h-control', controlSurface, className)}>
             {t('table.columns')}
         </Button>
     );
@@ -131,7 +131,7 @@ export function ColumnManager({
             <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
                 <Button
                     variant="outline"
-                    className={cn(controlSurface, className)}
+                    className={cn('h-control', controlSurface, className)}
                     aria-haspopup="dialog"
                     onClick={() => change(true)}
                 >
@@ -284,7 +284,12 @@ function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): Reac
             <Button variant="ghost" size="sm" disabled={isDefault} onClick={onReset}>
                 {t('table.layout.reset')}
             </Button>
-            <Button size="sm" className={colorClass('primary', 'solid')} disabled={!isChanged} onClick={onApply}>
+            <Button
+                size="sm"
+                className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                disabled={!isChanged}
+                onClick={onApply}
+            >
                 {t('table.layout.apply')}
             </Button>
         </div>

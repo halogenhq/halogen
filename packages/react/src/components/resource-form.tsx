@@ -317,7 +317,7 @@ function DraftedForm({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={controlSurface}
+                                className={cn('h-control-sm', controlSurface)}
                                 onClick={retry}
                             >
                                 {t('network.retry')}
@@ -334,7 +334,7 @@ function DraftedForm({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={controlSurface}
+                                className={cn('h-control-sm', controlSurface)}
                                 onClick={() => {
                                     rememberDraft(key, store.fields, null, record?.version);
                                     onDiscard();

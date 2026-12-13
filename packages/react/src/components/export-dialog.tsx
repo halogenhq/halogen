@@ -10,6 +10,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -161,14 +162,14 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                 <DialogFooter>
                     <Button
                         variant="outline"
-                        className={controlSurface}
+                        className={cn('h-control', controlSurface)}
                         disabled={processing}
                         onClick={() => onOpenChange(false)}
                     >
                         {t('actions.cancel')}
                     </Button>
                     <Button
-                        className={colorClass('primary', 'solid')}
+                        className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={columns.length === 0 || processing}
                         aria-busy={processing || undefined}
                         onClick={submit}

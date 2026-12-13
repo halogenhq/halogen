@@ -176,7 +176,7 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                         <Button
                             type="submit"
                             size="sm"
-                            className={cn('ms-auto', colorClass('primary', 'solid'))}
+                            className={cn('h-control-sm ms-auto', colorClass('primary', 'solid'))}
                             disabled={changes === 0}
                         >
                             {t('table.filters.apply')}

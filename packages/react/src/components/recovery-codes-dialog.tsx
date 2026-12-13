@@ -7,6 +7,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { copyText } from '@/lib/clipboard';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -34,15 +35,23 @@ export function RecoveryCodesDialog() {
                     ))}
                 </ul>
                 <DialogFooter>
-                    <Button variant="outline" className={controlSurface} onClick={() => void copyText(text, t)}>
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => void copyText(text, t)}
+                    >
                         <CopyIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.copy')}
                     </Button>
-                    <Button variant="outline" className={controlSurface} onClick={() => download(text)}>
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => download(text)}
+                    >
                         <DownloadIcon data-icon="inline-start" aria-hidden />
                         {t('auth.multi_factor.recovery_codes.download')}
                     </Button>
-                    <Button className={colorClass('primary', 'solid')} onClick={() => setSaved(codes)}>
+                    <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={() => setSaved(codes)}>
                         {t('auth.multi_factor.recovery_codes.saved')}
                     </Button>
                 </DialogFooter>

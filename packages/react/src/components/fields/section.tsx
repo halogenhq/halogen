@@ -129,7 +129,7 @@ export function SectionLayout({
                         <Button
                             type="button"
                             variant="outline"
-                            className={controlSurface}
+                            className={cn('h-control', controlSurface)}
                             disabled={saving}
                             onClick={onSave}
                         >

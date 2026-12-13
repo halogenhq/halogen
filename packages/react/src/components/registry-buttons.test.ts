@@ -50,11 +50,12 @@ function compositions(): Composition[] {
                             ts.isPropertyAssignment(prop) && prop.name.getText() === name,
                     );
                 const variant = property('variant')?.initializer;
+                const size = property('size')?.initializer;
                 if (variant && ts.isStringLiteral(variant) && variant.text === 'outline')
                     found.push({
                         at: at(node),
                         variant: 'outline',
-                        size: 'default',
+                        size: !size ? 'default' : ts.isStringLiteral(size) ? size.text : '',
                         className: property('className')?.initializer.getText() ?? '',
                     });
             }
@@ -88,5 +89,23 @@ describe('every registry button that the renderer composes', () => {
             ({ variant, className }) => variant === 'default' && !/colorClass\([^)]*'solid'\)/.test(className),
         );
         expect(clipped.map(({ at }) => at)).toEqual([]);
+    });
+
+    // P72: the registry's sizes are fixed, so a button would keep 28 px under a coarse pointer and 32 px in the compact
+    // density beside controls that follow them.
+    it("sizes an outline and a default button by the density's token for its size", () => {
+        const tokens: Record<string, RegExp> = {
+            default: /(^|['\s])(min-)?h-control(['\s]|$)/,
+            sm: /(^|['\s])h-control-sm(['\s]|$)/,
+            lg: /(^|['\s])h-control-lg(['\s]|$)/,
+            icon: /(^|['\s])size-control(['\s]|$)/,
+            'icon-sm': /(^|['\s])size-control-sm(['\s]|$)/,
+            'icon-lg': /(^|['\s])size-control-lg(['\s]|$)/,
+        };
+        const fixed = all.filter(
+            ({ variant, size, className }) =>
+                (variant === 'outline' || variant === 'default') && tokens[size] && !tokens[size].test(className),
+        );
+        expect(fixed.map(({ at }) => at)).toEqual([]);
     });
 });

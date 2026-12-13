@@ -309,7 +309,7 @@ export function AddButton({
             type="button"
             variant="outline"
             size="sm"
-            className={cn('w-fit', addAlignment(alignment), controlSurface)}
+            className={cn('h-control-sm w-fit', addAlignment(alignment), controlSurface)}
             id={id}
             onClick={onClick}
         >

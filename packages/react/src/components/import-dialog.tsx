@@ -215,14 +215,14 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                     </Button>
                     <Button
                         variant="outline"
-                        className={controlSurface}
+                        className={cn('h-control', controlSurface)}
                         disabled={processing}
                         onClick={() => onOpenChange(false)}
                     >
                         {t('actions.cancel')}
                     </Button>
                     <Button
-                        className={colorClass('primary', 'solid')}
+                        className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={!file || processing}
                         aria-busy={processing || undefined}
                         onClick={submit}

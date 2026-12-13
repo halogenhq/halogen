@@ -26,7 +26,10 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
         <div className="flex flex-col gap-3">
             <MultiFactorAuthentication state={multiFactorAuthentication} />
             {continueUrl ? (
-                <Button className={cn('w-full', colorClass('primary', 'solid'))} render={<Link href={continueUrl} />}>
+                <Button
+                    className={cn('h-control w-full', colorClass('primary', 'solid'))}
+                    render={<Link href={continueUrl} />}
+                >
                     {t('auth.multi_factor.set_up.continue')}
                 </Button>
             ) : (

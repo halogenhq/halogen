@@ -102,7 +102,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={cn('w-fit', controlSurface)}
+                        className={cn('h-control-sm w-fit', controlSurface)}
                         id={rows.length === 0 ? id : undefined}
                         onClick={() => setRows([...rows, { id: (lastRow += 1), key: '', value: '' }])}
                     >

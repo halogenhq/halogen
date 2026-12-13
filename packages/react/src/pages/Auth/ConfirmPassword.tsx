@@ -7,6 +7,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
@@ -96,7 +97,7 @@ export default function ConfirmPassword({
                         <Button
                             key={other.id}
                             variant="outline"
-                            className={controlSurface}
+                            className={cn('h-control', controlSurface)}
                             render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
                         >
                             {other.label}

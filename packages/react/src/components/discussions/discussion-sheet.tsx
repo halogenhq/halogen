@@ -208,7 +208,7 @@ export function DiscussionSheet({
                         <Button
                             variant="outline"
                             size="sm"
-                            className={cn('mb-4 w-full', controlSurface)}
+                            className={cn('h-control-sm mb-4 w-full', controlSurface)}
                             onClick={() => void older()}
                         >
                             {t('discussions.load_older')}
