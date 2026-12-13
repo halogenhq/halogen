@@ -49,3 +49,10 @@ it('pulls a row of line tabs back to its first label', async () => {
     const css = await compiled('tab-row', 'tab-row');
     expect(css).toContain('margin-inline-start: calc(-3px - 1px - 0.375rem);');
 });
+
+// Its controls are the small height, so the padding keeps them off the edge in both densities.
+it("pads the selection bar's controls off its edge", () => {
+    const bar = utility(pattern('selection-bar'), 'selection-bar');
+    expect(bar).toMatch(/@apply [^;]*\bpy-0\.5\b/);
+    expect(bar).toMatch(/@apply [^;]*\bpe-0\.5\b/);
+});

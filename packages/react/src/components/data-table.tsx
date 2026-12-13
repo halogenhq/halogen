@@ -109,7 +109,7 @@ import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-t
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazy(() =>
@@ -837,7 +837,9 @@ function ListTable({
             onOpenChange={(open) => setViewOpen(open ? place : null)}
             presentation={narrow ? 'sheet' : 'popover'}
         >
-            <PopoverTrigger render={<Button variant="outline" className={cn('h-control', className)} />}>
+            <PopoverTrigger
+                render={<Button variant="outline" className={cn('h-control', controlSurface, className)} />}
+            >
                 <Settings2Icon aria-hidden="true" />
                 {t('table.view')}
                 {place === 'narrow' && activeFilters > 0 && (

@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 type Props = {
     records: Records;
@@ -126,7 +126,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
-                                    className="size-control-sm"
+                                    className={cn('size-control-sm', controlSurface)}
                                     aria-label={t('table.pagination.first')}
                                     disabled={!extremes.first}
                                     onClick={() => extremes.first && turn(extremes.first)}
@@ -137,7 +137,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-control-sm"
+                                className={cn('h-control-sm', controlSurface)}
                                 disabled={!previous}
                                 onClick={() => previous && turn(previous)}
                             >
@@ -165,7 +165,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-control-sm"
+                                className={cn('h-control-sm', controlSurface)}
                                 disabled={!next}
                                 onClick={() => next && turn(next)}
                             >
@@ -176,7 +176,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
-                                    className="size-control-sm"
+                                    className={cn('size-control-sm', controlSurface)}
                                     aria-label={t('table.pagination.last')}
                                     disabled={!extremes.last}
                                     onClick={() => extremes.last && turn(extremes.last)}

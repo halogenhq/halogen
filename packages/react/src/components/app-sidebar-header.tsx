@@ -7,6 +7,7 @@ import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
+import { controlSurface } from '@/components/fields/control-state';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
 import {
@@ -21,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
@@ -120,7 +122,7 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             aria-haspopup="dialog"
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
-            className="bg-card text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start"
+            className={cn(controlSurface, 'text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start')}
         >
             <SearchIcon aria-hidden="true" />
             <span className="max-md:sr-only">{t('layout.search')}</span>

@@ -1,5 +1,6 @@
 import { FilterIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
@@ -37,7 +38,9 @@ export function FilterTrigger({
     return (
         <div className={cn('flex min-w-0 flex-col gap-2', className)}>
             <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={onOpenChange}>
-                <PopoverTrigger render={<Button variant="outline" className="h-control self-start" />}>
+                <PopoverTrigger
+                    render={<Button variant="outline" className={cn('h-control self-start', controlSurface)} />}
+                >
                     <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
                     {label}
                     {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops

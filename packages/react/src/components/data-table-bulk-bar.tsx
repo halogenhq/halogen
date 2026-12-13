@@ -8,7 +8,7 @@ import type {
     TableQuery,
 } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
-import { recordsTotal, selectionCount } from '@halogenhq/core/table';
+import { isOfferedOnPage, recordsTotal, selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { Fragment, useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
@@ -187,12 +187,12 @@ export function DataTableBulkBar({
         total <= maxSelectableRecords &&
         table.getIsAllPageRowsSelected();
 
-    /** An action of the toolbar, as a button in its row at the row's height, and an item of its "More" menu. */
+    // A toolbar's action is the row's height, and a bulk action the small one, which the selection bar pads.
     const actionItem = (action: Action, state: RecordActionState, bulk: boolean): ToolbarItem => ({
         key: action.name,
         control: (
             <ActionTrigger
-                action={{ ...action, size: action.size ?? 'md' }}
+                action={{ ...action, size: action.size ?? (bulk ? 'sm' : 'md') }}
                 state={state}
                 view="button"
                 bulk={bulk}
@@ -255,7 +255,9 @@ export function DataTableBulkBar({
         );
     }
 
-    const bulkActions = actionsOf(resource.table.toolbarActions).filter((action) => !action.isResourceAction);
+    const bulkActions = actionsOf(resource.table.toolbarActions).filter(
+        (action) => !action.isResourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
+    );
     return (
         <>
             <SelectionBar

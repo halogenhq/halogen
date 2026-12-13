@@ -29,26 +29,31 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
             aria-label={t('table.tabs', { label })}
             className="tab-row max-w-full overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-9"
         >
-            {tabs.map((tab) => (
-                <TabsTrigger
-                    key={tab.name}
-                    value={tab.name}
-                    data-halogen-tab={tab.name}
-                    data-halogen-state={tab.name === active ? 'active' : 'inactive'}
-                >
-                    {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
-                    {tab.label}
-                    {tab.badgeCount && counts?.[tab.name] !== undefined && (
-                        <span
-                            data-halogen-badge=""
-                            data-halogen-color={tab.badgeColor ?? undefined}
-                            className={cn('status-badge', colorClass(tab.badgeColor ?? 'gray', 'subtle'))}
-                        >
-                            {badge(counts[tab.name])}
-                        </span>
-                    )}
-                </TabsTrigger>
-            ))}
+            {tabs.map((tab) => {
+                const count = counts?.[tab.name];
+                // A status colour marks records that wait, so an empty tab's count stays gray.
+                const color = count ? (tab.badgeColor ?? undefined) : undefined;
+                return (
+                    <TabsTrigger
+                        key={tab.name}
+                        value={tab.name}
+                        data-halogen-tab={tab.name}
+                        data-halogen-state={tab.name === active ? 'active' : 'inactive'}
+                    >
+                        {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
+                        {tab.label}
+                        {tab.badgeCount && count !== undefined && (
+                            <span
+                                data-halogen-badge=""
+                                data-halogen-color={color}
+                                className={cn('status-badge', colorClass(color ?? 'gray', 'subtle'))}
+                            >
+                                {badge(count)}
+                            </span>
+                        )}
+                    </TabsTrigger>
+                );
+            })}
         </TabsList>
     );
 }

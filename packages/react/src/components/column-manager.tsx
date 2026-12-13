@@ -25,7 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // How much an arrow key in a column's width field changes it, in pixels.
 const WIDTH_STEP = 16;
@@ -102,7 +102,7 @@ export function ColumnManager({
     const leave = useEffectEvent(flush);
     useEffect(() => () => leave(), []);
     const trigger = (
-        <Button variant="outline" className={className}>
+        <Button variant="outline" className={cn(controlSurface, className)}>
             {t('table.columns')}
         </Button>
     );
@@ -128,7 +128,12 @@ export function ColumnManager({
     if (managerLayout === 'modal') {
         return (
             <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
-                <Button variant="outline" className={className} aria-haspopup="dialog" onClick={() => change(true)}>
+                <Button
+                    variant="outline"
+                    className={cn(controlSurface, className)}
+                    aria-haspopup="dialog"
+                    onClick={() => change(true)}
+                >
                     {t('table.columns')}
                 </Button>
                 <ResponsiveDialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>

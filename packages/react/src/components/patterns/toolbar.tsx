@@ -1,5 +1,6 @@
 import { EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -41,11 +42,13 @@ type Props = {
     label?: string;
     // An action run from the menu returns the focus here.
     moreRef?: Ref<HTMLButtonElement>;
+    // The "More" button's height, the small one where the row's controls are small, as in the selection bar.
+    size?: 'sm' | 'md';
     className?: string;
 };
 
 // A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
-export function Toolbar({ items, primary, menuEnd, label, moreRef, className }: Props) {
+export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', className }: Props) {
     const t = useTranslator();
     const row = useRef<HTMLDivElement>(null);
     const [shown, setShown] = useState(items.length);
@@ -91,7 +94,21 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, className }: 
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         ref={moreRef}
-                        render={<Button variant="outline" size="icon" className="relative hit-area size-control" />}
+                        render={
+                            size === 'sm' ? (
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    className={cn('relative hit-area size-control-sm', controlSurface)}
+                                />
+                            ) : (
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    className={cn('relative hit-area size-control', controlSurface)}
+                                />
+                            )
+                        }
                         aria-label={t('actions.more')}
                     >
                         <EllipsisIcon aria-hidden="true" />

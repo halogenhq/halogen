@@ -132,6 +132,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An action in a link's view is a neutral ghost button, colored and carrying `data-halogen-color` only when the action sets a color.
 - `StatusBadge`, a text column's or entry's badges and the filters form's change count are small rounded rectangles rather than pills, and `StatusBadge` is a plain `span`.
 - The Filters button's count is text after its label, and the selection bar is one control high, so selecting a row moves nothing.
+- The selection bar offers the built-in bulk restore and force delete only while a record of the page is deleted, and the bulk delete only while one isn't, as Filament does by the trashed filter.
 - A list's toolbar and pager follow the density's control heights, 44 px on a coarse pointer, and its current page shows as a muted fill in a heavier weight.
 - A table's rows sit on the card under a header without a fill, whose labels are muted, and an unsorted column shows its sort arrows on hover or focus.
 - A list's tabs are line tabs with rectangular counts, and its New button, column manager, saved views and Add filter draw no icon.

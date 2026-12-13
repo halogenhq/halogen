@@ -14,6 +14,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -75,6 +76,21 @@ const LABELED_FROM: Record<ContainerSize, string> = {
     '7xl': 'hidden @7xl:inline',
 };
 
+// A built-in's icon stands for its label until the label shows, and then goes.
+const ICON_UNTIL: Record<ContainerSize, string> = {
+    xs: '@xs:hidden',
+    sm: '@sm:hidden',
+    md: '@md:hidden',
+    lg: '@lg:hidden',
+    xl: '@xl:hidden',
+    '2xl': '@2xl:hidden',
+    '3xl': '@3xl:hidden',
+    '4xl': '@4xl:hidden',
+    '5xl': '@5xl:hidden',
+    '6xl': '@6xl:hidden',
+    '7xl': '@7xl:hidden',
+};
+
 function onRecord(action: Action, state: RecordActionState | undefined): Action {
     if (!state) return action;
     return {
@@ -110,7 +126,9 @@ export function triggerButton(
                 size: size.label,
                 className: cn(
                     size.height,
-                    color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card',
+                    color && !style.outlined
+                        ? colorClass(color, 'solid')
+                        : [controlSurface, color && colorClass(color, 'outline')],
                     disabled,
                 ),
                 'aria-label': named,
@@ -131,7 +149,7 @@ export function triggerButton(
                 ? {
                       variant: 'outline',
                       size: size.icon,
-                      className: cn(size.square, color ? colorClass(color, 'outline') : 'bg-card', disabled),
+                      className: cn(size.square, controlSurface, color && colorClass(color, 'outline'), disabled),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
@@ -177,9 +195,7 @@ export function TriggerContent({
     const shownIcon = running ? <LoaderCircleIcon className="animate-spin" /> : icon;
     const text =
         view === 'iconButton' ? null : (
-            <span className={cn(style.labeledFrom && shownIcon ? LABELED_FROM[style.labeledFrom] : undefined)}>
-                {label}
-            </span>
+            <span className={cn(style.labeledFrom && icon ? LABELED_FROM[style.labeledFrom] : undefined)}>{label}</span>
         );
     return (
         <>
@@ -231,23 +247,25 @@ export function ActionTrigger({
     const { panel } = usePage().props;
     const t = useTranslator();
     const container = use(PopupContainer) ?? undefined;
-    const action = onRecord(schema, state);
-    const label = actionLabel(action, t, bulk, modelLabel);
-    const view = action.view ?? fallback;
+    const shown = onRecord(schema, state);
+    const label = actionLabel(shown, t, bulk, modelLabel);
+    const view = shown.view ?? fallback;
+    const builtin = builtinName(shown) !== undefined;
+    // Only an icon can stand for the label, so an action without one shows its label at every width.
+    const action = { ...shown, labeledFrom: builtin || shown.icon ? shown.labeledFrom : undefined };
+    const { labeledFrom } = action;
+    const hasIcon = builtin ? view === 'iconButton' || !!labeledFrom : !!action.icon;
+    const icon = hasIcon ? (
+        <ActionIcon
+            action={action}
+            className={builtin && view !== 'iconButton' && labeledFrom ? ICON_UNTIL[labeledFrom] : undefined}
+        />
+    ) : null;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
-    const tooltip =
-        state.tooltip ?? action.tooltip ?? (view === 'iconButton' || action.labeledFrom ? label : undefined);
+    const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
     const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined);
     if (inline) props.className = cn(props.className, 'relative hit-area');
-    const content = (
-        <TriggerContent
-            view={view}
-            style={action}
-            label={label}
-            icon={<ActionIcon action={action} labelled={view !== 'iconButton' && !action.labeledFrom} />}
-            running={running}
-        />
-    );
+    const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;
     if (reason) return <DisabledTrigger button={props} content={content} reason={reason} container={container} />;
     const trigger =

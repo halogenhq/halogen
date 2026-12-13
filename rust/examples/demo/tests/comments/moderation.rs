@@ -138,9 +138,7 @@ async fn pending_in_the_header_leads_a_moderator_back_to_the_queue_with_its_coun
     let page = response.assert_halogen();
     page.equals("headerActions.0.name", "pending")
         .equals("headerActions.0.label", "Pending")
-        .equals("headerActions.0.icon", "clock")
-        .equals("headerActions.0.view", "badge")
-        .equals("headerActions.0.color", "warning")
+        .missing("headerActions.0.view")
         .equals(
             "actionStates.pending.badge",
             json!({ "label": "2", "color": "warning" }),

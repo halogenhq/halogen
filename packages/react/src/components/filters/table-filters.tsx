@@ -19,6 +19,7 @@ import {
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
+import { controlSurface } from '@/components/fields/control-state';
 import { gridColumns, GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { QueryFilter } from '@/components/filters/query-filter';
@@ -82,7 +83,9 @@ export function FiltersPanel(props: FiltersProps) {
     if (!isCollapsible(props.layout)) return form;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
-            <CollapsibleTrigger render={<Button variant="outline" size="sm" className="self-start" />}>
+            <CollapsibleTrigger
+                render={<Button variant="outline" size="sm" className={cn('self-start', controlSurface)} />}
+            >
                 <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {open ? t('table.filters.hide') : t('table.filters.show')}
             </CollapsibleTrigger>

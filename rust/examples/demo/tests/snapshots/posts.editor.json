@@ -414,7 +414,6 @@
                   {
                     "name": "publish-now",
                     "label": "Publish now",
-                    "view": "link",
                     "requiresConfirmation": false
                   }
                 ]

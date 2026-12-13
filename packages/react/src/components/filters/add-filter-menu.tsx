@@ -1,4 +1,5 @@
 import type { Filter } from '@halogenhq/core';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -12,7 +13,9 @@ export function AddFilterMenu({ filters, onAdd }: { filters: Filter[]; onAdd: (n
     const t = useTranslator();
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" />}>
+            <DropdownMenuTrigger
+                render={<Button type="button" variant="outline" size="sm" className={controlSurface} />}
+            >
                 {t('table.filters.add')}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">

@@ -7,7 +7,7 @@ use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, 
 use app::admin::resources::PostResource;
 use app::models::{Post, Role, Stage, User};
 use halogen::action::ActionName;
-use halogen::action::{DeleteAction, EditAction, ViewAction};
+use halogen::action::{DeleteAction, EditAction};
 use halogen::testing::prelude::*;
 use laravel::http::client;
 use laravel::model::create;
@@ -35,7 +35,6 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
         .assert_halogen()
         .assert_header_action_visible::<Publish>()
         .assert_header_action_visible::<ChangeAuthor>()
-        .assert_header_action_visible::<ViewAction>()
         .assert_header_action_visible::<DeleteAction>()
         .equals("headerActions.2.name", "open-original")
         .equals("headerActions.3.name", "preview")

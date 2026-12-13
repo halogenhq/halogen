@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::api::ApiAccess;
 use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
@@ -850,9 +850,10 @@ impl PostResource {
     }
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
-    /// editing, as from its row, and previews it as the website will show it.
+    /// editing, as from its row, and previews it as the website will show it. The post's tabs lead
+    /// to its View page.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
+        Self::post_header(actions).add::<DeleteAction>()
     }
 
     /// A moderator reading the post files a comment on it from here.

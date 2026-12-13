@@ -1,6 +1,7 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
 import { use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { DataCell, RowsContext, SelectRowCheckbox } from '@/components/data-table-cells';
+import { disclosureToggle } from '@/components/fields/control-state';
 import * as grid from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -133,13 +134,13 @@ function Placed({
                         // width rather than to their longest word.
                         <div
                             data-column={title.name}
-                            className="min-w-0 grow basis-48 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 grow font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
                     )}
                     {badge && (
-                        <div data-column={badge.name} className="ms-auto shrink-0">
+                        <div data-column={badge.name} className="shrink-0">
                             <span className="sr-only">{badge.label}: </span>
                             {cell(badge, record)}
                         </div>
@@ -232,7 +233,9 @@ function CardPanel({
     if (!collapsible) return <div className={surface}>{children}</div>;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-start gap-2">
-            <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" className="-ms-2" />}>
+            <CollapsibleTrigger
+                render={<Button type="button" variant="ghost" size="sm" className={cn('-ms-2', disclosureToggle)} />}
+            >
                 {t(open ? 'table.panel.hide' : 'table.panel.show')}
             </CollapsibleTrigger>
             <CollapsibleContent className={cn(surface, 'w-full')}>{children}</CollapsibleContent>

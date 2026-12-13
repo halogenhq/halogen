@@ -1,3 +1,4 @@
+import { colorClass } from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -5,18 +6,16 @@ import { cn } from '@/lib/cn';
 
 type Props = Omit<ComponentProps<typeof Button>, 'children' | 'type'> & {
     children: ReactNode;
-    /** Whether the form that the button submits is being sent. */
+    // While the form is sent, the button is disabled but keeps focus, as UI SDK's Button asks of an async submit.
     pending?: boolean;
 };
 
-/**
- * A form's submit button. While `pending`, it is disabled but keeps focus, as UI SDK's Button asks of a form whose
- * submit handler is async, is `aria-busy`, and shows its label as `PendingLabel` does.
- */
-export function SubmitButton({ pending = false, disabled, children, ...props }: Props) {
+export function SubmitButton({ pending = false, disabled, variant, className, children, ...props }: Props) {
     return (
         <Button
             type="submit"
+            variant={variant}
+            className={cn((variant ?? 'default') === 'default' && colorClass('primary', 'solid'), className)}
             disabled={pending || disabled}
             focusableWhenDisabled={pending}
             aria-busy={pending || undefined}

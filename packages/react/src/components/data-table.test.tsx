@@ -287,6 +287,10 @@ describe('cards', () => {
         expect(title.parentElement!.className).toContain('flex-wrap');
         expect(title.className).toContain('wrap-break-word');
         expect(title.className).not.toContain('wrap-anywhere');
+        // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
+        // its end beside the actions.
+        expect(title.className).not.toMatch(/(^|\s)basis-/);
+        expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
@@ -1039,11 +1043,45 @@ describe('the selection bar', () => {
         expect(within(bar).getByText('1 selected')).not.toBeNull();
         expect(within(bar).getByRole('button', { name: 'Delete selected' })).not.toBeNull();
         expect(screen.queryByRole('textbox', { name: t('table.search') })).toBeNull();
+        // The bar pads its controls, which take the small height, so they stay inside its edge.
+        const small = (name: string) =>
+            within(bar)
+                .getByRole('button', { name, hidden: true })
+                .className.split(' ')
+                .some((c) => c.endsWith('-control-sm'));
+        expect(small('Delete selected')).toBe(true);
+        expect(small(t('actions.more'))).toBe(true);
+        expect(small(t('table.selection.clear'))).toBe(true);
 
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
         expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
         expect(document.activeElement?.tagName).toBe('CAPTION');
+    });
+
+    // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.
+    it('offers the built-in restore and delete for good only while a record of the page allows them', async () => {
+        const trash = {
+            toolbarActions: ['delete', 'restore', 'force-delete'].map((name) => ({
+                type: 'action',
+                name,
+                isBuiltin: true,
+            })),
+        } as unknown as Partial<Resource['table']>;
+        const names = [t('table.selection.delete'), t('table.selection.restore'), t('table.selection.force_delete')];
+        const offered = () => names.filter((name) => screen.queryByRole('button', { name, hidden: true }) !== null);
+        const table = renderTable(undefined, trash, { bulkActions: { '1': ['delete'], '2': ['delete'] } });
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(offered()).toEqual([names[0]]);
+        cleanup();
+
+        const mixed = renderTable(undefined, trash, {
+            bulkActions: { '1': ['delete'], '2': ['restore', 'force-delete'] },
+        });
+        fireEvent.click(within(within(mixed).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(offered()).toEqual(names);
     });
 
     // A column's own search sits below the toolbar's row, so it stays, and the rows stay where they are.

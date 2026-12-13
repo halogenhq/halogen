@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exceptAfter, rangeKeys, selectionCount } from './table-selection';
+import { exceptAfter, isOfferedOnPage, rangeKeys, selectionCount } from './table-selection';
 
 describe('table selection', () => {
     const keys = ['1', '2', '3', '4', '5'];
@@ -25,5 +25,21 @@ describe('table selection', () => {
         expect(selectionCount({ all: true, except: ['2', '3'] }, 340, 25)).toBe(338);
         expect(selectionCount({ all: true, except: [] }, null, 25)).toBe(25);
         expect(selectionCount({ keys: ['1', '2'] }, 340, 2)).toBe(2);
+    });
+
+    it('offers the built-in restore, delete for good and delete only while a record of the page allows them', () => {
+        const kept = { '1': ['delete', 'publish'], '2': ['delete'] };
+        expect(isOfferedOnPage('restore', 'restore', kept)).toBe(false);
+        expect(isOfferedOnPage('force-delete', 'force-delete', kept)).toBe(false);
+        expect(isOfferedOnPage('delete', 'delete', kept)).toBe(true);
+        const trashed = { '3': ['restore', 'force-delete'] };
+        expect(isOfferedOnPage('delete', 'delete', trashed)).toBe(false);
+        expect(isOfferedOnPage('restore', 'restore', { ...kept, ...trashed })).toBe(true);
+    });
+
+    it("offers every other action, and every action on a page that lists no record's allowances", () => {
+        expect(isOfferedOnPage(undefined, 'publish', { '1': [] })).toBe(true);
+        expect(isOfferedOnPage('export', 'export', { '1': [] })).toBe(true);
+        expect(isOfferedOnPage('restore', 'restore', {})).toBe(true);
     });
 });

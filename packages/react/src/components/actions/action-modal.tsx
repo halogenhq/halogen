@@ -132,7 +132,7 @@ function ConfirmationModal(props: ModalProps) {
                     <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={action.color ? colorClass(action.color, 'solid') : undefined}
+                        className={colorClass(action.color ?? 'primary', 'solid')}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
