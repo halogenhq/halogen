@@ -383,6 +383,19 @@ describe('the topbar (U9)', () => {
         expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
     });
 
+    it('divides the toggle from the breadcrumbs, and from nothing when none follow it', () => {
+        const divider = () => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="separator"]');
+        const { unmount } = renderLayout('/admin/categories/1/edit');
+        const crumbs = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Breadcrumb' });
+        expect(divider()!.compareDocumentPosition(crumbs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(divider()!.className, 'on a phone too, before the link back').not.toContain('max-sm:hidden');
+        unmount();
+
+        renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
+        expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' })).toBeTruthy();
+        expect(divider()).toBeNull();
+    });
+
     it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {
         renderLayout('/admin/posts', { userMenu: {} }, member);
         const banner = screen.getByRole('banner');
