@@ -220,7 +220,10 @@ describe('ResponsiveDialog', () => {
             </ResponsiveDialog>,
         );
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('dialog');
-        expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+        // P72: on the line of a snug heading, as a sheet's close is, and 44 px under a coarse pointer.
+        expect([...screen.getByRole('button', { name: 'Close' }).classList]).toEqual(
+            expect.arrayContaining(['absolute', 'end-3', 'top-3', 'hit-area']),
+        );
         cleanup();
 
         windowBelow('40rem');

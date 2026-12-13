@@ -163,7 +163,7 @@ describe('a right-to-left page', () => {
         );
         const dialog = screen.getByRole('dialog', { name: 'Publish' });
         const close = within(dialog).getByRole('button', { name: t('layout.close') });
-        expect(close.className).toContain('end-2');
+        expect(close.className).toContain('end-3');
         expect(close.className).not.toMatch(/(^|\s)right-/);
     });
 
