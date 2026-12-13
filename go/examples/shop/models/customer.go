@@ -115,6 +115,9 @@ type Customer struct {
 	Country   string    `json:"country"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// DeletedAt is when an admin deleted the customer, who stays in the
+	// trash, with their orders, until restored.
+	DeletedAt *time.Time `json:"deleted_at"`
 	// Birthday is the day the shop sends the customer a birthday coupon.
 	Birthday *date.Date `json:"birthday"`
 	// Newsletters are the emails the customer asked for.

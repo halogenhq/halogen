@@ -88,3 +88,23 @@ func TestTheOrderItemFooterCountsUnitsAcrossPages(t *testing.T) {
 	page.AssertProp("summaries.all.quantity.sum", units)
 	page.AssertProp("summaries.all.quantity.average", float64(units)/float64(len(items)))
 }
+
+func TestTheStoresMenuOpensWithATopLevelCategory(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User)
+	const list = "/admin/categories"
+	browser := client.ActingAs(&admin).Client.From(list)
+	halogentest.Reorder(browser.WithoutRedirects(), list, "5", "1", "2", "3", "4", "6", "7", "8").AssertForbidden()
+	first, err := model.Query[models.Category]().OrderBy("position").OrderBy("id").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Name != "Audio" {
+		t.Fatalf("a refused reorder put %s first", first.Name)
+	}
+	page := halogentest.Reorder(browser, list, "2", "1", "3", "4", "5", "6", "7", "8").AssertOK()
+	toasts := halogentest.Toasts(t, page)
+	if len(toasts) != 1 || toasts[0].Title != "Kitchen opens the store's menu" {
+		t.Fatalf("expected the menu's first category in a toast, got %+v", toasts)
+	}
+}

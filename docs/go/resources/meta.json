@@ -6,6 +6,13 @@
     "create-page",
     "edit-page",
     "view-page",
-    "widgets"
+    "authorization",
+    "scoping",
+    "simple-resources",
+    "nested-resources",
+    "widgets",
+    "stale-saves",
+    "soft-deletes",
+    "linking"
   ]
 }

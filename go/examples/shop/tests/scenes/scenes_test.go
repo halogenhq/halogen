@@ -60,6 +60,7 @@ import (
 	keyvalueentry "shop/docs/infolists/key-value-entry/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
 	compose "shop/docs/layouts/compose/admin"
+	fusedgroup "shop/docs/layouts/fused-group/admin"
 	gridandflex "shop/docs/layouts/grid-and-flex/admin"
 	broadcast "shop/docs/notifications/broadcast/admin"
 	databasenotifications "shop/docs/notifications/database/admin"
@@ -67,19 +68,24 @@ import (
 	notificationoptions "shop/docs/notifications/reference/notifications"
 	editpage "shop/docs/resources/edit-page/admin"
 	resources "shop/docs/resources/index/admin"
+	simpleresources "shop/docs/resources/simple-resources/admin"
+	softdeletes "shop/docs/resources/soft-deletes/admin"
 	viewpage "shop/docs/resources/view-page/admin"
 	viewpageheader "shop/docs/resources/view-page/header"
 	viewpagereading "shop/docs/resources/view-page/reading"
 	checkboxcolumn "shop/docs/tables/checkbox-column/admin"
 	colorcolumn "shop/docs/tables/color-column/admin"
 	editablecells "shop/docs/tables/editable-cells/admin"
+	emptystate "shop/docs/tables/empty-state/admin"
 	filterbasics "shop/docs/tables/filter-basics/admin"
 	grouping "shop/docs/tables/grouping/admin"
 	tablesindex "shop/docs/tables/index/admin"
+	tablelayout "shop/docs/tables/layout/admin"
 	pagination "shop/docs/tables/pagination/admin"
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	selectcolumn "shop/docs/tables/select-column/admin"
+	sorts "shop/docs/tables/sort/admin"
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
@@ -98,12 +104,13 @@ var previews = filepath.Join("..", "..", "..", "..", "..", "rust", "examples", "
 // tables/ sample declares, whose infolist an infolists/ sample declares, or
 // that lists an actions/ sample's action on its records.
 var scenes = map[string]func() resource{
-	"layouts/compose/1": func() resource { return compose.Products() },
-	"layouts/compose/2": order(compose.ThreeColumns),
-	"layouts/compose/3": customer(compose.ResponsiveContact),
-	"layouts/compose/4": order(compose.ShippingTabs),
-	"layouts/compose/5": customer(compose.Contact),
-	"layouts/compose/7": product(compose.Contents),
+	"layouts/compose/1":     func() resource { return compose.Products() },
+	"layouts/fused-group/1": func() resource { return fusedgroup.Customers() },
+	"layouts/compose/2":     order(compose.ThreeColumns),
+	"layouts/compose/3":     customer(compose.ResponsiveContact),
+	"layouts/compose/4":     order(compose.ShippingTabs),
+	"layouts/compose/5":     customer(compose.Contact),
+	"layouts/compose/7":     product(compose.Contents),
 
 	"forms/radio/1":           func() resource { return radio.Orders() },
 	"forms/radio/3":           order(radio.Rates),
@@ -247,6 +254,12 @@ var scenes = map[string]func() resource{
 	"tables/index/2":                productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
+	"tables/empty-state/1":          func() resource { return emptystate.Products() },
+	"tables/layout/3":               orderTable(tablelayout.FulfilmentTable),
+	"tables/layout/4":               orderTable(tablelayout.ArrangedTable),
+	"tables/sort/1":                 orderTable(sorts.OrdersTable),
+	"tables/sort/2":                 customerTable(sorts.CustomersTable),
+	"tables/sort/4":                 orderTable(sorts.ShippedFirst),
 	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
 	"tables/relationship-columns/3": customerTable(relationshipcolumns.OrdersTable),
 	"tables/relationship-columns/4": productTable(relationshipcolumns.EverSoldTable),
@@ -306,12 +319,14 @@ var inputScenes = map[string]func() resource{
 
 // pageScenes holds each previewed Go sample of a whole page, by its ID.
 var pageScenes = map[string]pageScene{
-	"resources/edit-page/5": {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
-	"resources/edit-page/7": {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
-	"resources/index/2":     {func() halogen.AnyResource { return resources.Customers() }, "customers", ""},
-	"resources/view-page/1": {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
-	"resources/view-page/3": {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
-	"resources/view-page/4": {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
+	"resources/edit-page/5":        {func() halogen.AnyResource { return editpage.Orders() }, "orders", "number"},
+	"resources/edit-page/7":        {func() halogen.AnyResource { return editpage.SectionedProducts() }, "products", "slug"},
+	"resources/index/2":            {func() halogen.AnyResource { return resources.Customers() }, "customers", ""},
+	"resources/simple-resources/1": {func() halogen.AnyResource { return simpleresources.Categories() }, "categories", ""},
+	"resources/soft-deletes/3":     {func() halogen.AnyResource { return softdeletes.Customers() }, "customers", ""},
+	"resources/view-page/1":        {func() halogen.AnyResource { return viewpage.Orders() }, "orders", "number"},
+	"resources/view-page/3":        {func() halogen.AnyResource { return viewpagereading.Orders() }, "orders", "number"},
+	"resources/view-page/4":        {func() halogen.AnyResource { return viewpageheader.Orders() }, "orders", "number"},
 }
 
 // widgetScenes builds the content of each previewed Go sample of a widget,

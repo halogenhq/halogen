@@ -1,9 +1,11 @@
 {
   "title": "Layout components",
   "pages": [
+    "index",
     "---Guides---",
     "compose",
     "---Reference---",
-    "grid-and-flex"
+    "grid-and-flex",
+    "fused-group"
   ]
 }

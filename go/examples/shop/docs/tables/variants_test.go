@@ -19,6 +19,7 @@ import (
 	filters "shop/docs/tables/filter-layout/admin"
 	groups "shop/docs/tables/grouping/admin"
 	rules "shop/docs/tables/query-builder/admin"
+	reordering "shop/docs/tables/reordering/admin"
 	views "shop/docs/tables/saved-views/admin"
 	summaries "shop/docs/tables/summaries/admin"
 	text "shop/docs/tables/text-column/admin"
@@ -42,7 +43,7 @@ func TestListDeclarations(t *testing.T) {
 		"text-column/Ship":           admin.Orders().Table(text.Ship),
 		"text-column/SelectableCode": admin.Products().Table(text.SelectableCode),
 		"grouping/category":          admin.Products().Table(groups.ProductsTable),
-		"client-side":                admin.Categories().Table(local.CategoriesTable),
+		"client-side":                reordering.Categories().Table(local.CategoriesTable),
 		"summaries/quantity":         admin.OrderItems().Table(summaries.ItemsTable),
 		"summaries/shipped":          admin.Orders().Table(summaries.OrdersTable),
 		"summaries/units":            admin.OrderItems().Table(func(i *models.OrderItem) *table.Table { return table.New(summaries.Units(i)) }),
