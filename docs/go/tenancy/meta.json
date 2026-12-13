@@ -3,6 +3,9 @@
   "pages": [
     "index",
     "set-up",
-    "domains"
+    "ownership",
+    "tenant-pages",
+    "domains",
+    "billing"
   ]
 }

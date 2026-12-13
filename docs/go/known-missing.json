@@ -473,21 +473,6 @@
       "reason": "IP address fields and decimal input mode for prices in the shared preview need T70.24"
     },
     {
-      "page": "tenancy/billing",
-      "phase": "P70",
-      "reason": "registration does not require a billing provider for a resource or page that explicitly requires or waives a subscription (T70.41)"
-    },
-    {
-      "page": "tenancy/ownership",
-      "phase": "P70",
-      "reason": "there is no public way to enter a tenant scope outside a request and ScopedQuery does not reject a missing tenant context (T70.41)"
-    },
-    {
-      "page": "tenancy/tenant-pages",
-      "phase": "P70",
-      "reason": "make:halogen-page lacks --tenant-registration and --tenant-profile (T70.41)"
-    },
-    {
       "page": "testing/accounts",
       "phase": "P70",
       "reason": "passkey challenges and test helpers for starting with a confirmed password or an impersonated user need T70.41"
