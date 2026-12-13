@@ -3,6 +3,7 @@ package action
 import (
 	"context"
 	"fmt"
+	"reflect"
 
 	"go.laravel.com/auth"
 
@@ -144,6 +145,12 @@ func bindRecordLess[U, I any](target bind.ActionTarget, action recordLess[U, I],
 	}
 	if bound.Content != nil {
 		return nil, nil, fmt.Errorf("the %s action runs on no record, so its modal shows no record's content: remove its Content", bound.Schema.Name)
+	}
+	if err := definition.recordStyleProblem(bound.Schema.Name, "no record"); err != nil {
+		return nil, nil, err
+	}
+	if err := definition.bindCountBadge(bound, reflect.TypeFor[U](), true); err != nil {
+		return nil, nil, err
 	}
 	bound.Kind = bind.ActionPage
 	for _, check := range []*func(context.Context, any) bool{&bound.Visible, &bound.Disabled} {

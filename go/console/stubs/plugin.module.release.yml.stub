@@ -1,0 +1,27 @@
+name: release
+
+# A version's tag, go/vX.Y.Z, releases the Go module in go/: the Go module proxy fetches it from the tag, and this
+# workflow asks the proxy for it, so that the version is listed on pkg.go.dev at once. There is no registry to upload to.
+on:
+  push:
+    tags: ['go/v*']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Ask the Go module proxy for the version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: GOPROXY=proxy.golang.org go list -m "{{ module }}@${TAG#go/}"

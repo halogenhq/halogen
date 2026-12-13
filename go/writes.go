@@ -319,7 +319,7 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 		// overwrite its links.
 		values[r.updatedAt.Column] = date.Now(req).UTC().Truncate(db.From(req).TimePrecision())
 	}
-	if err := model.Update(req, record, values); err != nil {
+	if err := r.save(req, record, values); err != nil {
 		return err
 	}
 	stored.hold(req)
@@ -348,8 +348,35 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 // precognitive request's input is valid.
 func (r *Resource[M, U]) precognitive() {}
 
+// replacedWriteKey is the context's key of the write that an action of the
+// request's puts in place of the model's: the built-in Edit's SaveFunc or
+// Delete's DeleteFunc.
+type replacedWriteKey struct{}
+
+// replacingWrite returns r, with the write that replaces the model's update
+// or delete, write, unless it is nil.
+func replacingWrite(r *web.Request, write any) *web.Request {
+	if write == nil {
+		return r
+	}
+
+	return r.WithContext(context.WithValue(r.Context(), replacedWriteKey{}, write))
+}
+
+// save writes values to record, through the write that the request's Edit
+// puts in place of the model's update, if any, which runs outside that
+// replacement.
+func (r *Resource[M, U]) save(ctx context.Context, record *M, values db.Values) error {
+	if write, ok := ctx.Value(replacedWriteKey{}).(func(context.Context, *M, db.Values) error); ok {
+		return write(context.WithValue(ctx, replacedWriteKey{}, nil), record, values)
+	}
+
+	return model.Update(ctx, record, values)
+}
+
 // Delete deletes record between the resource's delete hooks, with its
-// event before AfterDelete.
+// event before AfterDelete, through the write that the request's Delete
+// puts in place of the model's, if any.
 func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 	deleted := record.(*M)
 	if r.beforeDelete != nil {
@@ -357,7 +384,13 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 			return err
 		}
 	}
-	if err := r.deleteRecord(ctx, deleted); err != nil {
+	var err error
+	if write, ok := ctx.Value(replacedWriteKey{}).(func(context.Context, *M) error); ok {
+		err = write(context.WithValue(ctx, replacedWriteKey{}, nil), deleted)
+	} else {
+		err = r.deleteRecord(ctx, deleted)
+	}
+	if err != nil {
 		return err
 	}
 	key, err := r.RecordKey(deleted)

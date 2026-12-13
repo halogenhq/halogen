@@ -20,8 +20,10 @@ type PanelInfo struct {
 	ID        string
 	Path      string
 	BrandName string
-	// Renderer is the ID of the renderer that draws the panel's pages.
-	Renderer string
+	// Renderer is the renderer that draws the panel's pages, nil for none,
+	// whose ID names it, as a plugin's asset module does, and whose stubs
+	// the generators write the panel's components from.
+	Renderer Renderer
 	// Locale is the locale that the panel speaks unless its LocaleFunc picks
 	// another, such as en.
 	Locale string
@@ -54,19 +56,17 @@ func (info PanelInfo) HasPlugin(id string) bool {
 	return slices.Contains(info.Plugins, id)
 }
 
-// info returns what a boot callback reads of the panel, once Check has
-// resolved its locales.
-func (p *Panel[U]) info() PanelInfo {
+// Info returns what a boot callback and the generators read of the panel,
+// with its locales once Check has resolved them.
+func (p *Panel[U]) Info() PanelInfo {
 	info := PanelInfo{
 		ID:        p.id,
 		Path:      p.path,
 		BrandName: p.brandName,
+		Renderer:  p.renderer,
 		Locale:    p.languages.panelLocale,
 		Resources: slices.Clone(p.resources),
 		Plugins:   p.PluginIDs(),
-	}
-	if p.renderer != nil {
-		info.Renderer = p.renderer.ID()
 	}
 	if p.languages.translator != nil {
 		info.Locales = p.languages.translator.Locales()

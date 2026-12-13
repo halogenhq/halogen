@@ -1,0 +1,172 @@
+package action
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
+)
+
+type feature struct{ runs }
+
+func (feature) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	return d.
+		LabelFunc(func(c *comment) string {
+			if c.Pinned {
+				return "Unpin"
+			}
+			return "Pin"
+		}).
+		IconFunc(func(c *comment) schema.Icon { return map[bool]schema.Icon{true: "pin-off", false: "pin"}[c.Pinned] }).
+		ColorFunc(func(c *comment) schema.Color { return map[bool]schema.Color{true: "gray", false: "warning"}[c.Pinned] }).
+		BadgeFunc(func(c *comment) *schema.NavigationBadge {
+			if c.Status != "flagged" {
+				return nil
+			}
+			return &schema.NavigationBadge{Label: "!"}
+		}).
+		AuthorizationNotification().
+		AuthorizationMessage("Only the moderators pin comments.")
+}
+
+func (feature) Handle(context.Context, *comment, *editor, struct{}) (*Result, error) { return nil, nil }
+
+type styledSelected struct{ runs }
+
+func (styledSelected) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	return d.LabelFunc(func(*comment) string { return "Pin" }).
+		SuccessNotificationTitle("Pinned.").
+		FailureNotificationTitle("Some comments weren't pinned.")
+}
+
+func (styledSelected) Handle(context.Context, *comment, *editor, struct{}) error { return nil }
+
+type titledSelected struct{ runs }
+
+func (titledSelected) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	return d.SuccessNotificationTitle("Pinned.").FailureNotificationTitle("Some comments weren't pinned.")
+}
+
+func (titledSelected) Handle(context.Context, *comment, *editor, struct{}) error { return nil }
+
+type undoableQueued struct{ runs }
+
+func (undoableQueued) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	return d.Queued().Undoable()
+}
+
+func (undoableQueued) Handle(context.Context, *comment, *editor, struct{}) (*Result, error) {
+	return nil, nil
+}
+
+type countedSelected struct{ runs }
+
+func (countedSelected) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
+	return d.CountBadgeFunc(func(context.Context, *editor) (*schema.NavigationBadge, error) { return nil, nil })
+}
+
+func (countedSelected) Handle(context.Context, *comment, *editor, struct{}) error { return nil }
+
+type pending struct{}
+
+func (pending) Definition(d *Definition[struct{}, struct{}]) *Definition[struct{}, struct{}] {
+	return d.CountBadgeFunc(func(_ context.Context, user *editor) (*schema.NavigationBadge, error) {
+		if !user.canEdit {
+			return nil, nil
+		}
+		return &schema.NavigationBadge{Label: "3", Color: "warning"}, nil
+	})
+}
+
+func (pending) Authorize(context.Context, *editor) error { return nil }
+
+func (pending) Handle(context.Context, *editor, struct{}) (*Result, error) { return nil, nil }
+
+type wronglyCounted struct{ pending }
+
+func (wronglyCounted) Definition(d *Definition[struct{}, struct{}]) *Definition[struct{}, struct{}] {
+	return d.CountBadgeFunc(func(context.Context, *comment) (*schema.NavigationBadge, error) { return nil, nil })
+}
+
+type styledPage struct{ pending }
+
+func (styledPage) Definition(d *Definition[struct{}, struct{}]) *Definition[struct{}, struct{}] {
+	return d.IconFunc(func(*struct{}) schema.Icon { return "bell" })
+}
+
+func TestARecordActionStylesItsTriggerOnEachRecord(t *testing.T) {
+	target := bind.ActionTarget{Model: reflect.TypeFor[comment]()}
+	bound, err := NewRecordAction[comment, editor, struct{}](feature{}).BindAction(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	action := bound.Action
+	if action.Style == nil || action.DeniedMessage != "Only the moderators pin comments." {
+		t.Fatalf("the action binds no style or no fallback message: %+v", action)
+	}
+	pinned := action.Style(t.Context(), &comment{Pinned: true, Status: "flagged"})
+	if *pinned.Label != "Unpin" || pinned.Icon != "pin-off" || pinned.Color != "gray" || pinned.Badge == nil || pinned.Badge.Label != "!" {
+		t.Errorf("a pinned, flagged comment shows %+v", pinned)
+	}
+	unpinned := action.Style(t.Context(), &comment{})
+	if *unpinned.Label != "Pin" || unpinned.Icon != "pin" || unpinned.Color != "warning" || unpinned.Badge != nil {
+		t.Errorf("an unpinned comment shows %+v", unpinned)
+	}
+}
+
+func TestAnActionOnNoRecordReadsItsBadgeForTheUser(t *testing.T) {
+	bound, err := NewResourceAction[editor, struct{}](pending{}).BindAction(bind.ActionTarget{User: reflect.TypeFor[editor]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Action.CountBadge == nil {
+		t.Fatal("the action reads no badge")
+	}
+}
+
+func TestABulkActionHeadsItsSummaryWithItsTitles(t *testing.T) {
+	bound, err := NewBulkAction[comment, editor, struct{}](titledSelected{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bound.Action.SuccessTitle != "Pinned." || bound.Action.FailureTitle != "Some comments weren't pinned." {
+		t.Errorf("the summary's titles are %q and %q", bound.Action.SuccessTitle, bound.Action.FailureTitle)
+	}
+}
+
+func TestAQueuedActionOffersNoUndo(t *testing.T) {
+	_, err := NewRecordAction[comment, editor, struct{}](undoableQueued{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
+	if err == nil || !strings.Contains(err.Error(), "runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo") {
+		t.Errorf("an undoable queued action binds with %v", err)
+	}
+}
+
+func TestEachKindOfActionTakesTheStylesThatItHasARecordFor(t *testing.T) {
+	model := bind.ActionTarget{Model: reflect.TypeFor[comment]()}
+	user := bind.ActionTarget{User: reflect.TypeFor[editor]()}
+	bulk, err := NewBulkAction[comment, editor, struct{}](countedSelected{}).BindAction(model)
+	if err == nil || !strings.Contains(err.Error(), "which only an action on no record does") {
+		t.Errorf("a bulk action reads a badge for each request with %v, %+v", err, bulk)
+	}
+	for want, bind := range map[string]func() error{
+		"runs on the selected records, so it has no one record for LabelFunc": func() error {
+			_, err := NewBulkAction[comment, editor, struct{}](styledSelected{}).BindAction(model)
+			return err
+		},
+		"runs on no record, so it has no one record for LabelFunc, IconFunc": func() error {
+			_, err := NewResourceAction[editor, struct{}](styledPage{}).BindAction(user)
+			return err
+		},
+		"CountBadgeFunc takes a action.comment, but its user is a action.editor": func() error {
+			_, err := NewResourceAction[editor, struct{}](wronglyCounted{}).BindAction(user)
+			return err
+		},
+	} {
+		if err := bind(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the action binds with %v, not a problem that says %q", err, want)
+		}
+	}
+}

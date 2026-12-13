@@ -41,7 +41,7 @@ func (p *Panel[U]) OnBoot(boot func(PanelInfo) error) *Panel[U] {
 }
 
 func (p *Panel[U]) bootExtensions() error {
-	info := p.info()
+	info := p.Info()
 	for _, plugin := range p.checks.plugins {
 		if b, ok := plugin.value.(PluginBooter); ok {
 			if err := b.Boot(info); err != nil {

@@ -1,0 +1,53 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"go.laravel.com/hash"
+	"go.laravel.com/model"
+
+	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
+
+	"{{.Module}}/models"
+)
+
+// SignUp is what a guest enters on the panel's sign-up page, beside the
+// password and its confirmation, which the panel adds and checks.
+type SignUp struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// {{.Page}} returns the panel's sign-up page, where guests create their
+// account with their name, email and password. Add the account's other
+// fields to SignUp, the form and the create, such as a box that accepts the
+// terms. List it with `.Registration({{.Page}}())` on the panel.
+func {{.Page}}() *auth.Registration[models.User] {
+	return auth.NewRegistration({{.Var}}Form, {{.Var}}Account)
+}
+
+// {{.Var}}Form lays out the sign-up page's fields.
+func {{.Var}}Form(p *SignUp) *form.Form {
+	return form.New(
+		form.NewTextInput(&p.Name).Required().MaxLength(255).Autocomplete(schema.AutocompleteName),
+		form.NewTextInput(&p.Email).Email().Required().MaxLength(255).Autocomplete(schema.AutocompleteUsername).
+			UniqueIn(func(u *models.User) *string { return &u.Email }),
+	)
+}
+
+// {{.Var}}Account creates the account that a guest signed up for, with their
+// password's hash.
+func {{.Var}}Account(ctx context.Context, data SignUp, password string) (*models.User, error) {
+	digest, err := hash.Make(ctx, password)
+	if err != nil {
+		return nil, err
+	}
+	user := &models.User{Name: data.Name, Email: data.Email, Password: digest}
+	if err := model.Create(ctx, user); err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}

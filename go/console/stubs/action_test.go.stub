@@ -1,0 +1,64 @@
+package {{.Package}}_test
+
+import (
+{{- if not .Page}}
+	"fmt"{{end}}
+	"testing"
+
+{{- if not .Page}}
+
+	"go.laravel.com/model"
+{{- end}}
+
+	"halogenhq.dev/halogen/halogentest"{{if .Bulk}}
+	"halogenhq.dev/halogen/schema"{{else}}
+	"halogenhq.dev/halogen"{{end}}
+
+	"{{.Module}}/database/factories"
+	"{{.Module}}/tests"
+)
+{{if .Page}}
+// Test{{.Action}}RunsFromItsPage runs the action from the header of the
+// {{.PageTitle}} page.
+func Test{{.Action}}RunsFromItsPage(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	page := "{{.URL}}"
+
+	ran := halogentest.CallResourceAction(client.ActingAs(&user).From(page).Client, page, "{{.Name}}", nil).AssertOK()
+	halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")
+}
+{{else if .Bulk}}
+// Test{{.Action}}RunsOnTheSelected{{.Plural}} runs the action on a
+// {{.Label}} selected in the resource's table.
+func Test{{.Action}}RunsOnTheSelected{{.Plural}}(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	record := client.Create(factories.{{.Model}})
+	routeKey, err := model.RouteKey(&record, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, key := "{{.URL}}", fmt.Sprint(routeKey)
+	browser := client.ActingAs(&user).From(list).Client
+
+	halogentest.CallBulkAction(browser.WithoutRedirects(), list, "{{.Name}}", []string{key}, nil).AssertFound()
+	halogentest.AssertOutcome(t, browser.Get(list).AssertOK(), key, schema.OutcomeSucceeded)
+}
+{{else}}
+// Test{{.Action}}RunsOnA{{.Model}} runs the action on a {{.Label}} from its
+// row in the resource's table.
+func Test{{.Action}}RunsOnA{{.Model}}(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	record := client.Create(factories.{{.Model}})
+	key, err := model.RouteKey(&record, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := "{{.URL}}"
+
+	ran := halogentest.CallAction(client.ActingAs(&user).From(list).Client, list+"/"+fmt.Sprint(key), "{{.Name}}", nil).AssertOK()
+	halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")
+}
+{{end}}

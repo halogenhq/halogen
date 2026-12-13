@@ -627,7 +627,7 @@ func (m *RelationManager[O, R, U]) boot(related AnyResource) error {
 	inner.query, inner.parentKeys = resource.query, resource.parentKeys
 	inner.owner, inner.shared = resource.owner, resource.shared
 	inner.version, inner.withoutVersionCheck = resource.version, resource.withoutVersionCheck
-	inner.booted, inner.bootErr = false, nil
+	inner.booted, inner.bootErr, inner.managed = false, nil, true
 	if err := inner.Boot(); err != nil {
 		return err
 	}

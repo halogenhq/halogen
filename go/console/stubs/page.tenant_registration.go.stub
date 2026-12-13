@@ -1,0 +1,61 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/tenancy"
+
+	"{{.Module}}/models"
+	"{{.Module}}/policies"
+)
+
+// New{{.Tenant}} is what a new {{.TenantTitle}} starts with.
+type New{{.Tenant}} struct {
+	Name string `json:"name"`
+	// Slug is the {{.TenantTitle}}'s address in the panel, as /{{.Path}}/{slug}.
+	Slug string `json:"slug"`
+}
+
+// {{.Page}} returns the page that registers a new {{.TenantTitle}}, at the
+// panel's /new, which the tenant menu links to and where a user who belongs
+// to none lands. Its submit creates it, under the policy's
+// Create{{.Tenant}}, with the user as its first member, and takes them
+// there. Add the {{.TenantTitle}}'s other columns to New{{.Tenant}}, the
+// form and the create. List it with `.TenantRegistration({{.Page}}())` on
+// the panel.
+func {{.Page}}() *halogen.Page[New{{.Tenant}}, models.User] {
+	return halogen.NewPage[New{{.Tenant}}, models.User]("Register {{.TenantTitle}}", policies.Create{{.Tenant}}).
+		Slug("new").
+		Form(func(p *New{{.Tenant}}) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Name).Required().MaxLength(255),
+				form.NewTextInput(&p.Slug).Required().Rules(rule.AlphaDash).MaxLength(255).
+					UniqueIn(func(t *models.{{.Tenant}}) *string { return &t.Slug }),
+			)
+		}).
+		SubmitFunc(func(ctx context.Context, user *models.User, data New{{.Tenant}}) (*halogen.Notification, error) {
+			// A slug that is one of the panel's own paths, such as new or
+			// logout, would be shadowed by its route.
+			if tenancy.IsReservedSlug(data.Slug) {
+				var invalid validation.Errors
+				invalid.Add("slug", "The panel uses this address for a page of its own.")
+				return nil, &web.InputError{Fields: invalid}
+			}
+			tenant := models.{{.Tenant}}{Name: data.Name, Slug: data.Slug}
+			if err := model.Create(ctx, &tenant); err != nil {
+				return nil, err
+			}
+
+			return nil, model.Attach(ctx, &tenant, "users", user.ID)
+		}).
+		RedirectFunc(func(ctx context.Context, _ *models.User, data New{{.Tenant}}) (string, error) {
+			return tenancy.URL(ctx, &models.{{.Tenant}}{Slug: data.Slug})
+		})
+}

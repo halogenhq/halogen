@@ -1,0 +1,302 @@
+package console
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-component MapPicker").AssertSuccessful().
+		AssertErrorOutputContains("Created `resources/js/halogen/components/map-picker.js`.").
+		AssertErrorOutputContains("Created `vite.halogen.config.ts`.").
+		AssertErrorOutputContains("Added build:halogen and watch:halogen to the scripts of package.json.").
+		AssertErrorOutputContains("`npm install --save-dev @halogenhq/fixture vite && npm run build:halogen`").
+		AssertErrorOutputContains("Registered MapPicker in `resources/js/halogen-extensions.ts`.").
+		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions.js\").Components(\"MapPicker\"))`").
+		AssertErrorOutputContains("Use it as `MapPicker(&p.Field)`.")
+	assertHolds(t, read(t, base, "admin/map_picker.go"),
+		`"halogenhq.dev/halogen/form"`,
+		"func MapPicker[V any](field *V) *form.CustomField {",
+		`form.NewCustomField(field, "MapPicker").Props(MapPickerProps{})`,
+	)
+	assertHolds(t, read(t, base, "resources/js/halogen/map-picker.schema.json"), `"title": "MapPickerProps"`, `"MapPickerValue": {`)
+	assertHolds(t, read(t, base, "resources/js/halogen/components/map-picker.js"), "The control of the `MapPicker` field.")
+	assertHolds(t, read(t, base, "vite.halogen.config.ts"),
+		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']",
+		"outDir: 'public/build'",
+		"fileName: () => 'halogen-extensions.js'",
+	)
+	assertHolds(t, read(t, base, "package.json"), `"build:halogen": "vite build --config vite.halogen.config.ts"`, `"watch:halogen": "vite build --config vite.halogen.config.ts --watch"`)
+
+	client.Command("make:halogen-component Location --column").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/location.go"), `table.NewCustomColumn(field, "Location").Props(LocationProps{})`)
+	client.Command("make:halogen-component rating-stars --entry").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/rating_stars.go"), "func RatingStars[V any](field *V) *entries.CustomEntry {")
+	if got, want := read(t, base, "resources/js/halogen-extensions.ts"),
+		"// Registers the application's components and pages with the panel, which loads the built module with\n"+
+			"// AssetModules.\n"+
+			"import { registerHalogenComponent } from '@halogenhq/core/registry';\n\n"+
+			"registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'));\n"+
+			"registerHalogenComponent('Location', () => import('./halogen/components/location'));\n"+
+			"registerHalogenComponent('RatingStars', () => import('./halogen/components/rating-stars'));\n"; got != want {
+		t.Errorf("the module is\n%s\nnot\n%s", got, want)
+	}
+
+	client.Command("make:halogen-component NextMeetup --widget --element").AssertSuccessful().
+		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogen.CustomElements{}, \"/halogen/elements.js\").Components(\"NextMeetup\"))`")
+	assertHolds(t, read(t, base, "admin/next_meetup.go"), `func (NextMeetupProps) Component() string { return "NextMeetup" }`)
+	assertHolds(t, read(t, base, "public/halogen/components/next-meetup.js"), "customElements.define('app-next-meetup', NextMeetup);", "import('../../../resources/js/halogen/next-meetup.schema')")
+	client.Command("make:halogen-component DeadlineBanner --hook --element").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/deadline_banner.go"), "func DeadlineBanner(hook schema.RenderHook) *halogen.RenderHook[models.User] {")
+	assertHolds(t, read(t, base, "public/halogen/elements.js"),
+		"import { registerHalogenElement } from '@halogenhq/core/registry';",
+		"registerHalogenElement('NextMeetup', 'app-next-meetup', () => import('./components/next-meetup.js'));",
+		"registerHalogenElement('DeadlineBanner', 'app-deadline-banner', () => import('./components/deadline-banner.js'));",
+	)
+
+	client.Command("make:halogen-component Rating --hook").AssertFailed().AssertErrorOutputContains("--hook writes a custom element")
+	client.Command("make:halogen-component Rating --entry --column").AssertFailed().AssertErrorOutputContains("one kind of component")
+	client.Command("make:halogen-component MapPicker --element").AssertFailed().AssertErrorOutputContains("is there already")
+}
+
+func TestTheGeneratorsNeedAPanelWithARenderer(t *testing.T) {
+	client, _ := applicationOf(t, Commands[operator]())
+
+	client.Command("make:halogen-component MapPicker").AssertFailed().AssertErrorOutputContains("list the application's panels in console.Commands")
+	client.Command("make:halogen-component Badge --hook --element").AssertSuccessful()
+}
+
+func TestTheModuleKeepsTheImportsAndTheIndentationOfItsFiles(t *testing.T) {
+	source := "// The host's components.\nimport { registerHalogenPage } from '@halogenhq/core/registry';\nimport './theme';\n\nregisterHalogenPage('Reports', () => import('./halogen/pages/reports'));\n"
+	got := registerIn(source, "registerHalogenComponent", "registerHalogenComponent('Map', () => import('./halogen/components/map'));")
+	want := "// The host's components.\nimport { registerHalogenComponent, registerHalogenPage } from '@halogenhq/core/registry';\nimport './theme';\n\n" +
+		"registerHalogenPage('Reports', () => import('./halogen/pages/reports'));\nregisterHalogenComponent('Map', () => import('./halogen/components/map'));\n"
+	if got != want {
+		t.Errorf("the module is\n%s\nnot\n%s", got, want)
+	}
+
+	client, base := application(t)
+	manifest := "{\n    \"name\": \"app\",\n    \"scripts\": {\n        \"dev\": \"vite\"\n    },\n    \"devDependencies\": {}\n}\n"
+	if err := os.WriteFile(filepath.Join(base, "package.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("make:halogen-page Reports --custom").AssertSuccessful()
+	want = "{\n    \"name\": \"app\",\n    \"scripts\": {\n        \"dev\": \"vite\",\n        \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n" +
+		"        \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\"\n    },\n    \"devDependencies\": {}\n}\n"
+	if got := read(t, base, "package.json"); got != want {
+		t.Errorf("package.json is\n%s\nnot\n%s", got, want)
+	}
+}
+
+func TestMakePluginWritesAPluginWithItsModuleAndItsTest(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-plugin seo-tools").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/plugins/seo_tools/dist/seo-tools.js`.").
+		AssertErrorOutputContains("Created `admin/plugins/seo_tools_test.go`, whose TestSeoToolsBoots fails on what would stop a panel with the plugin from booting.").
+		AssertErrorOutputContains("List it with `.Plugins(plugins.SeoTools{})` on the panel.")
+	assertHolds(t, read(t, base, "admin/plugins/seo_tools.go"),
+		"package plugins",
+		"//go:embed all:seo_tools/dist\nvar seoToolsDist embed.FS",
+		`var seoToolsBundle, _ = fs.Sub(seoToolsDist, "seo_tools/dist")`,
+		`func (SeoTools) ID() string { return "seo-tools" }`,
+		"func (SeoTools) Schema() int { return 1 }",
+		`module := halogen.NewEmbeddedAssetModule(halogentest.New(), "seo-tools", seoToolsBundle, "seo-tools.js").Schema(1)`,
+		"panel.AssetModules(module)",
+		`"halogenhq.dev/halogen/halogentest"`,
+	)
+	assertHolds(t, read(t, base, "admin/plugins/seo_tools/dist/seo-tools.js"), "at `/vendor/seo-tools/`.", "Built for the panel's renderer, fixture")
+	assertHolds(t, read(t, base, "admin/plugins/seo_tools_test.go"),
+		"package plugins_test",
+		`"app/admin/plugins"`,
+		"Plugins(plugins.SeoTools{})",
+		"halogentest.AssertPanelBoots(t, panel)",
+	)
+
+	client.Command("make:halogen-plugin Uptime --element").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/plugins/uptime/dist/uptime-notice.js`.").
+		AssertErrorOutputContains("Created `resources/js/halogen/uptime-notice.schema.json`.")
+	assertHolds(t, read(t, base, "admin/plugins/uptime.go"),
+		`halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "uptime", uptimeBundle, "uptime.js")`,
+		`RenderHooks(halogen.NewRenderHook[models.User](schema.RenderHookSidebarNavEnd, "UptimeNotice").Props(UptimeNoticeProps{}))`,
+		`AssetModules(module.Components("UptimeNotice"))`,
+		"type UptimeNoticeProps struct{}",
+	)
+	assertHolds(t, read(t, base, "admin/plugins/uptime/dist/uptime.js"), "registerHalogenElement('UptimeNotice', 'uptime-notice', () => import('./uptime-notice.js'));")
+	assertHolds(t, read(t, base, "admin/plugins/uptime/dist/uptime-notice.js"), "customElements.define('uptime-notice', UptimeNotice);", "import('../../../../resources/js/halogen/uptime-notice.schema').UptimeNoticeProps")
+	assertHolds(t, read(t, base, "admin/plugins/uptime_test.go"), `"halogenhq.dev/halogen/halogentest"`, "Renderer(halogentest.New())")
+
+	client.Command("make:halogen-plugin Uptime --element").AssertFailed().AssertErrorOutputContains("is there already")
+	client.Command("make:halogen-plugin Links --migration").AssertFailed().AssertErrorOutputContains("pass --module")
+}
+
+func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-plugin LinkChecker --module --vendor Acme --repository https://github.com/acme/acme-halogen-link-checker --migration").AssertSuccessful().
+		AssertErrorOutputContains("Created `packages/acme-halogen-link-checker/go/plugin.go`.").
+		AssertErrorOutputContains("`cd packages/acme-halogen-link-checker/ui && npm install --save-dev @halogenhq/fixture vite && npm run build`").
+		AssertErrorOutputContains("`cd packages/acme-halogen-link-checker/go && go mod tidy`").
+		AssertErrorOutputContains("`go get github.com/acme/acme-halogen-link-checker/go`").
+		AssertErrorOutputContains("List it with `.Plugins(linkchecker.New[models.User]())` on the panel.")
+	root := "packages/acme-halogen-link-checker/"
+	assertHolds(t, read(t, base, root+"go/go.mod"), "module github.com/acme/acme-halogen-link-checker/go\n\ngo 1.27\n")
+	assertHolds(t, read(t, base, root+"go/plugin.go"),
+		"package linkchecker",
+		`"github.com/acme/acme-halogen-link-checker/go/migrations"`,
+		"type Plugin[U auth.Authenticatable] struct {",
+		"func New[U auth.Authenticatable]() *Plugin[U] {",
+		`func (*Plugin[U]) ID() string { return "acme-halogen-link-checker" }`,
+		"func (p *Plugin[U]) Install(app *laravel.Registrar) error {",
+		"app.Migrations(migrations.All...)",
+		`module := halogen.NewEmbeddedAssetModule(renderer("fixture"), "acme-halogen-link-checker", bundle, "link-checker.js").Schema(1)`,
+		"func (*Plugin[U]) Register(panel *halogen.Panel[U]) {",
+		"from env.Bool(\"LINK_CHECKER_ENABLED\", true)",
+	)
+	assertHolds(t, read(t, base, root+"go/plugin_test.go"),
+		"package linkchecker_test",
+		`linkchecker "github.com/acme/acme-halogen-link-checker/go"`,
+		"Drivers:  []db.Driver{sqlite.Driver, postgres.Driver, mysql.Driver},",
+		`newApp(t).Get("/vendor/acme-halogen-link-checker/link-checker.js").AssertOK()`,
+	)
+	migrations, err := filepath.Glob(filepath.Join(base, root+"go/migrations/*_create_link_checker_table.go"))
+	if err != nil || len(migrations) != 1 {
+		t.Fatalf("the migrations are %v", migrations)
+	}
+	name := strings.TrimSuffix(filepath.Base(migrations[0]), ".go")
+	assertHolds(t, read(t, base, root+"go/migrations/migrations.go"), `{Name: "`+name+`", Run: createLinkCheckerTable},`)
+	assertHolds(t, read(t, base, root+"go/migrations/"+name+".go"), `schema.Create(ctx, "link_checker", func(table *schema.Blueprint) {`, `name.Collation("utf8mb4_bin")`)
+	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"),
+		"name: test (${{ matrix.name }})",
+		"url: mariadb://root:password@127.0.0.1:3306/plugin",
+		"run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...",
+		"run: git diff --exit-code -- ../go/dist",
+	)
+	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "tags: ['go/v*']", `GOPROXY=proxy.golang.org go list -m "github.com/acme/acme-halogen-link-checker/go@${TAG#go/}"`)
+	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: '../go/dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
+	assertHolds(t, read(t, base, root+"ui/package.json"), `"name": "acme-halogen-link-checker"`, `"build": "vite build --config vite.config.ts"`)
+	assertHolds(t, read(t, base, root+"README.md"), "go get github.com/acme/acme-halogen-link-checker/go", "Plugins(linkchecker.New[models.User]())", "## Migrations")
+	assertHolds(t, read(t, base, root+"LICENSE"), "Copyright (c) The acme-halogen-link-checker contributors")
+
+	client.Command("make:halogen-plugin Redirects --module --element --repository github.com/halogenhq/halogen-redirects").AssertSuccessful()
+	root = "packages/halogen-redirects/"
+	assertHolds(t, read(t, base, root+"go/plugin.go"),
+		`func (*Plugin[U]) ID() string { return "redirects" }`,
+		`halogen.NewEmbeddedAssetModule(halogen.CustomElements{}, "redirects", bundle, "redirects.js")`,
+		"type NoticeProps struct{}",
+	)
+	assertHolds(t, read(t, base, root+"go/dist/redirects-notice.js"), "import('../resources/js/halogen/redirects-notice.schema').RedirectsNoticeProps")
+	assertHolds(t, read(t, base, root+"ui/tests/elements.test.ts"), "load: () => import('../../go/dist/redirects.js'),")
+	assertHolds(t, read(t, base, root+".github/workflows/ci.yml"), "name: test (${{ matrix.database }})", "run: npm test")
+
+	client.Command("make:halogen-plugin Feeds --module").AssertFailed().AssertErrorOutputContains("--module needs --repository")
+}
+
+func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-theme").AssertSuccessful().
+		AssertErrorOutputContains("`npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/fixture && npx @tailwindcss/cli -i resources/css/halogen/theme.css -o public/build/halogen/theme.css --minify`").
+		AssertErrorOutputContains("Load it with `.Theme(\"/build/halogen/theme.css\")` on the panel.")
+	assertHolds(t, read(t, base, "resources/css/halogen/theme.css"), "@import '@halogenhq/fixture/app.css';", "-i resources/css/halogen/theme.css -o public/build/halogen/theme.css")
+	client.Command("make:halogen-theme").AssertFailed().AssertErrorOutputContains("is there already")
+
+	client.Command("make:halogen-theme Soft --module --repository https://github.com/halogenhq/halogen-soft-theme").AssertSuccessful()
+	root := "packages/halogen-soft-theme/"
+	assertHolds(t, read(t, base, root+"go/theme.go"), "package softtheme", `func (Theme) ID() string { return "soft-theme" }`, "func (Theme) Assets() fs.FS {")
+	assertHolds(t, read(t, base, root+"go/theme_test.go"), `softtheme "github.com/halogenhq/halogen-soft-theme/go"`)
+	assertHolds(t, read(t, base, root+"go/dist/theme.css"), "The Soft theme", ":root {")
+	assertHolds(t, read(t, base, root+"package.json"), `"./theme.css": "./go/dist/theme.css"`)
+	assertHolds(t, read(t, base, root+"README.md"), "ThemePreset(softtheme.New())", "@import '@halogenhq/fixture/app.css';")
+
+	client.Command("make:halogen-theme Soft").AssertFailed().AssertErrorOutputContains("with --module")
+	client.Command("make:halogen-theme --module").AssertFailed().AssertErrorOutputContains("name it")
+}
+
+func TestMakePageWritesEachKindOfPage(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-page Reports").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/reports_test.go`, which opens the page.").
+		AssertErrorOutputContains("List it with `.Pages(ReportsPage())` on the panel.")
+	assertHolds(t, read(t, base, "admin/reports.go"), `halogen.NewPage[struct{}, models.User]("Reports", viewPanel)`)
+	assertHolds(t, read(t, base, "admin/reports_test.go"), `client.ActingAs(&user).Get("/admin/reports")`, `AssertInertia("Halogen/Pages/Show")`, `AssertProp("page.title", "Reports")`)
+
+	client.Command("make:halogen-page Settings --form").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/settings.go"), "type Settings struct {", "SubmitFunc(func(context.Context, *models.User, Settings) (*halogen.Notification, error) {")
+	assertHolds(t, read(t, base, "admin/settings_test.go"),
+		`AssertProp("page.hasSubmit", true)`,
+		`AssertProp("record.title", "Settings")`,
+		`PatchJSON("/admin/settings", map[string]any{"title": "Settings"})`,
+		`halogentest.AssertNotified(t, saved, halogen.StatusSuccess, "Saved.")`,
+	)
+	client.Command("make:halogen-page Status --read-only").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/status.go"), "form.New(entries.NewTextEntry(&p.Title))")
+	assertHolds(t, read(t, base, "admin/status_test.go"), `AssertProp("page.form.components.0.name", "title")`)
+
+	client.Command("make:halogen-page Profile --profile").AssertSuccessful().AssertErrorOutputContains("List it with `.Profile(ProfilePage())` on the panel.")
+	assertHolds(t, read(t, base, "admin/profile.go"), "form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword()", `values["email"], values["email_verified_at"] = profile.Email, nil`)
+	client.Command("make:halogen-page SignUp --registration").AssertSuccessful().AssertErrorOutputContains("List it with `.Registration(SignUpPage())` on the panel.")
+	assertHolds(t, read(t, base, "admin/sign_up.go"), "return auth.NewRegistration(signUpForm, signUpAccount)", "UniqueIn(func(u *models.User) *string { return &u.Email })")
+
+	if err := os.MkdirAll(filepath.Join(base, "models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "models/team.go"), []byte("package models\n\ntype Team struct {\n\tID uint64\n\tName string\n\tSlug string\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("make:halogen-page RegisterTeam --tenant-registration --model Team").AssertSuccessful().
+		AssertErrorOutputContains("List it with `.TenantRegistration(RegisterTeamPage())` on the panel.")
+	assertHolds(t, read(t, base, "admin/register_team.go"), `halogen.NewPage[NewTeam, models.User]("Register team", policies.CreateTeam)`, `model.Attach(ctx, &tenant, "users", user.ID)`)
+	client.Command("make:halogen-page Team --tenant-profile").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/team.go"), `Slug("team")`, "tenancy.Key[uint64](ctx)", "policies.UpdateTeam(&tenant)(ctx, user)")
+
+	client.Command("make:halogen-page Map --custom --element").AssertSuccessful()
+	assertHolds(t, read(t, base, "public/halogen/pages/map.js"), "customElements.define('app-map-page', Map);")
+	assertHolds(t, read(t, base, "public/halogen/elements.js"), "registerHalogenElement('Map', 'app-map-page', () => import('./pages/map.js'));")
+
+	client.Command("make:halogen-page Other --form --read-only").AssertFailed().AssertErrorOutputContains("one kind of page")
+	client.Command("make:halogen-page Other --element").AssertFailed().AssertErrorOutputContains("pass --custom")
+	client.Command("make:halogen-page Other --model Team").AssertFailed().AssertErrorOutputContains("tenant page's model")
+}
+
+func TestMakeActionWritesEachKindWithTheTestThatRunsIt(t *testing.T) {
+	client, base := application(t)
+
+	client.Command("make:halogen-action Publish --model BlogPost").AssertSuccessful().
+		AssertErrorOutputContains("Created `admin/publish_test.go`, which runs the action.").
+		AssertErrorOutputContains("List it with `.RecordActions(action.NewRecordAction(Publish{}))` on the resource.").
+		AssertErrorOutputContains("give BlogPost a factory")
+	assertHolds(t, read(t, base, "admin/publish_test.go"),
+		"func TestPublishRunsOnABlogPost(t *testing.T) {",
+		"record := client.Create(factories.BlogPost)",
+		`list := "/admin/blog-posts"`,
+		`halogentest.CallAction(client.ActingAs(&user).From(list).Client, list+"/"+fmt.Sprint(key), "publish", nil).AssertOK()`,
+		`key, err := model.RouteKey(&record, "")`,
+		`halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")`,
+	)
+	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk").AssertSuccessful()
+	assertHolds(t, read(t, base, "admin/archive_selected_test.go"),
+		"func TestArchiveSelectedRunsOnTheSelectedBlogPosts(t *testing.T) {",
+		`halogentest.CallBulkAction(browser.WithoutRedirects(), list, "archive-selected", []string{key}, nil).AssertFound()`,
+		"halogentest.AssertOutcome(t, browser.Get(list).AssertOK(), key, schema.OutcomeSucceeded)",
+	)
+	client.Command("make:halogen-action RebuildIndex --page Reports --input").AssertSuccessful().
+		AssertErrorOutputContains("List it with `.HeaderActions(action.NewPageAction(RebuildIndex{}))` on the Reports page.")
+	assertHolds(t, read(t, base, "admin/rebuild_index.go"),
+		"func (RebuildIndex) Definition(d *action.Definition[struct{}, RebuildIndexInput]) *action.Definition[struct{}, RebuildIndexInput] {",
+		"func (RebuildIndex) Authorize(ctx context.Context, user *models.User) error {",
+		"func (RebuildIndex) Handle(context.Context, *models.User, RebuildIndexInput) (*action.Result, error) {",
+	)
+	assertHolds(t, read(t, base, "admin/rebuild_index_test.go"),
+		`page := "/admin/reports"`,
+		`halogentest.CallResourceAction(client.ActingAs(&user).From(page).Client, page, "rebuild-index", nil).AssertOK()`,
+	)
+
+	client.Command("make:halogen-action Publish --model BlogPost").AssertFailed().AssertErrorOutputContains("is there already")
+	client.Command("make:halogen-action Refresh --page Reports --bulk").AssertFailed().AssertErrorOutputContains("leave out --model and --bulk")
+}

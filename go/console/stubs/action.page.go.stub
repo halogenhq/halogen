@@ -1,0 +1,38 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"halogenhq.dev/halogen/action"{{if .Input}}
+	"halogenhq.dev/halogen/form"{{end}}
+
+	"{{.Module}}/models"
+)
+{{if .Input}}
+// {{.Action}}Input is what {{.Action}}'s modal asks for.
+type {{.Action}}Input struct {
+	Note *string `json:"note"`
+}
+{{end}}
+// {{.Action}} runs from the header of the {{.PageTitle}} page, for the users
+// whom the panel lets in. List it with
+// `.HeaderActions(action.NewPageAction({{.Action}}{}))` on the page.
+type {{.Action}} struct{}
+
+// Definition sets how the action shows{{if .Input}} and what its modal asks for{{end}}.
+func ({{.Action}}) Definition(d *action.Definition[struct{}, {{.InputType}}]) *action.Definition[struct{}, {{.InputType}}] {
+	return d.RequiresConfirmation(){{if .Input}}.
+		Schema(func(in *{{.Action}}Input) []form.Component {
+			return []form.Component{form.NewTextarea(&in.Note)}
+		}){{end}}
+}
+
+// Authorize lets the users whom the panel lets in run the action.
+func ({{.Action}}) Authorize(ctx context.Context, user *models.User) error {
+	return viewPanel()(ctx, user)
+}
+
+// Handle runs the action.
+func ({{.Action}}) Handle(context.Context, *models.User, {{.InputType}}) (*action.Result, error) {
+	return action.Success("Done."), nil
+}

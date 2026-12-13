@@ -580,7 +580,7 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 			Status(StatusDanger), nil
 	}
 
-	return p.bulkSummary(ctx, run.Label, false, outcome), nil
+	return p.bulkSummary(ctx, run.Label, false, outcome, "", ""), nil
 }
 
 // progressed tells the pages of user that the run whose ID is id, a queued

@@ -131,7 +131,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	autosave                 *time.Duration
 	// relation, on a relation manager's resource bound to an owner, keeps
 	// its reads to the owner's related records.
-	relation       *relationBinding[M]
+	relation *relationBinding[M]
+	// managed is a relation manager's resource of its related records.
+	managed        bool
 	activitySource *Resource[M, U]
 	// in is the cluster that the resource joins, nested the parent resource
 	// whose records its own live under, and subNavigation its record pages'

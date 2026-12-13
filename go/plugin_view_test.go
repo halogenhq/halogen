@@ -80,7 +80,7 @@ func TestAPluginInstallsOnceWithEachPanelsOwnValue(t *testing.T) {
 	if _, err := halogen.PluginOf[*reportsPlugin](client.Context()); err == nil {
 		t.Error("PluginOf finds a plugin that no panel added")
 	}
-	if booted.ID != "admin" || booted.Renderer != "fixture" || booted.Locale != "en" || !booted.HasPlugin("library") || booted.HasTenancy() {
+	if booted.ID != "admin" || booted.Renderer == nil || booted.Renderer.ID() != "fixture" || booted.Locale != "en" || !booted.HasPlugin("library") || booted.HasTenancy() {
 		t.Errorf("the plugin's boot read %+v", booted)
 	}
 

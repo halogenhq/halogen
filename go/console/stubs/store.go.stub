@@ -1,0 +1,10 @@
+package {{.Package}}
+
+import (
+	"halogenhq.dev/halogen/{{.Import}}"{{if .User}}
+
+	"{{.Module}}/models"{{end}}
+)
+
+// {{.Var}} {{.Doc}}
+var {{.Var}} = {{.Constructor}}("{{.Table}}")

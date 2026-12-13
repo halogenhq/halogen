@@ -1,0 +1,74 @@
+package {{.Package}}
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/form"
+
+	"{{.Module}}/models"
+)
+
+// Profile is what the profile edits of the logged-in user.
+type Profile struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	// CurrentPassword is the current password, which a new email needs, and
+	// which the page never shows.
+	CurrentPassword *string `json:"current_password"`
+}
+
+// {{.Page}} returns the logged-in user's profile, which leads the user
+// menu, with the form that changes their password below it. Add any other
+// column of the user to Profile, the form and the update. List it with
+// `.Profile({{.Page}}())` on the panel.
+func {{.Page}}() *halogen.Page[Profile, models.User] {
+	return halogen.NewPage[Profile, models.User]("Profile", viewPanel).
+		Form(func(p *Profile) *form.Form {
+			return form.New(
+				form.NewTextInput(&p.Name).Required().MaxLength(255),
+				form.NewTextInput(&p.Email).Email().Required().MaxLength(255),
+				form.NewTextInput(&p.CurrentPassword).Password().CurrentPassword().Hint("Needed to change your email address."),
+			)
+		}).
+		MountFunc(func(_ context.Context, user *models.User) (*Profile, error) {
+			return &Profile{Name: user.Name, Email: user.Email}, nil
+		}).
+		SubmitFunc(func(ctx context.Context, user *models.User, profile Profile) (*halogen.Notification, error) {
+			values := db.Values{"name": profile.Name}
+			if profile.Email != user.Email {
+				// The panel checks a current password that the form sends
+				// against the user's, against the budget of guesses that its
+				// password update shares.
+				if profile.CurrentPassword == nil || *profile.CurrentPassword == "" {
+					return nil, invalid("current_password", "The current password field is required.")
+				}
+				taken, err := model.Query[models.User]().WhereEq("email", profile.Email).Exists(ctx)
+				if err != nil {
+					return nil, err
+				}
+				if taken {
+					return nil, invalid("email", "The email has already been taken.")
+				}
+				// A new address is unverified until its owner opens the link
+				// that the panel sends it.
+				values["email"], values["email_verified_at"] = profile.Email, nil
+			}
+
+			return nil, model.Update(ctx, user, values)
+		})
+}
+
+// invalid returns the error of the field whose input fails with message,
+// which the page shows under the field.
+func invalid(field, message string) error {
+	var fields validation.Errors
+	fields.Add(field, message)
+
+	return &web.InputError{Fields: fields}
+}

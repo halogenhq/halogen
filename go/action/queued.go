@@ -26,8 +26,8 @@ func (d *Definition[M, I]) bindQueued(action *bind.Action) error {
 	if !d.queued {
 		return nil
 	}
-	if d.downloads || d.optimistic != nil || d.optimisticFunc != nil {
-		return fmt.Errorf("the action %s runs on the queue, after the request: it can't download a file or show its outcome at once", action.Schema.Name)
+	if d.downloads || d.optimistic != nil || d.optimisticFunc != nil || d.undoable {
+		return fmt.Errorf("the action %s runs on the queue, after the request: it can't download a file, show its outcome at once or offer an undo", action.Schema.Name)
 	}
 	action.Schema.Queued = new(true)
 

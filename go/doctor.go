@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -74,7 +75,7 @@ func (p *Panel[U]) Checkup(ctx context.Context) (doctor.Report, error) {
 	if err != nil {
 		return doctor.Report{}, err
 	}
-	report := doctor.Report{Findings: findings, Resources: []doctor.Resource{}}
+	report := doctor.Report{Findings: findings, Plugins: p.pluginReports(), Resources: []doctor.Resource{}}
 	for _, resource := range p.resources {
 		checked := doctor.Resource{Slug: resource.Labels().Slug, Policy: []doctor.Policy{}, Findings: []string{}}
 		if inspected, ok := resource.(interface {
@@ -122,11 +123,160 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	if p.savedViews != nil {
 		findings = append(findings, doctor.SavedViews(ctx, p.savedViews)...)
 	}
+	findings = append(findings, p.importFindings(ctx)...)
 	if err := probeFilesDisk(ctx, p.files()); err != nil {
 		findings = append(findings, fmt.Sprintf("The panel's files disk `%s` can't be written to: %v", cmp.Or(p.filesDisk, cfg.Filesystems.Default), err))
 	}
 
 	return findings, nil
+}
+
+// pluginReports returns the panel's plugins, in the order they installed,
+// each with the asset modules that it added and the version of its module
+// that the binary records.
+func (p *Panel[U]) pluginReports() []doctor.Plugin {
+	modules := builtModules()
+	plugins := []doctor.Plugin{}
+	for _, plugin := range p.checks.plugins {
+		report := doctor.Plugin{ID: plugin.id, Name: plugin.name, AssetModules: []doctor.AssetModule{}, Settings: "none"}
+		if value, ok := plugin.value.(interface{ Schema() int }); ok {
+			report.Schema = value.Schema()
+		}
+		if _, ok := plugin.value.(PluginSettings); ok {
+			report.Settings = "checked"
+		}
+		report.Version = moduleVersion(modules, plugin.value)
+		for _, module := range p.look.modules {
+			if module.plugin != plugin.id {
+				continue
+			}
+			entry := doctor.AssetModule{Module: module.name()}
+			if !module.isCustomElements() {
+				entry.Renderer = new(module.target.ID())
+			}
+			report.AssetModules = append(report.AssetModules, entry)
+		}
+		plugins = append(plugins, report)
+	}
+
+	return plugins
+}
+
+// builtModules returns the modules that the running binary was built from,
+// its main module's first, which Go records in every binary.
+func builtModules() []*debug.Module {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return nil
+	}
+
+	return append([]*debug.Module{&info.Main}, info.Deps...)
+}
+
+// moduleVersion returns the version of the module of modules whose path is
+// the longest prefix of value's type's package, or nil when none is.
+func moduleVersion(modules []*debug.Module, value any) *string {
+	kind := reflect.TypeOf(value)
+	for kind != nil && kind.Kind() == reflect.Pointer {
+		kind = kind.Elem()
+	}
+	if kind == nil {
+		return nil
+	}
+	// An external test package, such as app/plugins_test, is its package's
+	// module's.
+	pkg := strings.TrimSuffix(kind.PkgPath(), "_test")
+	var found *debug.Module
+	for _, module := range modules {
+		if (pkg == module.Path || strings.HasPrefix(pkg, module.Path+"/")) && (found == nil || len(module.Path) > len(found.Path)) {
+			found = module
+		}
+	}
+	switch {
+	case found == nil:
+		return nil
+	case found.Replace != nil:
+		// A replace directive with a directory builds the module from that
+		// directory, at no version of its own.
+		if found.Replace.Version == "" {
+			return new("(devel)")
+		}
+		return new(found.Replace.Version)
+	}
+
+	return new(found.Version)
+}
+
+// importFindings returns the tables that the panel's imports need and the
+// database lacks: imported_rows, which each import records its written
+// rows in, on the default connection, where the imports write, and the
+// workflow tables that run the imports, when the workflow store is the
+// database, as Laravel for Go chooses it: WORKFLOW_STORE=database, or no
+// store outside the tests.
+func (p *Panel[U]) importFindings(ctx context.Context) []string {
+	var imports []string
+	for _, resource := range p.resources {
+		if importing, ok := resource.(interface{ doctorImports() []string }); ok {
+			imports = append(imports, importing.doctorImports()...)
+		}
+	}
+	if len(imports) == 0 {
+		return nil
+	}
+	var findings []string
+	exists, err := db.From(ctx).Schema().HasTable(ctx, importedRowsTable)
+	switch {
+	case err != nil:
+		findings = append(findings, "The imported_rows table can't be read: "+err.Error())
+	case !exists:
+		findings = append(findings, fmt.Sprintf("The database has no imported_rows table, which %s records its written rows in: run `halogen:install --imports` and migrate.", imports[0]))
+	}
+	cfg := config.From(ctx)
+	if store := cfg.Workflow.Store; store != "database" && (store != "" || cfg.App.Env == config.Testing) {
+		return findings
+	}
+	workflow := ctx
+	if name := cfg.Workflow.Connection; name != "" {
+		if _, ok := cfg.Database.Connections[name]; !ok {
+			return append(findings, fmt.Sprintf("DB_WORKFLOW_CONNECTION names %s, which isn't a connection of the application's.", name))
+		}
+		workflow = db.Connection(ctx, name)
+	}
+	// workflow.CreateTables names its tables only in its documentation, as
+	// the package keeps them unexported.
+	for _, table := range []string{"workflow_runs", "workflow_steps", "workflow_waits", "workflow_resumes", "workflow_attributes"} {
+		exists, err := db.From(workflow).Schema().HasTable(workflow, table)
+		switch {
+		case err != nil:
+			findings = append(findings, fmt.Sprintf("The `%s` table can't be read: %v", table, err))
+		case !exists:
+			findings = append(findings, fmt.Sprintf("The database has no `%s` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.", table))
+		}
+	}
+
+	return findings
+}
+
+// doctorImports returns the resource's imports, its own and its relation
+// managers', each as halogen:doctor names it.
+func (r *Resource[M, U]) doctorImports() []string {
+	var imports []string
+	slug := r.Labels().Slug
+	if r.importer != nil {
+		imports = append(imports, fmt.Sprintf("the `%s` import", slug))
+	}
+	for _, entry := range r.relationManagers() {
+		if manager, ok := entry.manager.(interface{ importsRecords() bool }); ok && manager.importsRecords() {
+			imports = append(imports, fmt.Sprintf("the import of the `%s` resource's `%s` relation manager", slug, entry.manager.name()))
+		}
+	}
+
+	return imports
+}
+
+// importsRecords reports whether the manager imports its related records.
+func (m *RelationManager[O, R, U]) importsRecords() bool {
+	return m.declared.importer != nil
 }
 
 // probeFilesDisk writes a file where uploads wait on disk, then deletes it.

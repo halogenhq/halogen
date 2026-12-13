@@ -6,6 +6,8 @@ import (
 	"encoding/json/v2"
 	"flag"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/console"
@@ -17,7 +19,8 @@ import (
 // Doctor is halogen:doctor, which checks each panel that the application
 // lists in Commands: each resource against its model's table and its
 // policy, and the panel against the defaults that are unsafe outside local
-// development. It reports, and fails only with --strict.
+// development and the tables that its stores and imports need, and lists
+// its plugins. It reports, and fails only with --strict.
 type Doctor[U auth.Authenticatable] struct {
 	panels []*halogen.Panel[U]
 	strict bool
@@ -84,8 +87,8 @@ func (d *Doctor[U]) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
-// printReports prints each panel's report for a person: its problems, and
-// each resource's abilities and problems.
+// printReports prints each panel's report for a person: its problems, its
+// plugins, and each resource's abilities and problems.
 func printReports(c *console.Console, reports []panelReport) {
 	for _, report := range reports {
 		if len(reports) == 1 {
@@ -94,6 +97,15 @@ func printReports(c *console.Console, reports []panelReport) {
 			c.Infof("Panel `%s`", report.ID)
 		}
 		findings(c, report.Findings)
+		if len(report.Plugins) > 0 {
+			c.NewLine()
+			c.Info("Plugins")
+			var rows [][]string
+			for _, plugin := range report.Plugins {
+				rows = append(rows, pluginRow(plugin))
+			}
+			c.Table([]string{"Plugin", "Version", "Schema", "Asset modules", "Settings"}, rows)
+		}
 		for _, resource := range report.Resources {
 			c.NewLine()
 			c.Infof("Resource `%s`", resource.Slug)
@@ -106,6 +118,29 @@ func printReports(c *console.Console, reports []panelReport) {
 		}
 		c.NewLine()
 	}
+}
+
+// pluginRow returns a plugin's row of the doctor's table: its ID and type,
+// its version, its schema version, each asset module with its renderer, and
+// its settings.
+func pluginRow(plugin doctor.Plugin) []string {
+	version, modules := "-", "-"
+	if plugin.Version != nil {
+		version = *plugin.Version
+	}
+	var listed []string
+	for _, module := range plugin.AssetModules {
+		renderer := "custom elements"
+		if module.Renderer != nil {
+			renderer = *module.Renderer
+		}
+		listed = append(listed, module.Module+" ("+renderer+")")
+	}
+	if len(listed) > 0 {
+		modules = strings.Join(listed, ", ")
+	}
+
+	return []string{plugin.ID + " (" + plugin.Name + ")", version, strconv.Itoa(plugin.Schema), modules, plugin.Settings}
 }
 
 // findings prints each of a report's problems, or that it has none.
