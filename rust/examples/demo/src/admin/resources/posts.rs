@@ -876,10 +876,10 @@ impl PostResource {
             .without_fields([Post::fee])
     }
 
-    /// The newsroom's weekly digest script lists the week's published posts by category, without the
-    /// writers' fees.
+    /// The newsroom's weekly digest script lists the week's published posts by category, and its
+    /// search-engine script rewrites a post's SEO title, both without the writers' fees.
     fn api() -> ApiAccess<Self> {
-        ApiAccess::read().without_fields([Post::fee])
+        ApiAccess::read().update().without_fields([Post::fee])
     }
 
     /// The week's output sits above the list it counts; a post's own pages are about the post.
