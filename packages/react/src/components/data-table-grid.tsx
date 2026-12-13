@@ -177,7 +177,8 @@ export function DataTableGrid({
             'data-pin-edge': edge,
         };
     };
-    // A pinned column's cells cover the cells that scroll under them, and its edge casts a shadow while some do.
+    // A pinned column's cells cover the cells that scroll under them, and its edge draws a hairline and a shadow while
+    // some do: a shadow alone barely shows on a dark card.
     const pinnedClassName = (column: TableColumn, layer: string, surface: string) => {
         const side = column.getIsPinned();
         if (!side) return undefined;
@@ -493,8 +494,8 @@ const PINNED_CELL =
     'bg-card group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
 
 const PIN_EDGE = {
-    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:bg-linear-to-r after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:bg-linear-to-l after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
+    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
 };
 
 // At a side of a table without pinned columns there, while columns are scrolled out of view past it.

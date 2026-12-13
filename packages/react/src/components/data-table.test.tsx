@@ -172,6 +172,15 @@ describe('the table’s chrome', () => {
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 0px)');
     });
 
+    it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
+        const [, title, , actions] = within(renderTable()).getAllByRole('columnheader');
+        expect(title.classList).toContain('after:border-s');
+        expect(title.classList).toContain('after:border-border');
+        expect(title.classList).toContain('group-data-[scrolled-start]/table:after:opacity-100');
+        expect(actions.classList).toContain('after:border-e');
+        expect(actions.classList).toContain('group-data-[scrolled-end]/table:after:opacity-100');
+    });
+
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
         const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
