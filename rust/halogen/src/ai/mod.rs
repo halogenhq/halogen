@@ -24,6 +24,7 @@ mod tokens;
 use laravel::rate_limit::Limit;
 use laravel::time::{Span, ToSpan};
 
+use crate::action::ActionName;
 pub use access::{AiAccess, Decision, Operation, can};
 pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};
@@ -65,6 +66,7 @@ pub struct Mcp {
     pub(crate) has_dynamic_client_registration: bool,
     pub(crate) rate_limit: Limit,
     pub(crate) write_rate_limit: Limit,
+    pub(crate) actions: Vec<&'static str>,
 }
 
 impl Default for Mcp {
@@ -77,6 +79,7 @@ impl Default for Mcp {
             has_dynamic_client_registration: false,
             rate_limit: DEFAULT_RATE_LIMIT,
             write_rate_limit: DEFAULT_WRITE_RATE_LIMIT,
+            actions: Vec::new(),
         }
     }
 }
@@ -146,6 +149,17 @@ impl Mcp {
     /// [`rate_limit`](Self::rate_limit).
     pub fn write_rate_limit(mut self, limit: Limit) -> Self {
         self.write_rate_limit = limit;
+        self
+    }
+
+    /// Opens the header action `A` of one of the panel's pages, such as a settings page's, to AI
+    /// clients through `run-action` with no resource, under the page's access check and the action's
+    /// own, for a credential with `actions` over every resource. The panel fails to boot when no page
+    /// of its runs `A`, or when several do.
+    pub fn action<A: ActionName>(mut self) -> Self {
+        if !self.actions.contains(&A::NAME) {
+            self.actions.push(A::NAME);
+        }
         self
     }
 

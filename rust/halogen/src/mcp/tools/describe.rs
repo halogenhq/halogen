@@ -5,7 +5,9 @@ use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Answer, Call, Failure, Tool, can, output, reachable, resource_schema, schema};
+use super::{
+    Answer, Call, Failure, Tool, allowed, can, output, reachable, resource_schema, run_action, schema, unknown_resource,
+};
 use crate::Resource;
 use crate::ai::Operation;
 use crate::http::PanelUser;
@@ -31,8 +33,16 @@ struct Arguments {
 
 pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject) -> Result<Answer, Failure> {
     let Arguments { resource } = super::arguments(arguments)?;
+    let is_named = resource.is_some();
     let resources = match resource {
-        Some(slug) => vec![call.resource(&slug, Operation::Describe).await?],
+        // A nested resource is described without a parent record, whose key its records' calls name.
+        Some(slug) => {
+            let resource = reachable(call.panel)
+                .find(|resource| resource.identity().slug() == slug)
+                .ok_or_else(|| unknown_resource(&slug))?;
+            allowed(can(call.caller, resource, Operation::Describe).await?, &slug)?;
+            vec![resource]
+        }
         None => {
             let mut resources = Vec::new();
             for resource in reachable(call.panel) {
@@ -45,11 +55,30 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject
     };
     let mut described = Vec::new();
     for resource in resources {
-        described.push(describe(call, resource).await?);
+        match describe(call, resource).await {
+            Ok(description) => described.push(description),
+            // A resource whose schema no client reads, as one that a store holds, is left out of the
+            // whole panel's description.
+            Err(Failure::Tool(error)) if error.code == "not_found" && !is_named => {}
+            Err(failure) => return Err(failure),
+        }
     }
+    let panel_actions: Vec<Value> = run_action::panel_actions(call.panel, call.caller)
+        .await?
+        .into_iter()
+        .map(|action| {
+            json!({
+                "name": action.name,
+                "label": action.label,
+                "destructive": action.is_destructive,
+                "confirms": action.needs_confirmation(),
+                "input": action.input,
+            })
+        })
+        .collect();
     Ok(Answer {
         about: "the description of the resources that you reach".to_owned(),
-        value: json!({ "resources": described }),
+        value: json!({ "resources": described, "panelActions": panel_actions }),
     })
 }
 
@@ -80,10 +109,18 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         if tool == Tool::SearchRecords && resource.global_search().is_none() {
             continue;
         }
-        if can(call.caller, resource, tool.operation()).await?.is_allowed() {
+        let reaches = match tool.operation() {
+            Some(operation) => can(call.caller, resource, operation).await?.is_allowed(),
+            None => !run_action::reached(call.panel, call.caller, resource).await?.is_empty(),
+        };
+        if reaches {
             tools.push(tool.name());
         }
     }
+    let parent = call
+        .panel
+        .parent_of(resource)
+        .map(|parent| json!({ "resource": parent.identity().slug(), "required": true }));
     let create = match tools.contains(&Tool::CreateRecord.name()) {
         false => Value::Null,
         true if !schema.create_requires.is_empty() => {
@@ -107,8 +144,12 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         .map(|action| {
             json!({
                 "name": action.name,
+                "label": action.label,
                 "runsOn": action.target.as_str(),
                 "destructive": action.is_destructive,
+                "confirms": action.needs_confirmation(),
+                "queued": action.is_queued,
+                "requiresVersion": action.requires_version,
                 "input": action.input,
             })
         })
@@ -120,9 +161,22 @@ async fn describe<U: PanelUser>(call: &Call<'_, U>, resource: &dyn Resource<U>) 
         "description": exposure.description(),
         "key": declared.record_route_key_name,
         "titleAttribute": declared.record_title_attribute,
+        "parent": parent,
         "fields": fields,
+        "reads": declared
+            .table
+            .tabs
+            .iter()
+            .map(|tab| json!({ "name": tab.name, "label": tab.label }))
+            .collect::<Vec<_>>(),
         "filters": schema.filters,
         "sorts": schema.sorts,
+        "groups": declared
+            .table
+            .groups
+            .iter()
+            .map(|group| json!({ "name": group.name, "label": group.label }))
+            .collect::<Vec<_>>(),
         "search": { "searchable": schema.is_searchable, "columns": schema.search_columns },
         "create": create,
         "update": update,

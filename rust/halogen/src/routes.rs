@@ -176,6 +176,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
 
     if panel.mcp.is_some() {
         mcp_routes::<U, I>(route, &panel.path, ai);
+        tenant_mcp_route::<U, I>(route, panel);
     }
     crate::api::routes::routes::<U, I>(route, panel);
 
@@ -417,6 +418,40 @@ struct AiRoutes {
     has_account: bool,
     has_oauth: bool,
     has_registration: bool,
+}
+
+/// The panel's MCP server under each of its tenants, `{panel}/{tenant}/mcp` or on the tenant's
+/// host, in a panel with tenants: the same server and credentials as `{panel}/mcp`, whose tools then
+/// reach the tenant's records, once the tenant is one of the user's.
+fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+    let tenancy = &panel.tenancy;
+    if !tenancy.is_enabled() {
+        return;
+    }
+    let middleware = || {
+        MiddlewareGroup::new()
+            .with(Throttle::per_minute(600).bucket("halogen.mcp"))
+            .with(LimitBody::bytes(4 << 20))
+            .with(ReportMaintenance)
+    };
+    match tenancy.domain.as_deref() {
+        Some(domain) => {
+            let path = format!("{}/mcp", panel.path);
+            route.domain(domain).group(|route| {
+                route
+                    .post(&path, protected_resource::store::<U, I>)
+                    .middleware(middleware());
+            });
+        }
+        None => {
+            route
+                .post(
+                    &format!("{}{}/mcp", panel.path, tenancy.route_path()),
+                    protected_resource::store::<U, I>,
+                )
+                .middleware(middleware());
+        }
+    }
 }
 
 /// The routes of the panel's MCP server and its authorization server that MCP clients call, outside

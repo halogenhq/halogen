@@ -17,19 +17,21 @@ mod delete;
 mod describe;
 mod get;
 mod list;
+mod run_action;
 mod search;
 mod update;
 
 use std::sync::Arc;
 
 use laravel::validation::InvalidInput;
-use rmcp::model::{CallToolResult, ContentBlock, JsonObject, ToolAnnotations};
+use rmcp::model::{CallToolResult, ContentBlock, CreateTaskResult, InputRequiredResult, JsonObject, ToolAnnotations};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use super::context::Round;
 use super::server::Caller;
 use crate::Resource;
-use crate::ai::{self, Decision, Operation, ResourceScope};
+use crate::ai::{self, AiAccess, Decision, Operation, ResourceScope, Scope};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
@@ -54,13 +56,16 @@ pub enum Tool {
     CreateRecord,
     /// `update-record`: some fields of a record, saved through the resource's own update.
     UpdateRecord,
-    /// `delete-record`: a record, deleted as the panel's delete action does.
+    /// `delete-record`: a record, deleted as the panel's delete action does, once the user confirms.
     DeleteRecord,
+    /// `run-action`: an action on a record, on a selection of records, on a resource or on the panel,
+    /// run as the panel runs it, once the user confirms one that can't be undone.
+    RunAction,
 }
 
 impl Tool {
     /// Every tool, in the order that the server lists them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::DescribeResources,
         Self::ListRecords,
         Self::GetRecord,
@@ -68,6 +73,7 @@ impl Tool {
         Self::CreateRecord,
         Self::UpdateRecord,
         Self::DeleteRecord,
+        Self::RunAction,
     ];
 
     /// The tool's wire name, such as `list-records`.
@@ -80,6 +86,7 @@ impl Tool {
             Self::CreateRecord => "create-record",
             Self::UpdateRecord => "update-record",
             Self::DeleteRecord => "delete-record",
+            Self::RunAction => "run-action",
         }
     }
 
@@ -88,9 +95,10 @@ impl Tool {
         Self::ALL.into_iter().find(|tool| tool.name() == name)
     }
 
-    /// What the tool asks of a resource.
-    pub(crate) const fn operation(self) -> Operation<'static> {
-        match self {
+    /// What the tool asks of a resource, or none for `run-action`, which asks for an action by its
+    /// name.
+    pub(crate) const fn operation(self) -> Option<Operation<'static>> {
+        Some(match self {
             Self::DescribeResources => Operation::Describe,
             Self::ListRecords => Operation::List,
             Self::GetRecord => Operation::Read,
@@ -98,16 +106,21 @@ impl Tool {
             Self::CreateRecord => Operation::Create,
             Self::UpdateRecord => Operation::Update,
             Self::DeleteRecord => Operation::Delete,
-        }
+            Self::RunAction => return None,
+        })
     }
 
-    /// Whether the tool writes, which counts against the write rate limit too.
+    /// Whether the tool writes or runs an action, which counts against the write rate limit too.
     pub(crate) const fn writes(self) -> bool {
-        matches!(self, Self::CreateRecord | Self::UpdateRecord | Self::DeleteRecord)
+        matches!(
+            self,
+            Self::CreateRecord | Self::UpdateRecord | Self::DeleteRecord | Self::RunAction
+        )
     }
 
-    /// The tool as the server lists it, whose `resource` takes one of `slugs`.
-    fn definition(self, slugs: &[&str]) -> rmcp::model::Tool {
+    /// The tool as the server lists it, whose `resource` takes one of `slugs`, and for
+    /// `run-action`, whether an action that it runs can't be undone.
+    fn definition(self, slugs: &[&str], is_destructive: bool) -> rmcp::model::Tool {
         let (title, description, input, output) = match self {
             Self::DescribeResources => describe::definition(slugs),
             Self::ListRecords => list::definition(slugs),
@@ -116,6 +129,7 @@ impl Tool {
             Self::CreateRecord => create::definition(slugs),
             Self::UpdateRecord => update::definition(slugs),
             Self::DeleteRecord => delete::definition(slugs),
+            Self::RunAction => run_action::definition(slugs),
         };
         let annotations = match self {
             Self::DescribeResources | Self::ListRecords | Self::GetRecord | Self::SearchRecords => {
@@ -134,6 +148,10 @@ impl Tool {
                 .read_only(false)
                 .destructive(true)
                 .idempotent(true),
+            Self::RunAction => ToolAnnotations::new()
+                .read_only(false)
+                .destructive(is_destructive)
+                .idempotent(false),
         };
         rmcp::model::Tool::new(self.name(), description, Arc::new(object(input)))
             .with_title(title)
@@ -155,35 +173,48 @@ pub(super) async fn listed<U: PanelUser>(
     caller: &Caller<U>,
 ) -> laravel::Result<Vec<rmcp::model::Tool>> {
     let mut reached: Vec<(Tool, Vec<&str>)> = Tool::ALL.into_iter().map(|tool| (tool, Vec::new())).collect();
+    let mut is_destructive = false;
     for resource in reachable(panel) {
         for (tool, slugs) in &mut reached {
             if *tool == Tool::SearchRecords && resource.global_search().is_none() {
                 continue;
             }
-            if can(caller, resource, tool.operation()).await?.is_allowed() {
+            let reaches = match tool.operation() {
+                Some(operation) => can(caller, resource, operation).await?.is_allowed(),
+                None => {
+                    let actions = run_action::reached(panel, caller, resource).await?;
+                    is_destructive |= actions.iter().any(|action| action.needs_confirmation());
+                    !actions.is_empty()
+                }
+            };
+            if reaches {
                 slugs.push(resource.identity().slug());
             }
         }
     }
+    let panel_actions = run_action::panel_actions(panel, caller).await?;
+    is_destructive |= panel_actions.iter().any(|action| action.needs_confirmation());
     Ok(reached
         .into_iter()
-        .filter(|(_, slugs)| !slugs.is_empty())
-        .map(|(tool, slugs)| tool.definition(&slugs))
+        .filter(|(tool, slugs)| !slugs.is_empty() || (*tool == Tool::RunAction && !panel_actions.is_empty()))
+        .map(|(tool, slugs)| tool.definition(&slugs, is_destructive))
         .collect())
 }
 
-/// The panel's resources that a client may name: every resource but the nested ones, which T55.8
-/// reaches under their parent records, and outside a tenant, those whose records belong to tenants,
-/// whose scope reaches none of them there, as the panel routes their pages under a tenant alone.
+/// The panel's resources that a client may name: every resource but, outside a tenant, those whose
+/// records belong to tenants, whose scope reaches none of them there, as the panel routes their
+/// pages under a tenant alone. A nested resource's records are reached under one parent record at a
+/// time.
 fn reachable<U>(panel: &AnyPanel<U>) -> impl Iterator<Item = &dyn Resource<U>> {
+    registered(panel).map(|resource| &**resource)
+}
+
+fn registered<U>(panel: &AnyPanel<U>) -> impl Iterator<Item = &Arc<dyn Resource<U>>> {
     let has_tenant = Identified::current().is_some();
     panel
         .resources
         .iter()
-        .map(|resource| &**resource)
-        .filter(move |resource| {
-            resource.identity().parent_model().is_none() && (has_tenant || !belongs_to_tenants(*resource))
-        })
+        .filter(move |resource| has_tenant || !belongs_to_tenants(&***resource))
 }
 
 /// Whether `resource`'s records belong to the panel's tenants, each to one.
@@ -206,45 +237,104 @@ async fn can<U: PanelUser>(
     ai::can(&caller.user, &caller.grant, resource, exposure, operation, None).await
 }
 
-/// One call of a tool: the panel and who calls.
+/// One call of a tool: the panel, who calls, and the round of the call that the client sent.
 pub(super) struct Call<'a, U> {
     pub(super) panel: &'a AnyPanel<U>,
     pub(super) caller: &'a Caller<U>,
+    pub(super) round: &'a Round,
 }
 
-impl<'a, U: PanelUser> Call<'a, U> {
-    /// The resource whose slug is `slug`, once [`ai::can`] lets the caller ask `operation` of it.
-    async fn resource(&self, slug: &str, operation: Operation<'_>) -> Result<&'a dyn Resource<U>, Failure> {
-        let resource = reachable(self.panel)
+impl<U: PanelUser> Call<'_, U> {
+    /// The resource whose slug is `slug`, once [`ai::can`] lets the caller ask `operation` of it: a
+    /// nested resource bound to its parent record whose key is `parent`, which the parent's
+    /// resource finds in the user's scope and under its policy's `view`, as the panel's pages do.
+    /// A nested resource without a parent is refused, never read as every parent's.
+    async fn resource(
+        &self,
+        slug: &str,
+        parent: Option<Key>,
+        operation: Operation<'_>,
+    ) -> Result<Arc<dyn Resource<U>>, Failure> {
+        let registered = registered(self.panel)
             .find(|resource| resource.identity().slug() == slug)
             .ok_or_else(|| unknown_resource(slug))?;
-        crate::resource::bind_registration(resource);
-        match can(self.caller, resource, operation).await? {
-            Decision::Allowed => Ok(resource),
-            Decision::Closed => Err(unknown_resource(slug)),
-            Decision::InsufficientScope(scope) => Err(Failure::StepUp(scope)),
-            Decision::Denied(access) => Err(access.authorize().err().map_or_else(
-                || Failure::Internal(laravel::Error::msg("a denial allowed the call")),
-                Failure::from,
-            )),
+        crate::resource::bind_registration(&**registered);
+        if !Interface::Mcp.exposure(&**registered).allows(&operation) {
+            return Err(unknown_resource(slug));
         }
+        let resource = match (self.panel.parent_of(&**registered), parent) {
+            (None, None) => Arc::clone(registered),
+            (None, Some(_)) => {
+                return Err(ToolError::new(
+                    "invalid",
+                    format!("`{slug}` isn't nested under another resource's records: send no `parent`."),
+                )
+                .into());
+            }
+            (Some(owner), None) => {
+                return Err(ToolError::new(
+                    "invalid",
+                    format!(
+                        "`{slug}` holds the records of one `{}` record at a time: name its key in `parent`.",
+                        owner.identity().slug()
+                    ),
+                )
+                .into());
+            }
+            (Some(owner), Some(key)) => {
+                let key = key.into_text();
+                let record = owner
+                    .authorization()
+                    .owner(&self.caller.user, &key, crate::resource::RecordPage::View)
+                    .await?;
+                self.panel.nest(&**owner, &key, registered, record)?
+            }
+        };
+        allowed(can(self.caller, &*resource, operation).await?, slug)?;
+        Ok(resource)
     }
 
     /// The resource's records as the caller reaches them through the server.
-    fn exposed(&self, resource: &'a dyn Resource<U>) -> Exposed<'a, U> {
+    fn exposed<'r>(&'r self, resource: &'r dyn Resource<U>) -> Exposed<'r, U> {
         Exposed::new(self.panel, &self.caller.user, resource, Interface::Mcp)
+    }
+
+    /// Whether the caller's grant lets it run actions on every resource, which an action of the
+    /// panel's pages, of no resource, asks.
+    fn has_every_action(&self) -> bool {
+        has_every_action(self.caller)
     }
 }
 
-/// Runs `tool` with `arguments` as `caller`.
+/// The call's failure when [`ai::can`] decides against it on the resource `slug`: a closed resource
+/// is "not found", as one that doesn't exist.
+fn allowed(decision: Decision, slug: &str) -> Result<(), Failure> {
+    match decision {
+        Decision::Allowed => Ok(()),
+        Decision::Closed => Err(unknown_resource(slug)),
+        Decision::InsufficientScope(scope) => Err(Failure::StepUp(scope)),
+        Decision::Denied(access) => Err(access.authorize().err().map_or_else(
+            || Failure::Internal(laravel::Error::msg("a denial allowed the call")),
+            Failure::from,
+        )),
+    }
+}
+
+fn has_every_action<U>(caller: &Caller<U>) -> bool {
+    let every = ResourceScope::every(Scope::Actions);
+    caller.grant.scopes().any(|scope| *scope == every)
+}
+
+/// Runs `tool` with `arguments` as `caller`, in the round that the client sent.
 pub(super) async fn call<U: PanelUser>(
     tool: Tool,
     arguments: JsonObject,
     panel: &AnyPanel<U>,
     caller: &Caller<U>,
-) -> Result<Answer, Failure> {
-    let call = Call { panel, caller };
-    match tool {
+    round: &Round,
+) -> Result<Reply, Failure> {
+    let call = Call { panel, caller, round };
+    let answer = match tool {
         Tool::DescribeResources => describe::call(&call, arguments).await,
         Tool::ListRecords => list::call(&call, arguments).await,
         Tool::GetRecord => get::call(&call, arguments).await,
@@ -252,7 +342,16 @@ pub(super) async fn call<U: PanelUser>(
         Tool::CreateRecord => create::call(&call, arguments).await,
         Tool::UpdateRecord => update::call(&call, arguments).await,
         Tool::DeleteRecord => delete::call(&call, arguments).await,
-    }
+        Tool::RunAction => return run_action::call(&call, arguments).await,
+    };
+    answer.map(Reply::Answer)
+}
+
+/// What a call answers: the tool's answer, or a task that the client polls for it.
+#[derive(Debug)]
+pub(super) enum Reply {
+    Answer(Answer),
+    Task(CreateTaskResult),
 }
 
 /// What a tool answers: what it holds, in the words of the text block's lead, and the JSON itself.
@@ -287,6 +386,8 @@ fn untrusted(about: &str, value: &Value) -> String {
 pub(super) enum Failure {
     /// A tool execution error, which the model reads and corrects itself from.
     Tool(ToolError),
+    /// The call asks the user first, and the client calls again with the answer.
+    InputRequired(InputRequiredResult),
     /// The credential's grant lacks this scope, which the client steps up to.
     StepUp(ResourceScope),
     /// The server failed.
@@ -295,9 +396,10 @@ pub(super) enum Failure {
 
 impl From<laravel::Error> for Failure {
     /// A failure of the panel's own paths as the tool error it answers: the field errors of invalid
-    /// input, a `404` as "not found", a `403` with the policy's message, a `409` as a stale version,
-    /// a `410` as an expired cursor and a `429` as the limit it ran into. Any other is the server's
-    /// own failure.
+    /// input, a `404` as "not found", a `403` with the policy's message, a `406` as what only the
+    /// panel's pages run, a `409` as a stale version, a `410` as an expired cursor, a `423` as the
+    /// user's password that only the panel takes, and a `429` as the limit it ran into. Any other is
+    /// the server's own failure.
     fn from(error: laravel::Error) -> Self {
         if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
             return Self::Tool(ToolError::invalid(invalid));
@@ -306,8 +408,10 @@ impl From<laravel::Error> for Failure {
         let tool = match status {
             404 => ToolError::new("not_found", "No such record, or none that you may read."),
             403 => ToolError::new("forbidden", error.to_string()),
+            406 => ToolError::new("unsupported", error.to_string()),
             409 => ToolError::new("stale", error.to_string()),
             410 => ToolError::new("expired_cursor", error.to_string()),
+            423 => ToolError::new("password_confirmation_required", error.to_string()),
             422 => ToolError::new("invalid", error.to_string()),
             429 => ToolError::new("rate_limited", error.to_string()),
             _ => return Self::Internal(error),
@@ -424,7 +528,7 @@ fn arguments<T: DeserializeOwned>(arguments: JsonObject) -> Result<T, Failure> {
 }
 
 /// A record's key as a client may send it, text or a number, as text.
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Deserialize)]
 #[serde(untagged)]
 enum Key {
     Text(String),
@@ -446,6 +550,15 @@ fn resource_schema(slugs: &[&str]) -> Value {
         "type": "string",
         "description": "The resource's slug, as describe-resources lists it.",
         "enum": slugs,
+    })
+}
+
+/// The schema of a nested resource's parent record's key.
+fn parent_schema() -> Value {
+    json!({
+        "type": ["string", "integer"],
+        "description": "For a nested resource, the key of the parent record whose records the call reaches, as \
+                        describe-resources names its parent resource.",
     })
 }
 
@@ -503,7 +616,7 @@ mod tests {
 
     #[test]
     fn a_tool_lists_its_schemas_and_hints() {
-        let tool = Tool::UpdateRecord.definition(&["posts"]);
+        let tool = Tool::UpdateRecord.definition(&["posts"], false);
         assert_eq!(tool.input_schema["additionalProperties"], false);
         assert_eq!(tool.input_schema["properties"]["resource"]["enum"], json!(["posts"]));
         assert_eq!(tool.output_schema.as_ref().unwrap()["type"], "object");
@@ -512,10 +625,17 @@ mod tests {
         assert_eq!(hints.destructive_hint, Some(false));
         assert_eq!(hints.idempotent_hint, Some(true));
         assert_eq!(hints.open_world_hint, Some(false));
-        let hints = Tool::DeleteRecord.definition(&["comments"]).annotations.unwrap();
+        let hints = Tool::DeleteRecord.definition(&["comments"], false).annotations.unwrap();
         assert_eq!(hints.destructive_hint, Some(true));
-        let hints = Tool::ListRecords.definition(&["posts"]).annotations.unwrap();
+        let hints = Tool::ListRecords.definition(&["posts"], false).annotations.unwrap();
         assert_eq!(hints.read_only_hint, Some(true));
+        let hints = Tool::RunAction.definition(&["comments"], true).annotations.unwrap();
+        assert_eq!(hints.read_only_hint, Some(false));
+        assert_eq!(hints.idempotent_hint, Some(false));
+        assert_eq!(hints.destructive_hint, Some(true));
+        assert_eq!(hints.open_world_hint, Some(false));
+        let hints = Tool::RunAction.definition(&["posts"], false).annotations.unwrap();
+        assert_eq!(hints.destructive_hint, Some(false));
     }
 
     #[test]
@@ -562,6 +682,10 @@ mod tests {
             panic!("a 404 is a tool error");
         };
         assert_eq!(error.code, "not_found");
+        let Failure::Tool(error) = Failure::from(laravel::abort(423)) else {
+            panic!("a 423 is a tool error");
+        };
+        assert_eq!(error.code, "password_confirmation_required");
         assert!(matches!(Failure::from(laravel::abort(500)), Failure::Internal(_)));
     }
 }

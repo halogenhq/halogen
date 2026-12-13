@@ -5,7 +5,9 @@ use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Call, Failure, Key, ToolError, key_schema, output, resource_schema, schema, truncated};
+use super::{
+    Answer, Call, Failure, Key, ToolError, key_schema, output, parent_schema, resource_schema, schema, truncated,
+};
 use crate::ai::Operation;
 use crate::http::PanelUser;
 use crate::resource::exposed::Updated;
@@ -20,6 +22,7 @@ pub(super) fn definition(slugs: &[&str]) -> (&'static str, &'static str, Value, 
         schema(
             json!({
                 "resource": resource_schema(slugs),
+                "parent": parent_schema(),
                 "key": key_schema(),
                 "version": { "description": "The record's version, as get-record gave it." },
                 "values": { "type": "object", "description": "The fields to save, by name." },
@@ -38,6 +41,7 @@ pub(super) fn definition(slugs: &[&str]) -> (&'static str, &'static str, Value, 
 #[serde(deny_unknown_fields)]
 struct Arguments {
     resource: String,
+    parent: Option<Key>,
     key: Key,
     version: Value,
     values: Map<String, Value>,
@@ -46,12 +50,17 @@ struct Arguments {
 pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject) -> Result<Answer, Failure> {
     let Arguments {
         resource: slug,
+        parent,
         key,
         version,
         values,
     } = super::arguments(arguments)?;
-    let resource = call.resource(&slug, Operation::Update).await?;
-    match call.exposed(resource).update(&key.into_text(), version, values).await? {
+    let resource = call.resource(&slug, parent, Operation::Update).await?;
+    match call
+        .exposed(&*resource)
+        .update(&key.into_text(), version, values)
+        .await?
+    {
         Updated::Saved(saved) => Ok(Answer {
             about: format!("the record of `{slug}` that was saved"),
             value: json!({ "resource": slug, "key": saved.key, "title": saved.title }),
