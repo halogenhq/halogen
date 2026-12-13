@@ -57,9 +57,10 @@ describe('DataTableTabs', () => {
         render(<Tabs onChange={() => {}} />);
         const list = screen.getByRole('tablist', { name: 'Posts tabs' });
         expect(list.hasAttribute('data-halogen-tabs')).toBe(true);
-        // The first label starts at the table's edge.
+        // The first label starts at the table's edge, and the selected tab's bar with it.
         expect(list.className.split(' ')).toContain('tab-row');
         const all = screen.getByRole('tab', { name: 'All' });
+        expect(all.matches("[data-slot='tabs-tab'][data-orientation='horizontal']")).toBe(true);
         const drafts = screen.getByRole('tab', { name: /^Drafts/ });
         expect(all.getAttribute('data-halogen-tab')).toBe('all');
         expect(all.getAttribute('data-halogen-state')).toBe('active');
