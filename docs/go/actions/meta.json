@@ -5,10 +5,14 @@
     "---Guides---",
     "write-an-action",
     "confirmation",
+    "results",
     "bulk-actions",
     "queued-actions",
     "undo",
+    "url-actions",
     "rate-limits",
-    "key-bindings"
+    "key-bindings",
+    "---Reference---",
+    "built-in-actions"
   ]
 }
