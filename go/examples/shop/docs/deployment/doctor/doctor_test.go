@@ -85,11 +85,17 @@ func TestTheDoctorFindsThePanelsOwnDefaultsAndTables(t *testing.T) {
 
 func TestTheIndexesClearTheFindingsAndTheProbeAdmitsTheRelease(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, o *laravel.Options) {
-		o.Migrations = append(o.Migrations, migrations.All...)
 		o.Packages[len(o.Packages)-1] = admin.Panel().
 			DatabaseNotifications(shop.Notifications).
 			Resources(shop.Orders(), shop.Customers(), shop.OrderItems(), shop.Products(), shop.Categories(), shop.Tags())
 	}))
+	// A server database's copy is migrated once per test binary, so the
+	// indexes go in within the test's own transaction.
+	for _, migration := range migrations.All {
+		if err := migration.Run(client.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if found := report(t, client, shop.Panel()); len(found) > 0 {
 		t.Errorf("the doctor still finds %q", found)
 	}
