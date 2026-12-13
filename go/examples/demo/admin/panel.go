@@ -8,6 +8,7 @@ package admin
 
 import (
 	"net/http"
+	"os"
 	"time"
 
 	"go.laravel.com/middleware"
@@ -220,11 +221,20 @@ func locale(r *web.Request, user *models.User) (string, error) {
 
 // StaffLogin is the panel's login page: the login form under a notice that
 // the panel is for the magazine's staff, which reminds a new colleague that
-// their invitation sets their password.
+// their invitation sets their password. A public deployment of the demo
+// sets DEMO_NOTICE, which tells its visitors what sharing it means, such as
+// when its data resets.
 func StaffLogin() *halogen.AccountPage[struct{}] {
+	notice := os.Getenv("DEMO_NOTICE")
+
 	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
-		return form.New(form.NewCallout("For The Forge's staff").
+		var components []form.Component
+		if notice != "" {
+			components = append(components, form.NewCallout("A public demo").Description(notice).Status(halogen.StatusWarning))
+		}
+
+		return form.New(append(components, form.NewCallout("For The Forge's staff").
 			Description("New colleagues set their password from the link in their invitation.").
-			Status(halogen.StatusInfo))
+			Status(halogen.StatusInfo))...)
 	})
 }
