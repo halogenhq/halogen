@@ -1,6 +1,6 @@
 //! The newsroom's HTTP API, `/admin/{title}/api`: what it opens to the newsroom's scripts and what it
-//! keeps from them, the challenge to a script without a token, and a title that the token's staff
-//! member doesn't work for.
+//! keeps from them, the challenge to a script without a token, a title that the token's staff member
+//! doesn't work for, and the paths and methods that it has no route for.
 
 use app::models::Role;
 use halogen::ai::Scope;
@@ -43,10 +43,15 @@ async fn the_api_describes_what_the_newsroom_opens_to_its_scripts(app: Applicati
     assert_eq!(document["info"]["title"], "The Forge API");
     assert_eq!(document["servers"][0]["url"], "http://localhost/admin/{tenant}/api");
     let paths = document["paths"].as_object().expect("the API's paths");
-    // The weekly digest reads the posts, never what a writer is paid.
+    // The weekly digest reads the posts and the search-engine script rewrites them, never what a writer
+    // is paid.
     assert!(paths["/posts"]["get"].is_object() && paths["/posts"]["post"].is_null());
-    assert!(paths["/posts/{key}"]["get"].is_object() && paths["/posts/{key}"]["patch"].is_null());
+    assert!(paths["/posts/{key}"]["get"].is_object() && paths["/posts/{key}"]["patch"].is_object());
+    assert!(paths["/posts/{key}"]["delete"].is_null());
     assert!(!document.to_string().contains("\"fee\""));
+    // The venue's screen reads a meetup's programme under the meetup alone.
+    assert!(paths["/meetups/{parent_key}/agenda-items/{key}"]["get"].is_object());
+    assert!(!paths.contains_key("/agenda-items"));
     // The moderators' sweep approves and flags comments in bulk.
     for action in ["approve-selected", "mark-selected-as-spam"] {
         assert!(
@@ -87,6 +92,30 @@ async fn a_path_that_the_api_has_no_route_for_is_a_404_whatever_the_method(app: 
         .assert_problem_status(404);
     api.request(laravel::http::Method::PUT, "/posts/1/unknown/path")
         .json(json!({}))
+        .await
+        .assert_problem_status(404);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_readers_have_no_route_and_a_path_takes_only_its_methods(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let api = app.halogen().tenant(&forge).api(&admin).scopes(Scope::ALL);
+
+    // Subscribers open nothing: their list is a path that the API has no route for.
+    api.request(laravel::http::Method::GET, "/subscribers")
+        .await
+        .assert_problem_status(404);
+    api.request(laravel::http::Method::PUT, "/posts")
+        .json(json!({}))
+        .await
+        .assert_problem_status(405)
+        .assert_header("allow", "GET, HEAD, POST");
+    api.request(laravel::http::Method::DELETE, "/runs/01JF")
+        .await
+        .assert_problem_status(405);
+    api.request(laravel::http::Method::GET, "/runs/01JF")
         .await
         .assert_problem_status(404);
     Ok(())

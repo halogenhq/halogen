@@ -249,6 +249,17 @@ impl QueuedRun {
     }
 }
 
+/// The cache key of what the run whose batch's ID is `batch` started as.
+fn started_key(batch: &str) -> String {
+    format!("halogen.queued-run.{batch}")
+}
+
+/// The cache key of what the run whose ID is `run`, its own rather than its batch's, did once its
+/// batch ended.
+fn ended_key(run: &str) -> String {
+    format!("halogen.queued-run.{run}.outcome")
+}
+
 /// The start of the name of a queued run's batch.
 pub(crate) const BATCH_PREFIX: &str = "halogen.action.";
 
@@ -437,6 +448,8 @@ pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) 
         toast = toast.or(outcomes.toast);
     }
     progressed(&panel, user, &run.id).await;
+    let ended = outcome.to_schema().records;
+    cache::put(&ended_key(&run.id), ended, LIFETIME).await?;
     let notification = match (&run.kind, toast) {
         (_, Some(toast)) if outcome.unprocessed() == 0 => notification_of(toast),
         (QueuedKind::Record { .. }, Some(toast)) => notification_of(toast),
@@ -487,6 +500,75 @@ pub(crate) async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, id: 
     if let Err(error) = sent {
         tracing::warn!(%error, "a queued run's progress wasn't broadcast");
     }
+}
+
+/// What a queued run started as, which its URL in the HTTP API reads: its batch, the user who ran it,
+/// where, and the action.
+#[derive(Serialize, Deserialize)]
+struct Started {
+    batch: BatchId,
+    /// The run's own ID, which its outcome is kept under.
+    run: String,
+    owner: String,
+    workplace: String,
+    action: String,
+}
+
+/// How a queued run goes, as its starter reads it at its URL in the HTTP API.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct RunStatus {
+    pub(crate) id: String,
+    pub(crate) action: String,
+    pub(crate) status: RunState,
+    /// How far its jobs have gone, from 0 to 100.
+    pub(crate) progress: u8,
+    /// What it did with each record, once it ended.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) records: Option<Vec<schema::RecordOutcome>>,
+}
+
+/// Where a queued run is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum RunState {
+    /// Its jobs go on, or wait for a worker.
+    Queued,
+    /// Every job ran.
+    Finished,
+    /// Its user cancelled it before every job ran.
+    Cancelled,
+}
+
+/// How the run whose batch's ID is `id` goes, for `user`, who must be the one who ran it, in the panel and
+/// the tenant of the current request: none for another user's run, one of another panel or tenant,
+/// or one that the cache no longer keeps, a day after it started.
+///
+/// # Errors
+///
+/// Fails when the cache or the queue's batches can't be read.
+pub(crate) async fn find_run<U: Authenticatable>(user: &U, id: &str) -> laravel::Result<Option<RunStatus>> {
+    let Some(started) = cache::get::<Started>(&started_key(id)).await? else {
+        return Ok(None);
+    };
+    if started.owner != crate::export::owner(user) || started.workplace != Workplace::current().key() {
+        return Ok(None);
+    }
+    let records: Option<Vec<schema::RecordOutcome>> = cache::get(&ended_key(&started.run)).await?;
+    let batch = queue::find_batch(started.batch).await?;
+    let is_cancelled = batch.as_ref().is_some_and(Batch::is_cancelled);
+    let (status, progress) = match (&records, &batch) {
+        (Some(_), _) | (None, None) if is_cancelled => (RunState::Cancelled, 100),
+        (Some(_), _) | (None, None) => (RunState::Finished, 100),
+        (None, Some(batch)) if batch.is_cancelled() => (RunState::Cancelled, batch.progress()),
+        (None, Some(batch)) => (RunState::Queued, batch.progress()),
+    };
+    Ok(Some(RunStatus {
+        id: id.to_owned(),
+        action: started.action,
+        status,
+        progress,
+        records,
+    }))
 }
 
 /// A run of a user's that the `queuedRuns` prop follows.
@@ -551,6 +633,14 @@ async fn change_runs(key: &str, change: impl FnOnce(&mut Vec<Followed>)) -> lara
 ///
 /// Fails when the cache can't be read or written.
 pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: BatchId) -> laravel::Result<()> {
+    let started = Started {
+        batch,
+        run: run.id.clone(),
+        owner: crate::export::owner(user),
+        workplace: run.workplace.key(),
+        action: run.action.clone(),
+    };
+    cache::put(&started_key(&batch.to_string()), started, LIFETIME).await?;
     let followed = Followed {
         source: Source::Batch { batch },
         label: run.label.clone(),

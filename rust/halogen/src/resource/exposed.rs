@@ -48,6 +48,8 @@ const MAX_SEARCH_LENGTH: usize = 1_000;
 pub(crate) enum Interface {
     /// AI clients, through the panel's MCP server, as the resource's `fn mcp` opens it.
     Mcp,
+    /// Scripts, through the panel's HTTP API, as the resource's `fn api` opens it.
+    Api,
 }
 
 impl Interface {
@@ -55,7 +57,14 @@ impl Interface {
     pub(crate) fn exposure<U>(self, resource: &dyn Resource<U>) -> &Exposure {
         match self {
             Self::Mcp => resource.schema().mcp_access(),
+            Self::Api => resource.schema().api_access(),
         }
+    }
+
+    /// Whether an enumerated value reaches the interface's clients with its label, as a model reads
+    /// it best, rather than as the value alone, which a script compares.
+    const fn labels_values(self) -> bool {
+        matches!(self, Self::Mcp)
     }
 }
 
@@ -355,6 +364,17 @@ pub(crate) struct ListRequest {
     pub(crate) cursor: Option<String>,
 }
 
+/// A page of a list as the framework's paginator answers it, with the groups and the summaries of
+/// its records beside it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ExposedRecords {
+    /// The paginator, whose `data` holds the records, each as the table projects it without the
+    /// fields that the interface keeps out, or as the interface's representation answers for it.
+    pub(crate) page: Value,
+    pub(crate) groups: Option<Vec<crate::schema::props::RecordGroup>>,
+    pub(crate) summaries: Option<crate::schema::props::TableSummaries>,
+}
+
 /// A page of a client's list.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ExposedPage {
@@ -590,6 +610,70 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         })
     }
 
+    /// The page `page`, or the paginator's own `cursor` in `request`, of the records that `request`
+    /// asks for, as the framework's paginator answers it: in the resource's scope and under its
+    /// policy's `view_any`, at most [`MAX_PER_PAGE`] records, each projected as the table's row (D11)
+    /// without the fields that the interface keeps out, or as the interface's representation answers
+    /// for it, with its groups and, when asked, the summaries of the columns that the user may see.
+    ///
+    /// # Errors
+    ///
+    /// A `422` for a part of `request` that the list doesn't offer the user (see [`client_query`]),
+    /// and a `403` when the policy doesn't let the user list the records.
+    pub(crate) async fn page(&self, request: ListRequest, page: Option<u64>) -> laravel::Result<ExposedRecords> {
+        let schema = self.schema().await?;
+        let (summaries, cursor) = (request.summaries, request.cursor.clone());
+        let declared = self.resource.schema().declared();
+        let mut query = client_query(&schema, &declared.table, request)?;
+        (query.page, query.cursor) = (page, cursor);
+        let excluded = self.exposure().excluded_fields();
+        let narrowing = Narrowing::of_client(excluded.to_vec(), MAX_PER_PAGE);
+        let narrowing = match summaries {
+            true => narrowing.summarizing(),
+            false => narrowing,
+        };
+        let index = self.resource.reads().index(Some(self.user), query, narrowing).await?;
+        let mut records = index.records;
+        if let Some(Value::Array(rows)) = records.get_mut("data") {
+            let mut shown = Vec::with_capacity(rows.len());
+            for row in rows.drain(..) {
+                let row = row.as_object().cloned().unwrap_or_default();
+                let key = row.get(&declared.record_route_key_name).and_then(text);
+                match (self.exposure().representation.is_some(), key) {
+                    (true, Some(key)) => {
+                        // A record that the user may list but not view is left out of the page.
+                        if let Some(represented) = self.represented(&key).await? {
+                            shown.push(represented);
+                        }
+                    }
+                    _ => shown.push(Value::Object(shaped(row, excluded, &Map::new()))),
+                }
+            }
+            *rows = shown;
+        }
+        Ok(ExposedRecords {
+            page: records,
+            groups: index.groups,
+            summaries: index.summaries.filter(|_| summaries),
+        })
+    }
+
+    /// The representation of the record whose route key is `key`, which the interface declares, or
+    /// none when the user may not view the record.
+    async fn represented(&self, key: &str) -> laravel::Result<Option<Value>> {
+        let owner = match self
+            .resource
+            .authorization()
+            .owner(self.user, key, RecordPage::View)
+            .await
+        {
+            Ok(owner) => owner,
+            Err(error) if [403, 404].contains(&error.status().as_u16()) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        self.exposure().represent(owner.record()).transpose()
+    }
+
     /// The query of the page after `records`, the paginator of `query`'s page, if one follows.
     fn next_query(&self, records: &Value, mut query: TableQuery) -> Option<TableQuery> {
         if let Some(cursor) = records.get("next_cursor").and_then(Value::as_str) {
@@ -653,11 +737,16 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             .view_record(Some(self.user), key, &entries)
             .await?;
         let declared = self.resource.schema().declared();
-        let labels = match &record.infolist {
-            Some(infolist) => entry_labels(infolist)?,
-            None => field_labels(&self.schema().await?.fields),
+        let labels = match (self.interface.labels_values(), &record.infolist) {
+            (false, _) => Map::new(),
+            (true, Some(infolist)) => entry_labels(infolist)?,
+            (true, None) => field_labels(&self.schema().await?.fields),
         };
-        let mut attributes = match record.record {
+        let projected = match self.exposure().represent(owner.record()).transpose()? {
+            Some(represented) => represented,
+            None => record.record,
+        };
+        let mut attributes = match projected {
             Value::Object(attributes) => attributes,
             _ => Map::new(),
         };
