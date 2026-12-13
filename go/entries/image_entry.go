@@ -19,9 +19,10 @@ import (
 type ImageEntry struct {
 	entry[*ImageEntry]
 
-	image    schema.ImageEntry
-	storage  *files.Storage
-	problems []error
+	image       schema.ImageEntry
+	storage     *files.Storage
+	checksFiles bool
+	problems    []error
 }
 
 // NewImageEntry returns an entry of the column of field, a pointer to a
@@ -143,6 +144,17 @@ func (e *ImageEntry) Visibility(visibility halogen.FileVisibility) *ImageEntry {
 	return e
 }
 
+// CheckFileExistence checks that each image's file is on the entry's disk
+// before the View page shows it: a missing file shows as no image, which
+// the DefaultURL or the placeholder stands in for, rather than as a broken
+// one. Each check is a request to the disk, so the panel fails to boot
+// without a Disk or a Visibility to read the files from.
+func (e *ImageEntry) CheckFileExistence() *ImageEntry {
+	e.checksFiles = true
+
+	return e
+}
+
 func (e *ImageEntry) storageOf() *files.Storage {
 	if e.storage == nil {
 		e.storage = &files.Storage{}
@@ -158,7 +170,7 @@ func (e *ImageEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 		return schema.Component{}, nil, err
 	}
 	if e.storage != nil && b.entry.State != nil {
-		b.entry.State = urls(*e.storage, b.entry.State)
+		b.entry.State = urls(*e.storage, e.checksFiles, b.entry.State)
 	}
 	image := e.image
 	image.EntryBase = b.base
@@ -169,13 +181,23 @@ func (e *ImageEntry) BindEntry(probe *bind.Probe, place bind.EntryPlace) (schema
 	if !place.Infolist {
 		problems = append(problems, fmt.Errorf("the %s entry shows images on the View page: put it in the resource's Infolist", b.entry.Name))
 	}
+	if e.checksFiles && e.storage == nil {
+		problems = append(problems, fmt.Errorf("the %s entry checks its images' files, which it reads from no disk: call Disk", b.entry.Name))
+	}
 
 	return e.finish(probe, b, schema.BuiltinComponent{ImageEntry: &image}, joinErrors(problems))
 }
 
 // urls returns state with the URL of each path on storage in place of the
-// path, for a path or a list of them.
-func urls(storage files.Storage, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+// path, for a path or a list of them, without the paths whose files are
+// missing when it checks them.
+func urls(storage files.Storage, checks bool, state func(context.Context, any, schema.ResourceRecord) (any, error)) func(context.Context, any, schema.ResourceRecord) (any, error) {
+	missing := func(ctx context.Context, path string) (bool, error) {
+		if !checks {
+			return false, nil
+		}
+		return storage.Use(ctx).Missing(ctx, path)
+	}
 	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
 		value, err := state(ctx, record, attributes)
 		if err != nil {
@@ -193,11 +215,21 @@ func urls(storage files.Storage, state func(context.Context, any, schema.Resourc
 			if value == "" {
 				return nil, nil
 			}
+			if gone, err := missing(ctx, value); gone || err != nil {
+				return nil, err
+			}
 			return storage.URL(ctx, value)
 		case []any:
 			shown := make([]any, 0, len(value))
 			for _, path := range value {
 				if path, ok := path.(string); ok && path != "" {
+					gone, err := missing(ctx, path)
+					if err != nil {
+						return nil, err
+					}
+					if gone {
+						continue
+					}
 					url, err := storage.URL(ctx, path)
 					if err != nil {
 						return nil, err

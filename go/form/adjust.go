@@ -94,7 +94,7 @@ func (a *adjusting) unmark(components []schema.Component, path []int, placed *[]
 // joinAdjustments returns one adjustment that does what a and b do: shows
 // the component when both allow it, with the props of both.
 func joinAdjustments(a, b bind.Adjustment) bind.Adjustment {
-	joined := bind.Adjustment{VisibleFor: allowedBy(a.VisibleFor, b.VisibleFor)}
+	joined := bind.Adjustment{VisibleFor: allowedBy(a.VisibleFor, b.VisibleFor), VisibleOn: shownOn(a.VisibleOn, b.VisibleOn), Header: append(slices.Clone(a.Header), b.Header...)}
 	switch {
 	case a.Props == nil:
 		joined.Props = b.Props
@@ -120,6 +120,27 @@ func joinAdjustments(a, b bind.Adjustment) bind.Adjustment {
 	}
 
 	return joined
+}
+
+// shownOn returns a check of a record that passes what each of checks
+// passes, or nil without any.
+func shownOn(checks ...func(record any) bool) func(record any) bool {
+	checks = slices.DeleteFunc(slices.Clone(checks), func(check func(record any) bool) bool { return check == nil })
+	switch len(checks) {
+	case 0:
+		return nil
+	case 1:
+		return checks[0]
+	}
+
+	return func(record any) bool {
+		for _, check := range checks {
+			if !check(record) {
+				return false
+			}
+		}
+		return true
+	}
 }
 
 // allowedBy returns a check that allows what each of checks allows, or nil

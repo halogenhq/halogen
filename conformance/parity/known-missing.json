@@ -5,26 +5,6 @@
             "language": "go",
             "declaration": "forms/ai-access",
             "phase": "P54"
-        },
-        {
-            "language": "go",
-            "declaration": "forms/select-search-results",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "infolists/infolist-section-actions",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/icon-column-labels",
-            "phase": "P70"
-        },
-        {
-            "language": "go",
-            "declaration": "tables/cell-links",
-            "phase": "P70"
         }
     ]
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -27,7 +28,10 @@ type visibility struct {
 	visibleWhen *schema.Expr
 	hiddenWhen  *schema.Expr
 	visibleFor  []func(ctx context.Context) (bool, error)
-	adjusting   *adjusting
+	// visibleOn are the checks of its layouts' VisibleFunc over the record
+	// that an infolist shows.
+	visibleOn []func(record any) bool
+	adjusting *adjusting
 	// lazy is the key of the lazy section that holds the component, and
 	// infolist whether an infolist holds it rather than a form.
 	lazy     string
@@ -41,6 +45,7 @@ func (v visibility) within(outer visibility) visibility {
 		visibleWhen: joined(schema.ExprOpAnd, v.visibleWhen, outer.visibleWhen),
 		hiddenWhen:  joined(schema.ExprOpOr, v.hiddenWhen, outer.hiddenWhen),
 		visibleFor:  slices.Concat(v.visibleFor, outer.visibleFor),
+		visibleOn:   slices.Concat(v.visibleOn, outer.visibleOn),
 		adjusting:   cmp.Or(v.adjusting, outer.adjusting),
 		lazy:        cmp.Or(v.lazy, outer.lazy),
 		infolist:    v.infolist || outer.infolist,
@@ -172,31 +177,50 @@ func bindChildren(probe *bind.Probe, outer visibility, what string, components [
 // gate marks child, the bound component, with the VisibleFor of component,
 // a layout, which leaves it out of the form for the users it doesn't allow.
 func gate(child *schema.Component, component any, outer visibility) {
-	if gated, ok := component.(interface {
-		audienceCheck() func(ctx context.Context) (bool, error)
-	}); ok && gated.audienceCheck() != nil {
-		outer.adjusting.mark(child, bind.Adjustment{VisibleFor: gated.audienceCheck()})
+	gated, ok := component.(interface {
+		audienceCheck() (func(ctx context.Context) (bool, error), func(record any) bool)
+	})
+	if !ok {
+		return
+	}
+	if user, record := gated.audienceCheck(); user != nil || record != nil {
+		outer.adjusting.mark(child, bind.Adjustment{VisibleFor: user, VisibleOn: record})
 	}
 }
 
-// audience is the users whom a layout's VisibleFor shows it to.
+// audience is the users whom a layout's VisibleFor shows it to, and the
+// records that its VisibleFunc shows it on.
 type audience struct {
-	visibleFor func(ctx context.Context) (bool, error)
+	visibleFor   func(ctx context.Context) (bool, error)
+	visibleOn    func(record any) bool
+	visibleModel reflect.Type
 }
 
-// audienceCheck returns the check of the layout's VisibleFor, or nil.
-func (a *audience) audienceCheck() func(ctx context.Context) (bool, error) {
-	return a.visibleFor
+// audienceCheck returns the checks of the layout's VisibleFor and its
+// VisibleFunc, or nil.
+func (a *audience) audienceCheck() (func(ctx context.Context) (bool, error), func(record any) bool) {
+	return a.visibleFor, a.visibleOn
 }
 
-// restrict adds the layout's VisibleFor to shown, its visibility, for the
-// fields that it holds.
-func (a *audience) restrict(shown visibility) visibility {
+// restrict adds the layout's VisibleFor and VisibleFunc to shown, its
+// visibility, for the components that it holds, and fails on a VisibleFunc
+// outside an infolist or over another model than probe's.
+func (a *audience) restrict(probe *bind.Probe, shown visibility, what string) (visibility, error) {
 	if a.visibleFor != nil {
 		shown.visibleFor = append(slices.Clone(shown.visibleFor), a.visibleFor)
 	}
+	if a.visibleOn == nil {
+		return shown, nil
+	}
+	switch {
+	case !shown.infolist:
+		return shown, fmt.Errorf("%s's VisibleFunc shows it by the record that the View page shows: put it in the resource's Infolist, or hide it from the form with VisibleFor", what)
+	case a.visibleModel != probe.Type():
+		return shown, fmt.Errorf("%s's VisibleFunc reads a *%s, but it shows the records of %s: write it over *%s", what, a.visibleModel.Name(), probe.Model(), probe.Model())
+	}
+	shown.visibleOn = append(slices.Clone(shown.visibleOn), a.visibleOn)
 
-	return shown
+	return shown, nil
 }
 
 // allows returns the check of ability, a policy's function without a
@@ -222,10 +246,22 @@ func (l *layout[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
 	return l.self
 }
 
+// VisibleFunc shows it, with the entries it holds, only on the records of M
+// for which visible holds, as an entry's VisibleFunc does: on any other
+// record the View page leaves it out, with its entries' values. An
+// infolist's layout alone takes it.
+func (l *layout[C]) VisibleFunc[M any](visible func(record *M) bool) C {
+	l.visibleModel = reflect.TypeFor[M]()
+	l.visibleOn = func(record any) bool { return visible(record.(*M)) }
+
+	return l.self
+}
+
 func (l *layout[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
 	shown, err := l.shown.visibility(probe, outer, what)
+	restricted, restrictErr := l.restrict(probe, shown, what)
 
-	return l.restrict(shown), err
+	return restricted, errors.Join(err, restrictErr)
 }
 
 // pane is what a step of a wizard or a tab adds to shown: the users whom its
@@ -243,10 +279,20 @@ func (p *pane[C]) VisibleFor[U any](ability func() auth.Ability[U]) C {
 	return p.self
 }
 
+// VisibleFunc shows it, with the entries it holds, only on the records of M
+// for which visible holds, as a layout's VisibleFunc does.
+func (p *pane[C]) VisibleFunc[M any](visible func(record *M) bool) C {
+	p.visibleModel = reflect.TypeFor[M]()
+	p.visibleOn = func(record any) bool { return visible(record.(*M)) }
+
+	return p.self
+}
+
 func (p *pane[C]) visibility(probe *bind.Probe, outer visibility, what string) (visibility, error) {
 	shown, err := p.shown.visibility(probe, outer, what)
+	restricted, restrictErr := p.restrict(probe, shown, what)
 
-	return p.restrict(shown), err
+	return restricted, errors.Join(err, restrictErr)
 }
 
 // shown is what every layout and content component shares: the pages and the

@@ -37,6 +37,9 @@ type Entry struct {
 	SuffixAction reflect.Type
 	// SuffixURLAction is the URL action that follows its value, if any.
 	SuffixURLAction *Action
+	// Aggregate, when set, is the aggregate of related records that it
+	// shows, which the page computes with the record.
+	Aggregate *Aggregate
 }
 
 // IsHiddenOn reports whether the page of operation leaves the entry out.
@@ -51,11 +54,13 @@ func (e Entry) IsHiddenOn(operation schema.Operation) bool {
 }
 
 // EntryPlace is where an entry binds: the pages that its layouts leave out,
-// the users whom they show to, the lazy section that holds it and whether
-// it is an infolist's rather than a form's.
+// the users whom they show to, the records that they show on, the lazy
+// section that holds it and whether it is an infolist's rather than a
+// form's.
 type EntryPlace struct {
 	HiddenOn   []schema.Operation
 	VisibleFor []func(ctx context.Context) (bool, error)
+	VisibleOn  []func(record any) bool
 	Lazy       string
 	Infolist   bool
 }

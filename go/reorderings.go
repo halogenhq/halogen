@@ -15,6 +15,32 @@ import (
 	"go.laravel.com/web"
 )
 
+// reorderHooks are the hooks that run around a reorder, over the records
+// in their new order.
+type reorderHooks[M any] struct {
+	before func(ctx context.Context, records []*M) error
+	after  func(ctx context.Context, records []*M) error
+}
+
+// BeforeReorder sets the hook that runs before a reorder writes any
+// position, with every record of the scope in its new order, once the keys
+// name them all, inside the reorder's transaction. An error halts the
+// reorder, and nothing is written.
+func (r *Resource[M, U]) BeforeReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
+	r.reorderHooks.before = hook
+
+	return r
+}
+
+// AfterReorder sets the hook that runs once a reorder wrote every position
+// and dispatched each change, with the records in their new order, inside
+// the reorder's transaction. An error rolls the reorder back.
+func (r *Resource[M, U]) AfterReorder(hook func(ctx context.Context, records []*M) error) *Resource[M, U] {
+	r.reorderHooks.after = hook
+
+	return r
+}
+
 // reorderer is a resource whose list the user puts in order.
 type reorderer interface {
 	reorder(r *web.Request) (changed bool, err error)
@@ -22,13 +48,21 @@ type reorderer interface {
 
 // reorder puts the records of the scope in the order of the request's
 // keys, the route keys of every one of them, writing each record's position
-// in the table's order column within one transaction. It reports whether
-// the scope holds other records than the keys, as when one was added since
-// the list loaded, and writes nothing then. A key that names no record of
-// the scope is a 404.
+// in the table's order column within one transaction, between its
+// BeforeReorder and AfterReorder. It reports whether the scope holds other
+// records than the keys, as when one was added since the list loaded, and
+// writes nothing then. A key that names no record of the scope is a 404,
+// and a user whose table is read-only gets a 403.
 func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 	if err := authorizeWith(req, grantedWith(req, r.ability("reorder", false), r.policy.Reorder)); err != nil {
 		return false, err
+	}
+	readOnly, err := r.isTableReadOnly(req)
+	if err != nil {
+		return false, err
+	}
+	if readOnly {
+		return false, web.Errorf(http.StatusForbidden, "Forbidden")
 	}
 	order := r.list.Reorder
 	if order == nil {
@@ -43,7 +77,7 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 	}
 	keys := input.Keys
 	changed := false
-	err := inWriteTransaction(req, func(ctx context.Context) error {
+	err = inWriteTransaction(req, func(ctx context.Context) error {
 		found, err := r.scoped(ctx).WhereIn(r.routeKey, keys).LockForUpdate().Get(ctx)
 		if err != nil {
 			return err
@@ -69,14 +103,26 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 			}
 			byKey[key] = &found[i]
 		}
+		ordered := make([]*M, len(keys))
 		for index, key := range keys {
 			record, ok := byKey[key]
 			if !ok {
 				return auth.DenyAsNotFound()
 			}
+			ordered[index] = record
+		}
+		if before := r.reorderHooks.before; before != nil {
+			if err := before(ctx, ordered); err != nil {
+				return err
+			}
+		}
+		for index, record := range ordered {
 			if err := r.place(ctx, record, order.Position(index, len(keys))); err != nil {
 				return err
 			}
+		}
+		if after := r.reorderHooks.after; after != nil {
+			return after(ctx, ordered)
 		}
 		return nil
 	})

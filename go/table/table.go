@@ -7,13 +7,18 @@ package table
 import (
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/broadcast"
+	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
@@ -44,11 +49,15 @@ const (
 	SortDirectionDesc
 )
 
-// Sort is a level of a table's default sort: a column and the direction
-// that it sorts the records in, which [Table.DefaultSortBy] takes.
+// Sort is a level of a table's default sort: a column, or a named order of
+// the host's, and the direction that it sorts the records in, which
+// [Table.DefaultSortBy] takes.
 type Sort struct {
 	field     any
 	direction SortDirection
+	name      string
+	order     *bind.NamedSort
+	problems  []error
 }
 
 // NewSort returns the level of a default sort by the column of field, a
@@ -57,6 +66,41 @@ type Sort struct {
 //	table.NewSort(&p.PublishedAt, table.SortDirectionDesc)
 func NewSort[V any](field *V, direction SortDirection) *Sort {
 	return &Sort{field: field, direction: direction}
+}
+
+// NewNamedSort returns the level of a default sort by an order that no
+// column holds, named name, in direction, which QueryFunc gives the list's
+// query. The query string asks for it as it does for a column, ?sort=name
+// or ?sort=-name:
+//
+//	table.NewNamedSort("next_occurrence", table.SortDirectionAsc).
+//		QueryFunc(func(query *model.Builder[models.Meetup], direction table.SortDirection) *model.Builder[models.Meetup] {
+//			return query.OrderByRaw("coalesce(next_at, starts_at)")
+//		})
+func NewNamedSort(name string, direction SortDirection) *Sort {
+	return &Sort{name: name, direction: direction}
+}
+
+// QueryFunc orders the list's query in a direction for a named sort, which
+// the panel fails to boot without. It runs on the server, over the
+// resource's model M, which the panel checks at boot.
+func (s *Sort) QueryFunc[M any](order func(query *model.Builder[M], direction SortDirection) *model.Builder[M]) *Sort {
+	if s.name == "" {
+		s.problems = append(s.problems, errors.New("a sort by a column orders by its column: give QueryFunc to a NewNamedSort"))
+		return s
+	}
+	s.order = &bind.NamedSort{
+		Callback: bind.Callback{Model: reflect.TypeFor[M]()},
+		Order: func(query any, descending bool) any {
+			direction := SortDirectionAsc
+			if descending {
+				direction = SortDirectionDesc
+			}
+			return order(query.(*model.Builder[M]), direction)
+		},
+	}
+
+	return s
 }
 
 // Table is a resource's list: its columns, which its query string searches
@@ -99,6 +143,13 @@ type Table struct {
 	lazyLoaded     bool
 	infiniteScroll bool
 	wholeSearch    bool
+	searchOnBlur   bool
+	searchQuery    *bind.Narrowing
+	recordColor    func(record any) schema.Color
+	colorModel     reflect.Type
+	readOnlyFor    func(ctx context.Context) (bool, error)
+	emptyActions   []reflect.Type
+	emptyState     *schema.EmptyStateComponent
 }
 
 // paging is how a list pages its records: by number with the total, its
@@ -381,6 +432,57 @@ func (t *Table) EmptyStateIcon(icon schema.Icon) *Table {
 	return t
 }
 
+// EmptyStateAction offers the list page's header action A, such as an
+// import, in the empty state of a list without records, where the user may
+// run it. A is one of the resource's IndexHeaderActions, which the panel
+// checks as it boots.
+func (t *Table) EmptyStateAction[A any]() *Table {
+	t.emptyActions = append(t.emptyActions, action.TypeOf(new(A)))
+
+	return t
+}
+
+// EmptyState shows the host's component in the place of the empty state,
+// by the name that the asset module registers it under, with props, as a
+// render hook's component. Props that don't encode as JSON keep the panel
+// from booting.
+func (t *Table) EmptyState(component string, props any) *Table {
+	encoded, err := json.Marshal(props)
+	switch {
+	case component == "":
+		t.problems = append(t.problems, errors.New("the table's empty state names no component: name the one that the asset module registers"))
+	case err != nil:
+		t.problems = append(t.problems, fmt.Errorf("the props of the table's empty state, %s, don't encode as JSON: %w", component, err))
+	}
+	t.emptyState = &schema.EmptyStateComponent{Component: component, Props: encoded}
+
+	return t
+}
+
+// RecordColorFunc tints the row of each record in the color that color
+// returns for it, or leaves it as it is for "", as spam comments show in
+// danger. The color is one of the design system's, so that the tint holds
+// its contrast in both themes. The list runs it on the server, for each
+// row.
+func (t *Table) RecordColorFunc[M any](color func(record *M) schema.Color) *Table {
+	t.colorModel = reflect.TypeFor[M]()
+	t.recordColor = func(record any) schema.Color { return color(record.(*M)) }
+
+	return t
+}
+
+// ReadOnlyFor makes the table read-only for the users whom ability allows,
+// a policy's function without a record, as policies.ReadPostsOnly: it
+// offers them no record or toolbar action, no column action and no
+// selection, and the panel refuses their run of one of its actions with a
+// 403, unless the record's View or edit page offers that action too. It is
+// checked on each request.
+func (t *Table) ReadOnlyFor[U any](ability func() auth.Ability[U]) *Table {
+	t.readOnlyFor = func(ctx context.Context) (bool, error) { return auth.Can(ctx, ability()) }
+
+	return t
+}
+
 // BindTable resolves the table's columns over probe, the value that the
 // resource's table function received, for records whose title is the column
 // title, if any. The panel calls it when it registers, and fails with every
@@ -449,7 +551,17 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		}
 		columns = append(columns, column)
 	}
+	table.SearchQuery = t.searchQuery
 	for _, ptr := range t.searchable {
+		if related, ok := ptr.(*RelatedSearch); ok {
+			column, err := related.bind(probe)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("the table's search: %w", err))
+			} else if !slices.Contains(table.SearchRelated, column) {
+				table.SearchRelated = append(table.SearchRelated, column)
+			}
+			continue
+		}
 		field, err := probe.Resolve(ptr)
 		if err != nil {
 			problems = append(problems, fmt.Errorf("the table's search: %w", err))
@@ -489,7 +601,8 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 	}
 	for flag, set := range map[**bool]bool{
 		&table.Schema.CreateAnother:           !t.withoutCreateAnother,
-		&table.Schema.Searchable:              len(table.Searchable)+len(table.SearchRelated) > 0,
+		&table.Schema.Searchable:              len(table.Searchable)+len(table.SearchRelated) > 0 || t.searchQuery != nil,
+		&table.Schema.SearchOnBlur:            t.searchOnBlur,
 		&table.Schema.AllPaginationPageOption: t.allPageOption,
 		&table.Schema.ExtremePaginationLinks:  t.extremeLinks,
 		&table.Schema.SelectCurrentPageOnly:   t.selectCurrentPageOnly,
@@ -513,12 +626,30 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		problems = append(problems, fmt.Errorf("the table's default page size, %d, isn't one of its sizes %v", t.defaultPageSize, pageSizes))
 	}
 	for i, level := range t.defaultSort {
-		field, err := probe.Resolve(level.field)
-		if err != nil {
-			problems = append(problems, fmt.Errorf("the table's default sort, level %d: %w", i+1, err))
+		problems = append(problems, level.problems...)
+		column := level.name
+		switch {
+		case level.name != "" && level.order == nil:
+			problems = append(problems, fmt.Errorf("the table's default sort, level %d, orders by %s, which has no function: give it one with QueryFunc", i+1, level.name))
 			continue
+		case level.name != "":
+			if cursor {
+				problems = append(problems, fmt.Errorf("the table pages by cursor, which can't sort by %s, an order that no column holds: page by number", level.name))
+			}
+			if table.NamedSorts == nil {
+				table.NamedSorts = map[string]bind.NamedSort{}
+			}
+			table.NamedSorts[level.name] = *level.order
+			table.Sortable = append(table.Sortable, level.name)
+		default:
+			field, err := probe.Resolve(level.field)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("the table's default sort, level %d: %w", i+1, err))
+				continue
+			}
+			column = field.Column
 		}
-		sort := schema.DefaultSort{Column: field.Column, Descending: level.direction == SortDirectionDesc}
+		sort := schema.DefaultSort{Column: column, Descending: level.direction == SortDirectionDesc}
 		if table.Schema.DefaultSort == nil {
 			table.Schema.DefaultSort = &sort
 		} else {
@@ -553,6 +684,15 @@ func (t *Table) BindTable(probe *bind.Probe, title string) (bind.Table, error) {
 		table.Schema.EmptyStateDescription = new(t.emptyDescription)
 	}
 	table.Schema.EmptyStateIcon = t.emptyIcon
+	table.Schema.EmptyStateComponent = t.emptyState
+	table.EmptyStateActions = t.emptyActions
+	table.ReadOnlyFor = t.readOnlyFor
+	if t.recordColor != nil {
+		if t.colorModel != probe.Type() {
+			problems = append(problems, fmt.Errorf("the table's RecordColorFunc reads a *%s, but the table lists %s: write it over *%s", t.colorModel.Name(), probe.Model(), probe.Model()))
+		}
+		table.RecordColor, table.RecordColorModel = t.recordColor, t.colorModel
+	}
 	for _, declared := range t.tabs {
 		tab, bound, err := declared.bind(probe)
 		if err != nil {

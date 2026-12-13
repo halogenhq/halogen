@@ -119,6 +119,8 @@ type Resource[M any, U auth.Authenticatable] struct {
 	afterSave           func(ctx context.Context, record *M) error
 	beforeDelete        func(ctx context.Context, record *M) error
 	afterDelete         func(ctx context.Context, record *M) error
+	reorderHooks        reorderHooks[M]
+	stepHooks           []bind.StepHook
 	managers            []registeredManager
 	combineManagers     bool
 	// What a create and a save show and lead to.
@@ -852,7 +854,10 @@ func queryText(value jsontext.Value) string {
 //		return form.New(form.NewTextInput(&p.Name).Required())
 //	})
 func (r *Resource[M, U]) Form[F FormSchema](build func(p *M) F) *Resource[M, U] {
-	r.form = func(probe *bind.Probe, p *M) (bind.Form, error) { return build(p).BindForm(probe) }
+	r.form = func(probe *bind.Probe, p *M) (bind.Form, error) {
+		probe.AllowStepHooks()
+		return build(p).BindForm(probe)
+	}
 
 	return r
 }
@@ -920,10 +925,13 @@ func (r *Resource[M, U]) boot() []error {
 		}
 	}
 	var table bind.Table
+	tableBound := false
 	if r.table == nil {
 		problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
 	} else if table, err = r.table(probe, p, r.titleColumn); err != nil {
 		problems = append(problems, fmt.Errorf("its table: %w", err))
+	} else {
+		tableBound = true
 	}
 	r.columnRules = map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error){}
 	for _, extra := range r.rules {
@@ -984,7 +992,10 @@ func (r *Resource[M, U]) boot() []error {
 	if table.Reorder != nil && r.policy.Reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
 	}
-	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
+	if tableBound && table.Reorder == nil && (r.reorderHooks.before != nil || r.reorderHooks.after != nil) {
+		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
+	}
+	r.adjustments, r.disabledWhen, r.stepHooks = form.Adjustments, form.DisabledWhen, form.StepHooks
 	// The default sort's columns are the table's to sort by, as its sortable
 	// columns are.
 	defaultSort := table.Schema.DefaultSortThen
@@ -1101,6 +1112,17 @@ func checkCallbacks[M any, U any](table bind.Table) []error {
 			problems = append(problems, tab.Query.Check("its table's "+tab.Name+" tab", model, user))
 		}
 	}
+	if table.SearchQuery != nil {
+		problems = append(problems, table.SearchQuery.Callback.Check("its table's SearchFunc", model, user))
+	}
+	for name, sort := range table.NamedSorts {
+		if sort.Callback.Model != model {
+			problems = append(problems, fmt.Errorf("its table's %s sort orders a *model.Builder[%s], but the resource lists %s: write it over *model.Builder[%s]", name, sort.Callback.Model.Name(), model.Name(), model.Name()))
+		}
+	}
+	if table.RecordColor != nil && table.RecordColorModel != model {
+		problems = append(problems, fmt.Errorf("its table's RecordColorFunc reads a *%s, but the resource lists %s: write it over *%s", table.RecordColorModel.Name(), model.Name(), model.Name()))
+	}
 
 	return problems
 }
@@ -1179,6 +1201,9 @@ func (r *Resource[M, U]) Declared(ctx context.Context) (schema.Resource, error) 
 		if !allowed {
 			declared.Table.Reorderable = nil
 		}
+	}
+	if err := r.readOnly(ctx, &declared.Table); err != nil {
+		return schema.Resource{}, err
 	}
 	r.declareTransfers(&declared, withheld)
 	declared.Form, err = r.formFor(ctx, access)

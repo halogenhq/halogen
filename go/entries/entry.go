@@ -47,6 +47,9 @@ const (
 	sourceRelationship
 	// sourceComputed is what a function computes from the record.
 	sourceComputed
+	// sourceAggregate is a count, a sum, an average or the existence of the
+	// records that a relationship relates to the record.
+	sourceAggregate
 )
 
 // entry is what every entry shares: where its value comes from, its label,
@@ -57,12 +60,13 @@ type entry[C any] struct {
 	carrier
 	self C
 
-	source  source
-	ptr     any
-	column  string
-	name    string
-	model   reflect.Type
-	compute func(record any) any
+	source    source
+	ptr       any
+	column    string
+	aggregate string
+	name      string
+	model     reflect.Type
+	compute   func(record any) any
 
 	label           string
 	labelKey        *i18n.Label
@@ -100,6 +104,13 @@ func (e *entry[C]) of(self C, binder form.EntryBinder, field any) {
 // records that relation relates to the record.
 func (e *entry[C]) ofRelationship(self C, binder form.EntryBinder, relation any, column string) {
 	e.self, e.carrier, e.source, e.ptr, e.column = self, form.EntryOf(binder), sourceRelationship, relation, column
+}
+
+// ofAggregate sets up the entry of self over fn, an aggregate function as
+// Laravel for Go's model tags name it, of column of the records that
+// relation relates, none for a count or an existence.
+func (e *entry[C]) ofAggregate(self C, binder form.EntryBinder, relation any, fn, column string) {
+	e.self, e.carrier, e.source, e.ptr, e.aggregate, e.column = self, form.EntryOf(binder), sourceAggregate, relation, fn, column
 }
 
 // ofComputed sets up the entry of self, named name, whose value is what
@@ -310,6 +321,31 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		}
 		b.entry.Name = relation.Name + "__" + e.column
 		b.entry.State = related(relation.Name, e.column)
+	case sourceAggregate:
+		relation, err := probe.Relation(e.ptr)
+		if err != nil {
+			return b, err
+		}
+		if e.column != "" {
+			if _, err := bind.ColumnOf(relation.Related, e.column); err != nil {
+				return b, err
+			}
+		}
+		var field bind.Field
+		if e.aggregate == "count" {
+			field, err = probe.Count(relation)
+		} else {
+			field, err = probe.Aggregate(relation, e.aggregate, e.column)
+		}
+		if err != nil {
+			return b, err
+		}
+		if !place.Infolist {
+			return b, fmt.Errorf("the %s entry aggregates related records, which the View page loads with its record: put it in the resource's Infolist", field.Column)
+		}
+		b.field, b.entry.Name = field.Type, field.Column
+		b.entry.State = attribute(field.Column)
+		b.entry.Aggregate = &bind.Aggregate{Fn: e.aggregate, Column: e.column, Relation: relation, Field: field}
 	case sourceComputed:
 		if e.model != probe.Type() {
 			return b, fmt.Errorf("the %s entry computes its value from a *%s, but it shows the records of %s: write its function over *%s", e.name, e.model.Name(), probe.Model(), probe.Model())
@@ -332,11 +368,22 @@ func (e *entry[C]) bind(probe *bind.Probe, place bind.EntryPlace) (bound, error)
 		problems = append(problems, fmt.Errorf("the %s entry's VisibleFor, VisibleFunc and suffix action apply on the View page: put it in the resource's Infolist, or hide it from the form with a layout's VisibleFor", name))
 	}
 	b.entry.VisibleFor = allowedBy(append(slices.Clone(place.VisibleFor), e.visibleFor)...)
+	visibleOn := slices.Clone(place.VisibleOn)
 	if e.visible != nil {
 		if e.visibleModel != probe.Type() {
 			problems = append(problems, fmt.Errorf("the %s entry's VisibleFunc reads a *%s, but it shows the records of %s: write it over *%s", name, e.visibleModel.Name(), probe.Model(), probe.Model()))
 		}
-		b.entry.VisibleOn = e.visible
+		visibleOn = append(visibleOn, e.visible)
+	}
+	if len(visibleOn) > 0 {
+		b.entry.VisibleOn = func(record any) bool {
+			for _, visible := range visibleOn {
+				if !visible(record) {
+					return false
+				}
+			}
+			return true
+		}
 	}
 	if e.url != nil {
 		if e.urlModel != probe.Type() {

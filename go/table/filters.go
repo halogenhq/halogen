@@ -13,6 +13,7 @@ import (
 	"strconv"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen/form"
@@ -291,6 +292,9 @@ type SelectFilter struct {
 	// narrows a query of.
 	narrow   func(ctx context.Context, query any) any
 	narrowed reflect.Type
+	// hasUser reports whether the request on ctx has a user of QueryFunc's
+	// type, whom its function narrows the related records for.
+	hasUser func(ctx context.Context) bool
 	// optionLabel and labelled are OptionLabelFunc's function and the
 	// records it labels.
 	optionLabel func(record any) string
@@ -303,6 +307,10 @@ type relationshipFilter struct {
 	name, foreignKey, title string
 	related                 reflect.Type
 	records                 bind.Records
+	// offered, for a filter whose QueryFunc narrows the related records,
+	// returns the subquery of their keys for the request on ctx, none for a
+	// guest.
+	offered func(ctx context.Context) *db.Query
 }
 
 // NewSelectFilter returns a filter of the column of field, a pointer to a
@@ -348,15 +356,27 @@ func NewRelationshipSelectFilter[R any](relation **R, titleColumn string) *Selec
 		if err != nil {
 			return relationshipFilter{}, err
 		}
+		filter := relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: reflect.TypeFor[R](), records: records}
+		if f.narrow != nil {
+			filter.offered = func(ctx context.Context) *db.Query {
+				query := model.Query[R]()
+				if !f.hasUser(ctx) {
+					return query.WhereRaw("1 = 0").Select(found.OwnerKey)
+				}
+				return f.narrow(ctx, query).(*model.Builder[R]).Select(found.OwnerKey)
+			}
+		}
 
-		return relationshipFilter{name: found.Name, foreignKey: found.ForeignKey, title: titleColumn, related: reflect.TypeFor[R](), records: records}, nil
+		return filter, nil
 	}
 
 	return f
 }
 
 // QueryFunc narrows the related records that a relationship's filter
-// offers, for the user, such as the writers among the staff:
+// offers, for the user, such as the writers among the staff. The filter
+// keeps the records related to a chosen record among those alone, and a
+// guest, who is offered none, no record:
 //
 //	table.NewRelationshipSelectFilter(&p.Author, "name").
 //		QueryFunc(func(query *model.Builder[models.User], _ *models.User) *model.Builder[models.User] {
@@ -367,6 +387,7 @@ func (f *SelectFilter) QueryFunc[R, U any](narrow func(query *model.Builder[R], 
 	f.narrow = func(ctx context.Context, query any) any {
 		return narrow(query.(*model.Builder[R]), auth.User[U](ctx))
 	}
+	f.hasUser = func(ctx context.Context) bool { return auth.User[U](ctx) != nil }
 
 	return f
 }
@@ -557,13 +578,19 @@ func (f *SelectFilter) bind(probe *bind.Probe) (schema.Filter, bind.Filter, erro
 					values = append(values, decoded)
 				}
 			}
+			var constraints []bind.Constraint
 			switch {
 			case len(values) == 0:
 				return nil, nil
 			case value.Values == nil:
-				return []bind.Constraint{{Column: column, Op: bind.ConstraintEq, Values: values}}, nil
+				constraints = []bind.Constraint{{Column: column, Op: bind.ConstraintEq, Values: values}}
+			default:
+				constraints = []bind.Constraint{{Column: column, Op: bind.ConstraintIn, Values: values}}
 			}
-			return []bind.Constraint{{Column: column, Op: bind.ConstraintIn, Values: values}}, nil
+			if relation.offered != nil {
+				constraints = append(constraints, bind.Constraint{Column: column, Op: bind.ConstraintInSub, Sub: relation.offered})
+			}
+			return constraints, nil
 		},
 	}
 	if f.relationship != nil {

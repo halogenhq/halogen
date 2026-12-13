@@ -16,6 +16,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/richcontent"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -407,5 +408,26 @@ func TestAFormRefusesExpressionsThatHideOrDisableTheirFieldsInACycle(t *testing.
 	})
 	if err != nil {
 		t.Errorf("RequiredWhen doesn't change a value, and a name that isn't a field reads as null: %v", err)
+	}
+}
+
+func TestARichEditorLoadsItsPluginsOnce(t *testing.T) {
+	callouts := richcontent.Plugin{Name: "callouts", Elements: map[string][]string{"aside": {"data-tone"}}}
+	bound, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewRichEditor(&s.Title).Plugin(callouts).Plugin(callouts))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(bound.Schema.Components[0].Props["plugins"]); got != `["callouts"]` {
+		t.Errorf("the editor loads %s", got)
+	}
+	if rules := bound.Inputs[0].Content.Rules; len(rules.Plugins) != 1 {
+		t.Errorf("the content keeps the elements of %d plugins", len(rules.Plugins))
+	}
+	if _, err := bindForm(t, func(s *story) *form.Form {
+		return form.New(form.NewRichEditor(&s.Title).Plugin(richcontent.Plugin{}))
+	}); err == nil || !strings.Contains(err.Error(), "its plugin has no name") {
+		t.Errorf("a plugin without a name fails with %v", err)
 	}
 }

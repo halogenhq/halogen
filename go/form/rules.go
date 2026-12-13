@@ -246,25 +246,10 @@ func (f *field[F]) Prohibits[V any](other *V) F {
 	})
 }
 
-// OneOf allows only one of values, as Laravel's in rule does. A Select
-// checks its options without it.
-func (t *TextInput) OneOf(values ...string) *TextInput {
-	t.textRules = append(t.textRules, rule.In(values...))
-
-	return t
-}
-
-// NotOneOf rejects each of values, as Laravel's not_in rule does.
-func (t *TextInput) NotOneOf(values ...string) *TextInput {
-	t.textRules = append(t.textRules, rule.NotIn(values...))
-
-	return t
-}
-
 // MultipleOf requires a number that is a multiple of n, which the input's
 // arrows then step by unless Step sets another interval.
 func (t *TextInput) MultipleOf[N rule.Number](n N) *TextInput {
-	t.textRules = append(t.textRules, rule.MultipleOf(n))
+	t.checks = append(t.checks, rule.MultipleOf(n))
 	if t.step == nil {
 		t.step = new(float64(n))
 	}

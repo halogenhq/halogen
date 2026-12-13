@@ -635,8 +635,11 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 	if err := r.checkDependentOptions(req, choicesToCheck(req, fields, validated), input, stored); err != nil {
 		return written{}, err
 	}
+	if err := r.checkSearchResults(req, choicesToCheck(req, fields, validated), input, stored); err != nil {
+		return written{}, err
+	}
 	if precognitive {
-		return written{}, errPrecognitionValid
+		return written{}, r.stepValidation(req, operation, precognition, input)
 	}
 	if err := checkCurrentPasswords(req, validated, input); err != nil {
 		return written{}, err

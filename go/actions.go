@@ -151,6 +151,9 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 			problems = append(problems, fmt.Errorf("its table's column runs the %s action on a click, which isn't among its RecordActions", name))
 		}
 	}
+	emptyState, emptyProblems := r.emptyStateActions()
+	problems = append(problems, emptyProblems...)
+	r.declared.Table.EmptyStateActions = emptyState
 	problems = append(problems, r.keyBindingProblems()...)
 	r.actions.form = form.Actions
 	names := map[string]bool{}

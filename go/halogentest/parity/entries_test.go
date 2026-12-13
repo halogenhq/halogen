@@ -1,13 +1,16 @@
 package parity
 
 import (
+	"context"
 	"maps"
+	"reflect"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -18,13 +21,14 @@ import (
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"infolists/text-entry":         textEntry,
-		"infolists/icon-entry":         iconEntry,
-		"infolists/image-entry":        imageEntry,
-		"infolists/key-value-entry":    keyValueEntry,
-		"infolists/repeatable-entry":   repeatableEntry,
-		"infolists/infolist-layouts":   infolistLayouts,
-		"infolists/entry-presentation": entryPresentation,
+		"infolists/text-entry":               textEntry,
+		"infolists/icon-entry":               iconEntry,
+		"infolists/image-entry":              imageEntry,
+		"infolists/key-value-entry":          keyValueEntry,
+		"infolists/repeatable-entry":         repeatableEntry,
+		"infolists/infolist-layouts":         infolistLayouts,
+		"infolists/entry-presentation":       entryPresentation,
+		"infolists/infolist-section-actions": infolistSectionActions,
 	})
 }
 
@@ -89,6 +93,60 @@ func infolistOf[M any](t testing.TB, build func(p *M) *entries.Infolist) schema.
 // View page of record, and what the page shows.
 func infolistCase(name string, infolist schema.Infolist, record map[string]any, expect ...any) map[string]any {
 	return map[string]any{"name": name, "infolist": infolist, "record": record, "expect": expect}
+}
+
+// infolistSectionActions binds a section's header actions as the View page
+// shows them on a record: the resource's Feature, which every user may run
+// on it, and a URL action with the URL that it opens.
+func infolistSectionActions(t testing.TB) []any {
+	probe, p := bind.NewProbe[post]()
+	bound, err := entries.New(form.NewSection("Publishing").
+		HeaderActions(
+			entries.HeaderAction[Feature](),
+			entries.HeaderURLAction(action.NewURLAction[post]("View on the blog").
+				URLFunc(func(context.Context, *post) (string, error) { return "https://forge.example/rust", nil }).
+				OpenURLInNewTab()),
+		).
+		Schema(entries.NewTextEntry(&p.Title))).BindInfolist(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := bind.ActionTarget{Probe: probe, Model: reflect.TypeFor[post](), User: reflect.TypeFor[staff]()}
+	feature, err := action.NewRecordAction(Feature{}).BindAction(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var adjustments []bind.Adjustment
+	for _, adjustment := range bound.Adjustments {
+		var header []schema.SectionHeaderAction
+		for _, item := range adjustment.Header {
+			if item.Named != reflect.TypeFor[Feature]() && item.URL == nil {
+				t.Fatalf("the section shows the %s action, which the case offers none of", item.Named)
+			}
+			if item.URL == nil {
+				header = append(header, schema.SectionHeaderAction{Record: &schema.EntryAction{Action: feature.Action.Schema, State: &schema.RecordActionState{}}})
+				continue
+			}
+			location, err := item.URL.URL(t.Context(), &post{Slug: "rust"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			header = append(header, schema.SectionHeaderAction{Record: &schema.EntryAction{Action: item.URL.Schema, State: &schema.RecordActionState{URL: &location}}})
+		}
+		adjustments = append(adjustments, bind.Adjustment{Path: adjustment.Path, Props: func(context.Context) (map[string]any, error) {
+			return map[string]any{"headerActions": header}, nil
+		}})
+	}
+	shown, err := bind.Adjust(t.Context(), adjustments, schema.Form{Columns: bound.Schema.Columns, Components: bound.Schema.Components})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return []any{infolistCase("a record action and a URL action in a section's header",
+		schema.Infolist{Columns: shown.Columns, Components: shown.Components},
+		map[string]any{"title": "Rust in production"},
+		role("heading", "Publishing"), text("Rust in production"),
+	)}
 }
 
 // items is the states of a repeatable entry's items, each its values.

@@ -7,8 +7,12 @@ import (
 	"iter"
 	"net/http"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
+	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -48,6 +52,9 @@ type ResourceOptions interface {
 	FieldRelated(field string) (reflect.Type, bool)
 	// FieldOptions returns the options of the select field for query.
 	FieldOptions(ctx context.Context, field string, query OptionsQuery) ([]schema.SelectOption, error)
+	// FieldSearches reports whether the select field's options are what the
+	// server finds as the user types, of no relationship.
+	FieldSearches(field string) bool
 	// FilterRelated returns the model whose records the table's filter
 	// chooses, and false when the table has no filter that loads its
 	// options under filter.
@@ -80,6 +87,10 @@ type scopedResource interface {
 	// reached reports for each of records, which a relationship loaded,
 	// whether the user may reach it.
 	reached(ctx context.Context, records []any) ([]bool, error)
+	// scopedRows returns the rows of the records that the user may reach,
+	// outside the trash, of the model's scope method named scope, if any,
+	// and their key column.
+	scopedRows(ctx context.Context, scope string) (*db.Query, string)
 }
 
 // modelType returns the resource's model.
@@ -156,6 +167,18 @@ func (r *Resource[M, U]) FieldRelated(field string) (reflect.Type, bool) {
 	return nil, false
 }
 
+// FieldSearches reports whether the select field's options are what its
+// SearchResultsFunc finds as the user types.
+func (r *Resource[M, U]) FieldSearches(field string) bool {
+	for path, input := range optionFields(r.inputs, "") {
+		if path == field {
+			return input.SearchResults
+		}
+	}
+
+	return false
+}
+
 // FieldOptions returns the options of the select field for query.
 func (r *Resource[M, U]) FieldOptions(ctx context.Context, field string, query OptionsQuery) ([]schema.SelectOption, error) {
 	for path, input := range optionFields(r.inputs, "") {
@@ -220,10 +243,20 @@ func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.O
 	}
 	fields := reflect.ValueOf(record.(*M)).Elem()
 	for _, input := range r.inputs {
-		if input.OptionLabels == nil || input.Related == nil || access.IsHidden(input.Field.Column) {
+		if input.OptionLabels == nil || input.Related == nil && !input.SearchResults || access.IsHidden(input.Field.Column) {
 			continue
 		}
 		if _, ok := labels[input.Field.Column]; ok {
+			continue
+		}
+		if input.SearchResults {
+			label, ok, err := r.searchResultLabel(ctx, record.(*M), input)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				labels[input.Field.Column] = label
+			}
 			continue
 		}
 		if input.Link != nil {
@@ -261,6 +294,34 @@ func (r *Resource[M, U]) OptionLabels(ctx context.Context, record any) (schema.O
 	return labels, nil
 }
 
+// searchResultLabel returns the label of the value that record holds in
+// the column of input, a select whose options SearchResultsFunc finds: its
+// option's label, or the options of a list's values, and false when the
+// select labels none of them.
+func (r *Resource[M, U]) searchResultLabel(ctx context.Context, record *M, input bind.Input) (schema.OptionLabel, bool, error) {
+	attributes, err := r.editAttributes(record)
+	if err != nil {
+		return schema.OptionLabel{}, false, err
+	}
+	var value any
+	if raw := attributes[input.Field.Column]; len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
+		return schema.OptionLabel{}, false, nil
+	}
+	values := optionValues(value)
+	if len(values) == 0 {
+		return schema.OptionLabel{}, false, nil
+	}
+	found, err := input.OptionLabels(ctx, values)
+	if err != nil || len(found) == 0 {
+		return schema.OptionLabel{}, false, err
+	}
+	if _, list := value.([]any); list {
+		return schema.OptionLabel{Options: found}, true, nil
+	}
+
+	return schema.OptionLabel{Label: found[0].Label}, true, nil
+}
+
 func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access bind.Access) (schema.OptionLabels, error) {
 	labels := schema.OptionLabels{}
 	panel, ok := ctx.Value(panelKey{}).(requestPanel)
@@ -270,7 +331,7 @@ func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access
 	var attributes schema.ResourceRecord
 	var err error
 	for path, input := range optionFields(r.inputs, "") {
-		if input.Related == nil || !strings.Contains(path, ".") {
+		if input.Related == nil && !input.SearchResults || !strings.Contains(path, ".") {
 			continue
 		}
 		if attributes == nil {
@@ -282,6 +343,16 @@ func (r *Resource[M, U]) itemOptionLabels(ctx context.Context, record *M, access
 		}
 		keys := itemOptionValues(r.inputs, attributes, path)
 		if len(keys) == 0 {
+			continue
+		}
+		if input.SearchResults {
+			found, err := input.OptionLabels(ctx, keys)
+			if err != nil {
+				return nil, err
+			}
+			if len(found) > 0 {
+				labels[path] = schema.OptionLabel{Options: found}
+			}
 			continue
 		}
 		related, ok := panel.resourceOf(input.Related)
@@ -359,10 +430,12 @@ func boundQuery(ctx context.Context, query OptionsQuery) bind.OptionsQuery {
 // relationship select's are the records that ?search= finds, within the
 // scope of the related model's resource in the panel, which must let the
 // user list them; a select whose options depend on other fields' gets them
-// for ?parent=, and the user must be allowed to list or create the
-// resource's records. A field hidden from the user, or a relationship
-// select that they may not change, is a 403, which shows its choice from
-// the page's option labels and never searches. Any other field is a 404.
+// for ?parent=, and one whose SearchResultsFunc finds them gets those of
+// ?search=, and for either the user must be allowed to list or create the
+// resource's records. A field hidden from the user, or a relationship or
+// search-results select that they may not change, is a 403, which shows its
+// choice from the page's option labels and never searches. Any other field
+// is a 404.
 func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 	options, ok := pg.resource.(ResourceOptions)
 	if !ok {
@@ -381,7 +454,9 @@ func (pg *resourcePages[U]) fieldOptions(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		owner, _, nested := strings.Cut(field, ".")
-		if access.IsHidden(owner) || (nested || related != nil) && access.IsLocked(owner) {
+		// A read-only select shows its choice from the page's option labels
+		// and never searches.
+		if access.IsHidden(owner) || (nested || related != nil || options.FieldSearches(field)) && access.IsLocked(owner) {
 			return web.Abort(http.StatusForbidden)
 		}
 	}
@@ -497,4 +572,105 @@ func nonNil(options []schema.SelectOption) []schema.SelectOption {
 	}
 
 	return options
+}
+
+// checkSearchResults checks that each select of inputs whose options
+// SearchResultsFunc finds chooses values that its OptionLabelsFunc labels:
+// each one's value in input, but on an edit, one that stored, the record as
+// it is, holds already. A select in a list's items is checked item by item,
+// but for an item whose stored item at its place holds the same choice,
+// with its errors under the item's path, as stops.1.timezone, or
+// sections.2.data.timezone for a block's.
+func (r *Resource[M, U]) checkSearchResults(ctx context.Context, inputs []bind.Input, input map[string]any, stored schema.ResourceRecord) error {
+	var invalid validation.Errors
+	check := func(field bind.Input, key string, value, was any) error {
+		chosen := optionValues(value)
+		if len(chosen) == 0 || stored != nil && slices.Equal(optionValues(was), chosen) {
+			return nil
+		}
+		labelled, err := field.OptionLabels(ctx, chosen)
+		if err != nil {
+			return err
+		}
+		for _, value := range chosen {
+			if !slices.ContainsFunc(labelled, func(option schema.SelectOption) bool { return option.Value == value }) {
+				message := "The selected :attribute is invalid."
+				if custom, ok := field.Messages["in"]; ok {
+					message = custom
+				}
+				invalid.Add(key, strings.ReplaceAll(message, ":attribute", field.AttributeIn(ctx)))
+				return nil
+			}
+		}
+		return nil
+	}
+	for _, field := range inputs {
+		column := field.Field.Column
+		value, sent := input[column]
+		if !sent {
+			continue
+		}
+		var was any
+		if raw, ok := stored[column]; ok {
+			_ = json.Unmarshal(raw, &was)
+		}
+		if field.SearchResults {
+			if err := check(field, column, value, was); err != nil {
+				return err
+			}
+			continue
+		}
+		if field.Items == nil {
+			continue
+		}
+		items, _ := value.([]any)
+		kept, _ := was.([]any)
+		for i, item := range items {
+			values, block, data := itemValues(field.Items, item)
+			kind, ok := field.Items.Kind(block)
+			if !ok {
+				continue
+			}
+			var keeps map[string]any
+			if i < len(kept) {
+				if storedValues, storedBlock, _ := itemValues(field.Items, kept[i]); storedBlock == block {
+					keeps = storedValues
+				}
+			}
+			prefix := column + "." + strconv.Itoa(i) + "."
+			if data {
+				prefix += "data."
+			}
+			for _, child := range kind.Inputs {
+				name := child.Field.Column
+				if !child.SearchResults {
+					continue
+				}
+				if _, sent := values[name]; !sent {
+					continue
+				}
+				if err := check(child, prefix+name, values[name], keeps[name]); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if len(invalid) > 0 {
+		return &web.InputError{Fields: invalid}
+	}
+
+	return nil
+}
+
+// itemValues returns the values of item, one of a list's, its block's type
+// and whether its values are a block's data.
+func itemValues(items *bind.Items, item any) (map[string]any, string, bool) {
+	values, _ := item.(map[string]any)
+	if !items.Blocks {
+		return values, "", false
+	}
+	block, _ := values["type"].(string)
+	data, _ := values["data"].(map[string]any)
+
+	return data, block, true
 }

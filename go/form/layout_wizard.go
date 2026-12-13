@@ -1,6 +1,8 @@
 package form
 
 import (
+	"context"
+	"errors"
 	"fmt"
 
 	"halogenhq.dev/halogen"
@@ -117,11 +119,12 @@ func (w *Wizard) bindWithin(probe *bind.Probe, outer visibility) (schema.Compone
 type Step struct {
 	pane[*Step]
 
-	label       string
-	description string
-	icon        schema.Icon
-	columns     *schema.Responsive[int]
-	components  []Component
+	label           string
+	description     string
+	icon            schema.Icon
+	columns         *schema.Responsive[int]
+	components      []Component
+	afterValidation func(ctx context.Context, state *State) error
 }
 
 // NewStep returns a step named label, whose key in the step query string is
@@ -170,6 +173,34 @@ func (s *Step) ResponsiveColumns(columns schema.Responsive[int]) *Step {
 	return s
 }
 
+// AfterValidation runs hook on the server once "Next" finds the step's
+// fields valid, before the wizard opens the next step, over the form's state
+// as it validated, without writing the record. hook fails the step with a
+// web.InputError on its fields, which the step shows as it shows their
+// rules' errors, or sets the values of the next steps' fields and changes
+// how the page shows them, which the page takes before it opens the next
+// step:
+//
+//	form.NewStep("Venue").
+//		Schema(form.NewSelect(&m.VenueID).Relationship(&m.Venue, "name").Required()).
+//		AfterValidation(func(ctx context.Context, state *form.State) error {
+//			if venue, ok := state.Get(&m.VenueID); ok {
+//				state.Set(&m.Capacity, capacityOf(ctx, venue))
+//			}
+//			return nil
+//		})
+//
+// It runs on the Precognition request that validates exactly the step's
+// fields that the page shows the user, which "Next" sends. hook sets only
+// the fields that the user may change, and the save validates every field
+// again. A resource's create and edit forms alone run it: the panel fails to
+// boot with it anywhere else.
+func (s *Step) AfterValidation(hook func(ctx context.Context, state *State) error) *Step {
+	s.afterValidation = hook
+
+	return s
+}
+
 func (s *Step) key() string {
 	return halogen.Kebab(s.label)
 }
@@ -178,6 +209,17 @@ func (s *Step) bindStep(probe *bind.Probe, outer visibility) (schema.Component, 
 	what := fmt.Sprintf("the %q step", s.label)
 	shown, err := s.visibility(probe, outer, what)
 	children, inputs, childErr := bindChildren(probe, shown, what, s.components)
+	if s.afterValidation != nil {
+		if !probe.AllowsStepHooks() {
+			childErr = errors.Join(childErr, fmt.Errorf("%s runs an AfterValidation, which only a resource's create and edit form run: leave it out of an action's modal, a page's form and a list's items", what))
+		} else {
+			fields := make([]string, 0, len(inputs))
+			for _, input := range inputs {
+				fields = append(fields, input.Field.Column)
+			}
+			probe.AddStepHook(bind.StepHook{Step: s.label, Fields: fields, Run: stateUpdated(probe, s.afterValidation)})
+		}
+	}
 
 	return builtin(schema.BuiltinComponent{Step: &schema.Step{
 		Visibility:  shown.schema(),

@@ -2,10 +2,11 @@ package form
 
 import (
 	"encoding"
+	"errors"
 	"fmt"
 	"net/netip"
 	"reflect"
-	"regexp"
+	"slices"
 	"strings"
 	"uuid"
 
@@ -28,10 +29,6 @@ type Scalar interface {
 		*float32 | *float64 | *numeric.Decimal | *uuid.UUID | *netip.Addr
 }
 
-// uuidPattern is the browser's pattern of a hyphenated UUID, which rule.UUID
-// requires on the server.
-const uuidPattern = `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`
-
 // tel is Filament's pattern of a phone number.
 const tel = `^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$`
 
@@ -48,11 +45,11 @@ const (
 type TextInput struct {
 	field[*TextInput]
 	textCleaning[*TextInput]
+	textRules[*TextInput]
 
 	inputType       schema.TextInputType
 	inputMode       schema.InputMode
 	number          numberRule
-	address         bool
 	password        bool
 	revealable      bool
 	copyable        bool
@@ -68,10 +65,6 @@ type TextInput struct {
 	suffix          string
 	prefixIcon      schema.Icon
 	suffixIcon      schema.Icon
-	maxLength       int
-	minLength       int
-	patterns        []string
-	textRules       []validation.Rule
 	numbersOnly     []string
 	currentPassword bool
 }
@@ -93,6 +86,7 @@ func NewTextInput[V Scalar](field *V) *TextInput {
 	t := &TextInput{}
 	t.field = newField(t, field)
 	t.textCleaning = textCleaning[*TextInput]{self: t}
+	t.textRules = textRules[*TextInput]{self: t}
 	// An empty number input sends null, which a column that isn't a pointer can't take.
 	t.needsValue = isNumber(reflect.TypeFor[V]()) && !isNullable(reflect.TypeFor[V]())
 	switch column := valueType(reflect.TypeFor[V]()); {
@@ -116,7 +110,7 @@ func NewTextInput[V Scalar](field *V) *TextInput {
 // Email requires an email address, and asks the browser for one.
 func (t *TextInput) Email() *TextInput {
 	t.inputType = schema.TextInputTypeEmail
-	t.textRules = append(t.textRules, rule.Email)
+	t.add("Email", rule.Email, "")
 
 	return t
 }
@@ -124,7 +118,7 @@ func (t *TextInput) Email() *TextInput {
 // Tel requires a phone number, and shows a keyboard for one.
 func (t *TextInput) Tel() *TextInput {
 	t.inputMode = schema.InputModeTel
-	t.textRules = append(t.textRules, rule.Regex(tel))
+	t.add("Tel", rule.Regex(tel), "")
 
 	return t
 }
@@ -132,41 +126,7 @@ func (t *TextInput) Tel() *TextInput {
 // URL requires an http or https URL, and shows a keyboard for one.
 func (t *TextInput) URL() *TextInput {
 	t.inputMode = schema.InputModeURL
-	t.textRules = append(t.textRules, rule.URL)
-
-	return t
-}
-
-// IP requires an IPv4 or IPv6 address, without a zone.
-func (t *TextInput) IP() *TextInput {
-	t.address = true
-	t.textRules = append(t.textRules, rule.IP)
-
-	return t
-}
-
-// IPv4 requires an IPv4 address.
-func (t *TextInput) IPv4() *TextInput {
-	t.address = true
-	t.textRules = append(t.textRules, rule.IPv4)
-
-	return t
-}
-
-// IPv6 requires an IPv6 address, without a zone.
-func (t *TextInput) IPv6() *TextInput {
-	t.address = true
-	t.textRules = append(t.textRules, rule.IPv6)
-
-	return t
-}
-
-// UUID requires a hyphenated UUID, such as
-// 7c9e6679-7425-40de-944b-e07fc1f90ae7. The browser checks it too.
-func (t *TextInput) UUID() *TextInput {
-	t.address = true
-	t.patterns = append(t.patterns, uuidPattern)
-	t.textRules = append(t.textRules, rule.UUID)
+	t.add("URL", rule.URL, "")
 
 	return t
 }
@@ -191,7 +151,7 @@ func (t *TextInput) Revealable() *TextInput {
 // Confirmed requires the same value in the field named after this one's
 // column and _confirmation, as Laravel's confirmed rule does.
 func (t *TextInput) Confirmed() *TextInput {
-	t.textRules = append(t.textRules, rule.Confirmed)
+	t.checks = append(t.checks, rule.Confirmed)
 
 	return t
 }
@@ -269,7 +229,7 @@ func (t *TextInput) Mask(mask schema.Mask) *TextInput {
 	if mask.Pattern != nil {
 		browser, server := patternRegex(*mask.Pattern)
 		t.patterns = append(t.patterns, browser)
-		t.textRules = append(t.textRules, rule.Regex(server))
+		t.checks = append(t.checks, rule.Regex(server))
 	}
 	t.mask = &mask
 
@@ -343,35 +303,6 @@ func (t *TextInput) SuffixIcon(icon schema.Icon) *TextInput {
 	return t
 }
 
-// MaxLength limits the value to length characters, in the browser and in the
-// panel's validation.
-func (t *TextInput) MaxLength(length int) *TextInput {
-	t.maxLength = length
-
-	return t
-}
-
-// MinLength requires at least length characters, in the browser and in the
-// panel's validation.
-func (t *TextInput) MinLength(length int) *TextInput {
-	t.minLength = length
-
-	return t
-}
-
-// Regex requires a value that pattern matches, in the browser and in the
-// panel's validation, such as a slug's ^[a-z0-9]+(?:-[a-z0-9]+)*$.
-func (t *TextInput) Regex(pattern string) *TextInput {
-	if _, err := regexp.Compile(pattern); err != nil {
-		t.problems = append(t.problems, fmt.Errorf("the pattern %q doesn't compile: %w", pattern, err))
-		return t
-	}
-	t.patterns = append(t.patterns, pattern)
-	t.textRules = append(t.textRules, rule.Regex(pattern))
-
-	return t
-}
-
 // Default sets the value the create page starts with, a value of the
 // field's column, which a create also writes when the request leaves the
 // field out.
@@ -389,21 +320,16 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 	case integerNumber:
 		own = append(own, rule.Integer)
 	}
-	if t.minLength > 0 {
-		own = append(own, rule.Min(t.minLength))
-	}
-	if t.maxLength > 0 {
-		own = append(own, rule.Max(t.maxLength))
-	}
+	own = append(own, t.lengthRules()...)
 	if t.minValue != nil {
 		own = append(own, rule.Min(*t.minValue))
 	}
 	if t.maxValue != nil {
 		own = append(own, rule.Max(*t.maxValue))
 	}
-	own = append(own, t.textRules...)
+	own = append(own, t.checks...)
 	resolved, err := t.resolve(probe, own...)
-	if err != nil {
+	if err := errors.Join(append(slices.Clone(t.invalid), err)...); err != nil {
 		return schema.Component{}, nil, err
 	}
 	if err := t.check(resolved.field); err != nil {
@@ -434,24 +360,8 @@ func (t *TextInput) bind(probe *bind.Probe) (schema.Component, []bind.Input, err
 			*value = new(text)
 		}
 	}
-	if t.maxLength > 0 {
-		input.MaxLength = new(int64(t.maxLength))
-	}
-	if t.minLength > 0 {
-		input.MinLength = new(int64(t.minLength))
-	}
-	switch len(t.patterns) {
-	case 0:
-	case 1:
-		input.Pattern = new(t.patterns[0])
-	default:
-		var all strings.Builder
-		for _, pattern := range t.patterns {
-			all.WriteString("(?=(?:" + pattern + ")$)")
-		}
-		all.WriteString(".*")
-		input.Pattern = new(all.String())
-	}
+	input.MinLength, input.MaxLength = t.lengths()
+	input.Pattern = t.pattern()
 	if isNullable(resolved.field.Type) {
 		input.Nullable = new(true)
 	}
@@ -479,8 +389,10 @@ func (t *TextInput) check(column bind.Field) error {
 	switch {
 	case !numeric && (t.minValue != nil || t.maxValue != nil || t.step != nil):
 		return fmt.Errorf("the %s field is text, which MinValue, MaxValue and Step can't bound: use MinLength and MaxLength", column.Column)
-	case numeric && (t.inputType == schema.TextInputTypeEmail || t.inputType == schema.TextInputTypePassword || t.inputMode == schema.InputModeTel || t.inputMode == schema.InputModeURL || t.address):
-		return fmt.Errorf("the %s field is a number, which Email, Password, Tel, URL, IP and UUID can't write", column.Column)
+	case numeric && t.password:
+		return fmt.Errorf("the %s field is a number, which Password can't mask: use it on a text column", column.Column)
+	case numeric && len(t.textOnly) > 0:
+		return fmt.Errorf("the %s field is a number, which %s can't check: use a text column", column.Column, strings.Join(t.textOnly, " and "))
 	case t.revealable && !t.password:
 		return fmt.Errorf("the %s field reveals a password that it doesn't mask: call Password before Revealable", column.Column)
 	case t.currentPassword && !t.password:

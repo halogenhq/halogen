@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -260,5 +261,27 @@ func TestACalloutsHeadingAndDescriptionReadACatalogInEachRequest(t *testing.T) {
 	bound.Schema = adjusted
 	if got := component(t, bound, 0); got["heading"] != "Cộng tác viết bài" || got["description"] != "Biên tập viên sẽ thêm bạn vào các ấn phẩm mà bạn viết cho." {
 		t.Errorf("the callout in vi is %v", got)
+	}
+}
+
+func TestAStepsAfterValidationRunsInAResourcesFormAlone(t *testing.T) {
+	wizard := func(s *story) *form.Form {
+		return form.New(form.NewWizard().
+			Step(form.NewStep("Draft").
+				Schema(form.NewTextInput(&s.Title), form.NewSection("More").Schema(form.NewTextInput(&s.Status))).
+				AfterValidation(func(context.Context, *form.State) error { return nil })).
+			Step(form.NewStep("Publish").Schema(form.NewToggle(&s.Published))))
+	}
+	probe, s := bind.NewProbe[story]()
+	probe.AllowStepHooks()
+	bound, err := wizard(s).BindForm(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bound.StepHooks) != 1 || !slices.Equal(bound.StepHooks[0].Fields, []string{"title", "status"}) {
+		t.Errorf("the form's step hooks are %+v", bound.StepHooks)
+	}
+	if _, err := bindForm(t, wizard); err == nil || !strings.Contains(err.Error(), `the "Draft" step runs an AfterValidation, which only a resource's create and edit form run`) {
+		t.Errorf("a step hook outside a resource's form fails with %v", err)
 	}
 }

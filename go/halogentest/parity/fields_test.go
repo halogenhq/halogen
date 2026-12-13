@@ -20,6 +20,7 @@ func init() {
 	maps.Copy(declarations, halogentest.Declarations{
 		"forms/select":                     selectField,
 		"forms/select-choices":             selectChoices,
+		"forms/select-search-results":      selectSearchResults,
 		"forms/tree-select":                treeSelect,
 		"forms/checkbox-list":              checkboxList,
 		"forms/radio":                      radio,
@@ -148,6 +149,27 @@ func selectField(t testing.TB) []any {
 			}),
 			none, role("combobox", "Status"), role("combobox", "Category")),
 	}
+}
+
+// selectSearchResults finds a category as the user types, and labels the
+// category that the record holds.
+func selectSearchResults(t testing.TB) []any {
+	return []any{withProps(formCase("options that the server finds as the user types, on the edit page", halogen.OperationEdit,
+		formOf(t, func(p *story) *form.Form {
+			return form.New(form.NewSelect(&p.Category).
+				SearchResultsFunc(func(_ context.Context, search string) ([]schema.SelectOption, error) {
+					return []schema.SelectOption{form.Option(search, search)}, nil
+				}).
+				OptionLabelsFunc(func(_ context.Context, values []string) ([]schema.SelectOption, error) {
+					var labelled []schema.SelectOption
+					for _, value := range values {
+						labelled = append(labelled, form.Option(value, value))
+					}
+					return labelled, nil
+				}))
+		}),
+		map[string]any{"category": "rust"}, role("combobox", "Category")),
+		map[string]any{"optionLabels": map[string]any{"category": "Rust"}})}
 }
 
 func selectChoices(t testing.TB) []any {

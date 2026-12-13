@@ -22,12 +22,14 @@ import (
 
 func init() {
 	maps.Copy(declarations, halogentest.Declarations{
-		"tables/text-column":      textColumn,
-		"tables/icon-column":      iconColumn,
-		"tables/column-details":   columnDetails,
-		"tables/filters":          filters,
-		"tables/table-pagination": tablePagination,
-		"tables/tables":           tables,
+		"tables/text-column":        textColumn,
+		"tables/icon-column":        iconColumn,
+		"tables/icon-column-labels": iconColumnLabels,
+		"tables/cell-links":         cellLinks,
+		"tables/column-details":     columnDetails,
+		"tables/filters":            filters,
+		"tables/table-pagination":   tablePagination,
+		"tables/tables":             tables,
 	})
 }
 
@@ -210,6 +212,48 @@ func iconColumn(t testing.TB) []any {
 		},
 		posts,
 		role("columnheader", "Published"), role("columnheader", "Featured"), role("columnheader", "Status"),
+	)}
+}
+
+func iconColumnLabels(t testing.TB) []any {
+	return []any{listCase(t, "labels beside a yes or no icon, and labels on hover and focus of icons by value",
+		func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewIconColumn(&p.Published).Boolean().Labels(table.ValueLabel(true, "Live"), table.ValueLabel(false, "Not live")),
+				table.NewIconColumn(&p.Status).
+					Icons(table.ValueIcon("draft", "pencil"), table.ValueIcon("published", "check")).
+					Labels(table.ValueLabel("draft", "Draft"), table.ValueLabel("published", "Published")).
+					IconOnly(),
+			)
+		},
+		posts,
+		role("columnheader", "Published"), role("columnheader", "Status"), text("Not live"), role("img", "Draft"),
+	)}
+}
+
+func cellLinks(t testing.TB) []any {
+	var records []map[string]any
+	if err := json.Unmarshal(posts, &records); err != nil {
+		t.Fatal(err)
+	}
+	// The list runs URLFunc on the server, which gives the published post
+	// its status page.
+	records[0][schema.CellStates] = map[string]any{"status": map[string]any{"url": "https://example.com/status/published"}}
+	linked, err := json.Marshal(records)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return []any{listCase(t, "a status that links to its page on another site, in a new tab, where its row carries a URL",
+		func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewTextColumn(&p.Status).URLFunc(func(*post) string { return "" }).OpenURLInNewTab(),
+			)
+		},
+		linked,
+		role("link", "published"), text("draft"),
 	)}
 }
 
