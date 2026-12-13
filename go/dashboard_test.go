@@ -189,3 +189,20 @@ func TestAPanelRefusesAHomeDashboardBesideAHomeURL(t *testing.T) {
 		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 	}
 }
+
+func TestOnlyTheHomeDashboardLeavesOutThePanelsWidgets(t *testing.T) {
+	home := halogen.NewDashboard[user, struct{}]("").WithoutPanelWidgets("tally", "uptime")
+	desk := halogen.NewDashboard[user, struct{}]("desk").Title("Desk").WithoutPanelWidgets("tally")
+	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(home, desk).Widgets(widgets.New(tally{})))
+	for _, want := range []string{
+		`the admin panel's dashboard at "/desk" leaves out the panel's widget tally, which only the home dashboard shows: drop its WithoutPanelWidgets`,
+		"the admin panel's home dashboard leaves out the widget uptime, which the panel's Widgets don't add",
+	} {
+		if !strings.Contains(message, want) {
+			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+		}
+	}
+	if strings.Contains(message, "leaves out the widget tally") {
+		t.Errorf("the home dashboard may leave out the panel's widget:\n%s", message)
+	}
+}
