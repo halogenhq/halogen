@@ -2,9 +2,12 @@
 //! capabilities that it declares on this request, and in a retried call of MCP's multi round-trip
 //! requests (MRTR), its answers to the input that the server asked for and the state that it echoes.
 
-use rmcp::RoleServer;
-use rmcp::model::{ClientCapabilities, InputResponses, ProtocolVersion};
-use rmcp::service::RequestContext;
+use rmcp::ErrorData;
+use rmcp::handler::server::common::FromContextPart;
+use rmcp::handler::server::tool::ToolCallContext;
+use rmcp::model::{ClientCapabilities, InputResponses, JsonObject, ProtocolVersion};
+
+use super::Tool;
 
 /// How a client lets its user answer the server: a form that it shows, or a URL that it opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,31 +24,33 @@ pub(super) struct Round {
     pub(super) input_responses: InputResponses,
     /// The state that the server's earlier round asked the client to echo, unchanged.
     pub(super) request_state: Option<String>,
+    pub(super) arguments: JsonObject,
     capabilities: Option<ClientCapabilities>,
     protocol: Option<ProtocolVersion>,
 }
 
-impl Round {
-    /// The round of `context`'s request, with its answers and its state.
-    pub(super) fn of(
-        context: &RequestContext<RoleServer>,
-        input_responses: Option<InputResponses>,
-        request_state: Option<String>,
-    ) -> Self {
-        Self {
-            input_responses: input_responses.unwrap_or_default(),
-            request_state,
-            capabilities: context.client_capabilities(),
-            protocol: context.protocol_version(),
-        }
+impl<S> FromContextPart<ToolCallContext<'_, S>> for Round {
+    fn from_context_part(context: &mut ToolCallContext<'_, S>) -> Result<Self, ErrorData> {
+        // Confirmation binds the exact input before Parameters applies defaults.
+        let arguments = match Tool::named(context.name()) {
+            Some(Tool::DeleteRecord | Tool::RunAction) => context.arguments.clone().unwrap_or_default(),
+            _ => JsonObject::new(),
+        };
+        Ok(Self {
+            input_responses: context.input_responses.take().unwrap_or_default(),
+            request_state: context.request_state.take(),
+            arguments,
+            capabilities: context.request_context.client_capabilities(),
+            protocol: context.request_context.protocol_version(),
+        })
     }
+}
 
+impl Round {
     /// Whether the client speaks a protocol version that asks for input within a call, MCP
     /// 2026-07-28's, from which the SDK answers an older client's input request with an error.
     pub(super) fn takes_input_requests(&self) -> bool {
-        self.protocol
-            .as_ref()
-            .is_some_and(|version| version.as_str() >= ProtocolVersion::V_2026_07_28.as_str())
+        self.protocol.as_ref().is_some_and(|version| !version.has_initialize())
     }
 
     /// How the client lets its user answer: a form when it declares form elicitation, or

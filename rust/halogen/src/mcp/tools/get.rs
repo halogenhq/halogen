@@ -1,70 +1,60 @@
 //! `get-record`: one record as its View page shows it, with the version token that an update sends
 //! back, and the related records that the model may read in turn.
 
-use rmcp::model::JsonObject;
-use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
-use super::{
-    Answer, Call, Failure, Key, ToolError, key_schema, output, parent_schema, resource_schema, schema, truncated,
-};
+use super::{Answer, Call, Failure, Key, ToolError, truncated};
 use crate::ai::Operation;
 use crate::http::PanelUser;
 
-pub(super) fn definition(slugs: &[&str]) -> (&'static str, &'static str, Value, Value) {
-    (
-        "Get a record",
-        "Reads one record of a resource as the admin panel's View page shows it, with its `version`, which \
-         update-record takes, and the related records that get-record reads in turn. Long texts come cut, with \
-         their length: name one attribute in `field` to read it whole.",
-        schema(
-            json!({
-                "resource": resource_schema(slugs),
-                "parent": parent_schema(),
-                "key": key_schema(),
-                "field": { "type": "string", "description": "One attribute to read whole." },
-            }),
-            &["resource", "key"],
-        ),
-        output(json!({
-            "resource": { "type": "string" },
-            "key": { "type": "string" },
-            "title": { "type": ["string", "null"] },
-            "attributes": { "type": "object" },
-            "version": { "description": "The record's version, which update-record sends back." },
-            "related": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "field": { "type": "string" },
-                        "resource": { "type": "string" },
-                        "key": { "type": "string" },
-                    },
-                },
-            },
-            "field": { "type": "string" },
-            "value": {},
-        })),
-    )
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+pub(super) struct Arguments {
+    /// The resource slug from describe-resources.
     resource: String,
+    /// For a nested resource, the key of the parent record.
     parent: Option<Key>,
+    /// The record key from list-records, get-record or search-records.
     key: Key,
+    /// One attribute to read in full.
     field: Option<String>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject) -> Result<Answer, Failure> {
+#[derive(Serialize, JsonSchema)]
+#[serde(untagged)]
+pub(super) enum Output {
+    Field {
+        resource: String,
+        key: String,
+        field: String,
+        value: Value,
+    },
+    Record {
+        resource: String,
+        key: String,
+        title: Option<String>,
+        attributes: Map<String, Value>,
+        version: Option<Value>,
+        related: Vec<Related>,
+    },
+}
+
+#[derive(Serialize, JsonSchema)]
+pub(super) struct Related {
+    field: &'static str,
+    resource: String,
+    key: String,
+}
+
+pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
     let Arguments {
         resource: slug,
         parent,
         key,
         field,
-    } = super::arguments(arguments)?;
+    } = arguments;
     let resource = call.resource(&slug, parent, Operation::Read).await?;
     let mut record = call.exposed(&*resource).read(&key.into_text()).await?;
     let about = format!("the record `{}` of `{slug}`", record.key);
@@ -79,7 +69,12 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject
         })?;
         return Ok(Answer {
             about,
-            value: json!({ "resource": slug, "key": record.key, "field": field, "value": value }),
+            value: super::payload(Output::Field {
+                resource: slug,
+                key: record.key,
+                field,
+                value,
+            }),
         });
     }
     let attributes: Map<String, Value> = record
@@ -87,20 +82,24 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject
         .into_iter()
         .map(|(name, value)| (name, truncated(value)))
         .collect();
-    let related: Vec<Value> = record
+    let related = record
         .related
-        .iter()
-        .map(|related| json!({ "field": related.field, "resource": related.resource, "key": related.key }))
+        .into_iter()
+        .map(|related| Related {
+            field: related.field,
+            resource: related.resource,
+            key: related.key,
+        })
         .collect();
     Ok(Answer {
         about,
-        value: json!({
-            "resource": slug,
-            "key": record.key,
-            "title": record.title,
-            "attributes": attributes,
-            "version": record.version,
-            "related": related,
+        value: super::payload(Output::Record {
+            resource: slug,
+            key: record.key,
+            title: record.title,
+            attributes,
+            version: record.version,
+            related,
         }),
     })
 }

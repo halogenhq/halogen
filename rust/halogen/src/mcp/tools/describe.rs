@@ -1,38 +1,34 @@
 //! `describe-resources`: the resources that the client reaches, or one of them, with what it may
 //! read and write of each, which the model reads before it lists, reads or writes their records.
 
-use rmcp::model::JsonObject;
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{
-    Answer, Call, Failure, Tool, allowed, can, output, reachable, resource_schema, run_action, schema, unknown_resource,
-};
+use super::{Answer, Call, Failure, Tool, allowed, can, reachable, run_action, unknown_resource};
 use crate::Resource;
 use crate::ai::Operation;
 use crate::http::PanelUser;
 use crate::resource::exposed::Interface;
 
-pub(super) fn definition(slugs: &[&str]) -> (&'static str, &'static str, Value, Value) {
-    (
-        "Describe resources",
-        "Describes the admin panel's resources that you may reach, or the one you name: what each holds, its \
-         fields with the JSON Schema of their values and their options, the filters, sorts and search of its \
-         list, the JSON Schemas of what create-record and update-record take, its actions, and the tools that \
-         apply to it. Call it before you list, read or write a resource's records.",
-        schema(json!({ "resource": resource_schema(slugs) }), &[]),
-        output(json!({ "resources": { "type": "array", "items": { "type": "object" } } })),
-    )
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+pub(super) struct Arguments {
+    /// The resource slug from describe-resources.
     resource: Option<String>,
 }
 
-pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject) -> Result<Answer, Failure> {
-    let Arguments { resource } = super::arguments(arguments)?;
+#[derive(Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Output {
+    #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+    resources: Vec<Value>,
+    #[schemars(with = "Vec<rmcp::model::JsonObject>")]
+    panel_actions: Vec<Value>,
+}
+
+pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: Arguments) -> Result<Answer, Failure> {
+    let Arguments { resource } = arguments;
     let is_named = resource.is_some();
     let resources = match resource {
         // A nested resource is described without a parent record, whose key its records' calls name.
@@ -78,7 +74,10 @@ pub(super) async fn call<U: PanelUser>(call: &Call<'_, U>, arguments: JsonObject
         .collect();
     Ok(Answer {
         about: "the description of the resources that you reach".to_owned(),
-        value: json!({ "resources": described, "panelActions": panel_actions }),
+        value: super::payload(Output {
+            resources: described,
+            panel_actions,
+        }),
     })
 }
 

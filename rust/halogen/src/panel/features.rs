@@ -303,9 +303,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// credential with MCP's `401` challenge rather than the login page. The protected resource's
     /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`. Each resource opens
     /// what its [`McpAccess`](crate::mcp::McpAccess) declares, its reads by default.
-    ///
-    /// **Experimental:** the [server](crate::mcp) stays outside 1.0's compatibility promise until it
-    /// moves onto laravel-rust's own MCP (D60). The tokens, OAuth and the scopes are stable.
     pub fn mcp(mut self, mcp: Mcp) -> Self {
         self.checks.sets("mcp");
         self.mcp = Some(mcp);

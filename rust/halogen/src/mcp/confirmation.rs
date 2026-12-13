@@ -14,7 +14,7 @@ use rmcp::model::{
     InputRequests, InputRequiredResult, JsonObject,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::context::Elicitation;
@@ -59,7 +59,7 @@ pub(super) struct Ask {
     pub(super) deep_link: Option<String>,
 }
 
-/// Whether the user accepted the call of `tool` with `arguments` that the client retries: `true`
+/// Whether the user accepted the call of `tool` that the client retries: `true`
 /// for an accepted state of the same call, `false` when the call holds none yet or the client sent
 /// no answer, which asks again.
 ///
@@ -68,17 +68,13 @@ pub(super) struct Ask {
 /// A tool error `cancelled` when the user declined or cancelled, `invalid_confirmation` for a state
 /// that is forged, expired, of another call or used before, and `confirm_in_panel` for the user's
 /// `accept` of a URL elicitation, which the panel's own modal runs.
-pub(super) async fn is_accepted<U: PanelUser>(
-    call: &Call<'_, U>,
-    tool: Tool,
-    arguments: &JsonObject,
-) -> Result<bool, Failure> {
+pub(super) async fn is_accepted<U: PanelUser>(call: &Call<'_, U>, tool: Tool) -> Result<bool, Failure> {
     let Some(sealed) = call.round.request_state.as_deref() else {
         return Ok(false);
     };
     let state = laravel::crypt::decrypt::<State>(sealed)
         .ok()
-        .filter(|state| state.binds(call, tool, arguments))
+        .filter(|state| state.binds(call, tool))
         .ok_or_else(invalid)?;
     let Some(answer) = call.round.input_responses.get(REQUEST) else {
         return Ok(false);
@@ -107,10 +103,10 @@ pub(super) async fn is_accepted<U: PanelUser>(
     }
 }
 
-/// The answer that asks the user to confirm the call of `tool` with `arguments`: a form elicitation
+/// The answer that asks the user to confirm the call of `tool`: a form elicitation
 /// for a client that takes forms, a URL elicitation to `ask`'s deep link for one that takes URLs
 /// alone, and otherwise a tool error that says why the call can't go on.
-pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, arguments: &JsonObject, ask: Ask) -> Failure {
+pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, ask: Ask) -> Failure {
     if !call.round.takes_input_requests() {
         return refused(
             "This call needs the user's confirmation, which a client asks for from MCP 2026-07-28 on: ask the user to \
@@ -163,7 +159,7 @@ pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, arguments: &Json
         user: serde_json::to_value(call.caller.user.auth_id()).unwrap_or(Value::Null),
         credential: call.caller.credential_key(),
         tool: tool.name().to_owned(),
-        digest: digest(arguments),
+        digest: digest(&call.round.arguments),
         elicitation: mode,
         expires: now() + LIFETIME_SECONDS,
     };
@@ -179,15 +175,15 @@ pub(super) fn ask<U: PanelUser>(call: &Call<'_, U>, tool: Tool, arguments: &Json
 }
 
 impl State {
-    /// Whether the state confirms the call of `tool` with `arguments` by `call`'s caller, under the
+    /// Whether the state confirms the call of `tool` by `call`'s caller, under the
     /// request's panel and tenant, and is still valid.
-    fn binds<U: PanelUser>(&self, call: &Call<'_, U>, tool: Tool, arguments: &JsonObject) -> bool {
+    fn binds<U: PanelUser>(&self, call: &Call<'_, U>, tool: Tool) -> bool {
         self.panel == call.panel.path
             && self.tenant == crate::tenancy::current_key()
             && Some(&self.user) == serde_json::to_value(call.caller.user.auth_id()).ok().as_ref()
             && self.credential == call.caller.credential_key()
             && self.tool == tool.name()
-            && self.digest == digest(arguments)
+            && self.digest == digest(&call.round.arguments)
             && self.expires >= now()
     }
 }
@@ -208,25 +204,9 @@ fn refused(message: &'static str) -> Failure {
 /// The SHA-256 of `arguments` as JSON with every object's keys in order, so that the same arguments
 /// in another order are the same call.
 fn digest(arguments: &JsonObject) -> String {
-    let canonical = canonical(Value::Object(arguments.clone()));
+    let mut canonical = Value::Object(arguments.clone());
+    canonical.sort_all_objects();
     hex::encode(Sha256::digest(canonical.to_string().as_bytes()))
-}
-
-fn canonical(value: Value) -> Value {
-    match value {
-        Value::Object(object) => {
-            let mut entries: Vec<(String, Value)> = object.into_iter().collect();
-            entries.sort_by(|(a, _), (b, _)| a.cmp(b));
-            Value::Object(
-                entries
-                    .into_iter()
-                    .map(|(name, value)| (name, canonical(value)))
-                    .collect::<Map<String, Value>>(),
-            )
-        }
-        Value::Array(items) => Value::Array(items.into_iter().map(canonical).collect()),
-        value => value,
-    }
 }
 
 fn now() -> i64 {
@@ -235,24 +215,16 @@ fn now() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use rmcp::object;
 
     use super::*;
 
-    fn object(value: Value) -> JsonObject {
-        match value {
-            Value::Object(object) => object,
-            _ => JsonObject::new(),
-        }
-    }
-
     #[test]
     fn the_same_arguments_in_another_order_are_the_same_call() {
-        let one = object(json!({ "resource": "comments", "key": 7, "input": { "b": 1, "a": [{ "y": 1, "x": 2 }] } }));
-        let other = object(json!({ "input": { "a": [{ "x": 2, "y": 1 }], "b": 1 }, "key": 7, "resource": "comments" }));
+        let one = object!({ "resource": "comments", "key": 7, "input": { "b": 1, "a": [{ "y": 1, "x": 2 }] } });
+        let other = object!({ "input": { "a": [{ "x": 2, "y": 1 }], "b": 1 }, "key": 7, "resource": "comments" });
         assert_eq!(digest(&one), digest(&other));
-        let changed =
-            object(json!({ "resource": "comments", "key": 8, "input": { "b": 1, "a": [{ "y": 1, "x": 2 }] } }));
+        let changed = object!({ "resource": "comments", "key": 8, "input": { "b": 1, "a": [{ "y": 1, "x": 2 }] } });
         assert_ne!(digest(&one), digest(&changed));
     }
 }
