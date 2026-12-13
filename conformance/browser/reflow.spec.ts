@@ -884,6 +884,10 @@ test.describe("the panel's details hold (P72)", () => {
             await page.keyboard.press('ControlOrMeta+k');
             const palette = page.getByRole('dialog', { name: 'Command palette' });
             const search = palette.getByRole('combobox');
+            await expect(search).toBeFocused();
+            await expect
+                .poll(() => search.evaluate((input) => getComputedStyle(input.parentElement!).boxShadow))
+                .not.toBe('none');
             expect(await style(search, 'background-color'), "the palette's input has no fill").toMatch(
                 /rgba\(0, 0, 0, 0\)|transparent/,
             );

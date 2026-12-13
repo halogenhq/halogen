@@ -63,6 +63,8 @@ async function stage(page: Page) {
             const end = fieldset.getBoundingClientRect().right;
             return {
                 joined: group.getAttribute('data-spacing') === '0',
+                rowWidth: group.scrollWidth,
+                fieldWidth: fieldset.clientWidth,
                 rows: new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
                 count: buttons.length,
                 past: Math.max(0, ...buttons.map((button) => button.getBoundingClientRect().right - end)),
@@ -93,11 +95,18 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         if (density === 'compact') await compactDensity(page);
         await logIn(page, email);
         await page.goto('/admin/forge/posts/create');
+        const selected = page.getByRole('group', { name: 'Stage' }).first().getByRole('button', { pressed: true });
+        await expect
+            .poll(() => selected.evaluate((button) => getComputedStyle(button).boxShadow))
+            .toContain('inset');
+        let joinedWidth = Infinity;
         for (const width of [1440, 1280, 1024, 390]) {
             const at = `at ${width} px, ${density}, as ${email}`;
             await page.setViewportSize({ width, height: 900 });
-            const { joined, rows, count, past } = await stage(page);
+            const { joined, rows, count, past, rowWidth, fieldWidth } = await stage(page);
             if (width === 1440) expect(joined, `the stage is one joined row ${at}`).toBe(true);
+            if (joined) joinedWidth = rowWidth;
+            if (fieldWidth >= joinedWidth) expect(joined, `the stage rejoins when it fits ${at}`).toBe(true);
             if (width === 390 && density === 'comfortable') expect(joined, `the stage parts ${at}`).toBe(false);
             if (!joined) expect(rows, `the parted stage never stacks one button a row ${at}`).toBeLessThan(count);
             expect(past, `the stage stays inside its field ${at}`).toBeLessThanOrEqual(1);

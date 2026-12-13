@@ -33,10 +33,15 @@ export class BrowserErrors {
             const left = page && Date.now() - (this.cancelled.get(page) ?? -Infinity) < 1_000;
             if (!(left && FAILED_LOAD.test(message))) this.messages.push(message);
         };
-        context.on('requestfailed', (request) => {
-            const page = request.frame().page();
-            if (request.failure()?.errorText === 'Load request cancelled') this.cancelled.set(page, Date.now());
-        });
+        if (context.browser()?.browserType().name() === 'webkit') {
+            const watchPage = (page: Page) => {
+                page.on('requestfailed', (request) => {
+                    if (request.failure()?.errorText === 'Load request cancelled') this.cancelled.set(page, Date.now());
+                });
+            };
+            context.pages().forEach(watchPage);
+            context.on('page', watchPage);
+        }
         context.on('console', (message) => message.type() === 'error' && report(message.page(), message.text()));
         context.on('weberror', (error) => report(error.page(), error.error().message));
         context.on('request', (request) => {
@@ -326,7 +331,7 @@ export async function audit(page: Page, name: string, disabled: string[] = []) {
  * text is exempt from WCAG 2.5.8, and so is the sidebar's rail, which the top bar's toggle duplicates and Tab skips.
  */
 const CONTROLS = [
-    'button:not([data-halogen-sidebar] [tabindex="-1"])',
+    'button:not([data-halogen-sidebar] [data-slot="sidebar-rail"][tabindex="-1"])',
     'input:not([type="hidden"])',
     'select',
     'textarea',
