@@ -143,6 +143,14 @@
             "description": "The sidebar's current item and the one under the pointer, set apart from the sidebar.",
             "ratio": 1.15,
             "pairs": [["sidebar-accent", "sidebar"]]
+        },
+        {
+            "description": "The pager's current page, set apart from the page and the card that a list sits on.",
+            "ratio": 1.1,
+            "pairs": [
+                ["row-hover", "background"],
+                ["row-hover", "card"]
+            ]
         }
     ]
 }

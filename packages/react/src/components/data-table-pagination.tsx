@@ -194,7 +194,8 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
 }
 
 // The first and last links are the previous and next pages, which have their own buttons. The current page is marked by
-// a muted fill, weight and text colour together, never by a fill alone.
+// a muted fill, weight and text colour together, never by a fill alone. The fill is the table's hover step, since the
+// accent barely shows on the page's background.
 function PageLinks({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
     const t = useTranslator();
     return (
@@ -210,7 +211,7 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
                                 className={cn(
                                     'h-control-sm min-w-control-sm',
                                     link.active &&
-                                        'bg-accent font-semibold text-foreground hover:bg-accent dark:hover:bg-accent',
+                                        'bg-(--row-hover) font-semibold text-foreground hover:bg-(--row-hover) dark:hover:bg-(--row-hover)',
                                 )}
                                 aria-label={t('table.pagination.go_to_page', { page })}
                                 aria-current={link.active ? 'page' : undefined}
