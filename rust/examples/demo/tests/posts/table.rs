@@ -670,7 +670,7 @@ async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Applic
             &form["components"][0]["name"],
             &form["components"][1]["minValue"]
         ),
-        (&json!({ "default": 1, "md": 2 }), &json!("min"), &json!(1))
+        (&json!({ "default": 2 }), &json!("min"), &json!(1))
     );
 
     list(json!({ "min": 5, "max": 10 }))
