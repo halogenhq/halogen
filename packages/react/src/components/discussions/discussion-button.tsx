@@ -1,11 +1,11 @@
-import type { Discussion } from '@halogenhq/core';
+import { colorClass, type Discussion } from '@halogenhq/core';
 import { fetchThread, lastSeenKey, readLastSeen } from '@halogenhq/core/discussions';
 import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
 import { lazy, useEffect, useState } from 'react';
 import { Suspense } from '@/components/suspense';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const DiscussionSheet = lazy(() =>
@@ -44,6 +44,8 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
         <>
             <Button
                 variant="outline"
+                // The header's controls share the density's control height.
+                className="h-control"
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}
@@ -52,9 +54,9 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
                 <MessageCircleIcon aria-hidden />
                 <span className="max-sm:sr-only">{t('discussions.button')}</span>
                 {unread > 0 && (
-                    <Badge variant="secondary" aria-hidden>
+                    <span aria-hidden className={cn('status-badge', colorClass('gray', 'subtle'))}>
                         {unread}
-                    </Badge>
+                    </span>
                 )}
             </Button>
             {open && (
