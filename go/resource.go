@@ -867,10 +867,13 @@ func (r *Resource[M, U]) boot() []error {
 		}
 	}
 	var table bind.Table
+	tableBound := false
 	if r.table == nil {
 		problems = append(problems, fmt.Errorf("it has no table: give it one with Table"))
 	} else if table, err = r.table(probe, p, r.titleColumn); err != nil {
 		problems = append(problems, fmt.Errorf("its table: %w", err))
+	} else {
+		tableBound = true
 	}
 	r.columnRules = map[string][]func(ctx context.Context, record *M) ([]validation.Rule, error){}
 	for _, extra := range r.rules {
@@ -925,7 +928,7 @@ func (r *Resource[M, U]) boot() []error {
 	if table.Reorder != nil && r.policy.Reorder == nil {
 		problems = append(problems, fmt.Errorf("its table is reorderable, which its policy's Reorder decides who may do: set Reorder to the application's ability"))
 	}
-	if table.Reorder == nil && (r.reorderHooks.before != nil || r.reorderHooks.after != nil) {
+	if tableBound && table.Reorder == nil && (r.reorderHooks.before != nil || r.reorderHooks.after != nil) {
 		problems = append(problems, fmt.Errorf("it has a reorder hook, but its table isn't reorderable: make it Reorderable, or drop BeforeReorder and AfterReorder"))
 	}
 	r.adjustments, r.disabledWhen = form.Adjustments, form.DisabledWhen
