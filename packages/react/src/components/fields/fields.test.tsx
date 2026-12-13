@@ -1247,7 +1247,7 @@ describe('ToggleButtonsField', () => {
         expect(joined.className).not.toContain('flex-wrap');
     });
 
-    it('stacks joined buttons while their row is wider than the field, and goes back to a row once it fits', () => {
+    it('joins grouped buttons in one row while it fits, parts them to wrap once it does not, and joins them again', () => {
         const observers: (() => void)[] = [];
         vi.stubGlobal(
             'ResizeObserver',
@@ -1269,11 +1269,20 @@ describe('ToggleButtonsField', () => {
         controlled('draft', (props) => (
             <ToggleButtonsField component={{ ...base, options, grouped: true }} {...props} />
         ));
-        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
-        expect(group.getAttribute('data-orientation')).toBe('vertical');
+        const draft = screen.getByRole('button', { name: 'Draft' });
+        const group = draft.parentElement!;
+        // Never a column: the buttons stay in rows, and the arrows move along them.
+        expect(group.getAttribute('data-orientation')).toBe('horizontal');
+        expect(group.getAttribute('data-spacing')).toBe('2');
+        expect(group.className).toContain('flex-wrap');
         widths.field = 500;
         act(() => observers.forEach((report) => report()));
         expect(group.getAttribute('data-orientation')).toBe('horizontal');
+        expect(group.getAttribute('data-spacing')).toBe('0');
+        expect(group.className).not.toContain('flex-wrap');
+        act(() => draft.focus());
+        fireEvent.keyDown(draft, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Published' }));
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
