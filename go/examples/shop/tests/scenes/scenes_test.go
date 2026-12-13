@@ -80,6 +80,7 @@ import (
 	queryfilter "shop/docs/tables/query-filter/admin"
 	relationshipcolumns "shop/docs/tables/relationship-columns/admin"
 	selectcolumn "shop/docs/tables/select-column/admin"
+	sorts "shop/docs/tables/sort/admin"
 	tabs "shop/docs/tables/tabs/admin"
 	textcolumn "shop/docs/tables/text-column/admin"
 	togglecolumn "shop/docs/tables/toggle-column/admin"
@@ -247,6 +248,9 @@ var scenes = map[string]func() resource{
 	"tables/index/2":                productTable(tablesindex.ProductsTable),
 	"tables/query-filter/4":         orderTable(queryfilter.OrdersTable),
 	"tables/relationship-columns/1": func() resource { return relationshipcolumns.Orders() },
+	"tables/sort/1":                 orderTable(sorts.OrdersTable),
+	"tables/sort/2":                 customerTable(sorts.CustomersTable),
+	"tables/sort/4":                 orderTable(sorts.ShippedFirst),
 	"tables/relationship-columns/2": orderTable(relationshipcolumns.CustomerTable),
 	"tables/relationship-columns/3": customerTable(relationshipcolumns.OrdersTable),
 	"tables/relationship-columns/4": productTable(relationshipcolumns.EverSoldTable),

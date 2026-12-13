@@ -109,10 +109,14 @@ func DeleteCategory(*models.Category) auth.Ability[models.User] {
 
 //#endregion tutorial/roles/1
 
+//#region tables/reordering/2
+
 // ReorderCategories lets admins arrange the store's menu.
 func ReorderCategories() auth.Ability[models.User] {
 	return keepsCatalog
 }
+
+//#endregion tables/reordering/2
 
 // ViewAnyTags lets the whole team list the tags.
 func ViewAnyTags() auth.Ability[models.User] {
