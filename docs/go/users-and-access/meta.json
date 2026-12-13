@@ -9,6 +9,8 @@
     "email-change",
     "social-login",
     "password-confirmation",
-    "impersonation"
+    "impersonation",
+    "---Reference---",
+    "policies"
   ]
 }
