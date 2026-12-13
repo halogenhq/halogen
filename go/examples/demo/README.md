@@ -378,7 +378,7 @@ Paths are relative to this application, and case names refer to `conformance/htt
 | Feature | Place | Why there |
 |---|---|---|
 | Engine-specific DDL: `unaccent` and `immutable_unaccent`, the posts' full-text index, the subscribers' trigram indexes, `posts_fts` on SQLite, and the collaborative drafts' `longblob` on MySQL and MariaDB | `database/migrations/search.go`, `newsroom.go`, `halogen.go` | The lists' searches read them, as the Rust edition's do. |
-| A plugin's table with its own indexes and collation, and the host's foreign key to it (`schema.Alter`, `Foreign`, `References`, `CascadeOnDelete`) | `redirects` (`plugins/redirects/migrations`), with `utf8mb4_bin` paths on MySQL and MariaDB, and `2026_12_12_090000_constrain_redirects_to_posts` (`database/migrations/newsroom.go`) | A deleted post's kept links go with it, while the editors' redirects stay. |
+| A plugin's table with its own indexes and collation, and the host's foreign key to it (`schema.Alter`, `Foreign`, `References`, `CascadeOnDelete`) | `redirects` (`plugins/redirects/migrations`), with `utf8mb4_bin` paths on MySQL and MariaDB, and `2026_12_12_090000_constrain_redirects_to_posts` (`database/migrations/newsroom.go`), which keeps the key that an older database's table already holds; `tests/panel/plugins_test.go` | A deleted post's kept links go with it, while the editors' redirects stay. |
 
 ### Entries (View pages)
 
@@ -525,7 +525,6 @@ The places below wait for work that the Go edition hasn't done yet:
 - **The magazine's other pages outside the panels**: the subscription confirmation link, the public post at `/{publication}/posts/{slug}` and the 404 fallback: T70.42.
 - **The Redirects list's Post column** by its post's title rather than its key: P65 T65.25, as in the Rust edition.
 - **The Redirects plugin's settings checked for every panel that adds it**: `PluginBooter.Boot` receives `PanelInfo` alone, so only the value that installed holds the settings, and a second panel's post path goes unchecked: T70.41.
-- **A generic action's default name**: `CheckLink[U]` names itself with `Name("check-link")`, since the naming rule reads a generic type's name with its type arguments: T70.41.
 - **AI tables and Bao Le's forgotten access token**: P54 and P55.
 
 ### Not placed
