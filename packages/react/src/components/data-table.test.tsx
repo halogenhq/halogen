@@ -172,6 +172,15 @@ describe('the table’s chrome', () => {
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 0px)');
     });
 
+    it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
+        const [, title, , actions] = within(renderTable()).getAllByRole('columnheader');
+        expect(title.classList).toContain('after:border-s');
+        expect(title.classList).toContain('after:border-border');
+        expect(title.classList).toContain('group-data-[scrolled-start]/table:after:opacity-100');
+        expect(actions.classList).toContain('after:border-e');
+        expect(actions.classList).toContain('group-data-[scrolled-end]/table:after:opacity-100');
+    });
+
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
         const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
@@ -364,6 +373,23 @@ describe('table options', () => {
         expect(screen.getByRole('heading', { name: 'Moderation' })).not.toBeNull();
         expect(screen.getByText('What waits for a moderator.')).not.toBeNull();
         expect(within(table).getByRole('columnheader', { name: 'Publishing' }).getAttribute('colspan')).toBe('1');
+        // A column outside a group heads both rows, so the groups' row draws no empty cell over it.
+        const [groups, labels] = within(table).getAllByRole('row');
+        expect(groups.querySelector('td')).toBeNull();
+        expect(within(groups).getByRole('columnheader', { name: 'Title' }).getAttribute('rowspan')).toBe('2');
+        expect(
+            within(labels)
+                .getAllByRole('columnheader')
+                .map((head) => head.textContent),
+        ).toEqual(['Status']);
+        cleanup();
+
+        // Without a group that shows, the header is one row.
+        const ungrouped = renderTable(undefined, {
+            columnGroups: [{ label: 'Publishing', columns: ['published_at'] }],
+        });
+        expect(ungrouped.querySelectorAll('thead tr')).toHaveLength(1);
+        expect(within(ungrouped).queryByRole('columnheader', { name: 'Publishing' })).toBeNull();
         cleanup();
 
         data[1].$color = 'danger';
@@ -1439,6 +1465,16 @@ describe('the list’s quiet chrome', () => {
         ]) {
             expect(classes(control)).toContain('dark:bg-transparent');
             expect(classes(control)).not.toContain('dark:bg-input/30');
+        }
+    });
+
+    it("cuts a search's placeholder with an ellipsis where its field is narrower", () => {
+        renderTable(undefined, {
+            searchable: true,
+            columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
+        } as Partial<Resource['table']>);
+        for (const name of [t('table.search'), 'Search Status']) {
+            expect(classes(screen.getByRole('textbox', { name }))).toContain('text-ellipsis');
         }
     });
 });

@@ -411,7 +411,7 @@ describe('RecordActions', () => {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const dialog = await screen.findByRole('alertdialog', { name: 'Delete Hello?' });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
         expect(dialog.textContent).toContain('This post will be permanently deleted.');
         // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
         await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
@@ -497,9 +497,17 @@ describe('RecordActions', () => {
         });
         const warning = await screen.findByRole('alertdialog');
         expect(warning.querySelector('[data-slot="alert-dialog-media"], .rounded-full')).toBeNull();
-        const icon = within(warning).getByRole('heading').querySelector('svg');
+        const heading = within(warning).getByRole('heading');
+        const icon = heading.querySelector('svg');
         expect(icon?.getAttribute('aria-hidden')).toBe('true');
         expect(icon?.getAttribute('class')).toContain('text-danger-text');
+        // Inline in the heading's first line, which a phone's centred header centres with its text (rather than a flex
+        // row whose icon stays at the start).
+        expect(icon?.getAttribute('class')?.split(' ')).toEqual(
+            expect.arrayContaining(['inline', 'align-text-bottom']),
+        );
+        expect(heading.className.split(' ')).not.toContain('flex');
+        expect(heading.className.split(' ')).toContain('leading-snug');
     });
 
     it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {

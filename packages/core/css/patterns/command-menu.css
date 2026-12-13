@@ -1,0 +1,7 @@
+/* On the menus' accent: the registry's `--muted` highlight and key hints are the inset tone, darker than a dark popover. */
+@utility command-menu {
+    & [data-slot='command-item'][data-highlighted],
+    & [data-slot='kbd'] {
+        background-color: var(--accent);
+    }
+}

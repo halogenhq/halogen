@@ -57,7 +57,8 @@ impl Widget for AudienceOverview {
             Stat::count::<Meetup>()
                 .query(Meetup::query().filter(Meetup::starts_at.ge(Timestamp::now())))
                 .label("Upcoming meetups")
-                .await?,
+                .await?
+                .icon(Icon::CalendarDays),
         );
         Ok(StatsOverviewWidget::new(stats))
     }

@@ -307,6 +307,9 @@ describe('CommandPalette', () => {
         expect(hints.textContent).toBe('MoveOpen\u2066Esc\u2069Close');
         expect(hints.querySelectorAll('[data-slot="kbd"]')).toHaveLength(4);
         expect(hints.className).toContain('max-md:hidden');
+        expect(hints.className).toContain('pointer-coarse:hidden');
+        // Core's pattern puts the highlighted command and the keys on the menus' accent, above a dark popover.
+        expect(input.closest('[role="dialog"]')?.classList).toContain('command-menu');
     });
 
     // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,

@@ -1366,6 +1366,7 @@
     "selectable": true,
     "tabs": [
       {
+        "icon": "list",
         "label": "All",
         "name": "all"
       },

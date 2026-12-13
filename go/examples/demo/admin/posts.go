@@ -295,7 +295,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					QueryWithFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
-				table.NewTab("all"),
+				table.NewTab("all").Icon("list"),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
 				table.NewTab("needs_review").Label("Needs review").Icon("scan-eye").

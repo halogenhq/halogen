@@ -172,7 +172,12 @@ describe('StatsOverviewWidget', () => {
         const value = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
         expect(value('New subscribers').tagName).toBe('DD');
         expect(value('New subscribers').firstElementChild?.textContent).toBe('38');
-        expect(value('New subscribers').querySelector('svg')).not.toBeNull();
+        const sparkline = value('New subscribers').querySelector('svg');
+        expect(sparkline).not.toBeNull();
+        // Wide enough for 30 days to read as a trend, rather than a fixed 96 px.
+        expect(sparkline?.getAttribute('class')?.split(' ')).toEqual(
+            expect.arrayContaining(['flex-1', 'min-w-24', 'max-w-48']),
+        );
         expect(value('Upcoming meetups').tagName).toBe('DD');
         expect(value('Upcoming meetups').firstElementChild?.textContent).toBe('3');
         expect(value('Upcoming meetups').querySelector('svg')).toBeNull();

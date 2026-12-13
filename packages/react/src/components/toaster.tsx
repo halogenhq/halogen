@@ -74,7 +74,8 @@ export function Toaster() {
                                     <ToastAction />
                                 </div>
                             </div>
-                            <ToastClose aria-label={t('layout.close')} />
+                            {/* Its margin takes back what it is taller than the title's line, so it centres on it. */}
+                            <ToastClose aria-label={t('layout.close')} className="-my-1" />
                         </ToastContent>
                     </Toast>
                 );

@@ -93,7 +93,8 @@ export function ActionModal(props: ActionModalProps) {
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
 }
 
-// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet.
+// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet. It
+// stays a centred card on a phone, where a form's modal is a sheet: UI SDK's alert dialog never presents as one.
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
@@ -120,7 +121,7 @@ function ConfirmationModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <AlertDialogHeader className={alignment.header}>
-                    <AlertDialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                    <AlertDialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                         <ModalIcon action={action} />
                         {text.heading}
                     </AlertDialogTitle>
@@ -226,7 +227,7 @@ function FormModal(props: ModalProps) {
                     finalFocus={finalFocus}
                 >
                     <SheetHeader className={cn('pe-12', alignment.header)}>
-                        <SheetTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                        <SheetTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                             <ModalIcon action={action} />
                             {text.heading}
                         </SheetTitle>
@@ -250,7 +251,7 @@ function FormModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <DialogHeader className={cn('pe-8', alignment.header)}>
-                    <DialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                    <DialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                         <ModalIcon action={action} />
                         {text.heading}
                     </DialogTitle>

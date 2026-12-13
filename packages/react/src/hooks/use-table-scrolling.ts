@@ -15,7 +15,10 @@ export function usePinnedOffsets(box: HTMLDivElement | null, key: string) {
         if (!box) return;
         const measure = () => {
             for (const side of ['start', 'end'] as const) {
-                const heads = [...box.querySelectorAll<HTMLElement>(`thead th[data-pinned="${side}"]`)];
+                // In the header's order rather than the document's, where a column outside a group heads the row above.
+                const heads = [...box.querySelectorAll<HTMLElement>(`thead th[data-pinned="${side}"]`)].sort(
+                    (a, b) => Number(a.dataset.pinIndex) - Number(b.dataset.pinIndex),
+                );
                 if (side === 'end') heads.reverse();
                 let offset = 0;
                 for (const head of heads) {

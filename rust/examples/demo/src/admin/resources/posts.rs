@@ -83,6 +83,13 @@ impl ResourceConfiguration for Shelf {
         }
     }
 
+    fn navigation_icon(&self) -> Option<Icon> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some(Icon::Archive),
+        }
+    }
+
     fn has_create_page(&self) -> bool {
         *self == Self::All
     }
@@ -738,7 +745,7 @@ impl PostResource {
                     }),
             ))
             .tabs([
-                Tab::new("all"),
+                Tab::new("all").icon(Icon::List),
                 // The editors' queue: posts in review that no editor took on yet.
                 Tab::new("needs_review")
                     .label("Needs review")

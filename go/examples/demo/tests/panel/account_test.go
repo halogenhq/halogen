@@ -252,7 +252,7 @@ func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) 
 
 func TestAPublicDeploymentTellsItsVisitorsWhatSharingItMeans(t *testing.T) {
 	t.Setenv("DEMO_NOTICE", "The demo resets every night.")
-	if got := loginForm(t); got != "A public demo,For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
+	if got := loginForm(t); got != "The demo resets every night.,For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
 		t.Errorf("the login's form is %s", got)
 	}
 }
