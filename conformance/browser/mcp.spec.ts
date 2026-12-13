@@ -1,10 +1,10 @@
-// An AI client of The Forge's MCP server, as Minh Nguyen, the seeded editor, connects one. He creates a token with
-// Read and Actions on his profile, and the client calls `/admin/forge/mcp` with it as MCP 2026-07-28 does, each call a
-// JSON-RPC request with the protocol's headers: it lists the posts in review, asks to publish the first, gets the form
-// that asks Minh to confirm, and publishes it once he accepts. The token is named for the run and revoked at the end.
+// Minh Nguyen leaves a post in review without a reviewer and creates a token with Read and Actions on his profile.
+// His MCP client finds the post in Needs review and publishes it once Minh confirms. The post and token are named
+// for the run, and Minh revokes the token at the end.
 import type { APIRequestContext } from '@playwright/test';
 
-import { SECRETS, expect, freshCode, passChallenge, test } from './support';
+import { catalog } from './backend';
+import { SECRETS, expect, freshCode, logInFresh, test } from './support';
 
 const ENDPOINT = '/admin/forge/mcp';
 const PROTOCOL = '2026-07-28';
@@ -37,22 +37,29 @@ async function callTool(request: APIRequestContext, token: string, name: string,
     return (await response.json()).result;
 }
 
-test('an editor’s client publishes a post in review once he confirms it', async ({ browser, request, run }) => {
+test('an editor’s client publishes a post in review once he confirms it', async ({ browser, errors, request, run }) => {
     const context = await browser.newContext();
     const profile = await context.newPage();
-    await profile.goto('/admin/login');
-    await profile.getByLabel('Email address').fill('editor@example.com');
-    await profile.getByLabel('Password', { exact: true }).fill('password');
-    await profile.getByRole('button', { name: 'Log in' }).click();
-    await passChallenge(profile, 'editor@example.com');
-    await profile.goto('/admin/forge/profile');
+    await logInFresh(profile, 'editor@example.com');
 
+    // Every seeded post in review already has a reviewer.
+    const title = `Review queue ${run}`;
+    await profile.goto('/admin/forge/posts/create');
+    await profile.getByLabel('Title', { exact: true }).fill(title);
+    await profile.getByRole('button', { name: 'In review', exact: true }).click();
+    await profile.getByRole('button', { name: catalog('vi')['resources.form.create'], exact: true }).click();
+    await profile.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+
+    await profile.goto('/admin/forge/profile');
     const name = `MCP client ${run}`;
     const section = profile.getByRole('region', { name: 'Truy cập AI' });
     const modal = profile.getByRole('dialog', { name: 'Mã mới' });
     await section.getByRole('button', { name: 'Mã mới' }).click();
     await modal.getByLabel('Tên').fill(name);
+    const confirmation = profile.waitForResponse('**/admin/forge/access-tokens');
     await modal.getByRole('button', { name: 'Tạo mã' }).click();
+    expect((await confirmation).status()).toBe(423);
+    errors.allow(/status of 423 \(Locked\)/);
     await profile.waitForURL((url) => url.pathname === '/admin/confirm-password');
     await profile.getByLabel('Mã', { exact: true }).fill(await freshCode(profile, SECRETS['editor@example.com']));
     await profile.waitForURL((url) => url.pathname === '/admin/forge/profile');
@@ -70,7 +77,9 @@ test('an editor’s client publishes a post in review once he confirms it', asyn
     expect(listed.isError).toBe(false);
     const [post] = listed.structuredContent.records;
     expect(post).toBeDefined();
+    expect(post.title).toBe(title);
     const read = await callTool(request, token, 'get-record', { arguments: { resource: 'posts', key: post.key } });
+    expect(read.isError).toBe(false);
     const args = { resource: 'posts', action: 'publish', keys: [post.key], version: read.structuredContent.version };
 
     // Publishing asks Minh first, in a form that names the post, and runs once he accepts.

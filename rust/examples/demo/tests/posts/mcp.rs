@@ -1,13 +1,14 @@
-//! The review desk through the newsroom's MCP server, under The Forge: an editor's agent publishes a
-//! post that she read once she confirms it, a post that its writer changed since runs nothing,
-//! whether or not she confirmed it already, and a publish without the version she read asks her
-//! nothing.
+//! The review desk through The Forge's MCP server. An editor's agent lists unclaimed posts and
+//! publishes a post once she confirms it. A change since she read it blocks the publish even after
+//! confirmation. Without the version she read, the agent never asks her to confirm.
 
-use app::models::{Post, Role, User};
+use app::models::{Post, Role, Stage, User};
 use halogen::ai::Scope;
 use halogen::mcp::Tool;
 use halogen::testing::TestMcp;
 use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -20,6 +21,39 @@ async fn version<T>(mcp: &TestMcp<'_, User, T>, post: &Post) -> Value {
         .await;
     read.assert_ok();
     read.structured()["version"].clone()
+}
+
+#[laravel::test]
+async fn needs_review_lists_only_posts_in_review_without_a_reviewer(app: Application) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let _public = storage::fake("public")?;
+    app.seed(app::seeders::newsroom).await;
+    let forge = forge().await?;
+    let editor = User::query()
+        .filter(User::role.eq(Role::Editor))
+        .first_or_fail()
+        .await?;
+    let mcp = app
+        .halogen()
+        .tenant(&forge)
+        .mcp(&editor)
+        .scopes([Scope::Read, Scope::Actions]);
+    let arguments = json!({ "resource": "posts", "read": "needs_review", "per_page": 5 });
+    let seeded = mcp.tool(Tool::ListRecords, arguments.clone()).await;
+    assert_eq!(seeded.assert_ok().structured()["records"], json!([]));
+
+    let post = create!(Post::factory().stage(Stage::InReview) {
+        publication: &forge,
+        user: &editor,
+        title: "Async Rust in production",
+    })
+    .await?;
+    let listed = mcp.tool(Tool::ListRecords, arguments).await;
+    listed.assert_ok().assert_structured(json!({
+        "count": 1,
+        "records": [{ "key": post.id.to_string(), "title": post.title }],
+    }));
+    Ok(())
 }
 
 #[laravel::test]
