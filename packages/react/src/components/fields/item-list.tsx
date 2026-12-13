@@ -253,7 +253,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                 <Trash2Icon />
             </ItemButton>
             <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent>
+                <AlertDialogContent className="modal">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('forms.fields.repeater.confirm_delete', { label: heading })}

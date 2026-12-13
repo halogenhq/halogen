@@ -141,7 +141,7 @@ function ConfirmationDialog({
     const danger = action.color === 'danger';
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent initialFocus={() => (danger ? heading.current : submit.current)}>
+            <AlertDialogContent className="modal" initialFocus={() => (danger ? heading.current : submit.current)}>
                 <AlertDialogHeader>
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {action.modalHeading ?? actionLabel(action, t)}
