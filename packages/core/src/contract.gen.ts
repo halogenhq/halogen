@@ -12681,7 +12681,7 @@ export interface NavigationGroup {
      */
     collapsible?: boolean;
     /**
-     * The icon beside the group's heading.
+     * The icon that stands for the group in a sidebar collapsed to its icons, as the one menu of its items.
      */
     icon?: Icon;
     /**

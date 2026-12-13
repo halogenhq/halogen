@@ -24,7 +24,6 @@ import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
-/** The docked sidebar's id, which the toggles that open and close it control. */
 const SIDEBAR_ID = 'halogen-sidebar';
 
 // Only a panel with tenants draws the tenant menu.
@@ -32,25 +31,19 @@ export const TenantMenu = lazy(() =>
     import('@/components/tenant-menu').then((module) => ({ default: module.TenantMenu })),
 );
 
-/**
- * The tenant menu's place while its code loads, as high as its trigger, so that the navigation under it in the sidebar,
- * or the breadcrumbs beside it in the top bar, don't move as it arrives.
- */
+// As high as the menu's trigger, so that what follows it doesn't move as it arrives (UX-062). The sidebar sits on the
+// skeleton's own tone, so it takes the sidebar's next step.
 export function TenantMenuPlaceholder({ placement }: { placement: 'sidebar' | 'topbar' }) {
     return placement === 'sidebar' ? (
-        <Skeleton className="h-12 w-full group-data-[collapsible=icon]:size-8" />
+        <Skeleton className="h-12 w-full bg-sidebar-accent group-data-[collapsible=icon]:size-8" />
     ) : (
         <Skeleton className="h-10 w-40 shrink-0" />
     );
 }
 
-/** The width of the sidebar over the page, the registry's on a phone. */
+// The registry's width on a phone.
 const SIDEBAR_WIDTH_OVER_PAGE = '18rem';
 
-/**
- * The sidebar's toggle, in the top bar or at the head of the content: it opens the sidebar over the page below its
- * breakpoint, and collapses or expands the docked one from there up, which it then controls.
- */
 export function SidebarToggle() {
     const t = useTranslator();
     const { overPage, expanded, toggle } = useShellSidebar();
@@ -69,14 +62,8 @@ export function SidebarToggle() {
     );
 }
 
-/**
- * The panel's sidebar: the brand, the tenant menu of a panel with tenants, the navigation, the bell when the panel
- * places it here, and the user menu, on the page's chrome tone apart from it by a hairline (D45). Docked, it is a landmark that its toggles control, and it
- * collapses as the panel's `sidebar` says. Collapsed to its icons, it shows the `brandLogoCollapsed` instead of a logo
- * it has no room for, or else the brand's monogram, which also stands beside the brand name of a panel without a logo.
- * Below its breakpoint it is a sheet over the page, named in the panel's language, even when it never collapses, so
- * that a phone or a portrait tablet keeps its width for the page.
- */
+// Below its breakpoint the sidebar is a sheet over the page even when it never collapses, so that a phone or a
+// portrait tablet keeps its width for the page.
 export function AppSidebar() {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -163,10 +150,6 @@ export function AppSidebar() {
     );
 }
 
-/**
- * The sidebar over the page: a sheet from the window's edge at `side`, where the docked sidebar sits, named by
- * `heading`, with a close button at the end of the brand's row, which makes room for it.
- */
 function SidebarSheet({
     side,
     open,

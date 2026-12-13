@@ -36,10 +36,10 @@ describe('a dashboard in a cluster', () => {
         const nav = screen.getByRole('navigation', { name: 'Pages' });
         expect(
             within(nav)
-                .getAllByRole('link')
-                .map((link) => link.textContent),
+                .getAllByRole('tab')
+                .map((tab) => tab.textContent),
         ).toEqual(['Metrics', 'Reports3']);
-        expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Metrics');
+        expect(within(nav).getByRole('tab', { current: 'page' }).textContent).toBe('Metrics');
 
         const layout = Dashboard.layout({ ...props, translations } as unknown as DashboardProps & SharedProps);
         expect(layout.title).toBe('Metrics');

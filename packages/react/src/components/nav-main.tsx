@@ -35,27 +35,23 @@ import {
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
-/** An item of the navigation as it draws on the current page. */
 export type NavLink = {
     url: string;
     label: string;
     icon: ReactNode;
     active: boolean;
-    /** Whether one of its children is active, which shows on the item where the children don't. */
     childActive: boolean;
     badge?: NavigationBadge;
     newTab?: boolean;
     children: NavLink[];
 };
 
-/**
- * The badges of the items, which load after each page, and again as the records they count change in a panel that
- * broadcasts: until they do, the navigation keeps showing those of the page before. They wait for a save in flight,
- * whose flashed toast the two requests would otherwise race for (see `isWriting`).
- */
+// The badges load after each page, so the navigation keeps the previous page's until they come. They wait for a save in
+// flight, whose flashed toast the two requests would otherwise race for.
 function useBadges(): Record<string, NavigationBadge> {
     const { url, props } = usePage();
     const loaded = props.navigationBadges;
@@ -79,28 +75,24 @@ function useBadges(): Record<string, NavigationBadge> {
     return loaded ?? last ?? {};
 }
 
-/**
- * The navigation's links on the current page, which the sidebar and the top navigation draw: `link` turns an item
- * into its link, with its active icon while it is active and its children, and `home` is the Dashboard's link, which
- * leads the items without a group unless the panel's home is elsewhere (`homeUrl`).
- */
+// `home` is the Dashboard's link, which leads the items without a group unless the panel's home is elsewhere.
 export function useNavLinks() {
     const { url, props } = usePage();
     const { path, navigation, homeUrl } = props.panel;
     const badges = useBadges();
     const t = useTranslator();
-    const link = (item: NavigationItem, withIcon: boolean): NavLink => {
+    const link = (item: NavigationItem): NavLink => {
         const active = matches(item.activePattern, url);
         const icon = (active && item.activeIcon) || item.icon;
         return {
             url: item.url,
             label: item.label,
-            icon: withIcon ? icon ? <Icon name={icon} /> : <FileTextIcon /> : null,
+            icon: icon ? <Icon name={icon} /> : <FileTextIcon />,
             active,
             childActive: hasActiveChild(item, url),
             badge: badges[item.url],
             newTab: item.shouldOpenUrlInNewTab,
-            children: (item.children ?? []).map((child) => link(child, withIcon)),
+            children: (item.children ?? []).map(link),
         };
     };
     const dashboard: NavLink = {
@@ -121,10 +113,7 @@ export function useNavLinks() {
     };
 }
 
-/**
- * The open groups of the panel at `path`, by label, which the browser keeps across visits and reloads (D22): a group
- * the user hasn't toggled is open unless the server says it starts collapsed.
- */
+// The browser keeps the open groups by label across visits and reloads (D22).
 function useGroupState(path: string): [(group: NavigationGroup) => boolean, (label: string, open: boolean) => void] {
     const key = `halogen:${path}:navigation-groups`;
     const [stored, setStored] = useState<Record<string, boolean>>(() => {
@@ -144,12 +133,8 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
     return [isOpen, setOpen];
 }
 
-/**
- * The sidebar's links, in a navigation landmark: the dashboard and the items without a group, then each group. A group
- * with an icon shows it beside its heading instead of its items' icons, and, in a sidebar collapsed to its icons, is
- * one menu of its items, as Filament's are. An item's children follow under it, and in a sidebar collapsed to its
- * icons, which has no room for them, the item shows active while one of them is.
- */
+// Every item shows its own icon, in groups too, so a group's icon stands for it only on the rail, as one menu of its
+// items.
 export function NavMain() {
     const { path, link, home, ungrouped, grouped } = useNavLinks();
     const { collapsed } = useShellSidebar();
@@ -162,17 +147,12 @@ export function NavMain() {
                 <NavLinks
                     path={path}
                     collapsed={collapsed}
-                    links={[...home, ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true)))]}
+                    links={[...home, ...ungrouped.flatMap((group) => group.items.map(link))]}
                 />
             </SidebarGroup>
             {grouped.map((group) =>
                 collapsed && group.icon ? (
-                    <NavGroupMenu
-                        key={group.label}
-                        group={group}
-                        path={path}
-                        links={group.items.map((item) => link(item, true))}
-                    />
+                    <NavGroupMenu key={group.label} group={group} path={path} links={group.items.map(link)} />
                 ) : (
                     <NavGroup
                         key={group.label}
@@ -180,12 +160,7 @@ export function NavMain() {
                         open={collapsed || isOpen(group)}
                         onOpenChange={(open) => setOpen(group.label ?? '', open)}
                     >
-                        <NavLinks
-                            path={path}
-                            collapsed={collapsed}
-                            // Collapsed to its icons, each item shows its own.
-                            links={group.items.map((item) => link(item, collapsed || !group.icon))}
-                        />
+                        <NavLinks path={path} collapsed={collapsed} links={group.items.map(link)} />
                     </NavGroup>
                 ),
             )}
@@ -193,7 +168,6 @@ export function NavMain() {
     );
 }
 
-/** A labelled group, which a collapsible one opens and closes from its label. */
 function NavGroup({
     group,
     open,
@@ -205,16 +179,10 @@ function NavGroup({
     onOpenChange: (open: boolean) => void;
     children: ReactNode;
 }) {
-    const label = (
-        <>
-            {group.icon && <Icon name={group.icon} />}
-            <span>{group.label}</span>
-        </>
-    );
     if (!group.collapsible) {
         return (
             <SidebarGroup data-halogen-navigation-group="" data-halogen-state="expanded">
-                <SidebarGroupLabel className="gap-2">{label}</SidebarGroupLabel>
+                <SidebarGroupLabel className="text-sidebar-muted">{group.label}</SidebarGroupLabel>
                 {children}
             </SidebarGroup>
         );
@@ -230,9 +198,9 @@ function NavGroup({
         >
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
-                className="group/label w-full gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
+                className="group/label w-full gap-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
             >
-                {label}
+                <span>{group.label}</span>
                 <AliasedIcon
                     alias="sidebarGroupCollapseButton"
                     fallback={ChevronRightIcon}
@@ -244,11 +212,6 @@ function NavGroup({
     );
 }
 
-/**
- * A group with an icon in a sidebar collapsed to its icons: one button, named by the group, that opens a menu of the
- * group's items, each followed by its children, beside it. It is active when one of its items is, and a dot marks a
- * badge among them.
- */
 function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: string; links: NavLink[] }) {
     const items = links.flatMap((item) => [item, ...item.children]);
     return (
@@ -278,7 +241,7 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                                     >
                                         {item.icon}
                                         <span className="flex-1">{item.label}</span>
-                                        {item.badge && <Badge badge={item.badge} />}
+                                        {item.badge && <NavBadge badge={item.badge} />}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuGroup>
@@ -290,10 +253,6 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
     );
 }
 
-/**
- * The element of an item's link: an Inertia link into the panel, prefetched, or a plain one to anywhere else, such as
- * another site, and to a new tab when the item says so.
- */
 export function linkElement(path: string, item: NavLink, describedBy?: string) {
     const props = {
         href: item.url,
@@ -308,10 +267,6 @@ export function linkElement(path: string, item: NavLink, describedBy?: string) {
     );
 }
 
-/**
- * The links of a group, each with its badge, or a dot for it in a sidebar collapsed to its icons, and its children
- * below it.
- */
 function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean; links: NavLink[] }) {
     return (
         <SidebarMenu>
@@ -334,8 +289,8 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                         </SidebarMenuButton>
                         {item.badge && (
                             <>
-                                <SidebarMenuBadge id={badge}>
-                                    <Badge badge={item.badge} />
+                                <SidebarMenuBadge id={badge} className={countTone(item.badge, 'text-sidebar-muted')}>
+                                    <BadgeLabel badge={item.badge} />
                                 </SidebarMenuBadge>
                                 <BadgeDot />
                             </>
@@ -348,10 +303,10 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
     );
 }
 
-/** The children of an item, under it, each with its badge. */
+// A child has no icon and no guide line, so its label lines up with its parent's.
 function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
     return (
-        <SidebarMenuSub>
+        <SidebarMenuSub className="border-s-0">
             {links.map((item) => {
                 const badge = item.badge && `nav-badge-${item.url}`;
                 return (
@@ -365,12 +320,11 @@ function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
                             className={badge && 'pe-8'}
                             render={linkElement(path, item, badge)}
                         >
-                            {item.icon}
                             <span>{item.label}</span>
                         </SidebarMenuSubButton>
                         {item.badge && (
-                            <SidebarMenuBadge id={badge}>
-                                <Badge badge={item.badge} />
+                            <SidebarMenuBadge id={badge} className={countTone(item.badge, 'text-sidebar-muted')}>
+                                <BadgeLabel badge={item.badge} />
                             </SidebarMenuBadge>
                         )}
                     </SidebarMenuSubItem>
@@ -380,16 +334,20 @@ function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
     );
 }
 
-/** An item's badge, with what it counts in a tooltip, which assistive technology reads with the item. */
-export function Badge({ badge }: { badge: NavigationBadge }) {
-    const label = (
-        <span className={`rounded-md px-1.5 ${colorClass(badge.color ?? 'primary', 'subtle')}`}>{badge.label}</span>
-    );
-    if (!badge.tooltip) return label;
+// A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
+// quiet tone, `muted`, so that the primary marks only what is current.
+function countTone(badge: NavigationBadge, muted: string): string {
+    const { color } = badge;
+    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, 'text') : muted;
+}
+
+// What the count counts is its tooltip, which assistive technology reads with the item.
+function BadgeLabel({ badge }: { badge: NavigationBadge }) {
+    if (!badge.tooltip) return badge.label;
     return (
         <Tooltip>
             <TooltipTrigger render={<span className="pointer-events-auto" />}>
-                {label}
+                {badge.label}
                 <span className="sr-only">{badge.tooltip}</span>
             </TooltipTrigger>
             <TooltipContent side="inline-end">{badge.tooltip}</TooltipContent>
@@ -397,7 +355,16 @@ export function Badge({ badge }: { badge: NavigationBadge }) {
     );
 }
 
-/** The dot that marks a badge in a sidebar collapsed to its icons, where the badge has no room. */
+// A navigation item's count outside the sidebar's own badge: in a menu, the top navigation or a sub-navigation.
+export function NavBadge({ badge, id }: { badge: NavigationBadge; id?: string }) {
+    return (
+        <span id={id} className={cn('text-xs font-medium tabular-nums', countTone(badge, 'text-muted-foreground'))}>
+            <BadgeLabel badge={badge} />
+        </span>
+    );
+}
+
+// The rail has no room for the count.
 function BadgeDot() {
     return (
         <span

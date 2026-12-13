@@ -35,7 +35,8 @@ func NewGroup(label string) *Group {
 	return &Group{label: label}
 }
 
-// Icon sets the icon beside the group's label.
+// Icon sets the icon that stands for the group in a sidebar collapsed to its
+// icons.
 func (g *Group) Icon(icon schema.Icon) *Group {
 	g.icon = icon
 

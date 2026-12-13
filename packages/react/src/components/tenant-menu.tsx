@@ -24,23 +24,11 @@ import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** An entry of the menu as it is drawn: a link, or a button that runs an action. */
 const ENTRY =
     'flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0';
 
-/**
- * The tenant menu of a panel with tenants, after shadcn's team switcher: the current tenant's avatar, label and name,
- * which open the user's other tenants, each a link to the page the user is on under that tenant, then the host's items
- * and the links to the tenant's profile, its billing and the registration of a new tenant, each when the server sends
- * it, with the `tenantMenuItemsBefore` render hook above the tenants and `tenantMenuItemsAfter` above the registration.
- * It heads the sidebar, or the top bar of a panel whose navigation isn't in the sidebar, between the
- * `tenantMenuBefore` and `tenantMenuAfter` render hooks. A panel without the menu (`without_tenant_menu()`) sends no
- * `panel.tenant.menu`, and a menu without the switcher (`without_tenant_switcher()`) lists no tenants.
- *
- * The list is the optional shared prop `tenants`, which the menu asks for once it opens, after any save in flight, so
- * that a visit never reads the user's memberships. From ten tenants on it is searchable, as Filament's is; a search
- * field can't sit in a menu, whose items take the focus from it, so the menu is a popover of links and buttons.
- */
+// The list of tenants is the optional prop `tenants`, asked for once the menu opens, so that a visit never reads the
+// user's memberships. A search field can't sit in a menu, whose items take the focus from it, so this is a popover.
 export function TenantMenu({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const tenant = usePage().props.panel.tenant;
     if (!tenant?.menu) return null;
@@ -127,12 +115,18 @@ function TenantPopover({
                                 ref={trigger}
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
+                                <TenantAvatar
+                                    tenant={tenant}
+                                    className="hidden size-8 group-data-[collapsible=icon]:flex"
+                                    fallbackClassName="bg-sidebar-accent"
+                                />
                                 <TenantTrigger tenant={tenant} />
                             </PopoverTrigger>
                         </SidebarMenuItem>
                     </SidebarMenu>
                 ) : (
-                    <PopoverTrigger ref={trigger} render={<Button variant="ghost" className="h-auto py-1" />}>
+                    // As high as its placeholder, whether or not the tenant has a label line.
+                    <PopoverTrigger ref={trigger} render={<Button variant="ghost" className="h-10" />}>
                         <TenantTrigger tenant={tenant} />
                     </PopoverTrigger>
                 )}
@@ -160,11 +154,11 @@ function TenantPopover({
     );
 }
 
-/** The trigger's face: the tenant's avatar, then its label above its name, as the team switcher shows a team. */
+// The brand row above already shows the logo, which a tenant's avatar often repeats, so the trigger names the tenant
+// alone. The rail has no room for the name, and shows the avatar there instead.
 function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
     return (
         <>
-            <TenantAvatar tenant={tenant} className="size-8" />
             <span className="grid flex-1 text-start text-sm leading-tight">
                 {tenant.label && <span className="truncate text-xs text-muted-foreground">{tenant.label}</span>}
                 <span className="truncate font-medium">{tenant.name}</span>
@@ -174,10 +168,6 @@ function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
     );
 }
 
-/**
- * The user's other tenants, which load as the menu opens, with a search field over them from ten on. Each leads to
- * the page that the user is on, under that tenant.
- */
 function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void }) {
     const t = useTranslator();
     const page = usePage();
@@ -243,10 +233,7 @@ function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void 
     );
 }
 
-/**
- * A link of the menu: an Inertia visit on the page's origin, and a plain link with a full page load to another, as
- * another tenant's host with a tenant domain, or the panel's own host that registers a tenant.
- */
+// Another origin, such as another tenant's domain, loads in full.
 function TenantLink({
     href,
     className,
@@ -272,14 +259,21 @@ function TenantLink({
     );
 }
 
-/** A tenant's avatar, or else its initials. */
-function TenantAvatar({ tenant, className }: { tenant: PanelTenant | TenantItem; className: string }) {
+function TenantAvatar({
+    tenant,
+    className,
+    fallbackClassName,
+}: {
+    tenant: PanelTenant | TenantItem;
+    className: string;
+    fallbackClassName?: string;
+}) {
     const initials = useInitials();
     return (
         <Avatar aria-hidden="true" className={cn('rounded-lg after:rounded-lg', className)}>
             {tenant.avatarUrl && <AvatarImage src={tenant.avatarUrl} alt="" className="rounded-lg" />}
             {/* Decorative, as the image is: the tenant's name follows it. */}
-            <AvatarFallback aria-hidden="true" className="rounded-lg text-foreground">
+            <AvatarFallback aria-hidden="true" className={cn('rounded-lg text-foreground', fallbackClassName)}>
                 {initials(tenant.name)}
             </AvatarFallback>
         </Avatar>

@@ -67,8 +67,8 @@
     --accent-foreground: var(--foreground);
     --destructive: var(--danger-text);
 
-    /* The sidebar is the page's chrome tone in both themes, apart from it by its hairline. */
-    --sidebar: var(--background);
+    /* The sidebar sits a step off the page on the inset tone in both themes, so it frames the content. */
+    --sidebar: var(--inset);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-ring: var(--ring);
