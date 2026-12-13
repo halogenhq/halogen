@@ -133,7 +133,7 @@ type Approve struct{ moderate }
 // Definition shows the comment and when it was posted in the modal, and
 // offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
+	return decision(d, models.CommentStatusApproved).Icon("check").Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
 		ModalHeadingFunc(func(c *models.Comment) string { return "Approve " + c.AuthorName + "'s comment?" }).
 		Content(func(c *models.Comment) *entries.Infolist {
 			return entries.New(
@@ -156,7 +156,7 @@ type ApproveSelected struct{ moderate }
 
 // Definition offers one undo for the selection.
 func (ApproveSelected) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).Icon("check")
+	return decision(d, models.CommentStatusApproved)
 }
 
 // Handle publishes one selected comment.
@@ -167,9 +167,10 @@ func (ApproveSelected) Handle(ctx context.Context, c *models.Comment, _ *models.
 // MarkAsSpam removes a comment from public view.
 type MarkAsSpam struct{ moderate }
 
-// Definition hides the action on spam.
+// Definition hides the action on spam, and sets it apart from a deletion
+// in the warning color.
 func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam)
+	return decision(d, models.CommentStatusSpam).Icon("shield-x").Color(schema.ColorWarning).IconButton().Tooltip("Hide from the website as spam")
 }
 
 // Handle marks one comment as spam.
@@ -182,7 +183,7 @@ type MarkSelectedAsSpam struct{ moderate }
 
 // Definition hides the action on spam.
 func (MarkSelectedAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam).Icon("shield-x")
+	return decision(d, models.CommentStatusSpam)
 }
 
 // Handle marks one selected comment as spam.

@@ -45,7 +45,6 @@ impl BulkAction<CommentResource> for MarkSelectedAsSpam {
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
             .label("Mark as spam")
-            .icon(Icon::ShieldX)
             .visible_with(|comment| comment.status != CommentStatus::Spam)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Spam))
     }
