@@ -65,32 +65,43 @@ func (m *MakeRelationManager) Run(ctx context.Context, c *console.Console) error
 	if err != nil {
 		return err
 	}
-	data, err := relationManagerData(models, owner, relation)
+	function, err := writeRelationManager(c, base, module, m.dir, models, owner, relation)
 	if err != nil {
 		return err
 	}
-	data["Package"], data["Module"] = m.dir, module
+	c.Infof("List it with `.RelationManagers(%s())` on the %s resource, beside a resource of the related model in the panel.", function, strings.ToLower(str.Headline(owner)))
+
+	return nil
+}
+
+// writeRelationManager writes the relation manager of owner's relation in
+// the panel's package dir and returns its constructor's name.
+func writeRelationManager(c *console.Console, base, module, dir string, models map[string]modelStruct, owner, relation string) (string, error) {
+	data, err := relationManagerData(models, owner, relation)
+	if err != nil {
+		return "", err
+	}
+	data["Package"], data["Module"] = dir, module
 	source, err := render(base, "relation_manager.go.stub", data)
 	if err != nil {
-		return err
+		return "", err
 	}
 	function := data["Function"].(string)
 	file := str.Snake(function) + ".go"
-	display := filepath.ToSlash(filepath.Join(m.dir, file))
-	err = create(filepath.Join(base, m.dir, file), source)
+	display := filepath.ToSlash(filepath.Join(dir, file))
+	err = create(filepath.Join(base, dir, file), source)
 	if exists(err) {
-		return fmt.Errorf("a relation manager is at `%s` already", display)
+		return "", fmt.Errorf("a relation manager is at `%s` already", display)
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	c.Successf("Relation manager created at `%s`.", display)
 	if data["Title"] == "" {
 		c.Warnf("%s has no name or title column to show its records by: name one with RecordTitleAttribute before adding an attach or an associate.", data["Related"])
 	}
-	c.Infof("List it with `.RelationManagers(%s())` on the %s resource, beside a resource of %s in the panel.", function, data["OwnerLabel"], data["Related"])
 
-	return nil
+	return function, nil
 }
 
 // relationManagerData returns what the stub writes of the manager of
