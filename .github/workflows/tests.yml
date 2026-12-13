@@ -81,6 +81,8 @@ jobs:
   # go/go.mod requires, the latest tag and the 0.x branch.
   go:
     name: go (Laravel for Go ${{ matrix.laravel }})
+    # Only 0.x has AttachTo and DetachFrom for named relationships with keys.
+    continue-on-error: ${{ matrix.laravel == '0.x' }}
     needs: frontend
     runs-on: ubuntu-latest
     strategy:
@@ -164,6 +166,8 @@ jobs:
   # tests take numbered copies beside its own database, which laraveltest's RefreshDatabase creates on the server.
   go-databases:
     name: go on ${{ matrix.engine.name }} (Laravel for Go ${{ matrix.laravel }})
+    # Only 0.x has AttachTo and DetachFrom for named relationships with keys.
+    continue-on-error: ${{ matrix.laravel == '0.x' }}
     needs: frontend
     runs-on: ubuntu-latest
     strategy:
@@ -508,11 +512,13 @@ jobs:
           cargo run --locked --no-default-features --features sqlite -- key:generate
           cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
+          # The generator formats the crate with Shop's workspace settings.
+          cp "$GITHUB_WORKSPACE/rust/rustfmt.toml" "$GITHUB_WORKSPACE/plugin-template/"
       - name: Build it on this commit's crates
         working-directory: plugin-template
         run: |
-          cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react"
           printf '\n[patch.crates-io]\nhalogen = { path = "%s" }\n' "$GITHUB_WORKSPACE/rust/halogen" >> Cargo.toml
+          cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react"
       - run: cargo fmt --all --check
         working-directory: plugin-template
       - run: cargo clippy --all-targets --features laravel-rust/database-sqlite -- -D warnings
@@ -570,10 +576,11 @@ jobs:
             mysql: mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen_demo
-          # A file, as production's, whose numbered copies `refresh_database` gives the tests that run in parallel.
+          # U31: parallel tests can reclaim a SQLite file before the previous writer rolls back.
           - name: SQLite
             feature: sqlite
             url: sqlite:///tmp/halogen_demo.sqlite?mode=rwc
+            test-args: --test-threads=1
     services:
       # A leg's engine runs as a service, and an empty image starts none.
       postgres:
@@ -619,7 +626,7 @@ jobs:
           key: ${{ matrix.feature }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run the demo host's feature tests
-        run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked --no-fail-fast
+        run: cargo test -p halogen-demo --no-default-features --features ${{ matrix.feature }} --locked --no-fail-fast -- ${{ matrix.test-args }}
         env:
           DATABASE_URL: ${{ matrix.url }}
 
