@@ -63,10 +63,11 @@ func TestTheSidebarGathersTheResourcesAndItemsAtTheirDesks(t *testing.T) {
 	if got := urls(newsroom.Items[0].Children); !slices.Equal(got, []string{"/admin/forge/categories"}) {
 		t.Errorf("the posts hold %v", got)
 	}
-	// The Website cluster, which holds the settings, follows the
-	// resources, and the panel's own items follow it.
+	// The Website cluster, which holds the settings and the Redirects
+	// plugin's pages, follows the resources, and the panel's own items and
+	// the plugin's link to Search Console follow it.
 	administration := admin["Administration"]
-	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.theforge.example", "http://example.com/admin/forge/activity"}) {
+	if administration.Collapsed == nil || !*administration.Collapsed || !slices.Equal(urls(administration.Items), []string{"/admin/forge/staff", "/admin/forge/website", "https://analytics.theforge.example", "http://example.com/admin/forge/activity", "https://search.google.com/search-console/index?resource_id=https://theforge.example/"}) {
 		t.Errorf("Administration is %+v", administration)
 	}
 	if analytics := administration.Items[2]; analytics.ShouldOpenURLInNewTab == nil || analytics.ActivePattern != analytics.URL {

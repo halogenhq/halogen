@@ -44,7 +44,9 @@ func TestAccountsGuestPanelOnlyOpensTheListsAndRecordsThePolicyAllows(t *testing
 		})
 	panel := halogen.NewPanel("public", policies.ViewPanel()).Renderer(renderer).GuestAccess().Resources(venues).Pages(details)
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = []laravel.Package{renderer, panel}
+		// Beside The Forge's panels, whose Redirects plugin installs the
+		// table that the Forge's migrations constrain.
+		options.Packages = append(options.Packages, renderer, panel)
 	}))
 	guest := client.Client.NewBrowser().WithoutRedirects()
 	guest.Get("/public/venues").AssertOK().AssertProp("auth.user", nil).AssertProp("panel.loginUrl", "http://example.com/public/login").AssertProp("canCreate", false).AssertProp("resource.form.components", []any{}).AssertProp("recordActions", nil)

@@ -1,10 +1,11 @@
 // Package migrations creates The Forge's tables, as The Forge's Rust edition
 // does and with the same names: the staff and their sessions, the publisher's
 // titles, the framework's cache, queue and workflow tables, the newsroom, the
-// events desk, the audience desk, the settings, the website's redirects, the
-// tables of Halogen's activity log, notifications, saved views, imports,
-// collaborative drafts and discussions, and the indexes that the lists'
-// searches read.
+// events desk, the audience desk, the settings, the tables of Halogen's
+// activity log, notifications, saved views, imports, collaborative drafts and
+// discussions, the indexes that the lists' searches read, and the foreign key
+// from the Redirects plugin's redirects, whose table the plugin installs, to
+// the posts.
 package migrations
 
 import (
@@ -37,7 +38,6 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000014_create_settings_table", Run: createSettingsTable},
 	{Name: "0001_01_01_000015_create_activity_log_table", Run: createActivityLogTable},
 	{Name: "0001_01_01_000016_create_notifications_table", Run: createNotificationsTable},
-	{Name: "0001_01_01_000017_create_redirects_table", Run: createRedirectsTable},
 	{Name: "0001_01_01_000018_create_unaccent_extension", Run: createUnaccentExtension},
 	{Name: "0001_01_01_000019_create_saved_views_table", Run: createSavedViewsTable},
 	{Name: "0001_01_01_000020_create_search_indexes", Run: createSearchIndexes},
@@ -45,4 +45,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000022_create_imported_rows_table", Run: createImportedRowsTable},
 	{Name: "2026_12_08_154823_create_halogen_collaboration_drafts_table", Run: createCollaborationDraftsTable},
 	{Name: "2026_12_08_154823_create_halogen_discussion_messages_table", Run: createDiscussionMessagesTable},
+	{Name: "2026_12_12_090000_constrain_redirects_to_posts", Run: constrainRedirectsToPosts},
 }

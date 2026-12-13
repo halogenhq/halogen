@@ -24,6 +24,7 @@ import (
 	"demo/admin/widgets"
 	"demo/models"
 	"demo/policies"
+	"redirects"
 )
 
 // Vietnamese is the Vietnamese message of each of Halogen's, the same file
@@ -159,7 +160,12 @@ func Panel() *halogen.Panel[models.User] {
 		AssetModules(halogen.NewAssetModule(renderer, "/build/halogen-extensions.js").
 			Components("MapPicker", "LocationColumn", "LocationEntry", "NextMeetup").
 			Pages("Calendar")).
-		Theme("/build/halogen/theme.css")
+		Theme("/build/halogen/theme.css").
+		// The plugin keeps the old links of the posts, which it lists with
+		// its Check a link page in the Website cluster, beside the
+		// publication's settings, and its link to Search Console under the
+		// cluster's desk.
+		Plugins(redirects.New[models.User](posts, postLinks{}).Cluster(Website))
 }
 
 // avatar returns the URL of a staff member's portrait on the public disk,

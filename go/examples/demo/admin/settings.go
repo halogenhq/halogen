@@ -39,6 +39,8 @@ type Settings struct {
 func SettingsPage() *halogen.Page[Settings, models.User] {
 	return halogen.NewPage[Settings, models.User]("Settings", policies.ViewSettings).AccessAbility("AdminPolicy::view_settings").
 		NavigationIcon("settings").
+		// The settings lead the Website cluster's sub-navigation.
+		NavigationSort(1).
 		Cluster(Website).
 		Form(func(s *Settings) *form.Form {
 			return form.New(
