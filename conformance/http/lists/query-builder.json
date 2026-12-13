@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A list's query builder keeps the readers that every rule matches, and an Or block those that any of its groups matches: an address that ends with a text and a language, a language and a status or a source, no last name through an inverse, a year in the panel's time zone, and a part of a name whatever its case. A tree with a constraint that the builder doesn't offer filters nothing, past the filters' defaults too.",
+    "description": "A list's query builder keeps readers who match every rule. An Or block accepts any of its groups. The rules cover an address suffix and language, a language and either status or source, an absent last name, a calendar year and a case-insensitive name fragment. For the year rule the first 14 readers joined at midnight on 1 January 2025 in Hanoi, the next 14 in the last minute of that year and the rest at midnight on 1 January 2026. An unknown constraint discards the entire tree, even with default filters.",
     "persona": "admin",
     "steps": [
         {
