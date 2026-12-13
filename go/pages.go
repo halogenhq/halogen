@@ -178,7 +178,7 @@ func (pg *resourcePages[U]) index(r *web.Request) *web.Response {
 		lazy["recordModal"] = pg.recordModal(r)
 	}
 	lazy["actionModal"] = pg.actionModal(r, recordView)
-	pg.panel.liveList(r, resource, lazy)
+	pg.panel.liveList(r, resource, lazy, deref(declared.Table.InfiniteScroll))
 	maps.Copy(lazy, widgetProps)
 	if page.SubNavigation, err = pg.listSubNavigation(r, lazy); err != nil {
 		return web.Fail(err)

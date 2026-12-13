@@ -334,19 +334,20 @@ func (p *Panel[U]) resourceListeners(ctx context.Context, resource AnyResource) 
 	return listeners
 }
 
-// liveListProps are the list's props that its page of records gives, which
-// each write of one of its records reloads. The filters' indicators follow
-// the query string alone.
-var liveListProps = []string{"records", "can", "recordActions", "bulkActions", "recordVersions", "groups", "summaries", "searchCapped", "tabCounts"}
-
 // liveList makes the props of resource's list that its records give live,
 // throttled, in a panel that the browser is connected to.
-func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, props inertia.Props) {
+func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, props inertia.Props, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
 		return
 	}
-	for _, name := range liveListProps {
+	names := []string{"summaries", "searchCapped", "tabCounts"}
+	// Inertia can't make the props that infinite scroll merges live.
+	if !infinite {
+		names = append(names, "records")
+		names = append(names, rowProps...)
+	}
+	for _, name := range names {
 		if prop, ok := props[name].(*inertia.Prop); ok && prop != nil {
 			live(prop, listeners)
 		}
