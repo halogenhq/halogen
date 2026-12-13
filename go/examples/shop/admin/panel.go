@@ -2,6 +2,7 @@
 // orders, looks after the customers and keeps the catalog.
 package admin
 
+//#region panels/index/1
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/auth"
@@ -53,3 +54,5 @@ func Panel() *halogen.Panel[models.User] {
 		Pages(SettingsPage().Cluster(halogen.NewCluster("Store").NavigationIcon("settings"))).
 		Plugins(plugins.New())
 }
+
+//#endregion panels/index/1

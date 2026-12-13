@@ -1,11 +1,17 @@
 {
   "title": "Panels",
   "pages": [
+    "index",
     "---Guides---",
+    "middleware",
+    "navigation",
+    "clusters",
     "user-menu",
     "branding",
     "layout",
+    "command-palette",
     "errors",
+    "breadcrumbs",
     "time-zones",
     "---Reference---",
     "colors",

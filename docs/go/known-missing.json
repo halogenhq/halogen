@@ -248,29 +248,9 @@
       "reason": "make:halogen-page lacks --form and --read-only, page titles lack catalog keys and UniqueIn lacks automatic tenant scoping (T70.41)"
     },
     {
-      "page": "panels/breadcrumbs",
-      "phase": "P70",
-      "reason": "record title callbacks and record-specific Edit and View headings need T70.41"
-    },
-    {
-      "page": "panels/clusters",
-      "phase": "P70",
-      "reason": "resources have no cluster setter and navigation items cannot target a cluster (T70.41)"
-    },
-    {
-      "page": "panels/command-palette",
-      "phase": "P70",
-      "reason": "the panel has no global search settings (T70.41)"
-    },
-    {
       "page": "panels/configuration",
       "phase": "P70",
       "reason": "panel domains, general and authenticated middleware and RegistrationRouteSlug need T70.41"
-    },
-    {
-      "page": "panels/index",
-      "phase": "P70",
-      "reason": "its Reference group lists the configuration page, which Go has none of yet"
     },
     {
       "page": "panels/languages",
@@ -278,39 +258,14 @@
       "reason": "page titles cannot use catalog keys and registration does not require explicit plural and navigation labels for translated model names (T70.41)"
     },
     {
-      "page": "panels/middleware",
-      "phase": "P70",
-      "reason": "Panel.Middleware and Panel.AuthMiddleware need T70.41"
-    },
-    {
       "page": "panels/multiple-panels",
       "phase": "P70",
       "reason": "panel domains and typed links to resources and pages in another panel need T70.41"
     },
     {
-      "page": "panels/navigation",
-      "phase": "P70",
-      "reason": "navigation items cannot target clusters and group labels cannot use catalog keys (T70.41)"
-    },
-    {
-      "page": "plugins/build",
-      "phase": "P70"
-    },
-    {
-      "page": "plugins/index",
-      "phase": "P70"
-    },
-    {
-      "page": "plugins/install",
-      "phase": "P70"
-    },
-    {
       "page": "plugins/publish",
-      "phase": "P70"
-    },
-    {
-      "page": "plugins/reference",
-      "phase": "P70"
+      "phase": "P70",
+      "reason": "its \"List it in the plugin directory\" section describes the directory's index, its listing and its checks, which aren't built (T65.13)"
     },
     {
       "page": "realtime/collaborative-editing",
