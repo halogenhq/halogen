@@ -65,6 +65,7 @@ export default function AppLayout({
     description,
     breadcrumbs = [],
     actions,
+    filters,
     maxContentWidth,
     children,
 }: LayoutProps & { children: ReactNode }) {
@@ -126,6 +127,7 @@ export default function AppLayout({
                     actions
                 )
             }
+            filters={filters}
             beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
             afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
             headingProps={{ id: CONTENT_ID, ref: headingRef, tabIndex: -1 }}

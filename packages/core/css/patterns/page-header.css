@@ -1,6 +1,7 @@
 /*
- * The page header: the breadcrumbs, then the title and its description beside the actions. The header is a container,
- * so the actions sit under the title while the header is narrow and at the row's end once it holds both.
+ * The page header: the breadcrumbs, the title and its description beside the actions, then the page's filters. The
+ * header is a container, so the actions sit under the title while the header is narrow and at the row's end once it
+ * holds both.
  */
 
 @utility page-header {
@@ -81,4 +82,10 @@
             justify-content: flex-end;
         }
     }
+}
+
+/* The page's filters, across the header's whole width under the title and its actions. */
+@utility page-header-filters {
+    min-width: 0;
+    padding-top: 0.5rem;
 }

@@ -19,17 +19,15 @@ export type FieldProps<C> = {
 
 export type BreadcrumbItem = { title: string; href?: string };
 
-/**
- * What a page passes to its persistent layout: its title, which names the browser's tab and heads the page unless it
- * has a heading of its own, the line under the heading, its breadcrumbs, the header actions that the renderer draws as
- * its `Node`, and how wide the content is at most, when the resource or the page sets its own width.
- */
+// The title names the browser's tab and heads the page unless the page has a heading of its own. The renderer draws the
+// header's actions and the filters under them as its `Node`.
 export type LayoutProps<Node = unknown> = {
     title: string;
     heading?: string;
     description?: string;
     breadcrumbs?: BreadcrumbItem[];
     actions?: Node;
+    filters?: Node;
     maxContentWidth?: Width | null;
 };
 

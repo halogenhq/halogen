@@ -1,18 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-/**
- * A page's header: its breadcrumbs, then its title and description beside its actions, which share the row with the
- * title once the header holds both and sit under it otherwise. What goes `beforeHeading` and `afterHeading` stands
- * above the title and below the description, in the title's column. The actions are a toolbar of their own, as the panel's
- * header actions are, which moves what doesn't fit into its "More" menu. It is no landmark: the bar above the page is
- * the page's banner.
- */
+// No landmark: the bar above the page is the page's banner.
 export function PageHeader({
     breadcrumbs,
     title,
     description,
     actions,
+    filters,
     beforeHeading,
     afterHeading,
     headingProps,
@@ -23,9 +18,10 @@ export function PageHeader({
     title: ReactNode;
     description?: ReactNode;
     actions?: ReactNode;
+    filters?: ReactNode;
     beforeHeading?: ReactNode;
     afterHeading?: ReactNode;
-    /** The heading's own attributes, such as the id and the ref that the layout focuses after a visit. */
+    // Such as the id and the ref that the layout focuses after a visit.
     headingProps?: ComponentProps<'h1'>;
 }) {
     return (
@@ -42,6 +38,7 @@ export function PageHeader({
                 </div>
                 {actions && <div className="page-header-actions">{actions}</div>}
             </div>
+            {filters && <div className="page-header-filters">{filters}</div>}
         </div>
     );
 }

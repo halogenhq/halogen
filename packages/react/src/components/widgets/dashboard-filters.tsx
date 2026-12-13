@@ -16,7 +16,8 @@ type Props = {
     optionLabels?: OptionLabels;
 };
 
-// The page header's row of filters, which the server validates from the query string before any widget reads them.
+// The row of filters under the page header's title, which the server validates from the query string before any widget
+// reads them.
 export function DashboardFilters(props: Props) {
     const t = useTranslator();
     const [resetCount, setResetCount] = useState(0);
@@ -75,6 +76,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
             resourceUrl={dashboard.url}
             optionLabels={optionLabels}
             columns={form.columns}
+            row={inline}
         />
     );
 
@@ -82,7 +84,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
         <form
             aria-label={t('widgets.filters.label')}
             noValidate
-            className={inline ? 'flex min-w-0 flex-1 flex-wrap items-end justify-end gap-2' : undefined}
+            className={inline ? 'flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field' : undefined}
             onSubmit={(event) => {
                 event.preventDefault();
                 visit(dashboard, applied(store.submitted), onApplied);
@@ -90,8 +92,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
         >
             {inline ? (
                 <>
-                    {/* The fields' grid sizes by its container, which has no width of its own inside a flex row. */}
-                    <div className="min-w-0 grow basis-lg">{fields}</div>
+                    {fields}
                     <div className="flex flex-none gap-2">{children}</div>
                 </>
             ) : (

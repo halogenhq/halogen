@@ -136,6 +136,21 @@ describe('PageHeader', () => {
         expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
         expect(screen.getByRole('group', { name: 'Actions' }).parentElement?.className).toBe('page-header-actions');
     });
+
+    it("puts the page's filters under the title's row, across the header", () => {
+        render(
+            <PageHeader
+                title="Dashboard"
+                actions={<button>New post</button>}
+                filters={<form aria-label="Filters" />}
+            />,
+        );
+        const filters = screen.getByRole('form', { name: 'Filters' }).parentElement!;
+        expect(filters.className).toBe('page-header-filters');
+        const row = screen.getByRole('heading', { level: 1 }).closest('.page-header-row')!;
+        expect(filters.previousElementSibling).toBe(row);
+        expect(row.contains(filters)).toBe(false);
+    });
 });
 
 describe('ActionButton', () => {
