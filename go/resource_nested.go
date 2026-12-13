@@ -68,9 +68,9 @@ func (r *Resource[M, U]) ParentResource[P any](parent *Resource[P, U], relations
 	return r
 }
 
-// parentResource returns the resource that the resource nests under, or
-// nil.
-func (r *Resource[M, U]) parentResource() AnyResource {
+// Parent returns the resource that the resource nests under with
+// ParentResource, or nil.
+func (r *Resource[M, U]) Parent() AnyResource {
 	if r.nested == nil {
 		return nil
 	}
@@ -80,8 +80,8 @@ func (r *Resource[M, U]) parentResource() AnyResource {
 
 // parentOf returns the resource that resource nests under, or nil.
 func parentOf(resource AnyResource) AnyResource {
-	if nested, ok := resource.(interface{ parentResource() AnyResource }); ok {
-		return nested.parentResource()
+	if nested, ok := resource.(interface{ Parent() AnyResource }); ok {
+		return nested.Parent()
 	}
 
 	return nil

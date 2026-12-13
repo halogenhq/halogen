@@ -20,6 +20,8 @@ type resourceURLs struct {
 	prefix string
 	// tenant is the tenant's route parameter, in a panel with tenants.
 	tenant []any
+	// parent is a nested resource's parent record's route parameter.
+	parent []any
 	simple bool
 }
 
@@ -47,10 +49,24 @@ func newResourceURLs(t testing.TB, ctx context.Context, browser *webtest.Client,
 	return u
 }
 
-// route returns the path of the resource's route verb with params.
+// under returns the paths of a nested resource, whose routes newResourceURLs
+// names under its parent's slug, as halogen.admin.meetups.agenda-items.index,
+// under the parent record whose route key is key.
+func (u resourceURLs) under(key string) resourceURLs {
+	u.parent = []any{"parent", key}
+
+	return u
+}
+
+// route returns the path of the resource's route verb with params. A nested
+// resource has no route of its own for a create or a View page: its parent
+// record's routes answer them at the list's path.
 func (u resourceURLs) route(verb string, params ...any) string {
 	u.t.Helper()
-	link, err := urls.Route(u.ctx, u.prefix+verb, append(slices.Clone(u.tenant), params...)...)
+	if u.parent != nil && verb == "store" {
+		return u.route("index")
+	}
+	link, err := urls.Route(u.ctx, u.prefix+verb, slices.Concat(u.tenant, u.parent, params)...)
 	if err != nil {
 		u.t.Fatalf("the route %s%s: %v", u.prefix, verb, err)
 	}
@@ -93,6 +109,10 @@ func (u resourceURLs) edit(key string) string {
 
 // show returns the path of the record's View page.
 func (u resourceURLs) show(key string) string {
+	if u.parent != nil {
+		return u.route("index") + "/" + url.PathEscape(key)
+	}
+
 	return u.route("show", "record", key)
 }
 
