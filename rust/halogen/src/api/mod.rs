@@ -23,13 +23,7 @@ use laravel::rate_limit::Limit;
 
 pub use self::access::ApiAccess;
 use crate::action::ActionName;
-
-/// The calls that one credential, and one user across their credentials, make a minute unless
-/// [`Api::rate_limit`] sets another limit, as many as the MCP server's tool calls.
-const RATE_LIMIT: Limit = Limit::per_minute(120);
-
-/// The writes and actions among them unless [`Api::write_rate_limit`] sets another limit.
-const WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
+use crate::ai::{DEFAULT_RATE_LIMIT, DEFAULT_WRITE_RATE_LIMIT};
 
 /// The settings of a panel's HTTP API, which [`Panel::api`](crate::Panel::api) serves at
 /// `{panel}/api`, or under each tenant at `{panel}/{tenant}/api`:
@@ -58,8 +52,8 @@ pub struct Api {
 impl Default for Api {
     fn default() -> Self {
         Self {
-            rate_limit: RATE_LIMIT,
-            write_rate_limit: WRITE_RATE_LIMIT,
+            rate_limit: DEFAULT_RATE_LIMIT,
+            write_rate_limit: DEFAULT_WRITE_RATE_LIMIT,
             has_search: false,
             actions: Vec::new(),
         }
