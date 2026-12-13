@@ -528,4 +528,15 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
         expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('w-fit');
         expect(screen.getByLabelText('Views')).toHaveProperty('value', '3');
     });
+
+    it("sets a borderless fieldset's legend as far off its first field as the fieldset's gap", () => {
+        const borderless = schema.map((component) =>
+            component.component === 'Fieldset' ? { ...component, contained: false } : component,
+        ) as AnyComponent[];
+        renderForm({ published: false, title: 'A', views: 3 }, borderless);
+        const stats = screen.getByRole('group', { name: 'Stats' });
+        // A legend is no item of the fieldset's flex column, so the gap doesn't reach it.
+        expect(stats.className.split(' ')).toContain('gap-3');
+        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('mb-3');
+    });
 });
