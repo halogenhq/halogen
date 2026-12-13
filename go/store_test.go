@@ -131,21 +131,93 @@ func (unstar) Definition(d *action.Definition[clipping, struct{}]) *action.Defin
 	return d.Undoable()
 }
 
-func TestAStoreResourceRefusesAnActionThatLocksItsRecordsRow(t *testing.T) {
+// archiveClippings is a bulk action whose run writes every clipping or
+// none.
+type archiveClippings struct{}
+
+func (archiveClippings) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.Atomic()
+}
+
+func (archiveClippings) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (archiveClippings) Handle(context.Context, *clipping, *staffer, struct{}) error { return nil }
+
+func TestAStoreResourceRefusesAnUndoableActionAndAnAtomicBulkAction(t *testing.T) {
 	store := editableClippings{clippings: clippings{}, versions: map[string]string{}}
 	err := clippingResource(store).WithoutViewPage().WithoutCreatePage().
 		RecordActions(action.NewRecordAction(star{}), action.NewRecordAction(unstar{}), action.NewEditAction()).
+		ToolbarActions(action.NewBulkAction(archiveClippings{})).
 		EditHeaderActions().
 		Boot()
 	if err == nil {
 		t.Fatal("the resource booted")
 	}
-	for _, name := range []string{"star", "unstar"} {
-		want := "whose row its " + name + " action locks to compare the record's version or to undo its run: remove its RequiresVersion and Undoable"
+	for _, want := range []string{
+		"its store's records have no model's table, whose row its unstar action reads to undo its run: remove its Undoable",
+		"its store has no transaction, which its archive-clippings bulk action's Atomic writes every record or none in: remove its Atomic",
+	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, err)
 		}
 	}
+	if strings.Contains(err.Error(), "its star action") {
+		t.Errorf("the boot refuses an action that RequiresVersion:\n%s", err)
+	}
+}
+
+// renote is a bulk action that notes each clipping it runs on, as the list
+// showed it.
+type renote struct{ store editableClippings }
+
+func (renote) Definition(d *action.Definition[clipping, struct{}]) *action.Definition[clipping, struct{}] {
+	return d.RequiresVersion()
+}
+
+func (renote) Authorize(context.Context, *staffer, *clipping) error { return nil }
+
+func (r renote) Handle(_ context.Context, c *clipping, _ *staffer, _ struct{}) error {
+	for i := range r.store.rows {
+		if r.store.rows[i].Name == c.Name {
+			r.store.rows[i].Note = "Seen"
+		}
+	}
+
+	return nil
+}
+
+func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T) {
+	store := editableClippings{
+		clippings: clippings{rows: []clipping{{Name: "hanoi.png", Note: "Old Quarter"}, {Name: "hue.png", Note: "Citadel"}}},
+		versions:  map[string]string{"hanoi.png": "7:1024", "hue.png": "3:2048"},
+	}
+	renderer := halogentest.NewFixtureRenderer()
+	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
+		Resources(clippingResource(store).WithoutViewPage().WithoutCreatePage().
+			RecordActions(action.NewEditAction(), action.NewRecordAction(star{})).EditHeaderActions().
+			ToolbarActions(action.NewBulkAction(renote{store})))
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{panel, renderer}})
+	editor := client.ActingAs(&staffer{ID: 1})
+
+	editor.Get("/admin/clippings").AssertOK().AssertProp("resource.table.toolbarActions.0.name", "renote")
+	editor.From("/admin/clippings").PostJSON("/admin/clippings/bulk-actions/renote", map[string]any{
+		"keys":     []string{"hanoi.png", "hue.png", "halong.png"},
+		"versions": map[string]string{"hanoi.png": "7:1024", "hue.png": "2:2048"},
+		"input":    map[string]any{},
+	}).AssertOK()
+	if store.rows[0].Note != "Seen" || store.rows[1].Note != "Citadel" {
+		t.Errorf("the run noted %+v", store.rows)
+	}
+	store.rows[0].Note = "Old Quarter"
+	editor.From("/admin/clippings").PostJSON("/admin/clippings/bulk-actions/renote", map[string]any{"all": true, "input": map[string]any{}}).AssertOK()
+	if store.rows[0].Note != "Old Quarter" {
+		t.Errorf("a run on every matching clipping noted %+v", store.rows)
+	}
+
+	stale := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=2%3A2048", map[string]any{}).AssertOK()
+	halogentest.AssertNotified(t, stale, halogen.StatusDanger, "The clipping changed since you opened it.")
+	current := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=3%3A2048", map[string]any{}).AssertOK()
+	halogentest.AssertNotNotified(t, current)
 }
 
 // listedClippings lists no clippings, and does nothing else.

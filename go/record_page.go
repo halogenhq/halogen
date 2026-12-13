@@ -243,9 +243,14 @@ type pageVersions struct {
 // recordInDatabase reports whether the record of the record page that
 // ctx's request shows lives in the database.
 func recordInDatabase(ctx context.Context) bool {
-	stored, ok := ctx.Value(recordFrameKey{}).(recordFrame).resource.(interface{ isStored() bool })
+	return !isStored(ctx.Value(recordFrameKey{}).(recordFrame).resource)
+}
 
-	return !ok || !stored.isStored()
+// isStored reports whether a store keeps resource's records.
+func isStored(resource AnyResource) bool {
+	stored, ok := resource.(interface{ isStored() bool })
+
+	return ok && stored.isStored()
 }
 
 // isStored reports whether a store keeps the resource's records, in place

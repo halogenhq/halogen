@@ -669,7 +669,8 @@ func (pg *resourcePages[U]) offers(r *web.Request, action *bind.Action, record a
 // compares the record's version needs for its lock, or else as the panel
 // runs its writes.
 func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(r *web.Request) error) error {
-	if !locks {
+	// A store's record has no row to lock.
+	if !locks || isStored(pg.resource) {
 		return pg.transaction(r, run)
 	}
 
@@ -1003,7 +1004,8 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 	fits := len(keys) <= most
 	if run.All {
 		locks, ok := pg.resource.(recordLocks)
-		if !ok {
+		// A store's records are selected one at a time, never by a query.
+		if !ok || isStored(pg.resource) {
 			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
 		keys, fits, err = locks.matchingKeys(r, pg.resource.Query(r), run.Except, most)
