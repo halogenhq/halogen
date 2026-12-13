@@ -238,10 +238,11 @@ export function DataTableGrid({
                 variant="ghost"
                 size="sm"
                 // The button's padding is the cell's, and its margin takes it back, so its label lines up with the
-                // cells below and the button keeps to its own cell.
+                // cells below and the button keeps to its own cell. An end-aligned label ends the button, its arrows
+                // before it, so it lines up with the values' end whether the arrows show or not.
                 className={cn(
                     'px-2 text-sm',
-                    column?.alignment === 'end' ? '-me-2' : '-ms-2',
+                    column?.alignment === 'end' ? '-me-2 flex-row-reverse' : '-ms-2',
                     header.column.getIsSorted() && 'text-foreground',
                 )}
                 onClick={header.column.getToggleSortingHandler()}

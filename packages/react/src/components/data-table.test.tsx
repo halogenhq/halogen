@@ -686,6 +686,19 @@ describe('the table’s query', () => {
         expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
     });
 
+    it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
+        const columns = [
+            { ...column('title', 'Title'), sortable: true },
+            { ...column('status', 'Status'), sortable: true, alignment: 'end' },
+        ];
+        const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
+        const [, title, status] = within(table).getAllByRole('columnheader');
+        expect(within(status).getByRole('button').className.split(' ')).toEqual(
+            expect.arrayContaining(['-me-2', 'flex-row-reverse']),
+        );
+        expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
+    });
+
     it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {
         const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
             query: {
