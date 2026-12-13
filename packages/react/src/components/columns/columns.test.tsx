@@ -252,7 +252,11 @@ describe('ColorColumnCell', () => {
             <ColorColumnCell column={{ ...base, copyable: true }} value="#2563eb" record={{}} />,
         );
         expect(container.textContent).toBe('#2563eb');
-        expect(container.querySelector<HTMLElement>('[aria-hidden]')?.style.backgroundColor).toBe('rgb(37, 99, 235)');
+        const swatch = container.querySelector<HTMLElement>('[aria-hidden]')!;
+        expect(swatch.style.backgroundColor).toBe('rgb(37, 99, 235)');
+        // The text sets the pair's baseline, which the empty swatch would set at its bottom edge.
+        expect(swatch.parentElement!.className.split(' ')).toContain('items-baseline');
+        expect(swatch.className.split(' ')).toContain('self-center');
         expect(screen.getByRole('button', { name: 'Copy Value' })).toBeTruthy();
     });
 });

@@ -156,7 +156,8 @@ function Placed({
             {meta.length > 0 && (
                 <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-small">
                     {meta.map((column) => (
-                        <div key={column.name} className="flex max-w-full min-w-0 items-baseline gap-1">
+                        // An icon's or a swatch's baseline is its bottom edge, which would raise it above its label.
+                        <div key={column.name} className="flex max-w-full min-w-0 items-center gap-1">
                             <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
                             {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                             <dd data-column={column.name} className="flex min-w-0">

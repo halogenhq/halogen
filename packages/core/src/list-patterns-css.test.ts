@@ -12,10 +12,12 @@ async function compiled(name: string, candidate: string) {
     return styles.build([candidate]);
 }
 
-it('marks the pressed segment inside its edge, leaving the focus ring outside', async () => {
+// A 2 px edge in the foreground read as a second border or the focus ring on the pressed fill.
+it('marks the pressed segment with a faint edge inside it, leaving the focus ring outside', async () => {
     const css = await compiled('fields', 'data-pressed:selected-segment');
     expect(css).toContain('[data-pressed]');
-    expect(css).toContain('inset 0 0 0 2px var(--tw-inset-ring-color, currentcolor)');
+    expect(css).toContain('inset 0 0 0 1px var(--tw-inset-ring-color, currentcolor)');
+    expect(css).toContain('color-mix(in oklab, currentcolor 40%, transparent)');
 });
 
 // P72 audit 7: a status is a small rounded rectangle, never a pill, drawn whole by the pattern.
@@ -58,5 +60,14 @@ it("pads the selection bar's controls off its edge to one control's height", () 
     expect(bar).toContain('padding-inline-end: calc((var(--control-h) - var(--control-h-sm)) / 2);');
     expect(bar).toMatch(
         /@media \(pointer: coarse\) \{\s*--control-h-sm: calc\(var\(--control-h\) - var\(--spacing\) \* 2\);/,
+    );
+});
+
+// A stacked fused group kept the form's field gap, so its city read as a stray field without a label.
+it("stacks a narrow fused group's controls closer than the form's fields", async () => {
+    const css = await compiled('fused-group', 'fused-group');
+    const narrow = css.slice(css.indexOf('@container fused-group (width < 20rem)'));
+    expect(narrow.slice(0, narrow.indexOf('@container fused-group (width >= 20rem)'))).toContain(
+        'row-gap: calc(var(--spacing) * 2);',
     );
 });

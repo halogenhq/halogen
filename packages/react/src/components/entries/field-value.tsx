@@ -11,6 +11,7 @@ import type {
 import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { EntryView } from '@/components/entries/entry';
+import { ENTRY_LABEL } from '@/components/entries/entry-label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 
@@ -126,7 +127,7 @@ function ReadOnlyText({
             <span
                 id={labelId}
                 className={cn(
-                    'text-xs font-medium text-muted-foreground',
+                    ENTRY_LABEL,
                     component.hiddenLabel && 'sr-only',
                     component.inlineLabel && 'w-32 shrink-0 pt-0.5 sm:w-40',
                 )}

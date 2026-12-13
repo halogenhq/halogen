@@ -3,7 +3,7 @@ import { stepper } from '@halogenhq/core/stepper';
 import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
-import { createContext, Fragment, use, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, use, useId, useRef, useState, type ReactNode } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { SubmitButton } from '@/components/submit-button';
@@ -43,25 +43,25 @@ type Props = {
     processing: boolean;
 };
 
-/**
- * A form filled in one step at a time, which opens the step that the URL's `step` names, or else its `startStep`, or
- * else the first, and in a `local` form, keeps the open step to itself. "Next" opens the next step once the server
- * finds the step's fields valid, and otherwise shows their errors and moves the focus to the first invalid field; the
- * last step shows the form's submit buttons instead. The steps sit in one row of numbered steps, core's `stepper`, one
- * tab stop that the arrow keys move along, which says "Step 2 of 3" below the `md` breakpoint. A step the user reached
- * before opens from the row, and on the pages of `skippableOn`, every step does; one past those is `aria-disabled`,
- * so that the arrows still reach it. A save whose errors are all on other steps opens the first of those, so that its
- * errors show and take the focus. The View page shows every step under one another, since nothing there is filled in.
- */
+// "Next" opens the next step once the server finds the step's fields valid. A step past those the user reached is
+// `aria-disabled`, so that the arrows still reach it. The View page shows every step under one another as sections,
+// apart by a hairline, since nothing there is filled in.
 export function WizardLayout(props: Props) {
+    const id = useId();
     if (props.operation === 'view') {
         return (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col divide-y divide-border">
                 {props.steps.map(({ step }) => (
-                    <section key={step.key} aria-label={step.label} className="flex flex-col gap-4">
-                        <div className="flex flex-col gap-1">
-                            <h3 className="text-sm font-semibold">{step.label}</h3>
-                            {step.description && <p className="text-xs text-muted-foreground">{step.description}</p>}
+                    <section
+                        key={step.key}
+                        aria-labelledby={`${id}-${step.key}`}
+                        className="flex flex-col gap-sections py-sections first:pt-0 last:pb-0"
+                    >
+                        <div>
+                            <h2 id={`${id}-${step.key}`} className="section-title">
+                                {step.label}
+                            </h2>
+                            {step.description && <p className="section-description">{step.description}</p>}
                         </div>
                         {props.renderStep(step)}
                     </section>

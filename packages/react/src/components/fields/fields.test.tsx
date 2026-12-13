@@ -215,6 +215,18 @@ describe("a field's label and helper text", () => {
         expect(description.querySelector('a')?.getAttribute('href')).toBe('https://theforge.test/style');
     });
 
+    // A hint held to one line's height spilt over the control once a phone wrapped it, pushed to the row's end.
+    it('wraps a hint that its label leaves no room for under the label, from its start, growing the row', () => {
+        controlled('', (props) => <TextInputField component={{ ...base, hint: 'Follows the name' }} {...props} />);
+        const note = document.getElementById('title-hint')!.parentElement!;
+        const row = note.parentElement!;
+        expect(row.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'justify-between']));
+        expect(note.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'min-h-5']));
+        expect(note.className.split(' ')).not.toContain('ms-auto');
+        expect(note.className.split(' ')).not.toContain('h-5');
+        expect(row.firstElementChild!.querySelector('label')?.textContent).toBe('Title');
+    });
+
     it("gives the hint's icon a tooltip that the keyboard reaches", async () => {
         const component = { ...base, hintIcon: 'info' as const, hintIconTooltip: 'Shown in search results.' };
         controlled('', (props) => <TextInputField component={component} {...props} />);
@@ -854,7 +866,7 @@ describe('SelectField', () => {
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
     });
 
-    it("draws a plain and a searchable select's clear at one size, and their text at the inputs' size on a phone", () => {
+    it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
         const look = (component: Select) => {
             controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
             const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
@@ -867,6 +879,10 @@ describe('SelectField', () => {
         expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
         expect(plain.trigger).toContain('max-md:text-base');
         expect(searchable.trigger).toContain('text-base');
+        controlled(['draft'], (props) => (
+            <SelectField component={{ ...base, options, multiple: true } as Select} optionsUrl={url} {...props} />
+        ));
+        expect(screen.getByRole('combobox').className.split(' ')).toContain('max-md:text-base');
     });
 
     it('writes a list from a multiple select', async () => {
@@ -1552,6 +1568,23 @@ describe('ColorPickerField', () => {
         expect(transparency).toContain('alpha-track');
     });
 
+    it('opens its picker against the whole field rather than the swatch inside it', async () => {
+        controlled('#2563eb', (props) => <ColorPickerField component={base} {...props} />);
+        const rect = (left: number, top: number, width: number, height: number) => () =>
+            DOMRect.fromRect({ x: left, y: top, width, height });
+        document.querySelector<HTMLElement>('[data-slot="input-group"]')!.getBoundingClientRect = rect(
+            100,
+            50,
+            300,
+            32,
+        );
+        const trigger = screen.getByRole('button', { name: 'Pick a color' });
+        trigger.getBoundingClientRect = rect(108, 54, 24, 24);
+        fireEvent.click(trigger);
+        const popup = await screen.findByRole('dialog');
+        await waitFor(() => expect(popup.style.getPropertyValue('--anchor-width')).toBe('300px'));
+    });
+
     it("picks one of its swatches in the field's format", async () => {
         const component = { ...base, format: 'rgb' as const, swatches: ['#2563eb', '#16a34a'] };
         const { onChange } = controlled('', (props) => <ColorPickerField component={component} {...props} />);
@@ -1575,6 +1608,14 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('sizes each segment of the designed input to its text, which an input otherwise takes from its size', () => {
+        controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
+        const time = screen.getByRole('group', { name: 'Title' });
+        expect(time.className).toContain(
+            '[&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content',
+        );
+    });
+
     it('steps each part of the designed input with the arrow keys', () => {
         const component = { ...base, withoutSeconds: true };
         const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
@@ -1587,7 +1628,7 @@ describe('TimePickerField', () => {
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
-        expect(screen.getByLabelText('Title').classList).toContain('max-w-field-time');
+        expect(screen.getByLabelText('Title').classList).toContain('w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
@@ -2028,6 +2069,23 @@ describe('FileUploadField', () => {
         const open = screen.getByRole('link', { name: 'Open Async Rust.pdf' });
         expect([open.getAttribute('target'), open.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
         expect(screen.queryByRole('button', { name: 'Remove Async Rust.pdf' })).toBeNull();
+    });
+
+    it("sets a held portrait's remove button on its corner, level with the drop zone beside it", () => {
+        const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, avatar: true };
+        controlled('avatars/me.png', (props) => (
+            <FileUploadField
+                component={avatar}
+                target={{ page: 'profile' }}
+                urls={{ 'avatars/me.png': '/storage/avatars/me.png' }}
+                {...props}
+            />
+        ));
+        const tray = screen.getByRole('button', { name: 'Remove me.png' }).parentElement!;
+        expect(tray.className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-end-1', '-bottom-1']));
+        const portrait = tray.closest('li')!;
+        expect(portrait.className.split(' ')).toContain('relative');
+        expect(portrait.closest('ul')!.parentElement!.className.split(' ')).toContain('items-center');
     });
 
     it('opens the image editor for an image, whose row holds its place, and skipping it uploads nothing', async () => {

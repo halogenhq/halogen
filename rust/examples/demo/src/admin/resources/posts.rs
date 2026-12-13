@@ -717,8 +717,9 @@ impl PostResource {
                 TernaryFilter::query("has_comments").label("Has comments"),
                 QueryFilter::new("reading_time")
                     .label("Reading time")
+                    // Two narrow number fields fit side by side at every width, a filter's column included.
                     .schema(|form: Form<ReadingTime>| {
-                        form.columns(2).components((
+                        form.columns(Responsive::new(2)).components((
                             TextInput::new(ReadingTime::min)
                                 .label("From")
                                 .integer()

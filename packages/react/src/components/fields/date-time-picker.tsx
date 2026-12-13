@@ -253,12 +253,13 @@ export function calendarProps(component: DateTimePicker, zone: string) {
 export const INPUT =
     'h-control w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
 
-// Each segment takes the focus in turn, so the box draws the input's ring while one of them has it. A segment grows to
-// its text from a 24 px target, which holds two tabular digits and lets the day period, such as PM or CH, take more.
+// Each segment takes the focus in turn, so the box draws the input's ring while one of them has it. A segment is an
+// input, as wide as its `size` unless it sizes to its text: from a 24 px target that holds two tabular digits, the day
+// period, such as PM or CH, takes what it needs.
 export const TIME_BOX = cn(
     INPUT,
     'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
 );
 
 /** The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`. */
@@ -327,8 +328,9 @@ export function TimeControl(props: TimeControlProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
+                    // A definite width, which a range's end counts when it sizes its row, unlike a percentage.
                     className={cn(
-                        'w-full max-w-field-time tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
+                        'w-field-time max-w-full tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >

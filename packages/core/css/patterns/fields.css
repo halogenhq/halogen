@@ -44,9 +44,9 @@
     }
 }
 
-/* The inner edge marks selection even on an icon-only segment. Focus keeps the outer ring. */
+/* A faint inner edge marks selection beside the fill, even on an icon-only segment. Focus keeps the outer ring. */
 @utility selected-segment {
-    @apply inset-ring-2;
+    @apply inset-ring-1 inset-ring-current/40;
 }
 
 @utility fields-fill {

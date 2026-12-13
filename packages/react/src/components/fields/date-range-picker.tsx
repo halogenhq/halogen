@@ -120,7 +120,7 @@ export function DateRangePickerField({
                                 key={field.id}
                                 data-halogen-field="DateTimePicker"
                                 data-halogen-state={error ? 'invalid' : 'valid'}
-                                className="flex min-w-0 flex-col gap-1.5"
+                                className="flex min-w-0 flex-col gap-2"
                             >
                                 <FieldHeading component={field.component} id={field.id} />
                                 <div className="flex flex-wrap items-center gap-2">

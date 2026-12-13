@@ -22,11 +22,12 @@ export function ColorSwatches({ colors, wrap }: { colors: string[]; wrap?: boole
     return (
         <span className={cn('inline-flex items-center gap-x-2 gap-y-1', wrap && 'flex-wrap')}>
             {colors.map((color, index) => (
-                <span key={index} className="inline-flex items-center gap-1.5">
+                // The text sets the baseline, which an empty swatch would set at its bottom edge.
+                <span key={index} className="inline-flex items-baseline gap-1.5">
                     {/* Set through the element's style, which a strict CSP allows, and ignored when not a color. */}
                     <span
                         aria-hidden
-                        className="size-4 shrink-0 rounded-sm border"
+                        className="size-4 shrink-0 self-center rounded-sm border"
                         style={{ backgroundColor: color }}
                     />
                     <span className="font-mono text-xs">{color}</span>

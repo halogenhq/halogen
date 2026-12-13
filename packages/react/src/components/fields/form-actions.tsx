@@ -13,6 +13,10 @@ const FormStoreContext = createContext<FormStore | null>(null);
 
 export const FormActionsProvider = FormStoreContext.Provider;
 
+export function useIsViewPage() {
+    return useContext(FormStoreContext)?.operation === 'view';
+}
+
 // The triggers, with the action's menu, tooltip and confirmation, load with the first form action that shows, so that a
 // form without actions, such as the login form, loads none of them.
 const FormActionTrigger = lazy(() =>

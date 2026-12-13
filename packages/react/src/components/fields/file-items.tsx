@@ -57,13 +57,14 @@ export function FileItem({ item, layout, component, handle, children }: ItemProp
         ) : (
             <li className={className}>{content}</li>
         );
+    // A portrait's buttons sit on its corner, as a profile picture's editor puts them, rather than under it.
     if (layout === 'avatar') {
         return row(
-            'flex flex-col items-center gap-2',
+            'relative size-24 shrink-0',
             <>
                 <Thumbnail preview={item.preview} className="size-24 rounded-full" />
                 <span className="sr-only">{item.label}</span>
-                <div className="flex items-center gap-1">
+                <div className="absolute -end-1 -bottom-1 flex items-center rounded-lg border bg-background p-0.5 shadow-xs empty:hidden">
                     {handle}
                     {links}
                     {children}
