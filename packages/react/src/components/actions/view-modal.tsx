@@ -1,13 +1,13 @@
 import { recordTitle } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pathOf } from '@/components/actions/action-trigger';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { RecordView, type RecordViewProps } from '@/components/record-view';
 import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 

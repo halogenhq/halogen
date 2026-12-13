@@ -66,17 +66,20 @@ afterEach(() => {
 });
 
 describe('the tenant menu', () => {
-    it("rounds its avatar's ring as it rounds the avatar (UX-059)", () => {
-        renderMenu(forge);
-        const avatar = document.querySelector<HTMLElement>('[data-slot="avatar"]')!;
+    it("rounds a tenant's avatar's ring as it rounds the avatar (UX-059)", () => {
+        renderMenu(forge, { tenants: [anvil] });
+        const avatar = within(open())
+            .getByRole('link', { name: /The Anvil/ })
+            .querySelector('[data-slot="avatar"]')!;
         expect(avatar.className).toContain('after:rounded-lg');
         expect(avatar.className).not.toMatch(/(^|\s)after:rounded-full(\s|$)/);
     });
 
-    it('shows the current tenant, and asks for the other tenants only once it opens', async () => {
+    it('shows the current tenant by its label and name alone, and asks for the other tenants only once it opens', async () => {
         renderMenu(forge);
         const trigger = screen.getByRole('button', { name: /The Forge/ });
-        expect(trigger.textContent).toContain('Current publication');
+        expect(trigger.textContent).toBe('Current publicationThe Forge');
+        expect(trigger.querySelector('[data-slot="avatar"]')).toBeNull();
         expect(reload).not.toHaveBeenCalled();
 
         const menu = open();

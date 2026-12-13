@@ -4,7 +4,6 @@ import { isWritableImage, prepareImage } from '@halogenhq/core/image';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import type { ImageCrop } from '@ui-sdk/react/image-cropper';
-import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, UserIcon, XIcon } from 'lucide-react';
 import { lazy, useId, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -15,6 +14,7 @@ import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The image editor brings UI SDK's cropper, so it loads the first time a field opens it.

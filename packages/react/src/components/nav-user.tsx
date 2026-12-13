@@ -25,17 +25,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * The user menu, where the panel's `userMenu` places it: as the user's avatar at the end of the bar above the page, or
- * at the sidebar's foot. Its groups of links and actions come first, between the `userMenuItemsBefore` and
- * `userMenuItemsAfter` render hooks, each a group of the menu of its own, then the theme choice, unless the panel leaves
- * it out, then the panel's languages, each named in its own, when it offers more than one, then the logout. Choosing a
- * language visits `{panel}/locale`, which keeps the page and a form's unsaved input, as a visit that writes does. An
- * action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has one.
- *
- * A guest of a panel with guest access has no menu: a "Log in" link to the panel's `loginUrl` sits in its place, at the
- * end of the bar above the page, or at the sidebar's foot in a panel without that bar.
- */
+// A guest of a panel with guest access has a "Log in" link in the menu's place.
 export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { panel, auth } = usePage().props;
     const { overPage } = useShellSidebar();
@@ -102,7 +92,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                                 ref={trigger}
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
-                                <UserAvatar user={auth.user} />
+                                <UserAvatar user={auth.user} fallbackClassName="bg-sidebar-accent" />
                                 <div className="grid flex-1 text-start text-sm leading-tight">
                                     <span className="truncate font-medium">{auth.user.name}</span>
                                     {auth.user.email && (
@@ -231,7 +221,6 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     );
 }
 
-/** The link that takes a guest to the panel's login page, where the user menu would sit. */
 function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: string }) {
     const t = useTranslator();
     const content = (
@@ -256,24 +245,20 @@ function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: s
     );
 }
 
-/** The user's avatar, or else their initials. */
-function UserAvatar({ user }: { user: PanelUser }) {
+// The sidebar sits on the muted tone, so its avatar takes the sidebar's next step.
+function UserAvatar({ user, fallbackClassName }: { user: PanelUser; fallbackClassName?: string }) {
     const initials = useInitials();
     return (
-        <Avatar aria-hidden="true" className="size-8 rounded-lg after:rounded-lg">
-            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" className="rounded-lg" />}
+        <Avatar aria-hidden="true">
+            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
             {/* Decorative, as the image is: the user's name follows it. */}
-            <AvatarFallback aria-hidden="true" className="rounded-lg text-foreground">
+            <AvatarFallback aria-hidden="true" className={fallbackClassName}>
                 {initials(user.name)}
             </AvatarFallback>
         </Avatar>
     );
 }
 
-/**
- * The components of a render hook inside the menu, as a group of the menu of their own, which holds what the host
- * renders, followed by a separator. Nothing when the hook renders none.
- */
 function MenuHook({ hook }: { hook: 'userMenuItemsBefore' | 'userMenuItemsAfter' }) {
     if (useRenderHook(hook).length === 0) return null;
     return (

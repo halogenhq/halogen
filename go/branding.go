@@ -264,9 +264,10 @@ var builtinColors = []string{"primary", "gray", "success", "warning", "danger", 
 //	halogen.NewColors().Primary("#1447e6").Success("oklch(0.6 0.15 150)")
 //
 // A color takes the brand's hue and chroma into the five tokens that the
-// renderer uses, in light and dark mode: the solid of buttons, switches and
-// selections, the text on it, its hover, the subtle background of badges
-// and callouts, and its text on a page, a card or the subtle. Each starts
+// renderer uses, in light and dark mode, where the solid and its hover
+// soften the chroma: the solid of buttons, switches and selections, the
+// text on it, its hover, the subtle background of badges and callouts, and
+// its text on a page, a card or the subtle. Each starts
 // at the default theme's lightness and moves until its text reads at 4.5:1
 // and the primary color's focus ring and chart mark at 3:1 on the theme's
 // surfaces. A color that isn't set keeps the theme's, and Register derives

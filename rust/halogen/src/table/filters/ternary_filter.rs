@@ -1,5 +1,8 @@
 use std::marker::PhantomData;
 
+use schemars::Schema;
+
+use crate::form::json_schema::one_of;
 use crate::model_column::{ModelColumn, Ternary};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
@@ -136,6 +139,12 @@ impl<M: 'static> TableFilter<M> for TernaryFilter<M> {
 
     fn ternary_method(&self) -> Option<&'static str> {
         self.method
+    }
+
+    /// `true` or `false`, titled by the labels that the filter sets.
+    fn json_schema(&self) -> Schema {
+        let label = |key| self.filter.prop_text(key).unwrap_or_default();
+        one_of([(true.into(), label("trueLabel")), (false.into(), label("falseLabel"))])
     }
 }
 

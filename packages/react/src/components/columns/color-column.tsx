@@ -1,10 +1,10 @@
 import type { ColorColumn } from '@halogenhq/core';
-import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Placeholder } from '@/components/columns/placeholder';
 import { Button } from '@/components/ui/button';
 import { copyText } from '@/lib/clipboard';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The CSS colors of a value: the value itself, or each item of a list, leaving out what isn't text. */

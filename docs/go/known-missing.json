@@ -21,7 +21,8 @@
     },
     {
       "page": "concepts/three-doors",
-      "phase": "P59"
+      "phase": "P70",
+      "reason": "the Go edition has no MCP server or HTTP API yet; T70.41 ports P55 and P59"
     },
     {
       "page": "deployment/performance",
@@ -111,7 +112,8 @@
     },
     {
       "page": "integrations/http-api",
-      "phase": "P59"
+      "phase": "P70",
+      "reason": "the Go edition has no HTTP API yet; T70.41 ports P59"
     },
     {
       "page": "integrations/index",
@@ -119,7 +121,8 @@
     },
     {
       "page": "integrations/mcp-server",
-      "phase": "P55"
+      "phase": "P70",
+      "reason": "the Go edition has no MCP server yet; T70.41 ports P55"
     },
     {
       "page": "integrations/oauth",
@@ -287,11 +290,13 @@
     },
     {
       "page": "testing/http-api",
-      "phase": "P59"
+      "phase": "P70",
+      "reason": "halogentest has no client of the HTTP API yet; T70.41 ports P59"
     },
     {
       "page": "testing/mcp",
-      "phase": "P55"
+      "phase": "P70",
+      "reason": "halogentest has no client of the MCP server yet; T70.41 ports P55"
     },
     {
       "page": "testing/pages-and-widgets",

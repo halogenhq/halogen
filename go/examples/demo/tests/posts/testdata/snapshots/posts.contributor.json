@@ -398,7 +398,6 @@
                 "description": "When and to whom readers see the post.",
                 "headerActions": [
                   {
-                    "icon": "send",
                     "label": "Publish now",
                     "name": "publish-now",
                     "requiresConfirmation": false,
@@ -1199,7 +1198,6 @@
         "extraFooterActions": [
           {
             "hasRecordModal": true,
-            "icon": "calendar-clock",
             "label": "Schedule instead",
             "modalHeading": "Schedule the post",
             "modalIcon": "calendar-clock",
@@ -1350,7 +1348,6 @@
       },
       {
         "deselectRecordsAfterCompletion": true,
-        "icon": "send",
         "label": "Publish selected",
         "modalDescription": "Readers see the selected posts that are ready at once.",
         "modalWidth": "md",

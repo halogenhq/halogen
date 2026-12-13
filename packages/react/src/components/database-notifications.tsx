@@ -1,6 +1,5 @@
 import { colorClass, type DatabaseNotification, formatDate, type Notification, proseClass } from '@halogenhq/core';
 import { InfiniteScroll, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId } from 'react';
 import { Icon } from '@/components/icon';
@@ -9,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDatabaseNotifications } from '@/hooks/use-database-notifications';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
@@ -21,15 +21,11 @@ const statusIcons = {
 };
 
 type DatabaseNotificationsProps = {
-    /** Whether the drawer is open, rather than closing. */
     open: boolean;
     onClose: () => void;
 };
 
-/**
- * The drawer's content: the user's notifications, newest first, a page at a time as the list scrolls, with their
- * actions, and the header's mark all as read and clear (`DatabaseNotifications.php`).
- */
+// Filament's `DatabaseNotifications.php`: newest first, a page at a time as the list scrolls.
 export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsProps) {
     const t = useTranslator();
     const {
@@ -154,12 +150,14 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                     </time>
                 )}
                 {notification.actions && (
-                    <NotificationActions
-                        actions={notification.actions}
-                        panelPath={panelPath}
-                        onAction={onAction}
-                        onClose={onClose}
-                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+                        <NotificationActions
+                            actions={notification.actions}
+                            panelPath={panelPath}
+                            onAction={onAction}
+                            onClose={onClose}
+                        />
+                    </div>
                 )}
                 {/* Each control names its notification, as the list repeats their labels. */}
                 <div className="mt-2 flex gap-4">
@@ -187,7 +185,6 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
     );
 }
 
-/** The notification's icon, or its status's, in its color. */
 function NotificationIcon({ notification: { icon, iconColor, status } }: { notification: Notification }) {
     const className = cn('mt-0.5 size-5 shrink-0', colorClass(iconColor ?? status, 'text'));
     if (icon) return <Icon name={icon} aria-hidden="true" className={className} />;

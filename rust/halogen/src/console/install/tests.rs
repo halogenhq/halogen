@@ -627,7 +627,7 @@ fn writes_the_activity_log_model_and_migration_once() {
     let model = project.read(ACTIVITY_MODEL);
     assert!(model.contains("#[halogen::activity_log(user = User)]\npub struct ActivityEntry {"));
     assert!(model.contains("    pub user_id: Option<i64>,\n"));
-    assert!(model.contains("    pub changes: Json<Vec<FieldChange>>,\n"));
+    assert!(model.contains("    pub origin: Option<Json<Origin>>,\n    pub changes: Json<Vec<FieldChange>>,\n"));
     assert_eq!(
         project.read(MODELS),
         "mod activity_entry;\nmod user;\n\npub use activity_entry::ActivityEntry;\npub use user::User;\n"

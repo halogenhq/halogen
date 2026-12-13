@@ -9,7 +9,7 @@ related:
   - shared/frontend-conformance
 ---
 
-CSS hooks identify the panel parts a theme can restyle, such as navigation items, sections, buttons and table rows. Every renderer sets the same `data-halogen-*` attributes on those parts, so selectors survive changes to the renderer's markup. Use a hook when a [design token](design-tokens.md) can't express the change.
+CSS hooks identify the panel parts a theme can restyle, such as navigation items, sections, buttons and table rows. Every renderer sets the same `data-halogen-*` attributes on those parts, so your selectors survive changes to a renderer's markup. Reach for a hook when a [design token](design-tokens.md) can't express the change.
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-navigation-item][data-halogen-state='active'] {
@@ -23,9 +23,9 @@ CSS hooks identify the panel parts a theme can restyle, such as navigation items
 
 ## How a hook is written
 
-An empty-valued hook marks a part by its presence: `[data-halogen-sidebar]`. A valued hook identifies which part it is, selected by equality: `[data-halogen-widget='latest-orders']`, `[data-halogen-color='success']` or, for a color the panel registers, `[data-halogen-color='custom:teal']`.
+A hook with an empty value marks a part by its presence: `[data-halogen-sidebar]`. A hook with a value says which part it is, and you select it by equality: `[data-halogen-widget='latest-orders']`, `[data-halogen-color='success']` or, for a color the panel registers, `[data-halogen-color='custom:teal']`.
 
-Parts with state carry `data-halogen-state` beside their hook. The tables list each part's allowed states. Select state on that part's own element, as in `[data-halogen-section][data-halogen-state='collapsed']`; its children can have independent states.
+A part that has state carries `data-halogen-state` beside its hook, and the tables below list the states each part allows. Select the state on the part's own element, as in `[data-halogen-section][data-halogen-state='collapsed']`, since its children can have states of their own.
 
 ## Shell
 
@@ -65,7 +65,9 @@ Parts with state carry `data-halogen-state` beside their hook. The tables list e
 | `data-halogen-badge` | A column or entry badge, a status or a tab count | Empty |
 | `data-halogen-color` | The color of a button, badge or toast, beside its hook | `primary`, `gray`, `success`, `warning`, `danger`, `info`, or `custom:<name>` for a color the panel registers |
 
-`data-halogen-color` identifies the color used to draw the part, with the value the schema gives it. A registered color keeps its prefix, as `custom:teal`, so its name never collides with one of the six. Links default to `primary` and badges to `gray`, so both carry a color. Buttons and tab counts without a color, and toasts without a tint, omit the attribute.
+`data-halogen-button` names an action trigger's view, as the action sets it or its place shows it: an action in a table's row is a `link`, one in a page's header a `solid` or `outline` button. Restyle a view through its value rather than through the renderer's classes.
+
+`data-halogen-color` names the color a part is drawn in, with the value the schema gives it. A registered color keeps its prefix, as `custom:teal`, so its name never collides with one of the six. A badge without a color is drawn in gray, so every badge carries the attribute, `gray` included. A button, a link or a tab count without a color is drawn in the panel's neutral tones and omits the attribute, as does a toast without a tint. Select `[data-halogen-button='link']:not([data-halogen-color])` to restyle the neutral links alone, such as a row's actions.
 
 ## Forms and tables
 
@@ -78,7 +80,7 @@ Parts with state carry `data-halogen-state` beside their hook. The tables list e
 | `data-halogen-table-row` | A record's row | Empty | `selected`, `unselected` |
 | `data-halogen-table-cell` | A record's cell | The column name, or empty for selection and actions | |
 
-A field is `invalid` while it displays an error from a failed save or its own rules. Otherwise, it is `valid`.
+A field is `invalid` while it shows an error from a failed save or from its own rules, and `valid` otherwise.
 
 ## Widgets and notifications
 
@@ -89,7 +91,7 @@ A field is `invalid` while it displays an error from a failed save or its own ru
 | `data-halogen-chart-labels` | A chart's category-axis label | Empty |
 | `data-halogen-toast` | A toast | Its status: `success`, `warning`, `danger` or `info` |
 
-Chart category labels can depend on the request date. Screenshot checks can hide the labels while comparing the chart's marks:
+A chart's category labels can depend on the day of the request. A screenshot check can hide them while it compares the chart's marks:
 
 ```css {title="e2e/screenshots.css"}
 [data-halogen-chart-labels] {
@@ -97,11 +99,11 @@ Chart category labels can depend on the request date. Screenshot checks can hide
 }
 ```
 
-Keep this rule in the screenshot environment. Panel users need the chart's labels and its table for assistive technology.
+Keep this rule in the screenshot environment alone: panel users need the chart's labels, and assistive technology its table.
 
 ## Density scopes
 
-A table can use a different density from its panel. Read inherited `--control-h`, `--row-h` and spacing tokens to follow the closest scope. An ancestor selector such as `[data-halogen-density='compact']` still matches a compact panel surrounding a comfortable table. The tokens carry the table's setting.
+A table can use a different density from its panel. Read the inherited `--control-h`, `--row-h` and spacing tokens to follow the closest scope. An ancestor selector such as `[data-halogen-density='compact']` still matches a compact panel around a comfortable table, while the tokens carry the table's own setting.
 
 ```css {title="resources/css/halogen/theme.css"}
 .stock-notice {
@@ -112,21 +114,21 @@ A table can use a different density from its panel. Read inherited `--control-h`
 
 ## Why the state has its own attribute
 
-Renderer components have their own state attributes. UI SDK uses `data-open`, `data-pressed` and `data-disabled`; the registry's sidebar has its own `data-state` values. Those attributes belong to the component and can change with it.
+A renderer's components have state attributes of their own. UI SDK uses `data-open`, `data-pressed` and `data-disabled`, and the registry's sidebar has its own `data-state` values. Those attributes belong to the component and can change with it.
 
-Halogen uses `data-halogen-state` with the same words for each kind of part across renderers. Themes that select `data-state` or `data-slot` depend on one renderer's components and can break when those components change.
+Halogen sets `data-halogen-state`, with the same words for each kind of part in every renderer. A theme that selects `data-state` or `data-slot` depends on one renderer's components and can break when they change.
 
 ## The stability rule
 
-The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers CSS hooks alongside the other surfaces plugins and themes rely on. A hook, value or state can be added in a minor release. Renames and removals wait for a major release, with one minor of overlap before a rename takes effect. Before 1.0, that transition can span two successive minor releases.
+The [support policy](support-policy.md#what-plugins-and-themes-rely-on) covers CSS hooks with the other surfaces that plugins and themes rely on. A minor release can add a hook, a value or a state. A rename or a removal waits for a major release, with one minor release of overlap before a rename takes effect; before 1.0, that transition can span two successive minor releases.
 
-The renderer owns the rest of its markup: classes, `data-slot` values, element names and element order. Use [render-hook places](render-hook-places.md) for markup you own. Use tokens for color, spacing, density and motion so nested scopes retain their settings.
+The renderer owns the rest of its markup: classes, `data-slot` values, element names and element order. Use [render-hook places](render-hook-places.md) for markup you own, and tokens for color, spacing, density and motion, so that nested scopes keep their settings.
 
 ## How the hooks are checked
 
-The [frontend conformance suite](frontend-conformance.md) checks hooks on every schema corpus case a renderer draws. It rejects missing hooks on fields, table headers, rows, cells, tabs, empty states, widgets and stats. It also rejects unknown `data-halogen-*` attributes and values or states outside these tables, including a `data-halogen-color` that isn't one of the six or a kebab-case `custom:<name>`.
+The [frontend conformance suite](frontend-conformance.md) checks the hooks on every schema corpus case a renderer draws. It fails on a missing hook on a field, a table header, a row, a cell, a tab, an empty state, a widget or a stat. It also fails on an unknown `data-halogen-*` attribute, and on a value or a state outside these tables, such as a `data-halogen-color` that is neither one of the six nor a kebab-case `custom:<name>`.
 
-The browser suite checks shell hooks and states on The Forge. Its selector lint permits panel markup selectors only through these hooks. Check themes in light and dark appearances, both densities and narrow containers.
+The browser suite checks the shell's hooks and states on The Forge, and its selector lint lets a scenario select panel markup through these hooks alone. Check a theme in the light and dark appearances, in both densities and in narrow containers.
 
 ## See also
 

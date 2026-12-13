@@ -11,7 +11,6 @@ import {
 } from '@halogenhq/core';
 import { actionUploadTarget } from '@halogenhq/core/upload';
 import { router, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-modal-header';
@@ -45,6 +44,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@
 import { type Loaded, useRecordModal } from '@/hooks/use-record-modal';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
@@ -52,51 +52,28 @@ import { toast } from '@/lib/toast';
 
 export type ActionModalProps = {
     action: Action;
-    /** The endpoint that runs the action. */
     url: string;
-    /** The resource's URL, under which the modal's relationship selects search their options. */
+    // Where the modal's relationship selects search their options.
     resourceUrl: string;
-    /** The resource's slug, whose cached pages a run invalidates. */
     slug: string;
-    /**
-     * Who owns the action, the resource `slug` or the schema page `slug`, for whose action the modal's file fields
-     * upload (see `actionUploadTarget`). Without it, they upload nothing.
-     */
+    // Who owns the action, for whose action the modal's file fields upload; without it they upload nothing.
     uploads?: 'resource' | 'page';
-    /** A bulk action's selection, the page's wording of the modal, and what follows a run. */
     options: RunOptions;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /**
-     * Where the focus returns when the modal closes: the trigger, or the menu's when a menu item opened it, or `null`
-     * for UI SDK's own return when neither is left.
-     */
+    // `null` leaves the return to UI SDK when neither the trigger nor its menu is left.
     finalFocus: () => HTMLElement | null;
-    /** Runs once the modal has closed and its animation has ended. */
     onClosed: () => void;
-    /** A footer action's: the validated input of the modal that it opened from, which its own modal's fill reads. */
+    // A footer action's: the validated input of the modal that it opened from, which its own modal's fill reads.
     parentInput?: FormStoreValues;
-    /**
-     * A footer action's: shows the errors, by field, that the server found in `parentInput` as the modal loaded, in the
-     * modal that it opened from, as this one closes.
-     */
+    // A footer action's: shows the server's errors in `parentInput` in the modal that it opened from.
     onInvalid?: (errors: Record<string, string>) => void;
 };
 
 type ModalProps = ActionModalProps & { loaded: Loaded };
 
-/**
- * The modal that an action opens before it runs: a confirmation, or a form of its content, its fields and its footer
- * actions, in a dialog or, with `slideOver`, in a sheet at the side of the page. While the action runs, the modal waits
- * with its button spinning. It closes once the action has run, and stays open when it fails: with the fields' errors,
- * or with the danger toast of an error the action halted with, so that the user may try again.
- *
- * A modal that depends on its record (`hasRecordModal`), with a `fill`, a heading, a description or content of its
- * own, asks the page for them as the partial reload of its `actionModal` prop, which the server authorizes as the
- * run. A refusal shows as a danger toast, and the modal closes, as a footer action's does when the server finds its
- * parent's input invalid, whose errors show in the parent's modal. A modal that a deep link opens (`authorize`) asks the
- * same of any action, and shows only once the page has sent it.
- */
+// A modal that depends on its record, or that a deep link opens, asks the page for its record as a partial reload of
+// `actionModal`, which the server authorizes as the run.
 export function ActionModal(props: ActionModalProps) {
     const { action, url, open, options, parentInput, onOpenChange, onInvalid } = props;
     const loads = action.hasRecordModal === true || options.authorize === true;
@@ -116,12 +93,7 @@ export function ActionModal(props: ActionModalProps) {
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
 }
 
-/**
- * The modal of an action that only asks to confirm. Without a description of its own it asks whether to go on, as
- * Filament's does, so that the alert dialog always has the message it points at. Its button says what the action does,
- * filled with the action's color, solid red for a danger action. The focus starts on the button, or on the heading for
- * a danger action, so that Enter never deletes what the user hasn't read about yet.
- */
+// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet.
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
@@ -143,16 +115,13 @@ function ConfirmationModal(props: ModalProps) {
         >
             <AlertDialogContent
                 data-halogen-modal=""
-                className={modalWidth(action.modalWidth, 'md')}
+                className={cn('modal', modalWidth(action.modalWidth, 'md'))}
                 initialFocus={() => (danger ? heading.current : submit.current)}
                 finalFocus={finalFocus}
             >
-                {/* The header's grid would stretch its two columns over a wider dialog, parting the icon from its text. */}
-                <AlertDialogHeader
-                    className={cn('sm:has-data-[slot=alert-dialog-media]:justify-start', alignment.header)}
-                >
-                    <ModalIcon action={action} media />
-                    <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                <AlertDialogHeader className={alignment.header}>
+                    <AlertDialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                        <ModalIcon action={action} />
                         {text.heading}
                     </AlertDialogTitle>
                     <AlertDialogDescription>
@@ -176,19 +145,8 @@ function ConfirmationModal(props: ModalProps) {
     );
 }
 
-/**
- * The modal of an action with content, fields or footer actions: a dialog centred in the window from `sm` up and a
- * bottom sheet below it, or a slide-over. Its header and its buttons stay in view as its body scrolls in a slide-over,
- * and in a dialog with `stickyModalHeader` or `stickyModalFooter`; any other dialog scrolls as a whole. Its buttons
- * follow every dialog's footer: Cancel first and the action's own last, in one row whose footer actions move into its
- * "More" menu when it has no room for them, and stacked under a bottom sheet with the action's own on top. Closing it
- * once the user has changed a field asks first, when the panel alerts on unsaved changes, and
- * `withoutClosingByClickingAway` keeps a click outside it from closing it at all.
- *
- * The focus starts on the heading, so that the user reads what the modal is for before its first field, unless a field
- * asks for it with `autofocus`. A modal without a field to fill, such as one that shows the record to approve, asks to
- * confirm as a confirmation does, with the focus on its button, unless the action is a danger one.
- */
+// The focus starts on the heading, so that the user reads what the modal is for before its first field, unless a field
+// asks for it; a modal without a field to fill confirms as a confirmation does.
 function FormModal(props: ModalProps) {
     const { action, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
@@ -224,7 +182,6 @@ function FormModal(props: ModalProps) {
         onOpenChangeComplete: (next: boolean) => !next && onClosed(),
         closeOnOutsidePress: action.withoutClosingByClickingAway !== true,
     };
-    const icon = <ModalIcon action={action} />;
     const discard = (
         <DiscardDialog
             open={asking}
@@ -267,8 +224,8 @@ function FormModal(props: ModalProps) {
                     finalFocus={finalFocus}
                 >
                     <SheetHeader className={cn('pe-12', alignment.header)}>
-                        {icon}
-                        <SheetTitle ref={heading} tabIndex={-1} className="outline-none">
+                        <SheetTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                            <ModalIcon action={action} />
                             {text.heading}
                         </SheetTitle>
                         {text.description && <SheetDescription>{text.description}</SheetDescription>}
@@ -286,12 +243,13 @@ function FormModal(props: ModalProps) {
         <ResponsiveDialog {...root}>
             <ResponsiveDialogContent
                 className={cn('@container', modalWidth(action.modalWidth, '2xl'))}
+                data-body-scrolls={sticky ? '' : undefined}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
                 <DialogHeader className={cn('pe-8', alignment.header)}>
-                    {icon}
-                    <DialogTitle ref={heading} tabIndex={-1} className="outline-none">
+                    <DialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                        <ModalIcon action={action} />
                         {text.heading}
                     </DialogTitle>
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
@@ -309,12 +267,11 @@ function FormModal(props: ModalProps) {
     );
 }
 
-/** Asks whether to close a modal whose fields the user changed, which loses the changes. */
 function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () => void; onDiscard: () => void }) {
     const t = useTranslator();
     return (
         <AlertDialog open={open} onOpenChange={(next) => !next && onKeep()}>
-            <AlertDialogContent data-halogen-modal="">
+            <AlertDialogContent data-halogen-modal="" className="modal">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('actions.modal.unsaved.heading')}</AlertDialogTitle>
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
@@ -333,32 +290,20 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
 type ActionFormProps = ModalProps & {
     submit: string;
     submitButton: RefObject<HTMLButtonElement | null>;
-    /** Runs once the form shows, after the record that the modal loads has arrived. */
+    // Runs once the form shows, after the record that the modal loads has arrived.
     onShown: () => void;
-    /** The classes of the body's container, which scrolls when the header and the buttons stay in view. */
     className: string;
-    /** Places the modal's buttons in the modal's footer. */
     footer: (buttons: ReactNode) => ReactNode;
-    /** Whether the buttons stack, as a bottom sheet's footer stacks them, rather than share one row. */
+    // As a bottom sheet's footer stacks them, rather than in one row.
     stacks: boolean;
-    /** Closes the modal, asking first when the user changed a field. */
     close: (open: boolean) => void;
-    /** Whether the user changed a field, which the modal reads as it closes. */
     dirty: RefObject<boolean>;
 };
 
-/** A footer action that the user opened, over the modal, with its parent's input and the button that opened it. */
 type Stacked = { action: Action; input: FormStoreValues; trigger: HTMLElement };
 
-/**
- * The modal's content and fields, on a form store of their own that starts from their fill or defaults each time the
- * modal opens, and that submits their values as the action's input, and whose live fields send its state under the
- * action's endpoint. A wizard's steps, and a footer action before its modal opens, validate the input on the server
- * first (Precognition), which runs nothing.
- *
- * A footer action opens its modal over this one, starting from this modal's validated input, and runs in its place: once
- * it has run, both close.
- */
+// A footer action opens its modal over this one from this modal's input, which Precognition validates first, and runs
+// in its place: once it has run, both close.
 function ActionForm(props: ActionFormProps) {
     const {
         action,
@@ -450,7 +395,7 @@ function ActionForm(props: ActionFormProps) {
     const footerControl = (footerAction: Action) => {
         const content = (
             <>
-                <ActionIcon action={footerAction} />
+                <ActionIcon action={footerAction} labelled />
                 {actionLabel(footerAction, t)}
             </>
         );
@@ -589,7 +534,6 @@ function ActionForm(props: ActionFormProps) {
     );
 }
 
-/** The values that the modal's fields start from: the fill's, and the defaults of the fields that it leaves out. */
 function filled(components: Component[], fill: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(
         shownFields(components, 'create').map((field) => [
@@ -599,16 +543,12 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
     );
 }
 
-/**
- * Runs an optimistic action, which has no input, and closes its modal as the run starts, since the page shows the
- * outcome at once (see `runOptimistic`).
- */
+// The page shows the outcome at once, so the modal closes as the run starts.
 function optimistically({ url, slug, options, onOpenChange }: ActionModalProps, t: Translator) {
     onOpenChange(false);
     runOptimistic(url, slug, options, t);
 }
 
-/** Closes the modal once its action has run, and runs what follows the run. */
 function succeeded({ options, onOpenChange }: ActionModalProps) {
     onOpenChange(false);
     options.onSuccess?.();

@@ -1,0 +1,41 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A script that calls the panel's HTTP API without a credential gets RFC 6750's challenge as RFC 9457's problem details, a 401 whose WWW-Authenticate leads it to the API's protected resource metadata under the tenant, never the login page, whatever it accepts and whichever method it sends, even to a path that the API has no route for.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/api/posts", "headers": { "accept": "text/html" } },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "content-type": "application/problem+json",
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/api\", scope=\"read\""
+                },
+                "json": {
+                    "title": "Unauthorized",
+                    "status": 401,
+                    "detail": "$any"
+                }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/forge/api/posts/1/unknown", "json": {} },
+            "response": {
+                "status": 401,
+                "headers": { "content-type": "application/problem+json" }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/api/openapi.json",
+                "headers": { "authorization": "Bearer halogen_not-a-token" }
+            },
+            "response": {
+                "status": 401,
+                "headers": {
+                    "www-authenticate": "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/api\", scope=\"read\", error=\"invalid_token\""
+                }
+            }
+        }
+    ]
+}

@@ -1,11 +1,13 @@
 //! The Forge's panel itself: its routes, login and assets, the shell, the sidebar and its clusters,
 //! the languages, the history, the auth pages, the second factor and the GitHub sign-in, the bell,
 //! the plugins, the Content Security Policy, the theme and icons, enterprise-managed authorization,
-//! the session's lock, maintenance mode, and the misuse that fails at boot.
+//! the MCP server, the HTTP API, the session's lock, maintenance mode, and the misuse that fails at
+//! boot.
 
 #[path = "../support/mod.rs"]
 mod support;
 
+mod api;
 mod auth_pages;
 mod bell_failure;
 mod boot_check;
@@ -19,6 +21,7 @@ mod history;
 mod i18n;
 mod login;
 mod maintenance;
+mod mcp;
 mod multi_factor_authentication;
 mod navigation;
 mod notification_store;

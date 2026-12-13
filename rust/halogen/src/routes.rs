@@ -45,7 +45,8 @@ pub(crate) fn assets<R: Renderer>(route: &mut Router) {
         .middleware(compression());
 }
 
-/// The routes of the panel `I`, on its domain when it has one.
+/// The routes of the panel `I`, on its domain when it has one: its MCP server's, its API's and its
+/// probe's, then unless it is [without UI](Panel::without_ui), its pages' behind its own stack.
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     match &panel.domain {
         Some(domain) => route.domain(domain).group(|route| mount(route, panel)),
@@ -176,20 +177,11 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
-    // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
-    if panel.content_security_policy.reports_to_panel() {
-        route
-            .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
-            .middleware(
-                MiddlewareGroup::new()
-                    .with(Throttle::per_minute(60).bucket("halogen.csp-reports"))
-                    .with(LimitBody::bytes(64 * 1024)),
-            );
-    }
-
     if panel.mcp.is_some() {
         mcp_routes::<U, I>(route, &panel.path, ai);
+        tenant_mcp_route::<U, I>(route, panel);
     }
+    crate::api::routes::routes::<U, I>(route, panel);
 
     // A probe has no session, and only learns whether the checks pass and the panel isn't down.
     if panel.has_readiness_route {
@@ -199,6 +191,22 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 MiddlewareGroup::new()
                     .with(Throttle::per_minute(6).bucket("halogen.ready"))
                     .with(ReportMaintenance),
+            );
+    }
+
+    // A panel without pages serves its MCP server, its API and its probe alone.
+    if !panel.has_ui {
+        return;
+    }
+
+    // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
+    if panel.content_security_policy.reports_to_panel() {
+        route
+            .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
+            .middleware(
+                MiddlewareGroup::new()
+                    .with(Throttle::per_minute(60).bucket("halogen.csp-reports"))
+                    .with(LimitBody::bytes(64 * 1024)),
             );
     }
 
@@ -413,6 +421,40 @@ struct AiRoutes {
     has_account: bool,
     has_oauth: bool,
     has_registration: bool,
+}
+
+/// The panel's MCP server under each of its tenants, `{panel}/{tenant}/mcp` or on the tenant's
+/// host, in a panel with tenants: the same server and credentials as `{panel}/mcp`, whose tools then
+/// reach the tenant's records, once the tenant is one of the user's.
+fn tenant_mcp_route<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+    let tenancy = &panel.tenancy;
+    if !tenancy.is_enabled() {
+        return;
+    }
+    let middleware = || {
+        MiddlewareGroup::new()
+            .with(Throttle::per_minute(600).bucket("halogen.mcp"))
+            .with(LimitBody::bytes(4 << 20))
+            .with(ReportMaintenance)
+    };
+    match tenancy.domain.as_deref() {
+        Some(domain) => {
+            let path = format!("{}/mcp", panel.path);
+            route.domain(domain).group(|route| {
+                route
+                    .post(&path, protected_resource::store::<U, I>)
+                    .middleware(middleware());
+            });
+        }
+        None => {
+            route
+                .post(
+                    &format!("{}{}/mcp", panel.path, tenancy.route_path()),
+                    protected_resource::store::<U, I>,
+                )
+                .middleware(middleware());
+        }
+    }
 }
 
 /// The routes of the panel's MCP server and its authorization server that MCP clients call, outside

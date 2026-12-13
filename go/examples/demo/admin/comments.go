@@ -119,9 +119,9 @@ func decision(d *action.Definition[models.Comment, struct{}], status models.Comm
 	d.VisibleFunc(func(c *models.Comment) bool { return c.Status != status }).
 		Optimistic(func(c *models.Comment) *action.RowPatch { return action.NewRowPatch().Set(&c.Status, status) })
 	if status == models.CommentStatusApproved {
-		return d.Label("Approve").Icon("check").Undoable()
+		return d.Label("Approve").Undoable()
 	}
-	return d.Label("Mark as spam").Icon("shield-x")
+	return d.Label("Mark as spam")
 }
 
 // Approve shows a comment on the website, from the comment queue or a
@@ -156,7 +156,7 @@ type ApproveSelected struct{ moderate }
 
 // Definition offers one undo for the selection.
 func (ApproveSelected) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved)
+	return decision(d, models.CommentStatusApproved).Icon("check")
 }
 
 // Handle publishes one selected comment.
@@ -182,7 +182,7 @@ type MarkSelectedAsSpam struct{ moderate }
 
 // Definition hides the action on spam.
 func (MarkSelectedAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam)
+	return decision(d, models.CommentStatusSpam).Icon("shield-x")
 }
 
 // Handle marks one selected comment as spam.

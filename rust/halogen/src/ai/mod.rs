@@ -8,7 +8,8 @@
 //! - [`AccessTokens`] are the users' personal access tokens, which a host model keeps with
 //!   `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes.
 //! - [`Mcp`] holds the panel's settings of its AI access: the tokens' prefix and longest lifetime,
-//!   the origins its MCP server accepts besides its own, and its OAuth 2.1 server.
+//!   the origins its MCP server accepts besides its own, its tools' rate limits, and its OAuth 2.1
+//!   server.
 //! - The [resource server](resource_server) authenticates each request to the panel's MCP server
 //!   with either credential, and [`oauth`] is the panel's authorization server, with which MCP hosts
 //!   connect as a user after the user's consent.
@@ -20,8 +21,10 @@ pub mod resource_server;
 mod scope;
 mod tokens;
 
+use laravel::rate_limit::Limit;
 use laravel::time::{Span, ToSpan};
 
+use crate::action::ActionName;
 pub use access::{AiAccess, Decision, Operation, can};
 pub use oauth::Oauth;
 pub use resource_server::{AiCaller, Credential};
@@ -33,6 +36,14 @@ pub use tokens::{
 
 /// The prefix of a panel's personal access tokens unless [`Mcp::token_prefix`] sets another.
 pub const DEFAULT_TOKEN_PREFIX: &str = "halogen_";
+
+/// The tool calls that a credential, and a user, make a minute unless [`Mcp::rate_limit`] sets
+/// another limit.
+pub const DEFAULT_RATE_LIMIT: Limit = Limit::per_minute(120);
+
+/// The calls of tools that write or run actions that a credential, and a user, make a minute unless
+/// [`Mcp::write_rate_limit`] sets another limit, beside [`DEFAULT_RATE_LIMIT`].
+pub const DEFAULT_WRITE_RATE_LIMIT: Limit = Limit::per_minute(30);
 
 /// The settings of a panel's AI access.
 ///
@@ -53,6 +64,9 @@ pub struct Mcp {
     allowed_origins: Vec<String>,
     pub(crate) has_oauth: bool,
     pub(crate) has_dynamic_client_registration: bool,
+    pub(crate) rate_limit: Limit,
+    pub(crate) write_rate_limit: Limit,
+    pub(crate) actions: Vec<&'static str>,
 }
 
 impl Default for Mcp {
@@ -63,6 +77,9 @@ impl Default for Mcp {
             allowed_origins: Vec::new(),
             has_oauth: false,
             has_dynamic_client_registration: false,
+            rate_limit: DEFAULT_RATE_LIMIT,
+            write_rate_limit: DEFAULT_WRITE_RATE_LIMIT,
+            actions: Vec::new(),
         }
     }
 }
@@ -116,6 +133,33 @@ impl Mcp {
     /// since a registration is a client that nobody vouches for.
     pub fn dynamic_client_registration(mut self) -> Self {
         self.has_dynamic_client_registration = true;
+        self
+    }
+
+    /// The tool calls that each credential, and each user across their credentials, may make, 120 a
+    /// minute unless set: a call over it is a tool error that says when to try again. Listing the
+    /// tools and describing the server don't count.
+    pub fn rate_limit(mut self, limit: Limit) -> Self {
+        self.rate_limit = limit;
+        self
+    }
+
+    /// The calls of the tools that write a record or run an action that each credential, and each
+    /// user, may make, 30 a minute unless set, which they count against beside
+    /// [`rate_limit`](Self::rate_limit).
+    pub fn write_rate_limit(mut self, limit: Limit) -> Self {
+        self.write_rate_limit = limit;
+        self
+    }
+
+    /// Opens the header action `A` of one of the panel's pages, such as a settings page's, to AI
+    /// clients through `run-action` with no resource, under the page's access check and the action's
+    /// own, for a credential with `actions` over every resource. The panel fails to boot when no page
+    /// of its runs `A`, or when several do.
+    pub fn action<A: ActionName>(mut self) -> Self {
+        if !self.actions.contains(&A::NAME) {
+            self.actions.push(A::NAME);
+        }
         self
     }
 

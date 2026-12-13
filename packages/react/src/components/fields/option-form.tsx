@@ -1,6 +1,5 @@
-import type { OptionForm, SelectOption } from '@halogenhq/core';
+import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
-import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
@@ -9,32 +8,30 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';
 
-/** The error bag of an option form's save, which keeps its errors off the fields of the page's own form. */
+// Keeps the option form's errors off the fields of the page's own form.
 const ERROR_BAG = 'optionForm';
 
 type Props = {
-    /** The option form's endpoint: the select's, or with the chosen record's key for an edit. */
+    // The select's endpoint, with the chosen record's key for an edit.
     url: string;
-    /** The modal's title until its form loads. */
+    // The modal's title until its form loads.
     title: string;
-    /** Receives the option of the record that the form saved. */
+    // What a create starts with, of the fields the form has, such as the name the user searched for.
+    draft?: Record<string, string>;
     onSaved: (option: SelectOption) => void;
-    /** Runs once the modal has closed and its animation has ended. */
+    // Runs once the modal's closing animation has ended.
     onClosed: () => void;
 };
 
-/**
- * The modal of a relationship select's option form: the related resource's form, which it loads from the select's
- * option-form endpoint, on a store of its own, with the labels of the record's choices and its files. Its file fields
- * upload for the related resource and the edited record. A save goes to the same endpoint, which writes the record
- * through the related resource, and comes back to the page with its errors alone, in an error bag of their own, or
- * with the saved record's option, flashed as `option`, which `onSaved` receives as the modal closes.
- */
-export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
+// The related resource's form, loaded from the select's option-form endpoint, on a store of its own. A save writes the
+// record through the related resource and comes back with its errors in their own bag, or with the saved record's
+// option flashed as `option`, which `onSaved` receives as the modal closes.
+export function OptionFormDialog({ url, title, draft, onSaved, onClosed }: Props) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -67,6 +64,7 @@ export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
                     <OptionFormBody
                         form={form}
                         url={url}
+                        draft={draft}
                         onBusy={setBusy}
                         onSaved={(option) => {
                             onSaved(option);
@@ -86,23 +84,32 @@ export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
     );
 }
 
-/** The option form and its buttons, on a store that starts from the record to edit, or blank for a create. */
+// The form and its buttons, on a store that starts from the record to edit, or from `draft` for a create.
 function OptionFormBody({
     form,
     url,
+    draft,
     onBusy,
     onSaved,
     onCancel,
 }: {
     form: OptionForm;
     url: string;
+    draft?: Record<string, string>;
     onBusy: (busy: boolean) => void;
     onSaved: (option: SelectOption) => void;
     onCancel: () => void;
 }) {
     const t = useTranslator();
     const record = form.record ?? undefined;
-    const store = useFormStore(form.form.components, record ? 'edit' : 'create', record);
+    const operation = record ? 'edit' : 'create';
+    const [filled] = useState(() => {
+        if (record || !draft) return undefined;
+        const names = new Set(shownFields(form.form.components, operation).map((field) => field.name));
+        const kept = Object.entries(draft).filter(([name]) => names.has(name));
+        return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+    });
+    const store = useFormStore(form.form.components, operation, record, undefined, undefined, undefined, filled);
     useEffect(() => onBusy(store.processing), [store.processing]);
 
     return (

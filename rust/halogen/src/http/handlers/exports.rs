@@ -242,15 +242,15 @@ pub(crate) mod files {
     use laravel::str::Ulid;
 
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::{file_path, origin_owner, owner, place};
+    use crate::export::{file_path, owner, place, workplace_owner};
     use crate::form::disk;
     use crate::http::PanelUser;
     use crate::http::handlers::relation_managers::bind;
-    use crate::origin::Origin;
     use crate::relation_manager::Managed;
     use crate::resource::ResourceAbility;
     use crate::schema::PageComponent;
     use crate::schema::props::PageError;
+    use crate::workplace::Workplace;
     use crate::{Panel, Resource};
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
@@ -296,7 +296,7 @@ pub(crate) mod files {
         if !resource.authorization().can(user, ResourceAbility::Export).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(&origin_owner(&owner(user), &Origin::current()), place, &file);
+        let path = file_path(&workplace_owner(&owner(user), &Workplace::current()), place, &file);
         if let Some(expired) = expired(panel, &path) {
             return Ok(expired);
         }

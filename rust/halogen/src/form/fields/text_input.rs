@@ -83,22 +83,26 @@ enum NumberRule {
 
 /// Filament's pattern for a phone number.
 const TEL: &str = r"^[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*$";
+/// [`TEL`] without its anchors, as a JSON Schema's pattern, which the field anchors.
+const TEL_PATTERN: &str = r"[+]*[(]{0,1}[0-9]{1,4}[)]{0,1}[-\s\./0-9]*";
 
 impl<M, V> TextInput<M, V> {
     /// A text input that writes `column`, labelled from the column's name unless `label` sets another.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M, Value = V>,
-        C::Value: TextInputValue,
+        C::Value: TextInputValue + FormValue,
     {
-        let mut input = Self::with_field(Field::of(&column, V::NULLABLE));
+        let mut field = Field::of(&column, <V as TextInputValue>::NULLABLE);
+        field.set_json_schema(V::json_schema);
+        let mut input = Self::with_field(field);
         input.field.set_trims();
         if V::PASSWORD {
             input.masked = true;
             input.field.set_password();
         }
         // An empty number input sends `null`, which a column that isn't an `Option` can't take.
-        if (V::NUMBER || V::DECIMAL) && !V::NULLABLE {
+        if (V::NUMBER || V::DECIMAL) && !<V as TextInputValue>::NULLABLE {
             input.field.set_needs_value();
         }
         if V::NUMBER {
@@ -371,7 +375,8 @@ impl<M, V, S> TextInput<M, V, S> {
     {
         let rules = self.field.rules_mut();
         rules.input_mode(InputMode::Tel);
-        rules.add(RuleKind::Regex, Rule::regex(TEL).expect("the phone pattern is valid"));
+        let rule = Rule::regex(TEL).expect("the phone pattern is valid");
+        rules.add_with_json_pattern(RuleKind::Regex, rule, TEL_PATTERN);
         self
     }
 
@@ -392,7 +397,11 @@ impl<M, V, S> TextInput<M, V, S> {
         V: Numeric,
     {
         self.min_value = json_number(min);
-        self.field.rules_mut().add(RuleKind::MinValue, Rule::min_value(min));
+        let keyword: Value = min.into();
+        let rule = Rule::min_value(min);
+        self.field
+            .rules_mut()
+            .add_with_keyword(RuleKind::MinValue, rule, "minimum", keyword);
         self
     }
 
@@ -402,7 +411,11 @@ impl<M, V, S> TextInput<M, V, S> {
         V: Numeric,
     {
         self.max_value = json_number(max);
-        self.field.rules_mut().add(RuleKind::MaxValue, Rule::max_value(max));
+        let keyword: Value = max.into();
+        let rule = Rule::max_value(max);
+        self.field
+            .rules_mut()
+            .add_with_keyword(RuleKind::MaxValue, rule, "maximum", keyword);
         self
     }
 
@@ -415,9 +428,11 @@ impl<M, V, S> TextInput<M, V, S> {
         if self.step.is_none() {
             self.step = json_number(divisor);
         }
+        let keyword: Value = divisor.into();
+        let rule = Rule::multiple_of(divisor);
         self.field
             .rules_mut()
-            .add(RuleKind::MultipleOf, Rule::multiple_of(divisor));
+            .add_with_keyword(RuleKind::MultipleOf, rule, "multipleOf", keyword);
         self
     }
 

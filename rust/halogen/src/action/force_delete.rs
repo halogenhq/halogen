@@ -37,6 +37,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()
+            .destructive()
             .visible_with(R::is_trashed)
     }
 
@@ -62,6 +63,7 @@ impl<R: SoftDeletes> BulkAction<R> for ForceDeleteBulkAction {
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()
+            .destructive()
             .deselect_records_after_completion()
     }
 

@@ -1,5 +1,6 @@
 import {
     errorId,
+    fieldWidth,
     formatMoney,
     formatPattern,
     parseMoney,
@@ -27,9 +28,9 @@ import {
     InputGroupText,
 } from '@/components/ui/input-group';
 import { copyText } from '@/lib/clipboard';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-import { cn } from 'cn';
 
 /** A text prefix or suffix sits on a muted add-on of its own, apart from what the user types. */
 const MUTED_PREFIX = 'self-stretch rounded-s-inherit border-e border-input bg-inset pe-2.5';
@@ -73,6 +74,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const suffixText = symbol?.side === 'end' ? symbol.symbol : suffix;
     const hasActions = useHasAffixActions(prefixActions, suffixActions);
     const listId = datalist?.length ? `${id}-suggestions` : undefined;
+    const box = cn(controlState({ readOnly, disabled }), fieldWidth(component));
 
     const input = {
         id,
@@ -145,12 +147,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
                 disabled={disabled}
                 readOnly={readOnly ?? undefined}
                 autoComplete={input.autoComplete}
-                render={
-                    <InputGroup
-                        aria-disabled={disabled || undefined}
-                        className={controlState({ readOnly, disabled })}
-                    />
-                }
+                render={<InputGroup aria-disabled={disabled || undefined} className={box} />}
             >
                 <PasswordInputControl
                     render={<InputGroupInput {...control} className={groupControlState({ disabled })} />}
@@ -159,7 +156,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
             </PasswordInput>
         ) : (
             // A disabled group is inactive as a whole, its prefix and suffix included.
-            <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
+            <InputGroup aria-disabled={disabled || undefined} className={box}>
                 <InputGroupInput {...input} className={groupControlState({ disabled })} />
                 {children}
             </InputGroup>
@@ -197,7 +194,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
                     </>,
                 )
             ) : (
-                <Input {...input} className={controlState({ readOnly, disabled })} />
+                <Input {...input} className={box} />
             )}
             {listId && (
                 <datalist id={listId}>

@@ -119,6 +119,10 @@ func Panel() *halogen.Panel[models.User] {
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
+		// A record's pages and the Website's sit in a row above the page,
+		// which leaves an editor's form and its aside the window's width
+		// beside the sidebar.
+		SubNavigationPosition(schema.SubNavigationPositionTop).
 		UserMenuItems(userMenuLinks()...).
 		// Writers start their pitches over, apart from the links above.
 		UserMenuItems(userMenuActions()...).
@@ -233,8 +237,6 @@ func StaffLogin() *halogen.AccountPage[struct{}] {
 			components = append(components, form.NewCallout("A public demo").Description(notice).Status(halogen.StatusWarning))
 		}
 
-		return form.New(append(components, form.NewCallout("For The Forge's staff").
-			Description("New colleagues set their password from the link in their invitation.").
-			Status(halogen.StatusInfo))...)
+		return form.New(append(components, form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))...)
 	})
 }

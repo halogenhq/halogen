@@ -1,8 +1,8 @@
 import { rows, type RowsOptions } from '@halogenhq/core/rows';
 import { createParts, type PartProps } from '@ui-sdk/react/primitive';
-import { cn } from 'cn';
 import { TableBody, TableRow } from '@/components/ui/table';
 import { useRowNavigation } from '@/hooks/use-row-navigation';
+import { cn } from '@/lib/cn';
 
 const parts = createParts(rows, { root: 'tbody', row: 'tr' });
 

@@ -1,6 +1,6 @@
 // The Website cluster: one item of the Administration desk leads to the publication's Settings, under the path
-// `/admin/forge/website`, with the Website breadcrumb and a sub-navigation that holds the Redirects plugin's list and
-// Check a link too. It changes nothing on the server.
+// `/admin/forge/website`, with the Website breadcrumb and a sub-navigation whose tabs, each a link, hold the Redirects
+// plugin's list and Check a link too; the open page's tab is the current page. It changes nothing on the server.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, navigation, test } from './support';
@@ -18,8 +18,9 @@ test("the cluster's page shares its path, breadcrumb and sub-navigation", async 
     await page.waitForURL('/admin/forge/website/settings');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
     await expect(breadcrumbs(page).getByRole('link', { name: 'Website' })).toHaveAttribute('href', /\/admin\/forge\/website$/);
-    await expect(pages(page).getByRole('link')).toHaveText(['Settings', 'Redirects', 'Check a link']);
-    await expect(pages(page).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    await expect(pages(page).getByRole('tab')).toHaveText(['Settings', 'Redirects', 'Check a link']);
+    await expect(pages(page).getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+    await expect(pages(page).getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
     await expect(website(page), "the cluster's item is the current one on its page").toHaveAttribute(
         'aria-current',
         'page',
@@ -29,8 +30,8 @@ test("the cluster's page shares its path, breadcrumb and sub-navigation", async 
     await page.waitForURL('/admin/forge/website/settings');
 
     // The plugin's list, which the panel files in the cluster, keeps the cluster's sub-navigation.
-    await pages(page).getByRole('link', { name: 'Redirects' }).click();
+    await pages(page).getByRole('tab', { name: 'Redirects' }).click();
     await page.waitForURL('/admin/forge/website/redirects');
-    await expect(pages(page).getByRole('link', { name: 'Redirects' })).toHaveAttribute('aria-current', 'page');
+    await expect(pages(page).getByRole('tab', { name: 'Redirects' })).toHaveAttribute('aria-current', 'page');
     await expect(website(page)).toHaveAttribute('aria-current', 'page');
 });

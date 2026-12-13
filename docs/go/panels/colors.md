@@ -44,7 +44,7 @@ laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel:
 
 ### Primary accent [#primary]
 
-Primary colors mark the main action, links, selection, focus rings, active navigation and the first chart series:
+The primary color marks the main action, links, selection, focus rings, active navigation and the first chart series:
 
 ::include[../../../go/examples/shop/docs/panels/colors/primary/panel.go#panels/colors/3]{meta='title="admin/panel.go"'}
 
@@ -64,11 +64,11 @@ Use `schema.ColorInfo` for informational badges, callouts and notices. [Informat
 
 ### Danger status [#danger]
 
-Use `schema.ColorDanger` for destructive controls and failures. Keep the operation's label explicit as well. [Danger API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Danger).
+Use `schema.ColorDanger` for destructive controls and failures, and keep the operation's label explicit as well. [Danger API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Danger).
 
 ### Neutral color [#gray]
 
-`schema.ColorGray` supplies a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Gray).
+`schema.ColorGray` gives a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Gray).
 
 ### Registered colors [#register]
 
@@ -76,7 +76,7 @@ Register a color when a domain category needs one of its own, such as a section 
 
 ::include[../../../go/examples/shop/docs/panels/colors/register/panel.go#panels/colors/4]{meta='title="admin/panel.go"'}
 
-A component selects it with `schema.CustomColor`, wherever it takes a `schema.Color`: a column's or an entry's color, a badge's value colors, an action, a notification or a widget's content. Declare it once beside the builders that use it:
+A component selects it with `schema.CustomColor` wherever it takes a `schema.Color`: a column's or an entry's color, a badge's value colors, an action, a notification or a widget's content. Declare it once beside the builders that use it:
 
 ::include[../../../go/examples/shop/docs/panels/colors/register/products.go#panels/colors/5]{meta='title="admin/products.go"'}
 
@@ -94,15 +94,17 @@ The panel doesn't boot when a resource, a relation manager, a page or a dashboar
 laravel: the package *halogen.Panel[shop/models.User]: halogen: the admin panel's products resource names the color amber, which the panel doesn't register: add it to the panel's colors, as NewColors().Register("amber", "#0d9488")
 ```
 
-The boot check reads what the builders declare. A color that a function returns for each record, such as a column's `ColorFunc`, and one that a notification or a widget's `Content` picks as a request runs, isn't known until that request, so the boot check doesn't see it. Use a semantic role when it already says what the color means; a registered color adds a meaning the six don't have. [Register API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Register).
+The boot check reads what the builders declare. A color that a function returns for each record, such as a column's `ColorFunc`, or that a notification or a widget's `Content` picks as a request runs, isn't known until that request, so the boot check doesn't see it. Use a semantic role when it already says what the color means; a registered color adds a meaning the six don't have. [Register API](https://pkg.go.dev/halogenhq.dev/halogen#Colors.Register).
 
 ## Derived shades
 
 Each role and each registered color produces solid, foreground, hover, subtle and text tokens in both modes. A registered color's tokens are `--custom-{name}`, `--custom-{name}-foreground`, `--custom-{name}-hover`, `--custom-{name}-subtle` and `--custom-{name}-text`, so a name never replaces one of the theme's tokens.
 
-Solid and hover foregrounds meet 4.5:1; colored text meets 4.5:1 against the theme surfaces and the subtle background. The primary ring and chart shade meet 3:1 against surfaces. A registered color has no ring or chart shade of its own: a chart series in that color draws its solid shade.
+The foreground on the solid and on its hover meets 4.5:1, and colored text meets 4.5:1 against the theme's surfaces and the subtle background. The primary color's focus ring and chart shade meet 3:1 against the surfaces. A registered color has no ring or chart shade of its own: a chart series in that color draws its solid shade.
 
-Derivation preserves hue in OKLCH while adjusting lightness and, for out-of-gamut colors, chroma. A theme stylesheet that changes the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
+Every shade keeps the color's hue in OKLCH. Each starts at the lightness of the default theme's own shade and moves lighter or darker until its contrast holds. The solid and its hover keep the color's whole chroma in light mode and 85 % of it in dark mode, so a large fill doesn't glare on the dark surfaces: `#3654d5` stays `#3654d5` in light mode and becomes `#4c6cd9` in dark mode. The subtle background, the text, the ring and the chart shade each cap the chroma at their own limit, and a color outside sRGB loses chroma until it fits.
+
+The shades are measured against the default theme's surfaces, so a theme stylesheet that changes the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
 
 ## Testing
 

@@ -9,13 +9,13 @@ import {
     type ResourceRecord,
     type Translator,
 } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useRef, type ReactNode } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { optimisticRows } from '@/lib/optimistic-rows';
 import { toast } from '@/lib/toast';

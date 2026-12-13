@@ -1,7 +1,7 @@
 import type { Fieldset } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { FieldLegend, FieldSet } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 
 /**
  * The fieldset's components under its legend: in a border, under a label-sized legend, unless it isn't `contained`,

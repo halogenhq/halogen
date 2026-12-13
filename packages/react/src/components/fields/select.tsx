@@ -9,12 +9,13 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { SelectClear } from '@ui-sdk/react/select';
-import { XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import {
     Affixes,
     Chips,
+    ClearButton,
+    isLocked,
     labelOf,
     listData,
     Options,
@@ -24,7 +25,6 @@ import {
     Trigger,
 } from '@/components/fields/select-parts';
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
-import { Button } from '@/components/ui/button';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
@@ -78,6 +78,7 @@ export type Choice = {
     required: boolean;
     clearable: boolean;
     disabled: boolean;
+    readOnly: boolean;
     placeholder?: string;
     invalid: boolean;
     describedBy?: string;
@@ -133,6 +134,7 @@ export function SelectField(props: Props) {
         required,
         clearable: !!component.nullable && !required && !component.withoutSelectablePlaceholder,
         disabled: disabled || !!dependent?.loading,
+        readOnly: !!component.readOnly,
         placeholder: placeholder ?? undefined,
         invalid: !!error,
         describedBy: ariaDescribedBy,
@@ -159,9 +161,10 @@ export function SelectField(props: Props) {
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
             url: `${props.optionsUrl}/fields/${field}/option-form`,
-            create: !!component.createOptionForm && !disabled,
-            edit: !!component.editOptionForm && !disabled,
+            create: !!component.createOptionForm && !disabled && !component.readOnly,
+            edit: !!component.editOptionForm && !disabled && !component.readOnly,
             label: component.label,
+            titleAttribute: relationship?.titleAttribute,
         },
     };
 
@@ -310,13 +313,12 @@ export type SingleProps = { choice: Choice; value: string | null; onChange: (key
 
 export type ListProps = { choice: Choice; value: string[]; onChange: (keys: string[]) => void };
 
-/**
- * A select, which a nullable column clears with the button beside its value. Like the plain multiple select, it keeps
- * the focus on its trigger while its list is open, as WAI-ARIA's select-only combobox does, with `virtualFocus`.
- */
+// A nullable column's select clears with the button between its value and its chevron, which UI SDK keeps beside the
+// trigger, since a button can't hold another. Like the plain multiple select, it keeps the focus on its trigger while
+// its list is open, as WAI-ARIA's select-only combobox does, with `virtualFocus`.
 function PlainSingle({ choice, value, onChange }: SingleProps) {
-    const t = useTranslator();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
+    const clears = choice.clearable && !isLocked(choice);
 
     return (
         <SelectRoot
@@ -327,27 +329,15 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             placeholder={choice.placeholder ?? (choice.clearable ? '—' : undefined)}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
             <div className="relative">
-                <Trigger choice={choice} className={choice.clearable && value !== null ? 'pe-14' : undefined}>
-                    <SelectValue />
+                <Trigger choice={choice}>
+                    <SelectValue className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>
-                {choice.clearable && (
-                    <SelectClear
-                        aria-label={t('actions.clear')}
-                        render={
-                            <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                className="absolute end-8 top-1/2 -translate-y-1/2 text-muted-foreground"
-                            />
-                        }
-                    >
-                        <XIcon />
-                    </SelectClear>
-                )}
+                {clears && <SelectClear render={<ClearButton />} />}
             </div>
             <SelectContent side={choice.side} alignItemWithTrigger={choice.side === undefined}>
                 <SelectOptions choice={choice} isDisabled={isDisabled} />
@@ -371,6 +361,7 @@ function PlainMultiple({ choice, value, onChange }: ListProps) {
             placeholder={choice.placeholder}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
@@ -395,6 +386,7 @@ function SearchableSingle({ choice, value, onChange }: SingleProps) {
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >
@@ -420,6 +412,7 @@ function SearchableMultiple({ choice, value, onChange }: ListProps) {
             name={choice.name}
             required={choice.required}
             disabled={choice.disabled}
+            readOnly={choice.readOnly}
             value={value}
             onValueChange={onChange}
         >

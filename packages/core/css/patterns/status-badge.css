@@ -1,15 +1,20 @@
 /*
- * A status badge: a short state of a record, in the colour map's subtle tint for its colour, with an optional icon.
- * It never wraps, and a long state ends in an ellipsis within its cell or card.
+ * A status badge: a short state of a record or a count, in the colour map's subtle tint for its colour, with an
+ * optional icon. It is a small rounded rectangle, never a pill, as a badge trigger is. It never wraps, and a long state
+ * ends in an ellipsis within its cell or card.
  */
 
 @utility status-badge {
-    max-width: 100%;
-    gap: 0.25rem;
-    font-variant-numeric: tabular-nums;
+    @apply inline-flex h-5 max-w-full flex-none items-center gap-1 overflow-hidden px-1.5 font-medium whitespace-nowrap tabular-nums;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+
+    & > svg {
+        @apply size-3 flex-none;
+    }
 
     & > [data-status-badge-label] {
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @apply min-w-0 truncate;
     }
 }

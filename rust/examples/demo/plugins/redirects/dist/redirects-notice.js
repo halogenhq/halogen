@@ -27,7 +27,7 @@ class RedirectsNotice extends HTMLElement {
     #render() {
         if (!this.isConnected || !this.#props) return;
         const notice = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
-        notice.className = 'mt-2 rounded-lg border border-border bg-inset px-3 py-2 text-sm text-muted-foreground';
+        notice.className = 'mt-1 text-sm text-muted-foreground';
         notice.dataset.redirectsNotice = '';
         const { postPath, oldLinks } = this.#props;
         notice.textContent =

@@ -1,6 +1,6 @@
 import type { IconEntry } from '@halogenhq/core';
-import { cn } from 'cn';
 import { IconValue } from '@/components/columns/icon-column';
+import { cn } from '@/lib/cn';
 
 /**
  * The value as an icon column shows it (see `IconColumnCell`), large by default: with `boolean`, a check or a cross in

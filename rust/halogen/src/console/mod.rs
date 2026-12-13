@@ -1,7 +1,7 @@
-//! Halogen's commands: `halogen:doctor` and `halogen:prune`, which need the panel, `halogen:down`
-//! and `halogen:up`, and, with the `generators` feature, the `halogen:install` and `halogen:stubs`
-//! commands and the `make:halogen-*` generators, which `HalogenServiceProvider` and the panel
-//! register.
+//! Halogen's commands: `halogen:doctor`, `halogen:prune` and `halogen:openapi`, which need the
+//! panel, `halogen:down` and `halogen:up`, and, with the `generators` feature, the
+//! `halogen:install` and `halogen:stubs` commands and the `make:halogen-*` generators, which
+//! `HalogenServiceProvider` and the panel register.
 
 pub(crate) mod doctor;
 mod down;
@@ -35,6 +35,7 @@ mod make_theme;
 mod make_widget;
 #[cfg(feature = "generators")]
 mod model;
+mod openapi;
 #[cfg(feature = "generators")]
 mod project;
 mod prune;

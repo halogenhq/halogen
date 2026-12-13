@@ -1,21 +1,16 @@
 import { colorClass, type Color, type TextInputColumn } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useState, type KeyboardEvent } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Icon } from '@/components/icon';
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group';
+import { cn } from '@/lib/cn';
+import { fieldSurface } from '@/components/fields/control-state';
 
-/** The text an input shows for the record's value: a dash's empty input for none. */
 function textOf(value: unknown) {
     return value === null || value === undefined ? '' : String(value);
 }
 
-/**
- * An input named by the column's header, which writes the record's column as it is left or Enter is pressed, when its
- * text changed; Escape puts the record's value back. A number input writes a number, and an empty input `null` on a
- * nullable column.
- */
 export function TextInputColumnCell({ column, value, write }: ColumnCellProps<TextInputColumn>) {
     const { error, save, disabled } = useCellWrite(write);
     const shown = textOf(value);
@@ -41,7 +36,7 @@ export function TextInputColumnCell({ column, value, write }: ColumnCellProps<Te
 
     return (
         <CellControl error={error}>
-            <InputGroup aria-disabled={disabled || undefined} className="h-(--control-h-sm) min-w-32">
+            <InputGroup aria-disabled={disabled || undefined} className={cn('h-control-sm min-w-32', fieldSurface)}>
                 <InputGroupInput
                     type={column.type ?? 'text'}
                     inputMode={column.inputMode ?? undefined}

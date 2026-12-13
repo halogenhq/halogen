@@ -1,12 +1,12 @@
 import type { EntryStates, Infolist, ResourcesIndexProps } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ChevronRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type ExpansionProps = {

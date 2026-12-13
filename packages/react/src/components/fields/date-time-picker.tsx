@@ -7,10 +7,9 @@ import {
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
 import { TimeInput } from '@ui-sdk/react/time-input';
-import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
-import { controlState } from '@/components/fields/control-state';
+import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
@@ -19,6 +18,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -253,7 +253,7 @@ export function calendarProps(component: DateTimePicker, zone: string) {
  * so that it lines up with the text inputs and selects of its row.
  */
 export const INPUT =
-    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
+    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
 
 /**
  * A time input's box, as `INPUT` draws it, around segments as wide as two digits each, which take the focus one by one:
@@ -322,7 +322,8 @@ export function TimeControl(props: TimeControlProps) {
                 value={current}
                 onValueChange={(time) => onChange(time)}
                 required={component.required}
-                disabled={disabled || readOnly}
+                disabled={disabled}
+                readOnly={readOnly}
             >
                 <SelectTrigger
                     id={id}
@@ -330,7 +331,10 @@ export function TimeControl(props: TimeControlProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    className="w-28 tabular-nums"
+                    className={cn(
+                        'w-full max-w-field-time tabular-nums dark:hover:bg-transparent',
+                        controlState({ readOnly, disabled }),
+                    )}
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -361,7 +365,7 @@ export function TimeControl(props: TimeControlProps) {
             onBlur={onBlur}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className={TIME_BOX}
+            className={cn(TIME_BOX, controlState({ readOnly }))}
         />
     );
 }
@@ -429,16 +433,22 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         onBlur,
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
-        className: 'dark:scheme-dark',
     };
+    const box = cn(
+        controlState({ readOnly, disabled }),
+        withoutTime ? 'max-w-(--input-width)' : 'max-w-field-date-time',
+    );
 
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" style={withoutTime ? inputWidth(component) : undefined}>
                 {prefixIcon || suffixIcon ? (
-                    <InputGroup aria-disabled={disabled || undefined}>
-                        <InputGroupInput {...control} />
+                    <InputGroup aria-disabled={disabled || undefined} className={box}>
+                        <InputGroupInput
+                            {...control}
+                            className={cn('dark:scheme-dark', groupControlState({ disabled }))}
+                        />
                         {prefixIcon && (
                             <InputGroupAddon align="inline-start">
                                 <Icon name={prefixIcon} aria-hidden="true" />
@@ -451,7 +461,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
                         )}
                     </InputGroup>
                 ) : (
-                    <Input {...control} />
+                    <Input {...control} className={cn('dark:scheme-dark', box)} />
                 )}
                 {offset && <ZoneNote id={zoneId!} offset={offset} />}
             </div>

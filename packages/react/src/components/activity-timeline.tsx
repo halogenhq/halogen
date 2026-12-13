@@ -8,7 +8,6 @@ import {
     type PanelUser,
 } from '@halogenhq/core';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ArrowRightIcon } from 'lucide-react';
 import { FieldValue } from '@/components/entries/field-value';
 import { Section } from '@/components/patterns/section';
@@ -17,6 +16,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
@@ -84,7 +84,7 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
             <ActorAvatar actor={entry.actor} />
             <div className="min-w-0 flex-1">
                 <p className="text-sm">
-                    <span className="font-medium">{entry.actor?.name ?? t('activity.system')}</span>{' '}
+                    <span className="font-medium">{actorName(entry, t)}</span>{' '}
                     <span className="text-muted-foreground">{activityLabel(entry, t)}</span>
                 </p>
                 {date && (
@@ -96,6 +96,21 @@ function ActivityItem({ entry }: { entry: ActivityEntry }) {
             </div>
         </li>
     );
+}
+
+/** Who did it, with the client that acted as them: "Minh Nguyen via Claude". */
+export function actorName(entry: ActivityEntry, t: ReturnType<typeof useTranslator>): string {
+    const name = entry.actor?.name ?? t('activity.system');
+    switch (entry.origin?.kind) {
+        case 'mcp':
+            return entry.origin.client ? t('activity.via', { name, client: entry.origin.client }) : name;
+        case 'api':
+            return t('activity.via_api', { name });
+        case 'assistant':
+            return t('activity.via_assistant', { name });
+        default:
+            return name;
+    }
 }
 
 /** What happened, in the panel's words: an event's or an action's label, with a bulk run's record count. */

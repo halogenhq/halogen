@@ -55,6 +55,7 @@ export function FormActionTrigger({
                 action={action}
                 state={waiting}
                 view={place === 'hint' ? 'link' : 'button'}
+                inline={place === 'hint'}
                 running={running}
                 onRun={run}
             />
@@ -141,7 +142,7 @@ function ConfirmationDialog({
     const danger = action.color === 'danger';
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent initialFocus={() => (danger ? heading.current : submit.current)}>
+            <AlertDialogContent className="modal" initialFocus={() => (danger ? heading.current : submit.current)}>
                 <AlertDialogHeader>
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {action.modalHeading ?? actionLabel(action, t)}

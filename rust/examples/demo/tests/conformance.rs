@@ -186,6 +186,8 @@ cases! {
     notifications_mark_read => "notifications/mark-read",
     pages_schema_page_submit => "pages/schema-page-submit",
     security_content_security_policy => "security/content-security-policy",
+    security_mcp_transport => "security/mcp-transport",
+    api_unauthenticated => "api/unauthenticated",
     security_oversized_body => "security/oversized-body",
     security_throttled_action => "security/throttled-action",
     pages_custom_page_handler => "pages/custom-page-handler",

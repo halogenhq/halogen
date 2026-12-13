@@ -1,9 +1,10 @@
 import { type Filter, type FilterValue } from '@halogenhq/core';
 import { chosenSummary, placeholder, toList, type FilterOption } from '@halogenhq/core/filters';
-import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
 
 export type FilterProps = {
     filter: Filter;
@@ -30,7 +31,7 @@ export function CheckboxMark() {
     return (
         <span
             aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-transparent dark:bg-input/30 text-primary-foreground in-data-[selected]:border-primary in-data-[selected]:bg-primary"
+            className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-transparent text-primary-foreground in-data-[selected]:border-primary in-data-[selected]:bg-primary"
         >
             <CheckIcon className="hidden size-3.5 in-data-[selected]:block" />
         </span>
@@ -57,7 +58,7 @@ export function FilterSelect({
     const trigger = (
         <SelectTrigger
             aria-labelledby={labelId}
-            className={cn('w-full', value === undefined && 'text-muted-foreground')}
+            className={cn('w-full', fieldSurface, value === undefined && 'text-muted-foreground')}
         >
             <SelectValue>
                 {() => <span className="truncate">{chosenSummary(filter, value, labels, t)}</span>}

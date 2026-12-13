@@ -9,18 +9,15 @@ import {
 } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
 import { Link } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/**
- * A stats overview's figures, side by side: each its icon, label, value, comparison, description and sparkline, and
- * a link to the records it counts. An overview without figures shows its empty state.
- */
+// An overview without figures shows its empty state.
 export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
     if (data.stats.length === 0 && data.emptyState) return <WidgetEmptyStateView state={data.emptyState} framed />;
     return (
@@ -32,6 +29,8 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
     );
 }
 
+// Every tile has the same rows, whatever it shows: the label, the value with its sparkline at the row's end, then the
+// comparison and the description, so that a row of tiles lines up.
 function StatCard({ stat }: { stat: Stat }) {
     const locale = useFormattingLocale();
     // A number formats, and so does the text of an exact decimal under a number format, as a sum of a decimal column
@@ -47,7 +46,13 @@ function StatCard({ stat }: { stat: Stat }) {
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
                     {stat.label}
                 </dt>
-                <dd className="text-stat tabular-nums">{value ?? '—'}</dd>
+                {/* A long figure in a narrow tile keeps its width and moves its sparkline under it. */}
+                <dd className="flex flex-wrap items-end justify-between gap-x-3">
+                    <span className="text-stat tabular-nums">{value ?? '—'}</span>
+                    {stat.chart && stat.chart.length > 1 && (
+                        <Sparkline points={stat.chart} color={chartColor(stat.chartColor ?? stat.color, 0)} />
+                    )}
+                </dd>
                 {stat.comparison && <Comparison comparison={stat.comparison} />}
             </dl>
             {stat.description && (
@@ -61,9 +66,6 @@ function StatCard({ stat }: { stat: Stat }) {
                     {stat.description}
                 </p>
             )}
-            {stat.chart && stat.chart.length > 1 && (
-                <Sparkline points={stat.chart} color={chartColor(stat.chartColor ?? stat.color, 0)} />
-            )}
         </CardContent>
     );
     if (!stat.url)
@@ -72,7 +74,6 @@ function StatCard({ stat }: { stat: Stat }) {
                 {content}
             </Card>
         );
-    // The whole card leads to the records it counts, and shows so on hover and focus.
     return (
         <Link
             href={stat.url}
@@ -90,7 +91,6 @@ function StatCard({ stat }: { stat: Stat }) {
     );
 }
 
-/** How the stat compares with its previous period, as "+12% vs the previous 30 days", colored by which way it went. */
 function Comparison({ comparison }: { comparison: StatComparison }) {
     const t = useTranslator();
     const change = comparisonChange(comparison, useFormattingLocale());
@@ -109,37 +109,32 @@ function Comparison({ comparison }: { comparison: StatComparison }) {
     );
 }
 
-/** A line through `points`, scaled to fill its box, as a picture of the figure's trend beside the figure itself. */
 function Sparkline({ points, color }: { points: number[]; color: string }) {
     const [min, max] = [Math.min(...points), Math.max(...points)];
     const range = max - min || 1;
     const step = 100 / (points.length - 1);
     const path = points.map((point, index) => `${index * step},${30 - ((point - min) / range) * 28 - 1}`).join(' ');
     return (
-        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mt-1 h-8 w-full">
+        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mb-1 h-8 w-24 flex-none">
             <polyline points={path} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
         </svg>
     );
 }
 
-/**
- * What a chart or a stats overview shows when it has nothing to show: its icon, heading and description, and a link
- * to the page where its data comes from. A stats overview's stands in a card of its own, as its figures would.
- */
+// A stats overview's empty state stands in a card of its own, as its figures would; a chart's fills the chart's card.
 export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetEmptyState; framed?: boolean }) {
     const body = (
-        <div data-halogen-empty-state="" className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-            <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                {state.icon ? (
-                    <Icon name={state.icon} aria-hidden className="size-6" />
-                ) : (
-                    <ChartNoAxesColumnIcon aria-hidden className="size-6" />
-                )}
+        <div data-halogen-empty-state="" className="empty-state">
+            <div data-empty-state-icon="" aria-hidden="true">
+                {state.icon ? <Icon name={state.icon} /> : <ChartNoAxesColumnIcon />}
             </div>
-            <p className="font-medium">{state.heading}</p>
-            {state.description && <p className="max-w-sm text-sm text-muted-foreground">{state.description}</p>}
+            {/* The widget's own heading is the region's heading, so the empty state's title is no heading of its own. */}
+            <div>
+                <p className="empty-state-title">{state.heading}</p>
+                {state.description && <p className="empty-state-description">{state.description}</p>}
+            </div>
             {state.action && (
-                <Button variant="outline" className="mt-2" render={<Link href={state.action.url} />}>
+                <Button variant="outline" render={<Link href={state.action.url} />}>
                     {state.action.label}
                 </Button>
             )}

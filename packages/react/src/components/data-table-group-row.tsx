@@ -1,18 +1,15 @@
-import { cn } from 'cn';
 import { ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 
 type GroupProps = {
-    /** What the group's row says, as core's `groupTitle` writes it. */
     title: string;
-    /** Whether the group's records collapse under its row, which then toggles them. */
     collapsible: boolean;
     collapsed: boolean;
     onToggle: () => void;
 };
 
-/** The group's title, as a button that collapses and expands its records when the group is collapsible. */
 function GroupTitle({ title, collapsible, collapsed, onToggle }: GroupProps) {
     if (!collapsible) return <span className="font-medium">{title}</span>;
     return (
@@ -29,7 +26,6 @@ function GroupTitle({ title, collapsible, collapsed, onToggle }: GroupProps) {
     );
 }
 
-/** The row over a group's records in a grouped table, across every column. */
 export function DataTableGroupRow({ columns, ...group }: GroupProps & { columns: number }) {
     return (
         <TableRow data-group-row="" className="bg-inset hover:bg-inset">
@@ -40,10 +36,9 @@ export function DataTableGroupRow({ columns, ...group }: GroupProps & { columns:
     );
 }
 
-/** The heading over a group's cards in a grouped list of cards. */
 export function DataTableGroupHeading(group: GroupProps) {
     return (
-        <h3 data-group-row="" className="flex min-h-(--control-h) items-center rounded-md bg-inset px-3 text-sm">
+        <h3 data-group-row="" className="flex min-h-control items-center rounded-md bg-inset px-3 text-sm">
             <GroupTitle {...group} />
         </h3>
     );

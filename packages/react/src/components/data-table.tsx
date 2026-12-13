@@ -51,7 +51,6 @@ import {
 } from '@halogenhq/core/table';
 import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { router, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { SearchIcon, Settings2Icon } from 'lucide-react';
 import { createColumnHelper, functionalUpdate, useTable, type SortingState } from '@tanstack/react-table';
 import {
@@ -107,8 +106,10 @@ import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useListQuery } from '@/hooks/use-list-query';
 import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
+import { fieldSurface } from '@/components/fields/control-state';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazy(() =>
@@ -194,13 +195,8 @@ const helper = createColumnHelper<ListFeatures, ResourceRecord>();
 
 const NO_CLIENT = { options: {}, state: {} };
 
-/**
- * A table that another page embeds, such as a relation manager's under a record's edit page. Its state lives in the
- * page's query string under `namespace`, as `posts[page]`, its visits reload the page's prop `prop` alone, and its
- * rows link nowhere: their actions run under `recordUrl`, through `runnerFor`'s runner, which also renders their
- * modal. Its selection's actions run under `url`, through `runner`. A table `withoutPagination` shows its first
- * records alone, with no pager.
- */
+// A table that another page embeds keeps its state in the page's query string under `namespace`, as `posts[page]`,
+// and reloads the page's prop `prop` alone.
 export type EmbeddedTable = {
     namespace: string;
     prop: string;
@@ -218,49 +214,33 @@ type Props = {
     recordUrls?: RecordUrls;
     recordActions?: RecordActionStates;
     bulkActions?: BulkActionNames;
-    /** The version of each record that a bulk action requiring versions may select. */
     recordVersions?: RecordVersions;
-    /**
-     * What each of the toolbar's actions that run on no record is for the user, by name, and the list page's header
-     * actions, of which the empty state offers those that the table names.
-     */
+    // The empty state offers the header actions that the table names, as the toolbar does those that run on no record.
     toolbarStates?: Record<string, RecordActionState>;
     headerActions?: ActionItem[];
     query: TableQuery;
-    /** The groups of the page's records, in order, when the query groups them. */
     groups?: RecordGroup[] | null;
-    /** The summaries of the columns that summarize their values, over the page's records and all the matching ones. */
     summaries?: TableSummaries | null;
-    /** The chips of the custom filters that the query sets, by filter name, as their `indicators` give them. */
     filterIndicators?: Record<string, FilterIndicator[]> | null;
-    /** How many records each tab with a badge keeps, by name, once the deferred prop arrives. */
+    // Arrives as a deferred prop.
     tabCounts?: Record<string, number> | null;
-    /** Whether the search engine found more records than the list reads of it, so that the search should be refined. */
     searchCapped?: boolean;
     canCreate?: boolean;
-    /** Other props of the page that read the list's query, such as its widgets', which each change of it reloads. */
+    // The page's other props that read the list's query, such as its widgets', which each change of it reloads.
     queryProps?: string[];
     embedded?: EmbeddedTable;
-    /**
-     * A simple resource's list, which edits its records in its modal: the URL of the list that opens the modal on a
-     * record, which a row that the user may update leads to through a partial reload of `only`, rather than to the
-     * record's edit page.
-     */
+    // A simple resource's rows open the list's modal through a partial reload of `only`, not the edit page.
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
-    /**
-     * A row's expansion that the page draws from the row's own data, as the Activity page draws an entry's changes,
-     * rather than the entries of the table's infolist, which load as the row opens.
-     */
+    // Draws a row's expansion from the row's own data, as the Activity page does, rather than the table's infolist.
     renderExpansion?: (record: ResourceRecord) => ReactNode;
 };
 
-/** The container size of a table from which its rows' actions show their labels beside their icons. */
 const ROW_ACTIONS_LABELED_FROM: ContainerSize = '4xl';
 
-/** The rows that a list's first render shows, which the rest follow in a render of their own (React's deferred value). */
+// The rest of a long page follows in a render of its own (React's deferred value).
 const EAGER_ROWS = 20;
 
-/** How often a live list polls in a panel that no Reverb server reaches, in milliseconds. */
+// How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
 
 const NO_RECORD_URLS: RecordUrls = {};
@@ -279,11 +259,8 @@ const SET_ASIDE: Pick<RowsContextValue, 'target' | 'edit' | 'columnAction' | 'cl
     click: () => {},
 };
 
-/**
- * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser with
- * the features that do it, in a chunk of their own, which its placeholder holds the place of until they load: TanStack
- * takes a table's features as it creates it, so the table is built once, with them, and searches from its first paint.
- */
+// TanStack takes a table's features as it creates it, so a client-side table waits for its features' chunk and is
+// built once, with them.
 export function DataTable(props: Props) {
     if (props.resource.table.clientSide && !props.embedded)
         return (
@@ -294,7 +271,6 @@ export function DataTable(props: Props) {
     return <ListTable {...props} />;
 }
 
-/** The features of every client-side table, loaded once, as the first one asks for them. */
 let clientTable: Promise<ClientTable> | undefined;
 
 function ClientDataTable(props: Props) {
@@ -302,10 +278,6 @@ function ClientDataTable(props: Props) {
     return <ListTable {...props} client={use(clientTable)} />;
 }
 
-/**
- * What a list whose records load after its page shows until they arrive: placeholders of its rows in the table's frame,
- * or of its cards where it lays its records out as cards, as on a phone.
- */
 export function DataTableLoading({ resource }: { resource: Resource }) {
     const t = useTranslator();
     const narrow = useIsBelow('sm');
@@ -313,7 +285,7 @@ export function DataTableLoading({ resource }: { resource: Resource }) {
     if (showsCards(resource, narrow)) return <CardsLoading label={label} />;
     const columns = Math.min(Math.max(resource.table.columns.length, 1), 4);
     return (
-        <div role="status" className="flex flex-col divide-y overflow-hidden rounded-lg border">
+        <div role="status" className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
             <span className="sr-only">{label}</span>
             {Array.from({ length: SKELETON_ROWS + 1 }, (_, row) => (
                 <div key={row} aria-hidden className="flex gap-4 px-3 py-3">
@@ -326,14 +298,12 @@ export function DataTableLoading({ resource }: { resource: Resource }) {
     );
 }
 
-/** Whether the list lays its records out as cards: always with a columns layout, and on a phone unless it opts out. */
 function showsCards(resource: Resource, narrow: boolean) {
     return (
         (resource.table.columnsLayout ?? []).length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true)
     );
 }
 
-/** Cards of placeholders in the place of a list's records, which `label` names to assistive technology. */
 function CardsLoading({ label }: { label: string }) {
     return (
         <div role="status" className="flex flex-col gap-3">
@@ -497,7 +467,7 @@ function ListTable({
     useScrollEdges(frame, scrollBox);
     usePinnedOffsets(scrollBox, JSON.stringify(columnPinning));
 
-    /** The width that the column with `id` renders at, which a pinned column keeps. */
+    // A pinned column keeps the width it renders at.
     const widthOf = (id: string) =>
         tableElement.current?.querySelector<HTMLElement>(`th[data-column="${CSS.escape(id)}"]`)?.offsetWidth;
 
@@ -647,7 +617,6 @@ function ListTable({
         if (row?.getCanSelect()) row.toggleSelected();
     };
     const groupSpec = tableGroups.find((group) => group.name === query.group?.name);
-    /** The props of a group's row or heading: its title, and whether it collapses its records. */
     const groupProps = (group: RecordGroup) => ({
         title: groupTitle(group, groupSpec, t, formattingLocale),
         collapsible: !!groupSpec?.collapsible,
@@ -679,7 +648,6 @@ function ListTable({
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
     const selected = Object.keys(selection.rowSelection).filter((id) => selection.rowSelection[id]);
-    /** How the record's actions run, from its row. */
     const recordRun = (record: ResourceRecord) =>
         recordActionRun(
             {
@@ -700,7 +668,7 @@ function ListTable({
     versions.current = recordVersions;
     const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
     const rowsByKey = new Map(shownRows.map((row) => [row.id, row]));
-    /** Whether a click on the row of `record` does something besides following its link. */
+    // Whether a click on the row does something besides following its link.
     const clicks = (record: ResourceRecord, canSelect: boolean) =>
         (recordClick === 'select' && canSelect) ||
         (recordClick === 'expand' && expands) ||
@@ -854,26 +822,22 @@ function ListTable({
         </Suspense>
     );
 
-    /** Cards of placeholders in the place of the records, while a visit loads them or their cards' code loads. */
     const cardsLoading = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
 
-    /**
-     * The rows or cards of a list that scrolls infinitely, which load the next page as their end shows. The scroll comes
-     * with the table's own code: a lazy one would mount the rows again once it loaded, taking the focus out of them.
-     */
+    // The scroll comes with the table's own code: a lazy one would mount the rows again as it loaded, taking the focus.
     const scrolled = (content: ReactNode) =>
         infinite ? <DataTableScroll props={RECORD_PROPS}>{content}</DataTableScroll> : content;
 
     const heading = resource.table.heading;
 
-    /** The View button and what it opens, with the filters too on a narrow list, whose button counts those that apply. */
+    // A narrow list's View button holds the filters too, and counts those that apply.
     const view = (place: 'narrow' | 'wide', className?: string) => (
         <Popover
             open={viewOpen === place}
             onOpenChange={(open) => setViewOpen(open ? place : null)}
             presentation={narrow ? 'sheet' : 'popover'}
         >
-            <PopoverTrigger render={<Button variant="outline" className={className} />}>
+            <PopoverTrigger render={<Button variant="outline" className={cn('h-control', className)} />}>
                 <Settings2Icon aria-hidden="true" />
                 {t('table.view')}
                 {place === 'narrow' && activeFilters > 0 && (
@@ -919,13 +883,8 @@ function ListTable({
 
     const listBody = (
         <>
-            {/*
-             * The toolbar, on one row at every width: the search, the toolbar's actions, which move into a "More" menu
-             * as the row narrows, then the Filters and View buttons, or on a narrow list a View button that holds the
-             * filters too. While records are selected, the selection bar takes the row's place, at the row's own
-             * height, one control high, so that nothing under it moves.
-             */}
-            <div className="flex min-h-(--control-h) min-w-0 items-center gap-2">
+            {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. */}
+            <div className="flex min-h-control min-w-0 items-center gap-2">
                 {!selecting && <RenderHook hook="tableToolbarStart" />}
                 {!selecting && resource.table.searchable && (
                     <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">
@@ -939,7 +898,7 @@ function ListTable({
                             placeholder={searchPlaceholder(resource.table, t, panel.locale)}
                             aria-label={t('table.search')}
                             maxLength={1000}
-                            className="ps-8"
+                            className={cn('h-control ps-8', fieldSurface)}
                         />
                     </div>
                 )}
@@ -1016,7 +975,7 @@ function ListTable({
                             placeholder={t('table.search_column', { label: column.label })}
                             aria-label={t('table.search_column', { label: column.label })}
                             maxLength={1000}
-                            className="max-w-48 min-w-0 flex-1 basis-32"
+                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32', fieldSurface)}
                         />
                     ))}
                 </div>
@@ -1073,7 +1032,7 @@ function ListTable({
                         ) : loading ? (
                             cardsLoading
                         ) : (
-                            <div className="rounded-lg border">{empty}</div>
+                            <div className="rounded-xl border bg-card">{empty}</div>
                         )}
                     </RowsContext>
                 ) : (
@@ -1171,7 +1130,9 @@ function ListTable({
                     className="gap-4"
                 >
                     <Suspense
-                        fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
+                        fallback={
+                            <Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-13.25" />
+                        }
                     >
                         <DataTableTabs
                             tabs={tabs}

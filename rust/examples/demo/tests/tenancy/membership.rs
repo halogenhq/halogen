@@ -5,6 +5,7 @@
 use app::admin::pages::{NewPublication, RegisterPublicationPage};
 use app::admin::resources::PostResource;
 use app::models::{Post, Publication, Role, User};
+use halogen::ai::Scope;
 use halogen::testing::prelude::*;
 use laravel::http::Method;
 use laravel::model::create;
@@ -65,12 +66,17 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         })
         .collect();
     assert!(routes.len() > 50, "the panel's routes under a title: {}", routes.len());
+    // MCP and the API ignore the panel session. The writer's token reaches no further than the writer.
+    let token = app.halogen().access_token(&writer).scopes(Scope::ALL).create().await?;
+    let api = format!("/admin/{}/api", anvil.slug);
+    let mcp = format!("/admin/{}/mcp", anvil.slug);
     for (method, path) in routes {
-        let response = app
-            .request(method.clone(), &path)
-            .header("accept", "application/json")
-            .acting_as_staff(&writer)
-            .await;
+        let request = app.request(method.clone(), &path).header("accept", "application/json");
+        let response = if path == mcp || path.starts_with(&api) {
+            request.token(&token).await
+        } else {
+            request.acting_as_staff(&writer).await
+        };
         assert_eq!(response.status(), 404, "{method} {path}");
     }
     assert_eq!(Post::find_or_fail(theirs.id).await?.title, "Rust on the RP2350");
@@ -85,6 +91,33 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
     let page = page.assert_halogen();
     page.equals("panel.tenant.name", "The Forge");
     assert!(other_titles(&page).await.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn mcp_and_the_api_answer_an_unreachable_title_as_a_missing_one(app: Application) -> laravel::Result<()> {
+    let anvil = anvil().await?;
+    let writer = staff(Role::Author).await?;
+    let token = app.halogen().access_token(&writer).create().await?;
+
+    for (method, route) in [(Method::POST, "mcp"), (Method::GET, "api/posts")] {
+        let request = |slug: &str| {
+            app.request(method.clone(), format!("/admin/{slug}/{route}"))
+                .header("accept", "application/json")
+        };
+        for slug in [anvil.slug.as_str(), "press"] {
+            request(slug)
+                .acting_as_staff(&writer)
+                .await
+                .assert_status(401)
+                .assert_header_contains("www-authenticate", "Bearer ");
+        }
+        let hidden = request(&anvil.slug).token(&token).await;
+        let missing = request("press").token(&token).await;
+        hidden.assert_not_found();
+        missing.assert_not_found();
+        assert_eq!(hidden.text(), missing.text(), "{route}");
+    }
     Ok(())
 }
 

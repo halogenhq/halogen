@@ -108,7 +108,7 @@ describe("a host's page", () => {
         ]);
         render(createElement(Plain as ComponentType<typeof props>, props));
         const nav = await screen.findByRole('navigation', { name: 'Pages' });
-        expect(within(nav).getByRole('link', { current: 'page' }).textContent).toBe('Calendar');
+        expect(within(nav).getByRole('tab', { current: 'page' }).textContent).toBe('Calendar');
         expect(screen.getByText('Plain')).toBeTruthy();
 
         const own = await hostPage('CalendarPage', [], cluster);

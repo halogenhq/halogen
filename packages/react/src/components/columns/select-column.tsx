@@ -2,6 +2,7 @@ import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core
 import { useId, useState, type Ref } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
+import { fieldSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** What a cleared choice reads as, unless the column has a placeholder of its own. */
@@ -81,6 +83,7 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                             showTrigger={false}
                             placeholder={t('forms.fields.select.search')}
                             aria-label={t('table.filters.search', { label: column.label })}
+                            className={fieldSurface}
                         />
                         <ComboboxEmpty>{t('forms.fields.select.empty')}</ComboboxEmpty>
                         <ComboboxList>
@@ -98,7 +101,12 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     return (
         <CellControl error={error}>
             <Select items={items} value={chosen} onValueChange={choose} disabled={disabled}>
-                <SelectTrigger size="sm" aria-label={column.label} aria-invalid={!!error} className="w-full">
+                <SelectTrigger
+                    size="sm"
+                    aria-label={column.label}
+                    aria-invalid={!!error}
+                    className={cn('w-full', fieldSurface)}
+                >
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -184,6 +192,7 @@ function RelationshipCell({
                             showTrigger={false}
                             placeholder={t('forms.fields.select.search')}
                             aria-label={t('table.filters.search', { label: column.label })}
+                            className={fieldSurface}
                         />
                     )}
                     <ComboboxEmpty>
@@ -230,7 +239,7 @@ function CellTrigger({
                 <Button
                     variant="outline"
                     size="sm"
-                    className="w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal"
+                    className={cn('w-full justify-between border-input bg-transparent font-normal', fieldSurface)}
                 />
             }
         >

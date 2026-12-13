@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::validation::{self, Message, Rule, RuleError, ValidationRule};
 
-use crate::form::{Field, field};
+use crate::form::{Field, FormValue, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, ColorFormat};
 
@@ -40,6 +40,7 @@ impl<M> ColorPicker<M> {
         C::Value: Text,
     {
         let mut field = Field::of(&column, <C::Value as Text>::NULLABLE);
+        field.set_json_schema(<String as FormValue>::json_schema);
         field.rules_mut().hex_color();
         Self {
             field,

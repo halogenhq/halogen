@@ -1,7 +1,7 @@
 import type { ImageColumn } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
 import { Placeholder } from '@/components/columns/placeholder';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** How far a stacked image overlaps the one before it, and the width of its ring, in pixels, by default. */

@@ -11,8 +11,7 @@ import {
     type TableDensity,
     type TableLayout,
 } from '@halogenhq/core';
-import { cn } from 'cn';
-import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, PinIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -24,12 +23,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
 
-/** How much an arrow key in a column's width field changes it, in pixels. */
+// How much an arrow key in a column's width field changes it, in pixels.
 const WIDTH_STEP = 16;
 
-/** The classes that list the columns in the number of columns the table asks for, as the manager has room for them. */
 const GRID_COLUMNS: Record<number, string> = {
     1: '',
     2: '@xl:grid-cols-2',
@@ -37,7 +37,6 @@ const GRID_COLUMNS: Record<number, string> = {
     4: '@xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4',
 };
 
-/** The dropdown's width for each number of columns, from the panel's container widths, within the room beside it. */
 const DROPDOWN_WIDTHS: Record<number, string> = {
     1: 'w-sm',
     2: 'w-3xl',
@@ -45,7 +44,6 @@ const DROPDOWN_WIDTHS: Record<number, string> = {
     4: 'w-7xl',
 };
 
-/** The modal's width for each number of columns. */
 const MODAL_WIDTHS: Record<number, string> = {
     1: 'sm:max-w-md',
     2: 'sm:max-w-3xl',
@@ -54,32 +52,21 @@ const MODAL_WIDTHS: Record<number, string> = {
 };
 
 type Props = {
-    /** The schema's columns. */
     columns: Column[];
     layout: TableLayout;
-    /** The layout that the viewer hasn't changed, which Reset returns to. */
+    // What Reset returns to.
     defaultLayout: TableLayout;
-    /** Where the manager opens, and in how many columns it lists the table's. */
     managerLayout?: ColumnManagerLayout;
     managerColumns?: number;
-    /** The width that a column renders at, in pixels, which pinning it keeps. */
+    // Pinning a column keeps the width it renders at.
     measure: (id: string) => number | undefined;
-    /** The column that names each row, which the table keeps after the pinned ones while the viewer doesn't pin it. */
+    // The table keeps the column that names each row after the pinned ones while the viewer doesn't pin it.
     title?: string;
     onApply: (layout: TableLayout) => void;
     className?: string;
 };
 
-/**
- * The viewer's own layout of a table: each toggleable column shown or hidden, each column pinned at the start or not,
- * moved up or down and given a width, and the rows' density. The changes wait in a draft until Apply, so the table
- * doesn't jump at each click, and Reset returns the draft to the table's own layout. Apply closes the manager and
- * hands the table the draft once it has closed, so the table's new layout renders after the manager's exit rather
- * than during it, which a slow device would otherwise spend on the table while the manager stays on the page. It opens as a dropdown, or as a
- * modal for a table with many columns. Every control is a button, a checkbox or a field, so a pointer, a keyboard and a
- * screen reader can each change all of it, and each icon's button shows its name on hover and focus. The columns show
- * in the table's order, with the title that the table keeps in view after the pinned ones, as kept.
- */
+// Apply hands the table the draft once the manager has closed, so the table's new layout renders after the exit.
 export function ColumnManager({
     columns,
     layout,
@@ -116,7 +103,6 @@ export function ColumnManager({
     useEffect(() => () => leave(), []);
     const trigger = (
         <Button variant="outline" className={className}>
-            <Columns3Icon />
             {t('table.columns')}
         </Button>
     );
@@ -143,7 +129,6 @@ export function ColumnManager({
         return (
             <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
                 <Button variant="outline" className={className} aria-haspopup="dialog" onClick={() => change(true)}>
-                    <Columns3Icon />
                     {t('table.columns')}
                 </Button>
                 <ResponsiveDialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
@@ -180,10 +165,6 @@ type DraftProps = {
     onChange: (layout: TableLayout) => void;
 };
 
-/**
- * The draft's columns, in the order they show, then its density. The title that the table keeps after the pinned
- * columns shows there, pinned, and neither pins nor moves.
- */
 function Draft({ columns, draft, gridColumns, measure, title, onChange }: DraftProps) {
     const t = useTranslator();
     const id = useId();
@@ -263,7 +244,6 @@ function Draft({ columns, draft, gridColumns, measure, title, onChange }: DraftP
     );
 }
 
-/** The columns in `ordered` with `kept`, when the table keeps one, right after the `pinned` ones. */
 function withKept(ordered: string[], pinned: string[], kept: string | undefined) {
     if (kept === undefined) return ordered;
     const rest = ordered.filter((name) => name !== kept);
@@ -271,10 +251,7 @@ function withKept(ordered: string[], pinned: string[], kept: string | undefined)
     return [...rest.slice(0, at), kept, ...rest.slice(at)];
 }
 
-/**
- * A button that shows only its icon, named by `label`, which its tooltip shows on hover and focus, disabled ones
- * included, which keep the focus so that their tooltip shows.
- */
+// Disabled ones keep the focus, so that their tooltip shows.
 function IconButton({
     label,
     children,
@@ -294,7 +271,6 @@ function IconButton({
 
 type ButtonsProps = { isDefault: boolean; isChanged: boolean; onReset: () => void; onApply: () => void };
 
-/** Reset, which the table's own layout disables, and Apply, which an unchanged draft disables. */
 function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): ReactNode {
     const t = useTranslator();
     return (
@@ -309,7 +285,6 @@ function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): Reac
     );
 }
 
-/** Whether two layouts lay the table out alike. */
 function same(one: TableLayout, other: TableLayout) {
     return JSON.stringify(one) === JSON.stringify(other);
 }
@@ -321,10 +296,7 @@ type WidthFieldProps = {
     onChange: (width: number | undefined) => void;
 };
 
-/**
- * A column's width in pixels, which goes into the draft on Enter or when the field loses the focus. An empty field
- * gives the column its own width again.
- */
+// An empty field gives the column its own width again.
 function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
     const [typed, setTyped] = useState<string | null>(null);
     const commit = () => {
@@ -346,7 +318,7 @@ function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
             onValueChange={setTyped}
             onBlur={commit}
             onKeyDown={(event) => event.key === 'Enter' && commit()}
-            className="h-(--control-h-sm) w-20 px-2 text-xs"
+            className={cn('h-control-sm w-20 px-2 text-xs', fieldSurface)}
         />
     );
 }

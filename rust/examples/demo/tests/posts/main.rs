@@ -7,6 +7,7 @@
 mod support;
 
 mod actions;
+mod api;
 mod archive;
 mod bulk_actions;
 mod collaboration;
@@ -19,6 +20,7 @@ mod fields;
 mod form;
 mod import;
 mod infolist;
+mod mcp;
 mod notifications;
 mod option_forms;
 mod page_actions;

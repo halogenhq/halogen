@@ -3,8 +3,10 @@ use std::marker::PhantomData;
 use laravel::time::ToSpan;
 use laravel::time::civil::{Date, DateTime, Time};
 use laravel::time::tz::TimeZone;
+use schemars::Schema;
 use serde_json::Value;
 
+use crate::form::json_schema::string_matching;
 use crate::i18n;
 use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
 use crate::schema;
@@ -171,6 +173,21 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
 
     /// A range of valid ends keeps the records between them. A range with an invalid end, with a
     /// time on a filter that takes none, or without any end, is ignored.
+    /// `from..until`, either of which may be left out, each a day such as `2026-01-31`, with a
+    /// filter that takes [`time`](DateFilter::time)s, or a minute such as `2026-01-31T17:30`.
+    fn json_schema(&self) -> Schema {
+        let end = match self.time {
+            true => "[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9]{2}:[0-9]{2})?",
+            false => "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+        };
+        let mut range = string_matching(&format!("(?:{end})?\\.\\.(?:{end})?"));
+        range.insert(
+            "description".into(),
+            "The range `from..until`, inclusive, either end of which may be left out.".into(),
+        );
+        range
+    }
+
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
         let (from, until) = value.as_str()?.split_once("..")?;

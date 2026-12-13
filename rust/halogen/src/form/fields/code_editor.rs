@@ -1,9 +1,9 @@
 use std::marker::PhantomData;
 
 use laravel::validation::Rule;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::form::{Field, RuleKind, field};
+use crate::form::{Field, FormValue, RuleKind, field, json_schema};
 use crate::model_column::{Code, ModelColumn};
 use crate::schema::{self, Language};
 
@@ -46,6 +46,10 @@ impl<M> CodeEditor<M> {
     {
         let json = <C::Value as Code>::JSON;
         let mut field = Field::of(&column, <C::Value as Code>::NULLABLE);
+        field.set_json_schema(match json {
+            true => || json_schema::schema(json!({ "type": "string", "contentMediaType": "application/json" })),
+            false => <String as FormValue>::json_schema,
+        });
         if json {
             field.rules_mut().add(RuleKind::Json, Rule::json());
             field.add_format(|value| match value {

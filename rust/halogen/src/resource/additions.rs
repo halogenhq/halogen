@@ -13,7 +13,7 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
+    BoxFuture, Exposure, FormRecord, IndexRecords, Narrowing, PageHeader, PageHeaders, ParentRecord, RecordAbility,
     RecordLessPage, RecordOptions, Resource, ResourceActions, ResourceActivityLog, ResourceAuthorization,
     ResourceDiscussions, ResourceExports, ResourceGlobalSearch, ResourceIdentity, ResourceImports, ResourceNavigation,
     ResourceReads, ResourceSchema, ResourceTenancy, ResourceWrites, TableActions, TableQuery,
@@ -669,6 +669,14 @@ impl<U: Send + Sync + 'static> ResourceSchema<U> for Added<U> {
     fn footer_widgets(&self) -> &[WidgetConfiguration<U>] {
         self.inner.schema().footer_widgets()
     }
+
+    fn mcp_access(&self) -> &Exposure {
+        self.inner.schema().mcp_access()
+    }
+
+    fn api_access(&self) -> &Exposure {
+        self.inner.schema().api_access()
+    }
 }
 
 impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
@@ -1025,7 +1033,7 @@ impl<U: Send + Sync + 'static> ResourceActions<U> for Added<U> {
         self.inner.actions().undo_offer(user, key, undo)
     }
 
-    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, ()> {
+    fn queue_run<'a>(&'a self, user: &'a U, run: QueuedRun) -> BoxFuture<'a, laravel::queue::BatchId> {
         self.inner.actions().queue_run(user, run)
     }
 }

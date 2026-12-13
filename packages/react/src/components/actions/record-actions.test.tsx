@@ -479,7 +479,7 @@ describe('RecordActions', () => {
         expect(dialog.querySelector('.section-card')).toBeNull();
     });
 
-    it("warns with an icon in a danger action's confirmation alone, in the action's colour (U16)", async () => {
+    it("warns with an icon in a danger action's confirmation alone, drawn in its colour beside the heading (U16)", async () => {
         vi.spyOn(router, 'post').mockImplementation(() => {});
         renderActions([publish], { publish: {} });
         await act(async () => {
@@ -487,17 +487,37 @@ describe('RecordActions', () => {
         });
         const confirmation = await screen.findByRole('alertdialog');
         expect(confirmation.querySelector('[data-slot="alert-dialog-media"], svg[aria-hidden]')).toBeNull();
+        // The registry's filled band under the buttons gives way to the dialog's own surface.
+        expect(confirmation.classList).toContain('modal');
         cleanup();
 
         renderActions([destroy], { delete: {} });
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const media = (await screen.findByRole('alertdialog')).querySelector('[data-slot="alert-dialog-media"]');
-        expect(media?.className).toContain('bg-danger-subtle');
-        expect(media?.querySelector('svg')).not.toBeNull();
-        // The header's columns start beside the icon rather than share the wider dialog's width (UX-077).
-        expect(media?.parentElement?.className).toContain('sm:has-data-[slot=alert-dialog-media]:justify-start');
+        const warning = await screen.findByRole('alertdialog');
+        expect(warning.querySelector('[data-slot="alert-dialog-media"], .rounded-full')).toBeNull();
+        const icon = within(warning).getByRole('heading').querySelector('svg');
+        expect(icon?.getAttribute('aria-hidden')).toBe('true');
+        expect(icon?.getAttribute('class')).toContain('text-danger-text');
+    });
+
+    it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {
+        const sticky = { ...changeAuthor, slideOver: false, stickyModalFooter: true };
+        renderActions([sticky], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.classList).toContain('modal');
+        expect(dialog.hasAttribute('data-body-scrolls')).toBe(true);
+        cleanup();
+
+        renderActions([{ ...changeAuthor, slideOver: false }], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        expect((await screen.findByRole('dialog')).hasAttribute('data-body-scrolls')).toBe(false);
     });
 
     it("shows an action's form in a dialog from sm up and in a bottom sheet below it (U16)", async () => {
@@ -642,6 +662,63 @@ describe('ActionTrigger', () => {
         expect(triggerClasses({ ...archive, color, icon: 'pencil' }, 'iconButton')).toContain(`text-${color}-text`);
     });
 
+    // P72 audit 6: a row's action recedes unless its color means something.
+    it('draws a link without a color as a neutral ghost button, which names no color', () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" running={false} onRun={() => {}} />);
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        expect(trigger.className).toContain('hover:bg-muted');
+        expect(trigger.className).not.toMatch(/text-primary|underline-offset|(^|\s)px-0(\s|$)/);
+        expect(trigger.getAttribute('data-halogen-button')).toBe('link');
+        expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
+    });
+
+    // P72 audit 14: a built-in's icon stands for its label or marks a menu's item; beside a label it says nothing more.
+    it("draws a built-in's icon on an icon button and in a menu, never beside its label, and a host's everywhere", async () => {
+        const icon = (view: ActionView, action: Action = edit) => {
+            render(<ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />);
+            const svg = screen.getByRole('button', { name: action.label }).querySelector('svg');
+            cleanup();
+            return svg !== null;
+        };
+        expect(icon('button')).toBe(false);
+        expect(icon('link')).toBe(false);
+        expect(icon('iconButton')).toBe(true);
+        expect(icon('button', { ...edit, labeledFrom: 'md' })).toBe(true);
+        expect(icon('button', { ...archive, icon: 'pencil' })).toBe(true);
+        renderActions([{ group: [edit] }], { edit: { url: 'https://app.test/admin/posts/1/edit' } });
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        expect((await screen.findByRole('menuitem', { name: 'Edit' })).querySelector('svg')).not.toBeNull();
+    });
+
+    // A field's hint is a line of text: its action keeps that height, and its hit area takes a coarse pointer's target.
+    it('keeps an inline trigger a line high, with its target in its hit area', () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" inline running={false} onRun={() => {}} />);
+        const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['h-6', 'relative', 'hit-area']));
+        expect(classes).not.toContain('h-control-sm');
+    });
+
+    // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
+    it.each([
+        ['sm', 'button', 'h-7', 'h-control-sm'],
+        ['md', 'button', 'h-8', 'h-control'],
+        ['lg', 'button', 'h-9', 'h-control-lg'],
+        ['sm', 'link', 'h-7', 'h-control-sm'],
+        ['sm', 'iconButton', 'size-7', 'size-control-sm'],
+        ['md', 'iconButton', 'size-8', 'size-control'],
+    ] as const)('sizes a %s %s by its registry size and the density token', (size, view, registry, token) => {
+        const classes = triggerClasses({ ...archive, icon: 'pencil', size }, view).split(' ');
+        expect(classes).toContain(registry);
+        expect(classes).toContain(token);
+    });
+
+    it("sizes a trigger without a size as a row's, which its place may raise", () => {
+        const classes = triggerClasses(archive, 'button').split(' ');
+        expect(classes).toContain('h-7');
+        expect(classes).toContain('h-control-sm');
+        expect(triggerClasses({ ...archive, size: 'xs' }, 'button')).not.toContain('control');
+    });
+
     it.each(COLORS)('tints a badge in %s, and in gray without a color', (color) => {
         expect(triggerClasses({ ...archive, color }, 'badge')).toContain(`bg-${color}-subtle text-${color}-text`);
         expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
@@ -665,6 +742,7 @@ describe('ActionTrigger', () => {
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
         expect(trigger.className).toContain('h-9');
+        expect(trigger.className).toContain('h-control-lg');
         expect(trigger.firstElementChild?.textContent).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;

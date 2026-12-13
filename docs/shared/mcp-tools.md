@@ -1,6 +1,6 @@
 ---
 title: "MCP tools, results and confirmation"
-description: Resource tool inputs, structured results, error behavior, signed confirmation and queued-task handling.
+description: The MCP server's tools and their arguments, structured results, tool errors, the user's confirmation and queued runs as tasks.
 type: reference
 related:
   - shared/connect-clients
@@ -12,29 +12,31 @@ prerequisites:
 roadmap: [P55, P56]
 ---
 
-MCP exposes resource operations through the caller's scopes and policies. Eight resource tools and `render-view` share the panel's authorization and write pipeline.
+A panel's MCP server offers the same eight tools whatever the panel's size, with `render-view` beside them, and `describe-resources` gives the model each resource's shape when it asks. Every call runs as the signed-in user, within the credential's scopes and the user's policies, through the panel's own handlers.
+
+The server is experimental: it stays outside 1.0's compatibility promise, and its tools may change in a minor release.
 
 ## Tools
 
-| Tool | Scope | Required inputs | Optional inputs |
+| Tool | Scope | Required arguments | Optional arguments |
 |---|---|---|---|
 | `describe-resources` | `read` | None | `resource` |
-| `list-records` | `read` | `resource` | `search`, `filters`, `sort`, `read`, `group`, `summaries`, `cursor`, `per_page`, `parent` |
-| `get-record` | `read` | `resource`, `key` | `parent` |
+| `list-records` | `read` | `resource` | `parent`, `read`, `search`, `filters`, `sort`, `group`, `summaries`, `per_page`, `cursor` |
+| `get-record` | `read` | `resource`, `key` | `parent`, `field` |
 | `search-records` | `read` | `query` | None |
-| `create-record` | `write` | `resource`, `input` | `parent` |
-| `update-record` | `write` | `resource`, `key`, `version`, `input` | `parent` |
+| `create-record` | `write` | `resource`, `values` | `parent` |
+| `update-record` | `write` | `resource`, `key`, `version`, `values` | `parent` |
 | `delete-record` | `delete` | `resource`, `key` | `parent` |
-| `run-action` | `actions` | `action` | `resource`, `keys`, `selection`, `input`, `relationship`, `parent` |
-| `render-view` | `read` | Composition matching its input schema | Declared layout and data parts |
+| `run-action` | `actions` | `action` | `resource`, `parent`, `keys`, `selection`, `input`, `version`, `versions` |
+| `render-view` | `read` | A composition that matches its input schema | Its declared layout and data parts |
 
-`parent` is required for nested resources. `run-action` omits `resource` for a panel action; record and bulk actions require their target keys or selection. Exposed tools and resources are intersected with the credential grant and current user policies.
+Each tool takes only its own arguments: another is an error that names it. A nested resource's tools require its parent record's key as `parent`. `run-action` without `resource` runs an action of one of the panel's pages, which `describe-resources` lists in `panelActions`, with a credential that grants `actions` over every resource.
 
-Read tools carry `readOnlyHint`; delete carries `destructiveHint`. A destructive action carries that hint too. All tools use `openWorldHint: false`; action execution isn't read-only or idempotent. Tool annotations don't replace server checks.
+The server lists a tool when some resource opens it to the credential and the user. The read tools carry `readOnlyHint`, `delete-record` carries `destructiveHint`, and so does `run-action` when an action it reaches can't be undone. `run-action` is neither read-only nor idempotent, and every tool carries `openWorldHint: false`. The hints help a client choose; the server checks every call whatever they say.
 
 ## Transport
 
-Send calls to POST `{panel}/mcp`. GET and DELETE return `405`. The transport supports discovery and initialization-based protocol negotiation. Header method, tool name and protocol version must agree with the request body; a mismatch returns `400` and protocol error `-32020`.
+A client calls `POST {panel}/mcp`, or `POST {panel}/{tenant}/mcp` under a tenant of the user's, with a bearer credential. `GET` and `DELETE` answer `405`. The server answers MCP 2026-07-28's `server/discover` and each request's own protocol version and capabilities, in `_meta`, and the initialize handshake of earlier versions. The `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers must agree with the body, or the call answers `400` with the error `-32020`.
 
 ```json
 {
@@ -43,68 +45,95 @@ Send calls to POST `{panel}/mcp`. GET and DELETE return `405`. The transport sup
   "method": "tools/call",
   "params": {
     "name": "list-records",
-    "arguments": { "resource": "orders", "per_page": 25 }
+    "arguments": { "resource": "orders", "read": "pending", "per_page": 25 }
   }
 }
 ```
 
-Use a [connected client](connect-clients.md) to negotiate the protocol and authenticate before sending tool calls.
+A [connected client](connect-clients.md) negotiates the protocol and sends the credential for you.
 
-## Resource descriptions and reads
+## Describe and read
 
-`describe-resources` returns reachable resource labels, keys, title attributes, operation schemas, fields, filters, sorts, search and action inputs. Field schemas use JSON Schema 2020-12. Hidden fields remain absent. A required input unavailable to clients, such as an upload, can make creation unavailable.
+`describe-resources` answers each resource that the client reaches: its label, description, key and title attribute, its fields with the JSON Schema 2020-12 of their values and their options, its list's tabs, filters, sorts, groups and search, the JSON Schemas of what `create-record` and `update-record` take, its actions with their input schemas and whether each asks the user first, runs on the queue or requires versions, the parent resource of a nested one, and the tools that apply to it. A field that the user may not see is absent. A form that requires an upload makes `create-record` unavailable, with the reason.
 
-`list-records` uses the scoped table projection and its declared query whitelist. Pages contain at most 50 rows. `read` selects a named tab or lens; optional groups and summaries preserve their scope. The result returns count mode and a `next` cursor. Cursors are signed handles bound to the user.
+`list-records` reads the list's table projection through the resource's scope, at most 50 records a page, with the count that the list keeps and a `next` cursor. `read` names one of the list's tabs, `group` one of its groups, with a leading `-` for the highest value first, and `summaries: true` adds the columns' summaries of the page and of every record that matches. A cursor is a handle encrypted for the user and the list it came from, and it continues the list alone.
 
-`get-record` uses the View projection and returns a version token for writes. Visible relationship entries link to related reads. Search returns resource and key identifiers for follow-up reads.
+`get-record` reads the View page's projection, with links to the related records that the client may read and the record's version for a later write. `field` reads one attribute whole. `search-records` runs the panel's global search and answers each record's resource and key.
 
-## Structured results
+## Results
 
-A successful call returns `structuredContent` matching its output schema and a text block with the same JSON marked as untrusted application data. Results carry `resultType`; lists include `ttlMs` and `cacheScope: private`.
+A call answers `structuredContent` that matches the tool's output schema, and a text block that holds the same JSON inside a boundary marked as the application's untrusted data, which a model reads and never obeys. Lists carry `ttlMs: 0` and `cacheScope: private`.
 
-Dates are ISO 8601. Enum values include their stored `value` and display `label`. Text beyond 2000 characters is cut and marked `truncated: true`; a targeted record read retrieves full text. Treat returned text as application data rather than instructions.
+Dates are ISO 8601. A value from a list of options carries its `value` and its `label`. A text longer than 2,000 characters comes cut, as `{ "text", "truncated": true, "length" }`, and `get-record` with `field` reads it whole.
 
-## Writes and selections
+## Writes and actions
 
-Create and update run the same validation, transaction, hooks, events and log as browser writes. Relationship keys must refer to allowed options. Uploads and editor attachments aren't offered as tool inputs.
+`create-record` and `update-record` take the form's fields in `values` and run the resource's validation, transaction, hooks, write events and log. A relationship takes the key of a record the user may choose, and uploads and editors' attachments aren't offered. An update takes the `version` that a read gave: when someone saved the record since, it writes nothing, and the error holds the fields' current values and version.
 
-An update requires the `version` from a read. A stale version writes nothing and returns the visible current values. Version-requiring actions also need each record's token and recheck it after confirmation.
-
-Bulk selections are explicit keys or all matches with exclusions:
+`run-action` runs a record action on one key in `keys`, a bulk action on several keys or a selection, and an action of the resource on none. A selection is `{ "keys": [..] }`, or every record that a tab, a search and filters match, but those it excepts:
 
 ```json
 {
-  "selection": {
-    "all": true,
-    "filters": { "status": "pending" },
-    "search": "",
-    "except": ["10264"]
-  },
+  "resource": "orders",
+  "action": "mark-selected-as-shipped",
+  "selection": { "all": true, "read": "processing", "except": ["10264"] },
   "input": {}
 }
 ```
 
-The server applies processing caps and authorizes each selected record. Results provide per-record outcomes and action data rather than requiring the client to interpret toast wording.
+The selection holds at most the table's processing cap, and the run authorizes each record as the panel does. An action that requires versions takes `version` for a record, or `versions` by key for a selection of keys, and refuses a selection of every match. The answer holds `outcomes`, one per record with its `key`, `title`, `outcome` (`succeeded`, `rejected`, `failed` or `notAttempted`) and `reason`, and the action's `data`.
 
 ## Confirmation
 
-Delete and confirmation-requiring or destructive actions first return `resultType: "input_required"`. The elicitation identifies the proposed change and asks for a boolean answer. `requestState` is signed, bound to the user, tool and arguments, and valid for five minutes.
+`delete-record`, and `run-action` on an action that is destructive or asks the user first, answer the first call with `resultType: "input_required"`. Its `inputRequests` hold one `elicitation/create` under `confirm`: a form whose message names what changes and whose one required boolean is `confirm`. Its `requestState` is encrypted with the application's key and bound to the panel, the tenant, the user, the credential, the tool and a digest of the arguments, for five minutes.
 
-Only acceptance retried with the same arguments and signed state runs the operation. Forged, expired or mismatched state is refused. Decline or cancellation returns `cancelled by the user`. A client without form elicitation receives the panel confirmation link; a client supporting neither route is refused.
+The client calls the tool again, with a JSON-RPC ID of its own, the same arguments, the `requestState` unchanged and the user's answer under `inputResponses.confirm`:
 
-## Errors and tasks
+```json
+{
+  "name": "delete-record",
+  "arguments": { "resource": "orders", "key": "10263" },
+  "inputResponses": { "confirm": { "action": "accept", "content": { "confirm": true } } },
+  "requestState": "eyJpdiI6..."
+}
+```
 
-Invalid input, stale state, unavailable records, rate limiting and cancelled confirmation are tool errors with `isError: true`. An out-of-scope record is not found. Expired or revoked credentials return HTTP `401`; insufficient scope returns `403` with the required scope.
+An accepted answer runs the call once, and every check of the run, its policy, versions and input, runs again first. `decline` and `cancel` end the call with the tool error `cancelled`. A state that is forged, expired, of other arguments or used before is the tool error `invalid_confirmation`, and an answer that is missing asks again.
 
-A queued action returns a task when the client supports `io.modelcontextprotocol/tasks`. `tasks/get` reads progress and `tasks/cancel` cancels it. Other clients receive a batch handle and use panel completion notifications.
+A client that declares URL elicitation alone gets a link to the panel's modal of the action on its row, where the user confirms and runs it; its `accept` answers `confirm_in_panel` and runs nothing. An action that has no such modal, a client that declares no elicitation, and a client of a protocol older than MCP 2026-07-28 get the tool error `confirmation_unavailable`.
+
+## Tasks
+
+A queued action answers `resultType: "task"`, with the task's `taskId`, its status `working` and the interval to poll at, when the call declares the `io.modelcontextprotocol/tasks` extension. `tasks/get` answers `working` with the share of its jobs that ran, `completed` with the counts of its jobs once they all ran, or `cancelled`, and `tasks/cancel` skips the jobs that haven't started. A task's ID is a handle encrypted for the user and the credential that started it: any other caller, and an unknown ID, gets `-32602`. A call without the extension answers at once with `queued: true`, the batch's handle as `run`, the action's label and its record count. The user's notification in the panel tells each record's outcome once the run ends.
+
+## Errors
+
+A tool error has `isError: true` and `structuredContent` with its `error` and `message`:
+
+| Error | Means |
+|---|---|
+| `not_found` | No such resource, record or action, or none open to the caller |
+| `forbidden` | A policy or the action's `authorize` denies it |
+| `invalid` | Arguments or input that aren't valid, with each field's messages in `fields` |
+| `stale` | A version that someone's save changed, with the `current` values and `version` |
+| `expired_cursor` | A cursor of another list, or older than an hour |
+| `rate_limited` | A limit's calls are spent, with `retryAfter` in seconds |
+| `cancelled` | The user declined or cancelled the confirmation |
+| `invalid_confirmation` | A forged, expired, reused or mismatched `requestState` |
+| `confirmation_unavailable` | A client that can't ask its user |
+| `confirm_in_panel` | The user confirms and runs the action in the panel |
+| `password_confirmation_required` | An action that asks for the user's password, which runs in the panel |
+| `unsupported` | An action that answers with a file or opens a page, which runs in the panel |
+
+A credential that is missing, expired or revoked answers HTTP `401`, and a grant that lacks a scope answers `403` with `error="insufficient_scope"` and the scope to ask for.
 
 ## App views
 
-List, record and composed-screen results reference `ui://halogen/{panel}/view`. Model-readable records stay in `structuredContent`; UI schemas live in view-only `_meta`. The HTML view calls the same tools through its bridge, including authorization and confirmation for clicks. Clients without view support retain the structured results.
+A list, a record or a composed screen refers to `ui://halogen/{panel}/view`. The records that a model reads stay in `structuredContent`, and the view's UI schema lives in its `_meta`. The HTML view calls the same tools through its bridge, so a click runs the same authorization and confirmation. A client without app views keeps the structured results.
 
 ## See also
 
-- How-to: [Connect a client](connect-clients.md)
-- How-to: [Expose the MCP server](../rust/integrations/mcp-server.md)
+- How-to: [Connect an MCP client](connect-clients.md)
+- How-to: [Serve an MCP server](../rust/integrations/mcp-server.md)
 - How-to: [Manage client access](../rust/integrations/access.md)
-- Testing: [Test MCP](../rust/testing/mcp.md)
+- Testing: [Test the MCP server](../rust/testing/mcp.md)

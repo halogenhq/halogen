@@ -28,12 +28,12 @@ use crate::entries::Infolist;
 use crate::events::{ActionRan, BulkActionRan, FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Operation, StoredFiles};
 use crate::http::PanelUser;
-use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, origin, to_wire};
+use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, Owner, RelationManager};
 use crate::resource::{
-    Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions, RecordPage,
-    SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
+    Abilities, BoxFuture, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions,
+    RecordPage, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -887,6 +887,12 @@ impl<R: StoreResource> ResourceSchema<R::User> for R {
     fn relation_managers(&self) -> &[RelationManager<R::User>] {
         &[]
     }
+
+    // D49: an AI client reads what the user may read, unless the resource closes it.
+    fn mcp_access(&self) -> &Exposure {
+        static READ: Exposure = Exposure::read();
+        &READ
+    }
 }
 
 impl<R: StoreResource> ResourceReads<R::User> for R {
@@ -1154,12 +1160,13 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             .await;
             // Once the store holds the record, it holds its files too, whatever fails after.
             let record = files.settle(created).await?;
-            let (panel, actor) = origin(user)?;
+            let (panel, actor, origin) = written_by(user)?;
             laravel::event::dispatch(RecordCreated {
                 panel,
                 resource: self.slug().to_owned(),
                 key: key_value(&record)?,
                 actor,
+                origin,
                 changes: changes(None, Some(&record))?,
             })
             .await?;
@@ -1239,12 +1246,13 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             };
             let changes = changes(Some(&record), Some(&saved))?;
             if !changes.is_empty() {
-                let (panel, actor) = origin(user)?;
+                let (panel, actor, origin) = written_by(user)?;
                 laravel::event::dispatch(RecordUpdated {
                     panel,
                     resource: self.slug().to_owned(),
                     key: key_value(&saved)?,
                     actor,
+                    origin,
                     changes,
                 })
                 .await?;
@@ -1361,7 +1369,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                     parts.declaration.name
                 )));
             }
-            if action.requires_version() {
+            if action.requires_version() || version.is_some() {
                 let current = parts.version(&store, &record, &parts.schema())?;
                 action
                     .check_version(version, current.as_ref(), &parts.labels.model_label.text())
@@ -1394,12 +1402,13 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
                 return Ok(result);
             }
             let ran = async {
-                let (panel, actor) = origin(user)?;
+                let (panel, actor, origin) = written_by(user)?;
                 laravel::event::dispatch(ActionRan {
                     panel,
                     resource: self.slug().to_owned(),
                     key: key_value(&record)?,
                     actor,
+                    origin,
                     action: action.name().into(),
                     changes: changes(Some(&before), Some(&record))?,
                 })
@@ -1665,12 +1674,13 @@ async fn bulk_action_ran<R: StoreResource>(
     before: &R::Model,
     record: &R::Model,
 ) -> laravel::Result<()> {
-    let (panel, actor) = origin(user)?;
+    let (panel, actor, origin) = written_by(user)?;
     laravel::event::dispatch(BulkActionRan {
         panel,
         resource: slug.to_owned(),
         key: key_value(record)?,
         actor,
+        origin,
         action: action.to_owned(),
         changes: changes(Some(before), Some(record))?,
     })
@@ -1696,12 +1706,13 @@ pub async fn delete_record<R: StoreResource>(
             trace.write(store.delete(&record_key(&record)?, user)).await?;
         }
     }
-    let (panel, actor) = origin(user)?;
+    let (panel, actor, origin) = written_by(user)?;
     laravel::event::dispatch(RecordDeleted {
         panel,
         resource: labels.slug.clone(),
         key,
         actor,
+        origin,
         changes,
     })
     .await

@@ -1,7 +1,8 @@
 //! The newsroom's MCP server, `/admin/mcp`, as a protected resource, and its OAuth 2.1 server: the
 //! challenges and metadata that lead an AI client to the consent page, where Linh Tran (Admin) connects
-//! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, and the
-//! revocations that stop a client's token at its next call.
+//! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, the
+//! revocations that stop a client's token at its next call, and the client's registered name, which
+//! its calls carry as their origin.
 
 use app::admin::profile::ProfilePage;
 use std::time::Duration;
@@ -9,9 +10,10 @@ use std::time::Duration;
 use app::models::{OauthClient, OauthToken, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthStore, OauthTokenRow};
 use halogen::ai::{Grant, Oauth};
-use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated};
-use halogen::testing::assert_security_event;
+use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated, AuthorizationDenied, Origin};
+use halogen::mcp::Tool;
 use halogen::testing::prelude::*;
+use halogen::testing::{McpResponse, assert_security_event};
 use laravel::event;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -113,12 +115,9 @@ async fn exchange(app: &Application, client_id: &str, code: &str, verifier: &str
         .await
 }
 
-/// Calls the MCP server with `token`.
-async fn call(app: &Application, token: &str) -> TestResponse {
-    app.post("/admin/mcp")
-        .token(token)
-        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
-        .await
+/// Lists the MCP server's tools as `user`'s client with `token`.
+async fn call(app: &Application, user: &User, token: &str) -> McpResponse {
+    app.halogen().mcp(user).token(token).call("tools/list", json!({})).await
 }
 
 /// Connects a client for `linh` with `scope`, and returns its `client_id` and its token response.
@@ -150,7 +149,7 @@ async fn a_client_without_a_working_credential_gets_the_challenge_never_the_logi
         "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/mcp\", scope=\"read\""
     );
 
-    let unknown = call(&app, "not-a-token").await;
+    let unknown = call(&app, &editor, "not-a-token").await;
     unknown.assert_status(401);
     assert!(
         challenge(&unknown).ends_with(", error=\"invalid_token\""),
@@ -235,8 +234,8 @@ async fn linh_connects_claude_without_delete_and_later_allows_its_step_up(app: A
         .assert_json_path("scope", "read:posts write:posts")
         .assert_json_path("expires_in", 3600);
     let access_token = tokens.json()["access_token"].as_str().unwrap().to_owned();
-    // The resource server lets the token in, and the server's tools answer from there.
-    call(&app, &access_token).await.assert_status(501);
+    // The resource server lets the token in, and the server answers from there.
+    call(&app, &linh, &access_token).await.assert_ok();
 
     // A request within what she allowed goes back with a code at once.
     let again = app
@@ -405,14 +404,14 @@ async fn a_refresh_token_rotates_and_a_replayed_one_revokes_the_client(app: Appl
     let rotated = rotated.json();
     assert_ne!(rotated["refresh_token"], tokens["refresh_token"]);
     let access_token = rotated["access_token"].as_str().unwrap();
-    call(&app, access_token).await.assert_status(501);
+    call(&app, &linh, access_token).await.assert_ok();
 
     // The old refresh token, used again, is a stolen one: every token of the client stops.
     refresh(first_refresh)
         .await
         .assert_status(400)
         .assert_json_path("error", "invalid_grant");
-    call(&app, access_token).await.assert_status(401);
+    call(&app, &linh, access_token).await.assert_status(401);
     refresh(rotated["refresh_token"].as_str().unwrap())
         .await
         .assert_status(400)
@@ -486,7 +485,7 @@ async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
         replacement.revoked_at.is_some(),
         "the replay revokes the replacement that the rotation stored"
     );
-    call(&app, tokens["access_token"].as_str().unwrap())
+    call(&app, &linh, tokens["access_token"].as_str().unwrap())
         .await
         .assert_status(401);
     Ok(())
@@ -509,7 +508,7 @@ async fn a_token_issued_for_another_resource_is_refused(app: Application) -> lar
         )
         .await?;
     let foreign = serde_json::to_value(&foreign)?;
-    call(&app, foreign["access_token"].as_str().unwrap())
+    call(&app, &linh, foreign["access_token"].as_str().unwrap())
         .await
         .assert_status(401);
 
@@ -518,9 +517,9 @@ async fn a_token_issued_for_another_resource_is_refused(app: Application) -> lar
         .await?;
     let own = serde_json::to_value(&own)?;
     assert!(own.get("refresh_token").is_none());
-    call(&app, own["access_token"].as_str().unwrap())
+    call(&app, &linh, own["access_token"].as_str().unwrap())
         .await
-        .assert_status(501);
+        .assert_ok();
     Ok(())
 }
 
@@ -534,7 +533,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
     // Linh revokes Claude from her profile: its consent and its tokens go.
     let (client_id, tokens) = connect(&app, &linh, "read").await;
     let access_token = tokens["access_token"].as_str().unwrap();
-    call(&app, access_token).await.assert_status(501);
+    call(&app, &linh, access_token).await.assert_ok();
     let access = app
         .halogen()
         .tenant(&forge)
@@ -556,7 +555,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
     assert_security_event::<AiClientRevoked>(&events, |event| {
         event.client == client_id && event.actor == json!(linh.id) && event.user == json!(linh.id)
     });
-    call(&app, access_token).await.assert_status(401);
+    call(&app, &linh, access_token).await.assert_status(401);
     assert!(oauth.connected_clients(&linh).await?.is_empty());
 
     // A client revokes its own token (RFC 7009), and an unknown one changes nothing.
@@ -568,6 +567,26 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
             .await
             .assert_ok();
     }
-    call(&app, access_token).await.assert_status(401);
+    call(&app, &linh, access_token).await.assert_status(401);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_connected_client_s_calls_carry_its_registered_name(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let moderator = staff(Role::Moderator).await?;
+    let (_, tokens) = connect(&app, &moderator, "read").await;
+    let access_token = tokens["access_token"].as_str().unwrap();
+
+    // A moderator's role reads no staff list, whichever client asks.
+    app.halogen()
+        .mcp(&moderator)
+        .token(access_token)
+        .tool(Tool::ListRecords, json!({ "resource": "staff" }))
+        .await
+        .assert_tool_error("forbidden");
+    assert_security_event::<AuthorizationDenied>(&events, |event| {
+        event.actor == json!(moderator.id) && matches!(&event.origin, Origin::Mcp { client, .. } if client == "Claude")
+    });
     Ok(())
 }

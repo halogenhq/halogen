@@ -223,15 +223,15 @@ pub(crate) mod failures {
     use crate::tenancy::Segments;
     use laravel::prelude::*;
 
-    use crate::export::{Csv, ExportFormat, file_path, origin_owner, owner, place};
+    use crate::export::{Csv, ExportFormat, file_path, owner, place, workplace_owner};
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
     use crate::http::handlers::relation_managers::bind;
     use crate::import::failures_name;
-    use crate::origin::Origin;
     use crate::panel::AnyPanel;
     use crate::relation_manager::Managed;
     use crate::resource::ResourceAbility;
+    use crate::workplace::Workplace;
     use crate::{Panel, Resource};
 
     /// Downloads the rows that an import didn't write, with why: `GET
@@ -280,7 +280,7 @@ pub(crate) mod failures {
             return Err(laravel::abort(404));
         }
         let path = file_path(
-            &origin_owner(&owner(user), &Origin::current()),
+            &workplace_owner(&owner(user), &Workplace::current()),
             place,
             &failures_name(import),
         );

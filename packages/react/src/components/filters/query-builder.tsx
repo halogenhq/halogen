@@ -20,6 +20,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 /** Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none". */
 const OPERATORS: Record<string, MessageKey> = {
@@ -300,7 +302,10 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     if (next && name !== rule.constraint) onChange(newRule(next));
                 }}
             >
-                <SelectTrigger aria-label={t('table.filters.query_builder.constraint')} className="min-w-32 flex-1">
+                <SelectTrigger
+                    aria-label={t('table.filters.query_builder.constraint')}
+                    className={cn('min-w-32 flex-1', fieldSurface)}
+                >
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -321,7 +326,10 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     onChange(same ? { ...rule, operator } : { constraint: rule.constraint, operator });
                 }}
             >
-                <SelectTrigger aria-label={t('table.filters.query_builder.operator')} className="min-w-32 flex-1">
+                <SelectTrigger
+                    aria-label={t('table.filters.query_builder.operator')}
+                    className={cn('min-w-32 flex-1', fieldSurface)}
+                >
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -345,7 +353,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                         inputMode={kind === 'number' || kind === 'year' ? 'decimal' : undefined}
                         aria-label={t('table.filters.query_builder.value')}
                         placeholder={t('table.filters.query_builder.value')}
-                        className="w-auto min-w-32 flex-1"
+                        className={cn('w-auto min-w-32 flex-1', fieldSurface)}
                         value={typeof rule.value === 'string' ? rule.value : ''}
                         onValueChange={(value) => onChange({ ...rule, value })}
                     />
@@ -379,7 +387,10 @@ function OptionsValue({
     const labels = Object.fromEntries(options.map((option) => [option.value, option.label]));
     return (
         <Select multiple items={options} value={value} onValueChange={onChange}>
-            <SelectTrigger aria-label={t('table.filters.query_builder.value')} className="min-w-32 flex-1">
+            <SelectTrigger
+                aria-label={t('table.filters.query_builder.value')}
+                className={cn('min-w-32 flex-1', fieldSurface)}
+            >
                 <SelectValue>
                     {() => (
                         <span className="truncate">

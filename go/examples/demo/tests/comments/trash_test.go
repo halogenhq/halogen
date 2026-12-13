@@ -145,7 +145,8 @@ func TestThePostsCountAndThreadLeaveOutDeletedComments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := admin.Get("/admin/forge/posts?search=" + url.QueryEscape(post.Title)).AssertOK()
+	// InnoDB drops the short tokens in 1.92 when the version is a separate search term.
+	list := admin.Get("/admin/forge/posts?search=" + url.QueryEscape(`"`+post.Title+`"`)).AssertOK()
 	rows := list.Prop[[]models.Post]("records.data")
 	if len(rows) == 0 || rows[0].ID != post.ID || rows[0].CommentsCount == nil || *rows[0].CommentsCount != int64(want) {
 		t.Fatalf("expected %d comments for %s, got %s", want, post.Title, list.Prop[jsontext.Value]("records.data"))

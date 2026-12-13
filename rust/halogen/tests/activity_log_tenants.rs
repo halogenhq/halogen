@@ -229,6 +229,7 @@ impl Log {
         StoredActivity {
             id: id.to_owned(),
             actor: None,
+            origin: entry.origin.clone(),
             resource: entry.resource.clone(),
             record_key: entry.record_key.clone(),
             event: entry.event.clone(),

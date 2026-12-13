@@ -1,5 +1,5 @@
 use halogen::form::{DateTimePicker, Step, TextInput, ToggleButtons};
-use halogen::{Action, ActionDefinition, ActionResult, HasColor, HasIcon, HasOptions, Icon, Input, ResourcePage};
+use halogen::{Action, ActionDefinition, ActionResult, HasColor, HasIcon, HasOptions, Input, ResourcePage};
 use laravel::auth::Access;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -32,7 +32,6 @@ impl Action<VenueResource> for ScheduleMeetup {
     ) -> ActionDefinition<Venue, ScheduleMeetupInput> {
         definition
             .label("Schedule a meetup")
-            .icon(Icon::CalendarPlus)
             .steps([
                 Step::new("Event").schema((
                     TextInput::new(ScheduleMeetupInput::title).required().max_length(255),

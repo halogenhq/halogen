@@ -1,8 +1,8 @@
 import type { Alignment, AnyComponent, EntryStates, RepeatableEntry } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
 export type RenderSchema = (
@@ -13,19 +13,20 @@ export type RenderSchema = (
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
-/**
- * One card per item, each showing the entry's `children` with that item's values in `columns` columns. The cards
- * stack, or lie in a grid of `grid` columns, and lose their border when `contained` is `false`. With `table`, the items
- * are the rows of a table whose columns head the children, one cell each. Without an item it shows its `placeholder`.
- */
+// Each item shows the entry's `children` with its values in `columns` columns: a card of its own, or inside a card
+// (`nested`), a row between hairlines, since a card never holds another. The items stack, or lie in a grid of `grid`
+// columns, and lose their card or hairlines when `contained` is `false`. With `table`, the items are the rows of a
+// table whose columns head the children, one cell each. Without an item it shows its `placeholder`.
 export function RepeatableEntryContent({
     component,
     value,
     renderSchema,
+    nested,
 }: {
     component: RepeatableEntry;
     value: unknown;
     renderSchema: RenderSchema;
+    nested?: boolean;
 }) {
     const items = Array.isArray(value) ? value.filter(isEntryStates) : [];
     if (!items.length) return <p className="text-sm text-muted-foreground">{component.placeholder ?? '—'}</p>;
@@ -91,10 +92,15 @@ export function RepeatableEntryContent({
         );
     }
     const columns = grid.gridColumns(component.columns);
+    // First and last items only mark the outside edges in a single column.
+    const rows = nested && contained && !Object.values(component.grid ?? {}).some((count) => count > 1);
     return (
-        <grid.GridLayout columns={grid.gridColumns(component.grid ?? {})} className="gap-3">
+        <grid.GridLayout
+            columns={grid.gridColumns(component.grid ?? {})}
+            className={rows ? 'entry-rows gap-y-0' : 'gap-3'}
+        >
             {items.map((item, index) => (
-                <div key={index} className={cn('min-w-0', contained && 'rounded-lg border p-4')}>
+                <div key={index} className={cn('min-w-0', contained && !nested && 'rounded-lg border p-4')}>
                     {renderSchema(component.children, columns, item)}
                 </div>
             ))}

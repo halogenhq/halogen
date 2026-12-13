@@ -232,26 +232,26 @@ func loginForm(t *testing.T) string {
 	form := tests.New(t).Get("/admin/login").AssertOK().Prop[struct {
 		Components []struct {
 			Name    string `json:"name"`
-			Heading string `json:"heading"`
+			Content string `json:"content"`
 		} `json:"components"`
 	}]("form")
 	var shown []string
 	for _, component := range form.Components {
-		shown = append(shown, component.Name+component.Heading)
+		shown = append(shown, component.Name+component.Content)
 	}
 
 	return strings.Join(shown, ",")
 }
 
 func TestTheLoginPageTellsWhoeverLandsOnItThatThePanelIsTheStaffs(t *testing.T) {
-	if got := loginForm(t); got != "For The Forge's staff,email,password,remember" {
+	if got := loginForm(t); got != "For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
 		t.Errorf("the login's form is %s", got)
 	}
 }
 
 func TestAPublicDeploymentTellsItsVisitorsWhatSharingItMeans(t *testing.T) {
 	t.Setenv("DEMO_NOTICE", "The demo resets every night.")
-	if got := loginForm(t); got != "A public demo,For The Forge's staff,email,password,remember" {
+	if got := loginForm(t); got != "A public demo,For The Forge's staff: new colleagues set their password from the link in their invitation.,email,password,remember" {
 		t.Errorf("the login's form is %s", got)
 	}
 }

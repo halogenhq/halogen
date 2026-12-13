@@ -42,7 +42,8 @@ async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result
         .assert_halogen()
         .equals("resource.table.recordActions.0.name", "publish")
         .equals("resource.table.recordActions.0.label", "Publish")
-        .equals("resource.table.recordActions.0.icon", "send")
+        // A labelled button in each row, whose icon would only repeat its label.
+        .missing("resource.table.recordActions.0.icon")
         .assert_action_has_color::<Publish>(Color::Success)
         .equals("resource.table.recordActions.0.requiresConfirmation", true)
         .equals("resource.table.recordActions.0.schema.0.name", "published_at")

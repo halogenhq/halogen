@@ -1,7 +1,7 @@
-import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { cn } from '@/lib/cn';
 
 /** How a section is drawn: a card, a card with tighter padding, or its content alone under its title. */
 export type SectionVariant = 'card' | 'compact' | 'flat';

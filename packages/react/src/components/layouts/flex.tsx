@@ -1,6 +1,6 @@
 import type { ContainerSize, Flex } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
 
 type From = ContainerSize | 'default';
 

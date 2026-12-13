@@ -1,4 +1,4 @@
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
+use halogen::{Action, ActionDefinition, ActionResult};
 use laravel::auth::Access;
 use laravel::mail;
 use laravel::time::Timestamp;
@@ -21,7 +21,6 @@ impl Action<IssueResource> for SendIssue {
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
             .label("Send")
-            .icon(Icon::Send)
             .requires_confirmation()
             .modal_description_with(|issue| format!("Every subscribed reader receives #{} now.", issue.number))
             .queued()

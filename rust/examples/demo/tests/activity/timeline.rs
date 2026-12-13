@@ -1,9 +1,11 @@
-//! A post's timeline on its View page: it loads only when asked for, and shows each viewer the
-//! changes to the fields that they may see now.
+//! A post's timeline on its View page: it loads only when asked for, shows each viewer the changes
+//! to the fields that they may see now, and names the AI client that wrote through a staff member.
 
 use app::admin::actions::{Publish, PublishInput};
 use app::admin::resources::PostResource;
-use app::models::{Post, Role};
+use app::models::{ActivityEntry, Post, Role};
+use halogen::activity_log::{ActivityLogStore, NewActivity};
+use halogen::events::{FieldChange, Origin};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -138,5 +140,77 @@ async fn the_timeline_shows_the_writers_edit_and_the_editors_publish(app: Applic
     assert_eq!(published["actor"]["id"], json!(editor.id));
     // The reindex that the save started is the job's own entry, under its own name.
     assert_eq!(timeline_entry(&timeline, "reindexed")["kind"], "action");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_edit_through_claude_reads_via_claude_and_never_shows_its_token(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&editor, "Async traits, a year on").await?;
+    let token = "01KCJ2Q3NB4S1V3W9X7Y5Z6A8M";
+
+    // The editor asked Claude, connected through the panel's MCP server, to tighten the title: the
+    // write records the client that made it, which the MCP server keeps as the request's origin.
+    ActivityEntry::record(NewActivity {
+        user: json!(editor.id),
+        origin: Origin::Mcp {
+            client: "Claude".to_owned(),
+            token: token.to_owned(),
+        },
+        panel: "/admin".to_owned(),
+        resource: Some("posts".to_owned()),
+        record_key: Some(post.id.to_string()),
+        event: "updated".to_owned(),
+        batch: None,
+        tenant: Some(forge.id.to_string()),
+        changes: vec![FieldChange {
+            field: "title".to_owned(),
+            old: json!(post.title),
+            new: json!("Async traits, one year on"),
+        }],
+    })
+    .await?;
+    app.halogen()
+        .tenant(&forge)
+        .assert_activity_logged::<PostResource>(&post.id, |entry| {
+            entry.origin
+                == Origin::Mcp {
+                    client: "Claude".to_owned(),
+                    token: token.to_owned(),
+                }
+        })
+        .await;
+
+    let timeline = app
+        .halogen()
+        .tenant(&forge)
+        .show::<PostResource>(post.id)
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen()
+        .reload_only(&["activity"])
+        .await;
+    let updated = timeline_entry(&timeline, "updated");
+    assert_eq!(updated["actor"]["id"], json!(editor.id));
+    assert_eq!(updated["origin"], json!({ "kind": "mcp", "client": "Claude" }));
+
+    let page = app
+        .get("/admin/forge/activity")
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen();
+    let row = page
+        .prop("records.data")
+        .and_then(Value::as_array)
+        .and_then(|rows| rows.iter().find(|row| row["event"] == "updated"))
+        .expect("the page lists the edit");
+    let name = updated["actor"]["name"].as_str().unwrap_or_default();
+    assert_eq!(row["actor"], format!("{name} via Claude"));
+    for page in [&timeline, &page] {
+        let props = serde_json::to_string(&page.page().props)?;
+        assert!(!props.contains(token), "a page's props hold the token: {props}");
+    }
     Ok(())
 }

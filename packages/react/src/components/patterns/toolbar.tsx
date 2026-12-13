@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import { EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button } from '@/components/ui/button';
@@ -8,22 +7,22 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
-/** A control of a toolbar, and its entry in the "More" menu when the row has no room for it. */
 export interface ToolbarItem {
     key: string;
-    /** The control in the row. */
     control: ReactNode;
-    /** Its entry in the "More" menu, a menu item that does what the control does. */
+    // The "More" menu's item that does what the control does, once the row has no room for the control.
     menuItem: ReactNode;
 }
 
-/** How many of `widths` fit in `available` with `gap` between them, keeping `reserve` for the "More" button. */
+// `reserve` keeps room for the "More" button once some control doesn't fit.
 export function fittingCount(widths: number[], available: number, gap: number, reserve: number): number {
     const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);
     if (total <= available) return widths.length;
-    let used = reserve;
+    // A permanent menu has already taken its gap out of the available width.
+    let used = reserve || -gap;
     let count = 0;
     for (const width of widths) {
         if (used + gap + width > available) break;
@@ -35,24 +34,17 @@ export function fittingCount(widths: number[], available: number, gap: number, r
 
 type Props = {
     items: ToolbarItem[];
-    /** The control that ends the row after the "More" button, such as a page's primary action, which never leaves it. */
+    // Ends the row after the "More" button and never leaves it, as a page's primary action.
     primary?: ReactNode;
-    /** Entries that the "More" menu always ends with, apart from the rest, such as a page's destructive actions. */
+    // The "More" menu always ends with these, apart from the rest, as a page's destructive actions.
     menuEnd?: ReactNode;
-    /** The accessible name of the row. */
     label?: string;
-    /** The "More" button, which an action run from the menu returns the focus to. */
+    // An action run from the menu returns the focus here.
     moreRef?: Ref<HTMLButtonElement>;
     className?: string;
 };
 
-/**
- * A row of controls that keeps the first ones and moves the rest into a "More" menu as the row narrows (priority-plus):
- * a `ResizeObserver` measures the row and its controls, never a count, so the row fits whatever room the header, the
- * table or the modal gives it. The controls come in priority order, and the menu lists the rest in the same order,
- * then `menuEnd` apart. A control out of the row stays in it, hidden and inert, so that it is measured again when room
- * comes back. The `primary` control and the "More" button keep their room first.
- */
+// A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
 export function Toolbar({ items, primary, menuEnd, label, moreRef, className }: Props) {
     const t = useTranslator();
     const row = useRef<HTMLDivElement>(null);
@@ -99,7 +91,7 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, className }: 
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         ref={moreRef}
-                        render={<Button variant="outline" size="icon" className="relative hit-area" />}
+                        render={<Button variant="outline" size="icon" className="relative hit-area size-control" />}
                         aria-label={t('actions.more')}
                     >
                         <EllipsisIcon aria-hidden="true" />

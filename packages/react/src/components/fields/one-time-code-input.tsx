@@ -1,10 +1,10 @@
 import { errorId, textValue, type FieldProps, type OneTimeCodeInput } from '@halogenhq/core';
 import { OTPInput, OTPInputGroup, OTPInputSlot } from '@ui-sdk/react/otp-input';
-import { cn } from 'cn';
 import { useEffect, useRef } from 'react';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 
 /**
  * A one-time code of digits, one slot each, on UI SDK's OTP input: one native input under the slots, which takes a
@@ -55,7 +55,7 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
                             index={index}
                             aria-invalid={!!error || undefined}
                             className={cn(
-                                'relative flex size-8 items-center justify-center border-y border-e border-input text-sm transition-all outline-none first:rounded-s-lg first:border-s last:rounded-e-lg aria-invalid:border-destructive data-active:z-raised data-active:border-ring data-active:ring-3 data-active:ring-ring/50 data-active:aria-invalid:border-destructive data-active:aria-invalid:ring-destructive/20 dark:bg-input/30 dark:data-active:aria-invalid:ring-destructive/40',
+                                'relative flex size-8 items-center justify-center border-y border-e border-input text-sm transition-all outline-none first:rounded-s-lg first:border-s last:rounded-e-lg aria-invalid:border-destructive data-active:z-raised data-active:border-ring data-active:ring-3 data-active:ring-ring/50 data-active:aria-invalid:border-destructive data-active:aria-invalid:ring-destructive/20 dark:data-active:aria-invalid:ring-destructive/40',
                                 controlState({ readOnly, disabled }),
                             )}
                         >

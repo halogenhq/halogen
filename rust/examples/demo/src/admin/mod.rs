@@ -13,6 +13,7 @@ pub mod resources;
 pub mod widgets;
 
 use halogen::ai::Mcp;
+use halogen::api::Api;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
@@ -21,7 +22,7 @@ use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
     AssetModule, Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
-    ResourcePage, ThemeColor,
+    ResourcePage, SubNavigationPosition, ThemeColor,
 };
 use halogen_react::React;
 use halogen_redirects::Redirects;
@@ -33,7 +34,7 @@ use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::{Desk, WebsiteCluster};
-use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
+use self::pages::{CalendarPage, EditPublicationProfilePage, PurgeCache, RegisterPublicationPage};
 use self::resources::{PostResource, Shelf};
 use self::widgets::NextMeetupData;
 use crate::models::{
@@ -126,6 +127,9 @@ pub fn panel() -> Panel<User> {
         )
         // Admins and the board review the day's changes from the Administration desk, beside the newsroom's settings.
         .navigation_item(NavigationItem::activity().group(Desk::Administration))
+        // A record's pages and the Website's sit in a row above the page, which leaves an editor's form and its aside
+        // the window's width beside the sidebar.
+        .sub_navigation_position(SubNavigationPosition::Top)
         .user_menu_items([
             MenuItem::new("Style guide")
                 .url("https://theforge.example/style-guide")
@@ -179,9 +183,12 @@ pub fn panel() -> Panel<User> {
         .access_tokens::<AccessToken>()
         // Staff connect Claude and ChatGPT to the newsroom's MCP server, which acts as them within what they allow on
         // the consent page, and revoke a client from their account. A client that predates metadata documents
-        // registers itself.
-        .mcp(Mcp::new().oauth().dynamic_client_registration())
+        // registers itself. An admin's agent purges the page cache from Settings, once the admin confirms it.
+        .mcp(Mcp::new().oauth().dynamic_client_registration().action::<PurgeCache>())
         .oauth_store::<OauthClient>()
+        // The newsroom's scripts, the weekly digest and the moderators' hourly sweep, call `/admin/{title}/api` with a
+        // staff member's personal access token.
+        .api(Api::new())
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

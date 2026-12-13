@@ -6,7 +6,6 @@ import {
     DatePickerInput,
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
-import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -26,6 +25,7 @@ import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 

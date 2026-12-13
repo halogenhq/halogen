@@ -1,4 +1,5 @@
 import {
+    colorClass,
     type CustomFilterProps,
     type ResponsiveCount,
     type Filter,
@@ -15,7 +16,6 @@ import {
     isCustomFilter,
     shownFilters,
 } from '@halogenhq/core/filters';
-import { cn } from 'cn';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
@@ -26,11 +26,11 @@ import { SelectFilter } from '@/components/filters/select-filter';
 import { TernaryFilter } from '@/components/filters/ternary-filter';
 import { HostComponent } from '@/components/host-component';
 import { AliasedIcon } from '@/components/icon';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { FilterLabels } from '@/hooks/use-filter-labels';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The controls that only some lists draw load with the first list that has one: the date filter's calendar, the
@@ -59,23 +59,18 @@ export type FiltersProps = {
         | 'deferFilters'
     >;
     layout: FiltersLayout;
-    /** The `filter[..]` values that the list applied, by filter name. */
+    // The `filter[..]` values that the list applied, by filter name.
     values: Record<string, FilterValue>;
     labels: FilterLabels;
-    /** The URL of the resource, under which a relationship filter searches its options. */
+    // A relationship filter searches its options under it.
     optionsUrl: string;
-    /** Visits the list with `values` as its filters. */
     onApply: (values: Record<string, FilterValue>) => void;
     onReset: () => void;
 };
 
-/** How long, in milliseconds, a live list waits for the user to stop writing a rule or a form's field. */
+// How long, in milliseconds, a live list waits for the user to stop writing a rule or a form's field.
 const WRITING_DELAY = 500;
 
-/**
- * A table's filters beside its records: above or below them, or in a sidebar before or after them, collapsible with a
- * Show or Hide filters button under a collapsible layout. They are a group named "Filters".
- */
 export function FiltersPanel(props: FiltersProps) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);
@@ -97,17 +92,11 @@ export function FiltersPanel(props: FiltersProps) {
 }
 
 type FormProps = FiltersProps & {
-    /** Whether a change waits for Apply, which then runs one list query for every change. */
+    // A change waits for Apply, which then runs one list query for every change.
     deferred: boolean;
-    /** Called once Apply visits the list, as a dropdown closes then. */
     onApplied?: () => void;
 };
 
-/**
- * The filters form: the filters that show, laid out by the table's `filtersFormSchema` and columns, an "Add filter"
- * menu for the others once one is always on, and with deferred filters, an Apply button that counts the changes it
- * applies. A live form applies each change as it comes, after the user stops writing a rule or a form's field.
- */
 export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied }: FormProps) {
     const t = useTranslator();
     const [draft, setDraft] = useState(values);
@@ -176,7 +165,7 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
             {(addable.length > 0 || deferred) && (
                 <div className="flex flex-wrap items-center gap-2">
                     {addable.length > 0 && (
-                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-(--control-h-sm) w-28" />}>
+                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control-sm w-28" />}>
                             <AddFilterMenu filters={addable} onAdd={(name) => setAdded([...added, name])} />
                         </Suspense>
                     )}
@@ -184,10 +173,10 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                         <Button type="submit" size="sm" className="ms-auto" disabled={changes === 0}>
                             {t('table.filters.apply')}
                             {changes > 0 && (
-                                <Badge variant="secondary" className="h-5 min-w-5 px-1">
+                                <span className={cn('status-badge', colorClass('gray', 'subtle'))}>
                                     <span aria-hidden="true">{changes}</span>
                                     <span className="sr-only">{t('table.filters.changes', { count: changes })}</span>
-                                </Badge>
+                                </span>
                             )}
                         </Button>
                     )}
@@ -197,12 +186,11 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
     );
 }
 
-/** Whether the user writes the filter's value, as a rule or a form's field, so that a live list waits for them. */
+// A live list waits for the user to stop writing a rule or a form's field.
 function isWritten(filter: Filter) {
     return filter.component === 'QueryBuilder' || (filter.component === 'QueryFilter' && filter.form !== undefined);
 }
 
-/** A section of the filters form: its heading and description above its filters, which it may collapse. */
 function FiltersSection({ section, children }: { section: FiltersFormSection; children: ReactNode }) {
     const heading = useId();
     const title = (
@@ -237,7 +225,7 @@ function FiltersSection({ section, children }: { section: FiltersFormSection; ch
     );
 }
 
-/** A filter's label above its control, which it names. A checkbox or a switch has its label beside it instead. */
+// A checkbox or a switch has its label beside it instead of above.
 function FilterControl(props: Omit<FilterProps, 'labelId'>) {
     const labelId = useId();
     const { filter } = props;
@@ -265,7 +253,7 @@ function filterControl(props: FilterProps) {
         case 'QueryFilter':
             if (props.filter.form === undefined) return <QueryFilter {...props} />;
             return (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-(--control-h) w-full" />}>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}>
                     <FormFilter {...props} />
                 </Suspense>
             );
@@ -277,7 +265,7 @@ function filterControl(props: FilterProps) {
             );
         case 'DateFilter':
             return (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-(--control-h) w-full" />}>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}>
                     <DateFilter {...props} />
                 </Suspense>
             );
@@ -292,7 +280,7 @@ function filterControl(props: FilterProps) {
                         onChange: props.onChange,
                         labelId: props.labelId,
                     }}
-                    fallback={<Skeleton aria-hidden="true" className="h-(--control-h) w-full" />}
+                    fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}
                 />
             );
     }

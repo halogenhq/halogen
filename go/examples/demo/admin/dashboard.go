@@ -98,7 +98,6 @@ type RemoveBouncedReaders struct{}
 
 func (RemoveBouncedReaders) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Remove bounced readers").
-		Icon("mail-x").
 		RequiresConfirmation().
 		ModalDescription("The readers whose address bounced leave the mailing list for good.")
 }

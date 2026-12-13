@@ -14,7 +14,6 @@ import {
 import { inOrder } from '@halogenhq/core/sortable';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
-import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
@@ -31,6 +30,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { copied } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 
@@ -253,7 +253,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                 <Trash2Icon />
             </ItemButton>
             <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent>
+                <AlertDialogContent className="modal">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('forms.fields.repeater.confirm_delete', { label: heading })}

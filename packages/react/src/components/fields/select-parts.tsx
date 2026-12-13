@@ -1,8 +1,9 @@
 import { type Select, type SelectOption } from '@halogenhq/core';
-import { ComboboxClear, ComboboxStatus } from '@ui-sdk/react/combobox';
+import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/combobox';
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
-import { type ReactNode, type RefObject } from 'react';
+import type { ComponentProps, ReactNode, RefObject } from 'react';
+import { controlState, groupControlState } from '@/components/fields/control-state';
 import type { Choice, ListProps } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
 import { ChipRemove } from '@/components/patterns/chip-remove';
@@ -14,15 +15,15 @@ import {
     ComboboxContent,
     ComboboxEmpty,
     ComboboxGroup,
-    ComboboxInput,
     ComboboxItem,
     ComboboxLabel,
     ComboboxList,
     ComboboxTrigger,
     ComboboxValue,
 } from '@/components/ui/combobox';
-import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { SelectGroup, SelectItem, SelectLabel, SelectTrigger } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The label of the option `key` among `options`, or the key itself when none has it. */
@@ -44,6 +45,7 @@ export function listData(choice: Choice, isDisabled: (key: string) => boolean): 
     );
 }
 
+// A read-only or disabled select reads as text: its state's edge and no chevron, which offers nothing to open.
 export function Trigger({ choice, className, children }: { choice: Choice; className?: string; children: ReactNode }) {
     return (
         <SelectTrigger
@@ -51,52 +53,82 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
             onBlur={choice.onBlur}
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
-            className={className ? `w-full ${className}` : 'w-full'}
+            className={cn(
+                'w-full dark:hover:bg-transparent',
+                controlState(choice),
+                isLocked(choice) && '[&>svg:last-child]:hidden',
+                className,
+            )}
         >
             {children}
         </SelectTrigger>
     );
 }
 
+// A plain select and a tree have button triggers, so the clear must be a sibling of the trigger.
+export function ClearButton({ className, ...props }: ComponentProps<typeof Button>) {
+    const t = useTranslator();
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('actions.clear')}
+            className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
+            {...props}
+        >
+            <XIcon aria-hidden="true" />
+        </Button>
+    );
+}
+
+// Whether the user can't change the choice, which then shows no clear, chevron or option form.
+export function isLocked(choice: Pick<Choice, 'disabled' | 'readOnly'>) {
+    return choice.disabled || choice.readOnly;
+}
+
+// The input of a single combobox, after it its clear button and then its chevron, with `actions` before them. The
+// registry's input fades a disabled control, so the group is composed here to draw the field's own states.
 export function SearchInput({
     choice,
     placeholder = choice.placeholder ?? choice.messages.searchPrompt,
+    actions,
 }: {
     choice: Choice;
     placeholder?: string;
+    actions?: ReactNode;
 }) {
     const t = useTranslator();
     return (
-        <ComboboxInput
-            id={choice.id}
-            disabled={choice.disabled}
-            onBlur={choice.onBlur}
-            aria-invalid={choice.invalid}
-            aria-describedby={choice.describedBy}
-            placeholder={placeholder}
-            showTrigger={false}
-            className="w-full"
-        >
-            {/* The registry's clear and trigger buttons have no names, so the input's own are named in the panel's
-                language. */}
-            <InputGroupAddon align="inline-end">
-                {choice.clearable && (
-                    <ComboboxClear
-                        disabled={choice.disabled}
-                        aria-label={t('actions.clear')}
+        <InputGroup className={controlState(choice)}>
+            <ComboboxInput
+                id={choice.id}
+                disabled={choice.disabled}
+                onBlur={choice.onBlur}
+                aria-invalid={choice.invalid}
+                aria-describedby={choice.describedBy}
+                placeholder={isLocked(choice) ? undefined : placeholder}
+                render={<InputGroupInput className={groupControlState(choice)} />}
+            />
+            {!isLocked(choice) && (
+                <InputGroupAddon align="inline-end">
+                    {actions}
+                    {choice.clearable && (
+                        <ComboboxClear
+                            aria-label={t('actions.clear')}
+                            render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                        >
+                            <XIcon className="pointer-events-none" />
+                        </ComboboxClear>
+                    )}
+                    <ComboboxTrigger
                         render={<InputGroupButton size="icon-xs" variant="ghost" />}
-                    >
-                        <XIcon className="pointer-events-none" />
-                    </ComboboxClear>
-                )}
-                <ComboboxTrigger
-                    render={<InputGroupButton size="icon-xs" variant="ghost" />}
-                    disabled={choice.disabled}
-                    aria-label={t('forms.fields.select.show_options')}
-                    className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
-                />
-            </InputGroupAddon>
-        </ComboboxInput>
+                        aria-label={t('forms.fields.select.show_options')}
+                        className="data-pressed:bg-transparent"
+                    />
+                </InputGroupAddon>
+            )}
+        </InputGroup>
     );
 }
 
@@ -113,14 +145,15 @@ export function Chips({
     placeholder?: string;
 }) {
     const t = useTranslator();
+    const locked = isLocked(choice);
     return (
-        <ComboboxChips ref={anchor}>
+        <ComboboxChips ref={anchor} className={controlState(choice)}>
             <ComboboxValue>
                 {(chosen: string[]) =>
                     chosen.map((key) => (
                         <ComboboxChip key={key} value={key} showRemove={false}>
                             {label(key)}
-                            <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />
+                            {!locked && <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />}
                         </ComboboxChip>
                     ))
                 }
@@ -131,7 +164,7 @@ export function Chips({
                 onBlur={choice.onBlur}
                 aria-invalid={choice.invalid}
                 aria-describedby={choice.describedBy}
-                placeholder={placeholder}
+                placeholder={locked ? undefined : placeholder}
                 className="bg-transparent placeholder:text-muted-foreground"
             />
         </ComboboxChips>
@@ -158,12 +191,9 @@ export function SelectOptions({ choice, isDisabled }: { choice: Choice; isDisabl
     );
 }
 
-/**
- * A combobox's list of `options`, under their headings when the choice has some, which the combobox filters as the
- * user types, or which a relationship's search has filtered. While none shows, it says why: the search is running, it
- * `failed`, or nothing matches. When the server holds more records than it sent, a status under the list says how
- * many of them show, as the next page loads on scrolling to the last one.
- */
+// A combobox's list, which the combobox filters as the user types or a relationship's search has filtered, says why it
+// shows no option, and under it how many of the server's records show, as the next page loads on scrolling. `create`
+// ends the list, as the option that creates a record from what the user typed.
 export function Options({
     choice,
     options,
@@ -172,16 +202,18 @@ export function Options({
     failed,
     searched,
     total,
+    create,
 }: {
     choice: Choice;
     options: SelectOption[];
     isDisabled: (key: string) => boolean;
     anchor?: RefObject<HTMLDivElement | null>;
     failed?: boolean;
-    /** Whether the server's options are those of a typed search; without it, a list that hides every option was searched. */
+    // Without it, a list that hides every option was searched.
     searched?: boolean;
-    /** How many records the server's search finds, when it sends them a page at a time. */
+    // How many records the server's search finds, when it sends them a page at a time.
     total?: number;
+    create?: ReactNode;
 }) {
     const t = useTranslator();
     const { messages } = choice;
@@ -219,6 +251,7 @@ export function Options({
                               </ComboboxGroup>
                           ),
                       )}
+                {create}
             </ComboboxList>
             {total !== undefined && total > options.length && (
                 <ComboboxStatus className="border-t border-border px-2 py-1.5 text-xs text-muted-foreground">
@@ -277,7 +310,7 @@ export function Affixes({ component, children }: { component: Select; children: 
  */
 export function Reorder({ choice, value, onChange }: ListProps) {
     const t = useTranslator();
-    if (value.length < 2) return null;
+    if (isLocked(choice) || value.length < 2) return null;
     const move = (from: number, to: number) => {
         const next = [...value];
         next.splice(to, 0, ...next.splice(from, 1));
@@ -295,7 +328,7 @@ export function Reorder({ choice, value, onChange }: ListProps) {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('forms.fields.select.move_up', { label })}
-                            disabled={choice.disabled || index === 0}
+                            disabled={index === 0}
                             onClick={() => move(index, index - 1)}
                         >
                             <ArrowUpIcon />
@@ -305,7 +338,7 @@ export function Reorder({ choice, value, onChange }: ListProps) {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t('forms.fields.select.move_down', { label })}
-                            disabled={choice.disabled || index === value.length - 1}
+                            disabled={index === value.length - 1}
                             onClick={() => move(index, index + 1)}
                         >
                             <ArrowDownIcon />

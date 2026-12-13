@@ -24,6 +24,7 @@ import {
     type FormAction,
     type FormActionResult,
     type FormEndpoint,
+    type FormField,
     type FormStatePatch,
     type FormStore,
     type FormStoreValues,
@@ -52,6 +53,18 @@ type Submission = {
 };
 
 /**
+ * The values that `draft` gives a form that starts from `initial`, as if the user had typed them: a field that follows
+ * the one it derives from takes its derived value, unless the draft holds a value of its own.
+ */
+function drafted(fields: FormField[], initial: FormStoreValues, draft: FormStoreValues): FormStoreValues {
+    const following = followers(fields, initial);
+    return Object.keys(draft).reduce(
+        (values, name) => ({ ...values, ...derivedValues(fields, following, name, values), ...draft }),
+        { ...initial, ...draft },
+    );
+}
+
+/**
  * The form store of `operation`'s page over `components`, starting from `record` or the fields' defaults, whose save
  * goes to `endpoint`, whose live fields send its state to `live`, and whose actions run under `actions`. A `draft`, the
  * unsaved values that the page's history entry kept (`restoreDraft`), fills the fields it holds, which then differ from
@@ -74,7 +87,7 @@ export function useFormStore(
     const [initial] = useState(() => initialValues(fields, record));
     // Inertia's `FormDataType` recurses into each value's type, which never ends on a recursive JSON type such as
     // `FormDataConvertible`, so the form's own type stays loose and the store types its values.
-    const form = useForm<Record<string, any>>(draft ? { ...initial, ...draft } : initial);
+    const form = useForm<Record<string, any>>(draft ? drafted(fields, initial, draft) : initial);
     const precognitive = endpoint && form.withPrecognition(endpoint.method, endpoint.url);
     const validating = precognitive?.validating ?? false;
     const { data, errors, isDirty, processing, setData, transform } = form;

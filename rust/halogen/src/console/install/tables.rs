@@ -553,7 +553,7 @@ pub(super) fn activity_model(key: &UserKey) -> String {
         _ => "Ulid",
     };
     format!(
-        "use halogen::events::FieldChange;
+        "use halogen::events::{{FieldChange, Origin}};
 use laravel::db::Json;
 use laravel::model::model;
 use laravel::str::{ids};
@@ -573,6 +573,7 @@ pub struct ActivityEntry {{
     pub event: String,
     pub batch: Option<String>,
     pub tenant: Option<String>,
+    pub origin: Option<Json<Origin>>,
     pub changes: Json<Vec<FieldChange>>,
     pub created_at: Timestamp,
 }}
@@ -597,6 +598,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
             table.string(\"event\");
             table.string(\"batch\").nullable();
             table.string(\"tenant\").nullable();
+            table.json(\"origin\").nullable();
             table.json(\"changes\");
             table.timestamp(\"created_at\");
 
