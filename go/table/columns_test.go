@@ -447,3 +447,24 @@ func TestRelationshipGroupRespectsForeignKeyVisibility(t *testing.T) {
 		}
 	}
 }
+
+func TestACellLinksOnlyToASafeURL(t *testing.T) {
+	bound, err := bindTable(t, func(s *story) *table.Table {
+		return table.New(
+			table.NewTextColumn(&s.Status).URLFunc(func(s *story) string { return s.Title }).OpenURLInNewTab(),
+			table.NewTextColumn(&s.PublishedAt).Time(),
+		)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(bound.Schema.Columns[1].Props["format"]); got != `"time"` {
+		t.Errorf("the time column's format is %s, not \"time\"", got)
+	}
+	for url, linked := range map[string]bool{"https://example.com/status": true, "/admin/posts/1": true, "javascript:alert(1)": false, "": false} {
+		state := bound.Cells[0].State(&story{Title: url})
+		if got := state != nil && state.URL != nil && *state.URL == url; got != linked {
+			t.Errorf("a cell links to %q: %v, not %v", url, got, linked)
+		}
+	}
+}
