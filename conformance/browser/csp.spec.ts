@@ -53,7 +53,8 @@ test('every response carries a strict script policy with a nonce of its own', as
     const [policy, other] = [first, second].map((response) => response.headers()['content-security-policy'] ?? '');
     const scripts = directives(policy).get('script-src') ?? [];
     expect(scripts, 'scripts run with the nonce and what they load').toEqual([
-        expect.stringMatching(/^'nonce-[A-Za-z0-9]{32}'$/),
+        // A base64 value of CSP's grammar, long enough for 128 random bits.
+        expect.stringMatching(/^'nonce-[A-Za-z0-9+/_-]{22,}={0,2}'$/),
         "'strict-dynamic'",
     ]);
     expect(policy, 'no script is evaluated from a string').not.toContain('unsafe-eval');
