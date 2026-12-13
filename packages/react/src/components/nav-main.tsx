@@ -198,7 +198,7 @@ function NavGroup({
         >
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
-                className="group/label w-full gap-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
+                className="group/label h-nav-item w-full gap-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
                 <span>{group.label}</span>
                 <AliasedIcon
@@ -222,6 +222,7 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                         <SidebarMenuButton
                             isActive={items.some((item) => item.active)}
                             tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
+                            className="h-nav-item"
                             render={<DropdownMenuTrigger />}
                         >
                             {group.icon && <Icon name={group.icon} />}
@@ -281,7 +282,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                         <SidebarMenuButton
                             isActive={item.active || (collapsed && item.childActive)}
                             tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
-                            className={badge && 'pe-8'}
+                            className={cn('h-nav-item', badge && 'pe-8')}
                             render={linkElement(path, item, badge)}
                         >
                             {item.icon}
