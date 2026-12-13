@@ -115,6 +115,7 @@ export function triggerButton(
     style: TriggerStyle,
     label: string,
     joined = false,
+    inline = false,
 ): ComponentProps<typeof Button> & ButtonHooks {
     const size = SIZES[style.size ?? 'sm'];
     const color = style.color ?? undefined;
@@ -137,6 +138,15 @@ export function triggerButton(
                 'data-halogen-color': color,
             };
         case 'link':
+            // In a line of text, as a field's hint, a ghost button reads as a second label.
+            if (inline)
+                return {
+                    variant: 'link',
+                    className: cn('h-auto p-0', colorClass(color ?? 'primary', 'text'), disabled),
+                    'aria-label': named,
+                    'data-halogen-button': 'link',
+                    'data-halogen-color': color,
+                };
             return {
                 variant: 'ghost',
                 size: size.label,
@@ -264,7 +274,7 @@ export function ActionTrigger({
     ) : null;
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' || labeledFrom ? label : undefined);
-    const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined);
+    const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined, inline);
     if (inline) props.className = cn(props.className, 'relative hit-area');
     const content = <TriggerContent view={view} style={action} label={label} icon={icon} running={running} />;
     const reason = state.disabled ? (state.tooltip ?? action.tooltip) : undefined;

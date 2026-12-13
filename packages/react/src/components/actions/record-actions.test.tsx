@@ -707,8 +707,33 @@ describe('ActionTrigger', () => {
     });
 
     // A field's hint is a line of text: its action keeps that height, and its hit area takes a coarse pointer's target.
-    it('keeps an inline trigger a line high, with its target in its hit area', () => {
+    // P72: a neutral ghost button there read as a second label, so the link is a link, in the primary without a color.
+    it('draws an inline link as a line-high link, with its target in its hit area', () => {
         render(<ActionTrigger action={archive} state={{}} view="link" inline running={false} onRun={() => {}} />);
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        const classes = trigger.className.split(' ');
+        expect(classes).toEqual(
+            expect.arrayContaining(['h-auto', 'p-0', 'text-primary-text', 'hover:underline', 'relative', 'hit-area']),
+        );
+        expect(classes).not.toContain('h-control-sm');
+        expect(classes).not.toContain('hover:bg-muted');
+        expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
+        cleanup();
+        render(
+            <ActionTrigger
+                action={{ ...archive, color: 'danger' }}
+                state={{}}
+                view="link"
+                inline
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('text-danger-text');
+    });
+
+    it('keeps an inline button a line high, with its target in its hit area', () => {
+        render(<ActionTrigger action={archive} state={{}} view="button" inline running={false} onRun={() => {}} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes).toEqual(expect.arrayContaining(['h-6', 'relative', 'hit-area']));
         expect(classes).not.toContain('h-control-sm');
