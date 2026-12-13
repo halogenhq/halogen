@@ -17,7 +17,6 @@ import {
 } from '@halogenhq/core';
 import { pageCards } from '@halogenhq/core/page-cards';
 import { WhenVisible } from '@inertiajs/react';
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { EntryView, type RenderSuffixAction } from '@/components/entries/entry';
 import * as grid from '@/components/fields/grid';
@@ -28,6 +27,7 @@ import { FieldsetLayout } from '@/components/layouts/fieldset';
 import { FlexLayout, flexItem } from '@/components/layouts/flex';
 import { TabsLayout } from '@/components/layouts/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -186,6 +186,7 @@ function Items({
                         value={context.values[component.name]}
                         url={context.urls[component.name]}
                         renderSuffixAction={context.renderSuffixAction}
+                        nested={context.nested}
                         renderSchema={(children, columns, states) => (
                             <grid.GridLayout columns={columns}>
                                 <Items

@@ -1,6 +1,6 @@
 import { slug } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useEffect, useState } from 'react';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The id of the section headed `heading`, which the form's table of contents links to. */

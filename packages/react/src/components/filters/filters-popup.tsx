@@ -1,6 +1,5 @@
 import type { FilterValue, Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
-import { cn } from 'cn';
 import { useId, useState, type ReactNode } from 'react';
 import { FiltersButton } from '@/components/filters/filters-button';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
@@ -10,10 +9,10 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
+import { cn } from '@/lib/cn';
 import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
 
-/** The dropdown's width of each `filtersFormWidth`, from the panel's container widths, within the room beside it. */
 const DROPDOWN_WIDTHS: Record<Width, string> = {
     sm: 'w-sm',
     md: 'w-md',
@@ -28,7 +27,6 @@ const DROPDOWN_WIDTHS: Record<Width, string> = {
     full: 'w-(--available-width)',
 };
 
-/** The Filters button and what it opens: a modal under `FiltersLayout::Modal` or a sheet on a phone, else a dropdown. */
 export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
     return sheet || props.layout === 'modal' ? (
         <FiltersDialog {...props} sheet={sheet} />
@@ -37,10 +35,6 @@ export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolea
     );
 }
 
-/**
- * The filters in a dropdown behind the Filters button, headed "Filters", with a Reset beside the heading once a filter
- * applies. It is `filtersFormWidth` wide, and its form's columns follow that width.
- */
 function FiltersDropdown(props: FiltersProps) {
     const t = useTranslator();
     const heading = useId();
@@ -48,7 +42,7 @@ function FiltersDropdown(props: FiltersProps) {
     const { filtersFormWidth } = props.table;
     return (
         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger render={<FiltersButton values={props.values} sheet={false} />} />
+            <PopoverTrigger render={<FiltersButton values={props.values} />} />
             <PopoverContent
                 align="end"
                 aria-labelledby={heading}
@@ -76,11 +70,7 @@ function FiltersDropdown(props: FiltersProps) {
     );
 }
 
-/**
- * The filters in a modal behind the Filters button, as `FiltersLayout::Modal` puts them, or on a phone, whatever the
- * layout, in a sheet from the bottom of the screen behind a "Filters (n)" button. Either waits for Apply unless the
- * table turns deferred filters off, and closes once it applies them.
- */
+// On a phone the filters open in a bottom sheet whatever the layout.
 function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
     const t = useTranslator();
     const [open, setOpen] = useState(false);
@@ -96,9 +86,7 @@ function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
             <FiltersForm {...props} deferred={defersFilters(props.table, 'modal')} onApplied={() => setOpen(false)} />
         </>
     );
-    const trigger = (
-        <FiltersButton values={props.values} sheet={sheet} aria-haspopup="dialog" onClick={() => setOpen(true)} />
-    );
+    const trigger = <FiltersButton values={props.values} aria-haspopup="dialog" onClick={() => setOpen(true)} />;
 
     if (sheet)
         return (
@@ -119,10 +107,6 @@ function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
     );
 }
 
-/**
- * The "Filters" heading of a dropdown, a modal or a sheet, `title`, with a Reset beside it once a filter applies, and
- * room for the close button of a modal or a sheet.
- */
 function FiltersHeading({
     title,
     values,

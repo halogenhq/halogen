@@ -10,7 +10,6 @@ import {
     type RepeaterColumn,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -34,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 export type Item = Record<string, FormDataConvertible>;
@@ -263,7 +263,7 @@ function RepeaterTable({
     const t = useTranslator();
     return (
         <div className="overflow-hidden rounded-lg border">
-            <Table className={cn(component.compact && 'text-sm')}>
+            <Table className={cn('fields-fill', component.compact && 'text-sm')}>
                 <TableHeader>
                     <TableRow>
                         {can.reorder && (

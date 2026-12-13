@@ -11,7 +11,6 @@ import {
     type ImageCrop,
     type ImageCropperHandlePosition,
 } from '@ui-sdk/react/image-cropper';
-import { cn } from 'cn';
 import { FlipHorizontal2Icon, FlipVertical2Icon, RotateCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -24,6 +23,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -69,7 +69,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
 
     return (
         <Dialog open onOpenChange={(open) => !open && onDone(null)}>
-            <DialogContent className="responsive-dialog sm:max-w-2xl">
+            <DialogContent className="responsive-dialog modal sm:max-w-2xl">
                 <DialogHeader className="pe-8">
                     <DialogTitle>{t('forms.fields.file_upload.editor.title', { label: file.name })}</DialogTitle>
                     <DialogDescription>

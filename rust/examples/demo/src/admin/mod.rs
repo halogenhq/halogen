@@ -22,7 +22,7 @@ use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
     AssetModule, Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
-    ResourcePage, ThemeColor,
+    ResourcePage, SubNavigationPosition, ThemeColor,
 };
 use halogen_react::React;
 use halogen_redirects::Redirects;
@@ -127,6 +127,9 @@ pub fn panel() -> Panel<User> {
         )
         // Admins and the board review the day's changes from the Administration desk, beside the newsroom's settings.
         .navigation_item(NavigationItem::activity().group(Desk::Administration))
+        // A record's pages and the Website's sit in a row above the page, which leaves an editor's form and its aside
+        // the window's width beside the sidebar.
+        .sub_navigation_position(SubNavigationPosition::Top)
         .user_menu_items([
             MenuItem::new("Style guide")
                 .url("https://theforge.example/style-guide")

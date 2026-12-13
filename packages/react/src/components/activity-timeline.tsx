@@ -8,7 +8,6 @@ import {
     type PanelUser,
 } from '@halogenhq/core';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { ArrowRightIcon } from 'lucide-react';
 import { FieldValue } from '@/components/entries/field-value';
 import { Section } from '@/components/patterns/section';
@@ -17,6 +16,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';

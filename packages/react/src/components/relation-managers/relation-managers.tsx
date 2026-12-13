@@ -6,15 +6,14 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { WhenShown } from '@/components/when-shown';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The query string key that names the open manager's tab, whose table the server sends with the page. */
@@ -82,7 +81,12 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     setOpen(value);
                 }}
             >
-                <TabsList data-halogen-tabs="" className="max-w-full justify-start overflow-x-auto">
+                {/* The selected tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
+                <TabsList
+                    variant="line"
+                    data-halogen-tabs=""
+                    className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                >
                     {content && (
                         <TabsTrigger
                             value={CONTENT}
@@ -179,16 +183,15 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
 /** A tab's or a heading's badge, in its color, with what it counts for assistive technology. */
 function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
-        <Badge
-            variant="secondary"
+        <span
             data-halogen-badge=""
             data-halogen-color={badge.color ?? undefined}
-            className={cn('tabular-nums', badge.color && colorClass(badge.color, 'subtle'))}
+            className={cn('status-badge', colorClass(badge.color ?? 'gray', 'subtle'))}
             title={badge.tooltip ?? undefined}
         >
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
-        </Badge>
+        </span>
     );
 }
 

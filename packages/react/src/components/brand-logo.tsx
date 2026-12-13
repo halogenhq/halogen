@@ -1,6 +1,6 @@
 import type { Panel } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useInitials } from '@/hooks/use-initials';
+import { cn } from '@/lib/cn';
 
 /** The panel's `brandLogo`, or its `darkModeBrandLogo` in dark mode, named by the brand name. */
 export function BrandLogo({ panel, className }: { panel: Panel; className?: string }) {

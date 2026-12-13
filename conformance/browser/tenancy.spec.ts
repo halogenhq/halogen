@@ -1,7 +1,7 @@
 // The publisher's two titles in the staff's panel: the section editor, who serves The Forge and The Anvil, switches
 // from one to the other in the publication menu at the top of the sidebar and stays on the posts list, which then
 // lists The Anvil's posts alone; an admin launches a new title from the same menu, which the panel takes them to;
-// and axe finds no serious or critical violation in the open menu. The new title's name is unique to the run.
+// and axe finds no violation in the open menu. The new title's name is unique to the run.
 import type { Page } from '@playwright/test';
 
 import { audit, columnHeaders, expect, logIn, records, test } from './support';

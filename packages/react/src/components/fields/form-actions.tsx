@@ -1,9 +1,9 @@
 import type { FormAction, FormStore } from '@halogenhq/core';
-import { cn } from 'cn';
 import { createContext, lazy, useContext } from 'react';
 import { Suspense } from '@/components/suspense';
 import { InputGroupAddon } from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 
 /**
  * The store of the form whose fields render, which their actions run on. A repeater's and a builder's items show no

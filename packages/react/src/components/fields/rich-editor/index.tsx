@@ -25,7 +25,6 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap
 import StarterKit from '@tiptap/starter-kit';
 import { createFileInputController, FileInput } from '@ui-sdk/react/file-input';
 import { TriggerMenu } from '@ui-sdk/react/trigger-menu';
-import { cn } from 'cn';
 import { lazy, use, useEffect, useMemo, useRef, useState } from 'react';
 import { MentionList } from '@/components/patterns/mention-list';
 import { Suspense } from '@/components/suspense';
@@ -33,6 +32,7 @@ import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
@@ -327,7 +327,7 @@ function EditorField({
             <div ref={box} className="relative">
                 <div
                     className={cn(
-                        'rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip dark:bg-input/30',
+                        'rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 overflow-clip',
                         error &&
                             'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
                         controlState({ readOnly, disabled }),

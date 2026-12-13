@@ -21,7 +21,6 @@ import {
     type ResourceRecord,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
@@ -37,6 +36,7 @@ import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 

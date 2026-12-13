@@ -41,6 +41,12 @@
     --aside-width: 20rem;
     /* A column of a form or a grid keeps at least this width (T64.3's rule for a bare `columns(n)`). */
     --column-min: 14rem;
+    /* The schema supplies the separate date input's width, including room for its optional icon. */
+    --field-width-number: 8rem;
+    --field-width-money: 13rem;
+    --field-width-code: 8rem;
+    --field-width-time: 7rem;
+    --field-width-date-time: 20rem;
 
     /* Layers, for what doesn't open in the browser's top layer: popovers, menus and dialogs do, and need none. */
     --layer-raised: 1;
@@ -49,10 +55,10 @@
     --layer-overlay: 40;
     --layer-toast: 50;
 
-    /* Density, comfortable by default: controls, hit targets, rows and navigation items. */
-    --control-h: 2.25rem;
-    --control-h-sm: 2rem;
-    --control-h-lg: 2.5rem;
+    /* Density, comfortable by default; the control heights are the registry's `h-8`, `h-7` and `h-9`. */
+    --control-h: 2rem;
+    --control-h-sm: 1.75rem;
+    --control-h-lg: 2.25rem;
     --hit: 1.5rem;
     --row-h: 3rem;
     --nav-item-h: 2rem;
@@ -67,8 +73,8 @@
     --accent-foreground: var(--foreground);
     --destructive: var(--danger-text);
 
-    /* The sidebar is the page's chrome tone in both themes, apart from it by its hairline. */
-    --sidebar: var(--background);
+    /* The sidebar sits a step off the page on the inset tone in both themes, so it frames the content. */
+    --sidebar: var(--inset);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-ring: var(--ring);
@@ -152,16 +158,16 @@
     /* Native controls and scrollbars, in a rule rather than the `style` attribute, which a strict CSP blocks. */
     color-scheme: dark;
 
-    /* Each surface up is lighter. */
+    /* Each surface up is lighter: a card 1.1:1 off the page; a hairline 1.28:1 off a card, near light mode's. */
     --background: #0d0e11;
-    --inset: #121315;
-    --card: #16171a;
-    --popover: #1c1e21;
-    --row-hover: #1f2124;
+    --inset: #121417;
+    --card: #191a1d;
+    --popover: #1f2023;
+    --row-hover: #242629;
     --inverse: #eff0f3;
     --inverse-foreground: #0d0e11;
 
-    --border: #26282c;
+    --border: #2c2e31;
     --border-strong: #656970;
     --input: #7a7d84;
     --ring: #9bb6ff;
@@ -175,9 +181,10 @@
     --sidebar-accent-foreground: #f4f5f7;
     --sidebar-border: #212327;
 
-    --primary: #4366e8;
+    /* The solid keeps less of the brand's chroma than in light mode, so that a large fill doesn't glare. */
+    --primary: #4c6cd9;
     --primary-foreground: #ffffff;
-    --primary-hover: #3756d6;
+    --primary-hover: #3f5dc8;
     --primary-subtle: #18213b;
     --primary-text: #90aefe;
     --success: #329d5a;
@@ -203,7 +210,7 @@
     --gray: #7d8088;
     --gray-foreground: #0c0d0f;
     --gray-hover: #8f929a;
-    --gray-subtle: #25262a;
+    --gray-subtle: #28292d;
     --gray-text: #c1c4c9;
 
     --chart-1: #668af9;
@@ -263,9 +270,9 @@
 [data-halogen-density='comfortable'] {
     --section-padding: 1.5rem;
     --field-gap-y: 1.5rem;
-    --control-h: 2.25rem;
-    --control-h-sm: 2rem;
-    --control-h-lg: 2.5rem;
+    --control-h: 2rem;
+    --control-h-sm: 1.75rem;
+    --control-h-lg: 2.25rem;
     --row-h: 3rem;
     --nav-item-h: 2rem;
 }
@@ -273,9 +280,9 @@
 [data-halogen-density='compact'] {
     --section-padding: 1rem;
     --field-gap-y: 1rem;
-    --control-h: 2rem;
-    --control-h-sm: 1.75rem;
-    --control-h-lg: 2.25rem;
+    --control-h: 1.75rem;
+    --control-h-sm: 1.5rem;
+    --control-h-lg: 2rem;
     --row-h: 2.5rem;
     --nav-item-h: 1.75rem;
 }

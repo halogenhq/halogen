@@ -5,8 +5,8 @@ import type {
     ResponsiveCount,
     ResponsiveOrder,
 } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ComponentProps, CSSProperties } from 'react';
+import { cn } from '@/lib/cn';
 
 const sizes = ['default', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl'] as const;
 

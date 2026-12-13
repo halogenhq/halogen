@@ -78,7 +78,7 @@ function controlled(
 }
 
 describe('TextInputField', () => {
-    it('looks apart when read-only and when disabled, at full opacity on the inset surface (B18, U14)', () => {
+    it('reads as text when read-only and when disabled, at full opacity on the surface under it (B18, U14)', () => {
         const look = (component: FieldBase, disabled = false) => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
@@ -91,16 +91,41 @@ describe('TextInputField', () => {
         const readOnly = look({ ...base, readOnly: true });
         const disabled = look(base, true);
         expect(editable.box).not.toContain('border-dashed');
+        // In dark mode too, without the registry's translucent fill, inside the field's boundary.
+        expect(editable.box).toContain('dark:bg-transparent');
+        expect(editable.box).not.toContain('dark:bg-input/30');
+        expect(editable.box).toContain('border-input');
         expect(readOnly.box).toContain('border-dashed');
-        expect(readOnly.box).not.toContain('bg-inset');
-        expect(disabled.box).toContain('bg-inset!');
+        expect(readOnly.box).toContain('bg-transparent!');
+        // Disabled is muted text on a hairline, with no inset slab and no fade.
+        expect(disabled.box).toContain('bg-transparent!');
+        expect(disabled.box).toContain('border-border');
+        expect(disabled.box).toContain('text-muted-foreground');
         expect(disabled.box).toContain('opacity-100!');
+        expect(disabled.box).not.toContain('bg-inset');
         expect(disabled.box).not.toContain('border-dashed');
 
         // An affixed input fades once at most, as its group, never twice.
         const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
         expect(affixed.box).toContain('opacity-100!');
         expect(affixed.input).toContain('opacity-100!');
+    });
+
+    it('is as wide as a number, an amount of money or a short code needs, and other text spans its column', () => {
+        const width = (component: FieldBase) => {
+            controlled(null, (props) => <TextInputField component={component} {...props} />);
+            const input = screen.getByLabelText('Title');
+            const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
+            const shown = box.className;
+            cleanup();
+            return shown;
+        };
+        expect(width({ ...base, type: 'number', suffix: 'min' } as FieldBase)).toContain('max-w-field-number');
+        expect(width({ ...base, type: 'number', currency: 'VND' } as FieldBase)).toContain('max-w-field-money');
+        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('max-w-field-code');
+        expect(width(base)).not.toContain('max-w-field');
+        // A narrower column narrows it too.
+        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('w-full');
     });
 
     it('shows the value and writes the text', () => {
@@ -574,6 +599,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
+        expect(input.classList).toContain('max-w-field-date-time');
         fireEvent.change(input, { target: { value: local } });
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);
@@ -598,6 +624,9 @@ describe('DateTimePickerField', () => {
         ));
         const input = screen.getByLabelText('Title');
         expect(input.getAttribute('type')).toBe('date');
+        // As wide as a typed date, the schema's `inputWidth`, rather than its column.
+        expect(input.className).toContain('max-w-(--input-width)');
+        expect(input.parentElement!.style.getPropertyValue('--input-width')).toBe('10rem');
         expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual(['2026-01-01', '2026-12-31']);
         expect(input).toHaveProperty('value', '2026-12-02');
         fireEvent.change(input, { target: { value: '2026-12-04' } });
@@ -1148,6 +1177,7 @@ describe('ToggleButtonsField', () => {
         expect(onChange).toHaveBeenLastCalledWith('published');
         const published = screen.getByRole('button', { name: 'Published' });
         expect(published.className).toContain('data-pressed:bg-success');
+        expect(published.classList).toContain('data-pressed:selected-segment');
         fireEvent.click(published);
         expect(onChange).toHaveBeenCalledTimes(1);
     });
@@ -1205,6 +1235,14 @@ describe('ToggleButtonsField', () => {
         expect(draft.className).toContain('w-full');
     });
 
+    it('keeps separate edges when grouped choices have explicit columns', () => {
+        const component = { ...base, options, grouped: true, columns: { default: 2 } };
+        controlled('draft', (props) => <ToggleButtonsField component={component} {...props} />);
+        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
+        expect(group.classList).toContain('grid');
+        expect(group.getAttribute('data-spacing')).toBe('2');
+    });
+
     it("keeps the registry's gap between separate buttons, which only wrap when they aren't joined", () => {
         controlled('draft', (props) => <ToggleButtonsField component={{ ...base, options }} {...props} />);
         const separate = screen.getByRole('button', { name: 'Draft' }).parentElement!;
@@ -1219,16 +1257,18 @@ describe('ToggleButtonsField', () => {
         expect(joined.className).not.toContain('flex-wrap');
     });
 
-    it('stacks joined buttons while their row is wider than the field, and goes back to a row once it fits', () => {
-        const observers: (() => void)[] = [];
+    it('joins grouped buttons in one row while it fits, parts them to wrap once it does not, and joins them again', () => {
+        const observers = new Set<() => void>();
         vi.stubGlobal(
             'ResizeObserver',
             class {
-                constructor(report: () => void) {
-                    observers.push(report);
+                constructor(private report: () => void) {}
+                observe() {
+                    observers.add(this.report);
                 }
-                observe() {}
-                disconnect() {}
+                disconnect() {
+                    observers.delete(this.report);
+                }
             },
         );
         const widths = { row: 400, field: 300 };
@@ -1241,17 +1281,44 @@ describe('ToggleButtonsField', () => {
         controlled('draft', (props) => (
             <ToggleButtonsField component={{ ...base, options, grouped: true }} {...props} />
         ));
-        const group = screen.getByRole('button', { name: 'Draft' }).parentElement!;
-        expect(group.getAttribute('data-orientation')).toBe('vertical');
+        const draft = screen.getByRole('button', { name: 'Draft' });
+        const group = draft.parentElement!;
+        // Never a column: the buttons stay in rows, and the arrows move along them.
+        expect(group.getAttribute('data-orientation')).toBe('horizontal');
+        expect(group.getAttribute('data-spacing')).toBe('2');
+        expect(group.className).toContain('flex-wrap');
+        // A narrower font can make the joined row fit below its original width.
+        widths.row = 340;
+        widths.field = 350;
+        act(() => observers.forEach((report) => report()));
+        expect(group.getAttribute('data-spacing')).toBe('0');
+        widths.field = 300;
+        act(() => observers.forEach((report) => report()));
+        expect(group.getAttribute('data-spacing')).toBe('2');
         widths.field = 500;
         act(() => observers.forEach((report) => report()));
         expect(group.getAttribute('data-orientation')).toBe('horizontal');
+        expect(group.getAttribute('data-spacing')).toBe('0');
+        expect(group.className).not.toContain('flex-wrap');
+        act(() => draft.focus());
+        fireEvent.keyDown(draft, { key: 'ArrowRight' });
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Published' }));
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
 });
 
 describe('TagsInputField', () => {
+    it('leaves Tab to the browser on a read-only field without offering to add tags', () => {
+        const { onChange } = controlled(['rust'], (props) => (
+            <TagsInputField component={{ ...base, readOnly: true, splitKeys: ['Tab'] }} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input.hasAttribute('placeholder')).toBe(false);
+        expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(true);
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
     it('moves a tag by the keys on the handle in its chip, and by its buttons with reorderableWithButtons', async () => {
         const component = { ...base, reorderable: true };
         const { onChange } = controlled(['rust', 'laravel', 'inertia'], (props) => (
@@ -1452,6 +1519,7 @@ describe('TimePickerField', () => {
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
+        expect(screen.getByLabelText('Title').classList).toContain('max-w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
@@ -1945,7 +2013,7 @@ describe('RichEditorField', () => {
             controlled('<p>Hello</p>', (props) => <RichEditorField component={component} {...props} />, { disabled });
             const editor = await screen.findByRole('textbox', { name: 'Body' });
             const state = {
-                frame: editor.closest('.border-input')!.className,
+                frame: editor.closest('.rounded-lg')!.className,
                 disabled: editor.getAttribute('aria-disabled'),
                 readOnly: editor.getAttribute('aria-readonly'),
                 editable: editor.getAttribute('contenteditable'),
@@ -1959,7 +2027,9 @@ describe('RichEditorField', () => {
         expect(readOnly.frame).toContain('border-dashed');
         const disabled = await look(body, true);
         expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
-        expect(disabled.frame).toContain('bg-inset!');
+        // Its body has the field's surface, as the other disabled controls do, rather than an inset slab.
+        expect(disabled.frame).toContain('bg-transparent!');
+        expect(disabled.frame).not.toContain('bg-inset');
         expect(disabled.frame).not.toContain('opacity-50');
     });
 

@@ -1,13 +1,16 @@
 import { afterWrites, errorId, type FieldProps, type SelectOption, type TreeSelect } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
-import { ChevronDownIcon, ChevronRightIcon, XIcon } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
+import { ClearButton } from '@/components/fields/select-parts';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -40,6 +43,7 @@ export function TreeSelectField({
 }: Props) {
     const { name, relationship, nullable, required, placeholder, expanded } = component;
     const t = useTranslator();
+    const trigger = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
     const options = useTreeOptions(
         `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`,
@@ -61,6 +65,7 @@ export function TreeSelectField({
                     <PopoverTrigger
                         render={
                             <Button
+                                ref={trigger}
                                 id={id}
                                 type="button"
                                 variant="outline"
@@ -68,14 +73,19 @@ export function TreeSelectField({
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
-                                className="w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger dark:bg-input/30"
+                                className={cn(
+                                    'w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger',
+                                    controlState({ disabled }),
+                                )}
                             />
                         }
                     >
-                        <span className={chosen === null ? 'truncate text-muted-foreground' : 'truncate'}>{label}</span>
-                        <ChevronDownIcon
-                            className={clearable ? 'me-7 text-muted-foreground' : 'text-muted-foreground'}
-                        />
+                        <span
+                            className={cn('truncate', chosen === null && 'text-muted-foreground', clearable && 'pe-8')}
+                        >
+                            {label}
+                        </span>
+                        {!disabled && <ChevronDownIcon className="text-muted-foreground" />}
                     </PopoverTrigger>
                     <PopoverContent align="start" className="max-h-80 w-(--anchor-width) overflow-y-auto p-1">
                         {options.failed ? (
@@ -102,16 +112,12 @@ export function TreeSelectField({
                     </PopoverContent>
                 </Popover>
                 {clearable && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t('actions.clear')}
-                        className="absolute end-8 top-1/2 -translate-y-1/2 text-muted-foreground"
-                        onClick={() => onChange(null)}
-                    >
-                        <XIcon />
-                    </Button>
+                    <ClearButton
+                        onClick={() => {
+                            onChange(null);
+                            trigger.current?.focus();
+                        }}
+                    />
                 )}
             </div>
             <FieldHelperText component={component} id={id} value={value} />

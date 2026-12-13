@@ -3,7 +3,6 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/react/toolbar';
-import { cn } from 'cn';
 import { ChevronDownIcon, EllipsisIcon } from 'lucide-react';
 import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ToolButton, toolClassName } from '@/components/fields/editor-toolbar';
@@ -16,6 +15,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { ColorMenu, InsertMenu, MenuTools } from './toolbar-menus';
 import { NODE_LABELS, TOOLS } from './tools';

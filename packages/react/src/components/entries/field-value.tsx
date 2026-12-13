@@ -8,11 +8,11 @@ import type {
     SelectOption,
     TextEntry,
 } from '@halogenhq/core';
-import { cn } from 'cn';
 import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { EntryView } from '@/components/entries/entry';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 
 // Loaded on the first View page that shows Markdown or rich text, since it brings marked and DOMPurify.
 const RichText = lazy(() => import('@/components/entries/rich-text').then((module) => ({ default: module.RichText })));

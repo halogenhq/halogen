@@ -119,6 +119,10 @@ func Panel() *halogen.Panel[models.User] {
 		UnsavedChangesAlerts().
 		NavigationGroups(desks()...).
 		NavigationItems(sidebarItems(posts)...).
+		// A record's pages and the Website's sit in a row above the page,
+		// which leaves an editor's form and its aside the window's width
+		// beside the sidebar.
+		SubNavigationPosition(schema.SubNavigationPositionTop).
 		UserMenuItems(userMenuLinks()...).
 		// Writers start their pitches over, apart from the links above.
 		UserMenuItems(userMenuActions()...).
@@ -219,8 +223,6 @@ func locale(r *web.Request, user *models.User) (string, error) {
 // their invitation sets their password.
 func StaffLogin() *halogen.AccountPage[struct{}] {
 	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
-		return form.New(form.NewCallout("For The Forge's staff").
-			Description("New colleagues set their password from the link in their invitation.").
-			Status(halogen.StatusInfo))
+		return form.New(form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))
 	})
 }

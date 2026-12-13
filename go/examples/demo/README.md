@@ -1,12 +1,12 @@
 # The Forge in Go
 
-The Forge publishes two software magazines, The Forge and The Anvil. Editors commission articles and talk them over with their writers, the photo desk keeps the articles' images, moderators work through the readers' comments and the events team plans meetups. The newsletter desk sends each title's issues to its readers. Writers pitch and draft in Vietnamese in the contributors' portal at `/write`.
+The Forge and The Anvil share a newsroom. Editors commission and review articles, the photo desk keeps their images, moderators handle comments and the events team plans meetups. Each title has its own newsletter and readers.
 
-The Go and Rust editions share one seed and one set of HTTP cases. The [coverage map](#coverage-map) pairs each feature with its declaration, its tests and its purpose in the magazine.
+Staff work in `/admin`. Writers pitch and draft in Vietnamese at `/write`. Both panels use the same seed and HTTP cases as the Rust edition. The [coverage map](#coverage-map) links a feature to its place in the magazine, its declaration and the tests that exercise it.
 
 ## Run the panels
 
-Run the commands below in `go/examples/demo`. Its module resolves Halogen through `replace halogenhq.dev/halogen => ../..`. The link at `public/build` serves the Rust demo's theme and asset module. To build them, run `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen` from the repository root.
+Work in `go/examples/demo`. The module resolves the local checkout with `replace halogenhq.dev/halogen => ../..`. The link at `public/build` serves the theme and asset module from the Rust demo. Build those assets from the repository root with `npm --prefix rust/examples/demo run build:theme` and `npm --prefix rust/examples/demo run build:halogen`.
 
 Use a disposable database. Migration recreates the tables and the seed writes files to `storage/app`. Set `DATABASE_URL` in your environment or in `.env` for SQLite, PostgreSQL, MySQL or MariaDB.
 
@@ -16,7 +16,9 @@ laravel migrate:fresh --seed
 laravel serve --port=8001
 ```
 
-Open `/admin` to visit the first title you joined. The title's menu at the top of the sidebar switches to your other titles, and for an admin it leads to the title's profile and to **Register publication** at `/admin/new`. Use ⌘K or Ctrl+K to search. Open **Newsroom → Media** to find the Hanoi meetup photos by file name, rename one for what it shows or delete one that no article shows. Both titles use the same private library. A post's pages show its history, its comment thread, its review discussion and its search preview, and during review its writer and editor write the article together. Under **Administration**, admins and board members review a title's activity or open a staff profile to review a colleague's work.
+Open `/admin` for the first title you joined. Switch publications from the top of the sidebar. Admins can open the publication profile or choose **Register publication** at `/admin/new`. Search with ⌘K or Ctrl+K.
+
+Open a post and use the tabs above it to reach the pages your role allows. The editorial team reviews its history, comments and search preview. The writer and editor can discuss the draft and edit together. In **Newsroom → Media**, find a Hanoi meetup photo by file name, rename it or delete one that no article uses. Both titles share the private library. Admins and board members can review a title's activity and staff profiles under **Administration**.
 
 Writers open the contributors' portal at `/write`. They log in on the magazine's page at `/login`, which links freelance writers to the sign-up at `/write/register`, and start on their drafts, such as `/write/forge/drafts`. A writer's user menu in `/admin` leads there as **Contributor portal**.
 
@@ -67,7 +69,7 @@ go vet ./...
 DATABASE_URL='sqlite::memory:' go test ./...
 ```
 
-The client supplies `APP_BASE_PATH` and the encryption key. Tests use `laraveltest.SeedOnce`, `RefreshDatabase` and fake local and public disks. Give server engines a dedicated test database. Include the title in lookups because The Forge and The Anvil share some section and tag slugs.
+The client sets `APP_BASE_PATH` and the encryption key. Tests use `laraveltest.SeedOnce`, `RefreshDatabase` and fake local and public disks. Give each server engine a dedicated test database. Include the publication in lookups because both titles use some of the same section and tag slugs.
 
 The runner in `tests/conformance` checks the HTTP cases outside `smoke/` against the contract. Sign-in cases use guest browsers. Recovery and impersonation give the admin a recovery code. Realtime cases use Reverb's settings to sign grants. A passing case in `known-missing.json` fails the suite until its entry is removed. Smoke tests cover posts, sections, tags, meetups, venues and issues.
 
@@ -91,7 +93,7 @@ The benchmarks measure lists, bulk deletion, bell reloads and post exports. Expo
 
 ## Coverage map
 
-Paths are relative to this application. Case names refer to `conformance/http`. The [remaining placements](#not-placed) name the task responsible for each gap.
+Follow paths from `go/examples/demo` and case names from `conformance/http`. Browser scenarios live in `conformance/browser`. [Not placed](#not-placed) lists the remaining gaps and the tasks that own them.
 
 ### The panel and its shell
 
@@ -99,7 +101,7 @@ Paths are relative to this application. Case names refer to `conformance/http`. 
 |---|---|---|
 | The application catalog in English and Vietnamese (`Catalog`, `i18n.NewCatalog`, `Messages`, `Label`) | `admin/lang/newsroom` supplies the dashboards' day labels and the palette's author, category, venue, date and meetup labels. See `tests/panel/globalsearch_test.go`. | Staff read search details and dashboard filters in their own language. |
 | Staff login, logout and throttling | `admin/panel.go`, `policies.ViewPanel`, the cases `authentication/login`, `logout`, `throttle` and `csrf-token-mismatch` | Everyone on staff works in the same newsroom. |
-| The host's login form (`Login`, `halogen.NewAccountPage`, `Form`) | `StaffLogin` in `admin/panel.go`, `tests/panel/account_test.go` | The callout tells colleagues how to set their password from an invitation. |
+| The host's login form with a line of text above its fields (`Login`, `halogen.NewAccountPage`, `Form`, `form.NewText`) | `StaffLogin` in `admin/panel.go`, `tests/panel/account_test.go` | A plain note tells colleagues how to set their password from an invitation. |
 | The React renderer (`react.New()`) among the application's packages and as each panel's renderer, whose bundle the panels serve at `/vendor/halogen-react/`, with the first page's chunks preloaded from its manifest | `bootstrap/app.go`, `admin/panel.go`, `write/panel.go` | The newsroom's own components, the map picker, the next meetup and the Calendar, are React components, so the panels draw with the React renderer, whose bundle the package embeds and serves without Node |
 | An asset module that lists the components and pages it registers (`AssetModules`, `NewAssetModule`, `Components`, `Pages`), imported through the import map at its content hash, with the boot's refusal of a component that a page renders and no module lists | `/build/halogen-extensions.js`, which the Calendar's page needs in both panels. `tests/panel/theme_test.go` | The Calendar is the magazine's own page, which the browser loads from the module, and a page whose component no module registers fails the boot rather than a staff member's visit |
 | A theme in place of the renderer's stylesheet, at its content hash, which joins the Inertia version (`Theme`) | `/build/halogen/theme.css`. `tests/panel/theme_test.go` | The Calendar and the map picker need utilities that no Halogen component uses, such as the month grid's fixed layout, which the theme compiles in the same pass as the renderer's classes |
@@ -166,7 +168,7 @@ Paths are relative to this application. Case names refer to `conformance/http`. 
 | Resources outside the sidebar (`WithoutNavigation`) and a policy-controlled item (`VisibleFor`) | Editors reach tags through posts. Activity sits in Administration beside Staff and Website. See `admin/activity.go` and `tests/panel/navigation_test.go` | Admins and board members review the title's history where they manage the newsroom |
 | Groups that fold away, one collapsed at first (`navigation.NewGroup`, `Collapsible`, `Collapsed`) | The desks: Newsroom, Events, Audience and Administration, collapsed (`admin/navigation.go`). `tests/panel/navigation_test.go` | Each role works at one or two desks, and most staff never open Administration |
 | A resource's icon, group, sort and parent item (`NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationParentItem`) | The posts with the sections under them and the Media library in the Newsroom, the meetups and venues at Events, the subscribers and issues at Audience, the staff in Administration. `tests/panel/navigation_test.go` | The sidebar reads as the magazine's desks |
-| Cluster generation, path, landing page, breadcrumbs and sub-navigation (`make:halogen-cluster`, `halogen.NewCluster`, `Cluster`) | Website in `admin/navigation.go`, `tests/panel/website_test.go` and `pages/schema-page-submit` | One Administration item opens the first permitted page under Website, and Settings lives at `/admin/forge/website/settings` |
+| Cluster paths, landing pages and breadcrumbs (`make:halogen-cluster`, `halogen.NewCluster`, `Cluster`) and top navigation within the cluster (`SubNavigationPosition(schema.SubNavigationPositionTop)`) | Website in `admin/navigation.go` and `admin/panel.go`, `tests/panel/website_test.go` and `pages/schema-page-submit` | One Administration item leads to the first permitted page. Settings lives at `/admin/forge/website/settings`. |
 | The panel's own items: a URL that a function builds for the user from a typed target, a link that opens in another tab, each shown by a policy's ability (`navigation.NewItem`, `URLFunc` over the posts resource's `CreateURL`, `OpenURLInNewTab`, `VisibleFor`) | "New post" in the Newsroom (`policies.CreatePost`), "Analytics" in Administration (`policies.ViewAnalytics`). `tests/panel/navigation_test.go` | Writers start a post from wherever they are, on the title they work in, and the editors read the website's analytics on its own site |
 | A page's badge that a function counts for the user (`NavigationBadgeFunc`) | The Calendar at Events: the meetups of the week. `tests/events/calendar_test.go` | Organisers and writers plan around the week's meetups |
 
@@ -215,7 +217,7 @@ Paths are relative to this application. Case names refer to `conformance/http`. 
 
 | Feature | Where to look | Why the magazine uses it |
 |---|---|---|
-| `RecordSubNavigation` with `View`, `Edit`, `Relation`, `Page` and `Resource` | Posts, staff profiles and meetups in `resources/record-pages`, `tests/staff/contact_details_test.go` and `tests/events/agenda_test.go` | Staff can reach each page their role allows, including the read-only SEO preview |
+| `RecordSubNavigation` with `View`, `Edit`, `Relation`, `Page` and `Resource`, positioned by `SubNavigationPosition(schema.SubNavigationPositionTop)` | Posts, staff profiles and meetups in `admin/panel.go`, `resources/record-pages`, `tests/staff/contact_details_test.go`, `tests/events/agenda_test.go` and `form-width.spec.ts` | Tabs above the record keep the form at the page's full width. Staff see the pages their role allows, including the read-only SEO preview. |
 | `Abilities` and `Allows` on the current panel | Staff → Access in `admin/access.go`, `resources/access` and `tests/staff/access_test.go` | An admin checks a colleague's grants and sees which decisions depend on the record |
 | `ParentNavigationBadgeFunc` | Meetup → Agenda in `admin/agenda_items.go`, `resources/parent-badges` and `tests/events/agenda_test.go` | Organisers see how many speakers still need to confirm a slot on this programme |
 | A View page with an infolist (`Infolist`) | The posts and the venues. `tests/posts/view_test.go`, `tests/events/venues_test.go` | Colleagues read a post, and organisers check a venue's logistics |
@@ -244,12 +246,12 @@ Paths are relative to this application. Case names refer to `conformance/http`. 
 | `Textarea`, `Rows`, `Autosize`, `MaxLength`, `RequiredIf(&p.Stage, models.StageReady)`, `BelowContent(form.NewCharacterCountSlot())` | The post's excerpt. `tests/posts/form_test.go` | A post can't be ready to publish without its teaser, and the writer sees how much room is left |
 | `Select` with `EnumOptions`, `DisabledOn(halogen.OperationEdit)` | The staff's role | A role is chosen when a colleague joins |
 | `Relationship`, `Preload`, `OptionLabelFunc` | Meetup `venue_id`, "Toong Hoàn Kiếm (Hà Nội)". `tests/events/venues_test.go` | The venues are few, and each is named with its city |
-| `CreateOptionForm`, `EditOptionForm`, through the related resource's policy, write path and `VisibleFor` fields | Meetup `venue_id`. Post `tags`. `tests/events/venues_test.go`, `tests/taxonomy/tags_test.go` | A moderator adds a venue, or fixes one's address, while scheduling a meetup, and an editor who fixes a venue never receives its door code; an editor tags a post with another topic without leaving it |
+| `CreateOptionForm` and `EditOptionForm` use the related resource's policy, write path and `VisibleFor` fields | Meetup `venue_id` and post `tags`, `tests/events/venues_test.go`, `tests/taxonomy/tags_test.go` and `dialog-forms.spec.ts` | A moderator books a venue from the meetup form. An editor correcting the address never receives the door code. An editor can type a tag and press Enter on the create option to carry the name into its dialog. |
 | A relationship select within its related resource's scope, whose forged choice of another title's record is a validation error | Post `category_id`. See the case `protected-state/relationship-scope` | A post files under a section of its own title, never under the other title's section of the same name |
 | A select whose options follow another field's value, checked again on the save (`OptionsFunc` over `&p.CategoryID`, `tenancy.Key`) | Post `subcategory_id` | The subsection belongs to the chosen section, within the request's title |
 | `NewBelongsToManySelect`, whose options the related resource searches within its scope | Post `tags`. `tests/posts/form_test.go` | The tags sync in the save's transaction, and a contributor, who can't list the tags, keeps or removes the ones an editor chose but adds none |
 | `NewTreeSelect`, `IgnoreRecord`, with the save's check over the tree's locked rows | Category `parent_id`. `tests/taxonomy/categories_test.go` | Sections nest, and a section under itself, however deep, would close a loop out of the tree |
-| `ToggleButtons`, `EnumOptions`, `Colors`, `Icons`, `Grouped`, `Default` | Post `stage`, and in the portal a new post's, a pitch or a draft. `tests/posts/form_test.go`, `tests/portal/portal_test.go` | A post's stage keeps one color and one icon wherever it shows, a post starts as a draft, and a writer starts with a pitch unless they draft at once |
+| `ToggleButtons`, `EnumOptions`, `Colors`, `Icons`, `Grouped` and `Default` | Post `stage`, meetup `kind` and the writer's pitch or draft in `write/drafts.go`. See `tests/posts/form_test.go`, `tests/portal/portal_test.go` and `joined-controls.spec.ts` | The stage keeps its color and icon across pages. Choices join while they fit and wrap in a narrow field. Staff start with a draft and contributors can start with a pitch. |
 | `ToggleButtons.Multiple`, `Tooltips`, `HiddenButtonLabels`, and a list of choices that may hold none | Venue `amenities`. `tests/events/venues_test.go` | Wi-Fi, step-free access, a projector and parking read as their icons alone, each named by its tooltip and to a screen reader, and a venue may have none of them |
 | `ToggleButtons.Boolean` | Issue `track_opens` | Tracking a reader's opens is a yes or a no |
 | `Radio`, `EnumOptions`, `Descriptions`, `Inline`, `Default`, and `Radio.Boolean` | Post `visibility` and `comments_enabled`. `tests/posts/form_test.go` | Three choices, each with who reads the post, and readers comment unless an editor closes the thread |
@@ -289,7 +291,7 @@ Paths are relative to this application. Case names refer to `conformance/http`. 
 | `Grid` | The post's stage and tags, and its category and subcategory, side by side once the Content section has 28 rem | A writer sets the stage beside the tags and the section beside its subsection |
 | `Fieldset` with a `FusedGroup` | The venue's Address, with its postcode and city in one control. `tests/events/venues_test.go` | An address reads as one block, and an envelope's postcode and city as one line |
 | `Wizard`, `SkippableOn(halogen.OperationEdit)`, `NewStep` with a description and an icon | The issue's Compose, Sections and Schedule. `tests/audience/issues_test.go` | Each step validates before the next opens, and an issue that exists opens any step at once |
-| `Callout` with a status, `UnorderedList` | The issue's Schedule step, the login page's notice and the portal's sign-up | The send time is Hanoi's whatever the editor's zone, and a sent issue can't be taken back, so the step lists what to check first; the login tells a newcomer where their password comes from, and the sign-up tells a freelance writer that an editor adds them to a title |
+| `Callout` with a status, `UnorderedList` | The issue's Schedule step and the portal's sign-up | The send time is Hanoi's whatever the editor's zone, and a sent issue can't be taken back, so the step lists what to check first; the sign-up tells a freelance writer that an editor adds them to a title |
 | A field that a policy's ability hides (`VisibleFor`): left out of the form, the record and the write | The fee (`policies.ViewFee`), the featured flag (`policies.FeaturePosts`) and the venue's details (`policies.ViewVenueDetails`). See the case `protected-state/forged-values`, `tests/posts/form_test.go`, `tests/events/venues_test.go` | Only an admin sees what the magazine pays a writer, featuring a post is the editors' call, and the door code stays with the community team |
 | A field that a policy's ability locks (`EditableFor`) | The category and subcategory (`policies.ViewAnyCategories`), the published flag and its date (`policies.PublishPosts`). `tests/posts/form_test.go` | A contributor sees where their draft is filed and whether it is out, and an editor files and publishes it |
 | A field that an expression shows or requires (`VisibleWhen`, `RequiredWhen`), never written while it is hidden | The publication date while the post is published; the issue's send time while it is scheduled. See the case `protected-state/hidden-by-expression` | A draft has no publication date, and a scheduled issue needs its time |

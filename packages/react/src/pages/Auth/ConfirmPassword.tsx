@@ -11,6 +11,7 @@ import { useTranslator } from '@/lib/i18n';
 import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
 import type { LayoutProps } from '@/types';
+import { fieldSurface } from '@/components/fields/control-state';
 
 type Props = AuthConfirmPasswordProps;
 
@@ -69,6 +70,7 @@ export default function ConfirmPassword({
                                         required
                                         disabled={processing}
                                         aria-invalid={!!errors.password}
+                                        className={fieldSurface}
                                     />
                                     <FieldError>{errors.password}</FieldError>
                                 </Field>

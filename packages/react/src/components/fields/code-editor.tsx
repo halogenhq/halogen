@@ -4,8 +4,10 @@ import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { codeHighlighting } from '@/lib/code-highlight';
 
 /**
@@ -86,7 +88,10 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
             <FieldHeading component={component} id={id} />
             <div
                 ref={host}
-                className="min-h-32 overflow-hidden rounded-lg border border-input bg-transparent dark:bg-input/30 text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-danger"
+                className={cn(
+                    'min-h-32 overflow-hidden rounded-lg border border-input bg-transparent text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-danger',
+                    controlState({ readOnly: component.readOnly, disabled }),
+                )}
                 data-invalid={!!error}
             />
             <FieldHelperText component={component} id={id} value={value} />

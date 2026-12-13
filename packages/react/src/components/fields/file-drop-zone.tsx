@@ -1,8 +1,8 @@
 import { FileInput, FileInputDropzone, FileInputTrigger, type FileRejection } from '@ui-sdk/react/file-input';
-import { cn } from 'cn';
 import { UploadIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type DropZoneProps = {

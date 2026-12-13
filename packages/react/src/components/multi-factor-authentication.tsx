@@ -45,6 +45,8 @@ import { useTranslator } from '@/lib/i18n';
 import { createPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { qrCode } from '@/lib/qr-code';
 import { toast } from '@/lib/toast';
+import { fieldSurface } from '@/components/fields/control-state';
+import { cn } from '@/lib/cn';
 
 /** Where the user's multi-factor authentication is managed, under the panel's path. */
 const BASE = 'multi-factor-authentication';
@@ -267,7 +269,12 @@ function AppSetUp({ base, length, onDone }: { base: string; length: number; onDo
                     <Field>
                         <FieldLabel htmlFor="mfa-app-secret">{t('auth.multi_factor.app.secret')}</FieldLabel>
                         <div className="flex gap-2">
-                            <Input id="mfa-app-secret" value={secret.secret} readOnly className="font-mono" />
+                            <Input
+                                id="mfa-app-secret"
+                                value={secret.secret}
+                                readOnly
+                                className={cn('font-mono', fieldSurface)}
+                            />
                             <Button
                                 variant="outline"
                                 size="icon"
@@ -404,7 +411,7 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
                 </ResponsiveDialogContent>
             </ResponsiveDialog>
             <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
-                <AlertDialogContent data-halogen-modal="">
+                <AlertDialogContent data-halogen-modal="" className="modal">
                     <AlertDialogHeader>
                         <AlertDialogTitle>
                             {t('auth.multi_factor.passkey.remove_heading', { name: removing?.name ?? '' })}
@@ -498,6 +505,7 @@ function AddPasskey({ base, onDone }: { base: string; onDone: () => void }) {
                                 required
                                 autoFocus
                                 aria-invalid={!!errors.name}
+                                className={fieldSurface}
                             />
                             <FieldError>{errors.name ?? errors.credential}</FieldError>
                         </Field>
@@ -618,7 +626,7 @@ export function RecoveryCodeField({ error, disabled }: { error?: string; disable
                 required
                 disabled={disabled}
                 aria-invalid={!!error}
-                className="font-mono"
+                className={cn('font-mono', fieldSurface)}
             />
             <FieldError>{error}</FieldError>
         </Field>

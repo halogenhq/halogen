@@ -1,6 +1,5 @@
 import type { FormStoreValues, RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
-import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
@@ -9,6 +8,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';

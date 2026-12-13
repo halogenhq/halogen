@@ -28,13 +28,14 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { marked } from 'marked';
-import { cn } from 'cn';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { controlState, groupControlState } from '@/components/fields/control-state';
 import { EditorToolbar, ToolButton } from '@/components/fields/editor-toolbar';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A change to the text: `insert` replaces `from..to`, then the selection is `select`. */
@@ -168,12 +169,12 @@ export function MarkdownEditorField(props: Props) {
                 value={tab}
                 onValueChange={(next) => next !== null && setTab(next)}
                 className={cn(
-                    'gap-0 overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30',
+                    'gap-0 overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-(--control-transition) focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
                     error && 'border-destructive ring-3 ring-destructive/20 dark:ring-destructive/40',
-                    disabled && 'opacity-50',
+                    controlState({ readOnly, disabled }),
                 )}
             >
-                <TabsList className="h-9 w-full justify-start rounded-none border-b border-input px-1">
+                <TabsList variant="line" className="h-9 w-full justify-start border-b border-border px-1">
                     <TabsTrigger value="write" className="flex-none px-2">
                         {t('forms.fields.editor.write')}
                     </TabsTrigger>
@@ -215,7 +216,10 @@ export function MarkdownEditorField(props: Props) {
                         aria-describedby={ariaDescribedBy}
                         spellCheck
                         // The editor's frame draws the field's border and rings around its tabs, toolbar and text.
-                        className="block min-h-40 resize-y rounded-none border-0 bg-transparent px-3 py-2 font-mono text-sm focus-visible:ring-0 aria-invalid:ring-0 md:text-sm dark:bg-transparent"
+                        className={cn(
+                            'block min-h-40 resize-y rounded-none border-0 bg-transparent px-3 py-2 font-mono text-sm focus-visible:ring-0 aria-invalid:ring-0 disabled:bg-transparent md:text-sm dark:bg-transparent dark:disabled:bg-transparent',
+                            groupControlState({ disabled }),
+                        )}
                         style={{
                             minHeight: component.minHeight ?? undefined,
                             maxHeight: component.maxHeight ?? undefined,

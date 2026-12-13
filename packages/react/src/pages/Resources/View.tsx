@@ -7,7 +7,6 @@ import {
     type WithOnceProps,
 } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
-import { cn } from 'cn';
 import { lazy } from 'react';
 import { Suspense } from '@/components/suspense';
 import { HeaderActions } from '@/components/actions/header-actions';
@@ -19,6 +18,7 @@ import { RelationManagers } from '@/components/relation-managers/relation-manage
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -114,16 +114,14 @@ View.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.view.breadcrumb') },
             ],
             actions: (
-                <>
-                    {discussion && <DiscussionButton discussion={discussion} />}
-                    <HeaderActions
-                        resource={resource}
-                        record={record}
-                        actions={headerActions}
-                        states={actionStates}
-                        choice="edit"
-                    />
-                </>
+                <HeaderActions
+                    resource={resource}
+                    record={record}
+                    actions={headerActions}
+                    states={actionStates}
+                    choice="edit"
+                    controls={discussion && <DiscussionButton discussion={discussion} />}
+                />
             ),
         },
         props.heading,

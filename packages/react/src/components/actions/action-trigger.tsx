@@ -11,7 +11,6 @@ import {
     type RecordActionState,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { clsx, cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
@@ -19,46 +18,49 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type TriggerProps = {
     action: Action;
     state: RecordActionState;
-    /** How the trigger shows when the action doesn't say: as a link in a table's rows, a button in a page's header. */
+    // What the place draws when the action sets no view: a link in a table's rows, a button in a page's header.
     view: ActionView;
-    /** Whether the action is running, which disables the trigger and spins its icon. */
     running: boolean;
-    /** Runs the action, or opens its modal, from the trigger that the focus returns to. */
+    // The trigger is where the focus returns once the action's modal closes.
     onRun: (trigger: HTMLElement) => void;
-    /** Whether the action runs on the selected records, which a built-in action's label tells. */
     bulk?: boolean;
-    /** Whether the trigger is joined to others in a button group, which outlines an icon button as it does a button. */
     joined?: boolean;
-    /** The label of the model that a built-in create makes, which names its trigger "New :label". */
+    // The model a built-in create makes, which names the trigger "New :label".
     modelLabel?: string;
+    // A place that is a line of text, as a field's hint, keeps the trigger that high, and its hit area takes the
+    // pointer's target instead.
+    inline?: boolean;
 };
 
-/**
- * Where the popups of triggers joined in a button group render: beside the group rather than among its buttons, whose
- * child rules would round and raise the last popup as the group's last button (shadcn-ui/ui#13019).
- */
+// A joined group's popups render beside it: its child rules would round the last popup as its last button
+// (shadcn-ui/ui#13019).
 export const PopupContainer = createContext<HTMLElement | null>(null);
 
-/** How a trigger looks, which an action or a group sets, and a record may change for an action. */
 type TriggerStyle = Pick<ActionGroup, 'color' | 'outlined' | 'size' | 'iconPosition' | 'labeledFrom' | 'badge'>;
 
-/** The button's size of each trigger size, with a label and as an icon alone. */
+// The density's token beside the registry's size wins in the stylesheet, so a trigger follows the density and a
+// coarse pointer as the controls beside it do.
 const SIZES: Record<
     ActionSize,
-    { label: 'xs' | 'sm' | 'default' | 'lg'; icon: 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' }
+    {
+        label: 'xs' | 'sm' | 'default' | 'lg';
+        icon: 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg';
+        height?: string;
+        square?: string;
+    }
 > = {
     xs: { label: 'xs', icon: 'icon-xs' },
-    sm: { label: 'sm', icon: 'icon-sm' },
-    md: { label: 'default', icon: 'icon' },
-    lg: { label: 'lg', icon: 'icon-lg' },
+    sm: { label: 'sm', icon: 'icon-sm', height: 'h-control-sm', square: 'size-control-sm' },
+    md: { label: 'default', icon: 'icon', height: 'h-control', square: 'size-control' },
+    lg: { label: 'lg', icon: 'icon-lg', height: 'h-control-lg', square: 'size-control-lg' },
 };
 
-/** The classes that show a label from a size of the trigger's container up, and hide it in a narrower one. */
 const LABELED_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:inline',
     sm: 'hidden @sm:inline',
@@ -73,7 +75,6 @@ const LABELED_FROM: Record<ContainerSize, string> = {
     '7xl': 'hidden @7xl:inline',
 };
 
-/** `action` as `state` shows it on its record: with the record's own label, icon, color and badge. */
 function onRecord(action: Action, state: RecordActionState | undefined): Action {
     if (!state) return action;
     return {
@@ -85,18 +86,13 @@ function onRecord(action: Action, state: RecordActionState | undefined): Action 
     };
 }
 
-/** A trigger's frozen CSS hooks: the variant it is drawn as, and the color it is drawn in, when it has one. */
 type ButtonHooks = {
     'data-halogen-button': 'solid' | 'outline' | 'link' | 'icon' | 'badge';
     'data-halogen-color': Color | undefined;
 };
 
-/**
- * The props of a trigger's `Button` that show `view` in `style`, through the panel's tokens: a button with a color is
- * filled with it, or outlined in it, and one without is outlined on the card; a link takes the color's text, or the
- * primary's, and an icon button the color as its text's, unless `joined` outlines it in the color as a button; a badge
- * is tinted with it, as a status badge is. The frozen hooks name the variant and the color, which a theme restyles.
- */
+// A link and an icon button are neutral ghost buttons unless the action gives them a color, which then colors their
+// text: color marks what means something, as danger does, rather than every row's action.
 export function triggerButton(
     view: ActionView,
     style: TriggerStyle,
@@ -112,28 +108,30 @@ export function triggerButton(
             return {
                 variant: color && !style.outlined ? 'default' : 'outline',
                 size: size.label,
-                className: cn(color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card', disabled),
+                className: cn(
+                    size.height,
+                    color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card',
+                    disabled,
+                ),
                 'aria-label': named,
                 'data-halogen-button': color && !style.outlined ? 'solid' : 'outline',
                 'data-halogen-color': color,
             };
-        // A link keeps its size's height, so that the tooltip of one whose label hides, sliding in from over its icon,
-        // never takes the press meant for it.
         case 'link':
             return {
-                variant: 'link',
+                variant: 'ghost',
                 size: size.label,
-                className: cn('px-0', colorClass(color ?? 'primary', 'text'), disabled),
+                className: cn(size.height, color && colorClass(color, 'text'), disabled),
                 'aria-label': named,
                 'data-halogen-button': 'link',
-                'data-halogen-color': color ?? 'primary',
+                'data-halogen-color': color,
             };
         case 'iconButton':
             return joined
                 ? {
                       variant: 'outline',
                       size: size.icon,
-                      className: cn(color ? colorClass(color, 'outline') : 'bg-card', disabled),
+                      className: cn(size.square, color ? colorClass(color, 'outline') : 'bg-card', disabled),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
@@ -141,7 +139,7 @@ export function triggerButton(
                 : {
                       variant: 'ghost',
                       size: size.icon,
-                      className: cn(color && colorClass(color, 'text'), disabled),
+                      className: cn(size.square, color && colorClass(color, 'text'), disabled),
                       'aria-label': named,
                       'data-halogen-button': 'icon',
                       'data-halogen-color': color,
@@ -163,11 +161,6 @@ export function triggerButton(
     }
 }
 
-/**
- * What a trigger shows: its icon, before or after its label, the label unless the trigger is an icon button, or only
- * once its container is as wide as `labeledFrom`, and its count badge on the corner, or after the label of a badge,
- * whose corner badge would cover it.
- */
 export function TriggerContent({
     view,
     style,
@@ -206,12 +199,12 @@ export function TriggerContent({
     );
 }
 
-// Ringed by the card on the corner, so that it holds over any trigger.
+// Ringed by the card on the corner, so that it holds over any trigger. A badge's count follows its label instead,
+// which the corner would cover.
 function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean }) {
     return (
         <span
-            // Joined rather than merged, which would take `text-count`, a size, for a color that the tint's text overrides.
-            className={clsx(
+            className={cn(
                 'pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-count tabular-nums',
                 !inline && 'absolute -end-1.5 -top-1.5 ring-2 ring-card',
                 colorClass(badge.color ?? 'primary', 'subtle'),
@@ -224,14 +217,6 @@ function CountBadge({ badge, inline }: { badge: NavigationBadge; inline: boolean
     );
 }
 
-/**
- * The trigger of an action that a record shows: a button, a link, an icon button or a badge, with the record's own
- * label, icon and color. A URL action is a link to the record's URL. An icon button is named by the action's label,
- * which is also its tooltip unless the action sets another.
- *
- * A disabled action stays focusable and tells why, as its description for a screen reader, and in a popover that a
- * hover, a tap or Enter opens, since a touch screen shows no tooltip.
- */
 export function ActionTrigger({
     action: schema,
     state,
@@ -241,6 +226,7 @@ export function ActionTrigger({
     bulk,
     joined,
     modelLabel,
+    inline,
 }: TriggerProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -251,13 +237,14 @@ export function ActionTrigger({
     // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
     const tooltip =
         state.tooltip ?? action.tooltip ?? (view === 'iconButton' || action.labeledFrom ? label : undefined);
-    const props = triggerButton(view, action, label, joined);
+    const props = triggerButton(view, inline ? { ...action, size: 'xs' } : action, label, joined);
+    if (inline) props.className = cn(props.className, 'relative hit-area');
     const content = (
         <TriggerContent
             view={view}
             style={action}
             label={label}
-            icon={<ActionIcon action={action} />}
+            icon={<ActionIcon action={action} labelled={view !== 'iconButton' && !action.labeledFrom} />}
             running={running}
         />
     );
@@ -288,13 +275,11 @@ export function ActionTrigger({
     );
 }
 
-/** How long a pointer rests on a disabled trigger before its reason shows, in milliseconds, as a tooltip's. */
+// As long as a tooltip's delay, in milliseconds.
 const REASON_DELAY = 600;
 
-/**
- * A disabled action's trigger, which runs nothing: it says why it is disabled through `aria-describedby`, and in a
- * popover that opens on hover, as a tooltip would, and on a tap or a press of Enter or Space.
- */
+// A disabled trigger stays focusable and says why through `aria-describedby` and a popover, which a tap or Enter opens
+// too, since a touch screen shows no tooltip.
 export function DisabledTrigger({
     button,
     content,
@@ -337,14 +322,10 @@ export function DisabledTrigger({
 }
 
 type MenuItemProps = Omit<TriggerProps, 'view' | 'onRun'> & {
-    /** Runs the action, or opens its modal. The menu closes, so the focus returns to its trigger. */
+    // The menu closes on run, so the focus returns to its trigger.
     onRun: () => void;
 };
 
-/**
- * An action in a group's menu, with the record's own label, icon and color: a danger action reads as destructive, and
- * any other color tints its text. A disabled one shows why under its label, and a count badge ends the item.
- */
 export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: MenuItemProps) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -359,12 +340,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
                 )}
             </span>
             {action.badge && (
-                <span
-                    className={cn(
-                        'ms-auto inline-flex h-5 items-center rounded-sm px-1.5 text-xs font-medium tabular-nums',
-                        colorClass(action.badge.color ?? 'primary', 'subtle'),
-                    )}
-                >
+                <span className={cn('status-badge ms-auto', colorClass(action.badge.color ?? 'primary', 'subtle'))}>
                     {action.badge.label}
                 </span>
             )}
@@ -390,10 +366,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
     );
 }
 
-/**
- * The link of a URL action to `url`. A URL into the panel that stays in the tab is an Inertia link; any other is a plain
- * link, and one in a new tab gets no access to the panel's window. A URL that could run script links nowhere.
- */
+// A URL that could run script links nowhere, and one in a new tab gets no access to the panel's window.
 function link(url: string, action: Action, panelPath: string) {
     if (!isSafeUrl(url)) return <a />;
     if (action.shouldOpenUrlInNewTab) return <a href={url} target="_blank" rel="noopener noreferrer" />;
@@ -402,13 +375,11 @@ function link(url: string, action: Action, panelPath: string) {
     return isPanelUrl(url, panelPath) ? <Link href={url} /> : <a href={url} />;
 }
 
-/** A URL's path and query, relative or absolute, on the page's origin. */
 export function pathOf(url: string) {
     const target = new URL(url, window.location.href);
     return target.pathname + target.search;
 }
 
-/** Whether `url`, relative or absolute, leads to a page of the panel at `panelPath` on the page's origin. */
 export function isPanelUrl(url: string, panelPath: string) {
     const target = new URL(url, window.location.href);
     return (

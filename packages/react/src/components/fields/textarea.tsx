@@ -1,9 +1,9 @@
 import { errorId, textValue, type FieldProps, type Textarea } from '@halogenhq/core';
-import { cn } from 'cn';
 import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
+import { cn } from '@/lib/cn';
 
 /**
  * A textarea that shows `rows` lines, and with `autosize`, grows with its text from there. With `cols` it is that many

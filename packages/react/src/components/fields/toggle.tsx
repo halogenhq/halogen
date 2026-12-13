@@ -1,10 +1,10 @@
 import { colorClass, errorId, type FieldProps, type Toggle } from '@halogenhq/core';
-import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { Icon } from '@/components/icon';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/cn';
 
 /** The switch's look: the thumb's icons and the track's colors, on and off. */
 type SwitchLook = Pick<Toggle, 'onIcon' | 'offIcon' | 'onColor' | 'offColor'>;

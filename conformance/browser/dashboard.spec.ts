@@ -4,7 +4,7 @@
 // the pending comments in the moderation queue's own table, whose pages keep apart from the page's query; the next
 // meetup with its place on the map; the writer fees and the subscribers' chart, which only those allowed see; an
 // invalid filter shows its error; the posts' weekly chart follows the list's "My posts" toggle; and axe finds no
-// serious or critical violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
+// violation (WCAG 2.2 AA) in light and dark mode. It changes no data.
 import type { Page } from '@playwright/test';
 
 import { audit, expect, logIn, test } from './support';

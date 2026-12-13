@@ -138,7 +138,7 @@ func (PurgeCache) Handle(ctx context.Context, _ *models.User, _ struct{}) (*acti
 type SendTestEmail struct{}
 
 func (SendTestEmail) Definition(d *action.Definition[Settings, struct{}]) *action.Definition[Settings, struct{}] {
-	return d.Label("Send a test email").Icon("mail-check").RateLimit(rate.PerHour(5))
+	return d.Label("Send a test email").RateLimit(rate.PerHour(5))
 }
 
 func (SendTestEmail) Authorize(ctx context.Context, user *models.User, _ *Settings) error {

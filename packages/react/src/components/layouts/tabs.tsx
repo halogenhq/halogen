@@ -1,12 +1,11 @@
 import { colorClass, type Tab, type Tabs as TabsComponent } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useQueryKey } from '@/hooks/use-query-key';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -68,10 +67,16 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             data-contained={contained || undefined}
             className={cn(contained && 'section-card gap-4 p-section data-vertical:flex-row')}
         >
-            {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. */}
+            {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. The selected
+                tab's bar hangs under it, which the scrolling list keeps room for rather than clip. */}
             <TabsList
+                variant="line"
                 aria-label={t('forms.layouts.tabs')}
-                className={vertical ? 'shrink-0' : 'max-w-full justify-start overflow-x-auto'}
+                className={
+                    vertical
+                        ? 'shrink-0'
+                        : 'max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto'
+                }
             >
                 {tabs.map(({ tab, errors, count }) => {
                     const badge = tab.badge ?? (count !== undefined ? String(count) : undefined);
@@ -91,18 +96,24 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                             {badge !== undefined && errors === 0 && (
                                 <>
                                     {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
-                                    <Badge
-                                        variant="secondary"
-                                        className={colorClass(tab.badgeColor ?? 'gray', 'subtle')}
+                                    <span
+                                        data-halogen-badge=""
+                                        data-halogen-color={tab.badgeColor ?? undefined}
+                                        className={cn('status-badge', colorClass(tab.badgeColor ?? 'gray', 'subtle'))}
                                     >
                                         {badge}
-                                    </Badge>
+                                    </span>
                                 </>
                             )}
                             {errors > 0 && (
-                                <Badge variant="destructive" aria-hidden>
+                                <span
+                                    aria-hidden
+                                    data-halogen-badge=""
+                                    data-halogen-color="danger"
+                                    className={cn('status-badge', colorClass('danger', 'subtle'))}
+                                >
                                     {errors}
-                                </Badge>
+                                </span>
                             )}
                         </TabsTrigger>
                     );

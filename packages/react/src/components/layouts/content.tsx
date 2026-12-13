@@ -7,8 +7,8 @@ import {
     type TextPrime,
     type UnorderedList,
 } from '@halogenhq/core';
-import { cn } from 'cn';
 import { Icon } from '@/components/icon';
+import { cn } from '@/lib/cn';
 
 /** The color of a prime's text or icon (core's colour map): the muted text's unless it sets one. */
 function textColor(color: Color | null | undefined): string {

@@ -125,8 +125,9 @@ test('a modal in a short window stays within it and scrolls to its buttons', asy
     await expect(modal).toHaveCount(0);
 });
 
-// The page header's rules reach only its toolbar: the Discussion button beside it keeps its own width with the
-// toolbar's gap, and a confirmation that opens in place among the header's children keeps its own layout.
+// The page header's rules reach only its toolbar: the Discussion button, which the toolbar holds after its actions
+// (P72, audit 10), keeps its own width at the toolbar's gap from the control before it, and a confirmation that opens
+// in place among the header's children keeps its own layout.
 test("the page header's rules leave its other buttons and open confirmations alone", async ({ page, run }) => {
     const title = `Header ${run}`;
     await logIn(page);
@@ -143,10 +144,17 @@ test("the page header's rules leave its other buttons and open confirmations alo
             await discussion.evaluate((button) => getComputedStyle(button).flexGrow),
             `the Discussion button keeps its own width at ${width}`,
         ).toBe('0');
-        const button = (await discussion.boundingBox())!;
-        const group = (await actions.boundingBox())!;
-        const gap = group.x - (button.x + button.width);
-        expect(gap, `a gap parts it from the actions at ${width}`).toBeGreaterThanOrEqual(8);
+        await expect(actions.getByRole('button', { name: /^Discussion/ }), `the toolbar holds it at ${width}`).toBeVisible();
+        // The nearest control before it on its row.
+        const gap = await discussion.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            const before = [...button.closest('[role="group"]')!.querySelectorAll('button, a')]
+                .filter((control) => control !== button && (control as HTMLElement).checkVisibility())
+                .map((control) => control.getBoundingClientRect())
+                .filter((other) => Math.abs(other.top - box.top) < 1 && other.right <= box.left);
+            return before.length ? box.left - Math.max(...before.map((other) => other.right)) : null;
+        });
+        if (gap !== null) expect(gap, `the toolbar's gap parts it from its actions at ${width}`).toBeGreaterThanOrEqual(8);
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });

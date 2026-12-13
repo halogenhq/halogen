@@ -1,5 +1,5 @@
-import { cn } from 'cn';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 /** What fills a region that has no content yet: an icon, a title, a description and the actions that fill it. */
 export function EmptyState({

@@ -7,11 +7,11 @@ import {
     CalendarWeekdays,
     CalendarWeeks,
 } from '@ui-sdk/react/calendar';
-import { cn } from 'cn';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { CalendarDay } from '@/components/ui/calendar';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**

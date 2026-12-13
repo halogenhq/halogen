@@ -13,7 +13,6 @@ import {
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { cn } from 'cn';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
@@ -24,6 +23,7 @@ import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns
 import { FieldGroup } from '@/components/ui/field';
 import { SheetContent } from '@/components/patterns/sheet';
 import { Sheet, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import { modalWidth } from '@/lib/modal-width';

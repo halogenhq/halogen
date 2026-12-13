@@ -585,7 +585,6 @@ type SchedulePost struct{}
 // Definition asks for a time to come.
 func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInput]) *action.Definition[models.Post, SchedulePostInput] {
 	return d.Label("Schedule instead").
-		Icon("calendar-clock").
 		Schema(func(in *SchedulePostInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishOn).
@@ -629,8 +628,7 @@ type PublishSelected struct{}
 
 // Definition asks the editor to confirm, and clears the selection after.
 func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Icon("send").
-		RequiresConfirmation().
+	return d.RequiresConfirmation().
 		ModalDescription("Readers see the selected posts that are ready at once.").
 		DeselectRecordsAfterCompletion().
 		RateLimit(rate.PerMinute(10)).
@@ -663,7 +661,7 @@ type PublishNow struct{}
 
 // Definition shows the action as a link.
 func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish now").Icon("send").Link()
+	return d.Label("Publish now").Link()
 }
 
 // Authorize lets the staff who publish posts run it.
@@ -844,7 +842,6 @@ type feedArticle struct {
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
 	return d.Label("Sync partner feed").
-		Icon("rss").
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

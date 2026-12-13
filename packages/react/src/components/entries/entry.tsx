@@ -9,7 +9,6 @@ import {
     type EntryComponent,
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { lazy, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { isPanelUrl } from '@/components/actions/action-trigger';
@@ -23,6 +22,7 @@ import { HostComponent } from '@/components/host-component';
 import { Field, FieldDescription, FieldTitle } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 
 // Loaded on the first page that shows code, since it brings CodeMirror.
 const CodeEntryContent = lazy(() =>
@@ -50,6 +50,8 @@ type Props = {
     renderSchema?: RenderSchema;
     /** Renders the entry's suffix action, which the server sent with its state on the record. */
     renderSuffixAction?: RenderSuffixAction;
+    // Whether the entry sits inside a card, where a repeatable entry's items are rows rather than cards of their own.
+    nested?: boolean;
 };
 
 /**
@@ -60,11 +62,11 @@ type Props = {
  * value as the record offers it, and `tooltip` shows on hover or focus of the value, whose link or a button around it
  * is the tooltip's trigger. It has no control, and no value in a form store.
  */
-export function EntryView({ component, value, url, renderSchema, renderSuffixAction }: Props) {
+export function EntryView({ component, value, url, renderSchema, renderSuffixAction, nested }: Props) {
     const { panel } = usePage().props;
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
-    const shown = <EntryContent component={component} value={value} renderSchema={renderSchema} />;
+    const shown = <EntryContent component={component} value={value} renderSchema={renderSchema} nested={nested} />;
     const href = url && isSafeUrl(url) ? url : undefined;
     const newTab = !!component.shouldOpenUrlInNewTab;
     let content: ReactNode = href ? link(href, newTab, panel.path, shown) : shown;
@@ -121,7 +123,7 @@ export function EntryView({ component, value, url, renderSchema, renderSuffixAct
     );
 }
 
-function EntryContent({ component, value, renderSchema }: Omit<Props, 'url' | 'renderSuffixAction'>) {
+function EntryContent({ component, value, renderSchema, nested }: Omit<Props, 'url' | 'renderSuffixAction'>) {
     if (isCustomEntry(component)) {
         return <HostComponent<CustomEntryProps> name={component.component} props={{ component, value }} />;
     }
@@ -145,7 +147,12 @@ function EntryContent({ component, value, renderSchema }: Omit<Props, 'url' | 'r
         case 'RepeatableEntry':
             return (
                 renderSchema && (
-                    <RepeatableEntryContent component={component} value={value} renderSchema={renderSchema} />
+                    <RepeatableEntryContent
+                        component={component}
+                        value={value}
+                        renderSchema={renderSchema}
+                        nested={nested}
+                    />
                 )
             );
         default:

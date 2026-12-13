@@ -34,3 +34,16 @@
         padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     }
 }
+
+/* A scrolling body keeps a divider above its actions. A nested dialog owns its own footer. */
+@utility modal {
+    & > :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']),
+    & > form > [data-slot='dialog-footer'] {
+        @apply bg-transparent;
+    }
+
+    &:not([data-body-scrolls]) > :is([data-slot='dialog-footer'], [data-slot='alert-dialog-footer']),
+    &:not([data-body-scrolls]) > form > [data-slot='dialog-footer'] {
+        @apply m-0 rounded-none border-t-0 p-0;
+    }
+}

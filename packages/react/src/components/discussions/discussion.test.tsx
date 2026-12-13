@@ -5,6 +5,7 @@ import axe from 'axe-core';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
+import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
 import { DiscussionSheet } from '@/components/discussions/discussion-sheet';
 
@@ -51,6 +52,24 @@ function message(props: Partial<Message> = {}): Message {
         ...props,
     };
 }
+
+// P72 audits 3 and 7: the header's Discussion button is a header control's height, and its count a status badge.
+describe('DiscussionButton', () => {
+    it("takes the header's control height and counts the unread messages in a status badge", async () => {
+        requests.fetchThread.mockResolvedValue({ unread: 3 });
+        render(
+            <DiscussionButton
+                discussion={{ url: '/admin/posts/1/discussion', latest: '01K7XRWX0E4CMFRGZ8F5T0XFJN' }}
+            />,
+        );
+        const button = await screen.findByRole('button', { name: 'Discussion, 3 unread messages' });
+        expect(button.className.split(' ')).toContain('h-control');
+        const count = button.lastElementChild!;
+        expect(count.textContent).toBe('3');
+        expect(count.className.split(' ')).toContain('status-badge');
+        expect(count.hasAttribute('data-slot')).toBe(false);
+    });
+});
 
 describe('DiscussionMessage', () => {
     it('shows a <script> in a message as the text it is', () => {

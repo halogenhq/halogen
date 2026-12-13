@@ -1,29 +1,29 @@
-// The panel's screenshot baselines (P64): every kind of page and overlay of The Forge, at 390 and 768 px with touch and
-// at 1024, 1280, 1440 and 1920 px with a mouse, in light and dark mode, and at 1440 px in the compact density as well.
-// The pages are the auth pages, the dashboard, a list with its cards on a phone, a list with no match, the filters'
-// popover (a bottom sheet on a phone), the selection bar, a create form and an edit form with its aside, a View page, a
-// wizard, a repeater, the relation managers under an edit form, the error page and the collapsed sidebar; the overlays
-// are an action's modal (a bottom sheet on a phone), the delete confirmation, the command palette and a toast. A page is
-// shot whole in a window as tall as the page, so what sticks to the window, the top bar and the form's action bar,
-// stays in its place; both are shot on their own besides, as the window holds them over a page that scrolls. An
-// overlay is shot on its own, without the page behind it. Before a page is shot, its tabs must each hold their label
-// and lie apart, which a picture's small diff could hide.
+// The panel's screenshot baselines (P64, P72): every kind of page and overlay of The Forge, at 390 and 768 px with touch
+// and at 1024, 1280, 1440 and 1920 px with a mouse, in light and dark mode, and at 1440 px in the compact density as
+// well, in Chromium and in WebKit. The pages are the auth pages, the dashboard, a list with its cards on a phone, a list
+// with no match, the filters' popover (a bottom sheet on a phone), the selection bar, a create form and an edit form
+// with its aside, a View page, a wizard, a repeater, the relation managers under an edit form, the error page and the
+// collapsed sidebar; the overlays are an action's modal (a bottom sheet on a phone), the delete confirmation, the
+// command palette and a toast. A page is shot whole in a window as tall as the page, so what sticks to the window, the
+// top bar and the form's action bar, stays in its place; both are shot on their own besides, as the window holds them
+// over a page that scrolls. An overlay is shot on its own, without the page behind it. Before a page is shot, its tabs,
+// the record's tabs among them, must each hold their label and lie apart, which a picture's small diff could hide.
 //
-// The browser is Playwright's Linux image (playwright.config.ts), in UTC and US English, with reduced motion so that
-// the charts draw at once. The Forge has one panel, in the comfortable density; the compact shots set the density on
-// the shell's root, as `Panel::density(Density::Compact)` has the shell do. The seed dates its records from the day of
-// the run, so whatever shows a date or follows the calendar or the clock is masked or hidden: every `<time>`, which
+// Both browsers are Playwright's Linux image's (playwright.config.ts), in UTC and US English, with reduced motion so
+// that the charts draw at once. The Forge has one panel, in the comfortable density; the compact shots set the density
+// on the shell's root, as `Panel::density(Density::Compact)` has the shell do. The seed dates its records from the day
+// of the run, so whatever shows a date or follows the calendar or the clock is masked or hidden: every `<time>`, which
 // `visual.css` holds at one width, a date field's text, which it hides, the audience's monthly growth and this month's
 // writer fees, which are masked, a stat compared with its previous period, whose window counts back from the moment of
 // the request across the seed's days, the posts' weekly chart, whose weeks start on Mondays, and a chart's dates, which
 // `visual.css` hides; the daily charts count back from the day of the run and stay. The screenshots come first in the
-// run, on the seed as it is, and change nothing. Each renderer has its own baselines, under its project's name, and
-// `npx playwright test --project=react visual --update-snapshots` writes React's again.
+// run, on the seed as it is, and change nothing. Each renderer has its own baselines in each browser, under its
+// project's name, and `npx playwright test --project=react visual --update-snapshots` writes React's again in both.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { cards, expect, logIn, records, test, toast } from './support';
+import { cards, compactDensity, expect, logIn, records, test, toast } from './support';
 
 // The panel's CSP would refuse the style element that applies `visual.css`; `csp.spec.ts` covers the policy.
 test.use({ timezoneId: 'UTC', locale: 'en-US', reducedMotion: 'reduce', bypassCSP: true });
@@ -126,24 +126,7 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
         test.use({ colorScheme, viewport: { width, height }, isMobile: touch, hasTouch: touch });
 
         test.beforeEach(async ({ page }) => {
-            if (density === 'compact') {
-                // The shell's root, the app's, the auth pages' or the error page's, carries the panel's density; a
-                // table's own density, inside it, stays.
-                await page.addInitScript(() => {
-                    const compact = () => {
-                        for (const root of document.querySelectorAll('[data-halogen-density="comfortable"]')) {
-                            if (!root.parentElement?.closest('[data-halogen-density]')) {
-                                root.setAttribute('data-halogen-density', 'compact');
-                            }
-                        }
-                    };
-                    new MutationObserver(compact).observe(document, {
-                        subtree: true,
-                        childList: true,
-                        attributeFilter: ['data-halogen-density'],
-                    });
-                });
-            }
+            if (density === 'compact') await compactDensity(page);
         });
 
         const options = (root: Page | Locator) => ({
@@ -264,8 +247,11 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await page(tab, 'staff-relation-managers');
         });
 
-        test('the modals, the command palette and a toast', async ({ page: tab, context }) => {
-            await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        test('the modals, the command palette and a toast', async ({ page: tab, context, browserName }) => {
+            // WebKit knows no clipboard-write permission, and writes to the clipboard on a click without one.
+            await context.grantPermissions(
+                browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write'],
+            );
             await logIn(tab);
             await tab.goto('/admin/forge/posts');
             await settle(tab);

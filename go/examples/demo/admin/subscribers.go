@@ -167,7 +167,6 @@ type UnsubscribeSelected struct{}
 // get the newsletter.
 func (UnsubscribeSelected) Definition(d *action.Definition[models.Subscriber, struct{}]) *action.Definition[models.Subscriber, struct{}] {
 	return d.Label("Unsubscribe").
-		Icon("mail-x").
 		RequiresConfirmation().
 		VisibleFunc(func(s *models.Subscriber) bool { return s.Status != models.SubscriberStatusUnsubscribed }).
 		Queued()

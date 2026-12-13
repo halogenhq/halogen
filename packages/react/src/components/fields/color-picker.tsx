@@ -12,10 +12,12 @@ import {
     ColorPickerSwatchItem,
 } from '@ui-sdk/react/color-picker';
 import { XIcon } from 'lucide-react';
+import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A hex color, as the server's `hex_color` rule checks it. */
@@ -45,7 +47,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <InputGroup aria-disabled={disabled || undefined}>
+            <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
                 <InputGroupAddon align="inline-start">
                     <ColorPickerRoot
                         value={color ?? START[format]}
@@ -126,7 +128,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                     pattern={format === 'hex' ? HEX : undefined}
                     spellCheck={false}
                     autoComplete="off"
-                    className="font-mono"
+                    className={cn('font-mono', groupControlState({ disabled }))}
                     onChange={(event) => write(event.target.value)}
                     onBlur={onBlur}
                     aria-invalid={!!error}

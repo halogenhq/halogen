@@ -1,9 +1,9 @@
 import { type FileUpload } from '@halogenhq/core';
-import { cn } from 'cn';
 import { DownloadIcon, ExternalLinkIcon, FileIcon } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { SortableItem } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** A file of the field's value, as it shows. */

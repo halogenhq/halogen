@@ -1,13 +1,14 @@
 import { afterWrites, type SelectOption, type SelectOptionPaginator } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
+import { ComboboxCreate } from '@ui-sdk/react/combobox';
 import { PencilIcon, PlusIcon } from 'lucide-react';
-import { lazy, useState, type ReactNode } from 'react';
+import { lazy, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { ListProps, SingleProps } from '@/components/fields/select';
 import { Chips, labelOf, Options, SearchInput } from '@/components/fields/select-parts';
-import { Button } from '@/components/ui/button';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
+import { InputGroupButton } from '@/components/ui/input-group';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { useTranslator } from '@/lib/i18n';
 
@@ -15,10 +16,6 @@ const OptionFormDialog = lazy(() =>
     import('@/components/fields/option-form').then((module) => ({ default: module.OptionFormDialog })),
 );
 
-/**
- * What a relationship select searches: its field-options endpoint, whether it loads as it shows, what it sends, how
- * long the typing pauses before a search, and the option forms that the user may open.
- */
 export type Related = {
     url: string;
     preload: boolean;
@@ -27,13 +24,11 @@ export type Related = {
     optionForm: OptionFormTarget;
 };
 
-/** The option forms of a relationship select: their endpoint, which of them the user may open, and the field's label. */
-type OptionFormTarget = { url: string; create: boolean; edit: boolean; label: string };
+// `titleAttribute` is the related model's column that labels its records, which a created record takes from the search.
+type OptionFormTarget = { url: string; create: boolean; edit: boolean; label: string; titleAttribute?: string };
 
-/**
- * A combobox over a related model's records, searched on the server as the user types. It starts with
- * the chosen record, labelled by the preloaded label, and loads the first records when it opens.
- */
+// A combobox over a related model's records, searched on the server as the user types. It starts with the chosen
+// record, labelled by the preloaded label, and loads the first records when it opens.
 export function RelationshipSingle({
     choice,
     value,
@@ -49,23 +44,22 @@ export function RelationshipSingle({
     const t = useTranslator();
     const announcement = useListAnnouncement();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
+    const forms = useOptionForms(search.optionForm, (option) => {
+        setKnown([option]);
+        onChange(option.value);
+    });
 
     return (
-        <OptionForms
-            target={search.optionForm}
-            chosen={value}
-            onSaved={(option) => {
-                setKnown([option]);
-                onChange(option.value);
-            }}
-        >
+        <>
             <Combobox
                 {...related.props}
                 announcement={announcement}
+                autoHighlight={!!forms.create}
                 itemToLabel={(key) => labelOf([...known, ...related.options], key)}
                 name={choice.name}
                 required={choice.required}
                 disabled={choice.disabled}
+                readOnly={choice.readOnly}
                 value={value}
                 onValueChange={(key) => {
                     const option = related.options.find((option) => option.value === key);
@@ -76,6 +70,7 @@ export function RelationshipSingle({
                 <SearchInput
                     choice={choice}
                     placeholder={choice.placeholder ?? choice.messages.searchPrompt ?? t('forms.fields.select.search')}
+                    actions={value !== null && forms.editButton(value)}
                 />
                 <Options
                     choice={choice}
@@ -84,16 +79,15 @@ export function RelationshipSingle({
                     failed={related.failed}
                     searched={related.searched}
                     total={related.total}
+                    create={forms.create}
                 />
             </Combobox>
-        </OptionForms>
+            {forms.dialog}
+        </>
     );
 }
 
-/**
- * The chips of the records of a related model that a `belongs_to_many` select links, over a combobox that searches
- * them on the server as the user types. The chips start labelled by the preloaded labels.
- */
+// The chips of the records that a `belongs_to_many` select links, over a combobox that searches them on the server.
 export function RelationshipMultiple({
     choice,
     value,
@@ -109,25 +103,25 @@ export function RelationshipMultiple({
     const anchor = useComboboxAnchor();
     const isDisabled = (key: string) => choice.disabledOptions.includes(key);
     const label = (key: string) => labelOf([...known, ...related.options], key);
+    const create = search.optionForm.create && (choice.maxItems === null || value.length < choice.maxItems);
+    const forms = useOptionForms({ ...search.optionForm, create, edit: false }, (option) => {
+        setKnown((known) => [...known.filter((other) => other.value !== option.value), option]);
+        if (!value.includes(option.value)) onChange([...value, option.value]);
+    });
 
     return (
-        <OptionForms
-            target={{ ...search.optionForm, edit: false }}
-            chosen={null}
-            onSaved={(option) => {
-                setKnown((known) => [...known.filter((other) => other.value !== option.value), option]);
-                if (!value.includes(option.value)) onChange([...value, option.value]);
-            }}
-        >
+        <>
             <Combobox
                 {...related.props}
                 multiple
                 announcement={announcement}
+                autoHighlight={!!forms.create}
                 itemToLabel={label}
                 maxSelected={choice.maxItems ?? undefined}
                 name={choice.name}
                 required={choice.required}
                 disabled={choice.disabled}
+                readOnly={choice.readOnly}
                 value={value}
                 onValueChange={(keys) => {
                     const added = related.options.filter(
@@ -151,9 +145,11 @@ export function RelationshipMultiple({
                     failed={related.failed}
                     searched={related.searched}
                     total={related.total}
+                    create={forms.create}
                 />
             </Combobox>
-        </OptionForms>
+            {forms.dialog}
+        </>
     );
 }
 
@@ -220,64 +216,58 @@ export function useRelatedSearch(
     };
 }
 
-/**
- * A relationship select with the buttons of the option forms that the user may open beside it: one that creates a
- * related record, and one that edits the `chosen` one. Each opens its modal, which loads the related resource's form,
- * and `onSaved` receives the option of the record that it saved.
- */
-function OptionForms({
-    target,
-    chosen,
-    onSaved,
-    children,
-}: {
-    target: OptionFormTarget;
-    chosen: string | null;
-    onSaved: (option: SelectOption) => void;
-    children: ReactNode;
-}) {
+// The option forms of a relationship select: the list's last option creates a related record named as the user typed,
+// and a button inside the field edits the chosen one. Each opens its modal, which loads the related resource's form,
+// and `onSaved` receives the option of the record that it saved.
+function useOptionForms(target: OptionFormTarget, onSaved: (option: SelectOption) => void) {
     const t = useTranslator();
-    const [open, setOpen] = useState<{ url: string; title: string } | null>(null);
-    const edit = target.edit && chosen !== null;
-    if (!target.create && !edit) return children;
-    const create = t('forms.fields.select.create_option', { label: target.label });
+    const [open, setOpen] = useState<{ url: string; title: string; draft?: Record<string, string> } | null>(null);
+    const created = t('forms.fields.select.create_option', { label: target.label });
     const change = t('forms.fields.select.edit_option', { label: target.label });
 
-    return (
-        <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">{children}</div>
-            {edit && (
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
+    return {
+        create: target.create && (
+            <ComboboxCreate
+                onCreate={(query) =>
+                    setOpen({
+                        url: target.url,
+                        title: created,
+                        draft: target.titleAttribute ? { [target.titleAttribute]: query } : undefined,
+                    })
+                }
+                className="relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pe-8 ps-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+            >
+                {(state) => (
+                    <>
+                        <PlusIcon aria-hidden="true" />
+                        <span className="truncate">
+                            {t('forms.fields.select.create_option_named', { query: state.query })}
+                        </span>
+                    </>
+                )}
+            </ComboboxCreate>
+        ),
+        editButton: (chosen: string) =>
+            target.edit && (
+                <InputGroupButton
+                    size="icon-xs"
+                    variant="ghost"
                     aria-label={change}
                     onClick={() => setOpen({ url: `${target.url}/${encodeURIComponent(chosen)}`, title: change })}
                 >
                     <PencilIcon />
-                </Button>
-            )}
-            {target.create && (
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label={create}
-                    onClick={() => setOpen({ url: target.url, title: create })}
-                >
-                    <PlusIcon />
-                </Button>
-            )}
-            {open && (
-                <Suspense>
-                    <OptionFormDialog
-                        url={open.url}
-                        title={open.title}
-                        onSaved={onSaved}
-                        onClosed={() => setOpen(null)}
-                    />
-                </Suspense>
-            )}
-        </div>
-    );
+                </InputGroupButton>
+            ),
+        dialog: open && (
+            <Suspense>
+                <OptionFormDialog
+                    url={open.url}
+                    title={open.title}
+                    draft={open.draft}
+                    onSaved={onSaved}
+                    onClosed={() => setOpen(null)}
+                />
+            </Suspense>
+        ),
+    };
 }

@@ -68,6 +68,8 @@ describe('TabsLayout', () => {
     it('opens a tab, which the URL then names, and keeps every tab mounted', async () => {
         render(<Form schema={tabs} overrides={{}} />);
         expect((await screen.findByRole('tab', { name: 'Profile' })).getAttribute('aria-selected')).toBe('true');
+        // The panel's one tab style: a bar under the selected tab rather than a segmented fill.
+        expect(screen.getByRole('tablist').getAttribute('data-variant')).toBe('line');
         expect(screen.getByLabelText('Recovery code').closest('[hidden]')).not.toBeNull();
 
         fireEvent.click(screen.getByRole('tab', { name: 'Recovery' }));
@@ -102,6 +104,7 @@ describe('TabsLayout', () => {
         const recovery = await screen.findByRole('tab', { name: 'Recovery, 2 errors' });
         expect(recovery.getAttribute('aria-selected')).toBe('false');
         expect(recovery.textContent).toBe('Recovery2');
+        expect(within(recovery).getByText('2').dataset.halogenColor).toBe('danger');
         expect(screen.getByRole('tab', { name: 'Profile' }).textContent).toBe('Profile');
     });
 
@@ -167,7 +170,7 @@ describe('TabsLayout', () => {
                 component: 'Tabs',
                 activeTab: 'recovery',
                 children: [
-                    { ...profile, badge: 'New' },
+                    { ...profile, badge: 'New', badgeColor: 'success' },
                     { ...recovery, badgeCount: 'beats' },
                 ],
             },
@@ -176,6 +179,12 @@ describe('TabsLayout', () => {
         render(<Form schema={schema} overrides={{}} />);
         expect(await screen.findByRole('tab', { name: 'Profile New' })).not.toBeNull();
         expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByText('New').dataset.halogenColor).toBe('success');
+        expect(screen.getByText('3').dataset.halogenColor).toBeUndefined();
+        for (const badge of [screen.getByText('New'), screen.getByText('3')]) {
+            expect(badge.className.split(' ')).toContain('status-badge');
+            expect(badge.hasAttribute('data-slot')).toBe(false);
+        }
     });
 
     it('leaves out a tab whose every field its conditions hide', async () => {
