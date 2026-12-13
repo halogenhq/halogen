@@ -32,7 +32,7 @@ On 2026-12-11 the maintainer decided that Halogen becomes one product over sever
 
   An accepted difference between languages is data in the case, with a note that says why. Shop stays the docs' app, with its boot and smoke tests alone; its smoke tests are written as HTTP cases, which the Go spike runs on Go Shop, while the full HTTP conformance runs on The Forge in each language.
 - **One vocabulary:** the same concept names in every language; only case and mechanism differ (D6, D7). The affixes around a name are mechanism and follow each language, as laravel-rust's `paginate_with` is Laravel for Go's `PaginateFunc`: Rust's `TextInput::new` is Go's `form.NewTextInput`, a closure setter's `_with` is Go's `Func`, and `is_` is `Is`. Rust writes `TextInput::new(Post::title)` over the resource macro and typed columns; Go writes `form.NewTextInput(&p.Title)` over field pointers on a probe value, which the compiler checks and Halogen resolves to columns at boot. The resource capabilities map one to one to Go interfaces of the same names. Wire IDs never depend on a language's type system; defaults derive from declared names by a contract rule, and each can be declared explicitly (D26).
-- **Docs and the apps:** the docs are two editions, Rust's and Go's, and one shared section, as Laravel's own docs are editions (D63). Rust samples stay doctests in Shop; Go samples are compiled files in Go Shop. The Forge and Shop exist in both languages, with the same domain and seed (D59).
+- **Docs and the apps:** the docs are two editions, Rust's and Go's, and one shared section, as Laravel's own docs are editions (D63). Each edition includes named regions from its own Shop (D69). The Forge and Shop exist in both languages, with the same domain and seed (D59).
 - **Timing:** the restructure (the contract, the layout, the conformance suites, the docs infrastructure and a Go spike) is P69, right after P68 lands and before wave V. The remaining v1 phases build on it in Rust. Go parity (P70) runs beside the 1.0 gate (P21) in waves on the Rust edition's order, as the maintainer decided on 2026-12-11; 1.0 ships the Rust edition, and the Go edition joins the release train at the release that completes its parity (D16).
 - **Releases and upstream:** the release tool is chosen on evidence inside P69, between Craft and release-please, and the commit style changes only if release-please wins. One upstream rule holds for both editions (D38): bug fixes and small public APIs are filed one at a time, each after a search of the open and closed pull requests and a verified reproduction, in neutral wording, and Halogen's own implementation stays until upstream ships. Halogen's asks of Laravel for Go are LG1–LG13 in the roadmap's Upstream section. The website, `halogenhq/website`, serves the `go-import` meta tag and the docs' editions (D63).
 
@@ -72,6 +72,7 @@ On 2026-12-11 the maintainer approved the docs' structure, from an audit of all 
 - **Neutral headings.** H2 and H3 headings name the subject in words ("Maximum length", never `max_length`) and are identical in a Rust page and its Go page, so anchors match and the switcher keeps the reader's place; method spellings live in option tables and prose.
 - **Page types** are `tutorial`, `how-to`, `explanation` and `reference`, Diátaxis' names.
 - **Availability stays as it is:** the docs describe the whole roadmap as available, and a sample of an unbuilt API names its phases in its `roadmap` front matter.
+- **Samples (D69, 2026-12-14).** Each edition includes named regions of its own Shop files. P73 T73.2 freezes the existing sample IDs as region names and runs Rust test samples against seeded Shop.
 - **The tutorial** finishes a defined store workflow; the comparison with the finished Shop lives in `getting-started/example-apps`, and the testing chapter tests what the chapters built.
 - **Checks against drift,** in the docs test that exists or the standard tooling the repository uses: Go's slugs are a subset of Rust's, with every Rust page it lacks in the known-missing list; a Go page's H2 and H3 anchors equal its Rust page's; a Go page's samples are those of its Rust page, each Go scene built through builder parity to the same schema; and shared pages hold no Rust or Go. The outline, the pages and each `meta.json` agree, with the pages not yet written listed in the outline.
 - **The site** keeps the version, section, slug and heading when the reader switches editions, says when the other edition lacks the page and offers its section and the page it has, searches the chosen edition and the shared section, and serves `llms.txt` per edition.
@@ -527,7 +528,7 @@ The two tools were tried against the real repository on 2026-12-11, on the crite
 
 Craft wins on five criteria and covers the sixth with Cargo's own command; release-please would change Halogen's commit style and still not write the Cargo workspace. Halogen's commit subjects stay imperative. The flow is the one this decision asks for: a manual prepare, CI on the release branch, then a publish that the status check gates. Craft's `crates` target reading only a root manifest is an upstream gap: when a Craft release takes the workspace's path, the workflow's `cargo publish` step becomes the target (D38's rule for a tool Halogen builds on).
 
-The repository `halogenhq/halogen` is public, and all work lands through pull requests to `main`. CI is the gate (P36 T36.8): every job of the `tests`, `assets` and `bench` workflows is a required check on the pull request's latest commit, and a pull request merges only when they pass. The orchestrator's batched local verify (the demo on every engine, the browser suite and the 1M-row bench, run once over several waves on the maintainer's machine) supplements CI and decides no merge. A release branch runs the same CI, which gates its publish.
+The repository `halogenhq/halogen` is public. All work lands through pull requests to `main`. Under D72 (2026-12-14, P73 T73.9), the orchestrator merges each pull request as soon as the full local checks pass, without waiting for CI. It fixes CI failures forward. One `ci` check reports the combined result. The release branch must pass CI before publication.
 
 Why previews before 1.0: the Laravel editions move weekly, a host needs a Halogen that builds on its edition's current minor, which 0.1.0, on laravel-rust `^0.2`, stopped doing at laravel-rust 0.3.0, and a project that ships often earns the trust that a complete one only promises. The gate governs the 1.0 version number, not visibility. Until the maintainer published 0.1.0 on 2026-12-08 and opened the repository, this decision kept both the packages and the repository private until the gate.
 
@@ -652,6 +653,36 @@ The maintainer decided on 2026-12-14 that the panel's MCP server (P55) and dev-t
 Laravel for Rust has no MCP server. The SDKs own the protocol and transports. Halogen owns the tools, policies and integration with each application. A framework MCP implementation would add a second API to follow, so neither edition migrates to one.
 
 This is the MCP rule for D38, D46, D47 and D52. D53 and D60 apply the compatibility exception only to the chat's provider layer.
+
+### D69: Both editions include named regions from Shop
+
+On 2026-12-14, P73 T73.2 applies the maintainer's 2026-12-13 directive to favour standard tooling and improve the developer experience. Rust samples live in Shop files with `//#region` markers, as Go samples do. Each existing sample ID stays fixed as its region name. Later samples take descriptive names.
+
+Rustfmt and clippy check the same code the reader sees. Test samples run against seeded Shop. Previews call the named builders, so moving a fence can't change a scene's name. Go's regions and pages stay intact.
+
+Amends:
+- **D63:** both editions include their samples by region. A Rust preview uses the sample's ID instead of its position on the page.
+
+### D70: Schema booleans take their setter's name
+
+On 2026-12-14, P73 T73.6 applies the maintainer's 2026-12-13 directive to rename anything that gets in the way of a consistent API. A schema boolean uses its setter's word in camelCase, with `withoutX` for an opt-out. Omit the property for the default. Drop `is`, `has` and `should` prefixes. Page props that describe state keep their predicates, such as `canCreate`.
+
+Before P18 T18.6 freezes v1, a rename changes the contract and both embedded copies, the two backends and the renderer together. Re-freeze the corpus and its checksums in the same commit (D31).
+
+### D71: Go's wire enums live in schema
+
+On 2026-12-14, P73 T73.5 applies the maintainer's 2026-12-13 directive to remove or reshape APIs for code quality and framework conventions. Go declares each wire enum in `schema` alone. Hosts use `schema.OperationEdit` directly. The root package exports no aliases of schema enums.
+
+Within Halogen, `form`, `table`, `entries`, `action` and `widgets` import only `schema`, `i18n` and internal packages. A builder can name a wire value without pulling in the panel.
+
+### D72: Local checks decide merges and CI gates publication
+
+On 2026-12-14, P73 T73.9 applies the maintainer's directive of 2026-12-13. The orchestrator merges each pull request as soon as the full local checks pass, without waiting for CI, and fixes CI failures forward.
+
+One `ci` check depends on every other job and fails if a job fails or is cancelled. It reports a result even when path filters skip heavy jobs. The orchestrator verifies the hosted matrix and branch protection so this check leaves the merge rule intact. A release branch must pass CI before publication.
+
+Amends:
+- **D8:** local checks decide when the orchestrator merges. The single `ci` result covers the hosted jobs and gates publication.
 
 ### D34: Open-core boundary
 
