@@ -127,6 +127,17 @@ describe('the table’s chrome', () => {
         const page = within(table).getByRole('checkbox', { name: t('table.selection.select_page') });
         expect(page.getAttribute('aria-checked')).toBe('mixed');
         expect(page.hasAttribute('data-indeterminate')).toBe(true);
+        // P72: the registry's checkbox drew the mixed state as its check on no fill, as a disabled checked box.
+        expect(page.querySelector('svg')?.classList).toContain('lucide-minus');
+        expect([...page.classList]).toEqual(
+            expect.arrayContaining(['data-indeterminate:bg-primary', 'data-indeterminate:text-primary-foreground']),
+        );
+        // The page's checkbox and a row's are on the card, as a form's are.
+        for (const checkbox of [page, within(first).getByRole('checkbox')])
+            expect([...checkbox.classList]).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
+        fireEvent.click(within(second).getByRole('checkbox'));
+        expect(page.getAttribute('aria-checked')).toBe('true');
+        expect(page.querySelector('svg')?.classList).toContain('lucide-check');
     });
 
     it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
