@@ -46,7 +46,7 @@ function StatCard({ stat }: { stat: Stat }) {
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
                     {stat.label}
                 </dt>
-                {/* A long figure in a narrow tile keeps its width and moves its sparkline under it. */}
+                {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
                 <dd className="flex flex-wrap items-end justify-between gap-x-3">
                     <span className="text-stat tabular-nums">{value ?? '—'}</span>
                     {stat.chart && stat.chart.length > 1 && (
@@ -115,7 +115,7 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
     const step = 100 / (points.length - 1);
     const path = points.map((point, index) => `${index * step},${30 - ((point - min) / range) * 28 - 1}`).join(' ');
     return (
-        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mb-1 h-8 w-24 flex-none">
+        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mb-1 h-8 min-w-24 max-w-48 flex-1">
             <polyline points={path} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
         </svg>
     );
