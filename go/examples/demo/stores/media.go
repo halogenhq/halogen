@@ -222,8 +222,8 @@ func (MediaStore) Delete(ctx context.Context, key string, _ *models.User) error 
 const libraryLock = 30 * time.Second
 
 // locked runs change with the library locked on the application's cache,
-// which every process shares on its database store, and answers a 423 when
-// another change holds it past libraryLock.
+// which a database or Redis store shares between servers, and answers a 423
+// when another change holds it past libraryLock.
 func locked(ctx context.Context, change func(ctx context.Context) error) error {
 	return cache.Lock("forge.media-library", libraryLock).BlockRun(ctx, libraryLock, change)
 }
