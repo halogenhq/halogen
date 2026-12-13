@@ -19,7 +19,7 @@ import {
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { controlSurface } from '@/components/fields/control-state';
+import { controlSurface, disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
 import { gridColumns, GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { QueryFilter } from '@/components/filters/query-filter';
@@ -84,7 +84,12 @@ export function FiltersPanel(props: FiltersProps) {
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
             <CollapsibleTrigger
-                render={<Button variant="outline" className={cn('h-control self-start', controlSurface)} />}
+                render={
+                    <Button
+                        variant="outline"
+                        className={cn('h-control self-start', controlSurface, outlineDisclosureToggle)}
+                    />
+                }
             >
                 <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {open ? t('table.filters.hide') : t('table.filters.show')}
@@ -219,7 +224,14 @@ function FiltersSection({ section, children }: { section: FiltersFormSection; ch
         <section aria-labelledby={heading}>
             <Collapsible defaultOpen className="flex flex-col gap-2">
                 <CollapsibleTrigger
-                    render={<Button type="button" variant="ghost" size="sm" className="group -ms-2 self-start" />}
+                    render={
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className={cn('group -ms-2 self-start', disclosureToggle)}
+                        />
+                    }
                 >
                     {title}
                     <ChevronDownIcon className="transition-transform group-data-closed:-rotate-90" />
