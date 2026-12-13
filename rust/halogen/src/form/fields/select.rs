@@ -274,8 +274,9 @@ impl<M, V: FormValue> Select<M, V> {
     /// first 50 countries whose name holds it. It runs on the server, so it may query the database or
     /// another service, and the page asks the panel's field-options endpoint for them.
     ///
-    /// The select labels its chosen values with [`option_label_with`](Select::option_label_with), which
-    /// the edit page and every save need, so the panel fails to boot without it.
+    /// The select labels its chosen values with
+    /// [`option_label_with`](Select#method.option_label_with), which the edit page and every save
+    /// need, so the panel fails to boot without it.
     ///
     /// # Panics
     ///
