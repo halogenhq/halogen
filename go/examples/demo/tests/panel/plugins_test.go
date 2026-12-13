@@ -11,8 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	laravelschema "go.laravel.com/schema"
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
@@ -20,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 
 	"demo/admin"
+	"demo/database/migrations"
 	"demo/models"
 	"demo/tests"
 	"redirects"
@@ -266,4 +269,26 @@ func TestTheRedirectsBannerOnAPostsEditPageListsThatPostsOwnOldLinks(t *testing.
 	// The banner renders on the pages of posts alone, so the dashboard
 	// computes no props for it.
 	browser.Get("/admin/forge").AssertOK().ReloadOnly("renderHookProps").AssertProp("renderHookProps", map[string]any{})
+}
+
+// A database of The Forge from before the plugin took the redirects over
+// created the table with its key to the posts, under the migration's name
+// that the plugin keeps, so the migration that constrains the plugin's table
+// finds the key there.
+func TestAnUpgradeKeepsTheRedirectsKeyThatTheTableWasCreatedWith(t *testing.T) {
+	ctx := tests.New(t).Context()
+	constrain := migrations.All[slices.IndexFunc(migrations.All, func(m db.Migration) bool {
+		return m.Name == "2026_12_12_090000_constrain_redirects_to_posts"
+	})]
+	if err := constrain.Run(ctx); err != nil {
+		t.Fatalf("the upgrade failed: %v", err)
+	}
+	keys, err := laravelschema.ForeignKeys(ctx, "redirects")
+	if err != nil {
+		t.Fatal(err)
+	}
+	toPosts := slices.DeleteFunc(keys, func(key db.ForeignKeyInfo) bool { return key.ForeignTable != "posts" })
+	if len(toPosts) != 1 || toPosts[0].OnDelete != "cascade" {
+		t.Errorf("the redirects have the keys %+v to the posts, not the one that cascades", toPosts)
+	}
 }

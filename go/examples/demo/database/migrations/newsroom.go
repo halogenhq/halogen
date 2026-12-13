@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/schema"
 )
@@ -147,6 +148,18 @@ func createCommentsTable(ctx context.Context) error {
 // plugin's redirects to the posts, which the plugin's own table can't name,
 // so that the database removes a deleted post's kept links.
 func constrainRedirectsToPosts(ctx context.Context) error {
+	keys, err := schema.ForeignKeys(ctx, "redirects")
+	if err != nil {
+		return err
+	}
+	// A database that created the table before the plugin took it over, under
+	// the migration's name that the plugin keeps, has the key already.
+	for _, key := range keys {
+		if key.ForeignTable == "posts" && slices.Equal(key.Columns, []string{"post_id"}) {
+			return nil
+		}
+	}
+
 	return schema.Alter(ctx, "redirects", func(table *schema.Blueprint) {
 		table.Foreign("post_id").References("posts", "id").CascadeOnDelete()
 	})
