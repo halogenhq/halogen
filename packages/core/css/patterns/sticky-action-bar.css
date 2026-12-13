@@ -1,25 +1,42 @@
 /*
- * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, across the form's
- * width on the chrome's tone, above the safe area. While one is on the page, the document scrolls a focused control
- * clear of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by
- * `--toast-offset-bottom`, so that neither the focus nor a toast hides under the form's actions. Its tone mixes the
- * page's colour in Oklab, where every engine keeps a near-grey's hue: a polar space's mix with `transparent` loses it in
- * Chromium.
+ * The sticky action bar: a form's actions, held at the bottom of the window while the form scrolls, above the safe
+ * area. It spans the page's padding, with its buttons inset by it, so they stay where the form's cards start. At rest
+ * it is the form's last row; while it sticks, its row takes the chrome's tone under a hairline. An engine without
+ * scroll-state queries draws them at rest too. While one is on the page, the document scrolls a focused control clear
+ * of it (`--sticky-offset-bottom`, which `tokens.css` reads), and toasts rise above it by `--toast-offset-bottom`, so
+ * that neither the focus nor a toast hides under the form's actions. Its tone mixes the page's colour in Oklab, where
+ * every engine keeps a near-grey's hue: a polar space's mix with `transparent` loses it in Chromium.
  */
 
 @utility sticky-action-bar {
     position: sticky;
     bottom: 0;
     z-index: var(--layer-sticky);
+    container: sticky-action-bar / scroll-state;
+    margin-inline: calc(var(--page-padding) * -1);
+}
+
+@utility sticky-action-bar-row {
+    --sticky-action-bar-tone: color-mix(in oklab, var(--background) 92%, transparent);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
-    padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border);
-    background-color: color-mix(in oklab, var(--background) 92%, transparent);
-    backdrop-filter: blur(8px);
+    padding: 0.75rem var(--page-padding) calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid transparent;
+
+    @supports not (container-type: scroll-state) {
+        border-top-color: var(--border);
+        background-color: var(--sticky-action-bar-tone);
+        backdrop-filter: blur(8px);
+    }
+
+    @container sticky-action-bar scroll-state(stuck: bottom) {
+        border-top-color: var(--border);
+        background-color: var(--sticky-action-bar-tone);
+        backdrop-filter: blur(8px);
+    }
 }
 
 :root {

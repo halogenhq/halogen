@@ -316,8 +316,9 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
         expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
-        expect(screen.getByRole('button', { name: 'Save' }).parentElement?.hasAttribute('data-sticky-action-bar')).toBe(
-            true,
-        );
+        // A scroll-state query styles the stuck bar's descendants, so its row is a child of its own.
+        const row = screen.getByRole('button', { name: 'Save' }).parentElement!;
+        expect(row.className.split(' ')).toContain('sticky-action-bar-row');
+        expect(row.parentElement!.hasAttribute('data-sticky-action-bar')).toBe(true);
     });
 });

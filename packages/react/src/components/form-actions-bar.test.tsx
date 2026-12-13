@@ -40,9 +40,10 @@ describe('FormActionsBar', () => {
     });
 
     it('is the sticky action bar, under which the toasts rise, unless the resource opts out (B19)', () => {
-        const sticky = bar(false).parentElement!;
-        expect(sticky.hasAttribute('data-sticky-action-bar')).toBe(true);
-        expect(sticky.className).toContain('sticky-action-bar');
+        const row = bar(false).parentElement!;
+        expect(row.className.split(' ')).toContain('sticky-action-bar-row');
+        expect(row.parentElement!.hasAttribute('data-sticky-action-bar')).toBe(true);
+        expect(row.parentElement!.className.split(' ')).toContain('sticky-action-bar');
         cleanup();
         expect(bar(false, null, false).closest('[data-sticky-action-bar]')).toBeNull();
     });
