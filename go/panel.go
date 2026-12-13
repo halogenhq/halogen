@@ -574,9 +574,15 @@ func (p *Panel[U]) UserMenuPosition(position schema.UserMenuPosition) *Panel[U] 
 // NavigationGroups declares the sidebar's groups, in their order, which
 // the resources and the items join by label. The items without a group lead
 // the sidebar, and a group that no declaration names follows the declared
-// ones, in the order its first item comes.
+// ones, in the order its first item comes. A group declared twice, such as
+// by the host and a plugin, keeps its first place and settings and takes
+// from the second those that the first leaves unset.
 func (p *Panel[U]) NavigationGroups(groups ...*navigation.Group) *Panel[U] {
-	p.shell.groups = append(p.shell.groups, groups...)
+	merged := navigation.NewBuilder[U]()
+	for _, group := range append(p.shell.groups, groups...) {
+		merged.Group(group)
+	}
+	p.shell.groups = merged.Groups()
 
 	return p
 }

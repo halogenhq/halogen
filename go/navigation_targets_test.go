@@ -3,6 +3,7 @@ package halogen_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -204,6 +205,23 @@ func TestThePanelsItemsOfResourcesAndPagesKeepToRegisteredTargetsAndOneLevel(t *
 		if !strings.Contains(message, want) {
 			t.Errorf("the boot error doesn't say %q:\n%s", want, message)
 		}
+	}
+}
+
+func TestAGroupDeclaredTwiceMergesItsSettings(t *testing.T) {
+	as := sidebar(t, func(panel *halogen.Panel[staffer], preferences halogen.PanelPage[staffer]) *halogen.Panel[staffer] {
+		return panel.Resources(lister("articles", anyone).NavigationGroup("Desk")).Pages(preferences).
+			NavigationGroups(navigation.NewGroup("Desk").Collapsible()).
+			NavigationGroups(navigation.NewGroup("Desk").Icon("newspaper").Collapsed())
+	})
+
+	groups := as(1).Get("/admin/preferences").AssertOK().Prop[[]schema.NavigationGroup]("panel.navigation")
+	desk := slices.IndexFunc(groups, func(group schema.NavigationGroup) bool { return group.Label != nil && *group.Label == "Desk" })
+	if desk < 0 || slices.ContainsFunc(groups[desk+1:], func(group schema.NavigationGroup) bool { return group.Label != nil && *group.Label == "Desk" }) {
+		t.Fatalf("the sidebar doesn't hold Desk once: %q", outline(groups))
+	}
+	if got := groups[desk]; got.Icon != "newspaper" || got.Collapsible == nil || !*got.Collapsible || got.Collapsed == nil || !*got.Collapsed {
+		t.Errorf("Desk is %+v", got)
 	}
 }
 
