@@ -22,3 +22,7 @@ it("tops the title's row and centres the actions on the title's first line", asy
     expect(actions).toContain('min-height: var(--text-xl--line-height);');
     expect(actions).toContain('min-height: var(--text-page-title--line-height);');
 });
+
+it("keeps a description's last word off a line of its own", async () => {
+    expect(rule(await compiled(['page-description']), '.page-description')).toContain('text-wrap: pretty;');
+});

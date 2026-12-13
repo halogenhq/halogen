@@ -49,6 +49,7 @@
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     color: var(--muted-foreground);
+    text-wrap: pretty;
 }
 
 /*
