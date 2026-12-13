@@ -45,8 +45,8 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
         <>
             <Button
                 variant="outline"
-                // The header's controls share the density's control height.
-                className={cn('h-control', controlSurface)}
+                // The header's controls share the density's control height, and a phone's icon alone is as wide.
+                className={cn('h-control max-sm:min-w-control', controlSurface)}
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}

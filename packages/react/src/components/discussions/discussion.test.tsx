@@ -63,7 +63,9 @@ describe('DiscussionButton', () => {
             />,
         );
         const button = await screen.findByRole('button', { name: 'Discussion, 3 unread messages' });
-        expect(button.className.split(' ')).toContain('h-control');
+        expect(button.className.split(' ')).toEqual(
+            expect.arrayContaining(['h-control', 'max-sm:min-w-control', 'bg-card', 'dark:bg-transparent']),
+        );
         const count = button.lastElementChild!;
         expect(count.textContent).toBe('3');
         expect(count.className.split(' ')).toContain('status-badge');
