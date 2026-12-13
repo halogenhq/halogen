@@ -149,10 +149,14 @@ type navigationEntry struct {
 
 // creatable returns the resources whose create page the user on r may open
 // under base, for the command palette's create items: the create page, or a
-// simple resource's list with its create modal open.
+// simple resource's list with its create modal open. A nested resource
+// creates its records under a parent record, so it has none.
 func creatable(r *web.Request, base string, resources []AnyResource) ([]schema.CreatableResource, error) {
 	found := []schema.CreatableResource{}
 	for _, resource := range resources {
+		if parentOf(resource) != nil {
+			continue
+		}
 		creates, err := isAllowed(resource.AuthorizeCreate(r))
 		if err != nil {
 			return nil, err
