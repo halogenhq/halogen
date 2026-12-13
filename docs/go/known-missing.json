@@ -2,19 +2,9 @@
   "description": "The pages of the Rust edition that the Go edition has no page for yet, each as { \"page\", \"phase\" }, the phase being the one that writes its Go page: P70 for a page of v1, and its own phase for a page of a phase after 1.0, whose Go half lands with that phase. An entry has a \"reason\" when its page waits on a builder or a part of Go Shop that the Go edition lacks. The docs test fails on a Rust page that has no Go page and no entry here, unless the docs skill's outline marks it as the Rust edition's alone, and on an entry for a page that Go has, that Rust lacks or that the outline marks so.",
   "missing": [
     {
-      "page": "actions/built-in-actions",
-      "phase": "P70",
-      "reason": "copying a record with ReplicateAction and replacing the built-in edit and delete writes need T70.9"
-    },
-    {
       "page": "actions/modals",
       "phase": "P70",
       "reason": "the wizard in a modal still needs a test of its steps (T70.9)"
-    },
-    {
-      "page": "actions/optimistic",
-      "phase": "P70",
-      "reason": "registration does not reject fixed optimistic patches on form actions (T70.9) or check queued actions for optimistic patches (T70.32)"
     },
     {
       "page": "actions/placing-actions",
@@ -25,16 +15,6 @@
       "page": "actions/reference",
       "phase": "P70",
       "reason": "ResourceURLAction and per-request count badges need T70.17, and per-record trigger styling, fallback denial messages, bulk notification headings and readers for result data and partial outcomes need T70.9"
-    },
-    {
-      "page": "actions/results",
-      "phase": "P70",
-      "reason": "action.Result.Data has no public reader for the encoded value and its error (T70.9)"
-    },
-    {
-      "page": "actions/url-actions",
-      "phase": "P70",
-      "reason": "the header link with a count badge needs ResourceURLAction (T70.17)"
     },
     {
       "page": "concepts/performance",
@@ -158,16 +138,6 @@
       "reason": "its samples need Repeater (T70.14)"
     },
     {
-      "page": "layouts/fused-group",
-      "phase": "P70",
-      "reason": "its samples use Repeater (T70.14)"
-    },
-    {
-      "page": "layouts/index",
-      "phase": "P70",
-      "reason": "it describes sections' header and footer actions (T70.9) and infolists' layouts (T70.15)"
-    },
-    {
       "page": "layouts/section-and-fieldset",
       "phase": "P70",
       "reason": "sections have no related record (T70.14) or lazy loading (T70.16)"
@@ -224,11 +194,6 @@
       "reason": "halogen:install lacks activity log migration generation and ActivityURL cannot target another panel (T70.41)"
     },
     {
-      "page": "resources/authorization",
-      "phase": "P70",
-      "reason": "policies have no Restore or ForceDelete (T70.29), and panels no abilities inventory or grant hook (T70.40)"
-    },
-    {
       "page": "resources/create-a-resource",
       "phase": "P70",
       "reason": "make:halogen-resource lacks --all and --simple generation, unique-index rules and generated relation managers (T70.2, T70.24, T70.41)"
@@ -269,19 +234,9 @@
       "reason": "a resource's hooks take no extra input (T70.45)"
     },
     {
-      "page": "resources/linking",
-      "phase": "P70",
-      "reason": "the resource URL helpers cannot select another panel or bind a nested record to its parent (T70.41)"
-    },
-    {
       "page": "resources/list-page",
       "phase": "P70",
       "reason": "EmptyStateAction needs T70.10 and adding actions and columns to every resource list on a panel needs T70.40"
-    },
-    {
-      "page": "resources/nested-resources",
-      "phase": "P70",
-      "reason": "nested resource URL helpers need a parent key and deferred parent badges need to reload on child broadcasts (T70.41)"
     },
     {
       "page": "resources/record-pages",
@@ -304,34 +259,9 @@
       "reason": "resources can replace creation but lack save and delete replacements (T70.45), and the Edit action lacks its own replacement write (T70.9)"
     },
     {
-      "page": "resources/scoping",
-      "phase": "P70",
-      "reason": "ScopedQuery does not reject a missing tenant context outside a request (T70.41)"
-    },
-    {
-      "page": "resources/simple-resources",
-      "phase": "P70",
-      "reason": "the Edit action can't replace the modal's write, as Rust's save_with does (T70.9)"
-    },
-    {
-      "page": "resources/soft-deletes",
-      "phase": "P70",
-      "reason": "replacing the delete write needs T70.9"
-    },
-    {
-      "page": "resources/stale-saves",
-      "phase": "P70",
-      "reason": "version checks on record pages need T70.41"
-    },
-    {
       "page": "tables/column-basics",
       "phase": "P70",
       "reason": "column URL callbacks and links to a related record need T70.10"
-    },
-    {
-      "page": "tables/empty-state",
-      "phase": "P70",
-      "reason": "Table has no EmptyStateAction for a list header action or EmptyState for a render hook's component (T70.10)"
     },
     {
       "page": "tables/icon-column",
@@ -344,34 +274,9 @@
       "reason": "streamed exports need keyset paging, including sorts on related columns (T70.24)"
     },
     {
-      "page": "tables/layout",
-      "phase": "P70",
-      "reason": "tables need a per-record color callback and a policy ability for read-only access (T70.27)"
-    },
-    {
-      "page": "tables/relationship-columns",
-      "phase": "P70",
-      "reason": "it shows the link to the related record, which waits on P26 and T70.41 ports"
-    },
-    {
-      "page": "tables/reordering",
-      "phase": "P70",
-      "reason": "the position write needs before and after reorder hooks (T70.41)"
-    },
-    {
       "page": "tables/search",
       "phase": "P70",
       "reason": "tables lack a custom search callback, search on blur and search over an undisplayed relationship field (T70.27)"
-    },
-    {
-      "page": "tables/select-filter",
-      "phase": "P70",
-      "reason": "QueryFunc narrows the offered choices but the list does not check chosen relationship keys against that scope (T70.10), and soft-deleted choices need trash exclusion (T70.29)"
-    },
-    {
-      "page": "tables/sort",
-      "phase": "P70",
-      "reason": "DefaultSortBy needs a named sort callback for orders that stored columns alone cannot express (T70.27)"
     },
     {
       "page": "tables/text-formatting",
