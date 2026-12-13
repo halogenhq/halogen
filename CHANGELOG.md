@@ -119,6 +119,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `--control-h`, `--control-h-sm` and `--control-h-lg` are the registry's 32, 28 and 36 px in the comfortable density and 28, 24 and 32 px in the compact one.
 - Dark mode's inset, card, popover, row hover, hairline and neutral tint are lighter, so a card stands 1.1:1 off the page and a hairline 1.28:1 off a card.
 - Dark mode's primary solid and hover keep 85 % of the brand's chroma, in the default theme (`#4c6cd9`) and in `Colors`' derived shades in both editions.
+- Action triggers take the density's control heights, and a page header's and a relation manager's header actions the default one, as a list's toolbar actions do.
+- An action in a link's view is a neutral ghost button, colored and carrying `data-halogen-color` only when the action sets a color.
 
 ### Removed
 
