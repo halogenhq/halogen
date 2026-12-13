@@ -1,9 +1,8 @@
 //! The panel's login page, which tells whoever lands on it that the panel is the staff's.
 
-use halogen::Status;
 use halogen::auth::{Login, LoginFields};
+use halogen::form::Form;
 use halogen::form::prime::Text;
-use halogen::form::{Callout, Form};
 
 use crate::models::User;
 
@@ -17,15 +16,13 @@ impl Login for StaffLogin {
 
     fn form(mut form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
         // A public deployment of the demo hands its visitors an account, so they only press "Log in", and tells
-        // them what sharing it means, such as when its data resets.
+        // them what sharing it means, such as when its data resets, in a line as plain as the staff's.
         if let Some((email, password)) = shared_account() {
             fields.login = fields.login.default(email);
             fields.password = fields.password.default(password);
         }
         if let Ok(notice) = std::env::var("DEMO_NOTICE") {
-            form = form.components((Callout::new("A public demo")
-                .description(notice)
-                .status(Status::Warning),));
+            form = form.components((Text::new(notice),));
         }
         form.components((Text::new(
             "For The Forge's staff: new colleagues set their password from the link in their invitation.",

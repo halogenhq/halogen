@@ -227,14 +227,14 @@ func locale(r *web.Request, user *models.User) (string, error) {
 // the panel is for the magazine's staff, which reminds a new colleague that
 // their invitation sets their password. A public deployment of the demo
 // sets DEMO_NOTICE, which tells its visitors what sharing it means, such as
-// when its data resets.
+// when its data resets, in a line as plain as the staff's.
 func StaffLogin() *halogen.AccountPage[struct{}] {
 	notice := os.Getenv("DEMO_NOTICE")
 
 	return halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
 		var components []form.Component
 		if notice != "" {
-			components = append(components, form.NewCallout("A public demo").Description(notice).Status(halogen.StatusWarning))
+			components = append(components, form.NewText(notice))
 		}
 
 		return form.New(append(components, form.NewText("For The Forge's staff: new colleagues set their password from the link in their invitation."))...)
