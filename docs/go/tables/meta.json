@@ -27,6 +27,7 @@
     "---Filters---",
     "filter-basics",
     "ternary-filter",
+    "select-filter",
     "date-filter",
     "trashed-filter",
     "query-filter",
