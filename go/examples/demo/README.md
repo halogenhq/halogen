@@ -319,7 +319,7 @@ Paths are relative to this application, and case names refer to `conformance/htt
 
 | Feature | Place | Why there |
 |---|---|---|
-| Tabs by a filter, a constraint or a query, with counts in a deferred prop (`NewTab`, `Filter`, `Constraint`, `QueryFunc`, `BadgeCount`, `BadgeColor`) | The posts' All, Needs review and Scheduled; the comments' Pending, Approved and Spam; the case `lists/tab-counts` | The editors' queue is the posts in review that nobody took on. |
+| Tabs by a filter, a constraint or a query, each with an icon, with counts in a deferred prop (`NewTab`, `Icon`, `Filter`, `Constraint`, `QueryFunc`, `BadgeCount`, `BadgeColor`) | The posts' All, Needs review and Scheduled; the comments' Pending, Approved and Spam; the case `lists/tab-counts` | The editors' queue is the posts in review that nobody took on. |
 | A list that follows a host's event on its title's channel, and otherwise polls (`LiveOnChannel`, `Poll`, `PollingToggle`) | The comments' queue on `comments.forge`; `tests/comments/realtime_test.go` | A reader's comment reaches the moderators as they work. |
 | Default sorts of one and two levels (`DefaultSort`, `DefaultSortBy`), nulls last, case-insensitive text and a binary collation (`SortCollation(table.CollationBinary)`) | The posts by stage and date, the agenda by position, the images newest first, the redirects' old links; the case `lists/sort-and-pages`, `tests/posts/list_test.go` | A list reads in the workflow's order, and `/Rust` and `/rust` stay two old links. |
 | Groups by a column and a relation, and descending date groups (`Groups`, `NewGroup`, `NewRelationshipGroup`, `NewDateGroup`) | The posts by stage or section; the comments by day; the case `lists/group` | The desk plans the front pages by section. |
@@ -481,7 +481,7 @@ Paths are relative to this application, and case names refer to `conformance/htt
 | Feature | Place | Why there |
 |---|---|---|
 | The home dashboard with typed filters that the browser keeps (`halogen.NewDashboard`, `PersistFilters`) | `/admin/forge`; `tests/pages/dashboard_test.go` | The editor-in-chief looks at the same days and section each morning. |
-| A stats overview with comparisons and trends, live on the comments (`Eager`, `Count`, `ComparePrevious`, `Trend`, `Live`) | `AudienceOverview`; `tests/pages/dashboard_test.go`, `tests/comments/realtime_test.go` | Whether the audience grows, and what meetups come. |
+| A stats overview with comparisons and trends, an icon on each figure, live on the comments (`Eager`, `Count`, `ComparePrevious`, `Trend`, `Icon`, `Live`) | `AudienceOverview`; `tests/pages/dashboard_test.go`, `tests/comments/realtime_test.go` | Whether the audience grows, and what meetups come. |
 | A table widget with the resource's row actions (`widgets.NewTableWidget`) | `PendingComments`; `tests/comments/approve_test.go` | A moderator approves a comment from the dashboard. |
 | A widget behind an ability whose data a denied user never receives (`VisibleFor`, `Sum`, `Max`, `Money`) | `WriterFees`; the case `widgets/refused-widget` | Pay stays private. |
 | Charts, cached and headed by the filters (`NewLineChart`, `NewDoughnutChart`, `NewBarChart`, `NewAreaChart`, `NewPieChart`, `Cache`) | The dashboards, the posts' list and the subscribers; `tests/pages/dashboard_test.go`, `tests/posts/widgets_test.go`, `tests/audience/widgets_test.go` | The desks read their rhythm above their lists. |

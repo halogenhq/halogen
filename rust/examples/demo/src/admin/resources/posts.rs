@@ -745,7 +745,7 @@ impl PostResource {
                     }),
             ))
             .tabs([
-                Tab::new("all"),
+                Tab::new("all").icon(Icon::List),
                 // The editors' queue: posts in review that no editor took on yet.
                 Tab::new("needs_review")
                     .label("Needs review")

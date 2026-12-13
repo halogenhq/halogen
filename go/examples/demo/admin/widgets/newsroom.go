@@ -78,7 +78,7 @@ func (AudienceOverview) Content(ctx context.Context, c *widgets.Context[models.U
 		return nil, err
 	}
 
-	return widgets.NewStatsOverview(append(stats, upcoming)...), nil
+	return widgets.NewStatsOverview(append(stats, upcoming.Icon("calendar-days"))...), nil
 }
 
 // WriterFees is what the newsroom pays its writers this month: the fees of

@@ -1387,7 +1387,8 @@
     "tabs": [
       {
         "name": "all",
-        "label": "All"
+        "label": "All",
+        "icon": "list"
       },
       {
         "name": "needs_review",
