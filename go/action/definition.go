@@ -404,7 +404,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
-	return halogen.Kebab(TypeOf(action).Name())
+	return halogen.Kebab(bind.TypeName(TypeOf(action)))
 }
 
 // TypeOf returns the type of action, a value or a pointer to one, which an

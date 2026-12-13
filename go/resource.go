@@ -194,7 +194,7 @@ type columnRules[M any] struct {
 
 // NewResource returns the resource of the model M for the users of type U.
 func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
-	return &Resource[M, U]{labels: NewLabels(reflect.TypeFor[M]().Name())}
+	return &Resource[M, U]{labels: NewLabels(bind.TypeName(reflect.TypeFor[M]()))}
 }
 
 // Slug sets the segment of the resource's URLs, in kebab case, such as

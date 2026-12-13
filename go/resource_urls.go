@@ -7,6 +7,8 @@ import (
 	"reflect"
 
 	"go.laravel.com/urls"
+
+	"halogenhq.dev/halogen/internal/bind"
 )
 
 // panelURL returns the URL of the route verb, with params, of the resource
@@ -106,7 +108,7 @@ func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context
 		t = t.Elem()
 	}
 
-	return location + "?" + url.Values{"action": {Kebab(t.Name())}, "record": {key}}.Encode(), nil
+	return location + "?" + url.Values{"action": {Kebab(bind.TypeName(t))}, "record": {key}}.Encode(), nil
 }
 
 // hasEditPage reports whether resource's records have an edit page, which

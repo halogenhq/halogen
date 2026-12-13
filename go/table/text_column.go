@@ -433,7 +433,7 @@ func (c *TextColumn) Action[A any]() *TextColumn {
 	for action.Kind() == reflect.Pointer {
 		action = action.Elem()
 	}
-	c.action = halogen.Kebab(action.Name())
+	c.action = halogen.Kebab(bind.TypeName(action))
 
 	return c
 }

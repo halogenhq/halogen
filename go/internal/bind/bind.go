@@ -22,6 +22,15 @@ import (
 // RecordOnPage keys the record being edited by a record page on the request context.
 type RecordOnPage struct{}
 
+// TypeName returns the name that t's declaration states, without the type
+// arguments of an instance of a generic type: CheckLink for
+// CheckLink[models.User], whose Name holds its arguments' package paths.
+func TypeName(t reflect.Type) string {
+	name, _, _ := strings.Cut(t.Name(), "[")
+
+	return name
+}
+
 // Field is a model's column that a builder named by a pointer into the probe.
 type Field struct {
 	// Column is the column's name, which is also the field's name on the

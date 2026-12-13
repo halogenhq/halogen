@@ -58,10 +58,7 @@ type CheckLink[U User] struct{}
 
 // Definition asks for the link as the reader sent it.
 func (CheckLink[U]) Definition(d *action.Definition[struct{}, CheckLinkInput]) *action.Definition[struct{}, CheckLinkInput] {
-	// A generic type's name carries its type arguments, so the action names
-	// itself as the Rust crate's does.
-	return d.Name("check-link").
-		Label("Check a link").
+	return d.Label("Check a link").
 		Icon("search").
 		ModalDescription("Paste the link that the reader sent, such as https://theforge.example/posts/a-headline.").
 		ModalSubmitActionLabel("Check").

@@ -212,7 +212,7 @@ func (t *SourceTable[R, U]) read(r *web.Request, query schema.TableQuery, name s
 func (pg *Page[D, U]) Table[R any](t *SourceTable[R, U]) *Page[D, U] {
 	pg.tableProblem = t.problem
 	pg.table = func(r *web.Request) (schema.TableWidgetData, error) {
-		labels := NewLabels(reflect.TypeFor[R]().Name())
+		labels := NewLabels(bind.TypeName(reflect.TypeFor[R]()))
 		labels.Slug = pg.path()
 		declared, err := t.declared(r, labels)
 		if err != nil {
