@@ -390,7 +390,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
 		// The editor publishes, hands over and opens the original of the post
 		// they're reading or editing, as from its row.
-		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewDeleteAction()).
 		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
 }
