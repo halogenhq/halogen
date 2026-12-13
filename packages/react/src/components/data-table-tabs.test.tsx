@@ -109,6 +109,18 @@ describe('DataTableTabs', () => {
         expect(plain.hasAttribute('data-halogen-color')).toBe(false);
     });
 
+    it('draws an empty tab’s count gray, whatever its badge color', () => {
+        render(
+            <TabsRoot value="all">
+                <DataTableTabs tabs={tabs} active="all" counts={{ drafts: 0 }} label="Posts" />
+            </TabsRoot>,
+        );
+        const empty = screen.getByText('0');
+        expect(empty.className).toContain('bg-gray-subtle');
+        expect(empty.className).not.toContain('bg-warning-subtle');
+        expect(empty.hasAttribute('data-halogen-color')).toBe(false);
+    });
+
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {
         render(<Tabs onChange={() => {}} />);
         await act(async () => {
