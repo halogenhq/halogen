@@ -122,3 +122,33 @@ async fn a_client_that_opens_urls_alone_confirms_the_publish_in_the_panel(app: A
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn an_admin_s_agent_reads_the_desk_by_stage_and_sums_no_fee(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let writer = staff(Role::Author).await?;
+    draft(&writer, "Async traits, a year on").await?;
+    draft(&writer, "Pinning in practice").await?;
+    let mcp = app.halogen().tenant(&forge).mcp(&admin);
+
+    let listed = mcp
+        .tool(
+            Tool::ListRecords,
+            json!({ "resource": "posts", "group": "stage", "summaries": true }),
+        )
+        .await;
+    listed.assert_ok();
+    let page = listed.structured();
+    assert!(
+        page["groups"].as_array().is_some_and(|groups| !groups.is_empty()),
+        "{page}"
+    );
+    // The fee is the list's one sum, and no AI client reads it, an admin's included.
+    let summaries = serde_json::to_string(&page["summaries"])?;
+    assert!(!summaries.contains("fee"), "{summaries}");
+    mcp.tool(Tool::ListRecords, json!({ "resource": "posts", "group": "fee" }))
+        .await
+        .assert_tool_error("invalid");
+    Ok(())
+}
