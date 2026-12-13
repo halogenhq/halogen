@@ -42,10 +42,10 @@ At `/admin`, the overview compares revenue, orders, customers and average order 
 ### Catalog
 
 - **Products** can be grouped by category. Filter to low stock to find products with fewer than ten units. An admin can change stock, select a status and toggle a product's place on the home page directly in the list. The form validates those writes. Only admins see the shop's cost.
-- **Categories** displays each category's parent and product count. An admin can reorder the list by position. Moving a category keeps its parent. Use the tree select in the form to change the parent.
+- **Categories** displays each category's parent and product count, in the order of the store's menu. An admin drags the list into that order. Moving a category keeps its parent. The menu opens with a top-level category, so an order that puts a subcategory first is refused, and after a reorder a toast names the category the menu opens with. The hooks live in `admin/category_menu.go`. Use the tree select in the form to change the parent.
 - **Tags** lets the team browse the labels used to organize the catalog.
 
-Both roles can read the catalog, manage customers and handle orders. The policies in `policies` reserve catalog writes, shared order views and deletion of customers and orders for admins.
+Both roles can read the catalog, manage customers and handle orders. The policies in `policies` reserve catalog writes, shared order views and deletion of customers and orders for admins. They also give admins alone the restore and permanent delete of a customer, which the guide's trash example uses.
 
 ### Store
 
@@ -65,10 +65,10 @@ The guide includes Go source between `//#region <id>` and `//#endregion <id>` ma
 
 - `tests/scenes` builds the previewed examples and compares each with the corresponding part of the scene under `rust/examples/shop/previews`. Both editions use that preview.
 - The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role. It checks the responses against the shared cases.
-- The list tests in `admin` check permissions, saved views, group counts, totals, cell validation and category positions. The settings test follows the Store cluster to its page and checks both roles.
+- The list tests in `admin` check permissions, saved views, group counts, totals, cell validation, category positions and both of the menu's reorder hooks. The settings test follows the Store cluster to its page and checks both roles.
 
 ## Limits of this example
 
-The Go catalog leaves out tag creation inside the product select, the product list's category column and product counts on tags. Products and customers have no trash or restore action. Foreign keys prevent deletion of records that orders or order items still reference. Customers also lack a region.
+The Go catalog leaves out tag creation inside the product select, the product list's category column and product counts on tags. The products and customers lists offer no trash or restore action, though customers keep a deletion time for the guide's trash example. Foreign keys prevent deletion of records that orders or order items still reference. Customers also lack a region.
 
 The order form leaves item editing to the relation manager. Shipping waits for the server to update the row. The profile leaves out email changes with verification and second factors. Shop also omits the stock alerts plugin, AI client tokens, OAuth server and MCP server.
