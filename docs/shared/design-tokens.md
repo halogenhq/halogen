@@ -43,7 +43,7 @@ The tables give the default theme's values. Use `--border` for a decorative hair
 | `--sidebar` | `var(--inset)` | `var(--inset)` |
 | `--sidebar-foreground` | `#32353c` | `#c1c4c9` |
 | `--sidebar-muted` | `#60636a` | `#8f929a` |
-| `--sidebar-accent` | `#e7e9ee` | `#1f2024` |
+| `--sidebar-accent` | `#e1e4e9` | `#222428` |
 | `--sidebar-accent-foreground` | `#111419` | `#f4f5f7` |
 | `--sidebar-border` | `#e2e4e7` | `#212327` |
 | `--primary` | `#3654d5` | `#4c6cd9` |
@@ -82,7 +82,7 @@ The tables give the default theme's values. Use `--border` for a decorative hair
 | `--chart-4` | `#c34189` | `#e670ac` |
 | `--chart-5` | `#7c808a` | `#828690` |
 
-Light surfaces use shadows to show depth. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.28:1 in dark mode and 1.27:1 in light mode. The dark theme reduces the primary color's chroma to soften large fills.
+Light surfaces use shadows to show depth. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.28:1 in dark mode and 1.27:1 in light mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes. The dark theme reduces the primary color's chroma to soften large fills.
 
 Each semantic color has five roles. Use the solid for a filled control, `-foreground` for its label and `-hover` when the pointer is over it. Use `-text` on a surface or a `-subtle` tint. The warning solid takes dark text.
 
