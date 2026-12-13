@@ -3,18 +3,17 @@
   "missing": [
     {
       "page": "actions/modals",
-      "phase": "P70",
-      "reason": "the wizard in a modal still needs a test of its steps (T70.9)"
+      "phase": "P70"
     },
     {
       "page": "actions/placing-actions",
       "phase": "P70",
-      "reason": "ResourceURLAction with a count badge needs T70.17 and per-panel action lists on a shared declaration need T70.9"
+      "reason": "per-panel action lists on a shared declaration, as Rust's in_panel gives them, need T70.9"
     },
     {
       "page": "actions/reference",
       "phase": "P70",
-      "reason": "ResourceURLAction and per-request count badges need T70.17, and per-record trigger styling, fallback denial messages, bulk notification headings and readers for result data and partial outcomes need T70.9"
+      "reason": "an action result has no IsPartial reader of a partial outcome (T70.9)"
     },
     {
       "page": "concepts/performance",
@@ -28,7 +27,7 @@
     {
       "page": "deployment/performance",
       "phase": "P70",
-      "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection, its export section the streamed export by keyset, and its compression section the bundle's compression, which the Go edition doesn't send yet"
+      "reason": "its budgets need a measured run of go/examples/demo/bench at 10,000 and 1,000,000 rows, its projection section T70.24's lean SQL projection and its export section the streamed export by keyset"
     },
     {
       "page": "extending/custom-components",
@@ -48,7 +47,7 @@
     {
       "page": "forms/dependent-options",
       "phase": "P70",
-      "reason": "action inputs (T70.9), and OptionsFunc runs for an empty parent, where Rust skips it"
+      "reason": "an action modal's select has no options route for its dependent options (T70.9)"
     },
     {
       "page": "forms/extra-inputs",
@@ -58,7 +57,7 @@
     {
       "page": "forms/live-fields",
       "phase": "P70",
-      "reason": "action modals (T70.9) and halogentest's form-state helper (T70.11)"
+      "reason": "an action modal has no form-state route for its live fields (T70.9)"
     },
     {
       "page": "forms/relationship-select",
@@ -72,18 +71,15 @@
     },
     {
       "page": "forms/rich-editor",
-      "phase": "P70",
-      "reason": "the rich editor has no way to register editor plugins (T70.14)"
+      "phase": "P70"
     },
     {
       "page": "forms/select",
-      "phase": "P70",
-      "reason": "a select over plain values needs remote search and a callback to resolve the selected labels outside a relationship (T70.5)"
+      "phase": "P70"
     },
     {
       "page": "forms/validation-rules",
-      "phase": "P70",
-      "reason": "TextInput has no setters for the other text rules that Rust's page lists, such as Alpha, AlphaDash, StartsWith, EndsWith, NotRegex, MacAddress, JSON and Length (T70.45), and forms no OneTimeCodeInput (T70.34)"
+      "phase": "P70"
     },
     {
       "page": "getting-started/coding-agents",
@@ -91,18 +87,16 @@
     },
     {
       "page": "infolists/entry-basics",
-      "phase": "P70",
-      "reason": "a layout's record visibility (Rust's Section::visible) waits on P33, which the Rust page ignores and T70.41 ports"
+      "phase": "P70"
     },
     {
       "page": "infolists/image-entry",
-      "phase": "P70",
-      "reason": "the missing file check (Rust's check_file_existence) waits on P33, which the Rust page ignores and T70.41 ports"
+      "phase": "P70"
     },
     {
       "page": "infolists/text-entry",
       "phase": "P70",
-      "reason": "the aggregate entries wait on P33, which the Rust page ignores and T70.41 ports, and a relationship entry loads with no related resource's scope or view_any, which no task owns yet"
+      "reason": "a relationship entry loads with no related resource's scope or view_any, which no task owns yet"
     },
     {
       "page": "integrations/access",
@@ -140,17 +134,17 @@
     {
       "page": "layouts/section-and-fieldset",
       "phase": "P70",
-      "reason": "sections have no related record (T70.14) or lazy loading (T70.16)"
+      "reason": "a group or a fieldset has no related record to edit, as Rust's Group::belongs_to and Fieldset::has_one do (T70.14)"
     },
     {
       "page": "layouts/tabs",
       "phase": "P70",
-      "reason": "its samples need RichEditor and Repeater (T70.14), and a tab has no VisibleFor (T70.7)"
+      "reason": "its samples need a Repeater over a relation's records, as Rust's Repeater::has_many is (T70.14)"
     },
     {
       "page": "layouts/wizard",
       "phase": "P70",
-      "reason": "its samples need Repeater (T70.14), and a step has no callback once it validates (T70.7)"
+      "reason": "its samples need a Repeater over a relation's records, as Rust's Repeater::has_many is (T70.14)"
     },
     {
       "page": "pages/schema-pages",
@@ -190,18 +184,16 @@
     },
     {
       "page": "resources/activity-log",
-      "phase": "P70",
-      "reason": "halogen:install lacks activity log migration generation and ActivityURL cannot target another panel (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "resources/create-a-resource",
-      "phase": "P70",
-      "reason": "make:halogen-resource lacks --all and --simple generation, unique-index rules and generated relation managers (T70.2, T70.24, T70.41)"
+      "phase": "P70"
     },
     {
       "page": "resources/definition",
       "phase": "P70",
-      "reason": "replacing edit and delete writes needs T70.9, extra form input for hooks T70.45 and cluster membership and record title callbacks T70.41"
+      "reason": "a resource's replaced save and delete (Rust's save_record and delete_record) and its hooks' extra form input need T70.45"
     },
     {
       "page": "resources/exports",
@@ -210,18 +202,16 @@
     },
     {
       "page": "resources/global-search",
-      "phase": "P70",
-      "reason": "the command palette has no custom search providers or assertions for provider groups (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "resources/imports",
       "phase": "P70",
-      "reason": "halogen:doctor doesn't check the import's tables (T70.24), and the page collects typed import options, which neither edition builds yet (T17.7)"
+      "reason": "the page collects typed import options, which neither edition builds yet (T17.7)"
     },
     {
       "page": "resources/labels-and-urls",
-      "phase": "P70",
-      "reason": "resource clusters, record title callbacks, record-specific page headings and typed links to another panel need T70.41"
+      "phase": "P70"
     },
     {
       "page": "resources/lenses",
@@ -235,18 +225,15 @@
     },
     {
       "page": "resources/list-page",
-      "phase": "P70",
-      "reason": "EmptyStateAction needs T70.10 and adding actions and columns to every resource list on a panel needs T70.40"
+      "phase": "P70"
     },
     {
       "page": "resources/record-pages",
-      "phase": "P70",
-      "reason": "record pages lack an access ability, a title callback, version checks on save and automatic tenant scoping for uniqueness (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "resources/record-stores",
-      "phase": "P70",
-      "reason": "store resources lack WithoutEditPage and bulk actions (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "resources/relation-managers",
@@ -256,17 +243,16 @@
     {
       "page": "resources/replacing-writes",
       "phase": "P70",
-      "reason": "resources can replace creation but lack save and delete replacements (T70.45), and the Edit action lacks its own replacement write (T70.9)"
+      "reason": "a resource replaces its creation with CreateRecordFunc but not its save or its deletion, as Rust's save_record and delete_record do (T70.45)"
     },
     {
       "page": "tables/column-basics",
       "phase": "P70",
-      "reason": "column URL callbacks and links to a related record need T70.10"
+      "reason": "a column has no link to a related record's page, as Rust's url_to_related gives (T70.10)"
     },
     {
       "page": "tables/icon-column",
-      "phase": "P70",
-      "reason": "IconColumn lacks value labels and the IconOnly display option (T70.10, T70.41)"
+      "phase": "P70"
     },
     {
       "page": "tables/large-tables",
@@ -276,12 +262,11 @@
     {
       "page": "tables/search",
       "phase": "P70",
-      "reason": "tables lack a custom search callback, search on blur and search over an undisplayed relationship field (T70.27)"
+      "reason": "a table can't search a relationship's field that no column shows (T70.27)"
     },
     {
       "page": "tables/text-formatting",
-      "phase": "P70",
-      "reason": "TextColumn has no Time (T70.10)"
+      "phase": "P70"
     },
     {
       "page": "tables/text-input-column",
@@ -291,7 +276,7 @@
     {
       "page": "testing/accounts",
       "phase": "P70",
-      "reason": "passkeys need T70.41, and Go Shop's second factors, which its challenge's sample passes, T70.35"
+      "reason": "passkeys need T70.41"
     },
     {
       "page": "testing/assistant",
@@ -299,8 +284,7 @@
     },
     {
       "page": "testing/extensions",
-      "phase": "P70",
-      "reason": "Go Shop's Stock alerts plugin, which its plugin samples check, needs T70.40"
+      "phase": "P70"
     },
     {
       "page": "testing/http-api",
