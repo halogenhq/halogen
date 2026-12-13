@@ -7,8 +7,6 @@ import (
 	"reflect"
 
 	"go.laravel.com/urls"
-
-	"halogenhq.dev/halogen/internal/bind"
 )
 
 // panelURL returns the URL of the route verb, with params, of the resource
@@ -93,8 +91,13 @@ type recordAuthorizer[M, U any] interface {
 //
 //	orders.ActionURL[admin.MarkAsShipped](ctx, order)
 //
-// The list checks the action's authorization as the modal opens.
+// A is one of the resource's record actions, named as its definition names
+// it. The list checks the action's authorization as the modal opens.
 func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context, record *M) (string, error) {
+	action, err := r.placedRecordAction(reflect.TypeFor[A]())
+	if err != nil {
+		return "", err
+	}
 	location, err := r.IndexURL(ctx)
 	if err != nil {
 		return "", err
@@ -103,12 +106,8 @@ func (r *Resource[M, U]) ActionURL[A recordAuthorizer[M, U]](ctx context.Context
 	if err != nil {
 		return "", err
 	}
-	t := reflect.TypeFor[A]()
-	for t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
 
-	return location + "?" + url.Values{"action": {Kebab(bind.TypeName(t))}, "record": {key}}.Encode(), nil
+	return location + "?" + url.Values{"action": {action.Schema.Name}, "record": {key}}.Encode(), nil
 }
 
 // hasEditPage reports whether resource's records have an edit page, which

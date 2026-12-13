@@ -21,7 +21,7 @@ import (
 type markAsShipped struct{}
 
 func (markAsShipped) Definition(d *action.Definition[post, struct{}]) *action.Definition[post, struct{}] {
-	return d
+	return d.Name("ship")
 }
 
 func (markAsShipped) Authorize(context.Context, *staffer, *post) error { return nil }
@@ -80,10 +80,10 @@ func TestAnActionURLOpensTheActionsModalOnTheRecordInTheList(t *testing.T) {
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &staffer{ID: 1}) })
 
 	editor.Get("/admin/links").AssertOK().
-		AssertProp("props.ship", "http://example.com/admin/posts?action=mark-as-shipped&record=12").
-		AssertProp("props.run", "http://example.com/admin/posts/12/actions/mark-as-shipped").
+		AssertProp("props.ship", "http://example.com/admin/posts?action=ship&record=12").
+		AssertProp("props.run", "http://example.com/admin/posts/12/actions/ship").
 		AssertProp("props.unplaced", "halogen: the posts resource has no record action archivePost to run: add it to the resource's record actions").
-		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/mark-as-shipped")
+		AssertProp("props.fresh", "http://example.com/admin/posts/12/actions/ship")
 }
 
 func TestACloneIsAResourceOfItsOwnThatMayCreateNothing(t *testing.T) {
