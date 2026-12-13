@@ -808,6 +808,9 @@ describe('RadioField', () => {
         ).toBe(false);
         const legend = document.querySelector('[data-slot="field-legend"]')!;
         expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-danger-text');
+        // As far over its options as a label is over its control.
+        expect(legend.className.split(' ')).toContain('mb-2');
+        expect(legend.className.split(' ')).not.toContain('mb-1.5');
     });
 });
 
