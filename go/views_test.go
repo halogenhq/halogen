@@ -1,6 +1,7 @@
 package halogen_test
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestTheRootViewPaintsTheLoginsShellBeforeTheBundleRuns(t *testing.T) {
 	response := guestClient(t).Get("/admin/login").AssertOK()
 	for _, want := range []string{
 		`<html lang="en" dir="ltr" class="h-full" data-appearance="system">`,
-		`<div data-halogen-shell="auth" aria-hidden="true">`,
+		`<div data-halogen-shell="auth">`,
 		`#app:not(:empty) ~ [data-halogen-shell] { display: none; }`,
 		`/vendor/halogen-fixture/app.js?id=`,
 		`/vendor/halogen-fixture/app.css?id=`,
@@ -94,4 +95,35 @@ func TestEveryResponseCarriesThePolicyWithTheNonceOfItsTags(t *testing.T) {
 		t.Errorf("two requests share the nonce %v", nonces)
 	}
 	client.WithoutRedirects().Get("/admin").AssertHeaderPresent("Content-Security-Policy")
+}
+
+func TestTheRootViewDrawsALoginFormThatLogsInBeforeTheBundleRuns(t *testing.T) {
+	guest := guestClient(t).NewBrowser()
+	page := guest.Get("/admin/login").AssertOK()
+	for _, want := range []string{
+		`<form class="card" method="post" action="http://example.com/admin/login" data-halogen-login>`,
+		`<input type="hidden" name="_token" value="`,
+		`<h1>Log in to your account</h1>`,
+		`<label for="halogen-login-email">Email address</label>`,
+		`<input id="halogen-login-email" name="email" type="email" autocomplete="username" required autofocus value="">`,
+		`<label for="halogen-login-password">Password</label>`,
+		`<input name="remember" type="checkbox" value="1">`,
+		`<button type="submit">Log in</button>`,
+	} {
+		if !strings.Contains(page.Body, want) {
+			t.Errorf("the login page doesn't hold %s:\n%s", want, page.Body)
+		}
+	}
+
+	token := strings.SplitN(strings.SplitN(page.Body, `name="_token" value="`, 2)[1], `"`, 2)[0]
+	refused := guest.From("/admin/login").Post("/admin/login", url.Values{"_token": {token}, "email": {"ada at example"}, "password": {"secret"}, "remember": {"1"}}).AssertOK()
+	for _, want := range []string{
+		`value="ada at example" aria-invalid="true" aria-describedby="halogen-login-error">`,
+		`<p id="halogen-login-error" class="error">`,
+		`<input name="remember" type="checkbox" value="1" checked>`,
+	} {
+		if !strings.Contains(refused.Body, want) {
+			t.Errorf("the refused login's page doesn't hold %s:\n%s", want, refused.Body)
+		}
+	}
 }
