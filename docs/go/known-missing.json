@@ -194,33 +194,29 @@
     },
     {
       "page": "reference/boot-configuration",
-      "phase": "P70",
-      "reason": "panel domains and boot checks for panels sharing a path on the same host need T70.41"
+      "phase": "P70"
     },
     {
       "page": "reference/boot-forms",
-      "phase": "P70",
-      "reason": "the fix for missing collaborative drafts needs the migration from halogen:install --collaboration (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "reference/boot-resources",
-      "phase": "P70",
-      "reason": "registration does not reject a resource or page subscription override without a billing provider (T70.41)"
+      "phase": "P70"
     },
     {
       "page": "reference/boot-tables",
-      "phase": "P70",
-      "reason": "custom search checks need T70.27, and the empty-state action check needs T70.10"
+      "phase": "P70"
     },
     {
       "page": "reference/configuration",
       "phase": "P70",
-      "reason": "panel domains need T70.41, enterprise identity provider settings T70.49 and assistant provider settings T70.53"
+      "reason": "its enterprise identity provider settings need T70.49 and its assistant provider settings T70.53"
     },
     {
       "page": "reference/filament-map",
       "phase": "P70",
-      "reason": "relationship repeaters need T70.14, themes and standalone plugins T70.40 and panel domains and passkeys T70.41"
+      "reason": "its rows for relationship repeaters and passkeys name what Go doesn't build: Repeater has no relation's records (T70.14) and there is no passkey provider (T70.41)"
     },
     {
       "page": "resources/activity-log",
