@@ -1,23 +1,21 @@
 import type { Action, ActionItem, RecordActionState } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import { actionsOf } from '@/components/actions/action-group-menu';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { HeaderActionBar } from '@/components/actions/header-actions';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 import { toast } from '@/lib/toast';
 
-/**
- * The actions in the header of a page of the panel, a schema page, a custom page or a dashboard, whatever draws its
- * content: they run on no record at the page's own URL, `{page}/actions/{name}`, laid out as every page header lays its
- * actions out (see `HeaderActionBar`), with the modal they open. The server sends only those that the user may see, with
- * what each is for them: one that `authorizationNotification` denies shows the denial as a toast, and doesn't run.
- */
+// A page's actions run on no record, at the page's own URL, whatever draws its content.
 export function PageHeaderActions({
     actions: items,
     states,
+    controls,
 }: {
     actions: ActionItem[];
     states: Record<string, RecordActionState>;
+    controls?: ReactNode;
 }) {
     const page = usePage();
     const url = new URL(page.url, window.location.href).pathname;
@@ -33,7 +31,14 @@ export function PageHeaderActions({
     useActionKeyBindings(actions, states, run, running);
     return (
         <>
-            <HeaderActionBar items={items} states={states} running={running} run={run} choice="auto" />
+            <HeaderActionBar
+                items={items}
+                states={states}
+                running={running}
+                run={run}
+                choice="auto"
+                controls={controls}
+            />
             {runner.modal}
         </>
     );

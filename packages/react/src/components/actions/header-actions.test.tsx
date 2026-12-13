@@ -159,12 +159,14 @@ describe("A page header's actions (U8)", () => {
         expect(headerSlots(items, shown, 'edit')).toEqual({
             primary: edit,
             rest: [publish, archive],
+            folded: [],
             destructive: [remove, purge],
         });
         expect(headerSlots(items, shown, 'auto').primary).toBe(publish);
         expect(headerSlots(items, shown, 'none')).toEqual({
             primary: undefined,
             rest: [publish, archive, edit],
+            folded: [],
             destructive: [remove, purge],
         });
         expect(headerSlots(items, (action) => action !== edit, 'edit').primary).toBe(publish);
@@ -198,6 +200,53 @@ describe("A page header's actions (U8)", () => {
                 .getAllByRole('menuitem')
                 .map((item) => item.textContent),
         ).toEqual(['Delete']);
+    });
+
+    it("folds a group with the default trigger into the one More menu, before the destructive actions, and keeps a labelled group's own", async () => {
+        const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
+        const pin: Action = { name: 'pin', label: 'Pin', requiresConfirmation: false };
+        render(
+            <HeaderActions
+                resource={resource}
+                record={{ id: 1, title: 'Hello' }}
+                actions={[archive, { group: [feature] }, { label: 'Tools', group: [pin] }, remove]}
+                states={{ archive: {}, feature: {}, pin: {}, delete: {} }}
+                choice="none"
+            />,
+        );
+        const row = screen.getByRole('group', { name: 'Page actions' });
+        expect(within(row).queryByRole('button', { name: 'Open actions' })).toBeNull();
+        expect(within(row).getAllByRole('button', { name: 'More' })).toHaveLength(1);
+        expect(within(row).getByRole('button', { name: 'Tools' })).toBeTruthy();
+
+        fireEvent.click(within(row).getByRole('button', { name: 'More' }));
+        const menu = await screen.findByRole('menu');
+        expect(
+            within(menu)
+                .getAllByRole('menuitem')
+                .map((item) => item.textContent),
+        ).toEqual(['Feature', 'Delete']);
+        expect(within(menu).getAllByRole('separator')).toHaveLength(1);
+    });
+
+    it("sits the page's own controls in the actions' row, before the primary action", () => {
+        render(
+            <HeaderActions
+                resource={resource}
+                record={{ id: 1, title: 'Hello' }}
+                actions={[archive, edit]}
+                states={{ edit: { url: '/admin/posts/1/edit' }, archive: {} }}
+                choice="edit"
+                controls={<button type="button">Discussion</button>}
+            />,
+        );
+        const row = screen.getByRole('group', { name: 'Page actions' });
+        const discussion = within(row).getByRole('button', { name: 'Discussion' });
+        const editLink = within(row).getByRole('link', { name: 'Edit' });
+        expect(discussion.compareDocumentPosition(editLink)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(discussion.parentElement?.contains(editLink)).toBe(true);
+        expect(discussion.parentElement?.className).toContain('gap-2');
+        expect(row.lastElementChild?.contains(discussion)).toBe(true);
     });
 
     it("ends a list's header with its New button, after the resource's own actions", () => {

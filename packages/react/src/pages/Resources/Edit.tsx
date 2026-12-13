@@ -91,16 +91,14 @@ Edit.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.edit.breadcrumb') },
             ],
             actions: (
-                <>
-                    {discussion && <DiscussionButton discussion={discussion} />}
-                    <HeaderActions
-                        resource={resource}
-                        record={record}
-                        actions={headerActions}
-                        states={actionStates}
-                        choice="none"
-                    />
-                </>
+                <HeaderActions
+                    resource={resource}
+                    record={record}
+                    actions={headerActions}
+                    states={actionStates}
+                    choice="none"
+                    controls={discussion && <DiscussionButton discussion={discussion} />}
+                />
             ),
         },
         props.heading,

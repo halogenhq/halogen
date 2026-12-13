@@ -114,16 +114,14 @@ View.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.view.breadcrumb') },
             ],
             actions: (
-                <>
-                    {discussion && <DiscussionButton discussion={discussion} />}
-                    <HeaderActions
-                        resource={resource}
-                        record={record}
-                        actions={headerActions}
-                        states={actionStates}
-                        choice="edit"
-                    />
-                </>
+                <HeaderActions
+                    resource={resource}
+                    record={record}
+                    actions={headerActions}
+                    states={actionStates}
+                    choice="edit"
+                    controls={discussion && <DiscussionButton discussion={discussion} />}
+                />
             ),
         },
         props.heading,
