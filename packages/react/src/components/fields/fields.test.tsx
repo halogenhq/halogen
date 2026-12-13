@@ -213,6 +213,18 @@ describe("a field's label and helper text", () => {
         expect(description.querySelector('a')?.getAttribute('href')).toBe('https://theforge.test/style');
     });
 
+    // A hint held to one line's height spilt over the control once a phone wrapped it, pushed to the row's end.
+    it('wraps a hint that its label leaves no room for under the label, from its start, growing the row', () => {
+        controlled('', (props) => <TextInputField component={{ ...base, hint: 'Follows the name' }} {...props} />);
+        const note = document.getElementById('title-hint')!.parentElement!;
+        const row = note.parentElement!;
+        expect(row.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'justify-between']));
+        expect(note.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'min-h-5']));
+        expect(note.className.split(' ')).not.toContain('ms-auto');
+        expect(note.className.split(' ')).not.toContain('h-5');
+        expect(row.firstElementChild!.querySelector('label')?.textContent).toBe('Title');
+    });
+
     it("gives the hint's icon a tooltip that the keyboard reaches", async () => {
         const component = { ...base, hintIcon: 'info' as const, hintIconTooltip: 'Shown in search results.' };
         controlled('', (props) => <TextInputField component={component} {...props} />);
