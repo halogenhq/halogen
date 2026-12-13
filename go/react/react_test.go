@@ -1,8 +1,11 @@
 package react_test
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json/v2"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -57,14 +60,57 @@ func TestTheBundleIsServedWithNoNode(t *testing.T) {
 		if response.Status != http.StatusOK {
 			t.Fatalf("%s is %d", file, response.Status)
 		}
-		hash := strings.Trim(response.Header.Get("ETag"), `"`)
+		hash := strings.TrimSuffix(strings.TrimPrefix(response.Header.Get("ETag"), `W/"`), `"`)
 		if hash == "" {
 			t.Fatalf("%s has no content hash", file)
+		}
+		if cache := response.Header.Get("Cache-Control"); cache != "no-cache" {
+			t.Errorf("%s without its ?id= is cached as %q, not revalidated", file, cache)
+		}
+		if again := client.WithHeader("If-None-Match", response.Header.Get("ETag")).Get("/vendor/" + react.Namespace + "/" + file); again.Status != http.StatusNotModified {
+			t.Errorf("%s at its ETag is %d, not 304", file, again.Status)
 		}
 		versioned := client.Get("/vendor/" + react.Namespace + "/" + file + "?id=" + hash)
 		if cache := versioned.Header.Get("Cache-Control"); !strings.Contains(cache, "immutable") {
 			t.Errorf("%s at its ?id= is cached as %q, not for good", file, cache)
 		}
+	}
+}
+
+// Each file arrives gzipped to a browser that accepts it, the icons' small chunks included, as the
+// browser suite's asset-delivery scenario checks.
+func TestTheBundleArrivesCompressed(t *testing.T) {
+	renderer := react.New()
+	icons, err := fs.Glob(renderer.Assets(), "assets/icons/*.js")
+	if err != nil || len(icons) == 0 {
+		t.Fatalf("the bundle has no icons' chunks: %v", err)
+	}
+	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}}).WithHeader("Accept-Encoding", "gzip, deflate, br, zstd")
+	for _, file := range []string{"app.js", "app.css", icons[0]} {
+		response := client.Get("/vendor/" + react.Namespace + "/" + file)
+		if response.Status != http.StatusOK {
+			t.Fatalf("%s is %d", file, response.Status)
+		}
+		if encoding := response.Header.Get("Content-Encoding"); encoding != "gzip" {
+			t.Errorf("%s arrives with the encoding %q, not gzip", file, encoding)
+		}
+		if vary := response.Header.Values("Vary"); !slices.Contains(vary, "Accept-Encoding") {
+			t.Errorf("%s varies by %q, not by Accept-Encoding", file, vary)
+		}
+		reader, err := gzip.NewReader(strings.NewReader(response.Body))
+		if err != nil {
+			t.Fatalf("%s isn't gzip: %v", file, err)
+		}
+		body, err := io.ReadAll(reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want, _ := fs.ReadFile(renderer.Assets(), file); !bytes.Equal(body, want) {
+			t.Errorf("%s decompresses to %d bytes, not the bundle's %d", file, len(body), len(want))
+		}
+	}
+	if response := client.Get("/vendor/" + react.Namespace + "/missing.js"); response.Status != http.StatusNotFound {
+		t.Errorf("a file that the bundle doesn't hold is %d", response.Status)
 	}
 }
 

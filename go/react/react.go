@@ -4,14 +4,20 @@
 package react
 
 import (
+	"bytes"
 	"embed"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 
+	"github.com/klauspost/compress/gzhttp"
 	"go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
+	"go.laravel.com/view"
+	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/schema"
@@ -112,22 +118,42 @@ func (*React) Stubs() map[string]string {
 	}
 }
 
-// Register serves the bundle at /vendor/halogen-react/, which an application may override file by
-// file in public/vendor/halogen-react/. The chunks under assets/, whose names carry their content's
-// hash, are cached for good: the entry imports them by name, with no ?id= that would make the
-// application's asset route cache them so, and a new build names them anew (LG6).
+// Register serves the bundle at /vendor/halogen-react/, compressed, through a route of its own,
+// which answers before the framework's asset route and which no file of the application's
+// public/vendor/halogen-react/ shadows. The chunks under assets/, whose names carry their content's
+// hash, are cached for good at any URL, since the entry imports them by name with no ?id= (LG6); any
+// other file is cached for good at the ?id= that view.VendorAsset gives it, and revalidated
+// elsewhere.
 func (r *React) Register(app *laravel.Registrar) error {
 	assets := r.Assets()
 	app.Assets(Namespace, assets)
-	prefix := "/vendor/" + Namespace + "/"
-	chunks := http.StripPrefix(prefix, http.FileServerFS(assets))
+	// Gzip, where Rust's panel sends Brotli or gzip: the browser accepts zstd too, which neither
+	// edition sends. Bodies from 32 bytes compress, as tower-http's default, so the icons' chunks do.
+	compress, err := gzhttp.NewWrapper(gzhttp.EnableZstd(false), gzhttp.MinSize(32))
+	if err != nil {
+		return err
+	}
 	app.Bare(func(route *routing.Router, _ *config.Config) {
-		route.Handle("GET "+prefix+"assets/{chunk...}", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			if _, err := fs.Stat(assets, strings.TrimPrefix(req.URL.Path, prefix)); err == nil {
-				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		route.Get("/vendor/"+Namespace+"/{file...}", func(req *web.Request) *web.Response {
+			name := req.PathValue("file")
+			contents, err := fs.ReadFile(assets, name)
+			if err != nil {
+				return web.Abort(http.StatusNotFound)
 			}
-			chunks.ServeHTTP(w, req)
-		}))
+			versioned, _ := url.Parse(view.VendorAsset(req, Namespace, name))
+			id := versioned.Query().Get("id")
+			cache := "no-cache"
+			if strings.HasPrefix(name, "assets/") || id != "" && req.URL.Query().Get("id") == id {
+				cache = "public, max-age=31536000, immutable"
+			}
+
+			return web.WrapHandler(compress(http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
+				// Weak, since the gzipped body and the plain one are the same file.
+				w.Header().Set("ETag", `W/"`+id+`"`)
+				w.Header().Set("Cache-Control", cache)
+				http.ServeContent(w, hr, name, time.Time{}, bytes.NewReader(contents))
+			})))(req)
+		})
 	})
 
 	return nil
