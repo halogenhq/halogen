@@ -41,6 +41,12 @@ func TestAFormActionRefusesWhatOnlyARecordActionsModalHas(t *testing.T) {
 		"the clean form action reads no record": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
 			return d.VisibleFunc(func(*note) bool { return true })
 		},
+		"the clean form action patches no row": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
+			return d.Optimistic(func(n *note) *RowPatch { return NewRowPatch().Set(&n.Body, "") })
+		},
+		"the clean form action reads no record and no badge for each request": func(d *Definition[note, struct{}]) *Definition[note, struct{}] {
+			return d.LabelFunc(func(*note) string { return "Clean" })
+		},
 	} {
 		probe, _ := bind.NewProbe[note]()
 		if _, err := NewFormAction(clean{define}).BindFormAction(probe); err == nil || !strings.Contains(err.Error(), want) {

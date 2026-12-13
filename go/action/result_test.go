@@ -76,11 +76,22 @@ func TestAResultLeadsWhereItsRedirectSays(t *testing.T) {
 }
 
 func TestAResultCarriesItsDataAsJSON(t *testing.T) {
-	bound := Success("Published.").Data(map[string]string{"published_at": "2026-12-12T09:00:00Z"}).bound()
+	result := Success("Published.").Data(map[string]string{"published_at": "2026-12-12T09:00:00Z"})
+	bound := result.bound()
 	if string(bound.Data) != `{"published_at":"2026-12-12T09:00:00Z"}` || bound.DataErr != nil {
 		t.Errorf("the data is %s, %v", bound.Data, bound.DataErr)
 	}
-	if bound := None().Data(func() {}).bound(); bound.DataErr == nil || bound.Data != nil {
+	if value, err := result.DataValue(); string(value) != `{"published_at":"2026-12-12T09:00:00Z"}` || err != nil {
+		t.Errorf("the data reads %s, %v", value, err)
+	}
+	if value, err := None().DataValue(); value != nil || err != nil {
+		t.Errorf("a result without data reads %s, %v", value, err)
+	}
+	broken := None().Data(func() {})
+	if bound := broken.bound(); bound.DataErr == nil || bound.Data != nil {
 		t.Errorf("a function's data encodes as %s", bound.Data)
+	}
+	if value, err := broken.DataValue(); value != nil || err == nil {
+		t.Errorf("a function's data reads %s, %v", value, err)
 	}
 }

@@ -87,6 +87,9 @@ func (a *RecordAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.Actio
 	if definition.atomic {
 		return bind.ActionItem{}, fmt.Errorf("the record action %s runs on one record: only a bulk action runs atomically", bound.Schema.Name)
 	}
+	if err := definition.bindCountBadge(bound, target.User, false); err != nil {
+		return bind.ActionItem{}, err
+	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)
 	a.modal.apply(&bound.Schema)
@@ -155,6 +158,12 @@ func (a *BulkAction[M, U, I]) BindAction(target bind.ActionTarget) (bind.ActionI
 	}
 	if bound.Content != nil {
 		return bind.ActionItem{}, fmt.Errorf("the bulk action %s runs on the selected records, so its modal shows no one record's content: remove its Content", bound.Schema.Name)
+	}
+	if err := definition.recordStyleProblem(bound.Schema.Name, "the selected records"); err != nil {
+		return bind.ActionItem{}, err
+	}
+	if err := definition.bindCountBadge(bound, target.User, false); err != nil {
+		return bind.ActionItem{}, err
 	}
 	a.trigger.apply(&bound.Schema, "")
 	a.bindLabel(bound)

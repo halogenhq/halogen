@@ -216,6 +216,18 @@ type Action struct {
 	Downloads bool
 	// Denied is what the action shows of a denial.
 	Denied Denied
+	// DeniedMessage is what a tooltip or a toast of a denial shows for a
+	// denial without a message of its own, "" for none.
+	DeniedMessage string
+	// Style, when set, returns the trigger's label, icon, color and badge
+	// on record, which the page shows in place of the action's.
+	Style func(ctx context.Context, record any) schema.RecordActionState
+	// CountBadge, when set, returns the badge on the trigger of an action
+	// on no record for the user on ctx, read on each request.
+	CountBadge func(ctx context.Context) (*schema.NavigationBadge, error)
+	// SuccessTitle and FailureTitle head a bulk run's toast in place of the
+	// panel's count, when it ran on every record or skipped some.
+	SuccessTitle, FailureTitle string
 	// Create is a relation manager's Create's write in place of the insert,
 	// a func(ctx context.Context, record *M) (*M, error) over the related
 	// model M, nil for the insert.

@@ -197,12 +197,33 @@ func (pg *resourcePages[U]) authorizeAction(r *web.Request, action *bind.Action,
 }
 
 // actionState returns what action is on record for the user, as the page
-// receives it, or nil when the record hides it: hidden when its VisibleFunc
-// says so, or when the policy denies it, unless the action shows the
-// denial's message as a tooltip or a toast; disabled when its DisabledFunc
-// says so. A URL action shows where it leads, and is hidden on a record
-// whose URL isn't one that the panel opens.
+// receives it, or nil when the record hides it, with its trigger's style on
+// record and the badge that it reads for the user.
 func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
+	state, err := pg.triggerState(r, action, record)
+	if state == nil || err != nil {
+		return state, err
+	}
+	if action.Style != nil && record != nil {
+		style := action.Style(r, record)
+		state.Label, state.Icon, state.Color, state.Badge = style.Label, style.Icon, style.Color, style.Badge
+	}
+	if action.CountBadge != nil {
+		if state.Badge, err = action.CountBadge(r); err != nil {
+			return nil, err
+		}
+	}
+
+	return state, nil
+}
+
+// triggerState returns whether action shows on record for the user, and
+// how: hidden when its VisibleFunc says so, or when the policy denies it,
+// unless the action shows the denial's message, or its
+// AuthorizationMessage, as a tooltip or a toast; disabled when its
+// DisabledFunc says so. A URL action shows where it leads, and is hidden on
+// a record whose URL isn't one that the panel opens.
+func (pg *resourcePages[U]) triggerState(r *web.Request, action *bind.Action, record any) (*schema.RecordActionState, error) {
 	if pg.panel.IsGuestRead(r) {
 		return nil, nil
 	}
@@ -227,6 +248,9 @@ func (pg *resourcePages[U]) actionState(r *web.Request, action *bind.Action, rec
 	}
 	if denial != nil {
 		message, ok := denialMessage(denial)
+		if !ok && action.DeniedMessage != "" && denial.Status == http.StatusForbidden {
+			message, ok = action.DeniedMessage, true
+		}
 		switch {
 		case ok && action.Denied == bind.DeniedTooltip:
 			return &schema.RecordActionState{Disabled: new(true), Tooltip: &message}, nil
@@ -1125,8 +1149,9 @@ func (pg *resourcePages[U]) outcomeOf(r *web.Request, key string, err error) sch
 // ran on, and how many it didn't, with the records that it rejected, failed
 // on or didn't attempt in its body, grouped by reason. It is a success when
 // it ran on every record, a warning when it ran on some, and a danger when
-// it ran on none.
-func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcome schema.BulkOutcome) *Notification {
+// it ran on none. Its title is success when it ran on every record and
+// failure when it didn't, unless they are "".
+func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, outcome schema.BulkOutcome, success, failure string) *Notification {
 	type group struct {
 		outcome schema.Outcome
 		reason  string
@@ -1166,7 +1191,14 @@ func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, 
 	case skipped > 0:
 		status = StatusWarning
 	}
-	notification := NewNotification(p.trans(ctx, key, replace)).Status(status)
+	title := p.trans(ctx, key, replace)
+	switch {
+	case skipped == 0 && success != "":
+		title = success
+	case skipped > 0 && failure != "":
+		title = failure
+	}
+	notification := NewNotification(title).Status(status)
 	var reasons []string
 	for _, g := range groups {
 		key := map[schema.Outcome]string{schema.OutcomeFailed: "bulk_actions.failed", schema.OutcomeNotAttempted: "bulk_actions.not_attempted"}[g.outcome]

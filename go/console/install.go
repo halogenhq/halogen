@@ -53,8 +53,8 @@ func (i *Install) Flags(flags *flag.FlagSet) {
 // the panel's setter that takes it.
 type store struct {
 	flag, usage string
-	// file is the store's file in the panel's package, "" for the imports,
-	// which keep no store of the panel's.
+	// file is the name of the store's file in the panel's package, with no
+	// extension, "" for the imports, which keep no store of the panel's.
 	file, name, doc, constructor string
 	// user is whether the store's constructor takes the user type.
 	user bool
@@ -73,35 +73,35 @@ type store struct {
 var stores = []store{
 	{
 		flag: "notifications", usage: "Keep the users' notifications in the database, where the panel's bell reads them",
-		file: "database_notifications.go", name: "Notifications", constructor: "databasenotifications.New", listed: true,
+		file: "database_notifications", name: "Notifications", constructor: "databasenotifications.New", listed: true,
 		doc:   "keeps the users' notifications in the notifications table, which\n// the panel's bell shows. List it in Packages in bootstrap/app.go, before the\n// panel.",
 		table: "notifications", function: "createNotificationsTable", migration: "notifications_migration.go.stub",
 		setter: ".DatabaseNotifications(Notifications)",
 	},
 	{
 		flag: "saved-views", usage: "Keep the users' saved views of the lists in the database",
-		file: "saved_views.go", name: "SavedViews", constructor: "savedviews.New",
+		file: "saved_views", name: "SavedViews", constructor: "savedviews.New",
 		doc:   "keeps the views that users save of the panel's lists in the\n// saved_views table.",
 		table: "saved_views", function: "createSavedViewsTable", migration: "saved_views_migration.go.stub",
 		setter: ".SavedViews(SavedViews)",
 	},
 	{
 		flag: "activity-log", usage: "Keep the panel's activity log in the database",
-		file: "activity_log.go", name: "ActivityLog", constructor: "activitylog.New[models.User]", user: true,
+		file: "activity_log", name: "ActivityLog", constructor: "activitylog.New[models.User]", user: true,
 		doc:   "keeps the history of the panel's writes in the activity_log\n// table.",
 		table: "activity_log", function: "createActivityLogTable", migration: "activity_log_migration.go.stub",
 		setter: ".ActivityLog(ActivityLog)",
 	},
 	{
 		flag: "discussions", usage: "Keep the discussions of records and pages in the database",
-		file: "discussions.go", name: "Discussions", constructor: "discussions.New[models.User]", user: true, listed: true,
+		file: "discussions", name: "Discussions", constructor: "discussions.New[models.User]", user: true, listed: true,
 		doc:   "keeps the discussions of the panel's records and pages in the\n// halogen_discussion_messages table. List it in Packages in bootstrap/app.go,\n// before the panel.",
 		table: "halogen_discussion_messages", function: "createDiscussionMessagesTable", migration: "discussions_migration.go.stub",
 		setter: ".Discussions(Discussions)",
 	},
 	{
 		flag: "collaboration", usage: "Keep the collaborative fields' drafts in the database",
-		file: "collaboration_drafts.go", name: "CollaborationDrafts", constructor: "collaboration.New",
+		file: "collaboration_drafts", name: "CollaborationDrafts", constructor: "collaboration.New",
 		doc:   "keeps the shared drafts of the panel's collaborative fields in\n// the halogen_collaboration_drafts table, one for each field of a record.",
 		table: "halogen_collaboration_drafts", function: "createCollaborationDraftsTable", migration: "collaboration_migration.go.stub",
 		setter: ".CollaborationDrafts(CollaborationDrafts)",
@@ -204,7 +204,7 @@ func (i *Install) Run(ctx context.Context, c *console.Console) error {
 // key, unless the application has one, and says how to list the migration.
 func (i *Install) installStore(ctx context.Context, c *console.Console, base, module string, store store) error {
 	if store.file != "" {
-		file := filepath.Join(i.dir, store.file)
+		file := filepath.Join(i.dir, store.file+".go")
 		imported := strings.SplitN(store.constructor, ".", 2)[0]
 		err := write(base, file, "store.go.stub", map[string]any{
 			"Package": i.dir, "Module": module, "Import": imported, "User": store.user,
