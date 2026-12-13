@@ -39,4 +39,11 @@ describe('SubmitButton', () => {
         expect(classes('Delete')).toEqual(expect.arrayContaining(['border-danger', 'bg-danger']));
         expect(classes('Delete')).not.toContain('bg-primary');
     });
+
+    it("takes the fields' height in every density, which wins over the registry's beside it", () => {
+        render(<SubmitButton>Save</SubmitButton>);
+        expect(screen.getByRole('button', { name: 'Save' }).className.split(' ')).toEqual(
+            expect.arrayContaining(['h-8', 'h-control']),
+        );
+    });
 });

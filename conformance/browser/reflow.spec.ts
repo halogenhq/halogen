@@ -119,7 +119,9 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
  * What breaks the page's layout at the current width, as a list of findings that is empty when nothing does:
  * - the page wider than the window, and the top bar's controls that end past it;
  * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
- * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls;
+ * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
+ *   segment whose value runs out of it;
+ * - a form's field wider than the box it sits in;
  * - the inputs of one row of a form's grid that start at different heights.
  * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
  * no room.
@@ -238,6 +240,24 @@ function layout(page: Page) {
                 // What a box scrolls out of view isn't clipped.
                 if (['auto', 'scroll'].includes(style.overflowX)) x = false;
                 if (['auto', 'scroll'].includes(style.overflowY)) y = false;
+            }
+        }
+
+        // A segment doesn't clip, so a value wider than its box, as a 12-hour clock's PM, runs over the next one.
+        for (const segment of document.querySelectorAll('[data-slot="time-input-segment"], [data-slot="date-input-segment"]')) {
+            if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
+                findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
+            }
+        }
+
+        // A field takes the width of the box it sits in; a fieldset is as wide as its content unless told otherwise, so
+        // a repeater's item that doesn't shrink widens it past its column.
+        for (const field of document.querySelectorAll('form [data-slot="field-set"], form [data-slot="field"]')) {
+            const parent = field.parentElement;
+            if (!parent || !shown(field) || visuallyHidden(field)) continue;
+            const [own, box] = [field.getBoundingClientRect(), parent.getBoundingClientRect()];
+            if (own.right > box.right + 1 || own.left < box.left - 1) {
+                findings.push(`${name(field)} is ${Math.round(own.width - box.width)}px wider than its column`);
             }
         }
 
@@ -438,6 +458,23 @@ test("the comment queue's status and time sit level with each comment", async ({
     const received = await middle(row.getByRole('cell').last().getByRole('button'));
     expect(Math.abs(status - level), "the status's select sits in the middle of the comment's row").toBeLessThan(1);
     expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
+});
+
+// WebKit lays a fieldset's legend out as an item of the fieldset's flex column, where a stretched legend would take
+// the border's whole top edge with it.
+test("a contained fieldset's legend is as wide as its text, so the border runs on beside it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await logIn(page, 'test@example.com');
+    await page.goto('/admin/forge/venues/create');
+    const address = page.getByRole('group', { name: 'Address', exact: true });
+    const [legend, text] = await address.evaluate((fieldset) => {
+        const own = fieldset.querySelector(':scope > legend')!;
+        const range = document.createRange();
+        range.selectNodeContents(own);
+        const padding = Number.parseFloat(getComputedStyle(own).paddingInlineStart) * 2;
+        return [own.getBoundingClientRect().width, range.getBoundingClientRect().width + padding];
+    });
+    expect(legend - text, "the legend's box ends with its text").toBeLessThanOrEqual(1);
 });
 
 // The variants that P72's details hold in, each with the density's control height and its small one.
@@ -720,6 +757,29 @@ test.describe("the panel's details hold (P72)", () => {
                 expect(await surface(field), `${await field.getAttribute('aria-label') ?? 'a field'} shows the card`).toBe(card);
             }
 
+            // Audit 14: the form's single-line fields, its toggles and its own buttons share the density's control
+            // height with the header's controls. A search or a box of chips is as high as the frame around its input.
+            const frameHeight = (control: Locator) =>
+                control.evaluate((element) => {
+                    const frame = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
+                    return Math.round(frame.getBoundingClientRect().height * 10) / 10;
+                });
+            const sized: Record<string, number> = {};
+            for (const [name, control] of [
+                ['Title', page.getByRole('textbox', { name: 'Title', exact: true })],
+                ['Category', page.getByRole('combobox', { name: 'Category', exact: true })],
+                ['Subcategory', page.getByRole('combobox', { name: 'Subcategory', exact: true })],
+                ['Tags', page.getByRole('combobox', { name: 'Tags', exact: true })],
+                ['Save changes', page.getByRole('button', { name: 'Save changes', exact: true })],
+                ['Cancel', page.getByRole('link', { name: 'Cancel', exact: true })],
+            ] as const) {
+                sized[name] = await frameHeight(control);
+            }
+            for (const stage of await page.getByRole('group', { name: 'Stage', exact: true }).first().getByRole('button').all()) {
+                sized[`Stage ${await stage.innerText()}`] = await frameHeight(stage);
+            }
+            expect(other(sized, variant.control), `the form's fields and buttons are ${variant.control} px`).toEqual([]);
+
             // Audit 13: every tab list on the record's pages draws line tabs, whose line nothing clips.
             for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
                 await page.goto(url);
@@ -768,6 +828,28 @@ test.describe("the panel's details hold (P72)", () => {
                 ),
                 'nothing in the section is a bordered, rounded box',
             ).toEqual([]);
+            // And each hairline between two comments sits as far from the one above as from the one below.
+            const hairlines = await dates.evaluate((section) =>
+                [...section.querySelectorAll('*')]
+                    .filter((list) => {
+                        const rows = [...list.children];
+                        const ruled = (row: Element) => Number.parseFloat(getComputedStyle(row).borderBottomWidth) > 0;
+                        return rows.length > 1 && rows.slice(0, -1).every(ruled) && !ruled(rows.at(-1)!);
+                    })
+                    .flatMap((list) =>
+                        [...list.children].slice(0, -1).map((row) => {
+                            const next = row.nextElementSibling!;
+                            const above = Number.parseFloat(getComputedStyle(row).paddingBottom);
+                            const below =
+                                next.getBoundingClientRect().top -
+                                row.getBoundingClientRect().bottom +
+                                Number.parseFloat(getComputedStyle(next).paddingTop);
+                            return Math.round(below - above);
+                        }),
+                    ),
+            );
+            expect(hairlines.length, 'the comments are rows between hairlines').toBeGreaterThan(0);
+            expect(hairlines.filter((offset) => offset !== 0), 'each hairline is midway between its rows').toEqual([]);
             await page.context().close();
         });
 

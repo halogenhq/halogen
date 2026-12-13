@@ -3,7 +3,7 @@ import { ComboboxClear, ComboboxInput, ComboboxStatus } from '@ui-sdk/react/comb
 import { type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
-import { controlState, groupControlState } from '@/components/fields/control-state';
+import { chipsBox, controlState, groupControlState } from '@/components/fields/control-state';
 import type { Choice, ListProps } from '@/components/fields/select';
 import { Icon } from '@/components/icon';
 import { ChipRemove } from '@/components/patterns/chip-remove';
@@ -54,7 +54,8 @@ export function Trigger({ choice, className, children }: { choice: Choice; class
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
             className={cn(
-                'w-full dark:hover:bg-transparent',
+                // The input's text size on a phone, where a smaller one would zoom the page on focus.
+                'w-full data-[size=default]:h-control max-md:text-base dark:hover:bg-transparent',
                 controlState(choice),
                 isLocked(choice) && '[&>svg:last-child]:hidden',
                 className,
@@ -77,7 +78,7 @@ export function ClearButton({ className, ...props }: ComponentProps<typeof Butto
             className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
             {...props}
         >
-            <XIcon aria-hidden="true" />
+            <XIcon aria-hidden="true" className="size-4" />
         </Button>
     );
 }
@@ -100,7 +101,7 @@ export function SearchInput({
 }) {
     const t = useTranslator();
     return (
-        <InputGroup className={controlState(choice)}>
+        <InputGroup className={cn('h-control', controlState(choice))}>
             <ComboboxInput
                 id={choice.id}
                 disabled={choice.disabled}
@@ -118,7 +119,7 @@ export function SearchInput({
                             aria-label={t('actions.clear')}
                             render={<InputGroupButton size="icon-xs" variant="ghost" />}
                         >
-                            <XIcon className="pointer-events-none" />
+                            <XIcon className="pointer-events-none size-4" />
                         </ComboboxClear>
                     )}
                     <ComboboxTrigger
@@ -147,11 +148,11 @@ export function Chips({
     const t = useTranslator();
     const locked = isLocked(choice);
     return (
-        <ComboboxChips ref={anchor} className={controlState(choice)}>
+        <ComboboxChips ref={anchor} className={cn(chipsBox, controlState(choice))}>
             <ComboboxValue>
                 {(chosen: string[]) =>
                     chosen.map((key) => (
-                        <ComboboxChip key={key} value={key} showRemove={false}>
+                        <ComboboxChip key={key} value={key} showRemove={false} className="bg-secondary">
                             {label(key)}
                             {!locked && <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />}
                         </ComboboxChip>

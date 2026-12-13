@@ -78,7 +78,7 @@ export function ActionsRow({ actions, className }: { actions: FormAction[]; clas
     if (!store || shown.length === 0) return null;
     return (
         <div className={cn('flex flex-wrap items-center gap-2', className)}>
-            <Suspense fallback={<Skeleton className="h-(--control-h) w-24" />}>
+            <Suspense fallback={<Skeleton className="h-control w-24" />}>
                 {shown.map(({ action, state }) => (
                     <FormActionTrigger key={action.name} action={action} state={state} store={store} place="row" />
                 ))}

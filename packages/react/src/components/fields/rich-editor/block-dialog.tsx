@@ -135,7 +135,7 @@ function BlockForm({
                 )}
             </FieldGroup>
             <DialogFooter>
-                <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
+                <Button type="button" variant="outline" className="h-control" disabled={pending} onClick={onCancel}>
                     {t('actions.cancel')}
                 </Button>
                 <SubmitButton pending={pending}>{t('forms.fields.editor.apply')}</SubmitButton>

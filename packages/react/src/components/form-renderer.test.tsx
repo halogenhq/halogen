@@ -243,6 +243,11 @@ describe('FormRenderer', () => {
         ] as AnyComponent[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
         expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
+        // Its label reads as the fields' labels beside it, not as an infolist's small muted one.
+        const label = screen.getByText('Words').className.split(' ');
+        expect(label).toEqual(expect.arrayContaining(['text-sm', 'font-medium', 'leading-snug']));
+        expect(label).not.toContain('text-xs');
+        expect(label).not.toContain('text-muted-foreground');
         expect(store.current.values).not.toHaveProperty('word_count');
         cleanup();
         renderForm(undefined, schema);
@@ -353,12 +358,12 @@ describe('FormRenderer layout', () => {
         // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
         expect(heading('Slug').className).toContain('flex-wrap');
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
-        // A date's input is as high as a text input and an affixed one.
+        // A date's input is as high as a text input and an affixed one, the density's control height.
         const date = await screen.findByLabelText('Published at');
-        expect(date.className).toMatch(/(^|\s)h-8(\s|$)/);
-        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(date.className).toMatch(/(^|\s)h-control(\s|$)/);
+        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-control(\s|$)/);
         expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
-            /(^|\s)h-8(\s|$)/,
+            /(^|\s)h-control(\s|$)/,
         );
     });
 
@@ -519,6 +524,8 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
         renderForm({ published: false, title: 'A', views: 3 }, schema);
         const stats = screen.getByRole('group', { name: 'Stats' });
         expect(stats.tagName).toBe('FIELDSET');
+        // WebKit would stretch the legend across the flex column, and the border's gap for it with it.
+        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('w-fit');
         expect(screen.getByLabelText('Views')).toHaveProperty('value', '3');
     });
 });

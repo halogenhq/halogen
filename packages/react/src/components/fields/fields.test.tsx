@@ -83,7 +83,10 @@ describe('TextInputField', () => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
             const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
-            const classes = { box: box.className, input: input.className };
+            const affixes = [...box.querySelectorAll('[data-slot="input-group-addon"]')].map(
+                (affix) => affix.className,
+            );
+            const classes = { box: box.className, input: input.className, affixes };
             cleanup();
             return classes;
         };
@@ -109,6 +112,15 @@ describe('TextInputField', () => {
         const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
         expect(affixed.box).toContain('opacity-100!');
         expect(affixed.input).toContain('opacity-100!');
+        // Its affixes' dividers take the disabled frame's hairline.
+        const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
+            affix.split(' '),
+        );
+        expect(both.map((affix) => affix.includes('border-border') && !affix.includes('border-input'))).toEqual([
+            true,
+            true,
+        ]);
+        expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
     });
 
     it('is as wide as a number, an amount of money or a short code needs, and other text spans its column', () => {
@@ -808,6 +820,9 @@ describe('RadioField', () => {
         ).toBe(false);
         const legend = document.querySelector('[data-slot="field-legend"]')!;
         expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-danger-text');
+        // As far over its options as a label is over its control.
+        expect(legend.className.split(' ')).toContain('mb-2');
+        expect(legend.className.split(' ')).not.toContain('mb-1.5');
     });
 });
 
@@ -835,6 +850,21 @@ describe('SelectField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    });
+
+    it("draws a plain and a searchable select's clear at one size, and their text at the inputs' size on a phone", () => {
+        const look = (component: Select) => {
+            controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+            const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
+            const trigger = screen.getByRole('combobox').className.split(' ');
+            cleanup();
+            return { icon: icon!.split(' ').filter((name) => name.startsWith('size-')), trigger };
+        };
+        const plain = look({ ...base, options, nullable: true } as Select);
+        const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
+        expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
+        expect(plain.trigger).toContain('max-md:text-base');
+        expect(searchable.trigger).toContain('text-base');
     });
 
     it('writes a list from a multiple select', async () => {
@@ -1309,6 +1339,26 @@ describe('ToggleButtonsField', () => {
 });
 
 describe('TagsInputField', () => {
+    it('sets an uncoloured chip on the secondary tone, above the card that the field shows, and a coloured one on its tint', () => {
+        const chip = (component: FieldBase) => {
+            controlled(['rust'], (props) => <TagsInputField component={component} {...props} />);
+            const classes = document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ');
+            cleanup();
+            return classes;
+        };
+        expect(chip(base)).toContain('bg-secondary');
+        expect(chip(base)).not.toContain('bg-muted');
+        expect(chip({ ...base, color: 'primary' } as FieldBase)).toContain('bg-primary-subtle');
+        controlled(['draft'], (props) => (
+            <SelectField
+                component={{ ...base, options, multiple: true, searchable: true }}
+                optionsUrl="/admin"
+                {...props}
+            />
+        ));
+        expect(document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ')).toContain('bg-secondary');
+    });
+
     it('leaves Tab to the browser on a read-only field without offering to add tags', () => {
         const { onChange } = controlled(['rust'], (props) => (
             <TagsInputField component={{ ...base, readOnly: true, splitKeys: ['Tab'] }} {...props} />
@@ -1482,6 +1532,22 @@ describe('ColorPickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
         expect(input).toHaveProperty('value', '');
         expect(screen.queryByRole('button', { name: 'Clear the color' })).toBeNull();
+    });
+
+    it('draws its area and sliders from the gradients that UI SDK sets, the transparency over a checkerboard', async () => {
+        controlled('#2563eb', (props) => <ColorPickerField component={{ ...base, alpha: true }} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Pick a color' }));
+        const classes = async (part: string) => {
+            await waitFor(() => expect(document.querySelector(part)).not.toBeNull());
+            return [...document.querySelectorAll(part)].map((element) => element.className.split(' '));
+        };
+        // `bg-(--x)` would set the background's colour, which a gradient isn't.
+        expect(await classes('[data-slot="color-picker-area"]')).toEqual([
+            expect.arrayContaining(['bg-(image:--color-area-background)']),
+        ]);
+        const [hue, transparency] = await classes('[data-slot="color-picker-slider"]');
+        expect(hue).toContain('bg-(image:--color-slider-background)');
+        expect(transparency).toContain('alpha-track');
     });
 
     it("picks one of its swatches in the field's format", async () => {
@@ -2018,6 +2084,7 @@ describe('RichEditorField', () => {
                 readOnly: editor.getAttribute('aria-readonly'),
                 editable: editor.getAttribute('contenteditable'),
                 toolbar: screen.queryByRole('toolbar') !== null,
+                minHeight: editor.style.minHeight,
             };
             cleanup();
             return state;
@@ -2031,6 +2098,9 @@ describe('RichEditorField', () => {
         expect(disabled.frame).toContain('bg-transparent!');
         expect(disabled.frame).not.toContain('bg-inset');
         expect(disabled.frame).not.toContain('opacity-50');
+        // A locked editor is as tall as its text, with no room kept for writing.
+        expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
+        expect((await look(body)).minHeight).toBe('10rem');
     });
 
     it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {

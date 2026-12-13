@@ -4,18 +4,19 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
-type Props = Omit<ComponentProps<typeof Button>, 'children' | 'type'> & {
+type Props = Omit<ComponentProps<typeof Button>, 'children' | 'type' | 'size'> & {
     children: ReactNode;
-    // While the form is sent, the button is disabled but keeps focus, as UI SDK's Button asks of an async submit.
     pending?: boolean;
 };
 
+// A form's submit sits beside its fields, so it takes their height in every density. While `pending` it is disabled but
+// keeps focus, as UI SDK's Button asks of a form whose submit handler is async.
 export function SubmitButton({ pending = false, disabled, variant, className, children, ...props }: Props) {
     return (
         <Button
             type="submit"
             variant={variant}
-            className={cn((variant ?? 'default') === 'default' && colorClass('primary', 'solid'), className)}
+            className={cn('h-control', (variant ?? 'default') === 'default' && colorClass('primary', 'solid'), className)}
             disabled={pending || disabled}
             focusableWhenDisabled={pending}
             aria-busy={pending || undefined}
@@ -26,10 +27,7 @@ export function SubmitButton({ pending = false, disabled, variant, className, ch
     );
 }
 
-/**
- * A button's label, with a spinner over it while `pending`. The label stays in place, unseen, so the button keeps its
- * width and its accessible name.
- */
+// The label stays in place under the spinner, unseen, so the button keeps its width and its accessible name.
 export function PendingLabel({ pending, children }: { pending: boolean; children: ReactNode }) {
     return (
         <>

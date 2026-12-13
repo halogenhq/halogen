@@ -8,6 +8,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/lib/form-store';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -29,7 +30,7 @@ export function DashboardFilters(props: Props) {
             <Button
                 type="button"
                 variant="outline"
-                className={controlSurface}
+                className={cn('h-control', controlSurface)}
                 onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
             >
                 {t('widgets.filters.reset')}

@@ -8,6 +8,10 @@ export const controlSurface = 'bg-card dark:bg-transparent';
 // The registry's ghost button keeps a menu trigger's open fill, which a disclosure's toggle would read as pressed.
 export const disclosureToggle = 'aria-expanded:bg-transparent aria-expanded:hover:bg-muted';
 
+// A box of chips is one control high while its chips fit a line: the registry's inset would make it taller than a
+// compact control.
+export const chipsBox = 'min-h-control py-0.5';
+
 // An editable control keeps the foreground for its value where the registry's invalid field colours it. Read-only
 // and disabled ones read as text: a dashed edge, or a hairline and muted text at full opacity, where the registry
 // fades the control. They win over the registry's states as important utilities.

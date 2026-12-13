@@ -177,16 +177,28 @@ function ManagerForm({
     const another = !record && !readOnly && resource.table.createAnother === true;
 
     const buttons = readOnly ? (
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" className="h-control" onClick={onCancel}>
             {t('relation_managers.close')}
         </Button>
     ) : (
         <>
-            <Button type="button" variant="outline" disabled={store.processing} onClick={onCancel}>
+            <Button
+                type="button"
+                variant="outline"
+                className="h-control"
+                disabled={store.processing}
+                onClick={onCancel}
+            >
                 {t('actions.cancel')}
             </Button>
             {another && (
-                <Button type="submit" name={ANOTHER} variant="outline" disabled={store.processing}>
+                <Button
+                    type="submit"
+                    name={ANOTHER}
+                    variant="outline"
+                    className="h-control"
+                    disabled={store.processing}
+                >
                     {t('resources.form.create_another')}
                 </Button>
             )}

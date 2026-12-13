@@ -74,7 +74,7 @@ export function TreeSelectField({
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
                                 className={cn(
-                                    'w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger',
+                                    'h-control w-full justify-between border-input bg-transparent font-normal aria-invalid:border-danger max-md:text-base',
                                     controlState({ disabled }),
                                 )}
                             />

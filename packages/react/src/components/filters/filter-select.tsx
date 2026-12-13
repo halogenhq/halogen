@@ -58,7 +58,11 @@ export function FilterSelect({
     const trigger = (
         <SelectTrigger
             aria-labelledby={labelId}
-            className={cn('w-full', fieldSurface, value === undefined && 'text-muted-foreground')}
+            className={cn(
+                'w-full data-[size=default]:h-control',
+                fieldSurface,
+                value === undefined && 'text-muted-foreground',
+            )}
         >
             <SelectValue>
                 {() => <span className="truncate">{chosenSummary(filter, value, labels, t)}</span>}

@@ -223,11 +223,12 @@ function Items({
             const span = place(component);
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <Suspense fallback={<Skeleton className="h-(--control-h)" />}>
+                    <Suspense fallback={<Skeleton className="h-control" />}>
                         <EntryView
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
+                            inForm
                         />
                     </Suspense>
                 </div>
@@ -294,11 +295,12 @@ function Items({
         if (isEntry(component)) {
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <Suspense fallback={<Skeleton className="h-(--control-h)" />}>
+                    <Suspense fallback={<Skeleton className="h-control" />}>
                         <EntryView
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
+                            inForm
                         />
                     </Suspense>
                 </div>

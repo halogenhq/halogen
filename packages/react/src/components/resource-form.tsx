@@ -254,7 +254,7 @@ function DraftedForm({
             </>
         );
     const cancel = (
-        <Button variant="outline" render={<Link href={base} />}>
+        <Button variant="outline" className="h-control" render={<Link href={base} />}>
             {t('actions.cancel')}
         </Button>
     );

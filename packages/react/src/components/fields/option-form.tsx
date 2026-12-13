@@ -144,7 +144,13 @@ function OptionFormBody({
                 />
             </FieldGroup>
             <DialogFooter>
-                <Button type="button" variant="outline" disabled={store.processing} onClick={onCancel}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="h-control"
+                    disabled={store.processing}
+                    onClick={onCancel}
+                >
                     {t('actions.cancel')}
                 </Button>
                 <SubmitButton pending={store.processing}>

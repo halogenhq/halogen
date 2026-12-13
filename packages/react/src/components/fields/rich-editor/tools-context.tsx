@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toolState } from './tools';
 
@@ -144,7 +145,7 @@ function LinkPopover({
                             placeholder={t('forms.fields.editor.link_placeholder')}
                             value={link?.href ?? ''}
                             onChange={(event) => onHrefChange(event.target.value)}
-                            className={fieldSurface}
+                            className={cn('h-control', fieldSurface)}
                         />
                     </Field>
                     <div className="flex justify-end gap-2">

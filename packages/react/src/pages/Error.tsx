@@ -30,17 +30,19 @@ export default function Error({ error, description }: Props) {
     const actions = (
         <div className={cn('flex flex-wrap gap-2', !member && 'justify-center')}>
             {window.history.length > 1 && (
-                <Button variant="outline" onClick={() => window.history.back()}>
+                <Button variant="outline" className="h-control" onClick={() => window.history.back()}>
                     {t('errors.actions.back')}
                 </Button>
             )}
             {props.auth?.user ? (
-                <Button render={<Link href={props.panel.homeUrl ?? props.panel.path} />}>
+                <Button className="h-control" render={<Link href={props.panel.homeUrl ?? props.panel.path} />}>
                     {t('errors.actions.go_to', { label: homeLabel(props, t) })}
                 </Button>
             ) : (
                 props.panel?.loginUrl && (
-                    <Button render={<a href={props.panel.loginUrl} />}>{t('errors.actions.login')}</Button>
+                    <Button className="h-control" render={<a href={props.panel.loginUrl} />}>
+                        {t('errors.actions.login')}
+                    </Button>
                 )
             )}
         </div>

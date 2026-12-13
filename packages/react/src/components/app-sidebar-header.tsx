@@ -122,7 +122,7 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             aria-haspopup="dialog"
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
-            className={cn(controlSurface, 'text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start')}
+            className={cn(controlSurface, 'h-control text-muted-foreground max-md:size-control max-md:px-0 md:w-56 md:justify-start')}
         >
             <SearchIcon aria-hidden="true" />
             <span className="max-md:sr-only">{t('layout.search')}</span>

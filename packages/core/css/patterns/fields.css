@@ -1,13 +1,14 @@
 /*
  * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
- * remove button; a colour picker's swatch without a colour, struck through; the rich editor's placeholder in its
+ * remove button; a colour picker's swatch without a colour, struck through, and its transparency slider's gradient
+ * over a checkerboard, which shows what the colour lets through; the rich editor's placeholder in its
  * empty first paragraph, as Tiptap's placeholder extension marks it, and the marker of a collapsible section's toggle;
  * and the controls of a table repeater's cells, which fill the cell that their column sizes, whatever width their
  * kind takes elsewhere (`max-w-field-*`).
  */
 
 @utility grid-cols-key-value {
-    grid-template-columns: 1fr 1fr 2rem;
+    grid-template-columns: 1fr 1fr var(--control-h);
 }
 
 @utility swatch-none {
@@ -17,6 +18,14 @@
         var(--danger) 50%,
         transparent calc(50% + 1px)
     );
+}
+
+@utility alpha-track {
+    background-image:
+        var(--color-slider-background), repeating-conic-gradient(var(--muted) 0 25%, var(--popover) 0 50%);
+    background-size:
+        100% 100%,
+        0.5rem 0.5rem;
 }
 
 @utility editor-placeholder {
