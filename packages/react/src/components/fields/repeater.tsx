@@ -13,6 +13,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
@@ -410,7 +411,15 @@ export function RepeaterItem({
                 {actions}
                 {collapsible && (
                     <CollapsibleTrigger
-                        render={<Button type="button" variant="ghost" size="icon-sm" aria-label={heading} />}
+                        render={
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className={disclosureToggle}
+                                aria-label={heading}
+                            />
+                        }
                     >
                         <ChevronDownIcon
                             aria-hidden="true"

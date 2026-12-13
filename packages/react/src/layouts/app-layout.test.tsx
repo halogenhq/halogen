@@ -142,6 +142,8 @@ describe('the sidebar', () => {
         expect(within(sidebar).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
         const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
         expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
+        expect(toggle.className.split(' ')).toContain('aria-expanded:bg-transparent');
+        expect(toggle.className.split(' ')).not.toContain('aria-expanded:bg-muted');
     });
 
     it('heads the navigation with the tenant menu of a panel with tenants, after the brand', async () => {

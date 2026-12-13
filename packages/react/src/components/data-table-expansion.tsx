@@ -3,6 +3,7 @@ import type { Page } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
 import { ChevronRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -94,6 +95,7 @@ export function ExpandToggle({ expanded, controls, title, onToggle }: ExpandTogg
             type="button"
             variant="ghost"
             size="icon-sm"
+            className={disclosureToggle}
             aria-expanded={expanded}
             aria-controls={controls}
             aria-label={t(expanded ? 'table.expand.hide' : 'table.expand.show', { title })}
