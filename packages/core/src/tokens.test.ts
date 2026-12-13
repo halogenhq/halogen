@@ -213,9 +213,17 @@ describe('sticky layers', () => {
         const built = styles.build(['sticky-action-bar', 'sticky-action-bar-row']);
         const bar = built.slice(built.indexOf('.sticky-action-bar {'), built.indexOf('.sticky-action-bar-row {'));
         expect(bar).toContain('container: sticky-action-bar / scroll-state;');
-        expect(bar).toContain('margin-inline: calc(var(--page-padding) * -1);');
+        expect(bar).toContain('--sticky-action-bar-bleed-start: var(--page-padding);');
+        expect(bar).toContain(
+            'margin-inline: calc(var(--sticky-action-bar-bleed-start) * -1) calc(var(--sticky-action-bar-bleed-end) * -1);',
+        );
         const row = built.slice(built.indexOf('.sticky-action-bar-row {'));
-        expect(row).toContain('padding: 0.75rem var(--page-padding)');
+        expect(row).toContain(
+            'padding-inline: var(--sticky-action-bar-bleed-start) var(--sticky-action-bar-bleed-end);',
+        );
+        expect(pattern('sticky-action-bar'), 'beside a column, up to its gap').toMatch(
+            /\[data-halogen-sub-navigation='start'\] \[data-sticky-action-bar\] \{\s*--sticky-action-bar-bleed-start: var\(--region-gap\);/,
+        );
         expect(row).toContain('border-top: 1px solid transparent;');
         const stuck = /@container sticky-action-bar scroll-state\(stuck: bottom\) \{([^}]*)\}/.exec(row)?.[1] ?? '';
         expect(stuck).toContain('border-top-color: var(--border);');

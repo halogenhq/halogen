@@ -9,11 +9,13 @@
  */
 
 @utility sticky-action-bar {
+    --sticky-action-bar-bleed-start: var(--page-padding);
+    --sticky-action-bar-bleed-end: var(--page-padding);
     position: sticky;
     bottom: 0;
     z-index: var(--layer-sticky);
     container: sticky-action-bar / scroll-state;
-    margin-inline: calc(var(--page-padding) * -1);
+    margin-inline: calc(var(--sticky-action-bar-bleed-start) * -1) calc(var(--sticky-action-bar-bleed-end) * -1);
 }
 
 @utility sticky-action-bar-row {
@@ -23,7 +25,8 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
-    padding: 0.75rem var(--page-padding) calc(0.75rem + env(safe-area-inset-bottom));
+    padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    padding-inline: var(--sticky-action-bar-bleed-start) var(--sticky-action-bar-bleed-end);
     border-top: 1px solid transparent;
 
     @supports not (container-type: scroll-state) {
@@ -36,6 +39,17 @@
         border-top-color: var(--border);
         background-color: var(--sticky-action-bar-tone);
         backdrop-filter: blur(8px);
+    }
+}
+
+/* From `lg`, where a sub-navigation is a column beside the page, the bar stops at the gap on the column's side. */
+@media (width >= --theme(--breakpoint-lg)) {
+    [data-halogen-sub-navigation='start'] [data-sticky-action-bar] {
+        --sticky-action-bar-bleed-start: var(--region-gap);
+    }
+
+    [data-halogen-sub-navigation='end'] [data-sticky-action-bar] {
+        --sticky-action-bar-bleed-end: var(--region-gap);
     }
 }
 
