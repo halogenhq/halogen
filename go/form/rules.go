@@ -7,6 +7,8 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -402,4 +404,46 @@ func valueText(value any) string {
 	}
 
 	return string(encoded)
+}
+
+// sentBoolean is rule.Boolean over the value that the request sent: Laravel
+// for Go's rules read the value that its binder bound, which takes "on" and
+// "yes" for true, so a boolean field would otherwise take a value that isn't
+// one.
+var sentBoolean validation.Rule = sentBooleanRule{}
+
+type sentBooleanRule struct{}
+
+func (sentBooleanRule) Validate(ctx context.Context, field validation.Field) error {
+	if sent, ok := sentAt(field.Input(), field.Path); ok {
+		field.Value = sent
+	}
+
+	return rule.Boolean.Validate(ctx, field)
+}
+
+// sentAt returns the value at path, such as speakers.1.confirmed, of the
+// request's input.
+func sentAt(input map[string]any, path string) (any, bool) {
+	var node any = input
+	for segment := range strings.SplitSeq(path, ".") {
+		switch parent := node.(type) {
+		case map[string]any:
+			child, ok := parent[segment]
+			if !ok {
+				return nil, false
+			}
+			node = child
+		case []any:
+			index, err := strconv.Atoi(segment)
+			if err != nil || index < 0 || index >= len(parent) {
+				return nil, false
+			}
+			node = parent[index]
+		default:
+			return nil, false
+		}
+	}
+
+	return node, true
 }
