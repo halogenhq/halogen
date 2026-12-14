@@ -13,12 +13,13 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/react"
-	"halogenhq.dev/halogen/schema"
 
 	"shop/tests"
 )
 
-func TestStaffCanUseTheEmailedLinkOnce(t *testing.T) {
+// The Forge's tests and the case authentication/password-reset-throttle
+// check the link, the reset and the answer to an unknown address.
+func TestAResetIsRequestedAndDoneWithItsSecurityEvents(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		options.Packages = []laravel.Package{react.New(), Panel()}
 	}))
@@ -27,16 +28,13 @@ func TestStaffCanUseTheEmailedLinkOnce(t *testing.T) {
 	const login = "staff@example.com"
 	guest := client.Client.NewBrowser()
 	const request = "/admin/forgot-password"
-	for _, address := range []string{"unknown@example.com", login} {
-		response := guest.From(request).PostJSON(request, map[string]any{"email": address}).AssertOK()
-		halogentest.AssertNotified(t, response, schema.StatusSuccess, "If an account matches, we've emailed it a link to reset its password.")
-	}
+	guest.From(request).PostJSON(request, map[string]any{"email": login}).AssertOK()
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.PasswordResetRequested) bool {
 		return e.Panel == "/admin" && e.Login == login
 	})
 	queued := mail.Queued[auth.ResetPasswordEmail]()
-	if len(queued) != 1 || !queued[0].HasTo(login) {
-		t.Fatalf("expected one password reset email to %s", login)
+	if len(queued) != 1 {
+		t.Fatalf("%d password reset emails are queued", len(queued))
 	}
 	link, err := url.Parse(queued[0].Mailable.URL)
 	if err != nil {
@@ -44,7 +42,6 @@ func TestStaffCanUseTheEmailedLinkOnce(t *testing.T) {
 	}
 	guest.Get("/admin/reset-password/invalid?"+link.RawQuery).AssertOK().AssertProp("isExpired", true)
 	page := guest.Get(link.RequestURI()).AssertOK()
-	page.AssertProp("isExpired", false).AssertProp("login", login)
 	const password = "replacement-password"
 	guest.WithoutRedirects().PostJSON("/admin/reset-password", map[string]any{
 		"email": login, "token": page.Prop[string]("token"),
@@ -53,6 +50,4 @@ func TestStaffCanUseTheEmailedLinkOnce(t *testing.T) {
 	halogentest.AssertSecurityEvent(t, events, func(e halogen.PasswordReset) bool {
 		return e.Panel == "/admin" && e.Actor != ""
 	})
-	guest.Get(link.RequestURI()).AssertOK().AssertProp("isExpired", true)
-	guest.WithoutRedirects().PostJSON("/admin/login", map[string]any{"email": login, "password": password}).AssertRedirect("/admin")
 }

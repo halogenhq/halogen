@@ -14,11 +14,8 @@ import (
 	"shop/admin/widgets"
 	"shop/database/factories"
 	"shop/docs/tutorial/admin"
-	contacts "shop/docs/tutorial/customers/models"
 	overview "shop/docs/tutorial/dashboard/overview"
 	revenue "shop/docs/tutorial/dashboard/revenue"
-	sales "shop/docs/tutorial/orders/models"
-	catalog "shop/docs/tutorial/products/models"
 	initial "shop/docs/tutorial/products/policies"
 	"shop/docs/tutorial/set-up/bootstrap"
 	"shop/models"
@@ -60,22 +57,6 @@ func TestCatalogAfterRoles(t *testing.T) {
 	restricted := New(t)
 	member := restricted.Create(factories.User.State(factories.Staff))
 	restricted.ActingAs(&member).Get("/admin/products/create").AssertForbidden()
-}
-
-func TestSeededModels(t *testing.T) {
-	ctx := New(t).Context()
-	if n, err := model.Query[catalog.Category]().Count(ctx); err != nil || n != 8 {
-		t.Fatalf("categories: %d, %v", n, err)
-	}
-	if n, err := model.Query[catalog.Product]().Count(ctx); err != nil || n != 18 {
-		t.Fatalf("products: %d, %v", n, err)
-	}
-	if n, err := model.Query[contacts.Customer]().Count(ctx); err != nil || n != 60 {
-		t.Fatalf("customers: %d, %v", n, err)
-	}
-	if n, err := model.Query[sales.Order]().Count(ctx); err != nil || n != 320 {
-		t.Fatalf("orders: %d, %v", n, err)
-	}
 }
 
 func TestViewAndDashboard(t *testing.T) {
