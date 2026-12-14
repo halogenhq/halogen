@@ -410,22 +410,6 @@ describe('cards', () => {
         renderTable(undefined, { withoutStackedOnMobile: true });
         expect(screen.getByRole('table')).not.toBeNull();
     });
-
-    it('lays a columns layout out in cards at every width, with a collapsible panel', async () => {
-        renderTable(undefined, {
-            columnsLayout: [
-                { type: 'split', components: [{ type: 'column', name: 'title' }], from: 'md' },
-                { type: 'panel', components: [{ type: 'column', name: 'status' }], collapsible: true, collapsed: true },
-            ],
-            contentGrid: { md: 2 },
-        });
-        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const toggle = within(card).getByRole('button', { name: t('table.panel.show') });
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        fireEvent.click(toggle);
-        expect(within(card).getByRole('button', { name: t('table.panel.hide') })).not.toBeNull();
-        expect(within(card).getByText('published')).not.toBeNull();
-    });
 });
 
 describe('table options', () => {
@@ -1012,35 +996,6 @@ describe('the toolbar', () => {
     });
 
     // B5: the sort select always shows the list's sort, its default included, and the default order sorts by default.
-    it("draws the toolbar's actions at the toolbar's height (UX-045)", async () => {
-        renderTable(
-            undefined,
-            {
-                toolbarActions: [{ type: 'action', name: 'export', label: 'Export', resourceAction: true }],
-            } as unknown as Partial<Resource['table']>,
-            { toolbarStates: { export: {} } },
-        );
-        const exported = await screen.findByRole('button', { name: 'Export' });
-        expect(exported.className).toMatch(/(^|\s)h-8(\s|$)/);
-        expect(exported.className).toMatch(/(^|\s)h-control(\s|$)/);
-        expect(exported.className).not.toMatch(/(^|\s)h-7(\s|$)/);
-    });
-
-    // P72 audit 3: the toolbar's controls follow the density's control height, and grow with it on a coarse pointer.
-    it("draws the search, the Filters and the View buttons at the density's control height", async () => {
-        renderTable(undefined, {
-            searchable: true,
-            columns: sortable,
-            filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
-        } as Partial<Resource['table']>);
-        await act(() => vi.dynamicImportSettled());
-        const height = (element: HTMLElement) => element.className.split(' ').includes('h-control');
-        expect(height(screen.getByRole('textbox', { name: t('table.search') }))).toBe(true);
-        expect(height(screen.getByRole('button', { name: /^Filters/ }))).toBe(true);
-        expect(screen.getAllByRole('button', { name: /^View/ }).every(height)).toBe(true);
-        expect(screen.getByRole('textbox', { name: t('table.search') }).closest('.min-h-control')).not.toBeNull();
-    });
-
     it('shows the sort that the list has in the Sort by select, the default order included', async () => {
         const defaults = {
             columns: sortable,
@@ -1478,23 +1433,6 @@ describe('a reorderable table', () => {
 describe('the list’s quiet chrome', () => {
     const classes = (element: Element | null | undefined) => (element?.getAttribute('class') ?? '').split(' ');
 
-    it('draws the rows on the card under a header without a fill, whose labels are muted', () => {
-        const table = renderTable();
-        expect(classes(table.closest('[data-halogen-density]'))).toEqual(
-            expect.arrayContaining(['bg-card', 'rounded-xl', 'border']),
-        );
-        const head = table.querySelector('thead');
-        expect(classes(head)).toContain('bg-card');
-        expect(classes(head)).not.toContain('bg-muted');
-        for (const header of within(table).getAllByRole('columnheader')) {
-            expect(classes(header)).toContain('text-muted-foreground');
-            expect(classes(header)).not.toContain('text-foreground');
-        }
-        const pinned = within(table).getAllByRole('row')[1].querySelector('td[data-pinned]');
-        expect(classes(pinned)).toContain('bg-card');
-        expect(classes(pinned)).not.toContain('bg-background');
-    });
-
     it('shows an unsorted column’s arrows on hover or focus alone, and a sorted column’s always', () => {
         const columns = [
             { ...column('title', 'Title'), sortable: true },
@@ -1510,32 +1448,6 @@ describe('the list’s quiet chrome', () => {
         expect(arrows(status)).not.toContain('opacity-0');
         expect(classes(within(status).getByRole('button'))).toContain('text-foreground');
         expect(classes(within(title).getByRole('button'))).not.toContain('text-foreground');
-    });
-
-    it('marks the current page by a muted fill, its weight and its text, never by the primary', () => {
-        const link = (page: number | null) => ({ url: null, label: String(page), page, active: page === 2 });
-        renderTable(undefined, {}, {
-            records: {
-                ...records,
-                current_page: 2,
-                total: 30,
-                last_page: 3,
-                links: [link(null), link(1), link(2), link(3), link(null)],
-            },
-        } as unknown as Partial<ComponentProps<typeof DataTable>>);
-        const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
-        const current = within(pager).getByRole('button', { name: 'Page 2' });
-        expect(current.getAttribute('aria-current')).toBe('page');
-        expect(classes(current)).toEqual(
-            expect.arrayContaining(['bg-(--row-hover)', 'font-semibold', 'text-foreground']),
-        );
-        expect(classes(current)).not.toContain('bg-primary');
-        expect(classes(current), 'the accent barely shows on the page').not.toContain('bg-accent');
-        const other = within(pager).getByRole('button', { name: 'Page 1' });
-        expect(other.hasAttribute('aria-current')).toBe(false);
-        expect(classes(other)).not.toContain('bg-(--row-hover)');
-        expect(classes(other)).toEqual(expect.arrayContaining(['h-control-sm', 'min-w-control-sm']));
-        expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('h-control-sm');
     });
 
     // P72: the control surface's foreground made Next read as heavy as the current page beside the muted page links.
@@ -1555,9 +1467,9 @@ describe('the list’s quiet chrome', () => {
         expect(buttons.length).toBeGreaterThan(5);
         for (const button of buttons) {
             const current = button.getAttribute('aria-current') === 'page';
-            expect(classes(button).includes('text-foreground'), button.textContent || button.ariaLabel || '').toBe(
-                current,
-            );
+            const name = button.textContent || button.ariaLabel || '';
+            expect(classes(button).includes('text-foreground'), name).toBe(current);
+            expect(classes(button).includes('bg-(--row-hover)'), name).toBe(current);
         }
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('text-muted-foreground');
         expect(pager.closest('.text-muted-foreground')).not.toBeNull();

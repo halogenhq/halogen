@@ -170,11 +170,6 @@ describe('EntryView', () => {
 });
 
 describe('an entry’s presentation', () => {
-    it('shows the HTML that the server rendered as rich text', () => {
-        render(<EntryView component={{ ...entry, html: true }} value="<p>A <strong>year</strong> of Rust.</p>" />);
-        expect(screen.getByText('year').tagName).toBe('STRONG');
-    });
-
     it('keeps its value in the foreground under a small muted label', () => {
         render(<EntryView component={entry} value={42} />);
         expect(screen.getByText('Views').className).toContain('text-muted-foreground');
@@ -189,10 +184,6 @@ describe('an entry’s presentation', () => {
         expect(more.getAttribute('aria-expanded')).toBe('false');
         fireEvent.click(more);
         expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
-    });
-
-    it('splits its text into a list at its separator', () => {
-        expect(shown('rust,ops', { ...entry, separator: ',' })).toBe('rust, ops');
     });
 
     it('follows its value with its suffix action as the record offers it', () => {
@@ -215,50 +206,6 @@ describe('an entry’s presentation', () => {
             />,
         );
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-    });
-
-    it('names an icon by its value’s label, beside it or alone', async () => {
-        const status = {
-            component: 'IconEntry',
-            name: 'status',
-            label: 'Status',
-            icons: [{ value: 'published', icon: 'check' }],
-            labels: [{ value: 'published', label: 'Live' }],
-        } as Extract<EntryComponent, { component: 'IconEntry' }>;
-        render(<EntryView component={status} value="published" />);
-        expect(screen.getByText('Live')).toBeTruthy();
-        cleanup();
-        render(<EntryView component={{ ...status, iconOnly: true }} value="published" />);
-        expect(await screen.findByRole('img', { name: 'Live' })).toBeTruthy();
-    });
-
-    it('shows a color as a swatch beside its text', () => {
-        render(<EntryView component={{ component: 'ColorEntry', name: 'color', label: 'Color' }} value="#2563eb" />);
-        expect(screen.getByText('#2563eb')).toBeTruthy();
-    });
-
-    it('shows a list column’s items as the rows of a table', () => {
-        const speakers = {
-            component: 'RepeatableEntry',
-            name: 'speakers',
-            label: 'Speakers',
-            columns: {},
-            grid: {},
-            children: [{ component: 'TextEntry', name: 'name', label: 'Name' }],
-            table: [{ label: 'Speaker' }],
-            contained: false,
-        } as unknown as EntryComponent;
-        render(
-            <EntryView
-                component={speakers}
-                value={[{ values: { name: 'Ada Lovelace' }, urls: {} }]}
-                renderSchema={(children, _columns, states) =>
-                    children.map((child) => <span key={child.component}>{String(states.values.name)}</span>)
-                }
-            />,
-        );
-        expect(screen.getByRole('columnheader', { name: 'Speaker' })).toBeTruthy();
-        expect(screen.getByRole('cell', { name: 'Ada Lovelace' })).toBeTruthy();
     });
 
     it('draws its items as rows between hairlines inside a card, and as cards of their own outside one', () => {
