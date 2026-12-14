@@ -37,12 +37,15 @@ pub mod lay_out_login_form_2 {
     }
     //#region users-and-access/customize-auth-pages/2
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).login::<login::TeamLogin>()
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .login::<login::TeamLogin>()
     }
     //#endregion users-and-access/customize-auth-pages/2
 }
@@ -155,6 +158,7 @@ pub mod replace_password_reset_pages {
         ResetPasswordFields,
     };
     use halogen::form::{Callout, Form};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
@@ -195,6 +199,7 @@ pub mod replace_password_reset_pages {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .password_reset_pages::<ForgotPassword, NewPassword>()
     }
     //#endregion users-and-access/customize-auth-pages/6

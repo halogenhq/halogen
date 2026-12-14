@@ -103,12 +103,15 @@ pub mod list_abilities_panel_checks {
 pub mod answer_policies {
     //#region resources/authorization/4
     use halogen::{Panel, PolicyAbility};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).authorize_with(verified_catalog)
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .authorize_with(verified_catalog)
     }
 
     /// Keeps a team member whose email address isn't verified from changing the products.

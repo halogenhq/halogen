@@ -3,12 +3,14 @@
 pub mod cap_contents_width {
     //#region panels/layout/1
     use halogen::{Panel, ScreenSize, Sidebar, Width};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .max_content_width(Width::SixExtraLarge)
             .simple_page_max_content_width(Width::Medium)
             .sidebar(Sidebar::new().width("18rem").breakpoint(ScreenSize::Md))

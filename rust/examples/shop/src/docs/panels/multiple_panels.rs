@@ -38,6 +38,7 @@ pub mod mount_panel_domain {
     pub fn panel() -> Panel<User, Warehouse> {
         //#region panels/multiple-panels/5
         Panel::new(WarehousePolicy::view_panel)
+            .renderer::<React>()
             .id::<Warehouse>()
             .domain("warehouse.example.com")
             .path("/")
@@ -76,6 +77,7 @@ pub mod configure_shared_page_per {
     pub fn panel() -> Panel<User, Warehouse> {
         //#region panels/multiple-panels/7
         Panel::new(WarehousePolicy::view_panel)
+            .renderer::<React>()
             .id::<Warehouse>()
             .page_with::<ShippingRatesPage>(|page| {
                 page.slug("rates")

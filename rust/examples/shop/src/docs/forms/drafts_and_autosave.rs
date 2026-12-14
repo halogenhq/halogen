@@ -34,12 +34,15 @@ pub mod save_anywhere_long_form {
 pub mod ask_leaving_unsaved_changes {
     //#region forms/drafts-and-autosave/2
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).unsaved_changes_alerts()
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .unsaved_changes_alerts()
     }
     //#endregion forms/drafts-and-autosave/2
 }

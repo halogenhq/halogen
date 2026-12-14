@@ -3,6 +3,7 @@
 pub mod declare_navigation_groups {
     //#region panels/navigation/1
     use halogen::{Icon, NavigationGroup, Panel};
+    use halogen_react::React;
 
     use crate::admin::resources::{
         CategoryResource, CustomerResource, OrderResource, ProductResource,
@@ -19,6 +20,7 @@ pub mod declare_navigation_groups {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .navigation_groups([
                 NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
                 NavigationGroup::new(Department::Catalog)
@@ -36,6 +38,7 @@ pub mod declare_navigation_groups {
 pub mod add_application_links {
     //#region panels/navigation/2
     use halogen::{Icon, NavigationItem, Panel, ResourcePage};
+    use halogen_react::React;
 
     use crate::admin::Department;
     use crate::admin::resources::OrderResource;
@@ -44,6 +47,7 @@ pub mod add_application_links {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .resource::<OrderResource>()
             .navigation_item(
                 NavigationItem::new("New order")
@@ -140,6 +144,7 @@ pub mod nest_item_under_another {
 pub mod nest_item_under_another_2 {
     //#region panels/navigation/5
     use halogen::{NavigationItem, Panel};
+    use halogen_react::React;
 
     use crate::admin::resources::{CategoryResource, ProductResource};
     use crate::models::User;
@@ -147,6 +152,7 @@ pub mod nest_item_under_another_2 {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .resource::<ProductResource>()
             .resource::<CategoryResource>()
             .navigation_item(
@@ -160,6 +166,7 @@ pub mod nest_item_under_another_2 {
 pub mod build_navigation_each_user {
     //#region panels/navigation/6
     use halogen::{Icon, NavigationGroup, NavigationItem, Panel};
+    use halogen_react::React;
 
     use crate::admin::Department;
     use crate::admin::dashboard::ShopDashboard;
@@ -171,6 +178,7 @@ pub mod build_navigation_each_user {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .dashboard::<ShopDashboard>()
             .resource::<OrderResource>()
             .resource::<CustomerResource>()

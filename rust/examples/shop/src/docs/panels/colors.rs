@@ -3,16 +3,19 @@
 pub mod usage {
     //#region panels/colors/1
     use halogen::{Colors, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).colors(
-            Colors::new()
-                .primary("#3654d5")
-                .success("oklch(0.58 0.15 150)"),
-        )
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .colors(
+                Colors::new()
+                    .primary("#3654d5")
+                    .success("oklch(0.58 0.15 150)"),
+            )
     }
     //#endregion panels/colors/1
 }
@@ -32,12 +35,14 @@ pub mod primary {
 pub mod register {
     //#region panels/colors/4
     use halogen::{Colors, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .colors(Colors::new().primary("#3654d5").register("teal", "#0d9488"))
     }
     //#endregion panels/colors/4

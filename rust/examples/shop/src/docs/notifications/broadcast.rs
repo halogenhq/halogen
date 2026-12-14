@@ -3,12 +3,14 @@
 pub mod enable_reception_panel {
     //#region notifications/broadcast/1
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::{DatabaseNotification, User};
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .database_notifications::<DatabaseNotification>()
             .broadcasting()
     }

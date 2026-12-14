@@ -3,12 +3,15 @@
 pub mod enable_recovery_pages {
     //#region users-and-access/password-reset/1
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).password_reset()
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .password_reset()
     }
     //#endregion users-and-access/password-reset/1
 }

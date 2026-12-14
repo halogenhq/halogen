@@ -4,6 +4,7 @@ pub mod add_links_actions {
     //#region panels/user-menu/1
     use halogen::action::UserMenuAction;
     use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, MenuItem, Panel};
+    use halogen_react::React;
     use laravel::auth::Access;
     use laravel::time::ToSpan;
 
@@ -12,6 +13,7 @@ pub mod add_links_actions {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .user_menu_items([
                 MenuItem::new("Storefront")
                     .url("https://shop.example.com")
@@ -86,12 +88,14 @@ pub mod offer_panels_languages {
 pub mod choose_displayed_identity {
     //#region panels/user-menu/3
     use halogen::{HasLabel, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .user_name_with(|user: &User| {
                 format!("{} ({})", user.name, user.role.label())
             })

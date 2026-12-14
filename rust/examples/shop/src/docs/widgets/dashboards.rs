@@ -304,6 +304,7 @@ pub mod add_header_actions_2 {
 pub mod choose_another_home_destination {
     //#region widgets/dashboards/9
     use halogen::{Panel, ResourcePage};
+    use halogen_react::React;
 
     use crate::admin::resources::OrderResource;
     use crate::models::User;
@@ -311,6 +312,7 @@ pub mod choose_another_home_destination {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .home_url_with(|_user: &User| OrderResource::url(ResourcePage::Index))
     }
     //#endregion widgets/dashboards/9

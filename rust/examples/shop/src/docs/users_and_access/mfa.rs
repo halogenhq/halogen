@@ -7,6 +7,7 @@ pub mod configure_providers_required_enrollment {
         AppAuthentication, EmailAuthentication, MultiFactorAuthentication,
         PasskeyAuthentication,
     };
+    use halogen_react::React;
     use laravel::auth::policy;
 
     use crate::admin::pages::ProfilePage;
@@ -24,6 +25,7 @@ pub mod configure_providers_required_enrollment {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .profile::<ProfilePage>()
             .multi_factor_authentication(
                 MultiFactorAuthentication::new()

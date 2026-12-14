@@ -322,6 +322,7 @@ pub mod boot {
 pub mod routes {
     //#region plugins/reference/14
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
@@ -331,9 +332,11 @@ pub mod routes {
     }
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).routes(|route| {
-            route.get("/stock-alerts/status", status);
-        })
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .routes(|route| {
+                route.get("/stock-alerts/status", status);
+            })
     }
     //#endregion plugins/reference/14
 }

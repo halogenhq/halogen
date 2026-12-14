@@ -51,13 +51,16 @@ pub mod protect_action {
 pub mod choose_timeout {
     //#region users-and-access/password-confirmation/2
     use halogen::Panel;
+    use halogen_react::React;
     use laravel::time::ToSpan;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).password_confirmation(15.minutes())
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .password_confirmation(15.minutes())
     }
     //#endregion users-and-access/password-confirmation/2
 }

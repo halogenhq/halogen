@@ -77,11 +77,12 @@ pub mod keep_development_admission_explicit {
 pub mod keep_development_admission_explicit_2 {
     //#region users-and-access/panel-access/5
     use halogen::{Panel, any_user};
+    use halogen_react::React;
 
     use crate::models::User;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(any_user::<User>)
+        Panel::new(any_user::<User>).renderer::<React>()
     }
     //#endregion users-and-access/panel-access/5
 }

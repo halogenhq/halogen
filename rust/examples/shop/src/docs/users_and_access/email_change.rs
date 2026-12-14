@@ -3,6 +3,7 @@
 pub mod enable_flow_model_contract {
     //#region users-and-access/email-change/1
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::admin::pages::ProfilePage;
     use crate::models::User;
@@ -10,6 +11,7 @@ pub mod enable_flow_model_contract {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .email_change_verification()
             .profile::<ProfilePage>()
     }

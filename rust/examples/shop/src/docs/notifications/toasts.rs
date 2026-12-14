@@ -75,12 +75,14 @@ pub mod send_feedback_hook_handler {
 pub mod place_messages {
     //#region notifications/toasts/3
     use halogen::{NotificationsPosition, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .notifications_position(NotificationsPosition::TopCenter)
     }
     //#endregion notifications/toasts/3
@@ -89,17 +91,20 @@ pub mod place_messages {
 pub mod word_failed_request_messages {
     //#region notifications/toasts/4
     use halogen::Panel;
+    use halogen_react::React;
     use laravel::http::StatusCode;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).error_notification(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "Too large to save",
-            "Attach product photos under 5 MB.",
-        )
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .error_notification(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "Too large to save",
+                "Attach product photos under 5 MB.",
+            )
     }
     //#endregion notifications/toasts/4
 }

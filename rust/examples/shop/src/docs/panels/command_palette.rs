@@ -5,12 +5,14 @@ pub mod configure_search {
     use std::time::Duration;
 
     use halogen::{Key, KeyBinding, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .global_search_key_bindings([
                 KeyBinding::primary(Key::K),
                 KeyBinding::new(Key::Slash),

@@ -47,12 +47,15 @@ pub mod store_views_2 {
     }
     //#region tables/saved-views/3
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).saved_views::<SavedView>()
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .saved_views::<SavedView>()
     }
     //#endregion tables/saved-views/3
 }

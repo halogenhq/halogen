@@ -4,12 +4,14 @@ pub mod offer_providers {
     //#region users-and-access/social-login/1
     use halogen::Panel;
     use halogen::auth::social::Provider;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .social_login([Provider::github(), Provider::google()])
     }
     //#endregion users-and-access/social-login/1
@@ -51,19 +53,22 @@ pub mod customize_offered_button {
     //#region users-and-access/social-login/4
     use halogen::auth::social::Provider;
     use halogen::{Icon, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).social_login([
-            Provider::microsoft()
-                .label("Shop account")
-                .icon(Icon::KeyRound),
-            Provider::new("gitlab")
-                .label("GitLab")
-                .scopes(["read_user"]),
-        ])
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .social_login([
+                Provider::microsoft()
+                    .label("Shop account")
+                    .icon(Icon::KeyRound),
+                Provider::new("gitlab")
+                    .label("GitLab")
+                    .scopes(["read_user"]),
+            ])
     }
     //#endregion users-and-access/social-login/4
 }

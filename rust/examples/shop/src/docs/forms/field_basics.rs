@@ -492,12 +492,14 @@ pub mod panels_form_defaults {
     //#region forms/field-basics/31
     use halogen::Panel;
     use halogen::form::FormDefaults;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .form_defaults(FormDefaults::new().without_seconds())
     }
     //#endregion forms/field-basics/31

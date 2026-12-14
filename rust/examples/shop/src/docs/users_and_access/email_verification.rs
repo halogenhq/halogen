@@ -3,12 +3,14 @@
 pub mod enable_verified_address_gate {
     //#region users-and-access/email-verification/1
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .password_reset()
             .email_verification()
     }

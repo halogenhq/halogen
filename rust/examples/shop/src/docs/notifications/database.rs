@@ -3,12 +3,14 @@
 pub mod register_store_2 {
     //#region notifications/database/3
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::{DatabaseNotification, User};
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .database_notifications::<DatabaseNotification>()
     }
     //#endregion notifications/database/3
@@ -97,12 +99,14 @@ pub mod read_refresh_messages {
     use std::time::Duration;
 
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::models::{DatabaseNotification, User};
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .database_notifications::<DatabaseNotification>()
             .database_notifications_polling_interval(Duration::from_secs(60))
     }
@@ -112,12 +116,14 @@ pub mod read_refresh_messages {
 pub mod place_bell {
     //#region notifications/database/11
     use halogen::{DatabaseNotificationsPosition, Panel};
+    use halogen_react::React;
 
     use crate::models::{DatabaseNotification, User};
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .database_notifications::<DatabaseNotification>()
             .database_notifications_position(DatabaseNotificationsPosition::Sidebar)
     }

@@ -5,6 +5,7 @@ pub mod assign_members {
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
     use halogen::{Icon, Panel};
+    use halogen_react::React;
 
     use crate::admin::clusters::CatalogCluster;
     use crate::models::{Category, CategoryPolicy, Product, ProductPolicy, User};
@@ -50,6 +51,7 @@ pub mod assign_members {
 
     fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .resource::<ProductResource>()
             .resource::<CategoryResource>()
     }
@@ -120,12 +122,14 @@ pub mod file_registration_cluster {
 pub mod order_sub_navigation {
     //#region panels/clusters/5
     use halogen::{Panel, SubNavigationPosition};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .sub_navigation_position(SubNavigationPosition::Top)
     }
     //#endregion panels/clusters/5
@@ -134,6 +138,7 @@ pub mod order_sub_navigation {
 pub mod show_counts_cluster {
     //#region panels/clusters/6
     use halogen::{Badge, Color, NavigationItem, Panel};
+    use halogen_react::React;
 
     use crate::admin::clusters::CatalogCluster;
     use crate::admin::resources::ProductResource;
@@ -142,6 +147,7 @@ pub mod show_counts_cluster {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .resource::<ProductResource>()
             .navigation_item(NavigationItem::cluster::<CatalogCluster>().badge_with(
                 |user: User| async move {

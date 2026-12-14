@@ -67,6 +67,7 @@ pub mod generate_registration_page {
 pub mod register_page_verification_gate {
     //#region users-and-access/registration/3
     use halogen::Panel;
+    use halogen_react::React;
     use laravel::auth::policy;
 
     use crate::models::{Role, User};
@@ -83,6 +84,7 @@ pub mod register_page_verification_gate {
     pub fn with_registration<P: halogen::auth::Registration<User = User>>() -> Panel<User>
     {
         Panel::new(TeamPolicy::view_panel)
+            .renderer::<React>()
             .registration::<P>()
             .email_verification()
     }

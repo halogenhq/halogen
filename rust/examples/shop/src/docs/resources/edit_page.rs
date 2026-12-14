@@ -37,9 +37,11 @@ pub mod choose_save_destinations_2 {
     use crate::policies::AdminPolicy;
     //#region resources/edit-page/2
     use halogen::{Panel, RedirectPage};
+    use halogen_react::React;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .resource_create_page_redirect(RedirectPage::View)
             .resource_edit_page_redirect(RedirectPage::Index)
     }

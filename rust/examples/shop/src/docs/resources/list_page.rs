@@ -199,20 +199,23 @@ pub mod add_actions_columns_every {
         Action, ActionDefinition, ActionResult, Icon, Notification, Panel, PanelColumn,
         RecordAbility, ResourceIdentity,
     };
+    use halogen_react::React;
 
     use crate::models::{ActivityEntry, Role, User};
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).resources_with(|resource, additions| {
-            // An order's items list under their order, which is what an admin looks at.
-            if resource.parent_model().is_some() {
-                return additions;
-            }
-            additions
-                .add_record_action::<FlagForAdmin>()
-                .add_column(PanelColumn::new("changes", changes).toggleable())
-        })
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .resources_with(|resource, additions| {
+                // An order's items list under their order, which is what an admin looks at.
+                if resource.parent_model().is_some() {
+                    return additions;
+                }
+                additions
+                    .add_record_action::<FlagForAdmin>()
+                    .add_column(PanelColumn::new("changes", changes).toggleable())
+            })
     }
 
     /// How many changes the activity log holds for each listed record.

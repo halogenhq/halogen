@@ -73,6 +73,7 @@ pub mod generate_account_page {
 pub mod generate_account_page_2 {
     //#region users-and-access/profile/3
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::admin::pages::ProfilePage;
     use crate::models::User;
@@ -80,6 +81,7 @@ pub mod generate_account_page_2 {
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .email_change_verification()
             .profile::<ProfilePage>()
     }

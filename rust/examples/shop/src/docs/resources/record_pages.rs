@@ -202,9 +202,11 @@ pub mod position_shared_navigation {
     use crate::policies::AdminPolicy;
     //#region resources/record-pages/5
     use halogen::{Panel, SubNavigationPosition};
+    use halogen_react::React;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .sub_navigation_position(SubNavigationPosition::Top)
     }
     //#endregion resources/record-pages/5

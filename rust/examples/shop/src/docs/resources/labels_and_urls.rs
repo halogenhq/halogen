@@ -312,12 +312,14 @@ pub mod register_configured_resource_2 {
     }
     //#region resources/labels-and-urls/8
     use halogen::{Panel, ResourcePage};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .resource::<OrderResource>()
             .configured_resource(OrderResource::with_configuration(OrderList::Packing))
     }

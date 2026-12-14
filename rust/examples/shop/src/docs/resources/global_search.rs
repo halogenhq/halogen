@@ -187,13 +187,16 @@ pub mod limit_order_results {
 pub mod search_own_sources_2 {
     //#region resources/global-search/10
     use halogen::Panel;
+    use halogen_react::React;
 
     use crate::admin::search::Handbook;
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
-        Panel::new(AdminPolicy::view_panel).global_search_provider(Handbook)
+        Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .global_search_provider(Handbook)
     }
     //#endregion resources/global-search/10
 }
@@ -203,12 +206,14 @@ pub mod configure_request_behaviour {
     use std::time::Duration;
 
     use halogen::{Key, KeyBinding, Panel};
+    use halogen_react::React;
 
     use crate::models::User;
     use crate::policies::AdminPolicy;
 
     pub fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
             .global_search_debounce(Duration::from_millis(300))
             .global_search_key_bindings([
                 KeyBinding::primary(Key::K),
