@@ -188,10 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - laravel: latest
-          - laravel: 0.x
-            config: patch.crates-io.laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }
+        laravel: [latest, 0.x]
     services:
       postgres:
         image: postgres:18
@@ -203,7 +200,7 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
-      CONFIG: ${{ matrix.config }}
+      CONFIG: ${{ matrix.laravel == '0.x' && format('{0}/.github/laravel-rust-0.x.toml', github.workspace) || '' }}
     defaults:
       run:
         working-directory: rust
