@@ -15,4 +15,4 @@ jobs:
     if: github.repository == 'halogenhq/halogen'
     permissions:
       contents: read
-    uses: ./.github/workflows/full.yml
+    uses: $/.github/workflows/full.yml

@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          token: ${{ steps.bot.outputs.token }}
+          token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] the job pushes with it
       - uses: $/.github/actions/setup-node
       - run: npm ci
       - run: npm run copies

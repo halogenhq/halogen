@@ -74,7 +74,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ steps.bot.outputs.token }}
+          token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] craft prepare pushes with it
       - uses: $/.github/actions/setup-node
         with:
           cache: ''

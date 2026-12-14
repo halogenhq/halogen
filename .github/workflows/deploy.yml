@@ -4,7 +4,7 @@ name: deploy
 # and the theme that its binary embeds and serves. rust/examples/demo/deploy/cloudflare's README describes the deploy.
 
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] build runs on main's pushes alone
     workflows: [build]
     types: [completed]
     branches: [main]

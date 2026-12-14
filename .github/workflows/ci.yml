@@ -474,7 +474,7 @@ jobs:
     if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e')
     permissions:
       contents: read
-    uses: ./.github/workflows/e2e.yml
+    uses: $/.github/workflows/e2e.yml
     with:
       copies: copies
 
@@ -482,7 +482,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
     permissions:
       contents: read
-    uses: ./.github/workflows/full.yml
+    uses: $/.github/workflows/full.yml
 
   ci:
     if: always()

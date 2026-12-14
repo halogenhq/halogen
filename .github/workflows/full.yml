@@ -273,7 +273,7 @@ jobs:
     needs: copies
     permissions:
       contents: read
-    uses: ./.github/workflows/e2e.yml
+    uses: $/.github/workflows/e2e.yml
     with:
       copies: full-copies
       engines: '["postgres", "mysql", "mariadb", "sqlite"]'

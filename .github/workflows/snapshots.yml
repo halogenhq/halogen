@@ -31,7 +31,7 @@ jobs:
     needs: copies
     permissions:
       contents: read
-    uses: ./.github/workflows/e2e.yml
+    uses: $/.github/workflows/e2e.yml
     with:
       copies: copies
       update-snapshots: true

@@ -5,7 +5,7 @@ name: update snapshots
 # workflow's token; this one runs main's code and reads only the retake's images.
 
 on:
-  workflow_run:
+  workflow_run: # zizmor: ignore[dangerous-triggers] it reads only the retake's images and runs no code of the branch
     workflows: [snapshots]
     types: [completed]
 
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_branch }}
-          token: ${{ steps.bot.outputs.token }}
+          token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] the job pushes with it
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: snapshots
