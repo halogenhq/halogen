@@ -127,7 +127,7 @@ The tests set `APP_BASE_PATH` and the encryption key, and use `laraveltest.SeedO
 Use SQLite or a server database with `bench` in its name. The default seed creates 10,000 subscribers and 10,000 posts; to compare two sizes, run
 
 ```sh
-BENCH_ROWS=10000,1000000 go test ./bench -run '^$' -bench . -benchtime 50x
+BENCH_ROWS=10000,1000000 go test -tags bench ./bench -run '^$' -bench . -benchtime 50x
 ```
 
 The benchmarks measure lists, bulk deletion, bell reloads and post exports, and exports above the streaming limit run the plan, the ranges and the finishing job. The report gives the median and 99th percentile latency, the query counts and the response sizes before and after gzip.
