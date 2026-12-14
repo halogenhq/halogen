@@ -57,13 +57,13 @@
     "devDependencies": {
         "@inertiajs/core": "^3.11.0",
         "@testing-library/dom": "^10.4.2",
-        "@types/node": "^24.19.4",
+        "@types/node": "^26.6.11",
         "ajv": "^8.20.0",
         "ajv-formats": "^3.0.1",
         "axe-core": "^4.14.1",
-        "oxfmt": "^0.81.0",
-        "oxlint": "^1.96.0",
-        "typescript": "^5.9.3",
+        "oxfmt": "^0.82.0",
+        "oxlint": "^1.97.0",
+        "typescript": "^7.0.2",
         "unplugin-dts": "^1.1.2",
         "vite": "^8.4.0",
         "vitest": "^5.1.2"
