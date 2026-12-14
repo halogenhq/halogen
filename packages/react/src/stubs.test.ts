@@ -80,6 +80,9 @@ function diagnostics(): string[] {
     const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
     const compilerHost = ts.createCompilerHost(options);
     const { fileExists, readFile, getSourceFile } = compilerHost;
+    // Module resolution skips a relative import whose directory the host says isn't there.
+    compilerHost.directoryExists = (directory) =>
+        Object.keys(files).some((file) => file.startsWith(`${directory}/`)) || ts.sys.directoryExists(directory);
     compilerHost.fileExists = (file) => file in files || fileExists.call(compilerHost, file);
     compilerHost.readFile = (file) => files[file] ?? readFile.call(compilerHost, file);
     compilerHost.getSourceFile = (file, language, onError, shouldCreate) =>
