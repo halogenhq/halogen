@@ -266,7 +266,7 @@
 - **Done when:** no single-field setter takes `any`. TextColumn and TextEntry share one formatter. The text column and entry parity cases pass.
 
 **T73.31 notes**
-- **Change:** a setup project logs each persona in once, with the seed's recovery code instead of a waited TOTP, and saves `storageState`, which the scenarios use through `test.use({ storageState })`. The hand-rolled login cache (`conformance/browser/support.ts:150-225`), the real-clock waits and the login throttle's wait-out go (`login-throttle.spec.ts:22,45`, `collaborative-text.spec.ts:97`). The posts list's whole first load is measured from the network in the suite, as `posts-table.spec.ts` does for the login page, so size-limit keeps the shell and the page-plus-table globs and its 90 hard-coded chunk and icon names go.
+- **Change:** a setup project logs each persona in once, with the seed's recovery code instead of a waited TOTP, and saves `storageState`, which the scenarios use through `test.use({ storageState })`. The hand-rolled login cache (`conformance/browser/support.ts:150-225`), the real-clock waits and the login throttle's wait-out go (`login-throttle.spec.ts:22,45`). The posts list's whole first load is measured from the network in the suite, as `posts-table.spec.ts` does for the login page, so size-limit keeps the shell and the page-plus-table globs and its 90 hard-coded chunk and icon names go.
 - **Done when:** `support.ts` caches no login. No scenario waits on the real clock. The suite passes on both backends.
 
 **T73.32 notes**

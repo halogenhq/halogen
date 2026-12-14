@@ -125,7 +125,7 @@ Query by role and label before any selector of a renderer's markup. Props typed 
 
 `conformance/browser` holds the Playwright scenarios that every renderer shares, against The Forge. `HALOGEN_BACKEND` chooses its backend. Each renderer's project keeps its own screenshots and can tag the scenarios that only it runs. Follow the [edition's browser guide](../rust/testing/browser-tests.md) to start the server and choose the project.
 
-The scenarios check complete requests and transitions in light and dark, at six widths from 390 to 1920 pixels. Their selector lint lets a scenario select the panel's markup by roles, labels and the frozen [CSS hooks](css-hooks.md) alone. In this repository, use a free port from 8001 upward. Record a server failure as a server failure rather than working around it in the browser adapter.
+The scenarios check complete requests and transitions, walk every page at six widths from 390 to 1920 pixels, and compare screenshots in light and dark at 390 and 1440 pixels. Their selector lint lets a scenario select the panel's markup by roles, labels and the frozen [CSS hooks](css-hooks.md) alone. In this repository, use a free port from 8001 upward. Record a server failure as a server failure rather than working around it in the browser adapter.
 
 ## Review accessibility by hand
 

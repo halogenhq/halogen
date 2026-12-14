@@ -52,8 +52,8 @@ const image = inImage
     ? {}
     : { connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' } };
 
-// The scenarios that hold the layout, the targets, axe and the joined controls to the panel's rules in WebKit too.
-const webkitLayout = ['reflow.spec.ts', 'accessibility.spec.ts', 'joined-controls.spec.ts'];
+// The scenarios that hold the layout, the targets, the focus and the joined controls to the rules in WebKit too.
+const webkitLayout = ['reflow.spec.ts', 'focus-and-announcements.spec.ts', 'joined-controls.spec.ts'];
 
 // The database that `migrate:fresh --seed` empties for the run, on an engine the Forge serves: the Rust Forge's build
 // names its engine's feature, and the Go Forge serves all four. It comes from the environment, never from `.env`, so

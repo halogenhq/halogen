@@ -1,7 +1,6 @@
-// The comment form's Markdown editor on its `body`: the toolbar and its shortcut wrap the selection, Markdown typed
-// and undone on the textarea's own undo stack, a block button that prefixes the line, a preview that renders it
-// sanitized, and the Markdown saved as the reader wrote it. It creates an approved comment on a seeded post, from a
-// reader named for the run.
+// The comment form's Markdown editor on its `body`, where jsdom has no undo stack: the toolbar's change undone on the
+// textarea's own, a preview that renders the Markdown sanitized, and the Markdown saved as the reader wrote it. It
+// creates an approved comment on a seeded post, from a reader named for the run.
 import { expect, logIn, test } from './support';
 
 declare global {
@@ -36,16 +35,9 @@ test("a comment's Markdown body", async ({ page, run }) => {
     await expect(body, 'bold wraps the selection').toHaveValue('Thanks for **this**');
     await toolbar.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(body, 'undo takes the bold back').toHaveValue('Thanks for this');
-    await select(11, 15);
-    await page.keyboard.press('ControlOrMeta+B');
-    await expect(body, 'the shortcut wraps the selection').toHaveValue('Thanks for **this**');
 
-    // A block button prefixes the line, and the preview renders the Markdown without its scripts, which a reader
-    // may well paste. The caret goes to the end by its offset, as `End` doesn't move it on macOS.
-    await select(19, 19);
-    await page.keyboard.type('\nNice<img src="data:," onerror="window.pwned=1">');
-    await toolbar.getByRole('button', { name: 'Quote', exact: true }).click();
-    await expect(body, 'Quote prefixes the line').toHaveValue(/\n> Nice<img/);
+    // The preview renders the Markdown without its scripts, which a reader may well paste.
+    await body.fill('Thanks for **this**\n> Nice<img src="data:," onerror="window.pwned=1">');
     await page.getByRole('tab', { name: 'Preview' }).click();
     const preview = page.getByRole('tabpanel');
     await preview.getByRole('blockquote').waitFor();

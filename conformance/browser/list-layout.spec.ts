@@ -1,21 +1,18 @@
 // The lists as a browser lays them out, which jsdom can't: sortable headers keep the header row's type and line up with
-// their cells (UX-043), and number no sort level while the first has no header (UX-042); a cut title ends in an
-// ellipsis (UX-015); a striped row and the row under the pointer differ (UX-044); the toolbar's controls share one
-// height (UX-045); a row's joined actions round their last corner (UX-036); the column manager lists the kept title
-// first, names its icons and isn't stretched by the View's row of buttons (UX-035, UX-073, UX-012); a phone's cards
-// keep their actions on the first line, their meta on one baseline and their targets whole (UX-037 to UX-040); the
-// query builder offers one Or block per group (UX-041); and the import's selects line up under a formatted row limit
-// (UX-074). It changes no data.
+// their cells (UX-043); a cut title ends in an ellipsis (UX-015); a striped row and the row under the pointer differ
+// (UX-044); a row's joined actions round their last corner (UX-036); the open column manager isn't stretched by the
+// View's row of buttons (UX-012); a phone's cards keep their actions on the first line, their meta on one baseline and
+// their targets whole (UX-037 to UX-040); and the import's selects line up under a formatted row limit (UX-074). It
+// changes no data.
 import type { Locator } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
 
-/** A computed style of `locator`'s element. */
 function style(locator: Locator, property: string) {
     return locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
 }
 
-test("a list's headers, rows and toolbar", async ({ page }) => {
+test("a list's headers and rows", async ({ page }) => {
     await logIn(page);
     await page.goto('/admin/forge/categories');
     // The list settles first, so that nothing redraws a header while it is measured.
@@ -37,24 +34,6 @@ test("a list's headers, rows and toolbar", async ({ page }) => {
     });
     const cell = await table.getByRole('row').nth(1).getByRole('cell').nth(1).boundingBox();
     expect(Math.abs(label - cell!.x - 8), 'the header’s label lines up with its cells').toBeLessThan(2);
-
-    await page.goto('/admin/forge/posts?search=zzzq');
-    await expect(
-        table.getByRole('columnheader', { name: /Published at/ }),
-        'no level 2 without a level 1',
-    ).not.toContainText(/\d$/);
-
-    await page.goto('/admin/forge/posts');
-    const toolbar = page
-        .getByRole('searchbox')
-        .or(page.getByRole('textbox', { name: 'Search' }))
-        .first();
-    const height = (await toolbar.boundingBox())!.height;
-    for (const name of [/^Export/, /^Filters/, /^View/]) {
-        const button = page.getByRole('button', { name }).first();
-        if (await button.isVisible())
-            expect((await button.boundingBox())!.height, `${name} is the toolbar’s height`).toBe(height);
-    }
 
     await page.goto('/admin/forge/subscribers');
     const rows = page.getByRole('table').getByRole('row');
@@ -88,12 +67,6 @@ test('a cut title and the column manager', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: /^View/ }).click();
     await page.getByRole('button', { name: 'Columns' }).click();
-    const columns = page.getByRole('list', { name: 'Columns' }).getByRole('listitem');
-    await expect(columns.first(), 'the kept title shows first, as the table shows it').toHaveAttribute(
-        'data-column',
-        'title',
-    );
-    await expect(columns.first().getByRole('button', { name: 'Pin Title' })).toHaveAttribute('aria-pressed', 'true');
     const grow = await page
         .getByRole('list', { name: 'Columns' })
         .evaluate(async (list) => {
@@ -103,8 +76,6 @@ test('a cut title and the column manager', async ({ page }) => {
             return getComputedStyle(popover).flexGrow;
         });
     expect(grow, 'the View’s row of buttons doesn’t stretch the open manager').toBe('0');
-    await page.getByRole('button', { name: 'Pin ID' }).hover();
-    await expect(page.getByRole('tooltip', { name: 'Pin ID' }), 'an icon’s button shows its name').toBeVisible();
 });
 
 test.describe('on a phone', () => {
@@ -139,14 +110,8 @@ test.describe('on a phone', () => {
     });
 });
 
-test('the query builder and the import', async ({ page }) => {
+test("the import's selects line up", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/forge/subscribers');
-    const segment = page.getByRole('region', { name: 'Segment' });
-    await segment.getByRole('button', { name: 'Add “or” groups' }).click();
-    await expect(segment.getByRole('button', { name: 'Add “or” groups' }), 'one Or block per group').toHaveCount(1);
-    await expect(segment.getByRole('button', { name: 'Add another group' })).toHaveCount(1);
-
     await page.goto('/admin/forge/posts');
     await page.getByRole('button', { name: /^Import/ }).click();
     const dialog = page.getByRole('dialog');

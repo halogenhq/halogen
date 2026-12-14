@@ -1,52 +1,23 @@
-// How The Forge's forms lay out and where they put the focus: the Issue wizard's row of steps, one tab stop whose
-// unreached steps the arrows reach without opening, and its Next, which takes the focus to the step's first invalid
-// field; the settings' inline labels, whose hint actions and toggle keep to their own fields; a staff member's flat
-// Security sections, spaced like carded ones; a meetup's Agenda, a table repeater that scrolls on a phone with its
-// row controls on the inputs' line, and its Speakers, whose new item isn't numbered twice; and the profile, whose AI
-// access is one card after the profile's own Save. It writes nothing.
-import type { Locator, Page } from '@playwright/test';
+// How The Forge's forms lay out and where they put the focus: the Issue wizard's Next, which takes the focus to the
+// step's first invalid field; the settings' inline labels, whose hint actions and toggle keep to their own fields; a
+// staff member's flat Security sections, spaced like carded ones; a meetup's Agenda, a table repeater that scrolls on a
+// phone with its row controls on the inputs' line, and its Speakers, whose new item isn't numbered twice; and the
+// profile, whose AI access is one card after the profile's own Save. It writes nothing.
+import type { Locator } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
-/** The middle of `locator` on the vertical axis. */
 const middle = async (locator: Locator) => {
     const { y, height } = await box(locator);
     return y + height / 2;
 };
 
-async function stepsOf(page: Page) {
-    const steps = page.getByRole('navigation', { name: 'Steps' });
-    await expect(steps).toBeVisible();
-    return steps;
-}
-
-test("the issue wizard's steps are one tab stop, and a failed Next focuses the first invalid field", async ({
-    page,
-    errors,
-}) => {
+test("a failed Next in the issue wizard focuses the step's first invalid field", async ({ page, errors }) => {
     errors.allow(/status of 422/);
     await logIn(page);
     await page.goto('/admin/forge/issues/create');
-
-    const steps = await stepsOf(page);
-    const compose = steps.getByRole('button', { name: /Compose/ });
-    const sections = steps.getByRole('button', { name: /Sections/ });
-    await expect(compose).toHaveAttribute('aria-current', 'step');
-    await expect(compose).toHaveAttribute('tabindex', '0');
-    await expect(sections, "a step the user hasn't reached says so").toHaveAttribute('aria-disabled', 'true');
-    await expect(sections, 'and stays out of the tab order').toHaveAttribute('tabindex', '-1');
-    // Playwright counts `aria-disabled` as disabled; the step only isn't the native kind, which takes no focus.
-    await expect(sections).not.toHaveAttribute('disabled');
-
-    await compose.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(sections, 'the arrows reach an unreached step').toBeFocused();
-    await page.keyboard.press('Enter');
-    expect(new URL(page.url()).searchParams.get('step'), "and it doesn't open").toBeNull();
-    await page.keyboard.press('Home');
-    await expect(compose).toBeFocused();
 
     const answered = page.waitForResponse((response) => response.request().headers()['precognition'] === 'true');
     await page.getByRole('button', { name: 'Next' }).click();

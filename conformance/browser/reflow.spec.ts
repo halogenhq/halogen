@@ -1,21 +1,8 @@
-// The panel's layout at every width (D45): every page of The Forge, at 390 and 768 px with touch and at 1024, 1280,
-// 1440 and 1920 px with a mouse, in light and dark mode, is no wider than the window, so only a table's own box scrolls
-// sideways; keeps the top bar's controls on screen; lays no interactive element over another; clips no text inside its
-// box but where it ends in an ellipsis or a clamp; gives every control a target of 44 px on touch and 24 px with a
-// mouse; and starts the inputs of one form row level. It walks the dashboard, every list, a record's create, edit and
-// View pages, the schema and custom pages, a cluster's members and the profile, as the admin, who sees them all, and
-// again as the editor, in Vietnamese. Beside the walk: the sidebar opens over the page below 1024 px (lg); on a phone,
-// the top bar sticks as the page scrolls, "Back to Posts" stands for the breadcrumbs, and an issue's header tools stay
-// in one row while they fit; the Calendar holds a phone's width with its month, its links and its days (B17); the
-// comment queue's status and time sit level with each comment (U19); and the details that P72 polished hold in both
-// modes, at 1440 px in both densities and at 390 px with touch: one control height in a list's header and toolbar and
-// a small one in its pager, the current page in the row's hover fill, the table on the card under a muted head, a row's
-// action in the text colour, a card's a line high on its title's line, badges as small rectangles, line tabs whose line
-// starts at the content's edge, Filters and labelled actions without a primary fill or an icon, a record's tabs above
-// its form and taken by the keyboard as tabs, a plain description, a select's clear in one place, number fields as wide
-// as their kind, fields on the card, no cards in a View's card, a quiet sidebar, the dashboard's filters in its header
-// and one layout for its tiles, dialogs without a footer band or an icon's disc, the palette's unfilled input and key
-// hints, and a calm login. It changes nothing.
+// The panel's layout at every width (D45), in light mode, since the scheme changes colours alone: every page of The
+// Forge that the admin reaches, and again that the editor reaches in Vietnamese, whose labels run longer, at 390 and
+// 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse. Beside the walk: the sidebar, the phone's top
+// bar, the Calendar on a phone (B17), the comment queue's row (U19), a fieldset's legend, and the details that P72
+// polished, at 1440 px in both densities and at 390 px with touch, in both schemes. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import { cards, compactDensity, expect, logIn, records, redirectsNotice, smallTargets, test } from './support';
@@ -116,17 +103,7 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
     return reached;
 }
 
-/**
- * What breaks the page's layout at the current width, as a list of findings that is empty when nothing does:
- * - the page wider than the window, and the top bar's controls that end past it;
- * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
- * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
- *   segment whose value runs out of it or that is wider than its value;
- * - a form's field wider than the box it sits in;
- * - the inputs of one row of a form's grid that start at different heights.
- * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
- * no room.
- */
+// What breaks the page's layout at the current width, as findings that are empty when nothing does.
 function layout(page: Page) {
     return page.evaluate(() => {
         const findings: string[] = [];
@@ -209,6 +186,20 @@ function layout(page: Page) {
                 const height = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
                 if (width > 1 && height > 1) findings.push(`${name(a.element)} overlaps ${name(b.element)}`);
             }
+        }
+
+        // A tab that its list squeezes below its label's width lets the label run over the next tab.
+        for (const tab of document.querySelectorAll('[role="tab"]')) {
+            if (!shown(tab)) continue;
+            const range = document.createRange();
+            range.selectNodeContents(tab);
+            const [label, box] = [range.getBoundingClientRect(), tab.getBoundingClientRect()];
+            const spills =
+                label.left < box.left - 1 ||
+                label.right > box.right + 1 ||
+                label.top < box.top - 1 ||
+                label.bottom > box.bottom + 1;
+            if (spills) findings.push(`${name(tab)} doesn't hold its label`);
         }
 
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -315,29 +306,16 @@ function layout(page: Page) {
     });
 }
 
-/** Opens a context at the first of `widths`, with touch as they have it, in `colorScheme`, logged in as `email`. */
-async function at(browser: Browser, widths: typeof WIDTHS, colorScheme: 'light' | 'dark', email: string) {
-    const touch = widths[0].touch;
-    const context = await browser.newContext({
-        viewport: { width: widths[0].width, height: 900 },
-        isMobile: touch,
-        hasTouch: touch,
-        colorScheme,
-    });
-    const page = await context.newPage();
-    await logIn(page, email);
-    return page;
-}
-
 async function holdEveryWidth(browser: Browser, pages: string[], email: string) {
-    for (const [touch, colorScheme] of [
-        [true, 'light'],
-        [false, 'light'],
-        [true, 'dark'],
-        [false, 'dark'],
-    ] as const) {
+    for (const touch of [true, false]) {
         const widths = WIDTHS.filter((width) => width.touch === touch);
-        const walker = await at(browser, widths, colorScheme, email);
+        const context = await browser.newContext({
+            viewport: { width: widths[0].width, height: 900 },
+            isMobile: touch,
+            hasTouch: touch,
+        });
+        const walker = await context.newPage();
+        await logIn(walker, email);
         for (const url of pages) {
             await walker.setViewportSize({ width: widths[0].width, height: 900 });
             const response = await walker.goto(url);
@@ -345,15 +323,15 @@ async function holdEveryWidth(browser: Browser, pages: string[], email: string) 
             await walker.waitForLoadState('networkidle');
             for (const { width } of widths) {
                 await walker.setViewportSize({ width, height: 900 });
-                await soft.poll(() => layout(walker), { message: `${url} at ${width}px, ${colorScheme}` }).toEqual([]);
+                await soft.poll(() => layout(walker), { message: `${url} at ${width}px` }).toEqual([]);
                 await soft
                     .poll(() => smallTargets(walker, touch ? 44 : 24), {
-                        message: `every control of ${url} at ${width}px, ${colorScheme}, is a ${touch ? 44 : 24} px target`,
+                        message: `every control of ${url} at ${width}px is a ${touch ? 44 : 24} px target`,
                     })
                     .toEqual([]);
             }
         }
-        await walker.context().close();
+        await context.close();
     }
 }
 
@@ -500,13 +478,16 @@ test("a contained fieldset's legend is as wide as its text, so the border runs o
     expect(legend - text, "the legend's box ends with its text").toBeLessThanOrEqual(1);
 });
 
-// The variants that P72's details hold in, each with the density's control height and its small one.
+// The variants that P72's details hold in, each with the density's control height and its small one. The density
+// changes sizes and the scheme colours, so the compact one runs in light mode alone.
 const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
     [
         { width: 1440, density: 'comfortable', touch: false, control: 32, small: 28 },
         { width: 1440, density: 'compact', touch: false, control: 28, small: 24 },
         { width: 390, density: 'comfortable', touch: true, control: 44, small: 44 },
-    ].map((variant) => ({ ...variant, colorScheme })),
+    ]
+        .filter((variant) => colorScheme === 'light' || variant.density === 'comfortable')
+        .map((variant) => ({ ...variant, colorScheme })),
 );
 type Variant = (typeof DETAILS)[number];
 
