@@ -533,8 +533,8 @@ jobs:
           cargo run --locked --no-default-features --features sqlite -- key:generate
           cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
-          # The generator formats the crate with Shop's workspace settings.
-          cp "$GITHUB_WORKSPACE/rust/rustfmt.toml" "$GITHUB_WORKSPACE/plugin-template/"
+          # The generator formats the crate with the settings of the application it runs in, Shop's.
+          cp rustfmt.toml "$GITHUB_WORKSPACE/plugin-template/"
       - name: Build it on this commit's crates
         working-directory: plugin-template
         run: |
