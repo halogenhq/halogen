@@ -1,4 +1,5 @@
-# CI runs `cargo deny check advisories licenses sources` on the committed Cargo.lock.
+# CI checks the advisories, licenses and sources of the workspace, and the bans of halogen's own graph without its
+# dev-dependencies.
 
 [advisories]
 # A yanked release fails like an advisory: `cargo update -p <crate>` moves off it.
@@ -25,3 +26,11 @@ allow = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+
+[bans]
+deny = [
+    { crate = "tokio-postgres", reason = "the host picks the database driver" },
+    { crate = "mysql_async", reason = "the host picks the database driver" },
+    { crate = "rusqlite", reason = "the host picks the database driver" },
+    { crate = "halogen-react", reason = "a renderer depends on halogen, never the reverse (D57)" },
+]
