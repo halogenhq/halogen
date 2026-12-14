@@ -4,7 +4,7 @@ import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DataTableTabs } from '@/components/data-table-tabs';
+import { DataTableTabs } from '@/components/table/data-table-tabs';
 import { Tabs as TabsRoot, TabsContent } from '@/components/ui/tabs';
 
 afterEach(cleanup);

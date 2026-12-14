@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { SavedViewsMenu } from '@/components/saved-views-menu';
+import { SavedViewsMenu } from '@/components/table/saved-views-menu';
 
 const page = { url: '/admin/posts', props: { panel: { locale: 'en' }, translations } };
 

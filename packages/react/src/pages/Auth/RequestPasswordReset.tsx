@@ -1,5 +1,5 @@
 import { loginLabel, translator, type AuthRequestPasswordResetProps, type SharedProps } from '@halogenhq/core';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
 import { AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';

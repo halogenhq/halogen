@@ -2,7 +2,7 @@
 import type { AnyComponent, FusedGroup } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { rowColumns } from '@/components/layouts/fused-group';
 import { useFormStore } from '@/lib/form-store';
 

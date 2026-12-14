@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
+import { FormActionsBar, type AutosaveStatus } from '@/components/form/form-actions-bar';
 
 beforeAll(() => {
     const page = { props: { panel: { locale: 'en' }, translations } };

@@ -4,11 +4,11 @@ import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy } from 'react';
 import { Suspense } from '@/components/suspense';
-import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/app-sidebar';
+import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { controlSurface } from '@/components/fields/control-state';
-import { NavUser } from '@/components/nav-user';
+import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
 import {
     Breadcrumb,
@@ -27,7 +27,7 @@ import { useTranslator } from '@/lib/i18n';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
 const TopNavigation = lazy(() =>
-    import('@/components/top-navigation').then((module) => ({ default: module.TopNavigation })),
+    import('@/components/shell/top-navigation').then((module) => ({ default: module.TopNavigation })),
 );
 
 // The sticky bar above a page (U9). Below the sidebar's breakpoint, a panel with its navigation in the topbar keeps the

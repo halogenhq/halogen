@@ -13,7 +13,7 @@ import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
-import { formWidth } from '@/components/resource-form';
+import { formWidth } from '@/components/form/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';

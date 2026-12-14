@@ -2,7 +2,7 @@ import type { FormStoreValues, RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
 import { useEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';

@@ -22,10 +22,10 @@ import {
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ConflictDialog } from '@/components/conflict-dialog';
+import { ConflictDialog } from '@/components/form/conflict-dialog';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormActionsBar, type AutosaveStatus } from '@/components/form/form-actions-bar';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { Banner } from '@/components/patterns/banner';
 import { WizardActions } from '@/components/layouts/wizard';
 import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';

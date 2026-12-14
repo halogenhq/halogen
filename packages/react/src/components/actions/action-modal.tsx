@@ -18,13 +18,13 @@ import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/compo
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { RenderHook } from '@/components/render-hook';
-import { hasWizard } from '@/components/resource-form';
+import { hasWizard } from '@/components/form/resource-form';
 import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import {
     AlertDialog,

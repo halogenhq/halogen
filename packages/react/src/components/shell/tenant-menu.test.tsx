@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { TenantMenu } from '@/components/tenant-menu';
+import { TenantMenu } from '@/components/shell/tenant-menu';
 import { SidebarProvider } from '@/components/ui/sidebar';
 
 vi.mock('@inertiajs/react', async (original) => ({

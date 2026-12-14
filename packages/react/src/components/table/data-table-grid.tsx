@@ -31,9 +31,9 @@ import {
     SELECT,
     SortIcon,
     type RowsContextValue,
-} from '@/components/data-table-cells';
-import { DataTableReorder, ReorderHead } from '@/components/data-table-reorder';
-import { RecordRow, RecordRows } from '@/components/data-table-row';
+} from '@/components/table/data-table-cells';
+import { DataTableReorder, ReorderHead } from '@/components/table/data-table-reorder';
+import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -43,24 +43,24 @@ import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 
 const HeaderTooltip = lazy(() =>
-    import('@/components/data-table-header-tooltip').then((module) => ({
+    import('@/components/table/data-table-header-tooltip').then((module) => ({
         default: module.DataTableHeaderTooltip,
     })),
 );
 // A grouped list's group rows load with the first list that has groups.
 const DataTableGroupRow = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({
+    import('@/components/table/data-table-group-row').then((module) => ({
         default: module.DataTableGroupRow,
     })),
 );
 // The rows of summaries load with the first list whose columns summarize their values.
 const DataTableSummary = lazy(() =>
-    import('@/components/data-table-summary').then((module) => ({
+    import('@/components/table/data-table-summary').then((module) => ({
         default: module.DataTableSummary,
     })),
 );
 const DataTableSummaryRow = lazy(() =>
-    import('@/components/data-table-summary').then((module) => ({
+    import('@/components/table/data-table-summary').then((module) => ({
         default: module.DataTableSummaryRow,
     })),
 );

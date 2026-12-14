@@ -2,9 +2,9 @@ import { defaultLayout, type Column, type SortLevel, type Table } from '@halogen
 import { defersFilters } from '@halogenhq/core/filters';
 import { defaultLevels, levelParam, sortChoices } from '@halogenhq/core/table';
 import { useId, type ComponentProps } from 'react';
-import { ColumnManager } from '@/components/column-manager';
+import { ColumnManager } from '@/components/table/column-manager';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
-import { SavedViewsMenu } from '@/components/saved-views-menu';
+import { SavedViewsMenu } from '@/components/table/saved-views-menu';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';

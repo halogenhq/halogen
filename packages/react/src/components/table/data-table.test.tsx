@@ -13,10 +13,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { DataTable } from '@/components/data-table';
+import { DataTable } from '@/components/table/data-table';
 
 // Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
-vi.mock('@/components/data-table-scroll', () => ({
+vi.mock('@/components/table/data-table-scroll', () => ({
     DataTableScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 

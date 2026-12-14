@@ -9,8 +9,8 @@
  * and the registry is `@halogenhq/core/registry`.
  */
 
-export { DataTable, type EmbeddedTable } from '@/components/data-table';
-export { FormRenderer } from '@/components/form-renderer';
+export { DataTable, type EmbeddedTable } from '@/components/table/data-table';
+export { FormRenderer } from '@/components/form/form-renderer';
 export { UnknownComponent } from '@/components/host-component';
 export { Icon } from '@/components/icon';
 export { ActionButton, type ActionAppearance } from '@/components/patterns/action-button';

@@ -6,7 +6,7 @@ import {
     SelectPageCheckbox,
     SelectRowCheckbox,
     type SelectableTable,
-} from '@/components/data-table-cells';
+} from '@/components/table/data-table-cells';
 import { disclosureToggle } from '@/components/fields/control-state';
 import * as grid from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';

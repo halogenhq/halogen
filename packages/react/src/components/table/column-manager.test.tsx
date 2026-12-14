@@ -2,7 +2,7 @@
 import { defaultLayout, type Column, type TableLayout } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ColumnManager } from '@/components/column-manager';
+import { ColumnManager } from '@/components/table/column-manager';
 
 afterEach(cleanup);
 

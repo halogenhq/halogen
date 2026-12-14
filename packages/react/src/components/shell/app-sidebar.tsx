@@ -5,8 +5,8 @@ import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { disclosureToggle } from '@/components/fields/control-state';
-import { NavMain } from '@/components/nav-main';
-import { NavUser } from '@/components/nav-user';
+import { NavMain } from '@/components/shell/nav-main';
+import { NavUser } from '@/components/shell/nav-user';
 import { RenderHook } from '@/components/render-hook';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,7 +29,7 @@ const SIDEBAR_ID = 'halogen-sidebar';
 
 // Only a panel with tenants draws the tenant menu.
 export const TenantMenu = lazy(() =>
-    import('@/components/tenant-menu').then((module) => ({ default: module.TenantMenu })),
+    import('@/components/shell/tenant-menu').then((module) => ({ default: module.TenantMenu })),
 );
 
 // As high as the menu's trigger, so that what follows it doesn't move as it arrives (UX-062). The sidebar sits on the

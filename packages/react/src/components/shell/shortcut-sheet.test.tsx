@@ -3,7 +3,7 @@ import { setPlatform } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ShortcutSheet } from '@/components/shortcut-sheet';
+import { ShortcutSheet } from '@/components/shell/shortcut-sheet';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 
 beforeEach(() => setPlatform('other'));

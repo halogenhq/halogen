@@ -31,7 +31,7 @@ import * as grid from '@/components/fields/grid';
 import * as textInput from '@/components/fields/text-input';
 import * as textarea from '@/components/fields/textarea';
 import * as toggle from '@/components/fields/toggle';
-import { chunks, lazyExport, valueChunk } from '@/components/form-chunks';
+import { chunks, lazyExport, valueChunk } from '@/components/form/form-chunks';
 import { HostComponent } from '@/components/host-component';
 import { Field, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useLiveField } from '@/hooks/use-live-field';

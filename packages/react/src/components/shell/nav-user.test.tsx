@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { NavUser } from '@/components/nav-user';
+import { NavUser } from '@/components/shell/nav-user';
 import { SidebarProvider } from '@/components/ui/sidebar';
 
 vi.mock('@inertiajs/react', async (original) => ({

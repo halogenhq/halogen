@@ -32,7 +32,7 @@ import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import * as grid from '@/components/fields/grid';
 import * as section from '@/components/fields/section';
-import { chunks, entryChunk, lazyExport, preload } from '@/components/form-chunks';
+import { chunks, entryChunk, lazyExport, preload } from '@/components/form/form-chunks';
 import {
     BuiltinField,
     HostField,
@@ -43,7 +43,7 @@ import {
     settled,
     type FormContext,
     type FormFiles,
-} from '@/components/form-field';
+} from '@/components/form/form-field';
 import { UnknownComponent } from '@/components/host-component';
 import * as callout from '@/components/layouts/callout';
 import * as content from '@/components/layouts/content';

@@ -2,7 +2,7 @@
 import type { Column } from '@halogenhq/core';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DataTableSummary, DataTableSummaryRow } from '@/components/data-table-summary';
+import { DataTableSummary, DataTableSummaryRow } from '@/components/table/data-table-summary';
 import { Table, TableBody } from '@/components/ui/table';
 
 afterEach(cleanup);

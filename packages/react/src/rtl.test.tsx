@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import english from '@halogenhq/core/lang/en.json';
-import { DataTable } from '@/components/data-table';
+import { DataTable } from '@/components/table/data-table';
 import { TextInputField } from '@/components/fields/text-input';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,7 @@ vi.mock('@inertiajs/react', async (original) => ({
     Head: () => null,
 }));
 
-vi.mock('@/components/data-table-scroll', () => ({
+vi.mock('@/components/table/data-table-scroll', () => ({
     DataTableScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 

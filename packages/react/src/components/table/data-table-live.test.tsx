@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { DataTableLive } from '@/components/data-table-live';
+import { DataTableLive } from '@/components/table/data-table-live';
 import { RECORDS_CHANGED } from '@halogenhq/core';
 
 vi.mock('@inertiajs/react', async (original) => ({

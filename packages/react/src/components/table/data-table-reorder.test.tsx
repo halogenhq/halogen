@@ -4,7 +4,7 @@ import { router } from '@inertiajs/react';
 import type { Row } from '@tanstack/react-table';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DataTableReorder, ReorderToggle } from '@/components/data-table-reorder';
+import { DataTableReorder, ReorderToggle } from '@/components/table/data-table-reorder';
 import { SortableInstructions } from '@/components/fields/sortable';
 import { Table, TableCell } from '@/components/ui/table';
 import type { ListFeatures } from '@/lib/table-features';

@@ -88,11 +88,11 @@ import {
     SelectRowCheckbox,
     type RowsContextValue,
     type RowTarget,
-} from '@/components/data-table-cells';
-import { DataTableGrid, SKELETON_ROWS } from '@/components/data-table-grid';
-import { DataTablePagination } from '@/components/data-table-pagination';
-import { ReorderToggle } from '@/components/data-table-reorder';
-import { DataTableScroll } from '@/components/data-table-scroll';
+} from '@/components/table/data-table-cells';
+import { DataTableGrid, SKELETON_ROWS } from '@/components/table/data-table-grid';
+import { DataTablePagination } from '@/components/table/data-table-pagination';
+import { ReorderToggle } from '@/components/table/data-table-reorder';
+import { DataTableScroll } from '@/components/table/data-table-scroll';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import { AliasedIcon } from '@/components/icon';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
@@ -113,29 +113,29 @@ import { controlSurface, fieldSurface } from '@/components/fields/control-state'
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazy(() =>
-    import('@/components/data-table-bulk-bar').then((module) => ({
+    import('@/components/table/data-table-bulk-bar').then((module) => ({
         default: module.DataTableBulkBar,
     })),
 );
 // A list's cards, on a phone or for a columns layout, and a row's expansion, with the entries it shows, load as they
 // first show.
 const DataTableCards = lazy(() =>
-    import('@/components/data-table-cards').then((module) => ({
+    import('@/components/table/data-table-cards').then((module) => ({
         default: module.DataTableCards,
     })),
 );
 const SelectCardsPage = lazy(() =>
-    import('@/components/data-table-cards').then((module) => ({
+    import('@/components/table/data-table-cards').then((module) => ({
         default: module.SelectCardsPage,
     })),
 );
 const RowExpansion = lazy(() =>
-    import('@/components/data-table-expansion').then((module) => ({
+    import('@/components/table/data-table-expansion').then((module) => ({
         default: module.RowExpansion,
     })),
 );
 const ExpandToggle = lazy(() =>
-    import('@/components/data-table-expansion').then((module) => ({
+    import('@/components/table/data-table-expansion').then((module) => ({
         default: module.ExpandToggle,
     })),
 );
@@ -147,25 +147,25 @@ const FiltersPanel = lazy(() =>
 );
 // A list's tabs load with the first list that has them.
 const DataTableTabs = lazy(() =>
-    import('@/components/data-table-tabs').then((module) => ({
+    import('@/components/table/data-table-tabs').then((module) => ({
         default: module.DataTableTabs,
     })),
 );
 const DataTableGroupHeading = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({
+    import('@/components/table/data-table-group-row').then((module) => ({
         default: module.DataTableGroupHeading,
     })),
 );
 // What the toolbar's View button opens, the sort, the group, the column manager and the saved views, with the
 // filters on a narrow list, loads as it first opens.
 const DataTableView = lazy(() =>
-    import('@/components/data-table-view').then((module) => ({
+    import('@/components/table/data-table-view').then((module) => ({
         default: module.DataTableView,
     })),
 );
 // The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
 const SavedViewLayout = lazy(() =>
-    import('@/components/saved-views-menu').then((module) => ({
+    import('@/components/table/saved-views-menu').then((module) => ({
         default: module.SavedViewLayout,
     })),
 );
@@ -178,7 +178,7 @@ const ViewModal = lazy(() =>
 
 // The empty state and the filters' chips show only on some visits, so the list's first load leaves their code out.
 const DataTableEmpty = lazy(() =>
-    import('@/components/data-table-empty').then((module) => ({
+    import('@/components/table/data-table-empty').then((module) => ({
         default: module.DataTableEmpty,
     })),
 );
@@ -188,10 +188,10 @@ const FilterIndicators = lazy(() =>
     })),
 );
 const DataTableLive = lazy(() =>
-    import('@/components/data-table-live').then((module) => ({ default: module.DataTableLive })),
+    import('@/components/table/data-table-live').then((module) => ({ default: module.DataTableLive })),
 );
 const DataTablePolling = lazy(() =>
-    import('@/components/data-table-polling').then((module) => ({
+    import('@/components/table/data-table-polling').then((module) => ({
         default: module.DataTablePolling,
     })),
 );

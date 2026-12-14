@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
-import { TenantMenuPlaceholder } from '@/components/app-sidebar';
+import { TenantMenuPlaceholder } from '@/components/shell/app-sidebar';
 import AppLayout from '@/layouts/app-layout';
 
 vi.mock('@inertiajs/react', async (original) => ({

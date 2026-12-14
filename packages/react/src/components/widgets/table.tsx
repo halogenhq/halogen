@@ -2,7 +2,7 @@ import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq
 import { usePage } from '@inertiajs/react';
 import { useMemo } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { DataTable } from '@/components/data-table';
+import { DataTable } from '@/components/table/data-table';
 import { RenderHook } from '@/components/render-hook';
 
 type Props = {

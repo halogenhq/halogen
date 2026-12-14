@@ -1,5 +1,5 @@
 import { Icon } from '@/components/icon';
-import { linkElement, NavBadge, useNavLinks, type NavLink } from '@/components/nav-main';
+import { linkElement, NavBadge, useNavLinks, type NavLink } from '@/components/shell/nav-main';
 import {
     NavigationMenu,
     NavigationMenuContent,

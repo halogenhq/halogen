@@ -3,7 +3,7 @@ import type { AnyComponent, Resource } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ResourceForm } from '@/components/resource-form';
+import { ResourceForm } from '@/components/form/resource-form';
 
 // The wizard writes its step to the URL.
 beforeEach(() => {
