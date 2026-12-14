@@ -31,27 +31,57 @@ const notificationsCursor = "notifications"
 // unless the panel sets another interval.
 const defaultPollingInterval = 30 * time.Second
 
+// DatabaseNotificationStore keeps the users' notifications that the bell
+// shows, which package databasenotifications implements over a table of the
+// application's database. A user is their key as text.
+type DatabaseNotificationStore interface {
+	// IsRegistered reports whether the application lists the store among
+	// its packages, which delivers the notifications that it stores.
+	IsRegistered() bool
+	// Store stores message as one of user's notifications.
+	Store(ctx context.Context, user string, message databasenotifications.Message) error
+	// HasTable reports whether the database has the store's table.
+	HasTable(ctx context.Context) (bool, error)
+	// UnreadCount returns how many of user's notifications are unread.
+	UnreadCount(ctx context.Context, user string) (int, error)
+	// Page returns a page of user's notifications, newest first.
+	Page(ctx context.Context, user string, page pagination.Page) (*pagination.CursorPaginator[schema.DatabaseNotification], error)
+	// MarkRead marks user's notification id read, and reports whether it is
+	// theirs.
+	MarkRead(ctx context.Context, user, id string) (bool, error)
+	// MarkUnread marks user's notification id unread, and reports whether it
+	// is theirs.
+	MarkUnread(ctx context.Context, user, id string) (bool, error)
+	// Delete deletes user's notification id, and reports whether it was
+	// theirs.
+	Delete(ctx context.Context, user, id string) (bool, error)
+	// MarkAllRead marks all of user's notifications read.
+	MarkAllRead(ctx context.Context, user string) error
+	// Clear deletes all of user's notifications.
+	Clear(ctx context.Context, user string) error
+}
+
 // panelNotifications is how the panel shows its users' notifications: the
 // toasts' place and the bell and its store.
 type panelNotifications struct {
-	store           *databasenotifications.Notifications
+	store           DatabaseNotificationStore
 	pollingInterval time.Duration
 	withoutPolling  bool
 	position        schema.DatabaseNotificationsPosition
 	toasts          schema.NotificationsPosition
 }
 
-// DatabaseNotifications shows the users' notifications that notifications
-// keeps, the value of databasenotifications.New that the application also
+// DatabaseNotifications shows the users' notifications that store keeps,
+// such as the value of databasenotifications.New that the application also
 // lists among its packages: a bell with the count of the user's unread
 // notifications, which opens a drawer of them, newest first, where the user
 // marks each read or unread, removes it, or marks them all read and clears
 // them. halogen.NewNotification("Export ready").SendToDatabase(ctx, user)
 // then stores one. The bell reloads the count every 30 seconds unless
 // DatabaseNotificationsPollingInterval sets another interval.
-func (p *Panel[U]) DatabaseNotifications(notifications *databasenotifications.Notifications) *Panel[U] {
+func (p *Panel[U]) DatabaseNotifications(store DatabaseNotificationStore) *Panel[U] {
 	p.checks.sets("DatabaseNotifications")
-	p.notifications.store = notifications
+	p.notifications.store = store
 
 	return p
 }

@@ -311,11 +311,22 @@ func (p *Panel[U]) remember(app *config.Config) {
 	}
 }
 
-// panelFor returns the panel whose ID is id in the application of ctx.
-func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U], error) {
+// registeredPanel returns the panel whose ID is id in the application of
+// ctx, whatever its users.
+func registeredPanel(ctx context.Context, id string) (any, error) {
 	found, ok := panels.Load(panelEntry{app: weak.Make(config.From(ctx)), id: id})
 	if !ok {
 		return nil, fmt.Errorf("halogen: the application has no %s panel", id)
+	}
+
+	return found, nil
+}
+
+// panelFor returns the panel whose ID is id in the application of ctx.
+func panelFor[U auth.Authenticatable](ctx context.Context, id string) (*Panel[U], error) {
+	found, err := registeredPanel(ctx, id)
+	if err != nil {
+		return nil, err
 	}
 	p, ok := found.(*Panel[U])
 	if !ok {

@@ -21,7 +21,6 @@ import (
 	"halogenhq.dev/halogen/internal/layout"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/navigation"
-	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -72,7 +71,7 @@ type Panel[U auth.Authenticatable] struct {
 	home                  *homeURL[U]
 	notifications         panelNotifications
 	broadcasting          panelBroadcasting
-	savedViews            *savedviews.Views
+	savedViews            SavedViewStore
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
 	mfa                   *factors.MultiFactorAuthentication[U]

@@ -18,7 +18,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/collaboration"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/drafts"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
@@ -32,12 +34,6 @@ const (
 	// the base64 and the envelope. A bigger one is relayed without its bytes,
 	// and each browser fetches it.
 	maxRelayed = 6000
-	// mergeAttempts is how many times an update is merged again into a
-	// draft that another update changed meanwhile.
-	mergeAttempts = 5
-	// collaborationFragment is the fragment of the Yjs document that the
-	// editor binds, as TipTap's Collaboration names it.
-	collaborationFragment = "default"
 	// defaultDraftRetention is how long a draft stays without an edit before
 	// the prune deletes it, unless CollaborationDraftRetention sets it.
 	defaultDraftRetention = 30 * 24 * time.Hour
@@ -49,40 +45,21 @@ const (
 // merged into it.
 type CollaborationDraftStore interface {
 	// Find returns the document's draft, or nil.
-	Find(ctx context.Context, document Document) (*Draft, error)
+	Find(ctx context.Context, document collaboration.Document) (*collaboration.Draft, error)
 	// Create stores state as the document's first draft, and reports whether
 	// it did: false when the document has one, which another browser stored
 	// first.
-	Create(ctx context.Context, document Document, state []byte) (bool, error)
+	Create(ctx context.Context, document collaboration.Document, state []byte) (bool, error)
 	// Replace replaces the state of the document's draft whose version is
 	// version with state, as the next version, and reports whether it did:
 	// false when another write changed the draft since it was read, or it is
 	// gone.
-	Replace(ctx context.Context, document Document, version int64, state []byte) (bool, error)
+	Replace(ctx context.Context, document collaboration.Document, version int64, state []byte) (bool, error)
 	// Prune deletes the drafts of the panel at panel that no edit changed
 	// since before, and returns how many it deleted.
 	Prune(ctx context.Context, panel string, before time.Time) (int64, error)
 	// HasTable reports whether the database has the store's table.
 	HasTable(ctx context.Context) (bool, error)
-}
-
-// Document is one collaborative document: the field Field of the record
-// whose primary key is Key, as text, which stays the same when a save
-// changes its route key, of the resource Resource, its slug, of the panel at
-// Panel.
-type Document struct {
-	Panel    string
-	Resource string
-	Key      string
-	Field    string
-}
-
-// Draft is a document's stored draft: the Yjs document's state, as one
-// update in Yjs's first encoding, and how many times it changed, which a
-// replace checks so that no update is lost.
-type Draft struct {
-	State   []byte
-	Version int64
 }
 
 // panelCollaboration is the panel's collaborative drafts: their store, and
@@ -246,16 +223,16 @@ func cmpError(err, fallback error) error {
 // joinDocument returns the document of field of resource's record whose
 // route key is routeKey, when the panel keeps drafts and the user on ctx may
 // join it.
-func (p *Panel[U]) joinDocument(ctx context.Context, resource AnyResource, routeKey, field string) (Document, error) {
+func (p *Panel[U]) joinDocument(ctx context.Context, resource AnyResource, routeKey, field string) (collaboration.Document, error) {
 	joined, ok := resource.(interface {
 		joinDocument(ctx context.Context, routeKey, field string) (string, error)
 	})
 	if p.collaboration.drafts == nil || !ok {
-		return Document{}, web.Errorf(http.StatusNotFound, "Not Found")
+		return collaboration.Document{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
 	key, err := joined.joinDocument(ctx, routeKey, field)
 
-	return Document{Panel: p.path, Resource: resource.Labels().Slug, Key: key, Field: field}, err
+	return collaboration.Document{Panel: p.path, Resource: resource.Labels().Slug, Key: key, Field: field}, err
 }
 
 // collaborationRoutes registers the sync route of the collaborative fields'
@@ -267,7 +244,7 @@ func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePag
 	if p.collaboration.drafts == nil || !ok || len(collaborative.collaborativeFields()) == 0 {
 		return
 	}
-	in := func(handle func(*web.Request, Document) *web.Response) web.Handler {
+	in := func(handle func(*web.Request, collaboration.Document) *web.Response) web.Handler {
 		return func(r *web.Request) *web.Response {
 			bound, err := pages.resolve(r)
 			if err != nil {
@@ -287,7 +264,7 @@ func (p *Panel[U]) collaborationRoutes(route *routing.Router, pages *resourcePag
 // showDraft answers the document's draft, a CollaborationSync: what it
 // holds beyond ?state_vector=, a Yjs state vector in base64, or all of it
 // without one, and null before the document has a draft.
-func (p *Panel[U]) showDraft(r *web.Request, document Document) *web.Response {
+func (p *Panel[U]) showDraft(r *web.Request, document collaboration.Document) *web.Response {
 	draft, err := p.collaboration.drafts.Find(r, document)
 	if err != nil {
 		return web.Fail(err)
@@ -299,14 +276,14 @@ func (p *Panel[U]) showDraft(r *web.Request, document Document) *web.Response {
 	if query := r.URL.Query(); query.Has("state_vector") {
 		encoded, err := base64.StdEncoding.DecodeString(query.Get("state_vector"))
 		if err != nil {
-			return web.Fail(invalidUpdate())
+			return web.Fail(drafts.InvalidUpdate())
 		}
 		vector, err := crdt.DecodeStateVectorV1(encoded)
 		if err != nil {
-			return web.Fail(invalidUpdate())
+			return web.Fail(drafts.InvalidUpdate())
 		}
 		if update, err = crdt.DiffUpdateV1(draft.State, vector); err != nil {
-			return web.Fail(invalidUpdate())
+			return web.Fail(drafts.InvalidUpdate())
 		}
 	}
 
@@ -319,23 +296,23 @@ func (p *Panel[U]) showDraft(r *web.Request, document Document) *web.Response {
 // another browser started it first. It answers whether the draft took the
 // update, a CollaborationAccepted; one that it didn't take tells the
 // browser to sync again. An update that isn't one of Yjs's is a 422.
-func (p *Panel[U]) syncDraft(r *web.Request, document Document) *web.Response {
+func (p *Panel[U]) syncDraft(r *web.Request, document collaboration.Document) *web.Response {
 	sent, err := r.JSON[schema.CollaborationUpdate]()
 	if err != nil {
-		return web.Fail(invalidUpdate())
+		return web.Fail(drafts.InvalidUpdate())
 	}
 	update, err := base64.StdEncoding.DecodeString(sent.Update)
 	if err != nil {
-		return web.Fail(invalidUpdate())
+		return web.Fail(drafts.InvalidUpdate())
 	}
 	if _, err := crdt.EncodeStateVectorFromUpdate(update); err != nil {
-		return web.Fail(invalidUpdate())
+		return web.Fail(drafts.InvalidUpdate())
 	}
 	var accepted bool
 	if sent.Initial != nil && *sent.Initial {
 		accepted, err = p.collaboration.drafts.Create(r, document, update)
 	} else {
-		accepted, err = mergeDraft(r, p.collaboration.drafts, document, update)
+		accepted, err = drafts.Merge(r, p.collaboration.drafts, document, update)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -347,40 +324,12 @@ func (p *Panel[U]) syncDraft(r *web.Request, document Document) *web.Response {
 	return web.JSON(schema.CollaborationAccepted{Accepted: accepted})
 }
 
-// mergeDraft merges update into the document's draft, again over a draft
-// that another update changed since it was read, and reports whether the
-// draft took it: not when it is gone, as a prune leaves it.
-func mergeDraft(ctx context.Context, drafts CollaborationDraftStore, document Document, update []byte) (bool, error) {
-	for range mergeAttempts {
-		draft, err := drafts.Find(ctx, document)
-		if err != nil || draft == nil {
-			return false, err
-		}
-		merged, err := crdt.MergeUpdatesV1(draft.State, update)
-		if err != nil {
-			return false, invalidUpdate()
-		}
-		replaced, err := drafts.Replace(ctx, document, draft.Version, merged)
-		if err != nil || replaced {
-			return replaced, err
-		}
-	}
-
-	return false, changedMeanwhile(document)
-}
-
-// changedMeanwhile is the error of a draft that kept changing under its
-// merges.
-func changedMeanwhile(document Document) error {
-	return fmt.Errorf("halogen: the draft of %s of the record %s changed under %d merges in a row", document.Field, document.Key, mergeAttempts)
-}
-
 // relay tells the document's browsers of update, which its draft took, on
 // its channel under the tenant of ctx's request: the others than the one
 // that sent it when ctx excludes its socket, as its own document already
 // holds it. A relay that fails is reported, and the browsers catch up as
 // they next sync.
-func (p *Panel[U]) relay(ctx context.Context, document Document, update []byte) {
+func (p *Panel[U]) relay(ctx context.Context, document collaboration.Document, update []byte) {
 	relayed := schema.CollaborationUpdated{}
 	if len(update) <= maxRelayed {
 		relayed.Update = new(base64.StdEncoding.EncodeToString(update))
@@ -441,11 +390,6 @@ func (p *Panel[U]) mayJoinChannel(r *web.Request) (bool, error) {
 	return err == nil && document.Key == r.PathValue("key"), err
 }
 
-// invalidUpdate is the error of bytes that aren't one of Yjs's updates.
-func invalidUpdate() error {
-	return web.Errorf(http.StatusUnprocessableEntity, "The update isn't a Yjs update.")
-}
-
 // uploadDocument returns the primary key of the record whose collaborative
 // document an upload for field is, "" for any other upload: the document of
 // a record's collaborative editor holds its uploads, which any of its
@@ -473,109 +417,9 @@ func (p *Panel[U]) uploadDocument(r *web.Request, sent uploadRequest, field bind
 // keep overtaking it, is reported, as the save stands, and its uploads stay
 // with it, so that the next save takes its tokens again.
 func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached *upload.Attached) {
-	unsettled := map[string]bool{}
-	if p.collaboration.drafts != nil && attached.Key != "" {
-		for field, attachments := range attached.Documents {
-			document := Document{Panel: p.path, Resource: slug, Key: attached.Key, Field: field}
-			update, err := settleDraft(ctx, p.collaboration.drafts, document, attachments)
-			switch {
-			case err != nil:
-				laravel.Report(ctx, err)
-				for token := range attachments {
-					unsettled[token] = true
-				}
-			case update != nil && p.broadcasting.isConnected():
-				p.relay(ctx, document, update)
-			}
+	for document, update := range drafts.Settle(ctx, p.collaboration.drafts, p.path, slug, attached) {
+		if p.broadcasting.isConnected() {
+			p.relay(ctx, document, update)
 		}
 	}
-	for token, waiting := range attached.Waiting {
-		if !unsettled[token] {
-			upload.DeleteAll(ctx, []upload.File{waiting})
-		}
-	}
-}
-
-// settleDraft puts attachments in the document's draft, again over a draft
-// that another update changed since it was read, and returns the update that
-// did it: none when the draft is gone or holds none of their tokens.
-func settleDraft(ctx context.Context, drafts CollaborationDraftStore, document Document, attachments map[string]upload.Attachment) ([]byte, error) {
-	for range mergeAttempts {
-		draft, err := drafts.Find(ctx, document)
-		if err != nil || draft == nil {
-			return nil, err
-		}
-		update, err := settledImages(draft.State, attachments)
-		if err != nil || update == nil {
-			return nil, err
-		}
-		merged, err := crdt.MergeUpdatesV1(draft.State, update)
-		if err != nil {
-			return nil, err
-		}
-		replaced, err := drafts.Replace(ctx, document, draft.Version, merged)
-		if err != nil {
-			return nil, err
-		}
-		if replaced {
-			return update, nil
-		}
-	}
-
-	return nil, changedMeanwhile(document)
-}
-
-// settledImages returns the update that makes each image of the document
-// state whose id is the token of one of attachments hold the attachment's
-// path in its id, and its URL in its src, or no src without one: none when
-// no image holds one of the tokens.
-func settledImages(state []byte, attachments map[string]upload.Attachment) ([]byte, error) {
-	doc := crdt.New()
-	if err := crdt.ApplyUpdateV1(doc, state, nil); err != nil {
-		return nil, err
-	}
-	before := doc.StateVector()
-	settled := false
-	doc.Transact(func(txn *crdt.Transaction) {
-		for _, image := range images(txn.GetXmlFragment(collaborationFragment)) {
-			token, _ := image.GetAttributeValue("id")
-			text, ok := token.(string)
-			if !ok {
-				continue
-			}
-			stored, ok := attachments[text]
-			if !ok {
-				continue
-			}
-			settled = true
-			image.SetAttribute(txn, "id", stored.Path)
-			if stored.URL != "" {
-				image.SetAttribute(txn, "src", stored.URL)
-			} else {
-				image.DeleteAttribute(txn, "src")
-			}
-		}
-	})
-	if !settled {
-		return nil, nil
-	}
-
-	return crdt.EncodeStateAsUpdateV1(doc, before), nil
-}
-
-// images returns the images of fragment at any depth, in document order.
-func images(fragment *crdt.YXmlFragment) []*crdt.YXmlElement {
-	var found []*crdt.YXmlElement
-	for _, node := range fragment.Children() {
-		element, ok := node.(*crdt.YXmlElement)
-		if !ok {
-			continue
-		}
-		if element.NodeName == "image" {
-			found = append(found, element)
-		}
-		found = append(found, images(&element.YXmlFragment)...)
-	}
-
-	return found
 }

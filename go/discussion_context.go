@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 
+	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -183,8 +184,8 @@ type discussionContext struct {
 }
 
 // ref returns the context as the table keys it in the panel at panel.
-func (c *discussionContext) ref(panel string) ContextRef {
-	return ContextRef{Panel: panel, ContextType: c.contextType, Key: c.key}
+func (c *discussionContext) ref(panel string) discussions.ContextRef {
+	return discussions.ContextRef{Panel: panel, ContextType: c.contextType, Key: c.key}
 }
 
 // recordDiscussion returns the discussion of resource's record that key
