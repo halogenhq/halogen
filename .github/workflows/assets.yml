@@ -89,8 +89,9 @@ jobs:
       - name: Check that the build leaves the panel's modules external
         working-directory: ${{ runner.temp }}/host
         run: |
-          test -f public/build/halogen-extensions.js
-          if grep -l -F -e react.transitional.element -e '"@ui-sdk/' public/build/halogen-extensions.js public/build/halogen/*.js; then
+          test -f public/build/halogen-extensions/extensions.js
+          test -f public/build/halogen-extensions/manifest.json
+          if grep -l -F -e react.transitional.element -e '"@ui-sdk/' public/build/halogen-extensions/*.js; then
             echo "::error::The extension bundles React or imports UI SDK, which the panel's import map leaves out."
             exit 1
           fi
