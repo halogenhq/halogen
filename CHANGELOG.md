@@ -73,6 +73,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write events carry `halogen::events::Origin`, and the activity log reads "via Claude" or "via the API".
 - `TestPanel::mcp` and `TestPanel::api` call the MCP server and the API in tests.
 - `ResourcePage` adds `record()` and `try_map()` and implements `Clone`, `Copy`, `Debug` and `PartialEq` for any record type. Equality compares the page variants alone.
+- `@halogenhq/core` exports `isObject`, `sameJson` and `isBuiltinColumn`. Its `isBlankText`, `trim` and `trimEnd` follow the server's Unicode whitespace rules.
+- `@halogenhq/conformance` and `@halogenhq/conformance/scene` export `CorpusScene`, `PreviewScene`, `sceneKind(scene)` and `isScene(scene, kind)` alongside the scene types.
+- `runPluginElements` from `@halogenhq/conformance/plugin` checks a plugin's filter and layout, including the layout's slots in its open shadow root.
+- Go's `schema` package adds typed props for registration, the activity log, errors, OAuth authorization and a resource's create page.
 
 ### Changed
 
@@ -128,7 +132,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ImportAction::check` returns `CheckImportError`, implementing `Display` and `Error`, instead of `String`.
 - `halogen::macro_support` is hidden from API docs; `BulkRun::handles_all` and `with_versions` become `is_all_records` and `versions`.
 - Every public type implements `Debug`; `halogen` and `halogen_schema` enable `missing_debug_implementations` warnings.
-- `contract/v1` defines the built-in component, column and filter names once each and shares `TextFormat` between `TextColumn` and `TextEntry`. The contract text changes leave the wire and the corpus checksums intact.
+- `contract/v1` defines the built-in component, column and filter names once each and shares `TextFormat` between `TextColumn` and `TextEntry`.
+- Repeaters, builders and key-value fields use `withoutAdding` and `withoutDeleting` in place of `addable` and `deletable`, with the booleans reversed. Repeaters and builders use `withoutReordering` the same way.
+- The schema also inverts the flags for `withoutClosingOnDateSelection`, `withoutEditingKeys`, `withoutEditingValues`, `withoutBlockNumbers`, `withoutBlockLabelTruncation` and `withoutItemLabelTruncation`.
+- `disableGrammarly` becomes `withoutGrammarly` and `disableOptionsWhenSelectedInSiblingRepeaterItems` becomes `distinctSiblingOptions`.
+- Action flags use `close`, `markAsRead`, `markAsUnread`, `recordModal` and `resourceAction`. Links use `openUrlInNewTab`.
+- Export and import columns use `selected` and `requiredMapping`, schema pages use `submit` and tables use `lazyLoaded`.
+- The contract limits weekdays to 0–6, hour steps to 1–23, minute and second steps to 1–59 and grid counts, numeric spans, line clamps and one-time code lengths to 1–255.
 - Core generates `contract.gen.ts` from JSON Schema with json-schema-to-typescript, replacing ts-rs output.
 - `Paginator`, `SimplePaginator` and `CursorPaginator` become concrete over `ResourceRecord`, and `JsonValue` becomes `unknown`.
 - `Responsive<T>` becomes `ResponsiveCount`, `ResponsiveColumnSpan` and `ResponsiveOrder`; `CustomPageProps<P>` includes shared props.
@@ -138,7 +148,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `RECORDS_CHANGED` and `RecordsChanged` move to core. Import `COLLABORATION_UPDATED` there for collaboration's `UPDATED` and leave caret events to `CollaborationProvider`.
 - `@halogenhq/core` replaces `AnyComponent` with `Component` and moves `dateRange` from `./filters` to `./date-filter`.
 - Core ships the declarations of `./discussions` and `./collaboration` as `dist/discussions.d.ts` and `dist/collaboration.d.ts`.
+- `CHART_LABELS_HOOK` moves from `@halogenhq/core/chart` to `@halogenhq/core` alongside `CSS_HOOKS`, `HOOK_STATE` and `CssHook`.
+- Core's `readJson` and `writeJson` take `'text'` for plain text in place of `readStorage` and `writeStorage`. `writeJson(key, layout)` replaces `writeLayout(key, layout)`.
+- `draftKey` becomes `formDraftKey` in `@halogenhq/core` and `discussionDraftKey` in `@halogenhq/core/discussions`.
+- `@halogenhq/conformance` derives `CorpusCase`, `Scene`, `Query`, `RoleQuery` and `Message` from `conformance/corpus/case.schema.json`.
 - A renderer declares its pages' directory in `Renderer::PAGES` so the panel can preload the first page's chunks.
+- Both editions read the renderer's schema version from its bundle's `version.json`. Rust drops `Renderer::SCHEMA` and Go's `Renderer.Bundle` returns a `RendererBundle`.
+- The panel versions an asset module by its entry and Vite manifest and checks the manifest's chunks at boot. Without a manifest, only the entry is versioned.
+- The generated Vite config builds the application's asset module at `/build/halogen-extensions/extensions.js`, with its own `manifest.json` beside it.
 - Applications declare Inertia's `InertiaConfig` in `global.d.ts`. Renderers call `trackRequests()` and `followPage()` before `createInertiaApp` and in test setup.
 - Nullable schema fields, page props, `Panel::home_url`, `Panel::tenant` and `OptionForm::record` use `Option<Option<T>>` to preserve absence separately from null.
 - Core and the renderer use UI SDK 0.1.0-beta.25, matching punctuation shortcuts with Alt or Shift by key.
@@ -179,6 +196,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `#[halogen::activity_log]` needs an `origin: Option<Json<Origin>>` column; queued runs, exports and imports carry their panel and tenant as `workplace`, so drain the queue before deploying.
 - The HTTP API's list pages link their neighbours with the request's query string.
 - A record action's run checks any version it sends on the locked record, not only an action's that requires one.
+- Rust reads the panel's `database_transactions` setting at write time. `ResourceWrites::store`, `store_with_form` and `update`, `ResourceActions::run_action` and `run_bulk_action`, `ResourceImports::import_row` and `BoundRelation::link` drop the argument.
+- An import's workflow takes its generated type's full path, so resources of the same name in different modules can both import. Finish active imports before deploying.
+- `FileUpload::min_size_kb` and `max_size_kb` become `min_size` and `max_size`, and both editors' `file_attachments_max_size_kb` becomes `file_attachments_max_size`. Sizes stay in kilobytes.
+- `SelectFilter::has_empty_option` becomes `empty_option` and `Select::disable_options_when_selected_in_sibling_repeater_items` becomes `distinct_sibling_options`.
+- `Responsive::at`, `action::Actions::with_version` and `TableQuery::with_defaults` become `from`, `set_version` and `apply_defaults`.
+- Rust's `table::Panel`, `form::Actions` and `tenancy::OwnedBy` become `table::CollapsiblePanel`, `form::FormActions` and `tenancy::Ownership`.
+- `halogen::form::FormData` and `halogen::testing::FormData` are one type. Use `insert` on borrowed data and chain `set` on owned data.
+- A relation manager's `label` becomes `title`, including `ManagesRelation::title`. Its model labels move to `Table::model_label` and `Table::plural_model_label`.
+- Go's `form.NewRepeaterColumn` becomes `form.NewTableColumn`, `RelationManager.Label` becomes `Title` and a select uses `DistinctSiblingOptions`.
+- Go spells comparisons `GT`, `GTE`, `LT` and `LTE`, with `GTField`, `GTEField`, `LTField` and `LTEField` for comparisons between fields.
+- Go's `ExistsInFunc` becomes `ExistsInWhere`. Both `ExistsIn` and `ExistsInWhere` take typed column callbacks in place of strings.
+- Go's `NewCustomPage` takes a `CustomPageDefinition` and returns a `*CustomPage` in place of a `*RegisteredPage`.
+- Go's `halogentest.AssertRecordActionURL` becomes `AssertRecordActionHasURL`.
 
 ### Removed
 
@@ -194,6 +224,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Money masks and number inputs preserve the digits of large integers and decimals that a JavaScript number would round.
+- The component registry reports whether a name is already registered, belongs to a built-in or uses the reserved `Halogen/` prefix.
 - `TagsInput::new` accepts `null` for a nullable list column.
 - Inline dashboard filters share a row under the title at the control height. The layout takes them as `headerFilters`, leaving the page's `filters` intact.
 - A relation manager's header actions share the toolbar where they fit and take a row of their own on a narrow list.
