@@ -163,9 +163,9 @@ async function host(testCase: PluginElementCase, container: HTMLElement, hosted:
  * element but a layout renders into a shadow root rather than its light DOM, when a field's or a filter's label doesn't
  * name a control inside the element, when a field's control doesn't carry `describedBy` as its `aria-describedby`, when
  * typing into a field's or a filter's control dispatches no bubbling `halogen-change` with the expected detail, when a
- * layout leaves a child out of the slot that its `slotNames` names, when a page dispatches another `halogen-layout`
- * detail, when the element doesn't show what the case expects, when anything logs an error, and when axe finds a WCAG
- * 2.2 A or AA violation.
+ * layout attaches no open shadow root or leaves a child out of the slot that its `slotNames` names, when a page
+ * dispatches another `halogen-layout` detail, when the element doesn't show what the case expects, when anything logs an
+ * error, and when axe finds a WCAG 2.2 A or AA violation.
  */
 export function runPluginElements({ load, cases }: PluginElementsOptions): void {
     beforeAll(load);
@@ -195,6 +195,8 @@ export function runPluginElements({ load, cases }: PluginElementsOptions): void 
                 }
             }
             if (testCase.kind === 'layout') {
+                // A closed root hides its slots from `assignedSlot` and its markup from axe.
+                expect(element.shadowRoot, 'the layout attaches an open shadow root').not.toBeNull();
                 const children = [...element.children].filter((child) => child.hasAttribute('slot'));
                 expect(
                     children.map((child) => child.assignedSlot?.name),
