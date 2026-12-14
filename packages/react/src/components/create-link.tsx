@@ -21,10 +21,24 @@ export function CreateLink({ onBefore, ...props }: Omit<InertiaLinkProps, 'compo
             pageProps={createPageProps}
             onBefore={(visit) => {
                 if (onBefore?.(visit) === false) return false;
-                if (!isWriting()) router.cancelAll({ sync: false, prefetch: false });
+                if (isWriting()) return;
+                router.cancelAll({ sync: false, prefetch: false });
+                holdBackgroundReloads();
             }}
         />
     );
+}
+
+// A background reload that the leaving page starts while the instant page resolves its component, such as a widget's
+// that comes into view after the click, would take the page over as one in flight would. The page's request, which
+// starts once the instant page is in, lets them run again.
+function holdBackgroundReloads() {
+    const refuse = router.on('before', ({ detail: { visit } }) => !visit.async || visit.prefetch);
+    const release = router.on('start', ({ detail: { visit } }) => {
+        if (visit.async) return;
+        refuse();
+        release();
+    });
 }
 
 /** The instant page's props: the header and the form's actions stay empty until the server says what they are. */
