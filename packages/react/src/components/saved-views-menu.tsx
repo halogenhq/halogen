@@ -196,9 +196,12 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
                         <AlertDialogDescription>{t('table.views.delete_dialog.description')}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                            {t('actions.cancel')}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
+                            className="h-control"
                             disabled={requesting}
                             onClick={() => deleting && write('delete', savedViewsUrl(base, deleting.id), {})}
                         >

@@ -380,7 +380,6 @@ function EmailAuthentication({ base, email }: { base: string; email: EmailAuthen
     );
 }
 
-/** The user's passkeys, each with when it was added and last used, and the button that adds another. */
 function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasskey[] }) {
     const { panel } = usePage().props;
     const t = useTranslator();
@@ -439,9 +438,12 @@ function Passkeys({ base, passkeys }: { base: string; passkeys: RegisteredPasske
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                            {t('actions.cancel')}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
+                            className="h-control"
                             onClick={() => {
                                 if (removing)
                                     router.delete(`${base}/passkeys/${encodeURIComponent(removing.id)}`, VISIT);

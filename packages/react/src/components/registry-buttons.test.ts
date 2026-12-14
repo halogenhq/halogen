@@ -7,6 +7,13 @@ import { describe, expect, it } from 'vitest';
 // test of each place would miss the next one, so this reads every composition in the renderer's sources.
 const src = fileURLToPath(new URL('..', import.meta.url));
 
+// The registry's own buttons, by the variant each draws without one: an alert dialog's Cancel is an outline Button.
+const BUTTONS: Record<string, { from: string; variant: string }> = {
+    Button: { from: '@/components/ui/button', variant: 'default' },
+    AlertDialogAction: { from: '@/components/ui/alert-dialog', variant: 'default' },
+    AlertDialogCancel: { from: '@/components/ui/alert-dialog', variant: 'outline' },
+};
+
 type Composition = { at: string; variant: string; size: string; className: string };
 
 function compositions(): Composition[] {
@@ -16,14 +23,16 @@ function compositions(): Composition[] {
     );
     for (const file of files) {
         const text = readFileSync(src + file, 'utf8');
-        if (!text.includes("from '@/components/ui/button'")) continue;
+        const imported = Object.keys(BUTTONS).filter((tag) => text.includes(`from '${BUTTONS[tag].from}'`));
+        if (imported.length === 0) continue;
         const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
         const at = (node: ts.Node) => `${file}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
         const visit = (node: ts.Node) => {
             if (
                 (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
-                node.tagName.getText() === 'Button'
+                imported.includes(node.tagName.getText())
             ) {
+                const tag = node.tagName.getText();
                 const props = node.attributes.properties;
                 const attribute = (name: string) =>
                     props.find(
@@ -38,12 +47,12 @@ function compositions(): Composition[] {
                 if (!props.some(ts.isJsxSpreadAttribute))
                     found.push({
                         at: at(node),
-                        variant: literal('variant', 'default'),
+                        variant: literal('variant', BUTTONS[tag].variant),
                         size: literal('size', 'default'),
                         className: attribute('className')?.initializer?.getText() ?? '',
                     });
             }
-            if (ts.isObjectLiteralExpression(node)) {
+            if (imported.includes('Button') && ts.isObjectLiteralExpression(node)) {
                 const property = (name: string) =>
                     node.properties.find(
                         (prop): prop is ts.PropertyAssignment =>
@@ -93,18 +102,21 @@ describe('every registry button that the renderer composes', () => {
 
     // P72: the registry's sizes are fixed, so a button would keep 28 px under a coarse pointer and 32 px in the compact
     // density beside controls that follow them.
-    it("sizes an outline and a default button by the density's token for its size", () => {
+    it("sizes an outline, a default and a destructive button by the density's token for its size", () => {
+        const token = (name: string) => new RegExp(`(^|['"\\s])${name}(['"\\s]|$)`);
         const tokens: Record<string, RegExp> = {
-            default: /(^|['\s])(min-)?h-control(['\s]|$)/,
-            sm: /(^|['\s])h-control-sm(['\s]|$)/,
-            lg: /(^|['\s])h-control-lg(['\s]|$)/,
-            icon: /(^|['\s])size-control(['\s]|$)/,
-            'icon-sm': /(^|['\s])size-control-sm(['\s]|$)/,
-            'icon-lg': /(^|['\s])size-control-lg(['\s]|$)/,
+            default: token('(min-)?h-control'),
+            sm: token('h-control-sm'),
+            lg: token('h-control-lg'),
+            icon: token('size-control'),
+            'icon-sm': token('size-control-sm'),
+            'icon-lg': token('size-control-lg'),
         };
         const fixed = all.filter(
             ({ variant, size, className }) =>
-                (variant === 'outline' || variant === 'default') && tokens[size] && !tokens[size].test(className),
+                ['outline', 'default', 'destructive'].includes(variant) &&
+                tokens[size] &&
+                !tokens[size].test(className),
         );
         expect(fixed.map(({ at }) => at)).toEqual([]);
     });

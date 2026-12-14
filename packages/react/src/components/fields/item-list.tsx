@@ -236,7 +236,6 @@ export function ItemActions({
     );
 }
 
-/** The button that deletes an item, at once or once the user confirms. */
 function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm: boolean; onDelete: () => void }) {
     const t = useTranslator();
     const label = t('forms.fields.repeater.delete', { label: heading });
@@ -264,9 +263,12 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                            {t('actions.cancel')}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
+                            className="h-control"
                             onClick={() => {
                                 setOpen(false);
                                 onDelete();
