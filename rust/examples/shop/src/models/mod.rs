@@ -23,11 +23,14 @@ mod user;
 pub use access_token::AccessToken;
 pub use activity_entry::ActivityEntry;
 pub use category::{
-    BannerBlock, Category, CategoryFactory, CategoryPolicy, PageBlock, ProductBlock, TextBlock, keeps_catalog,
+    BannerBlock, Category, CategoryFactory, CategoryPolicy, PageBlock, ProductBlock,
+    TextBlock, keeps_catalog,
 };
 pub use collaboration_draft::CollaborationDraft;
 pub use coupon::{Coupon, CouponFactory};
-pub use customer::{Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter};
+pub use customer::{
+    Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter,
+};
 pub use database_notification::DatabaseNotification;
 pub use discussion_message::DiscussionMessage;
 pub use oauth_authorization_code::OauthAuthorizationCode;
@@ -36,7 +39,8 @@ pub use oauth_consent::OauthConsent;
 pub use oauth_identity::OauthIdentity;
 pub use oauth_token::OauthToken;
 pub use order::{
-    Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy, OrderStatus, ShippingMethod,
+    Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy,
+    OrderStatus, ShippingMethod,
 };
 pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
 pub use setting::Setting;

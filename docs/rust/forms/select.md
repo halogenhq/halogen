@@ -12,55 +12,17 @@ prerequisites:
 filament: Select
 ---
 
-`Select` chooses one value, or a list of values, among labelled options.
+`Select` shows labels and writes the corresponding value or list of values.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a searchable country select on United States and a multiple select of newsletters with two chosen."}
-# use app::*;
-use halogen::form::{Form, Select, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasDescription, HasOptions};
+`CustomerResource::form` uses two selects. Country searches the five names in `COUNTRIES` and requires one. Newsletters accepts several values. Import `HasOptions` and `HasDescription` for the enum's labels and explanations.
 
-use crate::models::{Customer, CustomerPolicy, Newsletter};
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a searchable country select on United States and a multiple select of newsletters with two chosen."'}
 
-/// The countries the shop ships to.
-const COUNTRIES: [&str; 5] =
-    ["Canada", "France", "Germany", "United Kingdom", "United States"];
+**Binds to:** a scalar such as a string, number or enum, or a list such as `Json<Vec<String>>`. Either can be nullable.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            Select::new(Customer::country)
-                .options(COUNTRIES.map(|country| (country, country)))
-                .searchable()
-                .required(),
-            Select::new(Customer::newsletters)
-                .options(Newsletter::options())
-                .descriptions(Newsletter::descriptions())
-                .multiple(),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The country select searches its five countries by name as the user types, and the newsletters select holds a list, so it takes several values, each with its description under its label.
-
-**Binds to:** a column of one value, such as a `String`, a number or an enum, or a list column such as `Json<Vec<String>>`, and an `Option` of either.
-
-**Compiles only on:** a list column for `multiple`, the count rules and `reorderable`, and a `HasOptions` enum for `enum_options`. A list option on a column of one value fails to compile:
+**Compiles only on:** list columns for `multiple`, count rules and `reorderable`. `enum_options` needs `HasOptions`. A single country can't take a list modifier.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -78,654 +40,323 @@ error[E0277]: a list modifier can't take a column of type `String`
 
 </details>
 
-Each option's value must decode into the column, or into the list's item type. The panel fails to boot on an option that doesn't, as in "the option `ten` of the `discount` select isn't a value of its column".
+Halogen checks the option values at boot. For example, a string supplied for a numeric discount can produce “the option `ten` of the `discount` select isn't a value of its column”.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Offers these options, in order. |
-| [Enum choices](#enum_options) | `enum_options` | | Offers the column enum's values with their labels. |
-| [Grouped choices](#option_groups) | `option_groups` | `(heading, options)` pairs | Offers options under headings. |
-| [Boolean choices](#boolean) | `boolean` | | Offers Yes and No. |
-| [Dependent choices](#options_with) | `options_with` | other fields, `Fn(values) -> Future` | Computes the options from other fields' values. |
-| [Remote search](#search_results_with) | `search_results_with` | `Fn(String) -> Future` | Finds the options on the server as the user types. |
-| [Selected labels](#option_label_with) | `option_label_with` | `Fn(value) -> Future` | Labels the chosen values of a remote search. |
-| [Initial value](#default) | `default` | a value of the column | Starts the create form on this value. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Starts the create form on a value for the user. |
-| [Multiple selection](#multiple) | `multiple` | | Says that the select takes several values. |
-| [Minimum count](#min_items) | `min_items` | `u32` | Requires at least this many values. |
-| [Maximum count](#max_items) | `max_items` | `u32` | Takes at most this many values. |
-| [Stored order](#reorderable) | `reorderable` | | Lets the user order the chosen values. |
-| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Refuses a request with more values than this. |
-| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | | Takes any number of values in a request. |
-| [Choices used by siblings](#disable_options_when_selected_in_sibling_repeater_items) | `disable_options_when_selected_in_sibling_repeater_items` | | Disables the options that another repeater item chose. |
-| [Search input](#searchable) | `searchable` | | Adds a search input over the options. |
-| [Search delay](#search_debounce) | `search_debounce` | `Duration` | Waits this long after typing before a server search. |
-| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Adds a line under each option's label. |
-| [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Shows an icon before each option's label. |
-| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Shows some options disabled. |
-| [Initial loading text](#loading_message) | `loading_message` | `impl Into<String>` | Words the message while the first options load. |
-| [Search progress text](#searching_message) | `searching_message` | `impl Into<String>` | Words the message while a search runs. |
-| [No matching choices](#no_search_results_message) | `no_search_results_message` | `impl Into<String>` | Words the message when a search finds nothing. |
-| [Empty choice list](#no_options_message) | `no_options_message` | `impl Into<String>` | Words the message when there are no options. |
-| [Search invitation](#search_prompt) | `search_prompt` | `impl Into<String>` | Words the invitation of an empty search. |
-| [Clearing a choice](#without_selectable_placeholder) | `without_selectable_placeholder` | | Removes the empty option and the clear button. |
-| [Opening side](#position) | `position` | `SelectPosition` | Opens the list above or below the control. |
-| [Single-line labels](#without_option_label_wrapping) | `without_option_label_wrapping` | | Cuts long labels to one line. |
-| [Leading text](#prefix) | `prefix` | `impl Into<String>` | Shows text before the control. |
-| [Trailing text](#suffix) | `suffix` | `impl Into<String>` | Shows text after the control. |
-| [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Shows an icon before the value. |
-| [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Shows an icon after the value. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Supply ordered choices. |
+| [Enum choices](#enum_options) | `enum_options` | | Read choices from an enum. |
+| [Grouped choices](#option_groups) | `option_groups` | `(heading, options)` pairs | Organize choices under headings. |
+| [Boolean choices](#boolean) | `boolean` | | Choose yes or no. |
+| [Dependent choices](#options_with) | `options_with` | other fields, `Fn(values) -> Future` | Load options for parent values. |
+| [Remote search](#search_results_with) | `search_results_with` | `Fn(String) -> Future` | Search on the server. |
+| [Selected labels](#option_label_with) | `option_label_with` | `Fn(value) -> Future` | Resolve selected values. |
+| [Initial value](#default) | `default` | a value of the column | Preselect a value. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V` | Compute a starting selection. |
+| [Multiple selection](#multiple) | `multiple` | | Allow several selections. |
+| [Minimum count](#min_items) | `min_items` | `u32` | Require a minimum count. |
+| [Maximum count](#max_items) | `max_items` | `u32` | Limit the selection. |
+| [Stored order](#reorderable) | `reorderable` | | Let users order selections. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Cap per-request work. |
+| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | | Remove the processing limit. |
+| [Choices used by siblings](#disable_options_when_selected_in_sibling_repeater_items) | `disable_options_when_selected_in_sibling_repeater_items` | | Prevent duplicates across items. |
+| [Search input](#searchable) | `searchable` | | Filter by label. |
+| [Search delay](#search_debounce) | `search_debounce` | `Duration` | Delay server requests. |
+| [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Explain options. |
+| [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Show an icon per choice. |
+| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Block matching options. |
+| [Initial loading text](#loading_message) | `loading_message` | `impl Into<String>` | Describe the first load. |
+| [Search progress text](#searching_message) | `searching_message` | `impl Into<String>` | Indicate search progress. |
+| [No matching choices](#no_search_results_message) | `no_search_results_message` | `impl Into<String>` | Explain an empty search. |
+| [Empty choice list](#no_options_message) | `no_options_message` | `impl Into<String>` | Explain an empty list. |
+| [Search invitation](#search_prompt) | `search_prompt` | `impl Into<String>` | Invite a search. |
+| [Clearing a choice](#without_selectable_placeholder) | `without_selectable_placeholder` | | Remove clearing controls. |
+| [Opening side](#position) | `position` | `SelectPosition` | Choose the opening side. |
+| [Single-line labels](#without_option_label_wrapping) | `without_option_label_wrapping` | | Keep labels to one line. |
+| [Leading text](#prefix) | `prefix` | `impl Into<String>` | Add leading text. |
+| [Trailing text](#suffix) | `suffix` | `impl Into<String>` | Add trailing text. |
+| [Leading icon](#prefix_icon) | `prefix_icon` | `Icon` | Show a leading icon. |
+| [Trailing icon](#suffix_icon) | `suffix_icon` | `Icon` | Show a trailing icon. |
 
-[Field basics](field-basics.md) describes the options that every field shares, and [Relationship selects](relationship-select.md) a select over related records. [Validation rules](validation-rules.md) lists the rules a select takes beside its options.
+See [Field basics](field-basics.md) for shared options and [Relationship selects](relationship-select.md) for choices backed by records.
 
 ## Options and values
 
-A select has one source of options. The labels are what the user reads, and the values are what the save writes, so each value must decode into the column or the list's item type.
+Use a single source. Each value must decode as the column type or the type of a list item. A second source or repeated value stops boot.
 
 ### Declared choices [#options-1]
 
-`options` takes `(value, label)` pairs, which the select offers in their order. The panel fails to boot on a value that the column can't hold, a value listed twice, or a second source of options:
+Give `Select::options` ordered value and label pairs. The order form can offer three statuses with labels describing what happens next.
 
-```rust,standalone_crate {preview="A Status select showing With the carrier for the shipped order."}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Order, OrderStatus};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::new(Order::status).options([
-    (OrderStatus::Pending, "Waiting for payment"),
-    (OrderStatus::Processing, "Being packed"),
-    (OrderStatus::Shipped, "With the carrier"),
-])
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/3]{meta='preview="A Status select showing With the carrier for the shipped order."'}
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options)
 
 ### Enum choices [#enum_options]
 
-`enum_options` offers the values of the column's `HasOptions` enum, labelled by its `HasLabel`, in the order the enum declares them. The save writes each value under its serde name:
+To offer every status, use `enum_options`. The enum's declaration order and `HasLabel` determine the menu. The stored value follows its serde name.
 
-```rust,standalone_crate {preview="A Status select showing Shipped, the label the order status enum gives order 10263."}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Order};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::new(Order::status).enum_options()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/4]{meta='preview="A Status select showing Shipped, the label the order status enum gives order 10263."'}
 
 [`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.enum_options)
 
 ### Grouped choices [#option_groups]
 
-`option_groups` offers its options under their headings. A value is unique across every group, and options outside a group show first:
+Group the customer countries under **North America** and **Europe**. A value must be unique across groups. Ungrouped options come first.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::country).option_groups([
-    ("North America", vec![("Canada", "Canada"), ("United States", "United States")]),
-    ("Europe", vec![("France", "France"), ("Germany", "Germany")]),
-])
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
 
 [`option_groups` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_groups)
 
 ### Boolean choices [#boolean]
 
-`boolean` offers Yes and No on a boolean column, worded in the request's locale by the catalog's `values.true` and `values.false`:
+`boolean` offers **Yes** and **No** for `Product::featured`. The catalog supplies `values.true` and `values.false` in the request locale.
 
-```rust,standalone_crate {preview="A Featured select showing Yes for the Aria Wireless Headphones."}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Product};
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-Select::new(Product::featured).boolean()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/6]{meta='preview="A Featured select showing Yes for the Aria Wireless Headphones."'}
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.boolean)
 
 ### Dependent choices [#options_with]
 
-`options_with` computes the options from the values of other fields, one column or a tuple of up to four, with an async closure that runs on the server whenever they change. A parent without a value gives no options, and the save checks the chosen value against the options of the parents it submits.
+`options_with` runs an async callback when one parent or a tuple of up to four parents changes. An empty parent gives no options. Save checks the choice against the submitted parents. See [Dependent options](dependent-options.md).
 
 [`options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_with)
 
 ### Remote search [#search_results_with]
 
-`search_results_with` finds the options as the user types: its async closure takes the search text and returns `(value, label)` pairs, such as the first 50 countries whose name holds it. It runs on the server, so it may query the database or another service, and the select asks the panel's field options route for them:
+`search_results_with` sends the search text to an async function on the server. Here `countries_matching` searches eight names without regard to case and limits results to 50 pairs. `shipping_country` resolves one selected value.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::Order;
-/// The countries the shop ships to, by name.
-const COUNTRIES: [&str; 8] = [
-    "Australia",
-    "Canada",
-    "France",
-    "Germany",
-    "Japan",
-    "Spain",
-    "United Kingdom",
-    "United States",
-];
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/7]{meta='title="src/admin/resources/orders.rs"'}
 
-/// The first 50 countries whose name holds `search`.
-async fn countries_matching(
-    search: String,
-) -> laravel::Result<Vec<(&'static str, &'static str)>> {
-    let search = search.to_lowercase();
-    Ok(COUNTRIES
-        .into_iter()
-        .filter(|country| country.to_lowercase().contains(&search))
-        .take(50)
-        .map(|country| (country, country))
-        .collect())
-}
-
-/// The label of a country the shop ships to, and `None` for any other.
-async fn shipping_country(country: String) -> laravel::Result<Option<String>> {
-    Ok(COUNTRIES.contains(&country.as_str()).then_some(country))
-}
-
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::new(Order::shipping_country)
-    .search_results_with(countries_matching)
-    .option_label_with(shipping_country)
-#     ,))
-# }
-# fn main() {}
-```
-
-A select that searches this way labels its chosen values with `option_label_with`, which the edit page and every save need, so the panel fails to boot without it. It also fails to boot when the select has declared options too, or disables options.
+A remote search needs `option_label_with`. Omitting it, declaring static options too or disabling individual options stops boot.
 
 [`search_results_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_results_with)
 
 ### Selected labels [#option_label_with]
 
-`option_label_with` labels a chosen value of a remote search: its async closure takes the value as the column holds it and returns its label, or `None` for a value that the select doesn't offer. The edit page labels the record's values with it before any search, and the save takes only the values that it labels, so any other is a field error and nothing is written. The label may differ from the value:
+Edit resolves the stored value before the user searches. On save, the same callback must return `Some(label)` or the field fails validation. This order form keeps the country value and prints its label in capitals.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::Order;
-# const COUNTRIES: [&str; 2] = ["Canada", "United States"];
-# async fn countries_matching(
-#     search: String,
-# ) -> laravel::Result<Vec<(&'static str, &'static str)>> {
-#     let search = search.to_lowercase();
-#     Ok(COUNTRIES
-#         .into_iter()
-#         .filter(|country| country.to_lowercase().contains(&search))
-#         .map(|country| (country, country))
-#         .collect())
-# }
-/// The country in capitals, as the carrier's labels print it.
-async fn carrier_label(country: String) -> laravel::Result<Option<String>> {
-    Ok(COUNTRIES
-        .contains(&country.as_str())
-        .then(|| country.to_uppercase()))
-}
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/8]{meta='title="src/admin/resources/orders.rs"'}
 
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::new(Order::shipping_country)
-    .search_results_with(countries_matching)
-    .option_label_with(carrier_label)
-#     ,))
-# }
-# fn main() {}
-```
-
-A relationship select labels its records with a closure over the related record instead, as [Relationship selects](relationship-select.md#option_label_with) shows.
+For a relationship, the [label callback](relationship-select.md#option_label_with) takes the related record.
 
 [`option_label_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label_with)
 
 ### Initial value [#default]
 
-`default` starts the create form on its value, and the create writes it when the input leaves out a field that the user may write. The edit form shows the record's value:
+Start the customer form with `Newsletter::NewArrivals` selected. An omitted writable selection gets that default on Create. Edit reads the existing list.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer, Newsletter};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::newsletters)
-    .enum_options()
-    .multiple()
-    .default([Newsletter::NewArrivals])
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/9]{meta='title="src/admin/resources/customers.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-`default_with` computes the create form's value from the panel's user. The value must fit the column; one that doesn't is a server error:
+Import `User` alongside `OrderStatus`. The callback starts admins at Processing and staff at Pending. An incompatible result causes a server error.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Order, OrderStatus, User};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-// Admins enter the orders that a customer pays by invoice, already paid.
-Select::new(Order::status)
-    .enum_options()
-    .default_with(|user: &User| match user.is_admin() {
-        true => OrderStatus::Processing,
-        false => OrderStatus::Pending,
-    })
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/10]{meta='title="src/admin/resources/orders.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default_with)
 
 ## Several values
 
-A select over a list column takes several values. A request with more than 500 values in it is refused with a `422` before any value is checked, a limit that the options below change. A `#[belongs_to_many]` select offers no order, since its join table keeps none.
+A list column accepts several choices. By default, a submission over 500 items returns `422` before individual checks run.
 
 ### Multiple selection [#multiple]
 
-`multiple` says in the declaration that the select takes several values. It compiles only on a list column, which takes several values already:
+This customer form uses `multiple` to make the list of subscriptions explicit. The type of `Customer::newsletters` already permits several values.
 
-```rust,standalone_crate {preview="A Newsletters select holding New arrivals and Offers."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Select::new(Customer::newsletters).enum_options().multiple(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/11]{meta='preview="A Newsletters select holding New arrivals and Offers."'}
 
 [`multiple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.multiple)
 
 ### Minimum count [#min_items]
 
-`min_items` requires at least its count of values when the select has any. Add `required` to refuse an empty select too.
+`min_items` checks a nonempty selection. Add `required` to refuse an empty list.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.min_items)
 
 ### Maximum count [#max_items]
 
-`max_items` refuses more than its count of values, and the select stops offering options once it holds that many:
+This newsletter field accepts one or two choices when filled. The control stops offering additions at two and the server rejects a longer list.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::newsletters).enum_options().min_items(1).max_items(2)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/12]{meta='title="src/admin/resources/customers.rs"'}
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items)
 
 ### Stored order [#reorderable]
 
-`reorderable` lists the chosen values again below the select, with buttons that move each one, and the save writes them in that order:
+`reorderable` shows the selected newsletters below the input with movement buttons. Saving keeps the chosen order. A many-to-many join table has no such order.
 
-```rust,standalone_crate {preview="A Newsletters select holding New arrivals and Offers, listed again below in order with move up and move down buttons."}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-// The customer's welcome email leads with the first newsletter.
-Select::new(Customer::newsletters).enum_options().multiple().reorderable()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/13]{meta='preview="A Newsletters select holding New arrivals and Offers, listed again below in order with move up and move down buttons."'}
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.reorderable)
 
 ### Processing limit [#max_items_for_processing]
 
-`max_items_for_processing` refuses a request with more values than its count before any value is checked, 500 unless it says otherwise. It bounds the server's work, apart from `max_items`, which the user reads.
+Set `max_items_for_processing` to bound work before checking individual values. Use `max_items` for the count the user sees.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items_for_processing)
 
 ### Unbounded processing [#without_max_items_for_processing]
 
-`without_max_items_for_processing` takes any number of values in a request. Keep a finite limit wherever the request's work must stay bounded.
+`without_max_items_for_processing` removes the early cap. Keep a finite limit when a request must bound per-item work.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_max_items_for_processing)
 
 ### Choices used by siblings [#disable_options_when_selected_in_sibling_repeater_items]
 
-`disable_options_when_selected_in_sibling_repeater_items` disables, in each item of a repeater, the options that another item chose, and adds the `distinct` rule, so the save refuses a value chosen twice on its later item.
+`disable_options_when_selected_in_sibling_repeater_items` disables choices already taken in another [repeater](repeater.md) item. It also adds `distinct`, which flags the later duplicate on save.
 
 [`disable_options_when_selected_in_sibling_repeater_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_options_when_selected_in_sibling_repeater_items)
 
 ## Searching
 
-A select with declared options filters them in the browser. A relationship select and a remote search ask the server, which answers a page of options at a time.
+Static options filter in the browser. Relationships and remote callbacks search on the server.
 
 ### Search input [#searchable]
 
-`searchable` adds a search input that filters the options by their label as the user types:
+`searchable` lets the user filter the opening form's `COUNTRIES` by label.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer};
-# const COUNTRIES: [&str; 2] = ["Canada", "United States"];
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::country)
-    .options(COUNTRIES.map(|country| (country, country)))
-    .searchable()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/14]{meta='title="src/admin/resources/customers.rs"'}
 
 [`searchable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searchable)
 
 ### Search delay [#search_debounce]
 
-`search_debounce` waits for the user to stop typing for its `Duration` before it asks the server:
+In an order form, import `std::time::Duration` and use `search_debounce` to wait half a second after typing before looking up customers.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use std::time::Duration;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer, Order};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::relationship(Order::customer_id, Customer::name)
-    .search_debounce(Duration::from_millis(500))
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/15]{meta='title="src/admin/resources/orders.rs"'}
 
 [`search_debounce` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_debounce)
 
 ## Describing options
 
-Descriptions and icons attach to values, so declare the options before them.
+Declare choices first. An icon or description for an unknown option stops boot.
 
 ### Option descriptions [#descriptions]
 
-`descriptions` adds a line under the label of each option whose value it names. The panel fails to boot on a value that isn't an option:
+`Newsletter::descriptions` adds supporting text below each matching subscription label.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::HasDescription;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer, Newsletter};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::newsletters)
-    .enum_options()
-    .descriptions(Newsletter::descriptions())
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/16]{meta='title="src/admin/resources/customers.rs"'}
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.descriptions)
 
 ### Option icons [#icons]
 
-`icons` shows an icon before the label of each option whose value it names, and the panel fails to boot on a value that isn't an option:
+Import `HasIcon` to display `OrderStatus::icons` before the status labels.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use crate::models::Order;
-use crate::models::OrderStatus;
-use halogen::HasIcon;
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((Select::new(Order::status)
-        .enum_options()
-        .icons(OrderStatus::icons()),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs"'}
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.icons)
 
 ### Unavailable choices [#disabled_options_with]
 
-`disabled_options_with` shows each option for which its closure returns `true` disabled, and the save refuses it. The closure takes the option's value as the schema writes it, the enum's serde name for an enum:
+Reserve delivery confirmation for the carrier. `disabled_options_with` checks each serialized status as `&str`. A match leaves the choice visible but prevents selection and submission.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Order};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-// The carrier's tracking marks an order delivered, never the team.
-Select::new(Order::status)
-    .enum_options()
-    .disabled_options_with(|status: &str| status == "delivered")
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/18]{meta='title="src/admin/resources/orders.rs"'}
 
 [`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disabled_options_with)
 
 ## Messages
 
-The panel's catalog words the select's messages in the request's locale. These options word them for one select.
+Override the catalog wording on a single select to tell the user what to do next.
 
 ### Initial loading text [#loading_message]
 
-`loading_message` words the message that shows while the first options load.
+`loading_message` covers the wait for the first set of options.
 
 [`loading_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.loading_message)
 
 ### Search progress text [#searching_message]
 
-`searching_message` words the message that shows while a search runs on the server.
+`searching_message` appears while the server handles a search.
 
 [`searching_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searching_message)
 
 ### No matching choices [#no_search_results_message]
 
-`no_search_results_message` words the message that shows when a search finds no option:
+If a lookup finds no customer, use `no_search_results_message` to direct the team to **Customers**.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer, Order};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Select::relationship(Order::customer_id, Customer::name)
-    .no_search_results_message("No customer by that name. Add them from Customers first.")
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/19]{meta='title="src/admin/resources/orders.rs"'}
 
 [`no_search_results_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.no_search_results_message)
 
 ### Empty choice list [#no_options_message]
 
-`no_options_message` words the message that shows when the select has no options at all.
+`no_options_message` explains why the list has no choices even before a search.
 
 [`no_options_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.no_options_message)
 
 ### Search invitation [#search_prompt]
 
-`search_prompt` words the invitation that shows while the search input is empty.
+`search_prompt` tells users what to type while the search box is blank.
 
 [`search_prompt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_prompt)
 
 ## Look
 
-These options change how the control shows, and never the value that the save writes.
+Presentation settings leave the stored values intact.
 
 ### Clearing a choice [#without_selectable_placeholder]
 
-`without_selectable_placeholder` removes the empty option and the clear button, so a user who chose a value can't go back to none through the control.
+`without_selectable_placeholder` hides the empty option and clear button. Add `required` to enforce a choice on the server.
 
 [`without_selectable_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_selectable_placeholder)
 
 ### Opening side [#position]
 
-`position` opens the list on `SelectPosition::Top` or `SelectPosition::Bottom` of the control. Without it, the list opens below and flips above when there is no room:
+The menu normally opens below and moves above if space runs out. Choose `SelectPosition::Top` for this country menu or `Bottom` for the opposite side.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use halogen::schema::SelectPosition;
-# use crate::models::{Customer};
-# const COUNTRIES: [&str; 2] = ["Canada", "United States"];
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::country)
-    .options(COUNTRIES.map(|country| (country, country)))
-    .position(SelectPosition::Top)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/20]{meta='title="src/admin/resources/customers.rs"'}
 
 [`position` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.position)
 
 ### Single-line labels [#without_option_label_wrapping]
 
-`without_option_label_wrapping` cuts a long option label to one line, where it wraps without it.
+Long labels wrap by default. `without_option_label_wrapping` truncates them to one line.
 
 [`without_option_label_wrapping` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_option_label_wrapping)
 
 ### Leading text [#prefix]
 
-`prefix` shows its text before the control, outside the value that the save writes:
+This customer form labels the numeric choices with a **Discount** prefix. The form writes the selected number.
 
-```rust,standalone_crate {preview="A Discount select showing 10 with Discount text before the control."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Select::new(Customer::discount)
-        .options([(0, "0"), (5, "5"), (10, "10"), (15, "15")])
-        .prefix("Discount"),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/21]{meta='preview="A Discount select showing 10 with Discount text before the control."'}
 
 [`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix)
 
 ### Trailing text [#suffix]
 
-`suffix` shows its text after the control, outside the value that the save writes:
+Place **% off** after the same choices to show the unit.
 
-```rust,standalone_crate {preview="A Discount select on 10 with a % off add-on after it."}
-# use app::*;
-# use halogen::form::{Form, Select};
-# use crate::models::{Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-Select::new(Customer::discount)
-    .options([(0, "0"), (5, "5"), (10, "10"), (15, "15")])
-    .suffix("% off")
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/22]{meta='preview="A Discount select on 10 with a % off add-on after it."'}
 
 [`suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix)
 
 ### Leading icon [#prefix_icon]
 
-`prefix_icon` shows its `Icon` before the value, after any leading text:
+`prefix_icon` draws `halogen::Icon::Truck` before the order status and after any leading text.
 
-```rust,standalone_crate {preview="A Status select showing Shipped with a truck icon before the control."}
-# use app::*;
-use crate::models::Order;
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((Select::new(Order::status)
-        .enum_options()
-        .prefix_icon(halogen::Icon::Truck),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/23]{meta='preview="A Status select showing Shipped with a truck icon before the control."'}
 
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix_icon)
 
 ### Trailing icon [#suffix_icon]
 
-`suffix_icon` shows its `Icon` after the value, before any trailing text:
+`suffix_icon` puts the truck after the status and before any trailing text.
 
-```rust,standalone_crate {preview="A Status select showing Shipped with a truck icon after the control."}
-# use app::*;
-use crate::models::Order;
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((Select::new(Order::status)
-        .enum_options()
-        .suffix_icon(halogen::Icon::Truck),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/24]{meta='preview="A Status select showing Shipped with a truck icon after the control."'}
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix_icon)
 
 ## Testing
 
-Submit a value outside the options, and check that the save refuses it on the field and writes nothing. [Test forms](../testing/forms.md) covers typed input, the field-error assertions and the options that `options` fetches.
+With the five-country select on the registered resource, this [test](../testing/forms.md) submits **Atlantis** as staff. It checks the `country` error and confirms that no customer with that email was created.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn an_unshipped_country_is_refused(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let input = FormData::new()
-        .set(Customer::name, "Ada Lovelace")
-        .set(Customer::email, "ada@example.com")
-        .set(Customer::country, "Atlantis");
-
-    app.halogen()
-        .store::<CustomerResource>(input)
-        .acting_as(&staff)
-        .submitted_from(&app.halogen().create_url::<CustomerResource>())
-        .await
-        .assert_redirect_back_with_errors(&["country"]);
-    app.assert_database_missing("customers", json!({ "email": "ada@example.com" }))
-        .await;
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/select.rs#forms/select/25]{meta='title="tests/customers.rs"'}
 
 ## See also
 

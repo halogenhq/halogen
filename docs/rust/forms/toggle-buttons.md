@@ -12,54 +12,17 @@ prerequisites:
 filament: ToggleButtons
 ---
 
-`ToggleButtons` presents single or multiple choices as buttons with selected states.
+`ToggleButtons` shows which choices are selected by marking their buttons.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."}
-# use app::*;
-use halogen::form::{Derive, Form, Select, TextInput, ToggleButtons};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasColor, HasIcon, HasOptions};
+`ProductResource` groups the status buttons below the category tree and starts on Draft. Import `HasOptions`, `HasColor` and `HasIcon` to use the mappings on `ProductStatus`.
 
-use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its status as three joined buttons, Draft, Active and Archived, with Active chosen."'}
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug)
-                .derive_from(Product::name, Derive::Slug)
-                .required()
-                .unique(),
-            TextInput::new(Product::sku).label("SKU").required().max_length(32).unique(),
-            TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-            Select::tree(Product::category_id, Category::name, Category::parent_id)
-                .required(),
-            ToggleButtons::new(Product::status)
-                .options(ProductStatus::options())
-                .colors(ProductStatus::colors())
-                .icons(ProductStatus::icons())
-                .default(ProductStatus::Draft)
-                .grouped(),
-        ))
-    }
+**Binds to:** scalar or list columns, including nullable forms.
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** scalar and list columns, including nullable variants.
-
-**Compiles only on:** lists for `multiple` and booleans for `boolean`. Icon-only labels require the tooltips typestate. Option values must fit the column; duplicate or mixed boolean and non-boolean option kinds stop boot.
+**Compiles only on:** lists for `multiple` and booleans for `boolean`. Call `tooltips` before `hidden_button_labels` to make that method available.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -80,327 +43,155 @@ error[E0599]: no method named `hidden_button_labels` found for struct `halogen::
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Supply ordered `(value, label)` pairs. |
-| [Boolean choices](#boolean) | `boolean` | — | Offer Yes and No from the request’s `values.true` and `values.false` catalog keys. |
-| [Initial value](#default) | `default` | A value compatible with the column | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
-| [Multiple selection](#multiple) | `multiple` | — | State the intent to select several values. |
-| [Selected colors](#colors) | `colors` | `(value, Color)` pairs | Assign semantic `Color` values to selected buttons. |
-| [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Draw icons for matching option values. |
-| [Button descriptions](#tooltips) | `tooltips` | `(value, text)` pairs | Supply hover and focus text for option buttons. |
-| [Icon-only buttons](#hidden_button_labels) | `hidden_button_labels` |  | Hide visible labels while retaining accessible labels. |
-| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Leave matching choices visible but disabled. |
-| [Joined buttons](#grouped) | `grouped` | — | Join the choices into a segmented control instead of spacing individual buttons apart. |
-| [Option columns](#columns) | `columns` | a number, or `Responsive` | Arrange choices in fixed or responsive columns. |
-| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Fill across rows with `GridDirection::Row` or down columns with `GridDirection::Column`. |
-| [Button size](#size) | `size` | `ActionSize` | Select `ActionSize::ExtraSmall`, `Small`, `Medium` or `Large`. |
-| [Full-width choices](#full_width) | `full_width` | — | Stretch the option buttons across the space available to the field. |
+| [Declared choices](#options-1) | `options` | `(value, label)` pairs | Set the choices in order. |
+| [Boolean choices](#boolean) | `boolean` | None | Offer yes and no. |
+| [Initial value](#default) | `default` | A value compatible with the column | Start with a fixed choice. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Choose a default per user. |
+| [Multiple selection](#multiple) | `multiple` | None | Accept several choices. |
+| [Selected colors](#colors) | `colors` | `(value, Color)` pairs | Colour selected buttons. |
+| [Option icons](#icons) | `icons` | `(value, Icon)` pairs | Identify choices visually. |
+| [Button descriptions](#tooltips) | `tooltips` | `(value, text)` pairs | Explain choices on focus or hover. |
+| [Icon-only buttons](#hidden_button_labels) | `hidden_button_labels` |  | Show icons alone. |
+| [Unavailable choices](#disabled_options_with) | `disabled_options_with` | `Fn(&str) -> bool` | Block matching values. |
+| [Joined buttons](#grouped) | `grouped` | None | Join adjacent buttons. |
+| [Option columns](#columns) | `columns` | a number, or `Responsive` | Arrange choices in columns. |
+| [Column filling order](#grid_direction) | `grid_direction` | `GridDirection` | Choose the filling direction. |
+| [Button size](#size) | `size` | `ActionSize` | Set the button size. |
+| [Full-width choices](#full_width) | `full_width` | None | Use the available width. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+See [Field basics](field-basics.md) for field placement and [Validation rules](validation-rules.md) for choice errors.
 
 ## Options and values
 
-Choose one option source. Option labels describe choices; the submitted values must decode into the column or list item type.
+Use one option source. Values must fit the scalar or list item type. Duplicate values and a mix of boolean and other option kinds stop boot.
 
 ### Declared choices [#options-1]
 
-Supply ordered `(value, label)` pairs. Values must fit the column or list item type. Duplicate values, incompatible values and repeated sources stop boot.
+In the order form, pass `OrderStatus::options()` to build one button for each status in order.
 
-```rust,standalone_crate {preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."}
-# use app::*;
-# use halogen::HasOptions;
-# use halogen::form::{Form, ToggleButtons};
-# use crate::models::{Order, OrderStatus};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-ToggleButtons::new(Order::status).options(OrderStatus::options())
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/3]{meta='preview="A Status field of five buttons, Pending, Processing, Shipped, Delivered and Cancelled, with Shipped chosen."'}
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.options)
 
 ### Boolean choices [#boolean]
 
-Offer Yes and No from the request’s `values.true` and `values.false` catalog keys. The column must satisfy the boolean bound.
+For gift wrap, `boolean` offers **Yes** and **No** using the catalog's `values.true` and `values.false` keys.
 
-```rust,standalone_crate {preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."}
-# use app::*;
-# use halogen::form::{Form, ToggleButtons};
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-ToggleButtons::new(Order::gift_wrap).boolean().grouped()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/4]{meta='preview="A Gift wrap field of joined Yes and No buttons, with Yes chosen for order 10263."'}
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.boolean)
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+`default` preselects Draft in the product example. It also supplies an omitted writable value on Create. Edit reads the record.
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
+`default_with` takes the signed-in user and returns a value the column can decode. An incompatible result causes a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default_with)
 
 ### Multiple selection [#multiple]
 
-State the intent to select several values. The method requires a list column, which already stores selections as a list.
+Bind `Customer::newsletters` to let users choose several subscriptions. `multiple` makes the list requirement explicit. Each newsletter supplies its own icon.
 
-```rust,standalone_crate {preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."}
-# use app::*;
-# use halogen::{HasIcon, HasOptions};
-# use halogen::form::{Form, ToggleButtons};
-# use crate::models::{Customer, Newsletter};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-ToggleButtons::new(Customer::newsletters)
-    .options(Newsletter::options())
-    .icons(Newsletter::icons())
-    .multiple()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/5]{meta='preview="A Newsletters field of three buttons with icons, New arrivals, Offers and Back in stock, with the first two chosen."'}
 
 [`multiple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.multiple)
 
 ## Look
 
-These options change the control’s presentation. They do not change the value stored by the model.
+Declare the choices before adding colours, icons and descriptions. The mappings use option values as keys.
 
 ### Selected colors [#colors]
 
-Assign semantic `Color` values to selected buttons. Declare options first; unspecified colors use `Color::Primary`.
+`ProductStatus::colors` supplies the selected colours. A choice without an override uses `Color::Primary`.
 
-```rust,standalone_crate {preview="Draft, Active and Archived status buttons with Active selected in green."}
-# use app::*;
-use crate::models::Product;
-use crate::models::ProductStatus;
-use halogen::form::*;
-use halogen::{HasColor, HasOptions};
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((ToggleButtons::new(Product::status)
-        .options(ProductStatus::options())
-        .colors(ProductStatus::colors()),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/6]{meta='preview="Draft, Active and Archived status buttons with Active selected in green."'}
 
 [`colors` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.colors)
 
 ### Option icons [#icons]
 
-Draw icons for matching option values. Declare the options first; an unknown value stops boot.
+Pair `ProductStatus::icons` with the same enum's options. An icon for an unknown choice stops boot.
 
-```rust,standalone_crate {preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."}
-# use app::*;
-use crate::models::Product;
-use crate::models::ProductStatus;
-use halogen::form::*;
-use halogen::{HasIcon, HasOptions};
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((ToggleButtons::new(Product::status)
-        .options(ProductStatus::options())
-        .icons(ProductStatus::icons()),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/7]{meta='preview="Draft, Active and Archived status buttons with pencil, circle-check and archive icons."'}
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.icons)
 
 ### Button descriptions [#tooltips]
 
-Supply hover and focus text for option buttons. These descriptions also explain icon-only buttons.
+`tooltips` gives each button an explanation on hover and keyboard focus. Use descriptions that distinguish the choices without relying on colour.
 
 [`tooltips` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.tooltips)
 
 ### Icon-only buttons [#hidden_button_labels]
 
-Hide visible labels while retaining accessible labels. Call `tooltips` first; every option needs both an icon and a tooltip or boot fails.
+Use `Newsletter::descriptions` for tooltips before hiding the visible labels. Accessible labels remain. Boot checks that every choice has an icon and tooltip.
 
-```rust,standalone_crate {preview="A Newsletters field of three icon-only buttons, sparkles, percent badge and package check, with the first two chosen."}
-# use app::*;
-# use halogen::{HasDescription, HasIcon, HasOptions};
-# use halogen::form::{Form, ToggleButtons};
-# use crate::models::{Customer, Newsletter};
-# fn form(form: Form<Customer>) -> Form<Customer> {
-#     form.components((
-ToggleButtons::new(Customer::newsletters)
-    .options(Newsletter::options())
-    .icons(Newsletter::icons())
-    .tooltips(Newsletter::descriptions())
-    .hidden_button_labels()
-    .multiple()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/8]{meta='preview="A Newsletters field of three icon-only buttons, sparkles, percent badge and package check, with the first two chosen."'}
 
 [`hidden_button_labels` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.hidden_button_labels)
 
 ### Unavailable choices [#disabled_options_with]
 
-Leave matching choices visible but disabled. The `Fn(&str) -> bool` predicate receives serialized option values; the server rejects those choices too.
+Leave **Delivered** visible while reserving that transition for the carrier. The predicate receives the serialized status. A direct submission of the disabled choice also fails.
 
-```rust,standalone_crate {preview="Five Status buttons with Shipped selected and Delivered disabled."}
-# use app::*;
-# use halogen::HasOptions;
-# use halogen::form::{Form, ToggleButtons};
-# use crate::models::{Order, OrderStatus};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-// The carrier's tracking marks an order delivered, never the team.
-ToggleButtons::new(Order::status)
-    .options(OrderStatus::options())
-    .disabled_options_with(|status: &str| status == "delivered")
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/9]{meta='preview="Five Status buttons with Shipped selected and Delivered disabled."'}
 
 [`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.disabled_options_with)
 
 ## Layout
 
-Choose the arrangement for the space the field occupies. Responsive values follow container width.
+Choose how to arrange the buttons within the field's space.
 
 ### Joined buttons [#grouped]
 
-Join the choices into a segmented control instead of spacing individual buttons apart.
+`grouped` joins the product statuses into a single segmented control.
 
-```rust,standalone_crate {preview="Joined Draft, Active and Archived status buttons with Active selected."}
-# use app::*;
-use crate::models::Product;
-use crate::models::ProductStatus;
-use halogen::form::*;
-use halogen::{HasIcon, HasOptions};
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((ToggleButtons::new(Product::status)
-        .options(ProductStatus::options())
-        .grouped(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/10]{meta='preview="Joined Draft, Active and Archived status buttons with Active selected."'}
 
 [`grouped` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grouped)
 
 ### Option columns [#columns]
 
-Arrange choices in fixed or responsive columns. Numeric counts adapt to leave at least 14 rem per column; `Responsive` uses container thresholds.
+Display order statuses in up to two columns. A numeric count leaves at least 14 rem per column. Use `Responsive` for specific container widths.
 
-```rust,standalone_crate {preview="Five Status buttons in two columns filled across, with Shipped selected."}
-# use app::*;
-use crate::models::Order;
-use crate::models::OrderStatus;
-use halogen::HasOptions;
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((ToggleButtons::new(Order::status)
-        .options(OrderStatus::options())
-        .columns(2),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/11]{meta='preview="Five Status buttons in two columns filled across, with Shipped selected."'}
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.columns)
 
 ### Column filling order [#grid_direction]
 
-Fill across rows with `GridDirection::Row` or down columns with `GridDirection::Column`.
+`GridDirection::Column` fills down before moving across. `GridDirection::Row` fills across each row first.
 
-```rust,standalone_crate {preview="Five Status buttons filling down two columns, with Shipped selected."}
-# use app::*;
-use crate::models::Order;
-use crate::models::OrderStatus;
-use halogen::HasOptions;
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((ToggleButtons::new(Order::status)
-        .options(OrderStatus::options())
-        .columns(2)
-        .grid_direction(GridDirection::Column),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/12]{meta='preview="Five Status buttons filling down two columns, with Shipped selected."'}
 
 [`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grid_direction)
 
 ### Button size [#size]
 
-Select `ActionSize::ExtraSmall`, `Small`, `Medium` or `Large`. The default is `Medium`.
+The default is `ActionSize::Medium`. Choose `ExtraSmall`, `Small` or `Large` to change it. This product field combines large buttons with the full row width.
 
-```rust,standalone_crate {preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."}
-# use app::*;
-# use halogen::HasOptions;
-# use halogen::form::{ActionSize, Form, ToggleButtons};
-# use crate::models::{Product, ProductStatus};
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-ToggleButtons::new(Product::status)
-    .options(ProductStatus::options())
-    .size(ActionSize::Large)
-    .full_width()
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/13]{meta='preview="Three large Status buttons, Draft, Active and Archived, stretched across the form, with Active chosen."'}
 
 [`size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.size)
 
 ### Full-width choices [#full_width]
 
-Stretch the option buttons across the space available to the field.
+Use `full_width` alone to stretch the product status choices at their default size.
 
-```rust,standalone_crate {preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."}
-# use app::*;
-use crate::models::Product;
-use crate::models::ProductStatus;
-use halogen::form::*;
-use halogen::{HasIcon, HasOptions};
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((ToggleButtons::new(Product::status)
-        .options(ProductStatus::options())
-        .full_width(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle_buttons.rs#forms/toggle-buttons/14]{meta='preview="Draft, Active and Archived buttons stretched across the Status field, with Active selected."'}
 
 [`full_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.full_width)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+This [test](../testing/forms.md) submits `OrderStatus::Processing` as staff. It checks the redirect and reloads the order to confirm the status changed.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, OrderStatus, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn the_team_moves_an_order_on(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = Order::factory().create().await?;
-    let processing = FormData::new().set(Order::status, OrderStatus::Processing);
-
-    app.halogen()
-        .update::<OrderResource>(&order.number, processing)
-        .acting_as(&staff)
-        .await
-        .assert_redirect();
-    assert_eq!(Order::find_or_fail(order.id).await?.status, OrderStatus::Processing);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/toggle_buttons.rs#forms/toggle-buttons/15]{meta='title="tests/orders.rs"'}
 
 ## See also
 

@@ -12,143 +12,59 @@ prerequisites:
 filament: RichEditor
 ---
 
-Let admins type a product description together while its saved value still follows the resource update path. Configure [broadcasting](set-up.md) before registering a shared draft store.
+Let two admins edit the same product description and see each other's carets. Their typing goes into a shared draft. The product changes when someone saves the form. Start with [broadcasting](set-up.md).
 
 ## Keep the drafts
 
-`laravel halogen:install --collaboration` generates the draft model and migration:
+Run `laravel halogen:install --collaboration` and apply the migration. The generated `CollaborationDraft` model uses `#[halogen::collaboration_draft]` to implement draft storage.
 
-```rust,standalone_crate {title="src/models/collaboration_draft.rs"}
-use laravel::model::model;
-use laravel::str::Ulid;
-use laravel::time::Timestamp;
+::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/1]{meta='title="src/models/collaboration_draft.rs"'}
 
-/// The draft of a collaborative field of a record, which its open forms write together
-/// until one of them saves.
-#[model(table = "halogen_collaboration_drafts")]
-#[halogen::collaboration_draft]
-pub struct CollaborationDraft {
-    pub id: Ulid,
-    pub panel: String,
-    pub resource: String,
-    pub record_key: String,
-    pub field: String,
-    pub state: Vec<u8>,
-    pub version: i64,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-}
-# fn main() {}
-```
+The panel, resource, record's primary key and field identify a document. `state` holds its bytes. `version` coordinates concurrent updates to those bytes independently of the product's version.
 
-A draft belongs to one panel, resource, primary key and field. Its bytes hold the shared document; its version coordinates concurrent draft updates. The macro implements the model's draft storage queries.
+Import `CollaborationDraft` from `crate::models`. Register it with `Panel::collaboration_drafts` on the broadcasting panel.
 
-Register it on the panel:
+::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/2]{meta='title="src/admin/mod.rs"'}
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::models::{CollaborationDraft, User};
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .broadcasting()
-        .collaboration_drafts::<CollaborationDraft>()
-}
-# fn main() {}
-```
-
-A collaborative field without a registered draft store fails the boot check.
+The panel fails its boot check if a collaborative field has no draft store.
 
 ## Make a field collaborative
 
-Add `collaborative` to the product's rich editor:
+In `ProductResource::form`, enable `RichEditor::collaborative` on `Product::description`. `ProductStatus` supplies the status buttons. Selecting **Archived** disables the full-width editor. The table still searches by product name.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, RichEditor, TextInput, ToggleButtons, field};
-use halogen::HasOptions;
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/3]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, ProductStatus};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            ToggleButtons::new(Product::status).options(ProductStatus::options()),
-            // Admins write a description together, until the product is archived.
-            RichEditor::new(Product::description)
-                .collaborative()
-                .disabled_when(field(Product::status).eq("archived"))
-                .column_span_full(),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The shared document merges typing and selections, and carets identify other participants. Client events carry caret identity; disabling those events removes carets while document synchronization continues. Editors inside repeater and builder items remain plain editors.
+Participants see one document with shared selections and carets. Disabling client events removes carets but leaves document synchronization running. Editors in repeater and builder items stay independent.
 
 ## Save through the normal update
 
-The draft starts from the saved value when absent. Synchronizing it doesn't update the product. **Save** submits the shared field with the rest of the form through authorization, validation and version checks.
+The first editor starts a missing draft with the saved description. **Save** sends the shared value with the other fields. The resource checks authorization, validation and the record version before writing.
 
-Collaborative typing doesn't initiate autosave. A manual save, or an autosave initiated by another field, still includes its value. Other open forms receive the committed result through their saved-record merge.
+Collaborative typing alone won't trigger autosave. An autosave triggered by another field includes the shared value. Other open forms [merge the saved record](presence.md#take-the-others-saves).
 
 ## Decide who joins
 
-Joining requires update access to the scoped record, an unlocked form and a field writable on Edit. The server evaluates field conditions against saved values on every sync, attachment upload and subscription.
+An editor needs update access to the scoped product, an unlocked form and a field writable on Edit. The server checks the saved record on each subscription, sync and attachment upload.
 
-The sample excludes archived products when their saved status makes the field disabled. Changing an unsaved status doesn't change the server's participation check. A refused participant receives a plain editor and still meets ordinary access checks when saving.
+For example, a saved archived status prevents participation. Changing the status locally doesn't change that check. A user who can't join gets a plain editor subject to the usual save checks.
 
 ## Attach images in a shared document
 
-Uploads belong to the record so another participant can save them. After storage, the server replaces upload tokens in the draft with stored paths and display URLs. Subsequent saves send paths rather than consumed tokens. Each browser resolves saved attachments through its own authorized page data.
+An upload belongs to the record, so a colleague can save an image you added. After storage, the server replaces draft upload tokens with stored paths and display URLs. Later saves submit the paths. Each browser gets attachment URLs through its own authorized page data.
 
 ## Keep or prune old drafts
 
-`halogen:prune` removes drafts idle for 30 days. Configure another positive retention span after the store:
+`halogen:prune` removes drafts after 30 days of inactivity by default. To keep them for a week, import `laravel::time::ToSpan` and set `collaboration_draft_retention` after registering the store.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-use laravel::time::ToSpan;
+::include[../../../rust/examples/shop/src/docs/realtime/collaborative_editing.rs#realtime/collaborative-editing/4]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::{CollaborationDraft, User};
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .broadcasting()
-        .collaboration_drafts::<CollaborationDraft>()
-        .collaboration_draft_retention(7.days())
-}
-# fn main() {}
-```
-
-A nonpositive span panics while building the panel. Opening after pruning starts from the saved record again.
+A zero or negative span panics during panel construction. After pruning, the next editor starts with the saved description.
 
 ## Know the limits
 
-The field's collaboration route serves and merges its document, relaying updates over its private channel. Oversized relays prompt a document fetch. **Undo** and **Redo** affect the participant's own edits.
+The field's collaboration route merges the document and relays updates on a private channel. If an update exceeds the relay limit, browsers fetch the missing state. **Undo** and **Redo** affect only the participant's own changes.
 
-Without broadcasting or a configured Reverb connection the field behaves as a plain rich editor. The resource's concurrent-save check still protects submitted records.
+Without broadcasting and a configured Reverb connection, the field works as an ordinary rich editor. The resource still checks for concurrent saves.
 
 ## See also
 

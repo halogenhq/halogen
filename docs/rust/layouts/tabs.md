@@ -12,52 +12,19 @@ prerequisites:
 filament: Tabs
 ---
 
-`Tabs` displays one group's fields or entries at a time and identifies invalid groups after a failed save.
+Use `Tabs` to let users switch between groups of fields or entries in any order. A failed save opens a tab with errors and marks the error count on its label.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description."}
-# use app::*;
-use halogen::Icon;
-use halogen::form::{Form, KeyValue, RichEditor, Select, Tab, Tabs, TextInput};
-use halogen::table::{Table, TextColumn};
+`ProductResource::form` opens on **Details**, where users choose a category and edit the description. **Pricing** groups price, SKU and stock. **Specifications** uses `KeyValue` for pairs of names and values.
 
-use crate::models::{Category, Product, ProductPolicy};
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form in three tabs, Details, Pricing and Specifications, open on Details with its name, slug, category and description."'}
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Tabs::new()
-            .tab(Tab::new("Details").icon(Icon::Info).schema((
-                TextInput::new(Product::name).required().max_length(255),
-                TextInput::new(Product::slug).required().unique(),
-                Select::relationship(Product::category_id, Category::name).required(),
-                RichEditor::new(Product::description),
-            )))
-            .tab(Tab::new("Pricing").icon(Icon::Tag).columns(3).schema((
-                TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-                TextInput::new(Product::sku).required().max_length(32).unique(),
-                TextInput::new(Product::stock).min_value(0).suffix("units"),
-            )))
-            .tab(Tab::new("Specifications").icon(Icon::Package).schema((
-                KeyValue::new(Product::specifications).key_label("Specification"),
-            ))),))
-    }
+**Binds to:** The enclosing form or infolist's model. Each tab here edits the same `Product`. Its name identifies the record and supplies the searchable table column.
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+**Compiles only on:** Children that match the enclosing form or infolist component trait and model.
 
-**Binds to:** the containing form or infolist model. **Compiles only on:** each tab's child components matching that context.
-
-Tab labels use the contract naming rule for keys in `?tab=`. A failed save reveals a tab with invalid fields and its label announces the error count. Switching tabs doesn't write data.
+Changing tabs keeps unsaved values in the form. On a resource page, `?tab=pricing` opens **Pricing** directly. Use a [wizard](wizard.md) if moving forward requires validation.
 
 ## Options
 
@@ -79,253 +46,131 @@ Tab labels use the contract naming rule for keys in `?tab=`. A failed save revea
 | [Placement](#placement) | `column_span / column_span_full / column_start / column_order` | Responsive values | Place the tab group. |
 | [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Restrict tabs and fields. |
 
-Child fields retain [Field basics](../forms/field-basics.md). Visibility follows [section rules](section-and-fieldset.md#visibility).
+See [Field basics](../forms/field-basics.md) for individual inputs and [Section visibility](section-and-fieldset.md#visibility) for inherited restrictions.
 
 ## Navigation and appearance
 
-
 ### Tabs [#tab]
 
-Append a `Tab` in display order. Empty or policy-hidden tabs disappear.
+Call `Tabs::tab` once per group in display order. Tabs with no visible content drop out of the list.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.tab).
 
 ### Vertical navigation [#vertical]
 
-Place labels beside content from the medium viewport breakpoint; narrow views keep a scrolling horizontal strip.
+`Tabs::vertical` puts **Details** and **Pricing** beside their content at the medium viewport breakpoint. Narrow screens keep a horizontal strip users can scroll.
 
-```rust,standalone_crate
-# use app::*;
-use crate::models::Product;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Tabs::new()
-        .vertical()
-        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/2]
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.vertical).
 
 ### Initial selection [#active_tab]
 
-Select a one-based position when the URL has no selection. A missing or inaccessible position falls back to the first visible tab.
+`Tabs::active_tab` counts positions starting at one. This product form opens on **Pricing** when the URL names no tab. A missing or inaccessible position falls back to the first visible tab.
 
-```rust,standalone_crate {preview="Details and Pricing tabs open on Pricing, with Price 249.00."}
-# use app::*;
-use crate::models::Product;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Tabs::new()
-        .active_tab(2)
-        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/3]{meta='preview="Details and Pricing tabs open on Pricing, with Price 249.00."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.active_tab).
 
 ### Container [#without_container]
 
-Remove the enclosing box when a section or card already frames the tabs.
+If a section already frames the product fields, use `Tabs::without_container` to leave out the box around the tabs.
 
-```rust,standalone_crate {preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."}
-# use app::*;
-use crate::models::Product;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Tabs::new()
-        .without_container()
-        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/4]{meta='preview="Details and Pricing tabs without a surrounding box, open on the Name input holding Aria Wireless Headphones."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.without_container).
 
 ### Remembered selection [#persist_tab]
 
-Remember the browser’s last selection when the URL names none. An explicit query selection takes precedence.
+`Tabs::persist_tab` remembers the user's choice in the browser. A link with an explicit `tab` query value takes precedence.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.persist_tab).
 
 ### Inline labels [#inline_label]
 
-Inherit labels beside their controls from 24rem of field space.
+`Tabs::inline_label` applies to both tabs. In **Details**, the name label moves beside the input once the field has 24rem.
 
-```rust,standalone_crate {preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."}
-# use app::*;
-use crate::models::Product;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Tabs::new()
-        .inline_label()
-        .tab(Tab::new("Details").schema((TextInput::new(Product::name),)))
-        .tab(Tab::new("Pricing").schema((TextInput::new(Product::price),))),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/5]{meta='preview="Details and Pricing tabs with the Name label beside Aria Wireless Headphones."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.inline_label).
 
 ## Individual tabs
 
-
 ### Tab label [#tabnew]
 
-`Tab::new` takes the visible label. Its key uses the contract’s language-neutral name splitting and kebab-case joining.
+Pass a distinct label to `Tab::new`. Halogen splits its words and joins them in kebab case for the URL key. **Product details** becomes `product-details`.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.new).
 
 ### Tab content [#tabschema]
 
-Append children with `schema`. Child values remain part of the same form even when another tab is selected.
+`Tab::schema` appends the fields or entries. Switching to **Details** keeps any price the user entered in **Pricing**.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.schema).
 
 ### Tab columns [#tabcolumns]
 
-Set a child grid with one-column default spans. Without explicit columns, the tab inherits the form’s grid.
+`Tab::columns` gives **Pricing** its own grid with one column per field by default. Tabs without a column count inherit the form's grid.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.columns).
 
 ### Tab icon [#tabicon]
 
-Place an icon before the label. The text label remains the tab’s accessible name.
+`Tab::icon` puts an icon before the label, such as `Icon::Tag` for **Pricing**. The label still names the tab for screen readers.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.icon).
 
 ### Badge [#tabbadge]
 
-Add supporting text after the label.
+`Tab::badge` adds text after the label. The product form marks **Details** as **Public** without changing its URL key.
 
-```rust,standalone_crate {preview="A Details tab with a Public badge above the product Name input."}
-# use app::*;
-use crate::models::Product;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Tabs::new().tab(
-        Tab::new("Details")
-            .badge("Public")
-            .schema((TextInput::new(Product::name),)),
-    ),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/6]{meta='preview="A Details tab with a Public badge above the product Name input."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge).
 
 ### Badge color [#tabbadge_color]
 
-Choose a semantic color for the otherwise gray badge.
+The badge starts gray. Pass `Color::Success` to `Tab::badge_color` for a green **Public** badge.
 
-```rust,standalone_crate {preview="A Details tab with a green Public badge above the product Name input."}
-# use app::*;
-use crate::models::Product;
-use halogen::Color;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Tabs::new().tab(
-        Tab::new("Details")
-            .badge("Public")
-            .badge_color(Color::Success)
-            .schema((TextInput::new(Product::name),)),
-    ),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/7]{meta='preview="A Details tab with a green Public badge above the product Name input."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_color).
 
 ### Relationship count [#tabbadge_count]
 
-Pass a typed relation to count its current form items as the user edits them.
+In a `Form<Order>`, give `Tab::badge_count` and `Repeater::has_many` the same `Order::items` relation. Each `Form<OrderItem>` holds a product, quantity and unit price.
 
-```rust,standalone_crate {preview="An Items tab with a badge of 2 above the order’s two item forms."}
-# use app::*;
-use crate::models::Order;
-use crate::models::{OrderItem, Product};
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((Tabs::new().tab(
-        Tab::new("Items")
-            .badge_count(Order::items)
-            .schema((Repeater::has_many(Order::items).schema(
-                |item: Form<OrderItem>| {
-                    item.components((
-                        Select::relationship(OrderItem::product_id, Product::name),
-                        TextInput::new(OrderItem::quantity),
-                        TextInput::new(OrderItem::unit_price).prefix("$"),
-                    ))
-                },
-            ),)),
-    ),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/8]{meta='preview="An Items tab with a badge of 2 above the order’s two item forms."'}
+
+The badge counts rows as the user adds or removes them. Changing the quantity in one row leaves the count alone.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.badge_count).
 
 ## Restrictions
 
-
 ### Placement [#placement]
 
-The group accepts fixed or responsive span, start and visual order. Use `column_span_full()` to fill a row.
+Place the entire group with `column_span`, `column_start` and `column_order`. Pass responsive values to vary the layout or use `column_span_full` for the whole row.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tabs.html#method.column_span).
 
 ### Visibility [#visibility]
 
-Restrict a tab or the whole group with operation, expression and ability setters. Denied fields and their values are omitted; forged saves cannot write them.
+Apply an operation, expression or ability to `Tabs` or a single `Tab`. In this order form, `Tab::visible_for` checks `User::is_admin` before showing **Totals**.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::form::*;
-use crate::models::{Order, User};
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
+::include[../../../rust/examples/shop/src/docs/layouts/tabs.rs#layouts/tabs/9]
 
-Tabs::new()
-    .tab(Tab::new("Order").schema((TextInput::new(Order::number).required(),)))
-    .tab(
-        Tab::new("Totals")
-            .visible_for(|user: &User| user.is_admin())
-            .schema((TextInput::new(Order::total).prefix("$").required(),)),
-    )
-# ,)) }
-# fn main() {}
-```
+Staff see **Order** only. The server omits the denied total and prevents staff from writing it.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Tab.html#method.visible_for).
 
 ## Testing
 
-Server tests assert field errors and denied writes; browser tests check which tab opens and receives focus:
+`a_product_needs_a_name` submits an empty name as an admin. It addresses the product by slug and checks for a 422 response with an error on `name`.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/layouts/tabs.rs#layouts/tabs/10]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn a_product_needs_a_name(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-
-    app.halogen()
-        .update::<ProductResource>(&product.slug, FormData::new().set(Product::name, ""))
-        .acting_as(&admin)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["name"]);
-    Ok(())
-}
-```
+In a browser, submit the form from **Pricing** with an empty name. Check that **Details** opens and the name field receives focus.
 
 ## See also
 

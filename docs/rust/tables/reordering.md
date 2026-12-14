@@ -12,96 +12,37 @@ prerequisites:
 filament: reorderable
 ---
 
-Let the shop's admins drag the categories into the order the store's menu shows them in, and keep that order in each category's `position` column.
-
-Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md), and give the model an integer column for the position. Shop's `Category` has `position: i32`.
+Let admins arrange the store menu by dragging categories. Give `Category` an integer position and use that position for both the [resource list](index.md) and the storefront.
 
 ## Make the table reorderable
 
-Pass the position column to `Table::reorderable`. The table lists its records by that column, all on one page, since the user orders the whole list.
+In `CategoryResource`, call `Table::without_pagination` so the list can show the complete order. Sort by `Category::position` alone and give `Table::reorderable` the same column.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/1]{meta='title="src/admin/resources/categories.rs"'}
 
-use crate::models::{Category, CategoryPolicy};
+**Binds to:** `i16`, `i32` or `i64`. Shop uses `i32`. A text position fails compilation with “can't keep an order in a column of type `String`”.
 
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required(),))
-    }
+Choose **Reorder records** to replace selection and row links with handles. Drag a handle or press `Space` or `Enter` to pick up a row. Move it with the arrow keys. Press `Space` or `Enter` to drop it, or `Escape` to cancel. A screen reader announces each step. **Finish reordering** restores the usual controls.
 
-    fn table(table: Table<Category>) -> Table<Category> {
-        table
-            .columns((TextColumn::new(Category::name),))
-            .without_pagination()
-            .default_sort(Category::position, SortDirection::Asc)
-            .reorderable(Category::position)
-    }
-}
-# fn main() {}
-```
-
-The list's toolbar shows **Reorder records**. It turns each row's leading cell into a handle and sets the selection and the row links aside; **Finish reordering** brings them back. A pointer drags a row by its handle. From the keyboard, Space or Enter on a handle picks the row up, the arrow keys move it, Space or Enter drops it and Escape puts it back, and a screen reader announces each step.
-
-When a row drops, the list shows the order at once and sends the route key of every record, in that order, to `POST /admin/categories/reorderings`. The first record takes position 1, the next 2, and so on. If the server refuses, the list returns to the order it had.
-
-**Binds to:** an `i16`, `i32` or `i64` column. Any other type fails to compile with “can't keep an order in a column of type `String`”.
+Dropping a row sends all route keys in display order to `POST /admin/categories/reorderings`. Positions start at 1. The list shows the move immediately and restores the prior order on failure.
 
 ## Decide who may reorder
 
-Define the policy's `reorder` ability, which takes the user and no record. A reorderable resource whose policy lacks it fails to compile, and the compiler's help names `pub fn reorder(user: &User)`.
+Add `reorder` to the category policy. It takes `&User` alone and returns the `Access` decision from `keeps_catalog`. A missing ability fails compilation. The compiler suggests `pub fn reorder(user: &User)`.
 
-```rust,standalone_crate {title="src/models/category.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/2]{meta='title="src/models/category.rs"'}
 
-use crate::models::{User, keeps_catalog};
-
-pub struct CategoryPolicy;
-
-#[policy]
-impl CategoryPolicy {
-    pub fn reorder(user: &User) -> Access {
-        keeps_catalog(user)
-    }
-}
-# fn main() {}
-```
-
-A user the policy denies sees no **Reorder records**, and the server answers their request with `403`. A table that is [read-only for the user](layout.md#make-a-table-read-only-for-some-users) does the same.
+Users denied by the policy or restricted to a [read-only table](layout.md#make-a-table-read-only-for-some-users) see no reorder button. Their requests return `403`.
 
 ## Count positions down
 
-Call `reorder_direction(SortDirection::Desc)` when the first record holds the highest position, as in a list read from the top of a ranking down. The default sort follows the direction.
+For a ranking, set both the default sort and `Table::reorder_direction` to `SortDirection::Desc`. This `table` function gives the first category the number of categories and the last category position 1.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{SortDirection, Table, TextColumn};
-use crate::models::*;
-
-fn table(table: Table<Category>) -> Table<Category> {
-    table
-        .columns((TextColumn::new(Category::name),))
-        .without_pagination()
-        .default_sort(Category::position, SortDirection::Desc)
-        .reorderable(Category::position)
-        .reorder_direction(SortDirection::Desc)
-}
-# fn main() {}
-```
-
-The first of `count` records then takes position `count`, and the last takes 1.
+::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/3]
 
 ## What the panel checks at boot
 
-The panel refuses to boot when a reorderable table can't show the whole order in it:
+Halogen checks that every record can appear in position order.
 
 | Boot error | Fix |
 |---|---|
@@ -110,75 +51,39 @@ The panel refuses to boot when a reorderable table can't show the whole order in
 | ``CategoryResource keeps its order in `position`, so it lists its records by it: set `default_sort(..::position, SortDirection::Asc)` alone as the table's default sort`` | Sort by the position column alone, in the reorder direction. |
 | ``CategoryResource's `reorder_direction(..)` orders nothing: add `reorderable(..)` to the table`` | Add `reorderable`, or remove the direction. |
 
-A relation manager's table can't be reorderable and fails to compile: reorder the related records in their own resource. Nor can a resource whose records come from a [custom data store](custom-data.md), since the positions are written through the model's query.
+Reorder related records in their own resource. A reorderable relation manager fails compilation. A [custom record store](../resources/record-stores.md) can't reorder through a model query.
 
 ## When the list's order is out of view
 
-**Reorder records** is disabled while the list has a search, a filter, a tab, a group or a sort of the user's, with the hint “Clear the search, filters and sort to reorder”. Each of them hides records or shows them in another order, and the server writes the position of every record.
+A search, filter, tab, group or user sort can hide records or rearrange them. The button stays disabled with the hint “Clear the search, filters and sort to reorder”.
 
-The request names every record of the resource's scope once. The server refuses:
+Send each key in scope once. Missing or repeated keys and requests above `max_selectable_records` return `422` with an error on `keys`. A key outside the user's scope returns `404`.
 
-- a key that's missing or repeated, or more keys than the table's `max_selectable_records`, with `422` and an error on `keys`;
-- a key that matches no record of the user's scope, with `404`;
-- a list whose records changed since it loaded, because someone added or deleted one. Nothing is written, and the user sees “The list changed since it loaded. Reorder it again.”
+If someone added or removed a record since the list loaded, Halogen writes nothing. The user sees “The list changed since it loaded. Reorder it again.”
 
 ## What the write guarantees
 
-The server locks the listed records and writes their positions in one transaction, so two users who reorder at once can't interleave their positions. It writes only the positions that change.
+The server locks the records in one transaction so concurrent requests can't interleave positions. It updates only changed positions and sets `updated_at`. Query updates skip the model's `updating` hook and model events.
 
-Each position is written with an update query on the model, since a list's order isn't an edit of the record: the model's `updating` hook and model events don't run, and the query sets `updated_at`. Halogen dispatches its [`RecordUpdated` event](../reference/events.md) for each record whose position changed, with the position before and after, so the activity log, the panel's broadcasts and your listeners see the change.
+Halogen dispatches [`RecordUpdated`](../reference/events.md) with the old and saved position for each change. Listeners, activity logs and broadcasts can use those values.
 
 ## Run code around the write
 
-Declare `before_reorder` and `after_reorder` in the resource to run code in the same transaction. Each takes the records in their order and the user; `after_reorder` sees the positions written. An error from either rolls the whole reorder back, and either one without `reorderable` in the table fails to compile.
+Use `before_reorder` or `after_reorder` on the resource. Both receive the ordered records and the user inside the transaction. An error rolls back the reorder. Either hook requires `reorderable` at compile time.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{SortDirection, Table, TextColumn};
-use halogen::Notification;
+Here `after_reorder` receives `&[Category]` with the saved positions. It sends a notification naming the category that opens the menu if the list has a first record.
 
-use crate::models::{Category, CategoryPolicy, User};
-
-#[halogen::resource(model = Category, policy = CategoryPolicy)]
-impl CategoryResource {
-#     fn form(form: Form<Category>) -> Form<Category> {
-#         form.components((TextInput::new(Category::name),))
-#     }
-#     fn table(table: Table<Category>) -> Table<Category> {
-#         table
-#             .columns((TextColumn::new(Category::name),))
-#             .without_pagination()
-#             .default_sort(Category::position, SortDirection::Asc)
-#             .reorderable(Category::position)
-#     }
-    fn after_reorder(categories: &[Category], _user: &User) -> laravel::Result<()> {
-        if let Some(first) = categories.first() {
-            Notification::new(format!("{} opens the store's menu", first.name)).send()?;
-        }
-        Ok(())
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/4]{meta='title="src/admin/resources/categories.rs"'}
 
 ## Show the same order on the store
 
-Order the store's own queries by the column, so the menu lists the categories as the team arranged them:
+In the storefront, return `laravel::Result<Vec<Category>>` from `menu`. Order the query by ascending position to match the first resource declaration.
 
-```rust,standalone_crate {title="src/http/menu.rs"}
-# use app::*;
-use crate::models::Category;
-
-async fn menu() -> laravel::Result<Vec<Category>> {
-    Category::query().order_by(Category::position.asc()).get().await
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/5]{meta='title="src/http/menu.rs"'}
 
 ## Test reordering
 
-The panel's test kit sends the request the list sends: `panel.reorder::<CategoryResource>([3, 1, 2])` posts those route keys in that order, as the user the test acts as. [Test tables](../testing/tables.md) sets the panel's tests up.
+Use `panel.reorder::<CategoryResource>([3, 1, 2])` to submit route keys as the acting user. Check the saved positions, then try a staff user and check that the order survives denial. [Test tables](../testing/tables.md) covers setup.
 
 ## See also
 

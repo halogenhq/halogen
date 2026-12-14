@@ -12,51 +12,41 @@ prerequisites:
 filament: Breadcrumbs
 ---
 
-Show users where a record page sits and give them links back to its list. Start with [resource labels and URLs](../resources/labels-and-urls.md), which supply the trail's names.
+On an order's Edit page, users can follow **Orders** back to the list. The [resource's labels and record titles](../resources/labels-and-urls.md) supply the names along the way.
 
 ## Read the generated trail
 
-| Page | Default trail |
+| Orders page | Default trail |
 |---|---|
-| List | No trail |
-| Create | Orders, Create |
-| Edit | Orders, record title, Edit |
-| View | Orders, record title, View |
+| List | None |
+| Create | Orders → Create |
+| Edit | Orders → record title → Edit |
+| View | Orders → record title → View |
 
-The record's title names its crumb: what the resource's `record_title` gives the record, or else its `record_title_attribute`, or its route key. An Edit page's record crumb links to View when the user may view the record. The last crumb's words come from `resources.pages.*.breadcrumb` in the catalog.
+Halogen tries `record_title` first, then `record_title_attribute`, then the route key. On Edit, the record title links to View if the user may open it.
 
-A cluster prepends its breadcrumb. A nested resource prepends its parent list and record. Record pages start with their resource list and record. Generated links follow the request's tenant and panel.
+A cluster adds its own crumb at the start. A nested resource adds the parent list and parent record. Record pages start with the resource list and the record. Links stay in the panel and tenant that served the page.
 
 ## Change the wording
 
-Set the cluster's `breadcrumb` argument to name its leading crumb. The resource's labels name the list crumb, and [its record titles](../resources/labels-and-urls.md#name-individual-records) the record crumb. A resource's [`page_heading`](../resources/labels-and-urls.md#word-the-page-headings) replaces the last crumb of one of its pages through `PageHeading::breadcrumb`, for the user and the record. Reword the Create, Edit and View crumbs of every resource with `Panel::translations` rather than wording a trail for each resource.
+Set `breadcrumb` on the cluster to change its leading text. For a list, change the resource labels. For an order, set the [record title](../resources/labels-and-urls.md#name-individual-records).
+
+To change the last crumb for one page, call `PageHeading::breadcrumb` in the resource's [`page_heading`](../resources/labels-and-urls.md#word-the-page-headings). You can use the user and record to choose the text. For a panel-wide change, override the `resources.pages.*.breadcrumb` keys with [`Panel::translations`](languages.md).
 
 ## Choose placement
 
-Trails appear in the top bar unless top navigation occupies it or the bar is absent. In those layouts, they appear above content. Long trails truncate. Below 640 pixels the trail becomes one back link to its first linked crumb, such as **Back to Orders**.
+The top bar holds the trail. If you use top navigation or remove the bar, the trail moves above the content. Long trails truncate. Below 640 pixels, users see one back link to the first linked crumb, such as **Back to Orders**.
 
 ## Remove trails from the panel
 
-Call `without_breadcrumbs()` on the panel:
+Chain `Panel::without_breadcrumbs` after selecting the renderer in the panel declaration.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use halogen::Panel;
-# use halogen_react::React;
-# use crate::models::User;
-# use crate::policies::AdminPolicy;
-# pub fn panel() -> Panel<User> {
-Panel::new(AdminPolicy::view_panel)
-    .renderer::<React>()
-    .without_breadcrumbs()
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/breadcrumbs.rs#panels/breadcrumbs/1]{meta='title="src/admin/mod.rs"'}
 
-Headings and navigation remain. Error pages follow this setting too. Test both record and nested pages when changing labels, so that the links keep identifying the right parent.
+This removes trails on error pages too. Page headings and navigation stay visible. Check a nested record as well as a top-level record when testing your labels.
 
 ## See also
 
-- How-to: [Group resources in a cluster](clusters.md)
-- Explanation: [Page kinds](../pages/index.md)
-- Testing: [Browser tests](../testing/browser-tests.md)
+- **How-to** [Group resources in a cluster](clusters.md)
+- **Explanation** [Page kinds](../pages/index.md)
+- **Testing** [Browser tests](../testing/browser-tests.md)

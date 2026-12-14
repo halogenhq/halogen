@@ -12,57 +12,41 @@ prerequisites:
   - concepts/writes
 ---
 
-Realtime keeps the team's open pages connected to committed records. A broadcast identifies a change; each recipient reloads through their own scoped query and policies.
-
-Choose between refreshing saved records and sharing a draft. Lists, widgets and forms follow saved data. Collaborative rich text shares typing inside a draft, while discussions store messages beside a record or page.
+Choose when teammates should see each other's work. A shipping list usually needs committed changes. Two people writing a product description may need to see each keystroke. A discussion keeps their conversation alongside the record.
 
 ## Connected pages
 
-Enable broadcasting on a panel:
+Call `Panel::broadcasting` on the panel that serves the team. This `panel` function keeps Shop's `AdminPolicy::view_panel` access check and React renderer.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/realtime/index.rs#realtime/index/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Connect Reverb and run a queue worker. Open lists and edit forms subscribe to the channels they need. A widget declares which models affect it. Table widgets and navigation badges follow their resources.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .broadcasting()
-}
-# fn main() {}
-```
-
-Configure Reverb and a queue worker using [Set up broadcasting](set-up.md). Lists and edit forms then subscribe to the relevant channels. Widgets declare their source models; table widgets and navigation badges follow their resources.
-
-A broadcasting panel without a configured Reverb connection polls lists every 15 seconds. Explicit widget and table polling can cover data changed outside the panel. A configured socket disconnecting doesn't activate that fallback.
+With broadcasting enabled and no Reverb connection configured, lists poll every 15 seconds by default. A disconnected socket doesn't start polling. For changes outside the panel, such as a storefront checkout, choose an application event or a polling interval.
 
 ## Saved values and drafts
 
-Lists collect changes behind a refresh pill unless automatic refresh is enabled. Edit forms merge saved values into untouched fields and preserve local edits. Conflicting fields require review before a save can safely replace them.
+A list collects updates until the user chooses **Refresh**, unless you enable automatic refresh. Edit forms take saved changes to untouched fields. They keep local edits and flag conflicts for review.
 
-Collaborative rich text uses a persisted shared draft. A normal resource save still validates and authorizes the final field value. Discussions have their own messages, replies and access checks. Activity logging records committed operations independently of broadcasting.
+A collaborative rich editor persists the shared draft separately. Saving still checks access and validates the record. Discussions store messages and replies with their own access checks. The activity log can track committed operations independently of broadcasting.
 
 ## Why it works this way
 
-Sending record values to every subscriber would require a separate projection for each recipient. Identifier-only notifications let the ordinary request path apply the reader's field visibility, scope and current access. The list's refresh pill also lets users control when rows move during selection.
+A colleague may see different orders or different fields on the same order. A change event identifies what changed. Each browser requests the data again under its user's scope and policy. The refresh control also keeps rows still while someone selects them.
 
-Read [The life of a write](../concepts/writes.md) for the events that drive these updates.
+[The life of a write](../concepts/writes.md) explains when the panel dispatches the events.
 
 ## Guides
 
-- [Set up broadcasting](set-up.md)
-- [Keep lists, records and widgets live](live-data.md)
-- [Show who else is editing](presence.md)
-- [Write rich text together](collaborative-editing.md)
-- [Discuss records and pages](discussions.md)
+- [Set up broadcasting](set-up.md) to connect the panel and worker.
+- [Keep lists, records and widgets live](live-data.md) to choose when to reload.
+- [Show who else is editing](presence.md) to coordinate changes to one order.
+- [Write rich text together](collaborative-editing.md) to share a draft.
+- [Discuss records and pages](discussions.md) to add threads and mentions.
 
 ## Reference
 
-- [Broadcast wire data](../../shared/broadcasts.md)
+- [Channels, events and broadcast payloads](../../shared/broadcasts.md)
 
 ## See also
 

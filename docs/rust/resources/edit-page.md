@@ -12,294 +12,67 @@ prerequisites:
 filament: CreateRecord, EditRecord
 ---
 
-Give record editors an appropriate save destination, confirmation and form layout, and prevent saves when the record's state requires it.
-
-Define the resource's [form](../forms/index.md) first. [The life of a write](../concepts/writes.md) explains the checks repeated on every save. Creation has its own [Create page guide](create-page.md).
+After **Save changes**, you can keep the editor on the record or send them to another page. You can also lock the [form](../forms/index.md) when an order reaches its final state. The server checks the lock during [the write](../concepts/writes.md).
 
 ## Choose save destinations
 
-Redirect hooks return a `ResourcePage` using the model's route-key type. This save hook returns customer editors to List:
+Edit stays on the record by default. To return to the customer list, have `edit_page_redirect` return `ResourcePage::Index`. The `i64` in the return type matches the customer's route key.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::ResourcePage;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/1]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy};
+To apply a choice across resources, set both redirects in your panel builder. With `User` and `AdminPolicy` in scope, this sends [Create](create-page.md) to View and Edit to List.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn edit_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
-        ResourcePage::Index
-    }
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/2]{meta='title="src/admin/mod.rs"'}
 
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-For Edit, implement `edit_page_redirect(record)` with the same return shape. Edit stays on the record by default. Set panel defaults when several resources should share a destination:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use crate::models::User;
-# use crate::policies::AdminPolicy;
-use halogen::{Panel, RedirectPage};
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .resource_create_page_redirect(RedirectPage::View)
-        .resource_edit_page_redirect(RedirectPage::Index)
-}
-# fn main() {}
-```
-
-Resource hooks override those defaults. An unavailable destination falls back through Edit, View and Index. Section saves and autosaves remain on Edit.
+The resource's hook takes precedence. If a record page is unavailable, Halogen tries Edit, View and finally List. Section saves and autosaves keep the form open.
 
 ## Word the save confirmation
 
-Return a notification or suppress it with `None`:
+Use `saved_notification(product: &Product) -> Option<Notification>` to tell editors when a change is visible in the store. The **Product saved** toast includes the name for every product and a longer message for active products.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{Notification, Status};
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/3]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, ProductStatus};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn saved_notification(product: &Product) -> Option<Notification> {
-        let body = match product.status {
-            ProductStatus::Active => {
-                format!("{} is live: the store shows this version.", product.name)
-            }
-            _ => product.name.clone(),
-        };
-        Some(Notification::new("Product saved").status(Status::Success).body(body))
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-`saved_notification` receives the saved record synchronously. The default is **Saved.** Messages sent from hooks appear alongside it. [Notification options](../notifications/reference.md) covers content and actions.
+This synchronous hook replaces **Saved.** Return `None` to suppress the confirmation. Other [notifications](../notifications/reference.md) sent by hooks still appear.
 
 ## Constrain the form [#narrow-a-short-form]
 
-Limit card width in `form`:
+For a customer form with three fields, call `Form::max_width` before adding the components.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Customer, CustomerPolicy};
-use halogen::Width;
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/4]{meta='title="src/admin/resources/customers.rs"'}
 
-# #[halogen::resource(model = Customer, policy = CustomerPolicy)]
-# impl CustomerResource {
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.max_width(Width::FourExtraLarge).components((
-        TextInput::new(Customer::name).required().max_length(255),
-        TextInput::new(Customer::email).email().required().unique(),
-        TextInput::new(Customer::country).required().max_length(100),
-    ))
-}
-#     fn table(table: Table<Customer>) -> Table<Customer> {
-#         table.columns((TextColumn::new(Customer::name),))
-#     }
-# }
-# fn main() {}
-```
+`Width::FourExtraLarge` limits the cards and the column used by Edit's relation managers. View shares that width when it displays the form. An infolist has its own layout.
 
-Edit managers share this content column. View's read-only form also uses it; an infolist controls its own layout.
-
-Edit lives at `/admin/orders/10263/edit`. Its action bar offers **Save changes** and **Cancel**, marks unsaved input and remains visible below long forms. `Cmd+S` or `Ctrl+S` saves. `without_sticky_form_actions` moves buttons below the form. A pending save shows progress and prevents duplicate submission.
+The action bar shows unsaved changes and keeps **Save changes** and **Cancel** in view. Use `without_sticky_form_actions` to move it below the fields. Users can save with `Cmd+S` or `Ctrl+S`. The form shows progress and blocks a second submission while saving.
 
 ## Add header actions
 
-Replace `edit_header_actions` to expose record operations:
+An order's Edit header offers **View** and **Delete** by default. This resource keeps **Delete** and adds **Cancel order**. The file also defines `CancelOrder`, a record action with no input fields.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The Edit page of order 10265 with a Cancel order button and a menu of more actions in its header, above the order’s Number field."}
-# use app::*;
-use halogen::action::{Actions, DeleteAction};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/5]{meta='title="src/admin/resources/orders.rs" preview="The Edit page of order 10265 with a Cancel order button and a menu of more actions in its header, above the order’s Number field."'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-
-    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<CancelOrder>().add::<DeleteAction>()
-    }
-}
-
-/// Cancels an order that hasn't shipped.
-#[derive(Action)]
-pub struct CancelOrder;
-
-impl Action<OrderResource> for CancelOrder {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::CircleX).requires_confirmation()
-    }
-
-    async fn authorize(_user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(match order.status.is_open() {
-            true => Access::allow(),
-            false => Access::deny("Only a pending or processing order is cancelled."),
-        })
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order.update().status(OrderStatus::Cancelled).await?;
-        Ok(ActionResult::success(format!("Order #{} cancelled.", order.number)))
-    }
-}
-# fn main() {}
-```
-
-The default header has **View** and **Delete**. A replacement must include any defaults you want to retain. Header actions use their own authorization, while the form's save remains the primary operation. [Action placement](../actions/placing-actions.md) covers overflow and supported action kinds.
+The action asks for confirmation. Its `authorize` method accepts pending and processing orders. The handler sets the status to `Cancelled` and returns the order number in the message. See [action placement](../actions/placing-actions.md) for the header's overflow menu.
 
 ## Lock a record's form [#lock-a-records-form]
 
-Return a reason from `form_locked` when the current state forbids form updates:
+Return a reason from `form_locked` to stop edits to shipping details on delivered or cancelled orders. Return `None` for other states.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput, Textarea};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/6]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+Edit pages and modals show the reason and read-only fields. They omit autosave and save shortcuts. The server checks the lock after authorization and before validation. A refusal returns `409` or fails the affected import row.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            TextInput::new(Order::shipping_country).required().max_length(100),
-            Textarea::new(Order::notes).rows(3),
-        ))
-    }
-
-    fn form_locked(order: &Order, _user: &User) -> Option<String> {
-        let reason = match order.status {
-            OrderStatus::Delivered => "This order was delivered, so it can't change.",
-            OrderStatus::Cancelled => "This order was cancelled, so it can't change.",
-            _ => return None,
-        };
-        Some(reason.to_owned())
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Edit and edit modals show read-only fields and the reason. Saving shortcuts and autosave are omitted. The server checks after authorization and before validation, returning `409` on refusal. Import updates fail their row.
-
-The check repeats on the locked row inside the update transaction. Declaring the hook requires update transactions, even when the panel preference is off. It may be async and use the acting user. Policies continue to govern page access and deletion; custom actions authorize their own work.
+Halogen checks again on the locked row inside the update transaction. Declaring this hook requires that transaction even if the panel disables it. The hook can be async and use the acting user. Policies still decide page access and deletion. Actions check their own abilities.
 
 ## Save one section on its own
 
-Put a `SaveSectionAction` in the section footer:
+Give **Pricing & inventory** its own **Save** button with `Section::footer_actions`. Users can save price and stock while they work on the description.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="The Edit page of Pulse Sport Earbuds with a Details section of its name and description, and a Pricing and inventory section with its own Save button."}
-# use app::*;
-use halogen::action::SaveSectionAction;
-use halogen::form::{Form, RichEditor, Section, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/edit_page.rs#resources/edit-page/7]{meta='title="src/admin/resources/products.rs" preview="The Edit page of Pulse Sport Earbuds with a Details section of its name and description, and a Pricing and inventory section with its own Save button."'}
 
-use crate::models::{Product, ProductPolicy};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            Section::new("Details").schema((
-                TextInput::new(Product::name).required().max_length(255),
-                RichEditor::new(Product::description),
-            )),
-            Section::new("Pricing & inventory")
-                .columns(2)
-                .footer_actions([SaveSectionAction])
-                .schema((
-                    TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-                    TextInput::new(Product::stock).min_value(0).suffix("units"),
-                )),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The request sends that section's fields and the record version through the normal update path, including validation, hooks and conflict checks. Other form edits remain unsaved. Use [drafts and autosave](../forms/drafts-and-autosave.md) when the workflow needs automatic persistence.
+`SaveSectionAction` submits those fields and the record version. Validation, hooks and conflict checks still run. Edits in **Details** remain unsaved.
 
 ## Troubleshooting
 
-A lock refusal means the record entered a state your hook excludes; reload to show its reason. A merge dialog means another writer changed the version; follow [concurrent edit handling](stale-saves.md) before retrying.
-
+Reload after a lock refusal to read the reason. If you see a merge dialog, compare the [competing edits](stale-saves.md) before saving again.
 
 ## See also
 

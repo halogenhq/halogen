@@ -13,127 +13,49 @@ prerequisites:
 filament: profile
 ---
 
-Give each user one account page for details, password changes and enrolled factors. Read [schema pages](../pages/schema-pages.md) before implementing its mount and submit handlers.
+Give users one place to edit their details, change their password and manage second factors. The details form is a [schema page](../pages/schema-pages.md) with typed input.
 
 ## Generate the account page
+
+Generate the profile page.
 
 ```sh
 cargo run -- make:halogen-page Profile --profile
 ```
 
-This profile collects the account details and asks for verification when the email changes:
+Shop's `Profile` input holds the name, email and an optional current password. `ProfilePage` uses `AdminPolicy::view_panel` and requires both name and email, each limited to 255 characters.
 
-```rust,standalone_crate {title="src/admin/pages/profile.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::json::{Map, Value};
-use halogen::{ActionResult, Input};
-use laravel::validation::{DatabaseRules, Rule, Rules};
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/users_and_access/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Import `ProfilePage` from `crate::admin::pages`. Register it and enable verified email changes on the panel that selects your renderer.
 
-/// What the profile edits of the logged-in member of the team.
-#[derive(Input, Serialize, Deserialize)]
-pub struct Profile {
-    pub name: String,
-    pub email: String,
-    /// The current password, which a new email needs, and which the page never shows.
-    #[serde(default, skip_serializing)]
-    pub current_password: Option<String>,
-}
+::include[../../../rust/examples/shop/src/docs/users_and_access/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
 
-#[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
-impl ProfilePage {
-    fn components(form: Form<Profile>) -> Form<Profile> {
-        form.components((
-            TextInput::new(Profile::name).required().max_length(255),
-            TextInput::new(Profile::email)
-                .email()
-                .required()
-                .max_length(255),
-            TextInput::new(Profile::current_password)
-                .label("Current password")
-                .password()
-                .current_password()
-                .hint("Needed to change your email address."),
-        ))
-    }
-
-    fn mount(user: &User) -> laravel::Result<Profile> {
-        Ok(Profile {
-            name: user.name.clone(),
-            email: user.email.clone(),
-            current_password: None,
-        })
-    }
-
-    async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
-        if profile.email != user.email {
-            let input = Map::from_iter([
-                (
-                    "current_password".to_owned(),
-                    Value::from(profile.current_password),
-                ),
-                ("email".to_owned(), Value::from(profile.email.as_str())),
-            ]);
-            Rules::new()
-                .field("current_password", [Rule::required()])
-                .field("email", [Rule::unique(User::email).ignore(user.id)])
-                .validate(&input)
-                .await?;
-            halogen::auth::request_email_change(user, &profile.email).await?;
-        }
-
-        user.clone().update().name(profile.name).await?;
-        Ok(ActionResult::success("Profile saved."))
-    }
-}
-# fn main() {}
-```
-
-Register the profile and the email-change flow:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-
-use crate::admin::pages::ProfilePage;
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .email_change_verification()
-        .profile::<ProfilePage>()
-}
-# fn main() {}
-```
-
-`profile::<ProfilePage>()` places the page in the user menu rather than the sidebar. Its URL is `/admin/profile`, or under the selected tenant. The default menu icon is `CircleUser`; the page's label and icon may override it. The same page can list the user's AI clients and personal access tokens, which [Give clients scoped access](../integrations/access.md#let-users-create-tokens) adds to it.
+Users reach **Profile** from the [user menu](../panels/user-menu.md) at `/admin/profile` or under the selected tenant. The page can override the menu label and default `CircleUser` icon. You can also add [client and token management](../integrations/access.md#let-users-create-tokens).
 
 ## Save details through typed input
 
-`mount` reads the authenticated user; `submit` receives that user and validated input. Add any extra attribute to the data type, form, mount and update together. Keep stored secrets out of the data type, since its values reach the browser.
+`mount` copies the signed-in user's name and email and leaves `current_password` empty. The field accepts input but skips serialization. Keep stored secrets out of the values sent to the browser.
 
-`current_password()` validates a supplied password with the shared five-checks-per-minute user budget. Require a value explicitly when the email changes. `request_email_change` leaves the original address stored until verification completes.
+The form's `current_password()` rule checks a supplied password against a shared limit of five checks per user per minute. When the address changes, `submit` requires that password and checks email uniqueness while ignoring the user's own row.
 
-A directly saved replacement address must clear verification. With the verified-address gate enabled, the panel sends the user back to its prompt. Choose [verified email changes](email-change.md) when the original address needs a way to reverse the change.
+`request_email_change` starts [verification](email-change.md). The name can save while the stored email stays in place. To add another attribute, update the input, components, mount and save together.
+
+If you save an address directly, clear `email_verified_at`. The verified-address gate then sends the user to its prompt.
 
 ## Update the password
 
-The profile includes a separate **Update password** section. It posts to `PUT {panel}/password`, checks the current password and validates the replacement and confirmation. A successful change invalidates other sessions while keeping the active device logged in. This section's state and errors are separate from the profile form.
+**Update password** has its own input and errors. It sends `PUT {panel}/password`, checks the current password and validates the replacement and confirmation. Success ends the user's other sessions and keeps this device signed in.
 
 ## Manage second factors
 
-The MFA section lists configured providers and enrollment state. Authenticator setup requires a confirming code and displays recovery codes once. Email setup requires a mailed code. Passkey controls add, name and remove registered authenticators.
+The profile lists each configured provider and its enrollment state. Users confirm an authenticator app with a code and see recovery codes once. Email setup requires a mailed code. Passkey controls let users add, name and remove authenticators.
 
-A panel offering MFA requires a profile at boot. [Configure multi-factor authentication](mfa.md) covers storage, enrollment requirements and challenge limits.
+A panel offering [multi-factor authentication](mfa.md) needs a profile to pass the boot check.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- How-to: [Verify email changes](email-change.md)
-- How-to: [Configure multi-factor authentication](mfa.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **How-to** [Verify email changes](email-change.md)
+- **How-to** [Configure multi-factor authentication](mfa.md)
+- **Testing** [Test account flows](../testing/accounts.md)

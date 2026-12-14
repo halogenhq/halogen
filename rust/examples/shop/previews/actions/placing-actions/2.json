@@ -82,6 +82,46 @@
                                     "required": true
                                 },
                                 {
+                                    "component": "TimePicker",
+                                    "minutesStep": 30,
+                                    "name": "deliver_after",
+                                    "label": "Deliver after",
+                                    "required": false,
+                                    "helperText": "When the customer is home to take the parcel.",
+                                    "withoutSeconds": true,
+                                    "minTime": "08:00:00",
+                                    "maxTime": "20:00:00"
+                                },
+                                {
+                                    "component": "Radio",
+                                    "options": [
+                                        {
+                                            "value": "standard",
+                                            "label": "Standard"
+                                        },
+                                        {
+                                            "value": "express",
+                                            "label": "Express"
+                                        },
+                                        {
+                                            "value": "pickup",
+                                            "label": "Pickup"
+                                        }
+                                    ],
+                                    "name": "shipping_method",
+                                    "label": "Shipping method",
+                                    "required": false,
+                                    "default": "standard"
+                                },
+                                {
+                                    "component": "Checkbox",
+                                    "default": false,
+                                    "name": "gift_wrap",
+                                    "label": "Gift wrap",
+                                    "required": false,
+                                    "helperText": "Ships without its prices on the packing slip."
+                                },
+                                {
                                     "component": "Textarea",
                                     "rows": 3,
                                     "name": "notes",
@@ -301,7 +341,13 @@
                     "searchable": true,
                     "toggleable": false,
                     "card": "title",
-                    "prefix": "#"
+                    "prefix": "#",
+                    "summarizers": [
+                        {
+                            "kind": "count",
+                            "label": "Orders"
+                        }
+                    ]
                 },
                 {
                     "component": "TextColumn",
@@ -398,7 +444,104 @@
                     "format": "dateTime"
                 }
             ],
-            "filters": [],
+            "filters": [
+                {
+                    "component": "DateFilter",
+                    "name": "placed_at",
+                    "label": "Placed"
+                },
+                {
+                    "component": "QueryBuilder",
+                    "name": "builder",
+                    "label": "Segment",
+                    "constraints": [
+                        {
+                            "name": "shipping_country",
+                            "label": "Ships to",
+                            "kind": "text",
+                            "operators": [
+                                "contains",
+                                "starts_with",
+                                "ends_with",
+                                "equals"
+                            ]
+                        },
+                        {
+                            "name": "status",
+                            "label": "Status",
+                            "kind": "select",
+                            "operators": [
+                                "is"
+                            ],
+                            "options": [
+                                {
+                                    "value": "pending",
+                                    "label": "Pending"
+                                },
+                                {
+                                    "value": "processing",
+                                    "label": "Processing"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "label": "Shipped"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "label": "Delivered"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "label": "Cancelled"
+                                }
+                            ]
+                        },
+                        {
+                            "name": "placed_at",
+                            "label": "Placed",
+                            "kind": "date",
+                            "operators": [
+                                "is_after",
+                                "is_before",
+                                "is_date",
+                                "is_month",
+                                "is_year"
+                            ]
+                        },
+                        {
+                            "name": "shipped_at",
+                            "label": "Shipped",
+                            "kind": "date",
+                            "operators": [
+                                "is_after",
+                                "is_before",
+                                "is_date",
+                                "is_month",
+                                "is_year",
+                                "is_filled"
+                            ]
+                        },
+                        {
+                            "name": "gift_wrap",
+                            "label": "Gift wrap",
+                            "kind": "boolean",
+                            "operators": [
+                                "is_true"
+                            ]
+                        },
+                        {
+                            "name": "items",
+                            "label": "Items",
+                            "kind": "relationship",
+                            "operators": [
+                                "is_filled"
+                            ]
+                        }
+                    ],
+                    "maxRules": 100,
+                    "maxDepth": 5
+                }
+            ],
             "recordActions": [
                 {
                     "name": "mark-as-shipped",
@@ -463,6 +606,56 @@
             "createAnother": true,
             "searchable": true,
             "searchPlaceholder": "Search by order number or customer",
+            "groups": [
+                {
+                    "name": "status",
+                    "label": "Status",
+                    "collapsible": true
+                },
+                {
+                    "name": "placed_at",
+                    "label": "Day placed",
+                    "date": true,
+                    "descending": true
+                }
+            ],
+            "exporter": {
+                "columns": [
+                    {
+                        "name": "number",
+                        "label": "Order",
+                        "isSelected": true
+                    },
+                    {
+                        "name": "customer__name",
+                        "label": "Customer",
+                        "isSelected": true
+                    },
+                    {
+                        "name": "status",
+                        "label": "Status",
+                        "isSelected": true
+                    },
+                    {
+                        "name": "items_count",
+                        "label": "Items",
+                        "isSelected": true
+                    },
+                    {
+                        "name": "total",
+                        "label": "Total (USD)",
+                        "isSelected": true
+                    },
+                    {
+                        "name": "placed_at",
+                        "label": "Placed",
+                        "isSelected": true
+                    }
+                ],
+                "formats": [
+                    "csv"
+                ]
+            },
             "paginationPageOptions": [
                 10,
                 25,

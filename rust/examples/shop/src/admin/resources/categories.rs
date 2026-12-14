@@ -1,12 +1,12 @@
 use halogen::Icon;
-use halogen::form::{Derive, Form, Select, TextInput};
+use halogen::form::{ColorPicker, Derive, Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 
 use crate::admin::Department;
 use crate::models::{Category, CategoryPolicy};
 
-/// The catalog's shelves, in a tree. A category is a few fields, so the list creates and edits them
-/// in its modal, with no page of their own.
+/// The catalog's shelves, in a tree. A category is a few fields, so the list creates and
+/// edits them in its modal, with no page of their own.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
@@ -25,6 +25,8 @@ impl CategoryResource {
                 .required()
                 .max_length(255)
                 .unique(),
+            ColorPicker::new(Category::color)
+                .helper_text("The shelf's accent on the store."),
             Select::tree(Category::parent_id, Category::name, Category::parent_id)
                 .label("Parent")
                 .ignore_record(),
@@ -37,7 +39,9 @@ impl CategoryResource {
             TextColumn::relationship(Category::parent, Category::name)
                 .label("Parent")
                 .placeholder("Top level"),
-            TextColumn::count(Category::products).label("Products").sortable(),
+            TextColumn::count(Category::products)
+                .label("Products")
+                .sortable(),
         ))
     }
 }

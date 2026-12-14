@@ -12,85 +12,37 @@ prerequisites:
 filament: getEloquentQuery
 ---
 
-Restrict the records available to resource operations with a query hook. A scope establishes the boundary inside which policies authorize individual operations.
-
-Read [Authorization](../concepts/authorization.md) and [authorize the resource](authorization.md) before adding per-user record restrictions.
+Hide archived products from staff across the panel, including at bookmarked record URLs. Apply the restriction to the resource query. Its [policy](authorization.md) still decides which operations users can perform on the remaining records.
 
 ## Narrow the base query
 
-Return a builder without executing it. This catalog scope hides archived products from staff:
+In `ProductResource::query`, use `Builder::when` to exclude `ProductStatus::Archived` for anyone who isn't an admin. Return the builder without running it.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/src/docs/resources/scoping.rs#resources/scoping/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, ProductStatus, User};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    /// Archived products are the admins' to see: to the staff they don't exist.
-    pub fn query(query: Builder<Product>, user: &User) -> Builder<Product> {
-        query.when(!user.is_admin(), |query| {
-            query.filter(Product::status.ne(ProductStatus::Archived))
-        })
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The hook is synchronous. An excluded product disappears from List and returns `404` at its record URLs. A tenant panel supplies a query already narrowed to the tenant; the hook adds conditions within that boundary.
+This synchronous hook receives the tenant's query on a tenant panel. Keep that builder so the tenant restriction survives. A staff member who opens an archived product gets `404`.
 
 ## Keep all entry points consistent
 
-The resource uses the scope for lists, searches, filters, tabs, groups, counts, matching selections and record lookups. Writes find records through it too: actions, bulk operations, editable cells, import updates and exports.
+The scope applies before list searches, filters, tabs, groups, counts and selections. Halogen also uses it to find records for actions, bulk writes, editable cells, import updates and exports.
 
-Related resources supply the scope for relationship options, manager rows, attach pickers and related entries. Submitting an inaccessible relationship value fails validation. Widgets apply scopes explicitly through `Context::scope`.
+The related resource scopes relationship options, manager rows, attach pickers and related entries. An inaccessible submitted key fails validation. In widgets, apply the scope with `Context::scope`.
 
 ## Reuse the scope in application queries [#reuse-the-scope-in-your-own-code]
 
-`Model::query()` doesn't inherit the resource boundary. Start custom counts from the resource helper:
+Count products with fewer than ten units by starting with `ProductResource::scoped_query(user)?`. The `running_out` helper then adds the stock condition and awaits the count.
 
-```rust,standalone_crate {title="src/admin/stock.rs"}
-# use app::*;
-use crate::admin::resources::ProductResource;
-use crate::models::{Product, User};
+::include[../../../rust/examples/shop/src/docs/resources/scoping.rs#resources/scoping/2]{meta='title="src/admin/stock.rs"'}
 
-/// The products the user sees that are running out.
-pub async fn running_out(user: &User) -> laravel::Result<u64> {
-    ProductResource::scoped_query(user)?
-        .filter(Product::stock.lt(10))
-        .count()
-        .await
-}
-# fn main() {}
-```
-
-`scoped_query` includes tenant ownership, the query hook and trash exclusion. Calling the hook directly applies only the hook. In a tenant panel, the helper fails without identified tenant context; jobs and commands must establish the intended tenant.
+`Product::query()` starts outside the resource. Calling the hook directly adds only its own predicate. The resource helper also applies tenant ownership and excludes trashed rows. In a tenant panel, jobs and commands must identify a tenant before calling it.
 
 ## Distinguish filters from access
 
-Tabs, saved views and query filters are user-selectable restrictions inside the scope. Use them for views a user can clear. Use a scope for records they must never reach.
-
-A summary matching List also needs its selected filters and search; scope alone represents access, not the current table view. [Resource widgets](widgets.md) exposes table state for that purpose.
+Use tabs, saved views and filters for restrictions the user can clear. Put [access boundaries](../concepts/authorization.md) in the scope. A count that should match the visible table also needs the current filters and search. [Resource widgets](widgets.md) can read that state.
 
 ## Verify isolation
 
-Test an accessible key and a key outside the boundary through reads and writes. A record missing for only one persona often reflects its query hook; a mismatched count often comes from a raw model query.
-
+Try the same archived product as staff and as an admin. Check the list, direct URLs and writes. If the list hides the product but the count includes it, look for a raw model query in the count.
 
 ## See also
 

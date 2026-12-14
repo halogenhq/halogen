@@ -9,90 +9,62 @@ related:
   - tutorial
 ---
 
-Halogen uses Filament's vocabulary for panels, resources, fields, columns and actions. The declaration mechanism follows Rust and Laravel for Rust. Familiar concepts help you find the right feature, but PHP method spelling doesn't establish a Rust API.
+If you reach for Filament's `TextInput::make('name')`, look for `TextInput::new(Product::name)` in a Halogen form. The column tells Rust which model owns the field and which values it accepts. Use the [Filament name map](../reference/filament-map.md) to find a concept, then check the Rust declaration.
 
 ## Familiar concepts and typed declarations
 
-| Filament concept | Halogen declaration |
+| In Filament | In a Laravel for Rust application |
 |---|---|
-| Panel | `Panel<User>` registered as an application provider |
-| Resource | `#[halogen::resource]` over a model and policy |
-| Field name | Typed column such as `Product::name` |
-| Constructor | `new`, or a named constructor for a variant |
-| Record action | A type implementing `Action<Resource>` |
-| Infolist | Typed entries composed on a View page |
-| Plugin | Server registration plus its browser assets where needed |
+| Panel | Register a `Panel<User>` as a provider. |
+| Resource | Name the model and policy on `#[halogen::resource]`. |
+| Field | Pass a typed column to a form control. |
+| Infolist | Compose entries for View. |
+| Record action | Implement `Action<Resource>` on a type. |
+| Plugin | Register server behavior and any browser assets on the panel. |
 
-A field's model and value type remain available at the builder call. The compiler rejects a boolean control bound to text:
+Compare the two uses of `Product::name` below. The resource imports `Form` and `Toggle` for editing and `Table` and `TextColumn` for the list. Only one binding can use a string.
 
-```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, Toggle};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/tests/compile_fail/getting_started/coming_from_filament/familiar_concepts_typed_declarations.rs#getting-started/coming-from-filament/1]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((Toggle::new(Product::name),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),))
-    }
-}
-# fn main() {}
-```
-
-
-The diagnostic identifies the incompatible column type. Fix the binding or choose a suitable control rather than casting a field name. Read the [Filament name map](../reference/filament-map.md) when translating a task.
+Rust rejects the toggle because `String` doesn't implement `halogen::Boolean`. The table can display the same name as text. Import `TextInput` from `halogen::form` to edit the name, or bind the toggle to `Product::featured` to edit a flag.
 
 ## Setters describe their arguments
 
-A fixed option uses its name, such as `max_length(32)`. A flag uses a no-argument setter, and an opt-out begins with `without_`. Variation uses one suffix per input kind:
+Use `TextInput::max_length(32)` for a fixed length. A flag such as `required()` takes no argument. A method starting with `without_` turns off a default. A name beginning with `with_` identifies a constructor.
 
-| Form | Meaning |
+| Example | When to use it |
 |---|---|
-| `hidden_on(Operation::Edit)` | A particular operation |
-| `visible_when(expression)` | A serialized expression |
-| `default_with(closure)` | Server computation |
-| `visible_for(ability)` | Policy authorization |
-| `visible_from(ContainerSize::Md)` | Container-size behaviour |
+| `hidden_on(Operation::Edit)` | Hide a field during a specific operation. |
+| `visible_when(expression)` | Evaluate a condition in the browser and on the server. |
+| `default_with(closure)` | Compute a default on the server. |
+| `visible_for(ability)` | Check a policy ability. |
+| `visible_from(ContainerSize::Md)` | Wait for enough room in the container. |
 
-Lifecycle callbacks use names such as `before_save` and `after_state_updated`. Laravel validation names retain their validation meaning. Constructors beginning with `with_` construct a value; they aren't general setter aliases.
+Callbacks describe when they run. A field responds to input with `after_state_updated`. A resource can run code in `before_save`. Laravel validation rules keep their own names, including `required_with`.
 
 ## Policies and scopes
 
-Resource declarations require their policy methods. Missing checks aren't treated as permission. Actions require authorization, and bulk operations ask for each selected record rather than assuming one row's answer covers the selection.
+Your application owns the roles. In Shop, both admins and staff can search the catalog. Only admins can edit it. A missing required policy method prevents the resource from compiling. Actions declare authorization too. Bulk operations check individual records.
 
-Record queries apply tenant ownership and resource scope before record authorization. An unreachable record returns `404`. Field authorization removes values as well as controls; hiding a control with a display expression isn't the same access rule.
-
-Your application owns roles and abilities. Shop's `Role::{Admin, Staff}` distinguishes catalog maintenance from order work without a separate panel permissions store.
+Tenant ownership and the resource query scope determine whether the user can reach the record. A lookup outside that scope gives `404` before the record policy runs. Use [field authorization](../concepts/authorization.md) to protect a value such as cost. A display expression can hide a control while its value remains available.
 
 ## Browser and extension work
 
-The panel is an Inertia application drawn by its renderer. PHP Filament's Blade and Livewire component lifecycle doesn't carry over to a Halogen page. Resource visits resolve server props, and later interactions send requests through the panel's routes.
+Filament uses Livewire and Blade. Halogen sends Inertia props on a visit. The renderer reads the schema and record, draws the form and sends a request when the user saves.
 
-The renderer crate embeds its browser bundle, so normal Rust declarations don't require building a frontend. A custom renderer component, theme or asset module does. Custom page props are declared on the server; browser implementation belongs to the shared frontend guides.
+The renderer crate carries a built bundle. Ordinary Rust declarations use that bundle. Build your own browser assets for a custom component, theme or asset module. Declare custom page props on the server and implement their display in the renderer.
 
-The neutral contract under `contract/v1` defines wire values. Core's TypeScript is generated from that contract rather than from Rust structs. The same wire can serve both backend editions.
+The JSON contract in `contract/v1` describes the values both server editions send. It also supplies the generated TypeScript types in core.
 
 ## Why it works this way
 
-Typed model columns move incompatible bindings into compilation. Boot checks then inspect registration and cross-feature combinations, while request checks use live users and values. That differs from string-based declaration checks during runtime.
+The compiler has enough information to reject the toggle while you're editing one resource. A [boot check](../reference/boot-errors.md) can see registrations across the whole panel. A request supplies the user and record a policy needs.
 
-Halogen borrows names to reduce conceptual translation, but follows native language conventions for mechanisms. It also accepts compilation and frontend-extension costs that a PHP team should weigh against Filament's ecosystem.
-
-Use the tutorial to learn the complete workflow rather than translating a resource one method at a time. Test a denied request directly as well as checking the button the user sees.
+These checks come with a Rust build and a separate frontend build for browser extensions. When assessing a Filament workflow, try a complete task. Visit Edit as each role and send the save as the user who can't see the button.
 
 ## See also
 
-- Tutorial: [Manage products and categories](../tutorial/products.md)
-- Explanation: [Types and checks](../concepts/type-safety.md)
-- How-to: [Write an action](../actions/write-an-action.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- **Tutorial** [Manage products and categories](../tutorial/products.md)
+- **Explanation** [Types and checks](../concepts/type-safety.md)
+- **How-to** [Write an action](../actions/write-an-action.md)
+- **Testing** [Test authorization](../testing/authorization.md)

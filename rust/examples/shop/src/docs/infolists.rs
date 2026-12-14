@@ -1,13 +1,9 @@
-//! The pages of `docs/rust/infolists/`.
-
-pages! {
-    Overview = "docs/rust/infolists/index.md",
-    EntryBasics = "docs/rust/infolists/entry-basics.md",
-    TextEntry = "docs/rust/infolists/text-entry.md",
-    IconEntry = "docs/rust/infolists/icon-entry.md",
-    ImageEntry = "docs/rust/infolists/image-entry.md",
-    ColorEntry = "docs/rust/infolists/color-entry.md",
-    CodeEntry = "docs/rust/infolists/code-entry.md",
-    KeyValueEntry = "docs/rust/infolists/key-value-entry.md",
-    RepeatableEntry = "docs/rust/infolists/repeatable-entry.md",
-}
+pub mod code_entry;
+pub mod color_entry;
+pub mod entry_basics;
+pub mod icon_entry;
+pub mod image_entry;
+pub mod index;
+pub mod key_value_entry;
+pub mod repeatable_entry;
+pub mod text_entry;

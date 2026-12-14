@@ -13,247 +13,60 @@ prerequisites:
 filament: login
 ---
 
-Customize account forms while retaining the panel's credential checks and throttling. Read [login](login.md) and [password recovery](password-reset.md) before replacing their form types.
+Add a team notice, rearrange fields or validate extra input while keeping the panel's [login](login.md) and [password recovery](password-reset.md) checks. Each `TeamLogin` below shows a separate way to implement the same trait.
 
 ## Lay out the login form
 
-Implement `Login` to place a notice above the supplied fields:
+In `src/admin/login.rs`, implement `halogen::auth::Login` for `TeamLogin`. Set `User` to Shop's model and `Data` to `()`. The `form` method places an informational `Callout` above the supplied `LoginFields<()>`.
 
-```rust,standalone_crate {title="src/admin/login.rs"}
-# use app::*;
-use halogen::Status;
-use halogen::auth::{Login, LoginFields};
-use halogen::form::{Callout, Form};
+::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/1]{meta='title="src/admin/login.rs"'}
 
-use crate::models::User;
+Declare `mod login` in `src/admin/mod.rs`. Register `login::TeamLogin` with `Panel::login` on the builder that selects your renderer.
 
-/// The panel's login page: the login form under a notice that the panel is for the team.
-pub struct TeamLogin;
+::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/2]{meta='title="src/admin/mod.rs"'}
 
-impl Login for TeamLogin {
-    type User = User;
-    type Data = ();
-
-    fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
-        form.components((Callout::new("For the shop's team")
-            .description("Ask an admin for an account.")
-            .status(Status::Info),))
-            .components(fields)
-    }
-}
-# fn main() {}
-```
-
-Register it on the panel:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# mod login {
-#     use halogen::auth::Login;
-#     pub struct TeamLogin;
-#     impl Login for TeamLogin {
-#         type User = crate::models::User;
-#         type Data = ();
-#     }
-# }
-use halogen::Panel;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).login::<login::TeamLogin>()
-}
-# fn main() {}
-```
-
-The default form has one column and accepts ordinary form layouts. Supplying a form doesn't replace credential handling, panel admission or the failure budgets.
+The form starts with one column and accepts [layout components](../layouts/compose.md). The panel still checks credentials, admission and failure limits.
 
 ## Arrange the supplied fields
 
-Destructure `LoginFields` to place login, password and remember-me separately:
+Destructure `LoginFields` into `login`, `password` and `remember`. Put the first two in **Your account** with a hint about the invitation address. Leave **Remember me** below the section.
 
-```rust,standalone_crate {title="src/admin/login.rs"}
-# use app::*;
-use halogen::auth::{Login, LoginFields};
-use halogen::form::{Form, Section};
+::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/3]{meta='title="src/admin/login.rs"'}
 
-use crate::models::User;
-
-pub struct TeamLogin;
-
-impl Login for TeamLogin {
-    type User = User;
-    type Data = ();
-
-    fn form(form: Form<()>, fields: LoginFields<()>) -> Form<()> {
-        let LoginFields {
-            login,
-            password,
-            remember,
-        } = fields;
-        form.components((
-            Section::new("Your account").schema((
-                login.helper_text("The address your invitation went to."),
-                password,
-            )),
-            remember,
-        ))
-    }
-}
-# fn main() {}
-```
-
-Keep the login and password fields in the form. The login's dehydrated value is used for both authentication and its throttle key, so normalization also affects account lookup.
+Keep both login and password in the form. The panel uses the login value after dehydration for account lookup and the throttle key. Normalizing it changes both.
 
 ## Check the request before credentials
 
-`authenticate` runs after field validation and before checking the password:
+Use the async `authenticate` hook for checks that need the request. This implementation accepts the two addresses in `SHOP_NETWORK` and attaches an `InvalidInput` error to `email` for other addresses.
 
-```rust,standalone_crate {title="src/admin/login.rs"}
-# use app::*;
-use std::net::IpAddr;
+::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/4]{meta='title="src/admin/login.rs"'}
 
-use halogen::auth::Login;
-use laravel::http::Request;
-use laravel::validation::InvalidInput;
-
-use crate::models::User;
-
-/// The office's and the warehouse's addresses.
-const SHOP_NETWORK: [IpAddr; 2] = [
-    IpAddr::V4(std::net::Ipv4Addr::new(203, 0, 113, 10)),
-    IpAddr::V4(std::net::Ipv4Addr::new(203, 0, 113, 20)),
-];
-
-pub struct TeamLogin;
-
-impl Login for TeamLogin {
-    type User = User;
-    type Data = ();
-
-    async fn authenticate(_data: (), request: &Request) -> laravel::Result<()> {
-        if SHOP_NETWORK.contains(&request.ip()) {
-            return Ok(());
-        }
-        Err(InvalidInput::new()
-            .with("email", "Log in from the office or the warehouse.")
-            .into())
-    }
-}
-# fn main() {}
-```
-
-Return `InvalidInput` to attach a refusal to a field. A refused hook counts as a failed login. The hook hasn't verified credentials; don't use it to perform work requiring an authenticated identity. Trusted proxy configuration is required before relying on the client IP.
+Use your own office and warehouse addresses and configure trusted proxies before relying on `request.ip()`. The hook runs after field validation and before password verification. A refusal counts as a failed login. The request has yet to prove the user's identity.
 
 ## Collect extra input
 
-Set `Data` to a struct deriving `Input` rather than `()`:
+For a required acknowledgement, derive `Input`, `Serialize` and `Deserialize` on `TeamAccount`. Set `Data = TeamAccount` so both `Form` and `LoginFields` use that type.
 
-```rust,standalone_crate {title="src/admin/login.rs"}
-# use app::*;
-use halogen::Input;
-use halogen::auth::{Login, LoginFields};
-use halogen::form::{Checkbox, Form};
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/5]{meta='title="src/admin/login.rs"'}
 
-use crate::models::User;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct TeamAccount {
-    pub acknowledges_team_account: bool,
-}
-
-pub struct TeamLogin;
-
-impl Login for TeamLogin {
-    type User = User;
-    type Data = TeamAccount;
-
-    fn form(
-        form: Form<TeamAccount>,
-        fields: LoginFields<TeamAccount>,
-    ) -> Form<TeamAccount> {
-        form.components(fields).components((Checkbox::new(
-            TeamAccount::acknowledges_team_account,
-        )
-        .label("I am using my own team account")
-        .accepted(),))
-    }
-}
-# fn main() {}
-```
-
-Its fields validate with the supplied account fields. The acknowledgement in this example adds a requirement; password and admission checks still apply afterward.
+The checkbox binds to `acknowledges_team_account`. Its `accepted()` rule runs alongside the supplied field rules. Credentials and panel admission still have to pass.
 
 ## Replace the password reset pages
 
-Register both page types together:
+Define both page types in the reset module. `ForgotPassword` implements `RequestPasswordReset` and adds a notice above the login. `NewPassword` implements `ResetPassword` and adds help text between the login and password confirmation.
 
-```rust,standalone_crate {title="src/admin/password_reset.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen::Status;
-use halogen::auth::{
-    RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields,
-};
-use halogen::form::{Callout, Form};
+::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/6]{meta='title="src/admin/password_reset.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Use the final `password_reset_pages::<ForgotPassword, NewPassword>()` call on your panel with its renderer. Each page can declare extra `Data` and an `authenticate` hook.
 
-pub struct ForgotPassword;
-
-impl RequestPasswordReset for ForgotPassword {
-    type User = User;
-    type Data = ();
-
-    fn form(form: Form<()>, fields: RequestPasswordResetFields<()>) -> Form<()> {
-        form.components((Callout::new("Use your work address")
-            .description("The link goes to the address you log in with.")
-            .status(Status::Info),))
-            .components(fields)
-    }
-}
-
-pub struct NewPassword;
-
-impl ResetPassword for NewPassword {
-    type User = User;
-    type Data = ();
-
-    fn form(form: Form<()>, fields: ResetPasswordFields<()>) -> Form<()> {
-        let ResetPasswordFields {
-            login,
-            password,
-            password_confirmation,
-        } = fields;
-        form.components((
-            login,
-            password.helper_text("Choose a strong password."),
-            password_confirmation,
-        ))
-    }
-}
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .password_reset_pages::<ForgotPassword, NewPassword>()
-}
-# fn main() {}
-```
-
-`RequestPasswordResetFields` supplies `login`. `ResetPasswordFields` supplies the unchanged login from the link, password and confirmation. Each page declares `Data`, `form` and an optional `authenticate` hook.
-
-Submission calls the hook after form validation and before token checking. Opening a reset link checks token validity and admission to select the form or expired-link page; that GET doesn't call the submit hook. The request-link response remains uniform for accepted requests regardless of account lookup.
+On submission, the hook follows field validation and precedes account lookup or token checking. Opening a reset link checks the token and admission to choose the form or expired-link page. That GET skips the submit hook. Accepted link requests give the same answer regardless of account lookup.
 
 ## Delegate login to the application
 
-Use `without_login()` for a shared application login marked `#[laravel::auth::page(login)]`. Keep intended redirects so the authenticated user returns to the selected panel. A panel's social-provider buttons require its own login page.
-
+For a shared login, call `without_login()` and mark the application handler with `#[laravel::auth::page(login)]`. Redirect to the intended page to return users to the selected panel. [Social login](social-login.md) buttons require the panel's own login page.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- Reference: [Content components](../layouts/content.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **Reference** [Content components](../layouts/content.md)
+- **Testing** [Test account flows](../testing/accounts.md)

@@ -10,48 +10,31 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Configure the sources your content needs through the panel’s typed CSP builder. Read the [security boundaries](../concepts/security.md) before changing browser policy.
+Allow product images from a CDN while keeping the panel's default restrictions on scripts and styles. Review the [security boundaries](../concepts/security.md) and collect browser reports before enforcing a change.
 
 ## Allow the sources your content needs
 
-`content_security_policy` extends a directive through `add`. Supply individual nonempty sources without whitespace, semicolons or commas. Construction rejects malformed sources and unsafe script keywords or wildcard scripts; style sources reject unsafe inline elements.
+Import `Directive` from `halogen::csp`. In `panel()`, extend `ImgSrc` through `content_security_policy`. This permits images from the store's CDN without adding that host to other directives.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen::csp::Directive;
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/deployment/csp.rs#deployment/csp/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .content_security_policy(|csp| {
-            csp.add(Directive::ImgSrc, ["https://cdn.shop.example.com"])
-        })
-}
-# fn main() {}
-```
+Pass one source per string. Empty strings, whitespace, semicolons and commas cause a panic. `ScriptSrc` also rejects `'unsafe-eval'`, `'unsafe-inline'`, `'unsafe-hashes'` and `*`. `StyleSrc` rejects `'unsafe-inline'` for style elements.
 
 | `Directive` | CSP directive | Content |
 |---|---|---|
-| `ScriptSrc` | `script-src` | Script sources; browsers supporting `'strict-dynamic'` ignore host allow-lists here. |
-| `StyleSrc` | `style-src` and `style-src-elem` | External stylesheets. |
-| `ImgSrc` | `img-src` | Images and avatars. |
-| `FontSrc` | `font-src` | Font files. |
-| `ConnectSrc` | `connect-src` | Fetches and connections from custom components. |
-| `MediaSrc` | `media-src` | Audio and video. |
-| `FrameSrc` | `frame-src` | Embedded pages. |
-| `WorkerSrc` | `worker-src` | Web workers. |
-| `FrameAncestors` | `frame-ancestors` | Origins allowed to embed the panel. |
+| `ScriptSrc` | `script-src` | Scripts where the browser honors host sources. |
+| `StyleSrc` | `style-src` and `style-src-elem` | Stylesheet loads and style elements. |
+| `ImgSrc` | `img-src` | Product photos, avatars and other images. |
+| `FontSrc` | `font-src` | Web fonts. |
+| `ConnectSrc` | `connect-src` | Requests and socket connections. |
+| `MediaSrc` | `media-src` | Audio and video sources. |
+| `FrameSrc` | `frame-src` | Pages embedded inside the panel. |
+| `WorkerSrc` | `worker-src` | Worker scripts. |
+| `FrameAncestors` | `frame-ancestors` | Sites that may embed this panel. |
 
 ## Inspect the default policy
 
-The panel uses a request nonce and strict dynamic script loading. Asset modules inherit trust from their loading script. Form expressions run through an interpreter. Rich-editor block previews execute neither scripts nor inline handlers.
-
-Stylesheets default to the same origin; runtime style elements need the nonce. Style attributes remain allowed for geometry. The policy limits objects, base URLs, forms and framing. Broadcasting adds the Reverb origin to connections. Framework error pages receive the nonce too.
+The panel generates a nonce for each request. With `'strict-dynamic'`, browsers follow trust from the loading script to its asset modules and ignore script host lists. Form expressions use an interpreter. Rich-editor block previews don't run scripts or inline handlers.
 
 ```text
 default-src 'self'; script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…';
@@ -60,9 +43,11 @@ font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-ac
 frame-ancestors 'self'
 ```
 
+Stylesheets start on the same origin. Runtime style elements need the nonce. Style attributes support layout measurements. The policy also restricts forms and framing and disables objects and base URLs. Broadcasting adds the Reverb origin to `connect-src`.
+
 ## Give your own code the nonce
 
-Panel middleware runs inside CSP middleware and can read `laravel::view::csp_nonce()`. Browser code reads the nonce from the meta element before inserting runtime styles. Without it, the default policy blocks the style element.
+Panel middleware runs inside CSP middleware. Read `laravel::view::csp_nonce()` there. Framework error pages also receive the nonce. In browser code, copy it from the meta element onto a style before appending it.
 
 ```tsx {title="resources/js/components/stock-chart.tsx"}
 const nonce = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce;
@@ -75,53 +60,25 @@ document.head.append(style);
 
 ## Collect violation reports
 
-`report_to_panel()` accepts reports at the panel’s `csp-reports` route without a session or CSRF token. It allows 60 requests per minute per address and 64 KiB bodies, logs at most 20 violations per request and supports modern and legacy report formats.
+Keep the CDN rule and add `report_to_panel()` to send violations to `POST /admin/csp-reports` on this panel.
 
-Logs omit query strings, fragments and blocked-code samples but retain paths. Restrict access and keep secrets out of paths. `report_to(url)` selects an external collector; both forms emit modern and legacy reporting directives.
+::include[../../../rust/examples/shop/src/docs/deployment/csp.rs#deployment/csp/4]{meta='title="src/admin/mod.rs"'}
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen::csp::Directive;
-use halogen_react::React;
+The route accepts modern and legacy reports without a session or CSRF token. It allows 60 requests per minute per address and bodies up to 64 KiB. Each request logs at most 20 violations.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .content_security_policy(|csp| {
-            csp.add(Directive::ImgSrc, ["https://cdn.shop.example.com"])
-                .report_to_panel()
-        })
-}
-# fn main() {}
-```
+Logs omit query strings, fragments and blocked code samples. Paths remain, so restrict log access and keep secrets out of paths. For an external collector use `report_to(url)`. Both choices supply modern and legacy reporting directives.
 
 ## Roll out a stricter policy
 
-Use `report_only()` while exercising every affected workflow. Inspect missing nonces and required origins, correct them and remove report-only mode to enforce. Keep reports enabled and test custom components under the enforced policy.
+This configuration tests the default policy without the CDN exception. `report_only()` asks the browser to report violations without blocking content under this policy.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/deployment/csp.rs#deployment/csp/5]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .content_security_policy(|csp| csp.report_only().report_to_panel())
-}
-# fn main() {}
-```
+Exercise each workflow, including custom components. Fix missing nonces and add the origins you intend to trust. Remove `report_only()`, keep reporting enabled and test again under enforcement.
 
 ## Troubleshooting
 
-For blocked images, inspect `img-src` reports and allow the intended origin. Give runtime styles the nonce. Add an embedding origin through `FrameAncestors` where intended. A proxy’s independent policy must also allow connections; one permissive header cannot relax another enforced header.
+Check `img-src` for missing images and the nonce for missing runtime styles. Use `FrameAncestors` for the site embedding your panel. Check every policy sent by a proxy or CDN too. Each enforced policy must permit the operation.
 
 ## See also
 

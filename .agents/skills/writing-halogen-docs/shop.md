@@ -1,460 +1,172 @@
-# Shop, the docs' app
+# Shop, the store in the guide
 
-Shop is the small online store that the docs are written against. The Rust edition's Shop is `rust/examples/shop`, package `halogen-shop`, with library name `app`, a member of the Cargo workspace in `rust/`: the tutorial builds it, the Rust edition's samples compile against it, and the previews and the website's screenshots come from its panel.
+Use Shop for the tutorial, documentation samples, live previews and screenshots. The tutorial builds one workflow in the store. `getting-started/example-apps` compares it with the finished app. Keep framework feature tests and the magazine domain in The Forge.
 
-The Go edition's Shop, Go Shop in `go/examples/shop`, is the same store in Go, held to the same domain and seed (D59). It has the team, each member with a language and a time zone, the categories in their tree, the products with their tags, the customers, and the orders with their items, seeded in Rust Shop's order, and six resources: orders, customers, products and order items, and categories and tags as simple resources. Its orders have Rust Shop's status tabs and its row and bulk shipping actions. A Go sample's test runs against Go Shop's own panel, so its resources hold every field and filter that a test writes or reads, even where Rust Shop shows the field on a View page alone or not at all: the customer's discount, newsletters and tags and the filter of the customers who have ordered, and the product's specifications, structured data and sale and the filter of the low stock. Its factories make a member of the team, a customer and a pending order numbered from 20000 up, above the seed's numbers. Its smoke runner takes Shop's smoke cases from `conformance/http/smoke`, passes every one and fails on any case it doesn't pass. Its scene test, `tests/scenes`, holds what each previewed Go sample builds, a form, a table or a row's actions, to that part of the Rust scene of the same ID. It gains the rest of the store with Go parity (P70), and its README lists what it leaves out.
-
-The Go edition's samples are regions of Go Shop's files, each between `//#region <id>` and `//#endregion <id>` markers whose ID is that of the Rust sample it translates, and a Go page includes them ([SKILL.md](SKILL.md#go-samples-are-regions-of-go-shop)). A sample that is Shop's own code is a region of the file that holds it; a variant that Shop doesn't run is a package of its own under `go/examples/shop/docs/<section>/<page>/`. The docs test reads the regions: each one a Go page includes exists in Go Shop under a sample ID of the same Rust page, and every region names a Rust sample.
-
-This inventory describes the Rust app; read the app's source for exact declarations. Rust application samples start with hidden `# use app::*;` so paths such as `crate::models::Product` resolve; test samples import from `app::`.
+Paths here start at `rust/examples/shop/` unless stated otherwise. The Cargo package is `halogen-shop` and its library is `app`. Go Shop lives in the separate module `go/examples/shop/`. The stores share a domain, seed order and smoke cases.
 
 ## Panel and access
 
-`app::admin::panel()` returns a `Panel<User>` mounted at `/admin` and drawn by `halogen_react::React`. `AdminPolicy::view_panel` admits both team roles, and `Department::{Sales, Catalog}` groups the navigation. The brand has light and dark logos and the primary colour `#3654d5`, and the form defaults hide seconds.
+`src/app.rs` registers `admin::panel()` from `src/admin/mod.rs`. The panel at `/admin` uses `Panel<User>` and `halogen_react::React`. It has light and dark logos, primary colour `#3654d5` and forms that omit seconds. `AdminPolicy::view_panel` admits the whole team.
 
-The panel registers `OrderResource`, `CustomerResource`, `ProductResource`, `CategoryResource`, `OrderItemResource` and `TagResource`. Categories and tags are simple resources that edit in modals, and order items sit under their order. Orders have status tabs, a row and a bulk shipping action, a View page with an infolist and an items relation manager. Products have a View page too.
+| Where | Resource | What to use in a sample |
+|---|---|---|
+| Sales | `OrderResource` | Search by number or customer, choose a status tab, group by status or day, filter by placing date or the segment builder, count the orders, ship orders, export the list or open the View infolist and items manager. AI clients read orders without their notes, ship them and delete one once the user confirms. An open order placed more than two days ago shows a red status. The form records who took the order, its delivery window, method and gift wrap. |
+| Under an order | `OrderItemResource` | Edit a line through `ItemsRelationManager`. Order items have no sidebar entry. |
+| Sales | `CustomerResource` | Edit contact details, a discount, newsletters, tags and addresses, find customers without orders, view orders or import name, email, phone and country. Email identifies an existing customer. |
+| Catalog | `ProductResource` | Edit price, a sale, stock, photos, a manual, specifications and structured data. The list shows photos, colours and stock, edits stock, status and the featured flag in the row, groups by category and filters low stock. Read the View infolist. |
+| Catalog | `CategoryResource` | Pick a colour and a parent from a tree in the list modal. |
+| Catalog | `TagResource` | Edit the name and slug in a list modal. |
 
-`ProfilePage` holds `AiAccess`. The panel registers `access_tokens::<AccessToken>()`, `oauth_store::<OauthClient>()` and `Mcp::new().oauth()`, so its MCP server at `/admin/mcp` answers the tool calls of an AI client that holds a personal access token or an OAuth token of the panel's authorization server. No resource declares `fn mcp`, so each opens its reads to AI clients, the default, and none declares `fn api`, and the panel serves no HTTP API. The panel turns on password resets and email-change verification. Users can turn on an authenticator app with recovery codes, email codes or passkeys as a second factor. `DatabaseNotification` keeps the bell's notifications. `StockAlerts` places a custom element at the sidebar's end and gives admins an authenticated CSV download of the low-stock products.
+Both roles read the catalog, work with customers and orders, and maintain order items. Only admins change the catalog, see product cost or delete orders and customers. `User::factory()` creates an admin. Choose `.staff()` for the other role.
 
-The running panel has no tenant. The tenancy guides declare their panels over `Store`, `Coupon`, `Supplier` and `Subscription`. The activity, discussion and collaborative-draft models store what their guides' samples need.
+The panel offers password resets. `ProfilePage` edits the member's name and requests email changes with the current password and verification at the replacement address. Members can use an authenticator app with recovery codes, email codes or passkeys. `DatabaseNotification` backs the bell.
+
+The profile includes `AiAccess`. The panel registers `AccessToken`, the `OauthClient` store and MCP with OAuth at `/admin/mcp`. Resources use the default read exposure. The panel doesn't register the HTTP API or a tenant. The tenancy examples declare their own panels.
+
+`StockAlerts` shows admins a low-stock count at the end of the sidebar. Its CSV at `/admin/stock-alerts/low-stock` lists active products below `STOCK_ALERTS_THRESHOLD`, default 10, fewest units first. Staff receive a 403.
 
 ## Models and columns
 
-The inventory lists each model's stored fields and their Rust types, with source paths relative to `rust/examples/shop`. Model sources also define relations, policies and factories where applicable. Every model is a plain `#[model]` struct: Halogen implements its column traits for every Laravel for Rust model, so `Product::name` or `Order::customer` binds to a builder with no line beside the struct. Storage macros supply the notification, activity, discussion and collaboration contracts. `AccessToken` stores scoped personal tokens; `OauthClient` implements `#[halogen::oauth_store]`, and `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity` hold its grants, codes, tokens and identity-provider links.
+Start at `src/models/mod.rs` for exports. Each model lives in the snake_case file for its name under `src/models/`, except `OrderItem`, which shares `order.rs`. Bind fields to typed columns and relationships, such as `Product::name` and `Order::customer`. Read the model for its policy, factory and attributes.
 
-### `AccessToken`
+In the tables, a trailing `?` on a type means `Option<T>`. Each named group uses the type that follows it. The store models in the first two tables all have `id: i64`, `created_at: Timestamp` and `updated_at: Timestamp` in addition to the columns shown.
 
-Source: `src/models/access_token.rs`.
+### Sales and catalog
 
-| Column | Type |
+| Model | Stored columns | Relations |
+|---|---|---|
+| `Order` | `customer_id: i64`, `number: String`, `status: OrderStatus`, `total: Decimal`, `shipping_country: String`, `notes: String?`, `placed_at: Timestamp`, `shipped_at: Timestamp?`, `lock_version: i64`, `shipping_method: ShippingMethod`, `gift_wrap: bool`, `deliver_after: civil::Time?`, `user_id: i64?` | Belongs to `customer` and optional `user`. Has many `items`. |
+| `OrderItem` | `order_id, product_id: i64`, `quantity: i32`, `unit_price: Decimal` | Belongs to `order` and `product`. |
+| `Customer` | `name, email, country: String`, `phone, region: String?`, `deleted_at: Timestamp?`, `birthday: civil::Date?`, `discount: i32`, `newsletters: Json<Vec<Newsletter>>?`, `tags: Json<Vec<String>>?`, `addresses: Json<Vec<Address>>?`, `contact_channels: Json<Vec<ContactChannel>>?` | Has many `orders`. |
+| `Product` | `category_id: i64`, `name, slug, sku: String`, `description: String?`, `price: Decimal`, `stock: i32`, `status: ProductStatus`, `featured: bool`, `images, colors: Json<Vec<String>>?`, `sale_price, cost: Decimal?`, `sale_starts_at, sale_ends_at, deleted_at: Timestamp?`, `manual, manual_name, keywords, structured_data: String?`, `stock_levels: Json<[i32; 2]>?`, `specifications: Json<BTreeMap<String, String>>?` | Belongs to `category`, has many `order_items` and shares `tags` through `product_tag`. |
+| `Category` | `parent_id: i64?`, `name, slug: String`, `color, image: String?`, `page: Json<Vec<PageBlock>>?`, `position: i32` | Belongs to an optional `parent` and has many `products`. |
+| `Tag` | `name, slug: String` | Shares `products` through `product_tag`. |
+
+Orders use `number` as their route key and products use `slug`. A customer's tags are JSON strings. A product's tags are related records.
+
+### Team, settings and tenancy
+
+| Model | Stored columns | Relations |
+|---|---|---|
+| `User` | `name, email: String`, `email_verified_at: Timestamp?`, `password: PasswordHash`, `remember_token: RememberToken?`, `role: Role`, `locale, timezone: String?`, `app_authentication_secret: Encrypted<String>?`, `app_authentication_last_step: i64?`, `app_authentication_recovery_codes: Encrypted<Vec<String>>?`, `has_email_authentication: bool`, `passkeys: Json<Vec<Passkey>>?` | The member who signs in |
+| `Setting` | `store_name, support_email: String`, `free_shipping_threshold: Decimal?` | Schema page values |
+| `Store` | `name, slug: String`, `logo: String?` | Many `users` through `store_user` |
+| `Coupon` | `store_id: i64`, `code: String`, `percent_off: i32` | Belongs to `store` |
+| `Subscription` | `store_id: i64`, `ends_at: Timestamp` | Belongs to `store` |
+| `Supplier` | `name, email: String` | Many `stores` through `store_supplier` |
+
+### Notifications, collaboration and client access
+
+Each model below has `id: Ulid` and `created_at: Timestamp`. The table includes `updated_at` wherever the model stores it.
+
+| Model | Other stored columns |
 |---|---|
-| `id` | `Ulid` |
-| `user_id` | `i64` |
-| `name` | `String` |
-| `token_hash` | `String` |
-| `scopes` | `Json<Grant>` |
-| `expires_at` | `Timestamp` |
-| `last_used_at` | `Option<Timestamp>` |
-| `revoked_at` | `Option<Timestamp>` |
-| `created_at` | `Timestamp` |
-
-### `ActivityEntry`
-
-Source: `src/models/activity_entry.rs`. `origin` holds the door that a write came through, the panel's pages, an AI client through the MCP server, the API or the assistant, which a timeline words as "Olivia Martin via Claude".
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `Option<i64>` |
-| `panel` | `String` |
-| `resource` | `Option<String>` |
-| `record_key` | `Option<String>` |
-| `event` | `String` |
-| `batch` | `Option<String>` |
-| `tenant` | `Option<String>` |
-| `origin` | `Option<Json<Origin>>` |
-| `changes` | `Json<Vec<FieldChange>>` |
-| `created_at` | `Timestamp` |
-
-### `Category`
-
-Source: `src/models/category.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `parent_id` | `Option<i64>` |
-| `name` | `String` |
-| `slug` | `String` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-| `color` | `Option<String>` |
-| `image` | `Option<String>` |
-| `page` | `Option<Json<Vec<PageBlock>>>` |
-| `position` | `i32` |
-
-Relations: `parent: BelongsTo<Option<Category>>`, `products: HasMany<Product>`.
-
-### `CollaborationDraft`
-
-Source: `src/models/collaboration_draft.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `panel` | `String` |
-| `resource` | `String` |
-| `record_key` | `String` |
-| `field` | `String` |
-| `state` | `Vec<u8>` |
-| `version` | `i64` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-### `Coupon`
-
-Source: `src/models/coupon.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `store_id` | `i64` |
-| `code` | `String` |
-| `percent_off` | `i32` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-Relations: `store: BelongsTo<Store>`.
-
-### `Customer`
-
-Source: `src/models/customer.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `name` | `String` |
-| `email` | `String` |
-| `phone` | `Option<String>` |
-| `country` | `String` |
-| `region` | `Option<String>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-| `deleted_at` | `Option<Timestamp>` |
-| `birthday` | `Option<civil::Date>` |
-| `newsletters` | `Option<Json<Vec<Newsletter>>>` |
-| `discount` | `i32` |
-| `tags` | `Option<Json<Vec<String>>>` |
-| `addresses` | `Option<Json<Vec<Address>>>` |
-| `contact_channels` | `Option<Json<Vec<ContactChannel>>>` |
-
-Relations: `orders: HasMany<Order>`.
-
-### `DatabaseNotification`
-
-Source: `src/models/database_notification.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `i64` |
-| `data` | `Json<Notification>` |
-| `read_at` | `Option<Timestamp>` |
-| `created_at` | `Timestamp` |
-
-### `DiscussionMessage`
-
-Source: `src/models/discussion_message.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `Option<i64>` |
-| `panel` | `String` |
-| `context_type` | `String` |
-| `context_key` | `String` |
-| `parent_id` | `Option<Ulid>` |
-| `body` | `String` |
-| `mentions` | `Json<Vec<Value>>` |
-| `edited_at` | `Option<Timestamp>` |
-| `deleted_at` | `Option<Timestamp>` |
-| `created_at` | `Timestamp` |
-
-### `OauthAuthorizationCode`
-
-Source: `src/models/oauth_authorization_code.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `i64` |
-| `oauth_client_id` | `Ulid` |
-| `code_hash` | `String` |
-| `redirect_uri` | `String` |
-| `code_challenge` | `String` |
-| `scopes` | `Json<Grant>` |
-| `resource` | `String` |
-| `expires_at` | `Timestamp` |
-| `created_at` | `Timestamp` |
-
-### `OauthClient`
-
-Source: `src/models/oauth_client.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `client_id` | `String` |
-| `name` | `String` |
-| `client_uri` | `Option<String>` |
-| `logo_uri` | `Option<String>` |
-| `redirect_uris` | `Json<Vec<String>>` |
-| `is_registered` | `bool` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-### `OauthConsent`
-
-Source: `src/models/oauth_consent.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `i64` |
-| `oauth_client_id` | `Ulid` |
-| `scopes` | `Json<Grant>` |
-| `issuer` | `Option<String>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-### `OauthIdentity`
-
-Source: `src/models/oauth_identity.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `i64` |
-| `issuer` | `String` |
-| `tenant` | `Option<String>` |
-| `subject` | `String` |
-| `created_at` | `Timestamp` |
-
-### `OauthToken`
-
-Source: `src/models/oauth_token.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `Ulid` |
-| `user_id` | `i64` |
-| `oauth_client_id` | `Ulid` |
-| `token_hash` | `String` |
-| `refresh_token_hash` | `Option<String>` |
-| `scopes` | `Json<Grant>` |
-| `resource` | `String` |
-| `expires_at` | `Timestamp` |
-| `refresh_expires_at` | `Option<Timestamp>` |
-| `revoked_at` | `Option<Timestamp>` |
-| `created_at` | `Timestamp` |
-
-### `Order`
-
-Source: `src/models/order.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `customer_id` | `i64` |
-| `number` | `String` |
-| `status` | `OrderStatus` |
-| `total` | `Decimal` |
-| `shipping_country` | `String` |
-| `notes` | `Option<String>` |
-| `placed_at` | `Timestamp` |
-| `shipped_at` | `Option<Timestamp>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-| `lock_version` | `i64` |
-| `shipping_method` | `ShippingMethod` |
-| `gift_wrap` | `bool` |
-| `deliver_after` | `Option<civil::Time>` |
-| `user_id` | `Option<i64>` |
-
-Relations: `customer: BelongsTo<Customer>`, `items: HasMany<OrderItem>`, `user: BelongsTo<Option<User>>`.
-
-### `OrderItem`
-
-Source: `src/models/order.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `order_id` | `i64` |
-| `product_id` | `i64` |
-| `quantity` | `i32` |
-| `unit_price` | `Decimal` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-Relations: `order: BelongsTo<Order>`, `product: BelongsTo<Product>`.
-
-### `Product`
-
-Source: `src/models/product.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `category_id` | `i64` |
-| `name` | `String` |
-| `slug` | `String` |
-| `sku` | `String` |
-| `description` | `Option<String>` |
-| `price` | `Decimal` |
-| `stock` | `i32` |
-| `status` | `ProductStatus` |
-| `featured` | `bool` |
-| `images` | `Option<Json<Vec<String>>>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-| `sale_price` | `Option<Decimal>` |
-| `sale_starts_at` | `Option<Timestamp>` |
-| `sale_ends_at` | `Option<Timestamp>` |
-| `manual` | `Option<String>` |
-| `manual_name` | `Option<String>` |
-| `stock_levels` | `Option<Json<[i32; 2]>>` |
-| `cost` | `Option<Decimal>` |
-| `keywords` | `Option<String>` |
-| `specifications` | `Option<Json<BTreeMap<String, String>>>` |
-| `structured_data` | `Option<String>` |
-| `deleted_at` | `Option<Timestamp>` |
-| `colors` | `Option<Json<Vec<String>>>` |
-
-Relations: `category: BelongsTo<Category>`, `order_items: HasMany<OrderItem>`, `tags: BelongsToMany<Tag>`.
-
-### `Setting`
-
-Source: `src/models/setting.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `store_name` | `String` |
-| `support_email` | `String` |
-| `free_shipping_threshold` | `Option<Decimal>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-### `Store`
-
-Source: `src/models/store.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `name` | `String` |
-| `slug` | `String` |
-| `logo` | `Option<String>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-Relations: `users: BelongsToMany<User>`.
-
-### `Subscription`
-
-Source: `src/models/subscription.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `store_id` | `i64` |
-| `ends_at` | `Timestamp` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-Relations: `store: BelongsTo<Store>`.
-
-### `Supplier`
-
-Source: `src/models/supplier.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `name` | `String` |
-| `email` | `String` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-Relations: `stores: BelongsToMany<Store>`.
-
-### `Tag`
-
-Source: `src/models/tag.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `name` | `String` |
-| `slug` | `String` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
-
-Relations: `products: BelongsToMany<Product>`.
-
-### `User`
-
-Source: `src/models/user.rs`.
-
-| Column | Type |
-|---|---|
-| `id` | `i64` |
-| `name` | `String` |
-| `email` | `String` |
-| `email_verified_at` | `Option<Timestamp>` |
-| `password` | `PasswordHash` |
-| `remember_token` | `Option<RememberToken>` |
-| `role` | `Role` |
-| `locale` | `Option<String>` |
-| `timezone` | `Option<String>` |
-| `app_authentication_secret` | `Option<Encrypted<String>>` |
-| `app_authentication_last_step` | `Option<i64>` |
-| `app_authentication_recovery_codes` | `Option<Encrypted<Vec<String>>>` |
-| `has_email_authentication` | `bool` |
-| `passkeys` | `Option<Json<Vec<Passkey>>>` |
-| `created_at` | `Timestamp` |
-| `updated_at` | `Timestamp` |
+| `DatabaseNotification` | `user_id: i64`, `data: Json<Notification>`, `read_at: Timestamp?` |
+| `ActivityEntry` | `user_id: i64?`, `panel, event: String`, `resource, record_key, batch, tenant: String?`, `origin: Json<Origin>?`, `changes: Json<Vec<FieldChange>>` |
+| `DiscussionMessage` | `user_id: i64?`, `panel, context_type, context_key, body: String`, `parent_id: Ulid?`, `mentions: Json<Vec<Value>>`, `edited_at, deleted_at: Timestamp?` |
+| `CollaborationDraft` | `panel, resource, record_key, field: String`, `state: Vec<u8>`, `version: i64`, `updated_at: Timestamp` |
+| `AccessToken` | `user_id: i64`, `name, token_hash: String`, `scopes: Json<Grant>`, `expires_at: Timestamp`, `last_used_at, revoked_at: Timestamp?` |
+| `OauthClient` | `client_id, name: String`, `client_uri, logo_uri: String?`, `redirect_uris: Json<Vec<String>>`, `is_registered: bool`, `updated_at: Timestamp` |
+| `OauthConsent` | `user_id: i64`, `oauth_client_id: Ulid`, `scopes: Json<Grant>`, `issuer: String?`, `updated_at: Timestamp` |
+| `OauthAuthorizationCode` | `user_id: i64`, `oauth_client_id: Ulid`, `code_hash, redirect_uri, code_challenge, resource: String`, `scopes: Json<Grant>`, `expires_at: Timestamp` |
+| `OauthToken` | `user_id: i64`, `oauth_client_id: Ulid`, `token_hash, resource: String`, `refresh_token_hash: String?`, `scopes: Json<Grant>`, `expires_at: Timestamp`, `refresh_expires_at, revoked_at: Timestamp?` |
+| `OauthIdentity` | `user_id: i64`, `issuer, subject: String`, `tenant: String?` |
 
 ## Enums and value types
 
-- `Role::{Admin, Staff}` controls policy behaviour. Admins maintain the catalog and may delete orders and customers; staff read the catalog, take orders and look after customers. `User::factory()` creates an admin; `.staff()` creates staff.
-- `ProductStatus::{Draft, Active, Archived}` pairs gray with a pencil, success with a circle check, and warning with an archive icon.
-- `OrderStatus::{Pending, Processing, Shipped, Delivered, Cancelled}` is an order's stage. `is_open()` holds for pending and processing orders.
-- `ShippingMethod::{Standard, Express, Pickup}` gives the delivery choices.
-- `Newsletter::{NewArrivals, Offers, BackInStock}` gives the email subscriptions.
-- `ContactChannel::{Email, Sms, Phone}` gives the contact preferences.
-- `Address` holds `label`, `street`, `city`, an optional `postal_code`, `country` and `primary`, for a customer's JSON list of addresses.
-- `PageBlock::{Banner, Text, Product}` wraps `BannerBlock`, `TextBlock` and `ProductBlock` for a category's page.
+| Type | Values |
+|---|---|
+| `Role` | `Admin`, `Staff` |
+| `Department` in `src/admin/mod.rs` | `Sales`, `Catalog` |
+| `ProductStatus` | `Draft`, `Active`, `Archived` |
+| `OrderStatus` | `Pending`, `Processing`, `Shipped`, `Delivered`, `Cancelled`. The first two satisfy `is_open()`. |
+| `ShippingMethod` | `Standard`, `Express`, `Pickup` |
+| `Newsletter` | `NewArrivals`, `Offers`, `BackInStock` |
+| `ContactChannel` | `Email`, `Sms`, `Phone` |
+| `Address` | `label`, `street`, `city`, optional `postal_code`, `country` and the `primary` flag |
+| `PageBlock` | `Banner(BannerBlock)` with heading, optional subheading and image, `Text(TextBlock)` with content, `Product(ProductBlock)` with a product ID and optional note |
 
 ## Actions and dashboard
 
-`MarkAsShipped` authorizes through `OrderPolicy::ship`, sets the status and the shipment time, and returns a success toast. Its optimistic row patch shows the shipped status while the request runs. `MarkSelectedAsShipped` ships each open order of a selection that the policy allows and skips the others. `UseCustomerCountry` fills the order's shipping country from the selected customer.
+`src/admin/actions/mark_as_shipped.rs` defines `MarkAsShipped` and `MarkSelectedAsShipped`. Both check `OrderPolicy::ship`, patch the status optimistically and write `Shipped` and `shipped_at`. The row action returns a success toast. The bulk action skips closed orders and clears the selection on completion. `UseCustomerCountry` fills the order form's shipping country from the selected customer. Saving the form persists it.
 
-`ShopDashboard` is the home page. `ShopOverview` compares revenue, orders, customers and the average order over the last 30 days with the 30 days before, with daily trends. `RevenuePerWeek` charts 16 weeks and `OrdersByStatus` 30 days. Revenue leaves cancelled orders out.
+`ShopDashboard` in `src/admin/dashboard.rs` opens at the panel root. Its widgets live in `src/admin/widgets/`.
+
+- `ShopOverview` loads eagerly. Daily trends compare the last 30 days of revenue, order count, customer signups and average order value with the preceding 30 days.
+- `RevenuePerWeek` plots 16 weeks. Both revenue widgets exclude cancelled orders from their order figures.
+- `OrdersByStatus` counts each status over 30 days, including cancellations.
+
+## Modules that pages share
+
+When one sample defines a type or function and another imports it, use its application path. A module can compile without being registered on the running panel.
+
+| Source | What other samples can import |
+|---|---|
+| `src/admin/components/` | `StockStepper`, `StockLevel`, `StockLevelEntry`, `LEVELS`, `LoginHelp`, `OrdersToShip`, `PriceNote`, `ProductSales` and their props |
+| `src/admin/exports/` | `JsonLines`, one JSON object per line |
+| `src/admin/search/` | `Handbook`, a global search provider for the team's handbook |
+| `src/admin/clusters/` | `CatalogCluster` |
+| `src/admin/pages/` | `RegisterStorePage` and `EditStoreProfilePage` for tenant panels |
+| `src/http/middleware/` | `add_server_timing`, which reports request duration in milliseconds |
+| `src/billing.rs` | `Subscriptions`, the store's billing portal and subscription check |
+| `src/events.rs` | `OrderPlaced`, broadcast on the private `storefront.orders` channel |
+| `src/stores/` | `ProductPhoto` and `ProductPhotos`, a record store over the public disk's `products/` folder |
+| `src/warehouse/` | `Warehouse`, its policy and a second panel at `/warehouse` for orders and customers |
+| `src/policies/report.rs` | `ReportPolicy::view_revenue`, an admin-only ability |
 
 ## Seed and tests
 
-The deterministic seed creates Olivia Martin (`admin@example.com`, Admin) and Sam Rivera (`staff@example.com`, Staff), both with the password `password`. It creates eight categories, eighteen products, sixty customers and 320 orders. Go Shop's seed creates the same rows in the same order.
+`database/seeders/mod.rs` calls `team`, `catalog` and `sales` in order. Both accounts sign in at `/admin/login` with `password`.
 
-`app::testing::create()` and `configure()` use `refresh_database()`. `panel_boots.rs` checks boot, and `smoke.rs` runs Shop's smoke cases from `conformance/http/smoke`, which each language's Shop runs, walking the resources and policy denials. `mark_as_shipped.rs` and `schema_snapshots.rs` hold the tutorial's focused assertions, and `customer_view.rs` and `product_view.rs` the View pages' record loading and field visibility. `stock_alerts_plugin.rs` checks plugin conformance and the download's access and contents. `docs_previews.rs` writes and checks the previews' scenes. `src/docs.rs` and the modules under `src/docs/`, one per section of the Rust edition, compile the Rust edition's pages and the READMEs, which they read from the repository's root. Framework feature tests belong to The Forge.
+| Role | Name | Email |
+|---|---|---|
+| Admin | Olivia Martin | `admin@example.com` |
+| Staff | Sam Rivera | `staff@example.com` |
 
-## Extending Shop
+The seed creates eight categories, eighteen products, sixty customers and 320 orders with one to three lines each. The rows and their order are fixed. Times are relative to the seed run. Orders span 180 days and have numbers 10001 through 10320. `OrderFactory` chooses unique numbers from 20000 through 99999 so a test order never takes a seeded number. The studio headphones, `AUD-1003`, are the one active product under ten units, so they show in the Stock alerts download and count.
 
-Add what a page needs in the lane and change that writes the page. First decide whether the sample can declare its own resource, action, widget or page over Shop's models: each sample is a separate crate, so those declarations don't extend the running app. Extend Shop for missing data, such as a model, a column or an enum. Add a resource, page or widget to the app when the tutorial reaches it or a preview or screenshot uses it.
+Every application test starts on this seed, so a test that counts rows searches for the records it creates or compares the counts before and after. `src/testing.rs` builds an isolated app with `refresh_database()` and `seed_once(crate::seeders::database)`. Its `create_with(panel)` builds the same app around another panel, for a test of a declaration that the running panel doesn't register. Use a factory for extra records. Pure assertions, page checks and preview construction need no seeded app. Preview records come from `Sample` in `tests/docs_previews.rs`.
 
-Keep additions within a small online store: reviews, coupons, suppliers, shipments, refunds and tags. Don't introduce The Forge's domain or a model whose only purpose is demonstrating a feature. A change to a table that Go Shop holds (the team, the customers, the categories, the products and their tags, the orders and their items), whether a table, a column or a seeded row, changes Go Shop the same way in the same change, with the same table, columns and seed order, so both editions' samples and Shop's smoke cases read the same records; what Halogen's Go edition can't draw stays out of Go Shop, listed with its phase in its README. A model that Go Shop doesn't hold joins it with Go parity, with Rust Shop's table and seed. A Go sample goes in Go Shop as [SKILL.md](SKILL.md#go-samples-are-regions-of-go-shop) places it, as a region named for its Rust sample's ID. Documentation affected by the addition, including this inventory and each Shop's README, follows [SKILL.md](SKILL.md)'s whole-file rewrite workflow. Reviewers report findings for the writer to fold in.
+`tests/panel_boots.rs` checks registration. `tests/smoke.rs` runs every `conformance/http/smoke` case as the first seeded user with the named role. The other store tests cover shipping, per-role schema snapshots, customer and product View pages and the Stock alerts plugin, and the pages include them by region. `tests/plugin_crate.rs` runs a plugin crate's test on `halogen::testing::plugin_app` and names nothing of `app`, whose authentication pages a plugin's application would refuse.
 
-### Adding a model
+## Where samples live
 
-Follow the existing models, with paths relative to `rust/examples/shop`:
+Follow [the include and preview rules](SKILL.md#include-samples-from-shop). Keep the same region ID in both editions. Use separate marker lines and keep the trailing comma with a list element.
 
-1. Create `src/models/<model>.rs` with the `#[model]` struct and, as needed, its enums, policy and factory. The struct needs nothing else for Halogen's builders to take its columns and relations.
-2. Create `database/migrations/2026_12_10_<NNNNNN>_create_<table>_table.rs` within the lane's timestamp range.
-3. Declare the module and its public exports in `src/models/mod.rs`.
-4. If the panel shows the model, create `src/admin/resources/<plural>.rs`, export it from the resources module, register it in `src/admin/mod.rs`, and give it a smoke case in the repository's `conformance/http/smoke` with its test in `tests/smoke.rs`.
+| Sample | Home in Rust Shop |
+|---|---|
+| Application code | The actual file, including migrations, models, resources, widgets, shared modules and test setup |
+| Alternative declaration | A descriptive public module in `src/docs/<section>/<page>.rs`, linked from `src/docs.rs` through the section module |
+| Test or discovered variant | `tests/docs/<section>/<page>.rs` under `tests/docs/main.rs` |
+| Deliberate compiler error | `tests/compile_fail/<section>/<page>/<name>.rs` beside its `.stderr` |
+| Unbuilt API | `samples/roadmap/<section>/<page>.rs` with an unfinished phase on the page |
+| Historic upgrade | `samples/upgrade/0-2.rs`. The newest guide, `upgrade/0-3`, uses compiled files and trybuild. |
 
-### Adding a column
+Go Shop keeps real code in place, variants in `docs/<section>/<page>/<dir>/` and tests in `_test.go` files. Its `tests/scenes` compares each previewed sample with the corresponding part of Rust Shop's scene. Both stores run the shared smoke cases. Check `go/examples/shop/README.md` and the registered resources for differences. For example, Go Shop registers a Store settings page and leaves out passkeys, client tokens and MCP.
 
-Create an altering migration in the lane's range with the schema API, such as `tx.schema().alter("products", |table| …)`. Put the model's field after the other stored columns and before the relations. Make it nullable or give it a default, so that the factories and seeders stay valid.
+## Extend Shop for a page
 
-### Migration ranges
+Use a variant over existing data when only the declaration differs. Add data when a store task calls for it. Register a resource, widget or page in the running panel when the tutorial, a test or an illustration needs it. Keep the change with the page.
 
-Lane L*n* uses `2026_12_10_<n×1000 … n×1000+999>`, padded to six digits: L1 uses `001000`–`001999`, L3 `003000`–`003999` and L12 `012000`–`012999`. The ranges follow Shop's base migrations and keep lanes from colliding. Depend only on Shop's base tables and the lane's own additions, since other lanes may be absent. Go Shop's migrations take the names of Rust Shop's migrations of the same tables and columns, so the two lists read in the same order.
+### Add a model
 
-### Verification and handoff
+1. Define the `#[model]` struct in `src/models/<model>.rs` with the needed relations, enums, policy and factory. Declare and export it from `src/models/mod.rs`.
+2. Create its table in `database/migrations/`. Follow the schema API in the coupons migration for a tenant key and a per-store unique constraint.
+3. If the panel uses the model, declare `src/admin/resources/<plural>.rs`, export it from `resources/mod.rs` and register it in `src/admin/mod.rs`. Add the shared smoke case and its entry in `tests/smoke.rs`.
+4. If the store needs seeded records, write a deterministic seeder in `database/seeders/` and call it from `database()`. Extend preview data separately when a visible option needs it.
 
-- Keep `cargo run -- migrate:fresh --seed` working, run in `rust/examples/shop`. A table need not be seeded; if it needs data, use its own deterministic file in `database/seeders/` and call it from `database()`.
-- Run `cargo test -p halogen-shop` and `cargo clippy -p halogen-shop --all-targets -- -D warnings` in `rust/`; the panel must boot and the smoke tests must pass.
-- A change to Go Shop runs `go vet ./...` and `go test ./...` in `go/examples/shop`, and `cargo test -p halogen --test docs` in `rust/`, which fails on a region that names no Rust sample. A change that adds, removes or moves a fence of a Rust page renames Go Shop's regions after it in the same change.
-- In a multi-lane docs effort, report additions for the integrating writer, who rewrites each Shop's README and this inventory whole with the combined facts. Don't make lane-specific README patches. In work without that integration handoff, rewrite the affected documentation in the same change.
+### Add a column
+
+Alter the table with `tx.schema().alter(...)` in a migration. Make the column nullable or supply a default so existing rows, factories and seeders remain valid. Put the field after the stored columns and before relations. Index the lookups the panel uses, as the order and category indexes in `2026_12_10_019000_index_the_order_lookups.rs` do.
+
+### Reserve migration numbers
+
+Use `2026_12_10_<NNNNNN>_<operation>.rs`. For lane L*n*, choose a free six-digit number from `n × 1000` through `n × 1000 + 999`, so L1 takes `001000` through `001999`. Depend only on base tables and the lane's own migrations. Mirror changes to shared tables, migration names and seed order in Go Shop in the same change.
+
+### Verification
+
+Use a disposable Shop database. From `rust/examples/shop/`, `cargo run -- migrate:fresh --seed` recreates the tables and loads the store. PostgreSQL is the default. Match the feature and URL when selecting MySQL or SQLite.
+
+From `rust/` run `cargo fmt -p halogen-shop -- --check`, `cargo clippy -p halogen-shop --all-targets -- -D warnings` and `cargo test -p halogen-shop`. Keep Shop's 90-column width. Review the [page, preview and diagnostic checks](SKILL.md#check-the-pages). From `go/examples/shop/` run `go vet ./...` and `go test ./...` for Go changes.
+
+Rewrite affected READMEs and this inventory whole. If a writer is integrating several lanes, send the combined facts through the lane handoff.

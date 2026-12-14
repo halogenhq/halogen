@@ -13,164 +13,59 @@ prerequisites:
 filament: Broadcast notifications
 ---
 
-Broadcast a notification when a user should see an event while their panel is open. Store the message too when it must survive a closed page.
-
-Before you start, [set up broadcasting](../realtime/set-up.md) and its queue worker. [Notifications and delivery](index.md) explains the delivery choices.
+Show a stock warning while an admin has the panel open. If they also need it after signing back in, [store the message](database.md) before broadcasting. Set up [broadcasting](../realtime/set-up.md) and a queue worker first.
 
 ## Enable reception on the panel
 
-Register database notifications and broadcasting on each receiving panel:
+Enable database notifications and broadcasting on each panel that should receive live messages.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
+::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::{DatabaseNotification, User};
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .database_notifications::<DatabaseNotification>()
-        .broadcasting()
-}
-# fn main() {}
-```
-
-The unread-count prop subscribes the page to the private `halogen-user.{key}` channel. Channel authorization admits only that user, through the panel's middleware and broadcast auth route, such as `POST /admin/broadcasting/auth`.
+The unread count subscribes the page to `halogen-user.{key}`. The panel middleware protects the channel authorization route, such as `POST /admin/broadcasting/auth`. Only the matching user can subscribe.
 
 ## Send durable and live feedback
 
-`Notification::broadcast(&user)` sends the message through the application's default broadcast connection and queue. To retain the message too, store it before broadcasting a clone:
+Call `tell_low_stock` when stock reaches five units or fewer. It builds a link from the product slug, stores a clone for the admin and broadcasts the original through the default connection and queue.
 
-```rust,standalone_crate {title="src/admin/stock.rs"}
-# use app::*;
-use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/2]{meta='title="src/admin/stock.rs"'}
 
-use crate::admin::resources::ProductResource;
-use crate::models::{Product, User};
+For Pulse Sport Earbuds with five units left, the connected page shows this warning.
 
-/// Tells `admin` that `product` has five units or fewer left, at once and in their bell.
-pub async fn tell_low_stock(admin: &User, product: &Product) -> laravel::Result<()> {
-    let url = ProductResource::url(ResourcePage::Edit(&product.slug))?;
-    let low = Notification::new(format!("{} is running low", product.name))
-        .body(format!("{} left in stock.", product.stock))
-        .status(Status::Warning)
-        .icon(Icon::Package)
-        .actions([NotificationAction::new("Restock").url(url).mark_as_read()]);
-    low.clone().send_to_database(admin).await?;
-    low.broadcast(admin).await
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/3]{meta='preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
 
-The connected page displays the content as a toast:
+A live event refreshes the unread count once any pending write finishes. Storing first lets the refresh include this message. If the broadcast fails, the stored copy remains.
 
-```rust,standalone_crate {preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."}
-# use app::*;
-use halogen::{Icon, Notification, NotificationAction, Status};
-
-fn low_stock_notification() -> Notification {
-    Notification::new("Pulse Sport Earbuds is running low")
-        .body("5 left in stock.")
-        .status(Status::Warning)
-        .icon(Icon::Package)
-        .actions([
-            NotificationAction::new("Restock")
-                .url("/admin/products/pulse-sport-earbuds/edit")
-                .mark_as_read(),
-        ])
-}
-# fn main() {}
-```
-
-A live event also refreshes the unread database count after any write in progress finishes. Storing first lets that refresh include the message. The operations are separate: a broadcast failure doesn't undo successful storage.
-
-The recipient receives the event in each connected panel configured for delivery. Closed or disconnected pages miss it. A notification grants no access to the record its link opens.
+Each connected panel receives the event. A closed page misses the toast. **Restock** still requires access to the product.
 
 ## Address several recipients
 
-`broadcast` takes one recipient. Query the intended audience and clone the content for each user:
+`Notification::broadcast` takes one recipient. In `announce_sold_out`, query users with `Role::Admin` and send a clone to each private channel.
 
-```rust,standalone_crate {title="src/admin/stock.rs"}
-# use app::*;
-use halogen::{Notification, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/4]{meta='title="src/admin/stock.rs"'}
 
-use crate::models::{Product, Role, User};
+The sold-out message uses the product name as part of the title and sets `Status::Danger`.
 
-/// Tells every admin who has the panel open that `product` sold out.
-pub async fn announce_sold_out(product: &Product) -> laravel::Result<()> {
-    let admins = User::query().filter(User::role.eq(Role::Admin)).get().await?;
-    let sold_out = Notification::new(format!("{} sold out", product.name))
-        .status(Status::Danger);
-    for admin in &admins {
-        sold_out.clone().broadcast(admin).await?;
-    }
-    Ok(())
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/5]{meta='preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."'}
 
-The message appears with danger styling:
-
-```rust,standalone_crate {preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."}
-# use app::*;
-use halogen::{Notification, Status};
-
-fn sold_out_notification() -> Notification {
-    Notification::new("Pulse Sport Earbuds sold out").status(Status::Danger)
-}
-# fn main() {}
-```
-
-Each recipient gets a separate private-channel delivery. The admin predicate excludes staff, so test that audience separately from the notification's wording.
+Staff receive nothing from this loop. Unlike the low-stock helper, it leaves no message in the bell.
 
 ## Handle delivery failures
 
-Broadcasting checks action URLs before dispatch. Only relative URLs and `http`, `https`, `mailto` and `tel` schemes are allowed. An unsafe URL, missing connection or queue failure returns an error.
+Halogen checks action URLs before dispatch. Use relative paths or the `http`, `https`, `mailto` or `tel` scheme. An unsafe URL, missing connection or queue failure returns an error.
 
-With `BROADCAST_CONNECTION=log`, the connection logs the event when its job runs. Panel pages connect through Reverb; a logged event produces no browser toast. Database messages remain available on subsequent visits or polls. [Run realtime in production](../deployment/realtime.md) covers the server and worker.
+With `BROADCAST_CONNECTION=log`, the worker logs the event. Browser delivery needs a [Reverb connection](../deployment/realtime.md). Stored messages still appear on later visits or polls.
 
 ## Test the recipient
 
-Use `broadcast::fake()` to record events without a Reverb server. Halogen's testing extension asserts the notification's recipient and title:
+Use `broadcast::fake()` to check dispatch without Reverb. This test file defines the announcement helper and calls it with a factory product. The assertion matches both admin and title.
 
-```rust,no_run,test_harness {title="tests/stock.rs"}
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::broadcast;
-use laravel::testing::prelude::*;
-# use app::models::Role;
-# use halogen::{Notification, Status};
-# async fn announce_sold_out(product: &Product) -> laravel::Result<()> {
-#     let admins = User::query().filter(User::role.eq(Role::Admin)).get().await?;
-#     let sold_out = Notification::new(format!("{} sold out", product.name))
-#         .status(Status::Danger);
-#     for admin in &admins {
-#         sold_out.clone().broadcast(admin).await?;
-#     }
-#     Ok(())
-# }
+::include[../../../rust/examples/shop/tests/docs/notifications/broadcast.rs#notifications/broadcast/6]{meta='title="tests/stock.rs"'}
 
-#[laravel::test]
-async fn the_admins_see_a_product_sell_out(_app: Application) -> laravel::Result<()> {
-    let broadcasts = broadcast::fake();
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-
-    announce_sold_out(&product).await?;
-
-    let title = format!("{} sold out", product.name);
-    broadcasts.assert_notification_broadcast(&admin, &title);
-    Ok(())
-}
-```
-
-The test exercises the helper's dispatch. Follow [Test events, notifications and realtime](../testing/events-and-notifications.md) for the remaining assertions.
+Also check that a staff user stays outside the audience. Test database delivery separately when using both channels.
 
 ## Troubleshooting
 
-For a missing toast, check both panel registrations, the browser's Reverb connection, the queue worker and whether the recipient's page was connected at delivery. For an error returned by `broadcast`, inspect the reported connection, queue or action URL failure before retrying.
-
+For a missing toast, check the panel registrations, worker and browser connection at delivery time. If `broadcast` returns an error, inspect the reported URL, connection or queue before retrying.
 
 ## See also
 

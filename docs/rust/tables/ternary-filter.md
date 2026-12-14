@@ -12,45 +12,17 @@ prerequisites:
 filament: TernaryFilter
 ---
 
-`TernaryFilter` narrows records with yes, no or unrestricted answers.
+`TernaryFilter` lets users choose yes, no or either for a boolean, a nullable value or a condition on related records.
 
 ## Usage
 
-Ask whether an order has a shipment timestamp and label the answers for that workflow.
+In `OrderResource`, use `Order::shipped_at` to tell whether an order has shipped. Give each choice a label that describes the orders it keeps.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TernaryFilter, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/ternary_filter.rs#tables/ternary-filter/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy};
+**Binds to:** `bool` and `Option<bool>` compare the stored boolean. Other `Option<T>` columns test whether a value exists.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((TextColumn::new(Order::number).searchable(),))
-            .filters((TernaryFilter::new(Order::shipped_at)
-                .label("Shipped")
-                .placeholder("Shipped or not")
-                .true_label("Shipped")
-                .false_label("Not shipped yet"),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `bool` and `Option<bool>` compare boolean values; other `Option<T>` columns compare presence. A non-null text or number is rejected by the type bound.
-
-**Compiles only on:** the boolean-or-nullable filter bound. Non-null text is rejected.
+**Compiles only on:** a column that satisfies `Ternary`. A required SKU has neither a boolean value nor a null state.
 
 <details>
 <summary>A <code>TernaryFilter</code> on a text column</summary>
@@ -74,97 +46,49 @@ error[E0277]: a ternary filter can't split a column of type `std::string::String
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the choice that keeps everything, "All" by default. |
-| [Yes label](#true_label) | `true_label` | `impl Into<String>` | Names the yes choice, "Yes" by default. |
-| [No label](#false_label) | `false_label` | `impl Into<String>` | Names the no choice, "No" by default. |
-| [Default value](#default) | `default` | `bool` | Opens the list on the yes or the no records. |
-| [Query condition](#ternaryfilterquery) | `TernaryFilter::query` | a name | Leaves the answer to a method of the resource. |
+| [Empty value text](#placeholder) | `placeholder` | `impl Into<String>` | Names the unrestricted choice. |
+| [Yes label](#true_label) | `true_label` | `impl Into<String>` | Names the positive answer. |
+| [No label](#false_label) | `false_label` | `impl Into<String>` | Names the negative answer. |
+| [Default value](#default) | `default` | `bool` | Selects an initial answer. |
+| [Query condition](#ternaryfilterquery) | `TernaryFilter::query` | a name | Calls a resource method for each answer. |
 
-Also use the shared [filter options](filter-basics.md).
+See [Filter basics](filter-basics.md) for query names and visibility.
 
 ## Choices
 
 ### Empty value text [#placeholder]
 
-Name the unrestricted answer with `placeholder`. The translated default is **All**.
+`TernaryFilter::placeholder` changes **All** to **Shipped or not**. Both orders with a shipment time and orders without one can match.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.placeholder)
 
 ### Yes label [#true_label]
 
-Set `true_label` to describe the yes branch in the domain’s terms. The default label is **Yes**.
+`true_label` changes **Yes** to **Shipped** for orders with a shipment time.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.true_label)
 
 ### No label [#false_label]
 
-Set `false_label` to describe the no branch, such as **Awaiting shipment**. The default label is **No**.
+`false_label` changes **No** to **Not shipped yet** for orders whose shipment time is null.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.false_label)
 
 ### Default value [#default]
 
-Pass `true` or `false` to `default` to apply that branch when the URL sets none of the table’s filters. Boolean columns compare the stored value, including `Option<bool>`; other nullable columns compare presence.
+Use `TernaryFilter::default` with a boolean when the URL sets no table filters. In the products filter tuple, `true` starts the list on products featured on the home page.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::TernaryFilter;
-# fn main() {
-TernaryFilter::<Product>::new(Product::featured)
-    .label("On the home page")
-    .default(true);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/ternary_filter.rs#tables/ternary-filter/3]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.default)
 
 ## Query condition [#ternaryfilterquery]
 
-Name a `#[ternary]` resource method with `TernaryFilter::query`. The method receives the scoped query, user and `Option<bool>` on each list query. `Some(true)` and `Some(false)` select the branches; `None` covers unrestricted or invalid input. Return the unchanged query for that branch unless the domain requires another rule. Unpaired methods and declarations fail boot.
+For a question that spans records, pair `TernaryFilter::query("has_orders")` with `#[ternary("has_orders")]`. The customer resource receives the scoped `Builder<Customer>`, a `&User` and an `Option<bool>`.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TernaryFilter, TextColumn};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/src/docs/tables/ternary_filter.rs#tables/ternary-filter/4]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy, User};
-
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table
-            .columns((TextColumn::new(Customer::name).searchable(),))
-            .filters((TernaryFilter::query("has_orders")
-                .label("Has ordered")
-                .true_label("Has ordered")
-                .false_label("Never ordered"),))
-    }
-
-    /// "Has ordered": the customers with an order, or with no, those without any.
-    #[ternary("has_orders")]
-    fn has_orders(
-        query: Builder<Customer>,
-        _user: &User,
-        value: Option<bool>,
-    ) -> Builder<Customer> {
-        match value {
-            Some(true) => query.has(Customer::orders),
-            Some(false) => query.doesnt_have(Customer::orders),
-            None => query,
-        }
-    }
-}
-# fn main() {}
-```
+`Some(true)` requires at least one order. `Some(false)` requires none. For an unrestricted or invalid choice, `None` returns the original query. Boot checks both sides of the pairing.
 
 ```text
 CustomerResource can't apply `TernaryFilter::query("has_orders")`: add a `#[ternary("has_orders")]` method
@@ -175,35 +99,11 @@ CustomerResource's `#[ternary("has_orders")]` method applies nothing: add `Terna
 
 ## Testing
 
-Use `filter` for a column question and `filter_named` for a named query question. Test both boolean branches and the unrestricted case, including nullable booleans. [Test tables](../testing/tables.md) covers query helpers.
+With `has_orders` on the registered `CustomerResource`, use `filter_named` for **Never ordered**. This staff request should include the customer without orders and exclude the buyer.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, Order, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/ternary_filter.rs#tables/ternary-filter/6]{meta='title="tests/customers.rs"'}
 
-#[laravel::test]
-async fn the_list_finds_the_customers_who_never_ordered(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let buyer = Customer::factory().create().await?;
-    create!(Order::factory() { customer: &buyer }).await?;
-    let browser = Customer::factory().create().await?;
-
-    app.halogen()
-        .filter_named("has_orders", false)
-        .index::<CustomerResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([browser.id])
-        .assert_can_not_see_table_records([buyer.id]);
-    Ok(())
-}
-```
+Use `filter` for column questions. Check both answers and the unrestricted list, including a null value for an optional boolean. [Test tables](../testing/tables.md) covers the helpers.
 
 ## See also
 

@@ -11,107 +11,68 @@ prerequisites:
   - tutorial/tests
 ---
 
-Prepare the tested store for deployment with a database inspection, a release binary and production configuration. The panel's assets travel with the renderer crate; application files and storage still need a deployment location.
+Build Shop as a release binary and check the database it will serve. After deployment, verify the dashboard and an order with a real team account.
 
-![Shop's dashboard, which the team checks after production sign-in.](../../../art/dashboard-light.webp)
+![Shop's dashboard with the overview and both sales charts.](../../../art/dashboard-light.webp)
 
 ## Before you start
 
-Finish [Test the shop](tests.md). Use the tutorial application's own database and declarations for the checks below. Companion features in the complete Shop source aren't a deployment prerequisite.
+Complete [Test the shop](tests.md). Start on the tutorial database so you can inspect the queries and indexes before releasing the application.
 
 ## The doctor identifies configuration work
 
-Inspect the configured database:
+Run [the doctor](../deployment/doctor.md) against the migrated database.
 
 ```shell
 laravel halogen:doctor
 ```
 
+Check the ability table for each resource. For example, order viewing uses `OrderPolicy::update` because you didn't give it a separate view check.
 
-Read each resource's ability table and findings. `halogen:doctor` checks relations, sortable columns, indexes and environment choices. Its findings depend on the engine and existing migrations; MySQL can supply foreign-key indexes that PostgreSQL doesn't create automatically.
-
-The default order View page uses `OrderPolicy::update`. That follows the resource you built, which doesn't declare separate View authorization. Confirm those ability mappings as well as query indexes.
+Read the findings for relation keys, sort columns and environment settings. The same migration can produce different reports. MySQL may already have an index for a foreign key that needs an explicit index on PostgreSQL.
 
 ## The lists have supporting indexes
 
-Generate an altering migration and use this complete function:
+Generate a migration to fill the gaps in your report.
 
 ```shell
 laravel make:migration index_the_lists_and_relations
 ```
 
-```rust,standalone_crate {title="database/migrations/2026_12_10_001000_index_the_lists_and_relations.rs"}
-use laravel::db::Transaction;
+Keep the generated filename. Compare the indexes below with the ones already present. Include only the missing ones.
 
-/// The indexes that `halogen:doctor` asks of the panel: the key of each relation, which
-/// the counts, the filters and the items manager look records up by, and each column that
-/// a list sorts by.
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .alter("orders", |table| {
-            table.index(["customer_id"]);
-            table.index(["total"]);
-        })
-        .await?;
-    tx.schema()
-        .alter("order_items", |table| {
-            table.index(["order_id"]);
-            table.index(["product_id"]);
-        })
-        .await?;
-    tx.schema()
-        .alter("products", |table| {
-            table.index(["category_id"]);
-            table.index(["price"]);
-            table.index(["stock"]);
-            table.index(["status"]);
-        })
-        .await?;
-    tx.schema()
-        .alter("customers", |table| {
-            table.index(["country"]);
-        })
-        .await?;
-    tx.schema()
-        .alter("categories", |table| {
-            table.index(["name"]);
-        })
-        .await
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/database/migrations/2026_12_10_001000_index_the_lists_and_relations.rs#tutorial/ship/3]{meta='title="database/migrations/2026_12_10_001000_index_the_lists_and_relations.rs"'}
 
-
-Keep its generated filename and inspect existing indexes before adding duplicates on your engine. Apply the migration and rerun inspection:
+The customer and item keys support counts and the items manager. The other indexes support sorting, including price and stock on the product list. Apply the changes and inspect the result.
 
 ```shell
 laravel migrate
 laravel halogen:doctor
 ```
 
+Use strict mode for the release check.
+
 ```shell
 laravel halogen:doctor --strict
 ```
 
-
-Strict mode exits with status `1` while findings remain. Resolve the actual report rather than assuming this migration makes every application configuration pass. The [doctor guide](../deployment/doctor.md) explains each finding category.
+An exit status of `1` means findings remain. Read the report before proceeding. Adding indexes won't resolve an environment finding.
 
 ## The release contains its renderer
 
-Build for the deployment system:
+Build for the system where Shop will run.
 
 ```shell
 cargo build --release
 ```
 
+Find the application binary under `target/release/`. The commands below call it `shop`. The renderer embeds the panel's scripts, styles, fonts and icons. You can serve them without a Node process.
 
-The output binary is under `target/release`, named after the application package, such as `shop`. The renderer crate embeds JavaScript, CSS, fonts and icons. Serving these panel assets needs no Node process.
-
-If you also deploy the starter application's frontend, build that frontend separately. Place its required `public`, view and storage files according to the framework's [deployment guide](https://laravel.com/rust/docs/0.x/deployment). The panel logos copied during setup are application assets.
+Ship the logos and favicon from `public/` alongside the application. If you serve the starter frontend too, build its assets separately. Follow the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment) for application files and storage.
 
 ## Production has stable secrets and migrated storage
 
-Configure the production environment with real credentials:
+Replace the example values with your production settings. Generate the application key once with `./shop key:generate --show`. Store it securely and reuse it across releases so the application can read existing encrypted values.
 
 ```ini {title=".env"}
 APP_NAME=Shop
@@ -123,53 +84,43 @@ DATABASE_URL=postgres://shop:secret@db.internal/shop
 QUEUE_CONNECTION=database
 ```
 
+Use HTTPS and leave debugging off. The database queue needs the jobs migration. The shipping actions run in the request, but queued exports and imports need a worker. A synchronous production queue raises a doctor finding.
 
-Generate the production key once with `./shop key:generate --show` and store it securely. Keep it stable across releases because cookies and encrypted tokens depend on it. Use an HTTPS `APP_URL` and disabled debug output.
+:::warning
+Use forward migrations in production. `migrate:fresh` drops the tables. Provision the real team separately and keep the development seeder out of production.
+:::
 
-For the database queue, retain or add the framework's jobs migration before enabling queued work. The store workflow's synchronous shipping action doesn't itself require a queued action worker, but exports, imports and other queued features do.
-
-Apply migrations and inspect the production configuration:
+Run the migrations and check the deployed configuration against the production connection.
 
 ```shell
 ./shop migrate --force
 ./shop halogen:doctor --strict
 ```
 
-
-The strict check runs against the production connection and settings. A production sync queue is a finding even when local development used it successfully.
-
-:::warning
-Never run `migrate:fresh` or the development team seeder in production. Provision the real team with application-controlled accounts and passwords.
-:::
-
 ## The server and worker use the release
 
-Run the application under a process manager:
+Set `SERVER_HOST` and `SERVER_PORT` for your deployment. Configure trusted hosts and proxies. Run the server under a process manager and point health checks at `/up`.
 
 ```shell
 ./shop
 ```
 
-
-Configure `SERVER_HOST`, `SERVER_PORT`, trusted proxies and trusted hosts for the deployment. Serve HTTPS and send health checks to the application's `/up` endpoint.
-
-When queued features are enabled, run a worker under the process manager too:
+For queued work, supervise a second process with the same binary and environment.
 
 ```shell
 ./shop queue:work
 ```
 
+Restart the workers on each release. Open `/admin` over HTTPS and check both charts and an order's **View** page. Verify that staff can browse the catalog and can't open the product creation page.
 
-Restart workers with each release so their code matches the server. Open `/admin` over HTTPS, sign in as a real team member and inspect the dashboard and an order's View page. Check a denied staff operation as well as successful admin work.
-
-Use the [production checklist](../deployment/checklist.md) for storage, backups and monitoring. [Shop and The Forge](../getting-started/example-apps.md) points to companion features to consider after the tutorial workflow is deployed.
+Review the [production checklist](../deployment/checklist.md) for backups, storage and monitoring. [Shop and The Forge](../getting-started/example-apps.md) compares your store with the example applications.
 
 ## What you built
 
-- Inspected database and deployment findings.
-- A migration for list and relation indexes.
-- A release binary with embedded panel assets.
-- Production migration, server and worker procedures.
+- An ability and database review for the tutorial panel.
+- A migration for the indexes your engine needs.
+- A release binary that serves its own panel assets.
+- Production checks for the server and workers.
 
 ## Next
 

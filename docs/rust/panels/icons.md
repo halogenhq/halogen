@@ -12,63 +12,29 @@ prerequisites:
 filament: Icons
 ---
 
-`Icon` identifies a built-in shape or registered custom icon; `IconAlias` identifies an interface location whose shape you can replace.
+Use `Icon` to choose a shape and `IconAlias` to change the shape at a particular location in the [panel](index.md).
 
 ## Usage
 
-Pass icons to navigation, actions, columns, entries and enum derives:
+Shop imports `Department` from `crate::admin` and assigns a cart to Sales and a store to Catalog. The same `panel()` replaces the dashboard and table search icons. Keep your renderer registration when applying these calls.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Icon, IconAlias, NavigationGroup, Panel};
+::include[../../../rust/examples/shop/src/docs/panels/icons.rs#panels/icons/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::admin::Department;
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .navigation_groups([
-            NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
-            NavigationGroup::new(Department::Catalog).icon(Icon::Store),
-        ])
-        .icons([
-            (IconAlias::DashboardNavigationItem, Icon::ChartNoAxesColumn),
-            (IconAlias::TablesSearchField, Icon::TextSearch),
-        ])
-}
-# fn main() {}
-```
-
-Icons inherit control size and text color. Use an accessible label for a control whose icon replaces visible text.
+You can also give icons to actions, columns, entries and enum variants. The control supplies the size and text color. Give an icon-only control an accessible label.
 
 ## Built-in names
 
-The constants correspond to the icon names in the contract's icon catalog. `shopping-cart` is `Icon::ShoppingCart`; a missing constant fails compilation. `halogen::schema::LUCIDE_VERSION` identifies the catalog release. The renderer draws that same release.
+Look up the kebab-case name in the [icon catalog](../../shared/icons.md) and use the corresponding constant. For example, `shopping-cart` maps to `Icon::ShoppingCart`. Qualify names such as `Icon::Box` and `Icon::User`. Rust rejects an unknown constant.
 
-Keep names qualified, including `Icon::Box` and `Icon::User`. Built-in shapes load as needed and the browser caches their chunks.
+`halogen::schema::LUCIDE_VERSION` identifies the catalog release shared with the renderer. The browser loads built-in shapes on demand and caches their chunks.
 
 ## Custom shapes
 
-Declare a custom name on the server:
+Declare `SHOP_MARK` with `Icon::custom`. This version of `panel()` assigns the mark to the dashboard navigation item.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Icon, IconAlias, Panel};
+::include[../../../rust/examples/shop/src/docs/panels/icons.rs#panels/icons/2]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-const SHOP_MARK: Icon = Icon::custom("shop-mark");
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .icons([(IconAlias::DashboardNavigationItem, SHOP_MARK)])
-}
-# fn main() {}
-```
-
-Register the matching SVG node data in an asset module:
+Use the same name in a loaded [asset module](../extending/asset-modules.md). Pass the SVG nodes to `registerHalogenIcon` on a 24-by-24 grid.
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenIcon } from '@halogenhq/core/registry';
@@ -79,32 +45,29 @@ registerHalogenIcon('shop-mark', [
 ]);
 ```
 
-Names use kebab case. Invalid constant names fail evaluation; other invalid uses panic during construction. Duplicate frontend registration throws an error. An unregistered shape leaves an empty icon-sized space, so include the registration in a loaded asset module.
-
-The node data uses a 24-by-24 coordinate grid. Its data representation lets renderers draw the same shape without importing a framework component.
+Use kebab case for the name. Invalid names fail constant evaluation or panic when constructed at runtime. Registering the same name twice in the browser throws an error. If the module never registers the mark, its space stays empty.
 
 ## Interface aliases
 
-`Panel::icons` accumulates replacements. A later value for the same alias takes precedence.
+Each call to `Panel::icons` adds replacements. The last assignment to an alias wins. An action alias changes every placement of that built-in action.
 
-| Alias | Location |
+| Location | `IconAlias` variants |
 |---|---|
-| `DashboardNavigationItem` | Home navigation |
-| `SidebarGroupCollapseButton` | Navigation-group toggle |
-| `TopbarOpenDatabaseNotificationsButton` | Notification bell |
-| `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | Theme menu |
-| `UserMenuLogoutButton` | Logout |
-| `TablesSearchField`, `TablesFiltersTriggerButton` | Table controls |
-| `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` | Record workflow |
-| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | Relationship mutations |
-| `ExportAction`, `ImportAction` | File workflows |
-| `RestoreAction`, `ForceDeleteAction` | Trash controls |
+| Dashboard link | `DashboardNavigationItem` |
+| Sidebar group toggle | `SidebarGroupCollapseButton` |
+| Notification bell | `TopbarOpenDatabaseNotificationsButton` |
+| Theme choices | `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` |
+| Sign out | `UserMenuLogoutButton` |
+| Search and filters | `TablesSearchField`, `TablesFiltersTriggerButton` |
+| Record actions | `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` |
+| Related records | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` |
+| Files | `ExportAction`, `ImportAction` |
+| Deleted records | `RestoreAction`, `ForceDeleteAction` |
 
-An action alias applies to each placement of that built-in action. [Icon API](https://docs.rs/halogen/latest/halogen/struct.Icon.html) lists server names and [the icon contract](../../shared/icons.md) describes their wire representation.
-
+The [`Icon` reference](https://docs.rs/halogen/latest/halogen/struct.Icon.html) lists the built-in constants.
 
 ## See also
 
-- How-to: [Load asset modules](../extending/asset-modules.md)
-- Explanation: [Accessibility responsibilities](../../shared/accessibility.md)
-- Testing: [Browser tests](../testing/browser-tests.md)
+- **How-to** [Load asset modules](../extending/asset-modules.md)
+- **Explanation** [Accessibility responsibilities](../../shared/accessibility.md)
+- **Testing** [Browser tests](../testing/browser-tests.md)

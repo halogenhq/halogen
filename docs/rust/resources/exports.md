@@ -13,354 +13,113 @@ filament: Export action
 roadmap: [P17]
 ---
 
-Export the records that the list matches, or those a user selected, as a CSV file, an Excel workbook or a format of your own, within the same access boundary as the list.
-
-Configure the [List page](list-page.md) first. [Authorization](../concepts/authorization.md) explains why the export's checks don't end when its dialog opens.
+Download the products that match a [list](list-page.md) or let users pick rows first. Exports keep the list's order and [access rules](../concepts/authorization.md) across CSV, Excel and custom formats.
 
 ## Offer an export
 
-Declare an export over the table's columns:
+Return the supplied `ExportAction<Product>` unchanged to offer the product table's columns. This list includes category names, USD prices and stock counts.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::export::ExportAction;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, Product, ProductPolicy};
+**Export** opens a dialog with the matching count and visible columns checked. Search, filters, tab and sort determine the rows. Table formatting carries through. Icons and display truncation stay on screen.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-        action
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            TextColumn::new(Product::name).description(Product::sku).searchable(),
-            TextColumn::relationship(Product::category, Category::name).label("Category"),
-            TextColumn::new(Product::price).money("USD").sortable(),
-            TextColumn::new(Product::stock).numeric(0).sortable(),
-        ))
-    }
-}
-# fn main() {}
-```
-
-The **Export** button opens a dialog with the visible columns checked and the count of matching records. The search, the filters, the tab and the sort decide which records the file holds and in what order. The table's formatting carries into the file, while screen decorations such as truncation and icons don't become cell content.
-
-`make:halogen-exporter Product` adds the function. `--generate` offers the model's other columns that aren't secret, and `--xlsx` offers a workbook.
+Generate the method with `make:halogen-exporter Product`. Add `--generate` for other non-secret model columns or `--xlsx` for a workbook.
 
 ## Select data and formatting
 
-Override the columns that the table gives:
+Define `ExportAction::columns` to give the file its own layout. This list displays only product names. Its export includes SKU, category, price, uppercase status, units sold and a description limited to 200 characters.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::HasLabel;
-use halogen::export::{ExportAction, ExportColumn};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/2]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, OrderItem, Product, ProductPolicy, ProductStatus};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-        action.columns((
-            ExportColumn::new(Product::sku).label("SKU"),
-            ExportColumn::relationship(Product::category, Category::name)
-                .label("Category"),
-            ExportColumn::new(Product::price).prefix("$"),
-            ExportColumn::new(Product::status)
-                .format_with(|status: ProductStatus| status.label().to_uppercase()),
-            ExportColumn::sum(Product::order_items, OrderItem::quantity)
-                .label("Units sold"),
-            ExportColumn::new(Product::description).limit(200),
-        ))
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-| Column method | Purpose |
+| Method | Cell or header |
 |---|---|
-| `new` | Reads a typed model column. |
-| `relationship` | Reads related values, joining a to-many relation's. |
-| `count`, `sum`, `avg` | Compute related aggregates. |
-| `state_with` | Computes a value from `&Product`. |
-| `format_with` | Formats a typed value, each item of a list. |
-| `label` | Sets the header, as words or a catalog key. |
-| `prefix`, `suffix`, `separator`, `limit` | Format values that aren't empty, and lists. |
+| `new` | Typed model value |
+| `relationship` | Related value or joined values for a collection |
+| `count`, `sum`, `avg` | Related aggregate |
+| `state_with` | Value computed from the record |
+| `format_with` | Formatted typed value, applied per item for lists |
+| `label` | Header text or catalog key |
+| `prefix`, `suffix`, `separator`, `limit` | Affixes for nonempty cells, list separator and length limit |
 
-A value that looks like a formula gets a leading quote, so that a spreadsheet shows it as text rather than running it. Use `without_formula_injection_protection()` only on a column whose content you trust. A column that the user can't see stays out of the file.
+The file follows declaration order even if users check columns in another order. Inaccessible columns stay out. Use `without_default_selection()` to start with nothing checked.
 
-`without_default_selection()` starts with no column checked. The file keeps the declared order of its columns, whatever order the user checked them in.
+Formula-like text gets a leading quote. Only use `without_formula_injection_protection()` for trusted values.
 
 ## Offer workbook output
 
-`ExportAction::formats` lists the formats that the dialog offers, in order of preference. It takes one format, an array of one kind or a tuple of different kinds:
+CSV is the default. Put `Xlsx` first in `formats` to preselect a workbook and keep CSV available.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Product, ProductPolicy};
-use halogen::export::{Csv, ExportAction, Xlsx};
+::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/3]{meta='title="src/admin/resources/products.rs"'}
 
-# #[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
-# impl ProductResource {
-fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-    action.formats((Xlsx, Csv))
-}
-#     fn form(form: Form<Product>) -> Form<Product> {
-#         form.components((TextInput::new(Product::name).required().max_length(255),))
-#     }
-#     fn table(table: Table<Product>) -> Table<Product> {
-#         table.columns((TextColumn::new(Product::name).searchable(),))
-#     }
-# }
-# fn main() {}
-```
+Pass one format, an array of one type or a tuple of different types. Duplicates appear once. An empty choice list panics at boot.
 
-`Csv` alone is the default. The dialog picks the first format until the user chooses another, and offers a format listed twice once. An empty list panics at boot.
-
-`Xlsx` comes with the `xlsx` feature, which is on by default. A workbook always queues, since its archive must be whole before anyone downloads it. It writes through bounded temporary storage and goes on to more sheets as it needs them.
+The default `xlsx` feature supplies workbook support. Workbooks always queue because the archive must be complete before download. The writer uses bounded temporary storage and adds sheets as needed.
 
 ## Write a format of your own
 
-Implement `ExportFormat` for a kind of file that Halogen doesn't write, such as JSON Lines for the warehouse's stock system:
+For a warehouse that consumes JSON Lines, implement `ExportFormat`. The writer pairs selected column names with each row's cells and emits one JSON object per line.
 
-```rust,standalone_crate {title="src/admin/exports/json_lines.rs"}
-# use app::*;
-use halogen::export::{ExportFormat, ExportedColumn};
-use halogen::i18n::Label;
-use laravel::storage::Bytes;
-use laravel::stream::{BoxStream, TryStreamExt};
-use serde_json::{Map, Value};
+::include[../../../rust/examples/shop/src/admin/exports/json_lines.rs#resources/exports/4]{meta='title="src/admin/exports/json_lines.rs"'}
 
-/// One JSON object a line, which the warehouse's stock system reads.
-pub struct JsonLines;
+`write` receives columns in file order and a stream of rows. Unformatted numbers remain numeric. Other cells arrive as text. Use `ExportedColumn::label` for localized headings and `is_protected` when writing spreadsheet cells.
 
-impl ExportFormat for JsonLines {
-    fn id(&self) -> &'static str {
-        "json-lines"
-    }
+Return a stream of bytes. A direct download sends each part as it arrives. A queued job writes it to disk. Return `false` from `is_streamed` for a format that requires the complete file.
 
-    fn label(&self) -> Option<Label> {
-        Some("JSON Lines".into())
-    }
+Use a kebab-case ID or boot fails. Supply a label for formats other than CSV and XLSX. Export `JsonLines` from `crate::admin::exports` and offer it after CSV in the product resource.
 
-    fn extension(&self) -> &'static str {
-        "jsonl"
-    }
+::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/5]{meta='title="src/admin/resources/products.rs"'}
 
-    fn content_type(&self) -> &'static str {
-        "application/jsonl"
-    }
-
-    fn write(
-        &self,
-        columns: Vec<ExportedColumn>,
-        rows: BoxStream<'static, laravel::Result<Vec<Value>>>,
-    ) -> BoxStream<'static, laravel::Result<Bytes>> {
-        let names: Vec<String> =
-            columns.iter().map(|column| column.name().to_owned()).collect();
-        Box::pin(rows.map_ok(move |cells| {
-            let line: Map<String, Value> = names.iter().cloned().zip(cells).collect();
-            Bytes::from(format!("{}\n", Value::Object(line)))
-        }))
-    }
-}
-# fn main() {}
-```
-
-`write` receives the columns that the user checked, in the file's order, and the rows as Halogen reads them, one cell for each column. A number that its column writes unformatted stays a number, and every other cell is its text as the table shows it. Return the file's bytes as you write them: a streamed export sends them as they come and a queued one writes them to the files disk, so neither holds the whole file in memory. `ExportedColumn::label` gives each column's header in the request's locale, and `is_protected` says whether its cells that look like formulas need the protection that `Csv` gives them.
-
-The `id` is kebab case and names the format in the dialog's request; `formats` panics at boot on any other spelling. The renderer names `csv` and `xlsx` itself, and the dialog shows your `label` for any other format, as words or a catalog key. A format whose file can't be sent as it is written returns `false` from `is_streamed`, and its exports always queue, as workbooks do.
-
-Offer it beside the built-in formats:
-
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Product, ProductPolicy};
-# mod exports {
-#     use halogen::export::{ExportFormat, ExportedColumn};
-#     use laravel::storage::Bytes;
-#     use laravel::stream::BoxStream;
-#     use serde_json::Value;
-#     pub struct JsonLines;
-#     impl ExportFormat for JsonLines {
-#         fn id(&self) -> &'static str {
-#             "json-lines"
-#         }
-#         fn extension(&self) -> &'static str {
-#             "jsonl"
-#         }
-#         fn content_type(&self) -> &'static str {
-#             "application/jsonl"
-#         }
-#         fn write(
-#             &self,
-#             _columns: Vec<ExportedColumn>,
-#             _rows: BoxStream<'static, laravel::Result<Vec<Value>>>,
-#         ) -> BoxStream<'static, laravel::Result<Bytes>> {
-#             Box::pin(laravel::stream::empty())
-#         }
-#     }
-# }
-use halogen::export::{Csv, ExportAction};
-
-use crate::exports::JsonLines;
-
-# #[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
-# impl ProductResource {
-fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-    action.formats((Csv, JsonLines))
-}
-#     fn form(form: Form<Product>) -> Form<Product> {
-#         form.components((TextInput::new(Product::name).required().max_length(255),))
-#     }
-#     fn table(table: Table<Product>) -> Table<Product> {
-#         table.columns((TextColumn::new(Product::name).searchable(),))
-#     }
-# }
-# fn main() {}
-```
-
-A plugin crate ships a format the same way, and an application offers it with the plugin's type in its tuple. A queued file is served under the media type of the format that wrote it, and a file whose format is missing from the export's list takes the media type of its extension.
+Plugins can supply a format type in the same tuple. Queued downloads use the format's content type. If the format has left the list, Halogen infers it from the extension.
 
 ## Bound large exports
 
-A CSV file streams as UTF-8 with a byte order mark, reading 500 records at a time. The default cap is 50,000 rows and the timeout five minutes; set `max_rows` and `timeout` for your workload.
+CSV streams UTF-8 with a byte order mark in chunks of 500 records. `max_rows` defaults to 50,000 and `timeout` to five minutes.
 
-An export that is `queued()`, a format that can't stream and a list above the cap run as queued jobs, and a database notification links the user who asked to the file. Without the panel's database notifications, an export that needs the queue fails the boot, and a stream above the cap is refused until the user narrows the list.
+Use `queued()` to queue every export. Nonstreaming formats require the queue too. Enable [database notifications](../notifications/database.md) for the download link or boot rejects those configurations. Above the streaming cap, Halogen queues the export when possible. Otherwise it asks the user to narrow the list.
 
-The plan freezes the matching keys, in the list's order, in files of 10,000. Each job reads its range under the panel and the tenant of the request, authorizes again and skips the records that were deleted or left the list since. Records added after the export started stay out, and a record whose sort value changes isn't written twice. A last callback assembles the file and notifies the user.
+The queue saves ordered keys in files of 10,000. Each job restores the panel and tenant, checks access again and skips deleted or excluded records. Later additions stay out. Changed sort values can't duplicate a row. The final callback assembles the file and notifies the requester.
 
 ## Export selected records
 
-Register the bulk action:
+Keep `export` on the resource and register `ExportBulkAction` beside `DeleteBulkAction` in the toolbar.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::export::ExportAction;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Product, ProductPolicy};
-use halogen::action::{BulkActions, DeleteBulkAction};
-use halogen::export::ExportBulkAction;
+::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/6]{meta='title="src/admin/resources/products.rs"'}
 
-# #[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
-# impl ProductResource {
-#     fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-#         action
-#     }
-fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-    actions.add::<ExportBulkAction>().add::<DeleteBulkAction>()
-}
-#     fn form(form: Form<Product>) -> Form<Product> {
-#         form.components((TextInput::new(Product::name).required().max_length(255),))
-#     }
-#     fn table(table: Table<Product>) -> Table<Product> {
-#         table.columns((TextColumn::new(Product::name).searchable(),))
-#     }
-# }
-# fn main() {}
-```
+The toolbar replaces the default header placement. A custom header can include `add_export()`. Boot rejects an unconfigured action, an unsupported placement or an export users can't reach.
 
-A selection keeps to the list's query. Selecting every match leaves out the records that the user unchecked. The toolbar's export replaces the header's button, and a header of your own keeps `add_export()` where it wants one. An export that the resource doesn't configure, a place that can't show it, and a configured export that no place shows fail the boot.
+Selections stay inside the list query. Selecting every match and unchecking a few rows excludes those rows from the file.
 
 ## Authorize every stage
 
-The optional `export` ability narrows `view_any`:
+Add `export` to the existing policy alongside `view_any`. Keep the other resource abilities. Here everyone can list customers and only admins can export them.
 
-```rust,standalone_crate {title="src/models/customer.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/7]{meta='title="src/models/customer.rs"'}
 
-use crate::models::User;
+Without `export`, list access suffices. A denial hides the control. Starting the export, running each job and downloading the file all repeat authorization.
 
-pub struct CustomerPolicy;
-
-#[policy]
-impl CustomerPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn export(user: &User) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin exports the customers."),
-        }
-    }
-}
-# fn main() {}
-```
-
-Without it, listing the records is enough. Starting an export, each job and each download check again, and a user whom the policy refuses sees no export.
-
-A queued file belongs to the user who asked for it. Files go to the panel's files disk or the action's `file_disk`; a missing or public disk fails the boot unless you allow it. Files are kept for a week by default. A download past that answers `410` before pruning removes the file.
+The file belongs to the requester. Configure a private panel files disk or set `file_disk` on the action. Boot checks for a missing disk or public access without an explicit opt-in. Files expire after a week by default. Downloads return `410` after expiry, even before pruning.
 
 ## Export a relationship
 
-A relation manager's `fn export` exports its owner's related records:
+In the customer's [orders manager](relation-managers.md), import `ExportAction` and `ExportColumn` from `halogen::export`. Add this method alongside the manager's form and table to export placement dates and totals.
 
-```rust,ignore {title="src/admin/relation_managers/orders.rs"}
-#[halogen::relation_manager(
-    relationship = Customer::orders,
-    record_title_attribute = Order::number
-)]
-impl OrdersRelationManager {
-    fn export(action: ExportAction<Order>) -> ExportAction<Order> {
-        action.columns((
-            ExportColumn::new(Order::placed_at),
-            ExportColumn::new(Order::total),
-        ))
-    }
+::include[../../../rust/examples/shop/samples/roadmap/resources/exports.rs#resources/exports/8]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-    // ...
-}
-```
+The header offers **Export** after the other actions when the orders policy allows it. The file includes only that customer's orders matching the manager's search and filters.
 
-The manager's header shows Export, after its other header actions, to the users whom the related resource's policy lets export, `view_any` and then its optional `export`. The file holds the customer's orders that the manager's table matches, its search and filters included, never every order. It starts at `POST /admin/customers/{key}/relations/orders/exports`, which binds the manager to its owner as the owner's edit page does, and a queued file downloads from `exports/{file}` under the same path. Each job binds the manager again, so a user who has lost access to the customer gets no more rows.
+Submit to `POST /admin/customers/{key}/relations/orders/exports`. Append `/{file}` for a queued download. Jobs resolve the owner again, so losing customer access stops further reads.
 
 ## Collect export options
 
-Typed input supplies validated options in the dialog:
+Define `PriceListOptions` as a typed input. Use it in the product resource's export method to validate dialog options.
 
-```rust,ignore {title="src/admin/resources/products.rs"}
-fn export(action: ExportAction<Product>) -> ExportAction<Product> {
-    action.options::<PriceListOptions>()
-}
-```
+::include[../../../rust/examples/shop/samples/roadmap/resources/exports.rs#resources/exports/9]{meta='title="src/admin/resources/products.rs"'}
 
 ## Verify the output
 
-`export::<R>()` starts an export with the dialog's defaults, and `export_with::<R>(choice)` with the columns, the format and the records that an `ExportChoice` picks; `ExportChoice::format` takes `Xlsx`, `JsonLines` or any other format. A relation manager's `export()` and `export_with(choice)` start one from the manager's header, with its table's search and filters. [The export tests](../testing/exports-and-imports.md) cover streamed content, queued completion, refusals and downloads. A plugin's own tests use `FakeExportFormat`, which records the columns and rows of each file it wrote. A timeout fails the download rather than passing a partial file off as whole.
+Start with `export::<R>()` for the defaults. Use `export_with::<R>(choice)` to select records, columns and a format through `ExportChoice`. Manager tests use `export()` or `export_with(choice)` on the manager.
+
+Check streamed cells, queued completion, denied downloads and timeout failures. A timeout fails the download. For plugin tests, `FakeExportFormat` records each file's columns and rows.
 
 ## See also
 

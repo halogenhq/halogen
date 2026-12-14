@@ -5,8 +5,8 @@ use laravel::auth::Access;
 
 use crate::models::{Customer, Order, OrderPolicy, User};
 
-/// Fills an order's shipping country from its customer's, where their orders ship unless they ask
-/// for another. The form shows the country at once, and the save writes it.
+/// Fills an order's shipping country from its customer's, where their orders ship unless
+/// they ask for another. The form shows the country at once, and the save writes it.
 #[derive(Action)]
 pub struct UseCustomerCountry;
 
@@ -27,7 +27,10 @@ impl FormAction<Order> for UseCustomerCountry {
         })
     }
 
-    async fn handle(state: &mut FormState<Order>, _user: &User) -> laravel::Result<ActionResult> {
+    async fn handle(
+        state: &mut FormState<Order>,
+        _user: &User,
+    ) -> laravel::Result<ActionResult> {
         let customer = match state.get(Order::customer_id) {
             Some(id) => Customer::find(id).await?,
             None => None,

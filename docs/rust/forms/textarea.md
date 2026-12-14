@@ -12,58 +12,22 @@ prerequisites:
 filament: Textarea
 ---
 
-`Textarea` edits several lines of plain text.
+`Textarea` collects several lines of plain text and preserves line breaks within the value.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with its number and a Notes textarea holding a delivery instruction, with its character count under it."}
-# use app::*;
-use halogen::form::{Form, Slot, TextInput, Textarea};
-use halogen::table::{Table, TextColumn};
+In `OrderResource::form`, notes start at three rows and grow as the user types. The helper text suggests packing instructions. `Slot::character_count` shows progress toward the 1,000-character limit.
 
-use crate::models::{Order, OrderPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number and a Notes textarea holding a delivery instruction, with its character count under it."'}
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            TextInput::new(Order::number).prefix("#").required().max_length(20),
-            Textarea::new(Order::notes)
-                .rows(3)
-                .autosize()
-                .max_length(1_000)
-                .helper_text("Gift wrapping or delivery instructions for the packer.")
-                .below_content(Slot::character_count()),
-        ))
-    }
+**Binds to:** `String`, `Option<String>` and `PasswordHash`. Use a [password input](text-input.md#password) when the value needs masking.
 
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `String`, `Option<String>` and `PasswordHash`.
-
-**Compiles only on:** `Text` columns. Internal line breaks survive; trimming affects surrounding whitespace. Use a password input to mask a secret.
+**Compiles only on:** columns implementing `Text`. The compiler rejects `Product::stock` because it holds an integer.
 
 <details>
 <summary>Compiler rejection</summary>
 
-```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Product;
-
-fn main() {
-    let _ = Textarea::new(Product::stock);
-}
-```
+::include[../../../rust/examples/shop/tests/compile_fail/forms/textarea/usage_2.rs#forms/textarea/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 </details>
 
@@ -71,248 +35,131 @@ fn main() {
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Visible lines](#rows) | `rows` | `u32` | Set the visible line count, which defaults to four. |
-| [Growing height](#autosize) | `autosize` | — | Grow the textarea as its text expands so the content does not need an internal scrollbar. |
-| [Width in characters](#cols) | `cols` | `u32` | Request a width measured in characters, bounded by the space in the parent container. |
-| [Extension markup](#without_grammarly) | `without_grammarly` | — | Ask the Grammarly browser extension to leave the text control alone. |
-| [Whitespace removal](#trim) | `trim` |  | Remove surrounding whitespace before validation. |
-| [Preserved whitespace](#without_trim) | `without_trim` | — | Keep leading and trailing whitespace for this field, overriding the panel’s trimming default. |
-| [Character removal](#strip_characters) | `strip_characters` | characters | Remove every occurrence of the supplied characters before trimming and validation. |
-| [Derived text](#derive_from) | `derive_from` | columns and a `Derive` or a template | Fill text from another typed column with `Derive::Slug`, `Copy`, `Lowercase`, `Uppercase` or `Trim`. |
-| [Text from a template](#derive_from_template) | `derive_from_template` | columns and a `Derive` or a template | Combine typed source columns in a template. |
-| [Initial value](#default) | `default` | `impl Into<String>` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Visible lines](#rows) | `rows` | `u32` | Set the initial height. |
+| [Growing height](#autosize) | `autosize` | None | Grow with the content. |
+| [Width in characters](#cols) | `cols` | `u32` | Request a character width. |
+| [Extension markup](#without_grammarly) | `without_grammarly` | None | Ask Grammarly to skip this field. |
+| [Whitespace removal](#trim) | `trim` |  | Trim surrounding whitespace. |
+| [Preserved whitespace](#without_trim) | `without_trim` | None | Keep surrounding whitespace. |
+| [Character removal](#strip_characters) | `strip_characters` | characters | Remove specified characters. |
+| [Derived text](#derive_from) | `derive_from` | columns and a `Derive` or a template | Follow another field. |
+| [Text from a template](#derive_from_template) | `derive_from_template` | columns and a `Derive` or a template | Combine several inputs. |
+| [Initial value](#default) | `default` | `impl Into<String>` | Set initial text. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compose initial text per user. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+[Field basics](field-basics.md) covers placement and help. [Validation rules](validation-rules.md) lists length and text checks.
 
 ## Size
 
-Set the control’s dimensions within its parent layout.
+Choose the height in lines and the width in characters.
 
 ### Visible lines [#rows]
 
-Set the visible line count, which defaults to four. With `autosize`, this sets the initial height.
+`Textarea::rows` defaults to four. This order form reserves five lines for notes.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Notes textarea five lines tall, holding the note to leave the parcel at the front desk."}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).rows(5)
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/3]{meta='title="src/admin/resources/orders.rs" preview="A Notes textarea five lines tall, holding the note to leave the parcel at the front desk."'}
 
 [`rows` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.rows)
 
 ### Growing height [#autosize]
 
-Grow the textarea as its text expands so the content does not need an internal scrollbar.
+Combine `rows(2)` with `autosize` to start smaller and grow as the notes fill the available lines.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).rows(2).autosize()
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/4]{meta='title="src/admin/resources/orders.rs"'}
 
 [`autosize` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.autosize)
 
 ### Width in characters [#cols]
 
-Request a width measured in characters, bounded by the space in the parent container.
+`cols(60)` requests room for 60 characters. The parent container limits the actual width.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Notes textarea sixty characters wide, narrower than the form, holding the front-desk delivery note."}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).cols(60)
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/5]{meta='title="src/admin/resources/orders.rs" preview="A Notes textarea sixty characters wide, narrower than the form, holding the front-desk delivery note."'}
 
 [`cols` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.cols)
 
 ## Typing
 
-Input affordances help entry; server validation decides whether the value is accepted.
+The browser can pass instructions to extensions that assist text entry.
 
 ### Extension markup [#without_grammarly]
 
-Ask the Grammarly browser extension to leave the text control alone.
+`EmailTemplate` derives `halogen::Input` and the serde traits. Its 12-row body field uses `without_grammarly` to ask the extension to leave the template alone.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use serde::{Deserialize, Serialize};
-
-#[derive(halogen::Input, Serialize, Deserialize)]
-struct EmailTemplate {
-    body: String,
-}
-# fn main() { let _ =
-Textarea::new(EmailTemplate::body).rows(12).without_grammarly()
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/6]{meta='title="src/admin/resources/orders.rs"'}
 
 [`without_grammarly` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.without_grammarly)
 
 ## Cleaning the value
 
-Cleaning runs before validation. The [value lifecycle](form-state.md) distinguishes cleaning, decoding and persistence.
+The server cleans the value before [validation](validation.md). Choose whether the text needs to retain leading and trailing space.
 
 ### Whitespace removal [#trim]
 
-Remove surrounding whitespace before validation. Whitespace-only nullable text becomes `None`; passwords preserve their spaces.
+`trim` removes whitespace at the edges of order notes. A whitespace-only value becomes `None` for this optional field.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).trim()
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/7]{meta='title="src/admin/resources/orders.rs"'}
 
 [`trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.trim)
 
 ### Preserved whitespace [#without_trim]
 
-Keep leading and trailing whitespace for this field, overriding the panel’s trimming default.
+`without_trim` preserves spaces around `GiftInput::card_message` even when the panel normally trims text.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use serde::{Deserialize, Serialize};
-
-#[derive(halogen::Input, Serialize, Deserialize)]
-struct GiftInput {
-    card_message: String,
-}
-# fn main() { let _ =
-Textarea::new(GiftInput::card_message).without_trim()
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/8]{meta='title="src/admin/resources/orders.rs"'}
 
 [`without_trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.without_trim)
 
 ### Character removal [#strip_characters]
 
-Remove every occurrence of the supplied characters before trimming and validation. Repeated calls add characters to remove.
+This order form removes every zero-width space before trimming. Repeat `strip_characters` to remove additional characters.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).strip_characters(["\u{200b}"])
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/9]{meta='title="src/admin/resources/orders.rs"'}
 
 [`strip_characters` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.strip_characters)
 
 ## Filling from other fields
 
-Derivation follows source values until the user edits the destination. The [transformation guide](transforming-values.md) covers save-time behaviour.
+The browser updates a derived field until the user edits it. [Transform values](transforming-values.md) explains when to use a server callback instead.
 
 ### Derived text [#derive_from]
 
-Fill text from another typed column with `Derive::Slug`, `Copy`, `Lowercase`, `Uppercase` or `Trim`. A manual destination edit stops browser derivation.
+`ListingInput` has a summary and a search snippet. Place a summary input alongside the snippet shown here. `Derive::Trim` copies the summary without outer spaces. Other choices include `Copy`, `Slug`, `Lowercase` and `Uppercase`.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Derive, Textarea};
-use serde::{Deserialize, Serialize};
-
-#[derive(halogen::Input, Serialize, Deserialize)]
-struct ListingInput {
-    summary: String,
-    search_snippet: String,
-}
-# fn main() { let _ =
-Textarea::new(ListingInput::search_snippet)
-    .derive_from(ListingInput::summary, Derive::Trim)
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/10]{meta='title="src/admin/resources/orders.rs"'}
 
 [`derive_from` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.derive_from)
 
 ### Text from a template [#derive_from_template]
 
-Combine typed source columns in a template. Each `{}` consumes one source; `{{` and `}}` escape braces. Mismatched placeholders stop boot.
+`derive_from_template` substitutes one source for each `{}` in order. Write `{{` and `}}` for literal braces. A count mismatch stops boot.
 
 [`derive_from_template` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.derive_from_template)
 
 ## Defaults
 
-Defaults initialize a Create form and supply omitted writable values. They do not replace an existing Edit value.
+Create uses a default for an omitted writable field. Edit keeps the stored notes.
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+Start delivery instructions with **Leave at the front desk.** The user can change them before saving.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::Order;
-# fn main() { let _ =
-Textarea::new(Order::notes).default("Leave at the front desk.")
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/11]{meta='title="src/admin/resources/orders.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
+Import `User` from `crate::models`. The callback returns a sentence naming the team member taking the phone order. Its result must fit the column.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Textarea;
-use crate::models::{Order, User};
-# fn main() { let _ =
-Textarea::new(Order::notes)
-    .default_with(|user: &User| format!("Taken by {} by phone.", user.name))
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/textarea.rs#forms/textarea/12]{meta='title="src/admin/resources/orders.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.default_with)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+The [test](../testing/forms.md) submits two lines of notes as staff. It checks the Edit redirect and reloads the order. The surrounding spaces disappear while the line break between the instructions remains.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn notes_keep_their_line_breaks(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = Order::factory().create().await?;
-
-    app.halogen()
-        .update::<OrderResource>(
-            &order.number,
-            FormData::new()
-                .set(Order::number, order.number.clone())
-                .set(Order::customer_id, order.customer_id)
-                .set(Order::total, order.total)
-                .set(Order::shipping_country, order.shipping_country.clone())
-                .set(Order::placed_at, order.placed_at)
-                .set(Order::notes, Some("  Gift wrap.\nRing twice.  ".to_owned())),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_redirect_contains("/edit");
-    let order = Order::find(order.id).await?.expect("the order");
-    assert_eq!(order.notes.as_deref(), Some("Gift wrap.\nRing twice."));
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/textarea.rs#forms/textarea/13]{meta='title="tests/orders.rs"'}
 
 ## See also
 

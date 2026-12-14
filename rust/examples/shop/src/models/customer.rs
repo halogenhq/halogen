@@ -49,9 +49,19 @@ pub struct Address {
     pub primary: bool,
 }
 
-/// A way the shop may contact a customer about their orders, which the customer agreed to.
+/// A way the shop may contact a customer about their orders, which the customer agreed
+/// to.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasIcon, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    halogen::HasLabel,
+    halogen::HasIcon,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum ContactChannel {
@@ -76,7 +86,8 @@ pub struct Customer {
     pub region: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-    /// When an admin deleted the customer, who stays in the trash, with their orders, until restored.
+    /// When an admin deleted the customer, who stays in the trash, with their orders,
+    /// until restored.
     pub deleted_at: Option<Timestamp>,
     /// The day the shop sends the customer a birthday coupon.
     pub birthday: Option<civil::Date>,
@@ -95,8 +106,8 @@ pub struct Customer {
     pub orders: HasMany<Order>,
 }
 
-/// The whole team looks after the customers, and only an admin deletes one, restores one from the
-/// trash or deletes one for good.
+/// The whole team looks after the customers, and only an admin deletes one, restores one
+/// from the trash or deletes one for good.
 pub struct CustomerPolicy;
 
 #[policy]

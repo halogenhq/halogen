@@ -1,0 +1,8 @@
+# The link check of the docs and the READMEs, which the tests workflow's `docs` job runs.
+no_progress = true
+exclude_loopback = true
+exclude = [
+    # The crates' and the Go module's API docs, which each release publishes.
+    '^https://docs\.rs/halogen',
+    '^https://pkg\.go\.dev/halogenhq\.dev',
+]

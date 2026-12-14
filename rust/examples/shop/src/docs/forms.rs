@@ -1,42 +1,38 @@
-//! The pages of `docs/rust/forms/`.
-
-pages! {
-    Overview = "docs/rust/forms/index.md",
-    FormState = "docs/rust/forms/form-state.md",
-    Validation = "docs/rust/forms/validation.md",
-    Expressions = "docs/rust/forms/expressions.md",
-    DependentOptions = "docs/rust/forms/dependent-options.md",
-    LiveFields = "docs/rust/forms/live-fields.md",
-    FieldAuthorization = "docs/rust/forms/field-authorization.md",
-    TransformingValues = "docs/rust/forms/transforming-values.md",
-    ExtraInputs = "docs/rust/forms/extra-inputs.md",
-    DraftsAndAutosave = "docs/rust/forms/drafts-and-autosave.md",
-    TreeSelects = "docs/rust/forms/tree-selects.md",
-    FieldBasics = "docs/rust/forms/field-basics.md",
-    ValidationRules = "docs/rust/forms/validation-rules.md",
-    FormActions = "docs/rust/forms/form-actions.md",
-    TextInput = "docs/rust/forms/text-input.md",
-    Textarea = "docs/rust/forms/textarea.md",
-    OneTimeCodeInput = "docs/rust/forms/one-time-code-input.md",
-    Select = "docs/rust/forms/select.md",
-    RelationshipSelect = "docs/rust/forms/relationship-select.md",
-    CheckboxList = "docs/rust/forms/checkbox-list.md",
-    Radio = "docs/rust/forms/radio.md",
-    ToggleButtons = "docs/rust/forms/toggle-buttons.md",
-    Toggle = "docs/rust/forms/toggle.md",
-    Checkbox = "docs/rust/forms/checkbox.md",
-    DateTimePicker = "docs/rust/forms/date-time-picker.md",
-    DateRangePicker = "docs/rust/forms/date-range-picker.md",
-    TimePicker = "docs/rust/forms/time-picker.md",
-    ColorPicker = "docs/rust/forms/color-picker.md",
-    Slider = "docs/rust/forms/slider.md",
-    Hidden = "docs/rust/forms/hidden.md",
-    FileUpload = "docs/rust/forms/file-upload.md",
-    RichEditor = "docs/rust/forms/rich-editor.md",
-    MarkdownEditor = "docs/rust/forms/markdown-editor.md",
-    CodeEditor = "docs/rust/forms/code-editor.md",
-    TagsInput = "docs/rust/forms/tags-input.md",
-    KeyValue = "docs/rust/forms/key-value.md",
-    Repeater = "docs/rust/forms/repeater.md",
-    Builder = "docs/rust/forms/builder.md",
-}
+pub mod builder;
+pub mod checkbox;
+pub mod checkbox_list;
+pub mod code_editor;
+pub mod color_picker;
+pub mod date_range_picker;
+pub mod date_time_picker;
+pub mod dependent_options;
+pub mod drafts_and_autosave;
+pub mod expressions;
+pub mod extra_inputs;
+pub mod field_authorization;
+pub mod field_basics;
+pub mod file_upload;
+pub mod form_actions;
+pub mod form_state;
+pub mod hidden;
+pub mod index;
+pub mod key_value;
+pub mod live_fields;
+pub mod markdown_editor;
+pub mod one_time_code_input;
+pub mod radio;
+pub mod relationship_select;
+pub mod repeater;
+pub mod rich_editor;
+pub mod select;
+pub mod slider;
+pub mod tags_input;
+pub mod text_input;
+pub mod textarea;
+pub mod time_picker;
+pub mod toggle;
+pub mod toggle_buttons;
+pub mod transforming_values;
+pub mod tree_selects;
+pub mod validation;
+pub mod validation_rules;

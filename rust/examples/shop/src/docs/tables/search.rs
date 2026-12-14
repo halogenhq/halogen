@@ -1,0 +1,268 @@
+//! The samples of docs/rust/tables/search.md.
+
+pub mod make_column_searchable {
+    //#region tables/search/1
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, Order, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+                .columns((
+                    TextColumn::new(Order::number).prefix("#").searchable(),
+                    TextColumn::relationship(Order::customer, Customer::name)
+                        .label("Customer")
+                        .searchable(),
+                    TextColumn::new(Order::total).money("USD"),
+                ))
+                .searchable((Order::id, Order::shipping_country))
+        }
+    }
+    //#endregion tables/search/1
+}
+
+pub mod search_whole_input {
+    use crate::models::Order;
+    use halogen::table::{Table, TextColumn};
+    fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/search/2
+        table
+            .columns((TextColumn::new(Order::notes).searchable(),))
+            .without_split_search_terms()
+        //#endregion tables/search/2
+    }
+}
+
+pub mod word_box_pace_search {
+    use halogen::form::Form;
+    use halogen::table::{Table, TextColumn};
+    use std::time::Duration;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        //#region tables/search/3
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+                .columns((
+                    TextColumn::new(Order::number).searchable(),
+                    TextColumn::relationship(Order::customer, Customer::name)
+                        .label("Customer")
+                        .searchable(),
+                ))
+                .search_placeholder("Search by order number or customer")
+                .search_debounce(Duration::from_millis(250))
+        }
+        //#endregion tables/search/3
+    }
+}
+
+pub mod ignore_case_accents {
+    //#region tables/search/4
+    use laravel::db::{Driver, Transaction};
+
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+        if tx.driver() == Driver::Postgres {
+            tx.query("CREATE EXTENSION IF NOT EXISTS unaccent")
+                .statement()
+                .await?;
+        }
+        Ok(())
+    }
+    //#endregion tables/search/4
+}
+
+pub mod ignore_case_accents_2 {
+    use crate::models::Product;
+    use halogen::table::{Table, TextColumn};
+    fn table(table: Table<Product>) -> Table<Product> {
+        table.columns((
+            //#region tables/search/5
+            TextColumn::new(Product::sku)
+                .searchable()
+                .without_search_folding(),
+            //#endregion tables/search/5
+        ))
+    }
+}
+
+pub mod give_column_own_search {
+    use crate::models::Customer;
+    use halogen::table::{Table, TextColumn};
+    pub fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/search/6
+            TextColumn::new(Customer::email)
+                .searchable_individually()
+                .without_global_search(),
+            TextColumn::new(Customer::phone).searchable_individually(),
+            //#endregion tables/search/6
+        ))
+    }
+}
+
+pub mod search_related_records_column {
+    use crate::models::{Customer, Order};
+    use halogen::table::{Table, TextColumn};
+    fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/search/7
+        table
+            .columns((TextColumn::new(Order::number).searchable(),))
+            .searchable((Order::id, (Order::customer, Customer::email)))
+        //#endregion tables/search/7
+    }
+}
+
+pub mod trigram {
+    //#region tables/search/8
+    use halogen::table::{SearchMode, Table, TextColumn};
+
+    use crate::models::Customer;
+
+    fn table(table: Table<Customer>) -> Table<Customer> {
+        table
+            .columns((TextColumn::new(Customer::email).searchable(),))
+            .search_mode(SearchMode::Trigram)
+    }
+    //#endregion tables/search/8
+}
+
+pub mod trigram_2 {
+    //#region tables/search/9
+    use laravel::db::{Driver, Transaction};
+
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+        if tx.driver() != Driver::Postgres {
+            return Ok(());
+        }
+        for statement in [
+            "CREATE EXTENSION IF NOT EXISTS pg_trgm",
+            "CREATE OR REPLACE FUNCTION immutable_unaccent(text) RETURNS text \
+             LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT \
+             AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$",
+            "CREATE INDEX customers_email_trigram ON customers \
+             USING gin (immutable_unaccent(email) gin_trgm_ops)",
+        ] {
+            tx.query(statement).statement().await?;
+        }
+        Ok(())
+    }
+    //#endregion tables/search/9
+}
+
+pub mod fulltext {
+    use crate::models::Product;
+    use halogen::table::{SearchMode, Table};
+    fn table(table: Table<Product>) -> Table<Product> {
+        //#region tables/search/10
+        table
+            .searchable((Product::name, Product::description))
+            .search_mode(SearchMode::FullText)
+            .search_language("english")
+        //#endregion tables/search/10
+    }
+}
+
+pub mod fulltext_2 {
+    //#region tables/search/11
+    use laravel::db::{Driver, Transaction};
+
+    pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+        let columns = ["name", "description"];
+        match tx.driver() {
+            Driver::Postgres => {
+                tx.schema()
+                    .alter("products", |table| {
+                        table.full_text(columns).language("english");
+                    })
+                    .await
+            }
+            Driver::MySql | Driver::MariaDb => {
+                tx.schema()
+                    .alter("products", |table| {
+                        table.full_text(columns);
+                    })
+                    .await
+            }
+            Driver::Sqlite => {
+                for statement in [
+                    "CREATE VIRTUAL TABLE products_fts USING fts5(name, description, \
+                     content = 'products', content_rowid = 'id', \
+                     tokenize = 'unicode61 remove_diacritics 2')",
+                    "CREATE TRIGGER products_fts_insert AFTER INSERT ON products BEGIN \
+                     INSERT INTO products_fts (rowid, name, description) \
+                     VALUES (new.id, new.name, new.description); END",
+                    "CREATE TRIGGER products_fts_delete AFTER DELETE ON products BEGIN \
+                     INSERT INTO products_fts (products_fts, rowid, name, description) \
+                     VALUES ('delete', old.id, old.name, old.description); END",
+                    "CREATE TRIGGER products_fts_update AFTER UPDATE ON products BEGIN \
+                     INSERT INTO products_fts (products_fts, rowid, name, description) \
+                     VALUES ('delete', old.id, old.name, old.description); \
+                     INSERT INTO products_fts (rowid, name, description) \
+                     VALUES (new.id, new.name, new.description); END",
+                    "INSERT INTO products_fts (products_fts) VALUES ('rebuild')",
+                ] {
+                    tx.query(statement).statement().await?;
+                }
+                Ok(())
+            }
+        }
+    }
+    //#endregion tables/search/11
+}
+
+pub mod search_through_method_yours {
+    //#region tables/search/13
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use laravel::db::{Builder, any};
+
+    use crate::models::{Order, OrderPolicy, User};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+                .columns((TextColumn::new(Order::number),))
+                .search_by("number_or_notes")
+        }
+
+        /// Order numbers are typed whole; notes are searched by any part.
+        #[search("number_or_notes")]
+        fn number_or_notes(
+            query: Builder<Order>,
+            _user: &User,
+            search: &str,
+        ) -> Builder<Order> {
+            query.filter(any([
+                Order::number.eq(search),
+                Order::notes.like(format!("%{search}%")),
+            ]))
+        }
+    }
+    //#endregion tables/search/13
+}

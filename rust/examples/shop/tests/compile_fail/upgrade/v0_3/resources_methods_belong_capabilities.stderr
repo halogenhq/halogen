@@ -1,0 +1,29 @@
+warning: unused import: `halogen::Resource`
+ --> tests/compile_fail/upgrade/v0_3/resources_methods_belong_capabilities.rs:3:5
+  |
+3 | use halogen::Resource;
+  |     ^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `importer` found for struct `app::admin::resources::CustomerResource` in the current scope
+ --> tests/compile_fail/upgrade/v0_3/resources_methods_belong_capabilities.rs:7:30
+  |
+7 |     let importer = customers.importer().expect("the customer import");
+  |                              ^^^^^^^^
+  |
+ ::: $WORKSPACE/halogen/src/resource/capabilities.rs
+  |
+  |     fn importer(&self) -> Option<&Importer>;
+  |        -------- the method is available for `app::admin::resources::CustomerResource` here
+  |
+  = help: items from traits can only be used if the trait is in scope
+help: trait `ResourceImports` which provides `importer` is implemented but not in scope; perhaps you want to import it
+  |
+2 + use halogen::ResourceImports;
+  |
+help: there is a method `imports` with a similar name
+  |
+7 -     let importer = customers.importer().expect("the customer import");
+7 +     let importer = customers.imports().expect("the customer import");
+  |

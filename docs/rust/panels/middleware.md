@@ -13,103 +13,48 @@ prerequisites:
 filament: Middleware
 ---
 
-Run application checks at the point where their required request context exists. Start with the [request lifecycle](../concepts/request-lifecycle.md); the panel supplies sessions, Inertia and CSRF handling itself.
+To measure how long a panel request takes, add a response header to both login and protected pages. The [panel's request stack](../concepts/request-lifecycle.md) already provides the session, Inertia and CSRF checks.
 
 ## Define request middleware
 
-This middleware measures time spent in the rest of the request:
+Import `middleware`, `Request`, `Next` and `Response` from `laravel::http`. The async function `add_server_timing` starts a timer before calling `next.run(request)`. It returns the response with the elapsed milliseconds in `server-timing`.
 
-```rust,standalone_crate {title="src/http/middleware/server_timing.rs"}
-# use app::*;
-use std::time::Instant;
-
-use laravel::http::{Next, Request, Response, middleware};
-
-#[middleware]
-pub async fn add_server_timing(request: Request, next: Next) -> Response {
-    let started = Instant::now();
-    let response = next.run(request).await;
-    let duration = started.elapsed().as_millis();
-    response.with_header("server-timing", format!("app;dur={duration}"))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/http/middleware/server_timing.rs#panels/middleware/1]{meta='title="src/http/middleware/server_timing.rs"'}
 
 ## Register the middleware
 
-Attach it to the panel through `Panel::middleware`:
+Export `add_server_timing` from `crate::http::middleware`. Pass the function to `Panel::middleware` in `panel()`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# mod http {
-#     pub mod middleware {
-#         use laravel::http::{Next, Request, Response, middleware};
-#         #[middleware]
-#         pub async fn add_server_timing(request: Request, next: Next) -> Response {
-#             next.run(request).await
-#         }
-#     }
-# }
-use halogen::Panel;
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/panels/middleware.rs#panels/middleware/2]{meta='title="src/admin/mod.rs"'}
 
-use crate::http::middleware::add_server_timing;
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .middleware(add_server_timing)
-}
-# fn main() {}
-```
-
-The panel runs this middleware on account pages as well as resource and page requests. It runs inside the session, locale, appearance, Inertia, CSRF-expiration handling and Content Security Policy layers. It can read the CSP nonce through `laravel::view::csp_nonce()`.
+Each call adds a layer inside the panel's session, locale, appearance, Inertia, CSRF and [Content Security Policy](../deployment/csp.md) handling. Your function can read the nonce with `laravel::view::csp_nonce()`. The timer measures only the work downstream of the function.
 
 ## Choose the boundary
 
-| Method | Runs after | Includes |
+Choose the earliest point where your code has the information it needs.
+
+| Method | When it runs | Example |
 |---|---|---|
-| `middleware` | The panel’s base stack | Login and protected routes |
-| `auth_middleware` | Authentication and panel admission | Authenticated routes |
-| `tenant_middleware` | Tenant lookup and membership checks | Routes under the selected tenant |
+| `middleware` | Inside the base stack, including login | Measure page requests |
+| `auth_middleware` | After admission on protected routes | Set caching rules for account pages |
+| `tenant_middleware` | After tenant lookup and membership checks | Read `halogen::tenancy::key::<Store>()?` |
 
-For example, set private cache headers at each boundary:
+For different cache rules, import `laravel::http::middleware::CacheHeaders`. This version of `panel()` registers a private revalidation rule on the base stack and a private `no_store` rule on the authenticated stack.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-use laravel::http::middleware::CacheHeaders;
+::include[../../../rust/examples/shop/src/docs/panels/middleware.rs#panels/middleware/3]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Email verification and second-factor checks follow `auth_middleware`. With [guest access](../users-and-access/guest-access.md), that middleware also runs on public lists and View pages. Allow for a missing user there. The subscription check follows `tenant_middleware`.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .middleware(CacheHeaders::new().private().no_cache())
-        .auth_middleware(CacheHeaders::new().private().no_store())
-}
-# fn main() {}
-```
-
-Use `auth_middleware` when your code requires a logged-in user. Email verification and second-factor gates follow this application middleware. Use `tenant_middleware` when the check requires `halogen::tenancy::key::<Store>()?`; the subscription check follows it.
-
-The provider registers panel routes with `routing().routes()`. Don't wrap them in the application's `web()` group: a second Inertia middleware can turn visits into repeated `409` responses.
+Keep the provider's `routing().routes()` registration outside your application's `web()` group. A second Inertia layer can cause repeated `409` responses.
 
 ## Add application endpoints
 
-`Panel::routes` registers endpoints under the panel path and base stack, accessible to guests. `authenticated_routes` adds authentication and panel admission. Both remain at the panel root in a tenant-aware panel. A route's handler must perform any record-level authorization it needs.
+Register guest endpoints with `Panel::routes`. Use `Panel::authenticated_routes` for endpoints that require panel admission. Both mount at the panel root, even when a tenant has its own URL prefix. Check access to individual records in the handler.
 
-Fixed application routes take precedence over resource slugs. Give them distinct paths and name handlers by their resource operation, such as `index` or `store`.
-
-Write transactions, post-save redirects and form defaults belong in [Panel configuration](configuration.md). Upload disks and retention belong in [Store uploads and generated files](../deployment/files.md).
-
+A fixed endpoint wins over a resource slug. Give each endpoint a distinct path so it won't hide a list.
 
 ## See also
 
-- How-to: [Set up a tenant-aware panel](../tenancy/set-up.md)
-- Explanation: [Security boundaries](../concepts/security.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- **How-to** [Set up a tenant-aware panel](../tenancy/set-up.md)
+- **Explanation** [Security boundaries](../concepts/security.md)
+- **Testing** [Test authorization](../testing/authorization.md)

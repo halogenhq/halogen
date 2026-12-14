@@ -1,0 +1,31 @@
+error[E0277]: a date component can't show a column of type `String`
+ --> tests/compile_fail/tables/text_column/usage_2.rs:8:51
+  |
+8 |     table.columns((TextColumn::new(Order::number).date_time(),))
+  |                                                   ^^^^^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
+  |
+  = help: the trait `halogen::DateTime` is not implemented for `String`
+  = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
+help: the following other types implement trait `halogen::DateTime`
+ --> $WORKSPACE/halogen/src/model_column.rs
+  |
+  | impl DateTime for Timestamp {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
+...
+  | impl DateTime for civil::Date {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+  | impl DateTime for civil::DateTime {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::datetime::DateTime`
+...
+  | impl<T: DateTime> DateTime for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `halogen::table::TextColumn::<M, V, S>::date_time`
+ --> $WORKSPACE/halogen/src/table/columns/text_column.rs
+  |
+  | impl<M, V, S> TextColumn<M, V, S> {
+...
+  |     pub fn date_time(self) -> Self
+  |     where
+  |         V: DateTime,
+  |            ^^^^^^^^ required by this bound in `TextColumn::<M, V, S>::date_time`

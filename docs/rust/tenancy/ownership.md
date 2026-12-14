@@ -13,18 +13,20 @@ prerequisites:
 filament: Tenancy
 ---
 
-Keep resource queries and writes inside the selected store. Configure [tenant membership](set-up.md) before declaring which records that store owns.
+Keep coupons within one store, share categories across all stores and make suppliers available to selected stores. Start by [identifying the store](set-up.md) on each request.
 
 ## Choose an ownership declaration
 
-| Declaration | Query and creation behavior |
-|---|---|
-| Tenant key column | Filter by the non-optional key and fill it on Create |
-| Belongs-to parent | Follow the registered parent's owned resource |
-| Belongs-to-many tenant relation | Filter through its key-only pivot and attach on Create |
-| `without_tenant_scope` | Share records between all tenants |
+Choose one ownership rule for each model-backed resource.
 
-A resource in a tenant panel must make that choice. Missing ownership fails boot:
+| Declaration | Records the store can reach | On creation |
+|---|---|---|
+| Tenant key column | Rows with the store's key | Fill the key from the request |
+| Belongs-to parent | Rows whose parent belongs to the store | Check ownership through the parent |
+| Belongs-to-many tenant relation | Rows joined to the store | Attach the store through the pivot |
+| `without_tenant_scope` | Shared rows | Leave ownership unset |
+
+A missing declaration stops the panel at boot.
 
 ```text
 the `categories` resource doesn't say whose its records are, in a panel whose tenants are `Store`: own them with `tenant = Store, tenant_ownership_relationship = ..`, or share them between every tenant with `without_tenant_scope`
@@ -32,173 +34,48 @@ the `categories` resource doesn't say whose its records are, in a panel whose te
 
 ## Own records through a tenant key
 
-Keep the ownership column out of the editable form:
+On `CouponResource`, set `tenant = Store` and `tenant_ownership_relationship = Coupon::store_id`. The form takes a code up to 32 characters and a discount from 1 to 100. The table lets users search the code and shows the discount with a percent sign.
 
-```rust,standalone_crate {title="src/admin/resources/coupons.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/docs/tenancy/ownership.rs#tenancy/ownership/2]{meta='title="src/admin/resources/coupons.rs"'}
 
-use crate::models::{Coupon, Store, User};
+`CouponPolicy` lets team members list coupons and limits writes to admins. The request supplies `store_id` regardless of submitted input. Halogen rejects a form field, editable or searchable column, or filter over that key at boot. Rust rejects optional keys, mismatched key types and incomplete declarations.
 
-pub struct CouponPolicy;
-
-#[policy]
-impl CouponPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(user: &User) -> bool {
-        user.is_admin()
-    }
-
-    pub fn update(user: &User, _coupon: &Coupon) -> bool {
-        user.is_admin()
-    }
-
-    pub fn delete(user: &User, _coupon: &Coupon) -> bool {
-        user.is_admin()
-    }
-}
-
-#[halogen::resource(
-    model = Coupon,
-    policy = CouponPolicy,
-    tenant = Store,
-    tenant_ownership_relationship = Coupon::store_id,
-    record_title_attribute = Coupon::code
-)]
-impl CouponResource {
-    fn form(form: Form<Coupon>) -> Form<Coupon> {
-        form.components((
-            TextInput::new(Coupon::code).required().max_length(32).unique(),
-            TextInput::new(Coupon::percent_off).required().min_value(1).max_value(100),
-        ))
-    }
-
-    fn table(table: Table<Coupon>) -> Table<Coupon> {
-        table.columns((
-            TextColumn::new(Coupon::code).searchable(),
-            TextColumn::new(Coupon::percent_off).suffix("%"),
-        ))
-    }
-}
-# fn main() {}
-```
-
-The request supplies the tenant key regardless of submitted input. Boot rejects form fields, editable or searchable columns and filters over that key. Compilation rejects optional or incorrectly typed ownership keys and incomplete declarations.
-
-For parent ownership, name a typed belongs-to relation and register the parent's tenant-owned resource. The parent must provide the ownership condition; missing registration fails boot. Don't combine ownership with `without_tenant_scope`.
+For ownership through a parent, supply its typed belongs-to relation and register the parent's tenant-owned resource. The parent must supply the ownership condition. A missing registration fails boot. Choose either ownership or `without_tenant_scope`.
 
 ## Share a resource deliberately
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+Add `without_tenant_scope` to share the category list. This simple resource uses `Category::name` for the required input, list column and record title.
 
-use crate::models::{Category, CategoryPolicy};
+::include[../../../rust/examples/shop/src/docs/tenancy/ownership.rs#tenancy/ownership/3]{meta='title="src/admin/resources/categories.rs"'}
 
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    without_tenant_scope, // [!code ++]
-    simple,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required(),))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((TextColumn::new(Category::name),))
-    }
-}
-# fn main() {}
-```
-
-A shared resource still applies its query hook and policies. [Record stores](../resources/record-stores.md) enforce their own tenant access and don't use model ownership declarations.
+`CategoryPolicy` and the resource query still apply. [Record stores](../resources/record-stores.md) handle tenant access themselves and take no model ownership declaration.
 
 ## Own records through a join table
 
-A supplier may belong to selected stores:
+Set `tenant_ownership_relationship = Supplier::stores` to share suppliers with a subset of stores. The resource collects the supplier's name and email. `SupplierPolicy` allows listing and reserves creation, updates and deletion for admins.
 
-```rust,standalone_crate {title="src/admin/resources/suppliers.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/docs/tenancy/ownership.rs#tenancy/ownership/4]{meta='title="src/admin/resources/suppliers.rs"'}
 
-use crate::models::{Store, Supplier, User};
+The belongs-to-many relation must target `Store`. Its pivot can hold only the two keys. Rust rejects another target or extra pivot data.
 
-pub struct SupplierPolicy;
-
-#[policy]
-impl SupplierPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(user: &User) -> bool {
-        user.is_admin()
-    }
-
-    pub fn update(user: &User, _supplier: &Supplier) -> bool {
-        user.is_admin()
-    }
-
-    pub fn delete(user: &User, _supplier: &Supplier) -> bool {
-        user.is_admin()
-    }
-}
-
-#[halogen::resource(
-    model = Supplier,
-    policy = SupplierPolicy,
-    tenant = Store,
-    tenant_ownership_relationship = Supplier::stores,
-    record_title_attribute = Supplier::name
-)]
-impl SupplierResource {
-    fn form(form: Form<Supplier>) -> Form<Supplier> {
-        form.components((
-            TextInput::new(Supplier::name).required().max_length(255),
-            TextInput::new(Supplier::email).email().required(),
-        ))
-    }
-
-    fn table(table: Table<Supplier>) -> Table<Supplier> {
-        table.columns((
-            TextColumn::new(Supplier::name).searchable(),
-            TextColumn::new(Supplier::email),
-        ))
-    }
-}
-# fn main() {}
-```
-
-The relation must target the tenant model and use a pivot containing only the two keys. Extra pivot data and a relation targeting another model fail compilation. Creation attaches the record to the current store; additional memberships need application code or an authorized action.
+Creation attaches the selected store. Use application code or an authorized action to add another membership. Requests from stores outside the relation can't find the supplier.
 
 ## Keep values unique within a tenant
 
-On directly owned resources, `unique()` checks only the selected tenant's records. Two stores can each use coupon code `WELCOME10`; duplicates within one store fail. Use an explicit `Rule::unique` for application-wide uniqueness.
+On directly owned coupons, `unique()` checks the current store. Two stores can each use `WELCOME10`. A second copy in either store fails validation. Match the database constraint to that scope. For global uniqueness, supply an explicit [`Rule::unique`](../forms/validation.md).
 
-Parent-owned resources cannot use automatic `unique()` because their table has no direct tenant key. Boot identifies the field and parent relation; choose a suitable explicit rule or direct ownership. Keep database constraints consistent with the intended uniqueness boundary.
+A parent-owned table lacks a direct tenant key. Automatic `unique()` fails boot with the field and parent relation. Use an explicit rule that covers the intended records or choose direct ownership.
 
 ## Query and write within the boundary
 
-Generated resource reads apply tenant ownership before custom query hooks. Saves verify ownership inside their transaction and roll back a record that escapes it with `403`. This includes relation mutations and background resource workflows.
+Generated queries apply ownership before your resource query hook. Saves check ownership inside the transaction. A write that moves a record outside the store rolls back with `403`. The boundary also applies to relation mutations and background resource operations.
 
-Direct model queries remain unscoped. Use `CouponResource::scoped_query(&user)?` when you need all resource restrictions, or explicitly filter by `halogen::tenancy::key::<Store>()?` for an application query.
+Direct model queries have no automatic tenant scope. Use `CouponResource::scoped_query(&user)?` for the resource restrictions. For an application query, read `halogen::tenancy::key::<Store>()?` and filter on it explicitly.
 
-Dispatched jobs inherit hidden request context. Halogen's queued actions, imports and exports carry panel and tenant context too. Console commands and scheduled work without a selected tenant cannot read tenant-owned resources; iterate stores and filter direct queries explicitly. Test helpers establish a tenant with `.tenant(&store).scope(async || ..)`.
-
+Jobs dispatched from a tenant request inherit its context. Queued actions, imports and exports carry the panel and tenant. For console commands and schedules without a selected tenant, iterate stores and filter each query. Tests can establish the context with `.tenant(&store).scope(async || ..)`.
 
 ## See also
 
-- Explanation: [Tenant boundaries](index.md)
-- How-to: [Scope resource queries](../resources/scoping.md)
-- Testing: [Test tenant isolation](../testing/tenancy.md)
+- **Explanation** [Tenant boundaries](index.md)
+- **How-to** [Scope resource queries](../resources/scoping.md)
+- **Testing** [Test tenant isolation](../testing/tenancy.md)

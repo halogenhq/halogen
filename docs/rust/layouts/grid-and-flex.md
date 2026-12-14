@@ -12,62 +12,35 @@ prerequisites:
 filament: Grid
 ---
 
-`Grid` arranges children in columns; `Flex` shares a row between growing content and asides.
+Use `Grid` to align fields in columns and `Flex` to share space between a main column and an aside.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns."}
-# use app::*;
-use halogen::form::{ContainerSize, Form, Grid, Responsive, Section, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+`ProductResource::form` keeps name, slug and category above **Pricing & inventory**. Inside the section, a `Grid` puts price, SKU and stock in one column until it has 28rem. At `ContainerSize::Md` it switches directly to three.
 
-use crate::models::{Category, Product, ProductPolicy};
+::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug and category, and a Pricing & inventory section that lays its price, SKU and stock out in three columns."'}
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug).required().unique(),
-            Select::relationship(Product::category_id, Category::name).required(),
-            Section::new("Pricing & inventory").schema((Grid::new()
-                .columns(Responsive::new(1).at(ContainerSize::Md, 3))
-                .schema((
-                    TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-                    TextInput::new(Product::sku).required().max_length(32).unique(),
-                    TextInput::new(Product::stock).min_value(0).suffix("units"),
-                )),)),
-        ))
-    }
+**Binds to:** The children's columns. The layout itself has no stored value. `ProductResource::table` uses the same product name as the record title for search.
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** fields or entries belonging to the containing form or infolist model. **Compiles only on:** children implementing the containing component trait. No layout stores a value of its own.
+**Compiles only on:** Children that implement `FormComponent` in a form or `InfolistComponent` in an infolist for the enclosing model.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Columns](#columns) | `columns` | `impl Into<Columns>` | Set the child grid. |
-| [Children](#schema) | `schema` | Components | Append model-bound children. |
-| [Column span](#column_span) | `column_span / column_span_full` | Fixed or responsive span | Occupy parent columns. |
-| [Starting column](#column_start) | `column_start` | Fixed or responsive `u8` | Choose a starting column. |
-| [Visual order](#column_order) | `column_order` | Fixed or responsive `i16` | Change visual order. |
-| [Inline labels](#inline_label) | `inline_label` | Flag | Place labels beside controls. |
-| [Row threshold](#from) | `from` | `ContainerSize` | Form a Flex row. |
+| [Columns](#columns) | `Grid::columns` | `impl Into<Columns>` | Divide the available width. |
+| [Children](#schema) | `schema` | Components | Append fields or entries. |
+| [Column span](#column_span) | `column_span`, `Grid::column_span_full` | Span or responsive spans, or a flag for the full row | Size the layout in its parent. |
+| [Starting column](#column_start) | `column_start` | Fixed or responsive `u8` | Choose the first parent column. |
+| [Visual order](#column_order) | `column_order` | Fixed or responsive `i16` | Move the layout within its parent. |
+| [Inline labels](#inline_label) | `Grid::inline_label` | Flag | Put labels beside inputs where they fit. |
+| [Row threshold](#from) | `Flex::from` | `ContainerSize` | Stack children below this width. |
 
-`Grid` supports columns and inline labels. Both layouts support schema children, parent-grid placement and the [shared visibility rules](section-and-fieldset.md#visibility).
+Both layouts follow the [visibility rules for sections](section-and-fieldset.md#visibility).
 
 ## Container sizes
+
+Each size measures the layout's container. A form in a modal can reach a different size than the page behind it.
 
 | Size | Minimum width | Size | Minimum width |
 |---|---|---|---|
@@ -78,138 +51,77 @@ impl ProductResource {
 | `Xl` | 36rem | `Xl6` | 72rem |
 | `Xl7` | 80rem | | |
 
-`Responsive::new(1).at(ContainerSize::Md, 2)` uses one below 28rem and two above. `Responsive::all(2)` selects two throughout. Explicit counts clamp to at least one.
+`Responsive::new(1).at(ContainerSize::Md, 2)` starts with one column and uses two at 28rem and above. `Responsive::all(2)` uses two at every width. Counts below one become one.
 
-Numeric `Columns` fit 14rem columns through standard steps: one below 28rem, two from 28rem, three from 42rem, four from 56rem, five from 72rem, and the requested count from 80rem. They stop at the requested count.
+A numeric count uses steps that leave at least 14rem per column until the final step. The grid starts at one, then fits two at 28rem, three at 42rem, four at 56rem and five at 72rem. At 80rem it uses the requested count. It never exceeds that count.
 
 ## Grid placement
 
-
 ### Columns [#columns]
 
-`Grid::columns` sets a child grid, defaulting to up to two columns. Each child defaults to one column here.
+`Grid::columns` controls the grid inside the layout. By default the grid fits up to two columns and gives each child one.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.columns).
 
 ### Children [#schema]
 
-`schema` appends a mixed tuple, array or vector of children. A mixed tuple holds up to 32 component types.
+Call `schema` on either layout to append children. Pass a tuple of up to 32 mixed components, or an array or vector of one type.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.schema).
 
 ### Column span [#column_span]
 
-Set a fixed or responsive parent-grid span. `column_span_full()` fills a row. A child can span two columns while another occupies one:
+`column_span` sizes a component in its parent. `Grid::column_span_full` gives the grid a row of its own. Add this grid to the product form's `components` tuple. At 42rem the name takes two columns and the SKU takes one.
 
-```rust,standalone_crate {preview="A three-column grid holding the Name input, Aria Wireless Headphones, and the SKU input, AUD-1001."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-Grid::new().columns(3).schema((
-    TextInput::new(Product::name).column_span(Responsive::new(1).at(ContainerSize::Xl2, 2)),
-    TextInput::new(Product::sku),
-))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/2]{meta='preview="A three-column grid holding the Name input, Aria Wireless Headphones, and the SKU input, AUD-1001."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_span).
 
 ### Starting column [#column_start]
 
-Choose a fixed or responsive starting column without changing declaration order.
+Use `column_start` to leave space before a layout. Pass a fixed column or vary it with `Responsive`.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_start).
 
 ### Visual order [#column_order]
 
-Negative order values precede unordered components; positive values follow. Keyboard and screen-reader order remains the declaration order.
+`column_order` places negative values before components with no order and positive values after them. Keyboard and screen-reader navigation follow declaration order.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.column_order).
 
 ### Inline labels [#inline_label]
 
-Labels occupy the first third of a field row from 24rem of field space. Narrower fields keep labels above their controls.
+`Grid::inline_label` gives the label the first third of the field once the field has 24rem. In narrower fields the label stays above the input.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Grid.html#method.inline_label).
 
 ## The form’s grid
 
-A form's fields fill its row unless given a span:
+Fields directly in a `Form` take a full row by default. In this `Form<Customer>`, only email and phone request a single column. They share the second row when two columns fit.
 
-```rust,standalone_crate {preview="A customer form with Name across the full row and Email and Phone side by side below it, for Ethan Carter."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Customer;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.columns(2).components((
-        TextInput::new(Customer::name).required().max_length(255),
-        TextInput::new(Customer::email).email().required().column_span(1),
-        TextInput::new(Customer::phone).tel().column_span(1),
-    ))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/3]{meta='preview="A customer form with Name across the full row and Email and Phone side by side below it, for Ethan Carter."'}
 
-Layouts without their own columns inherit this arrangement. Set `Form::max_width` when the form needs a narrower limit than the page.
+Layouts without their own column count inherit the form's arrangement. Use `Form::max_width` to [limit the form's width](compose.md#bound-the-forms-width).
 
 ## Flex rows
 
-
 ### Row threshold [#from]
 
-`Flex::from` chooses the container threshold for a row. Growing children share the remaining width; a section or group with `without_grow()` forms a 20rem aside. Below the threshold children stack.
+`Flex` keeps children side by side at every width unless you set `Flex::from`. Add this row to the product form. At 48rem the second `Group` keeps **Status** and **Organization** in a 20rem aside. **Details** gets the rest. Below 48rem the groups stack.
 
-```rust,standalone_crate {preview="A product form with a Details section of name and slug, a Status section with Featured on and an Organization section showing the Headphones category."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::{Category, Product};
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-Flex::new().from(ContainerSize::Xl3).schema((
-    Group::new().schema((Section::new("Details").columns(2).schema((
-        TextInput::new(Product::name).required().max_length(255),
-        TextInput::new(Product::slug).required().unique(),
-    )),)),
-    Group::new().without_grow().schema((
-        Section::new("Status").schema((Toggle::new(Product::featured),)),
-        Section::new("Organization").schema((Select::tree(
-            Product::category_id,
-            Category::name,
-            Category::parent_id,
-        )
-        .required(),)),
-    )),
-))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/4]{meta='preview="A product form with a Details section of name and slug, a Status section with Featured on and an Organization section showing the Headphones category."'}
+
+Use `without_grow` on a `Group` or `Section` for an aside. Growing children split the remaining width.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Flex.html#method.from).
 
 ## Testing
 
-Request the resource page and assert its form, then inspect container resizing in browser tests. An HTTP test establishes access but cannot establish pixel layout:
+`the_product_form_opens` creates an admin and requests the Create page for `ProductResource`. Its `assert_ok` checks access.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::User;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/layouts/grid_and_flex.rs#layouts/grid-and-flex/5]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn the_product_form_opens(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-
-    app.halogen()
-        .create::<ProductResource>()
-        .acting_as(&admin)
-        .await
-        .assert_ok();
-    Ok(())
-}
-```
-
+Check placement in a browser. Resize the section across 28rem and check that all three inputs move onto one row.
 
 ## See also
 

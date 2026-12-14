@@ -1,19 +1,30 @@
+//#region testing/set-up/3
+use halogen::Panel;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
-/// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
+use crate::models::User;
+
+/// Create a fresh application for tests on the shop's seed, reading `.env.testing` or
+/// `.env` with the overrides below.
 pub fn create() -> Application {
-    configure().create()
+    configure(crate::configure()).create()
 }
 
-pub fn configure() -> ApplicationBuilder {
-    crate::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+/// Create one that serves `panel` in place of the shop's, for a test of a resource that
+/// the shop's own panel doesn't register.
+pub fn create_with(panel: Panel<User>) -> Application {
+    configure(crate::configure_with(panel)).create()
+}
+
+fn configure(app: ApplicationBuilder) -> ApplicationBuilder {
+    app.for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_NAME", "Halogen Shop"),
             ("APP_ENV", "testing"),
             ("APP_DEBUG", "true"),
-            // The URLs that tests compare, whatever the developer's `.env` serves the shop on.
+            // The URLs that tests compare, whatever the developer's `.env` serves the
+            // shop on.
             ("APP_URL", "http://localhost"),
             ("BCRYPT_ROUNDS", "4"),
             ("CACHE_STORE", "memory"),
@@ -22,4 +33,6 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
         ])
         .refresh_database()
+        .seed_once(crate::seeders::database)
 }
+//#endregion testing/set-up/3

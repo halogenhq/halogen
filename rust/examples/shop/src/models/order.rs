@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Customer, Product, User};
 
-/// Where an order is on its way to the customer. Its label, color and icon are the same in the
-/// list's tabs and badges, the form's buttons and the dashboard.
+/// Where an order is on its way to the customer. Its label, color and icon are the same
+/// in the list's tabs and badges, the form's buttons and the dashboard.
 #[derive(
     Clone,
     Copy,
@@ -95,7 +95,8 @@ pub struct Order {
     pub shipped_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-    /// Counts the order's saves, so that two of the team saving it within the same second conflict.
+    /// Counts the order's saves, so that two of the team saving it within the same second
+    /// conflict.
     #[default]
     pub lock_version: i64,
     #[default]
@@ -105,7 +106,8 @@ pub struct Order {
     pub gift_wrap: bool,
     /// The time of day the customer asked the courier to come after.
     pub deliver_after: Option<civil::Time>,
-    /// The member of the team who took the order by phone, or none for an order from the store.
+    /// The member of the team who took the order by phone, or none for an order from the
+    /// store.
     pub user_id: Option<i64>,
 
     #[belongs_to]
@@ -116,7 +118,8 @@ pub struct Order {
     pub user: BelongsTo<Option<User>>,
 }
 
-/// A line of an order: a product, how many of it, and the price the customer paid for each.
+/// A line of an order: a product, how many of it, and the price the customer paid for
+/// each.
 #[model]
 pub struct OrderItem {
     pub id: i64,
@@ -196,7 +199,7 @@ impl OrderFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Order> {
         create!(Order {
             customer: Customer::factory(),
-            number: fake.unique().number(10_000..=99_999).to_string(),
+            number: fake.unique().number(20_000..=99_999).to_string(),
             total: fake.decimal(10..=900, 2),
             shipping_country: fake.country(),
             placed_at: fake.past(30.days()),

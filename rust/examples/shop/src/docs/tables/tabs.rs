@@ -1,0 +1,134 @@
+//! The samples of docs/rust/tables/tabs.md.
+
+pub mod add_tabs {
+    //#region tables/tabs/1
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Tab, Table, TextColumn};
+    use halogen::{Color, Icon};
+
+    use crate::models::{Order, OrderPolicy, OrderStatus};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),)).tabs([
+                Tab::new("all"),
+                Tab::new("pending")
+                    .icon(Icon::Clock)
+                    .filter(Order::status, OrderStatus::Pending)
+                    .badge_count()
+                    .badge_color(Color::Warning),
+                Tab::new("processing")
+                    .icon(Icon::Package)
+                    .filter(Order::status, OrderStatus::Processing)
+                    .badge_count()
+                    .badge_color(Color::Info),
+                Tab::new("shipped")
+                    .icon(Icon::Truck)
+                    .filter(Order::status, OrderStatus::Shipped),
+            ])
+        }
+    }
+    //#endregion tables/tabs/1
+}
+
+pub mod keep_records_condition {
+    use crate::models::*;
+    use halogen::table::*;
+    fn tabs() -> Vec<Tab<Order>> {
+        vec![
+            //#region tables/tabs/2
+            Tab::new("to_ship")
+                .label("To ship")
+                .constraint(
+                    Order::status,
+                    Is::OneOf(vec![OrderStatus::Pending, OrderStatus::Processing]),
+                )
+                .constraint(Order::shipped_at, Is::Null)
+                .badge_count(),
+            //#endregion tables/tabs/2
+        ]
+    }
+}
+
+pub mod keep_records_through_method {
+    //#region tables/tabs/3
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Is, Tab, Table, TextColumn};
+    use halogen::{Color, Icon};
+    use laravel::db::Builder;
+    use laravel::time::{Timestamp, ToSpan};
+
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),)).tabs([
+                Tab::new("all"),
+                Tab::new("late")
+                    .icon(Icon::AlarmClock)
+                    .constraint(Order::shipped_at, Is::Null)
+                    .query("late")
+                    .badge_count()
+                    .badge_color(Color::Danger),
+            ])
+        }
+
+        /// Open orders placed more than three days ago, which the team ships first.
+        #[tab("late")]
+        fn late(query: Builder<Order>, _user: &User) -> Builder<Order> {
+            query
+                .filter(
+                    Order::status.is_in([OrderStatus::Pending, OrderStatus::Processing]),
+                )
+                .filter(Order::placed_at.lt(Timestamp::now() - 3.days()))
+        }
+    }
+    //#endregion tables/tabs/3
+}
+
+pub mod open_another_tab_first {
+    use halogen::form::Form;
+    use halogen::table::{Tab, Table, TextColumn};
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        //#region tables/tabs/4
+        fn table(table: Table<Order>) -> Table<Order> {
+            table
+                .columns((
+                    TextColumn::new(Order::number),
+                    TextColumn::new(Order::status),
+                ))
+                .tabs([
+                    Tab::new("pending").filter(Order::status, OrderStatus::Pending),
+                    Tab::new("all"),
+                ])
+                .default_tab("all")
+        }
+        //#endregion tables/tabs/4
+    }
+}

@@ -1,0 +1,5 @@
+error[E0433]: cannot find `columns` in `halogen`
+  --> tests/compile_fail/upgrade/v0_3/models_need_no_columns.rs:20:10
+   |
+20 | halogen::columns!(Coupon);
+   |          ^^^^^^^ could not find `columns` in `halogen`

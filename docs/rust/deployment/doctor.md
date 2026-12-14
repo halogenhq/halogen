@@ -11,98 +11,90 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Run the doctor after the migrations to decide whether a release can take traffic. It reads each resource's table on the real database, the panel's settings that are unsafe outside development, the tables that the panel's features need, and the plugins that each panel runs. The application boots first, so the [declaration checks](../concepts/type-safety.md) pass before the doctor reads the database.
+Run `halogen:doctor` after migration to check the release against its actual database and storage. The application must pass [boot checks](../concepts/type-safety.md) before inspection starts.
 
 ## Run the doctor
 
-The command inspects each registered resource on its model's connection. For each panel it prints the panel's findings, its plugins, then each resource's abilities with the policy methods they map to and the resource's findings, and a total at the end. Read the abilities even without findings: viewing a record uses the update ability when the resource has no View page.
+Use the same configuration as the release. The doctor inspects each registered model on its own connection.
 
 ```shell
 laravel halogen:doctor
 ```
 
-An application with several panels gets a report for each panel, headed with the panel's ID.
+Read the report by panel ID. Each panel has findings, plugin details and a section for each resource. Check the ability mappings even when the final count is zero. For example, a resource can use `update` to authorize viewing.
 
 ## List the panel's plugins
 
-The report's **Plugins** table has a row for each plugin of the panel, in the order the panel added them. A plugin's issue template asks for this row first:
+The **Plugins** table follows registration order. Include the matching row when reporting a plugin issue.
 
-| Column | Holds |
+| Column | How to read it |
 |---|---|
-| Plugin | The plugin's ID and its type, such as `stock-alerts (StockAlerts)` |
-| Version | The plugin crate's version, from its `Plugin::VERSION`, or `-` for a plugin that declares none |
-| Schema | The schema version that the plugin's bundle was built for |
-| Asset modules | Each module the plugin adds, as its namespace and file or its URL, with the renderer it's written for, or `custom elements` for a module that every renderer hosts |
-| Config section | `set` when the application's configuration holds the plugin's section, `none` for a plugin without settings, and `default` for a panel built without the application's configuration, as in a test |
+| Plugin | ID followed by the type, such as `stock-alerts (StockAlerts)`. |
+| Version | `Plugin::VERSION` or `-` when omitted. |
+| Schema | Version the plugin bundle targets. |
+| Asset modules | Namespace and file or URL, plus the target renderer. `custom elements` works across renderers. |
+| Config section | `set` for an application section, `none` for no settings and `default` when built without application configuration. |
 
-A plugin crate that `make:halogen-plugin --crate` generates sets `VERSION` from its manifest, and a plugin of your application leaves it unset. [Plugin registration and lifecycle](../plugins/reference.md#version) describes `VERSION` and `SCHEMA` on the trait.
+`make:halogen-plugin --crate` takes the version from the manifest. An application plugin can leave it unset. See [plugin versions](../plugins/reference.md#version) for `VERSION` and `SCHEMA`.
 
 ## Read the report as JSON
 
-`--json` prints the same report as one JSON document on the standard output, for a deploy script, a support ticket or a plugin's issue:
+For a deployment script or issue report, send the same results to standard output as one document.
 
 ```shell
 laravel halogen:doctor --json
 ```
 
-The document holds `panels`, an array with an object for each panel, and `problems`, the count of findings across them. A panel's object holds:
+`problems` counts findings across the `panels` array. Each panel object contains these keys.
 
-| Key | Holds |
+| Key | Value |
 |---|---|
-| `id` | The panel's ID |
-| `findings` | The panel's own findings, as the sentences below |
-| `plugins` | An object for each plugin: `id`, `name`, `version` (`null` when undeclared), `schema`, `assetModules` (each with `module`, and `renderer`, `null` for custom elements) and `configSection` (`set`, `none` or `default`) |
-| `resources` | An object for each resource: `slug`, `policy` (each with `ability` and `method`) and `findings` |
+| `id` | Panel identifier. |
+| `findings` | Panel-level messages. |
+| `plugins` | Entries with `id`, `name`, `version`, `schema`, `assetModules` and `configSection`. An undeclared version is `null`. Each module has `module` and `renderer`, with `null` for custom elements. |
+| `resources` | Entries with `slug`, `policy` and `findings`. Each policy entry pairs an `ability` with a `method`. |
 
-`--json` combines with `--strict`, so a script reads the report and the exit code together.
+Combine `--json` with `--strict` to get both the report and a failure status for findings.
 
 ## Fix what the doctor reports
 
-### A relation's key with no index
+Use the names in the report to choose the table, column and connection for each correction.
 
-Index the relation's key with its columns at the start of the index. Relation managers, filters, counts and cascades look it up.
+### A relation's key with no index
 
 ```text
 `orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
 ```
 
-```rust,standalone_crate {title="database/migrations/2026_12_10_019000_index_the_order_lookups.rs"}
-use laravel::db::Transaction;
+An index for this finding must start with `orders.customer_id`. The [tutorial migration](../tutorial/ship.md#the-lists-have-supporting-indexes) includes that key. Shop uses the same pattern below for another relation, `orders.user_id`, and a separate sort column, `categories.position`.
 
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .alter("orders", |table| {
-            table.index(["customer_id"]);
-            table.index(["total"]);
-        })
-        .await
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/database/migrations/2026_12_10_019000_index_the_order_lookups.rs#deployment/doctor/4]{meta='title="database/migrations/2026_12_10_019000_index_the_order_lookups.rs"'}
 
 ### A sort with no index
-
-Index the sortable columns and the default sort's columns. The tenant's and the parent's equality columns come before the sort's column, in either order.
 
 ```text
 `orders.total` sorts the list with no index, so each sort reads the whole table.
 ```
 
-### A uniqueness rule without a unique index [#a-unique-field-without-a-unique-index]
+Cover each sortable column and the default order. For a scoped list, put the tenant and parent equality keys first, in either order, then the sort column.
 
-Back a uniqueness rule with a unique index on the field alone, or on the tenant and the field for a tenant's column. Validation can't serialize two saves at once. The doctor skips a custom `unique_where`, which you review yourself.
+### A uniqueness rule without a unique index [#a-unique-field-without-a-unique-index]
 
 ```text
 `products.sku` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check.
 ```
 
+Two concurrent saves can pass validation together. Add a unique index on the field alone or on tenant and field for tenant-scoped uniqueness. Review custom `unique_where` conditions yourself. The doctor skips them.
+
 ### A nullability mismatch
 
-Match the model's `Option` and the migration's nullability. The doctor compares the columns that a form binds, which would otherwise fail to load or to insert without a value.
+A form-bound column must agree with the model in both directions. Make the column nullable when an omitted value should save as `NULL`.
 
 ```text
 `orders.notes` is `NOT NULL`, but the model's field is an `Option`, so a save without a value fails.
 ```
+
+If the database can return `NULL`, the model must accept it through `Option`.
 
 ```text
 `orders.notes` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load.
@@ -110,11 +102,13 @@ Match the model's `Option` and the migration's nullability. The doctor compares 
 
 ### A missing table or column
 
-Run the migrations on the model's connection, then check that the model's names and the migration's agree.
+Check the model's connection and table name. Apply outstanding migrations there.
 
 ```text
 The table `orders` doesn't exist: run its migration.
 ```
+
+If the table exists, compare the model's column spelling with the migration.
 
 ```text
 `orders.shipped_at` is missing, which the model reads.
@@ -122,7 +116,7 @@ The table `orders` doesn't exist: run its migration.
 
 ### A large table searched or counted on every page
 
-From 100,000 rows, review the search's index and pagination without a count. These are prompts: the doctor doesn't verify search indexes, and doesn't account for every search mode and count limit.
+At 100,000 rows the doctor flags searches and list counts for review. Inspect the actual plan and [pagination mode](performance.md#count-large-lists-with-a-limit). These prompts don't verify search indexes or account for every search mode or count cap.
 
 ```text
 `customers.name` is searched in 250000 rows, each of which a search reads: give it a trigram or full-text index.
@@ -134,7 +128,7 @@ From 100,000 rows, review the search's index and pagination without a count. The
 
 ### Whole records sent to the pages
 
-Keep the projection unless every column that the model serializes is safe for the page. A field that the schema hides stays among the attributes of a whole record.
+Keep projection enabled. Hiding a field in the schema doesn't remove its value from a serialized whole record.
 
 ```text
 `without_projection` sends the pages whole records, every column a user may not see included.
@@ -142,43 +136,45 @@ Keep the projection unless every column that the model serializes is safe for th
 
 ### The imports' tables
 
-An import writes through the workflow tables and records each written row in the `imported_rows` table, on the connection of the model it creates. The doctor looks for `imported_rows` on the connection of each import's model: a resource's own model for a resource's import, and the related model for a relation manager's import. It checks each connection once, and names the first import that writes there. When the panel imports at all and the default workflow store keeps its runs in the database, it also looks for each of that store's tables on its connection. A memory store or a store of another driver adds no finding. `halogen:install --imports` writes the missing migrations; then run `migrate`.
+Run `halogen:install --imports` and migrate the [workflow and receipt tables](workers.md#give-imports-their-tables). Each model that receives imported records needs `imported_rows` on its connection. The doctor checks each connection once and identifies the first import that uses it.
 
 ```text
 The database has no imported_rows table, which the `subscribers` import records its written rows in: run `halogen:install --imports` and migrate.
 ```
 
+For a relation manager, check the related model's connection.
+
 ```text
 The database has no imported_rows table, which the import of the `customers` resource's `orders` relation manager records its written rows in: run `halogen:install --imports` and migrate.
 ```
+
+A database-backed default workflow store also needs its workflow tables on the store's connection. Memory and other drivers skip this check.
 
 ```text
 The database has no `workflow_runs` table, which the imports' workflow runs in: run `halogen:install --imports` and migrate.
 ```
 
-[Run workers, scheduling and pruning](workers.md#give-imports-their-tables) shows both migrations.
-
 ### The panel's own findings
 
-Fix the setting or create the missing table, then inspect again with the production settings. An error while inspecting the storage counts as a finding too.
+Storage inspection errors count as findings. Check the deployed settings and run the command again after each fix.
 
-| Finding | Action |
+| Finding | Resolution |
 |---|---|
-| `any_user` outside `local` and `testing` | [Decide who may use a panel](../users-and-access/panel-access.md) through a policy method. |
-| A `sync` default queue outside development | [Run a queue worker](workers.md#run-a-queue-worker) and choose its connection. |
-| The panel's files disk can't be written to | Check the credentials and the write and delete permissions, as [Store uploads and files](files.md) describes. |
-| `without_history_encryption` | Remove the opt-out and serve the panel over HTTPS. |
-| `allow_public_files_disk` | [Keep the files disk private](files.md#keep-the-files-disk-private). |
-| Missing notifications table | Run the [database notifications](../notifications/database.md) migration. |
-| Missing personal access tokens table | Run the token store's migration for the AI access. |
-| Missing saved views table | Run the migration of the [saved views](../tables/saved-views.md). |
-| Missing activity log table | Run the [activity log](../resources/activity-log.md) migration. |
-| Missing discussion messages table | Run the [discussions](../realtime/discussions.md) migration. |
-| Missing `imported_rows` or workflow table | Run `halogen:install --imports`, then `migrate`, for the [imports](../resources/imports.md). |
+| `any_user` outside `local` and `testing` | Set a [panel policy](../users-and-access/panel-access.md). |
+| Production queue uses `sync` | Choose a queue with a [running worker](workers.md#run-a-queue-worker). |
+| Files disk probe fails | Check credentials and permissions to write and delete [working files](files.md). |
+| `without_history_encryption` | Remove the opt-out and use HTTPS. |
+| `allow_public_files_disk` | Choose [private storage](files.md#keep-the-files-disk-private) and remove the opt-out. |
+| Missing notifications table | Migrate [database notifications](../notifications/database.md). |
+| Missing personal access tokens | Apply the token store migration. |
+| Missing saved views | Apply the [saved views](../tables/saved-views.md) migration. |
+| Missing activity log | Create the [activity log](../resources/activity-log.md) table. |
+| Missing discussion messages | Migrate [discussions](../realtime/discussions.md). |
+| Missing import storage | Install and migrate the [import tables](../resources/imports.md). |
 
 ## Stop a deploy on a problem
 
-Without `--strict` the command exits zero whatever it finds; with it, it exits one when it finds a problem. An error while inspecting a resource fails either. Run the strict inspection with the production environment before the release takes traffic.
+A completed report exits `0` by default. Use strict mode in production to exit `1` when findings remain. An error inspecting a resource fails the command in either mode.
 
 ```shell
 ./halogen-shop halogen:doctor --strict
@@ -186,29 +182,19 @@ Without `--strict` the command exits zero whatever it finds; with it, it exits o
 
 ## Probe a release before it takes traffic
 
-`readiness_route()` adds a probe that needs no sign-in. It answers `204` without findings and `503` with findings, without saying which. An error while inspecting propagates. While `halogen:down` holds the application in [maintenance](deployment.md#hold-the-panels-in-maintenance), it answers `503` with the command's `Retry-After` before it inspects anything, so a release waits for `halogen:up`.
+Add `readiness_route()` to your panel. This `panel()` function uses `AdminPolicy::view_panel` for panel access and registers the probe alongside the renderer.
 
-The probe inspects the tables, counts rows, and writes and deletes a test file. It takes six requests a minute from each address. Use it to admit a release, and keep frequent liveness checks on `/up`.
+::include[../../../rust/examples/shop/src/docs/deployment/doctor.rs#deployment/doctor/18]{meta='title="src/admin/mod.rs"'}
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
+`GET /admin/ready` needs no login. It returns `204` for a clean report or `503` for findings, without disclosing details. Inspection errors propagate. During [maintenance](deployment.md#hold-the-panels-in-maintenance), it returns `503` with the configured `Retry-After` before running checks.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .readiness_route()
-}
-# fn main() {}
-```
+Each probe counts rows, inspects tables and writes and deletes a test file. The limit is six requests per minute per address. Keep frequent liveness checks on `/up`.
 
 ## What the doctor doesn't check
 
-The doctor doesn't compare the database's column types, verify full-text or trigram indexes, or inspect the tables of models that no resource registers. It lists the plugins without judging them: a plugin built for another schema version, or with a config section that the application doesn't set, stops the boot before the doctor runs. It can't prove the proxy's trust, HTTPS, the debug settings, that the workers run or that the scheduler runs. The [production checklist](checklist.md) covers the infrastructure.
+Check column types, full-text or trigram indexes and unregistered models separately. Plugin schema or configuration errors can prevent boot before you see a plugin report.
+
+Use the [production checklist](checklist.md) to verify proxy trust, HTTPS, debug settings and the worker and scheduler processes.
 
 ## See also
 

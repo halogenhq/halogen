@@ -1,8 +1,8 @@
 use laravel::db::Transaction;
 
-/// The second factors a member of the team turns on from their profile: the authenticator app's
-/// encrypted secret, the last time step it accepted and the recovery codes' encrypted hashes, the
-/// email codes' switch, and the passkeys.
+/// The second factors a member of the team turns on from their profile: the authenticator
+/// app's encrypted secret, the last time step it accepted and the recovery codes'
+/// encrypted hashes, the email codes' switch, and the passkeys.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("users", |table| {

@@ -1,0 +1,196 @@
+//! The samples of docs/rust/tables/relationship-columns.md.
+
+pub mod usage {
+    //#region tables/relationship-columns/1
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Customer, Order, OrderItem, OrderPolicy};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                TextColumn::new(Order::number).searchable(),
+                TextColumn::relationship(Order::customer, Customer::name)
+                    .label("Customer")
+                    .sortable()
+                    .searchable(),
+                TextColumn::count(Order::items).label("Lines").sortable(),
+                TextColumn::sum(Order::items, OrderItem::quantity).label("Units"),
+            ))
+        }
+    }
+    //#endregion tables/relationship-columns/1
+}
+
+pub mod textcolumnrelationship {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Order, policy = OrderPolicy)]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((
+                //#region tables/relationship-columns/2
+                TextColumn::relationship(Order::customer, Customer::name)
+                    .label("Customer"),
+                //#endregion tables/relationship-columns/2
+            ))
+        }
+    }
+}
+
+pub mod textcolumncount {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((
+                //#region tables/relationship-columns/3
+                TextColumn::count(Customer::orders)
+                    .label("Orders")
+                    .sortable(),
+                //#endregion tables/relationship-columns/3
+            ))
+        }
+    }
+}
+
+pub mod textcolumnexists {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Product, policy = ProductPolicy)]
+    impl ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((
+                //#region tables/relationship-columns/4
+                TextColumn::exists(Product::order_items).label("Ever sold"),
+                //#endregion tables/relationship-columns/4
+            ))
+        }
+    }
+}
+
+pub mod textcolumnsum {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((
+                //#region tables/relationship-columns/5
+                TextColumn::sum(Customer::orders, Order::total)
+                    .label("Spent")
+                    .money("USD"),
+                //#endregion tables/relationship-columns/5
+            ))
+        }
+    }
+}
+
+pub mod textcolumnavg {
+    use halogen::form::Form;
+    use halogen::table::*;
+
+    use crate::models::*;
+
+    #[halogen::resource(model = Customer, policy = CustomerPolicy)]
+    impl CustomerResource {
+        fn form(form: Form<Customer>) -> Form<Customer> {
+            form
+        }
+
+        fn table(table: Table<Customer>) -> Table<Customer> {
+            table.columns((
+                //#region tables/relationship-columns/6
+                TextColumn::avg(Customer::orders, Order::total)
+                    .label("Average order")
+                    .money("USD"),
+                //#endregion tables/relationship-columns/6
+            ))
+        }
+    }
+}
+
+pub mod textcolumncomputed {
+    use crate::models::*;
+    use halogen::table::*;
+    fn table(table: Table<Customer>) -> Table<Customer> {
+        table.columns((
+            //#region tables/relationship-columns/7
+            TextColumn::computed("contact", |customer: &Customer| {
+                customer
+                    .phone
+                    .clone()
+                    .unwrap_or_else(|| customer.email.clone())
+            })
+            .sortable_by([Customer::email])
+            .searchable_by([Customer::phone])
+            .searchable_by([Customer::email]),
+            //#endregion tables/relationship-columns/7
+        ))
+    }
+}
+
+pub mod lazy {
+    //#region tables/relationship-columns/8
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::Order;
+
+    fn table(table: Table<Order>) -> Table<Order> {
+        table.columns((
+            TextColumn::new(Order::number),
+            TextColumn::computed("fraud_risk", fraud_risk)
+                .label("Fraud risk")
+                .lazy(),
+        ))
+    }
+
+    // The store's fraud rules, which take a while to run over an order.
+    fn fraud_risk(order: &Order) -> &'static str {
+        match order.shipping_country.as_str() {
+            "US" | "CA" => "Low",
+            _ if order.gift_wrap => "Review",
+            _ => "Medium",
+        }
+    }
+    //#endregion tables/relationship-columns/8
+}

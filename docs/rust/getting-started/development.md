@@ -11,85 +11,72 @@ prerequisites:
   - getting-started/installation
 ---
 
-Run the application with the panel's embedded renderer while you change Rust declarations. Complete [installation](installation.md) first, with a working database and an account permitted by the panel access rule.
+After [installation](installation.md), sign in with an account your panel admits. Keep `DATABASE_URL` pointed at the database for this application. You can change a resource and check it in the browser using the renderer that ships with the crate.
 
 ## Start the application
 
-From your application root, run:
+Start development from the application root.
 
 ```shell
 laravel dev
 ```
 
-Use the printed address and open `/admin`. Keep the development environment local and point `DATABASE_URL` at the database created for this application. The starter application's frontend development process is separate from the panel renderer.
-
-The development command rebuilds Rust code as the application changes. Wait for a successful build before diagnosing browser output; a rejected declaration cannot produce an updated panel.
+Open `/admin` at the printed address. Wait for the Rust build to finish and the application to restart after each edit. If the build fails, check the first compiler diagnostic before troubleshooting what the browser shows.
 
 ## Change a resource
 
-A resource form is ordinary compiled Rust. For example, this complete builder function adds a length rule and required marker:
+Import `Form` and `TextInput` from `halogen::form` and `Product` from your models module. This `form` function takes and returns a `Form<Product>`. It makes the name required and limits it to 255 characters.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use crate::models::Product;
+::include[../../../rust/examples/shop/src/docs/getting_started/development.rs#getting-started/development/2]{meta='title="src/admin/resources/products.rs"'}
 
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((
-        TextInput::new(Product::name).required().max_length(255),
-    ))
-}
-# fn main() {}
-```
+Use the imports at module level and put the function in `impl ProductResource`. Keep the other fields your product needs on Create. After the rebuild, revisit the form. The schema's reuse key changes with its declaration. Look for the required mark and length counter on **Name**.
 
-Use the function inside the resource declaration, keeping the other required create fields in your application's complete form. Rebuild and revisit the page. A schema change alters its reuse key, so later visits receive the changed description.
-
-If boot reports a create value with no supply path, fix the complete form rather than suppressing the check. [Types, boot checks and request checks](../concepts/type-safety.md) explains how those failures differ from field validation.
+If boot reports a missing value for Create, check how the form supplies that column. [Types and boot checks](../concepts/type-safety.md) explains why the application can stop before a user submits a form.
 
 ## Build frontend assets when their source changes
 
-Ordinary resource declarations use the prebuilt renderer carried by `halogen-react`. They require no renderer asset build. A custom component, theme or asset module uses its generated application build commands instead.
+`halogen-react` embeds the panel bundle. Changing a Rust field or column takes a Rust rebuild. When you edit an application theme, custom component or asset module, run the build command generated for that asset.
 
-In the Halogen repository, the npm workspace lives at the repository root. `packages/react` builds the panel into `packages/react/dist/panel`; CI copies that output into `rust/halogen-react/dist`. Applications consuming the published crate don't reproduce that repository workflow.
-
-The renderer's debug asset path can read an available renderer distribution directory without embedding each change again. That supports renderer development; it isn't a reason to build frontend assets after every Rust edit.
+If you're working on Halogen itself, the npm workspace starts at the repository root. The renderer builds into `packages/react/dist/panel`. CI copies it to `rust/halogen-react/dist`. In debug mode the renderer can read an available distribution directory from disk.
 
 ## Read failures at their boundary
 
-| Symptom | Inspect |
-|---|---|
-| Compiler rejects a column or method | Typed builder bounds and the resolved crate's API |
-| Application refuses to boot | The combined panel boot report |
-| Login refuses a valid account | Environment, verification and panel access policy |
-| Record URL returns `404` | Route key, tenant and resource query scope |
-| Save returns field errors | Server validation and submitted related keys |
-| Search query fails | Engine-specific extensions and indexes |
+Read the application log alongside the failing request. Start with the earliest failure you can reproduce.
 
-Read application logs alongside the failed request. `APP_DEBUG` is appropriate for local diagnosis; disable it for production so detailed write errors don't enter user feedback.
+| Symptom | First place to look |
+|---|---|
+| Rust rejects a setter | The bound on the method and the model column's type |
+| Startup stops | The [panel boot report](../reference/boot-errors.md) |
+| Login fails for a known user | Environment, verification and panel admission |
+| A record URL gives `404` | Route key, tenant membership and resource scope |
+| Save shows a field error | The submitted value, related key and validation rule |
+| Search fails | Database extensions and indexes |
+
+Use `APP_DEBUG` locally to see detailed errors. Turn it off in production to keep internal write errors out of user messages.
 
 ## Check and reset the development database
 
-Inspect schema and environment findings with:
+After changing migrations or relationships, check the declarations at boot and inspect the connected database with the doctor.
 
 ```shell
 laravel halogen:doctor
 ```
 
-The doctor checks the configured database; panel boot checks declarations. Run both after adding relationships or changing migrations.
+For a repeatable starting point, recreate a disposable database and run the application's seeders.
 
 :::warning
-`migrate:fresh` drops every table on the configured connection. Verify that it is the disposable development database before resetting it.
+`migrate:fresh` drops every table on the configured connection. Check `DATABASE_URL` before running it.
 :::
 
 ```shell
 laravel migrate:fresh --seed
 ```
 
-For repository Shop, the seed recreates the documented team and store records. In your own application, the result follows your own seeders. Keep test configuration isolated from development and production data.
+Shop recreates its team, catalog, customers and orders. Your own seeders determine what appears in your panel. Keep [test databases](../testing/set-up.md) separate from development and production data.
 
 ## See also
 
-- How-to: [Inspect configuration with the doctor](../deployment/doctor.md)
-- Explanation: [Declarations and rendering](../concepts/schema-and-renderers.md)
-- Testing: [Smoke-test resources](../testing/smoke-tests.md)
-- Tutorial: [Manage products and categories](../tutorial/products.md)
+- **How-to** [Inspect configuration with the doctor](../deployment/doctor.md)
+- **Explanation** [Declarations and rendering](../concepts/schema-and-renderers.md)
+- **Testing** [Smoke-test resources](../testing/smoke-tests.md)
+- **Tutorial** [Manage products and categories](../tutorial/products.md)

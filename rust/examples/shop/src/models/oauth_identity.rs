@@ -2,7 +2,8 @@ use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
 
-/// A user of an organization's identity provider linked to a member of staff, whom its grants act as.
+/// A user of an organization's identity provider linked to a member of staff, whom its
+/// grants act as.
 #[model(table = "halogen_oauth_identities")]
 pub struct OauthIdentity {
     pub id: Ulid,

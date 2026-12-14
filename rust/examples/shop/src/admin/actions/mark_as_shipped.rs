@@ -4,15 +4,17 @@ use laravel::auth::Access;
 use crate::admin::resources::OrderResource;
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
-/// Hands a pending or processing order to the carrier. The row shows it shipped at once, while the
-/// server writes it.
+/// Hands a pending or processing order to the carrier. The row shows it shipped at once,
+/// while the server writes it.
 #[derive(Action)]
 pub struct MarkAsShipped;
 
 impl Action<OrderResource> for MarkAsShipped {
     type Input = ();
 
-    fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+    fn definition(
+        definition: ActionDefinition<Order, ()>,
+    ) -> ActionDefinition<Order, ()> {
         definition
             .icon(Icon::Truck)
             .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
@@ -22,14 +24,21 @@ impl Action<OrderResource> for MarkAsShipped {
         Ok(OrderPolicy::ship(user, order))
     }
 
-    async fn handle(order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+    async fn handle(
+        order: &mut Order,
+        _user: &User,
+        _input: (),
+    ) -> laravel::Result<ActionResult> {
         ship(order).await?;
-        Ok(ActionResult::success(format!("Order #{} shipped.", order.number)))
+        Ok(ActionResult::success(format!(
+            "Order #{} shipped.",
+            order.number
+        )))
     }
 }
 
-/// Hands every selected order that is still open to the carrier, and skips the others. The selected
-/// rows show the orders shipped at once, while the server writes them.
+/// Hands every selected order that is still open to the carrier, and skips the others.
+/// The selected rows show the orders shipped at once, while the server writes them.
 #[derive(Action)]
 pub struct MarkSelectedAsShipped;
 

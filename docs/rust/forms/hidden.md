@@ -12,150 +12,68 @@ prerequisites:
 filament: Hidden
 ---
 
-`Hidden` supplies an invisible browser input or a server-assigned create value.
+`Hidden` can carry input through the browser or assign a column entirely on the server.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{DateTimePicker, Form, Hidden, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+A phone order should record the team member who took it. In `OrderResource::form`, `Hidden::fill_on_create` reads the signed-in user's ID and assigns `Order::user_id`.
 
-use crate::models::{Customer, Order, OrderPolicy, User};
+::include[../../../rust/examples/shop/src/docs/forms/hidden.rs#forms/hidden/1]{meta='title="src/admin/resources/orders.rs"'}
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            // Whoever enters an order by phone took it.
-            Hidden::fill_on_create(Order::user_id, |user: &User| user.id),
-            TextInput::new(Order::number).required().max_length(20).unique(),
-            Select::relationship(Order::customer_id, Customer::name).required(),
-            TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-            TextInput::new(Order::shipping_country).required().max_length(100),
-            DateTimePicker::new(Order::placed_at).required(),
-        ))
-    }
+**Binds to:** a column that can decode the serialized value you supply.
 
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** serializable values that the column’s form decoder accepts.
-
-**Compiles only on:** columns implementing `FormValue` for the chosen constructor. Use the server-assignment constructor when a user must not choose the value. A browser-hidden input is editable through a direct request.
+**Compiles only on:** columns implementing `FormValue` for the constructor. Use server assignment when the user must have no say in the value.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Browser-carried values](#hiddennew) | `Hidden::new` | a column | Create an input with no visible control. |
-| [Server assignments](#hiddenfill_on_create) | `Hidden::fill_on_create` | a column, `Fn(&User) -> value` | Assign the column from a typed user closure during create. |
-| [Initial value](#default) | `default` | A value compatible with the column | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Browser-carried values](#hiddennew) | `Hidden::new` | a column | Carry a value in the form. |
+| [Server assignments](#hiddenfill_on_create) | `Hidden::fill_on_create` | a column, `Fn(&User) -> value` | Compute the assignment on Create. |
+| [Initial value](#default) | `default` | A value compatible with the column | Supply a fixed starting value. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Get the starting value from the user. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+[Field basics](field-basics.md) covers shared settings. Apply [validation rules](validation-rules.md) to browser input.
 
 ## Browser-carried values [#hiddennew]
 
-Create an input with no visible control. Its submitted value remains user input and passes the field’s validation.
+In the product form, pair a PDF [upload](file-upload.md) with a hidden field for its original filename. `store_file_names_in` names the companion column.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{FileUpload, Form, Hidden};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-FileUpload::new(Product::manual)
-    .accepted_file_types(["application/pdf"])
-    .store_file_names_in(Product::manual_name),
-Hidden::new(Product::manual_name)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/hidden.rs#forms/hidden/2]{meta='title="src/admin/resources/products.rs"'}
+
+`Hidden::new` draws no visible control. A request can still supply a different value, so validate it like any other input.
 
 [`Hidden::new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.new)
 
 ## Server assignments [#hiddenfill_on_create]
 
-Assign the column from a typed user closure during create. Pages omit it, submitted values are ignored, and updates retain the stored assignment.
+`fill_on_create` keeps the assignment off every page and ignores submitted values for that column. Edit preserves it. The callback must take the panel's user type or Create returns a server error.
 
 [`Hidden::fill_on_create` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.fill_on_create)
 
 ## Values
 
-Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
+A default initializes a browser field on Create. Edit loads the saved value.
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+At a collection counter, start `Order::shipping_method` at `ShippingMethod::Pickup`. The default also fills a missing writable value on Create.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Form, Hidden};
-# use crate::models::{Order, ShippingMethod};
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-// The counter's form takes orders that the customer collects.
-Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/hidden.rs#forms/hidden/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
+`default_with` can choose a starting value for each user. Return a value the column accepts. The user can still submit a different value.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default_with)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+Register the order form with the server assignment. The [test](../testing/forms.md) sends an admin's ID while signed in as staff, then finds order `10500` and checks that it holds the staff ID.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Customer, Order, User};
-use halogen::testing::prelude::*;
-use laravel::numeric::Decimal;
-use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
-
-#[laravel::test]
-async fn an_order_records_who_took_it(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-    let input = FormData::new()
-        .set(Order::number, "10500")
-        .set(Order::customer_id, customer.id)
-        .set(Order::total, Decimal::from(120))
-        .set(Order::shipping_country, "Canada")
-        .set(Order::placed_at, Timestamp::now())
-        .set(Order::user_id, admin.id);
-
-    app.halogen()
-        .store::<OrderResource>(input)
-        .acting_as(&staff)
-        .await
-        .assert_redirect_contains("/edit");
-    let order = Order::first_where(Order::number.eq("10500"))
-        .await?
-        .expect("the order is created");
-    assert_eq!(order.user_id, Some(staff.id));
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/hidden.rs#forms/hidden/4]{meta='title="tests/orders.rs"'}
 
 ## See also
 

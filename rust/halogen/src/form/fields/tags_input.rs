@@ -57,7 +57,7 @@ impl<M> TagsInput<M> {
         C: ModelColumn<M>,
         C::Value: TextList,
     {
-        let mut field = Field::of(&column, false);
+        let mut field = Field::of(&column, <C::Value as TextList>::NULLABLE);
         field.set_json_schema(<Vec<String> as FormValue>::json_schema);
         field.set_trims();
         field.set_default(Value::Array(Vec::new()));
@@ -252,6 +252,12 @@ mod tests {
     fn object(value: Value) -> Map<String, Value> {
         let Value::Object(map) = value else { unreachable!() };
         map
+    }
+
+    #[test]
+    fn an_optional_list_takes_null() {
+        assert!(TagsInput::new(Post::LABELS).field.is_nullable());
+        assert!(!TagsInput::new(Post::TAGS).field.is_nullable());
     }
 
     #[test]

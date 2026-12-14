@@ -12,44 +12,17 @@ prerequisites:
 filament: DateFilter
 ---
 
-`DateFilter` restricts a date-capable column to an inclusive range.
+`DateFilter` keeps records within a range of days or minutes, including both ends.
 
 ## Usage
 
-Add a placement-date range to the orders list. Either bound may remain open.
+Show `Order::placed_at` as a sortable date and time. In `OrderResource::table`, add a separate **Placed** filter on the same column. Users can enter either boundary alone.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{DateFilter, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/date_filter.rs#tables/date-filter/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy};
+**Binds to:** `Timestamp`, `civil::Date`, `civil::DateTime` and their `Option` forms.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((
-                TextColumn::new(Order::number).searchable(),
-                TextColumn::new(Order::placed_at).date_time().sortable(),
-            ))
-            .filters((DateFilter::new(Order::placed_at).label("Placed"),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `Timestamp`, `civil::Date`, `civil::DateTime` and nullable equivalents. `time()` rejects a calendar-date column.
-
-**Compiles only on:** the temporal value bound. Minute precision rejects calendar dates while building the filter.
+**Compiles only on:** a column satisfying the `DateTime` bound. A stock count fails that check.
 
 <details>
 <summary>A <code>DateFilter</code> on a number column</summary>
@@ -73,13 +46,13 @@ error[E0277]: a date component can't show a column of type `i32`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Clock time](#time) | `time` | — | Adds a time of day to each end, to the minute. |
+| [Clock time](#time) | `time` | None | Accepts a time of day at either boundary. |
 
-Also use the shared [filter options](filter-basics.md).
+Use the [shared filter options](filter-basics.md) to change the label or query key.
 
 ## The span in the URL
 
-Send `from..until` under the filter’s name. Either end may be empty. Invalid dates, missing separators and two empty bounds leave the query unchanged. Date filters have no default range.
+Send the endpoints under `filter[placed_at]` with `..` between them. These queries select November, everything from November 1 onward and everything through November 30.
 
 ```text
 filter[placed_at]=2026-11-01..2026-11-30
@@ -87,62 +60,37 @@ filter[placed_at]=2026-11-01..
 filter[placed_at]=..2026-11-30
 ```
 
+A missing separator, an invalid date or two empty ends leave the query unchanged. The filter has no default interval.
+
 ## Where a day begins
 
-Timestamp ranges use midnight in the request’s time zone, including the entire final day. A user near a zone boundary can see a different day for the same instant. Calendar dates compare directly; civil date-times use stored wall times without zone conversion.
+For timestamps, Halogen takes midnight in the request's time zone and includes the entire last day. The same instant can fall on different calendar days for two users. Civil dates compare directly. Civil date-times keep their stored wall times.
 
 ## Time precision
 
 ### Clock time [#time]
 
-Call `time()` to accept minute-precision bounds separated from dates by `T`. The upper bound includes its last stored microsecond; date-only bounds still include a whole day. A calendar-date column panics with `DateFilter `…` takes no time: its column holds dates`. Without this option, time-bearing bounds are invalid.
+`DateFilter::time` accepts a date followed by `T` and a time to the minute. The following upper bound includes the last microsecond of 17:30. A date alone still includes the whole day.
 
 ```text
 filter[placed_at]=2026-11-27T09:00..2026-11-27T17:30
 ```
 
-```rust,standalone_crate
-# use app::models::Order;
-# use halogen::table::DateFilter;
-# fn main() {
-DateFilter::<Order>::new(Order::placed_at)
-    .label("Placed")
-    .time();
-# }
-```
+Replace the **Placed** entry in the orders filter tuple with this declaration.
+
+::include[../../../rust/examples/shop/src/docs/tables/date_filter.rs#tables/date-filter/5]
+
+Without `time()`, a bound containing a time is invalid. Calling it on a civil date panics during construction with ``DateFilter `…` takes no time: its column holds dates``.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.DateFilter.html#method.time)
 
 ## Testing
 
-Pass a `from..until` string with `filter`. Test open ends and the final boundary in a fixed user time zone. [Test tables](../testing/tables.md) covers list assertions.
+On an orders resource with the placement filter, pass the range string to `filter`. This test creates an order at `2026-11-20T15:00:00Z` and expects one November match and none from December onward.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-use laravel::time::Timestamp;
+::include[../../../rust/examples/shop/tests/docs/tables/date_filter.rs#tables/date-filter/6]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn the_list_keeps_the_orders_of_a_span(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let placed_at: Timestamp = "2026-11-20T15:00:00Z".parse()?;
-    create!(Order::factory() { placed_at: placed_at }).await?;
-
-    for (span, count) in [("2026-11-01..2026-11-30", 1), ("2026-12-01..", 0)] {
-        app.halogen()
-            .filter(Order::placed_at, span)
-            .index::<OrderResource>()
-            .acting_as(&admin)
-            .await
-            .assert_halogen()
-            .assert_count_table_records(count);
-    }
-    Ok(())
-}
-```
+Those counts assume no other matching orders. On a populated list, check the specific order numbers. Also test the last included minute in a fixed user time zone. [Test tables](../testing/tables.md) covers record assertions.
 
 ## See also
 

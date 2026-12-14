@@ -13,152 +13,37 @@ prerequisites:
 filament: Action
 ---
 
-Show an order as shipped in its row while the shipping request runs, and every selected order as shipped while a bulk run writes them. Start with an [authorized record action](write-an-action.md) or [bulk action](bulk-actions.md) whose patch and handler describe the same write.
+Show a shipped status while the request runs. Use a fixed patch when every order gets the same value and a record callback when the result depends on the row. Start with a [record action](write-an-action.md) or a [bulk action](bulk-actions.md).
 
 ## Patch the row at once
 
-Pass a `RowPatch` to `ActionDefinition::optimistic`:
+Give `ActionDefinition::optimistic` a `RowPatch<Order>`. `MarkAsShipped` predicts the status and leaves the actual shipment time to the handler.
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+`RowPatch::set` checks the value against the column type. The schema carries this fixed patch once. Inertia applies it for the visit and the response replaces it with the stored values. A refusal restores the row and shows the reason.
 
-#[derive(Action)]
-pub struct MarkAsShipped;
-
-impl Action<OrderResource> for MarkAsShipped {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition
-            .icon(Icon::Truck)
-            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::ship(user, order))
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order
-            .update()
-            .status(OrderStatus::Shipped)
-            .shipped_at(laravel::now())
-            .await?;
-        Ok(ActionResult::success(format!(
-            "Order #{} shipped.",
-            order.number
-        )))
-    }
-}
-# fn main() {}
-```
-
-`RowPatch::set` checks each value against its typed column. The patch is the same for every order, so the action's schema carries it once. The renderer applies it to the row during an Inertia optimistic visit, then replaces it with the server's answer. A refused run puts the row back and shows the refusal's toast.
-
-Lists, relation managers and table widgets patch their rows. Edit and View headers have no row to patch: their modal closes and the answer shows the outcome. Match the patch to the handler, so that a successful run doesn't replace the prediction with a different value.
+Lists, relation managers and table widgets have rows to patch. Edit and View headers close the modal and wait for the response to show the result.
 
 ## Patch the selected rows
 
-A bulk action takes the same setter:
+Use the same patch on `MarkSelectedAsShipped`. Its `BulkAction<OrderResource>` implementation still checks `OrderPolicy::ship` and writes one order at a time.
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, BulkAction, Icon, RowPatch};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/2]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[derive(Action)]
-pub struct MarkSelectedAsShipped;
-
-impl BulkAction<OrderResource> for MarkSelectedAsShipped {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
-        definition
-            .label("Mark as shipped")
-            .icon(Icon::Truck)
-            .deselect_records_after_completion()
-            .optimistic(RowPatch::new().set(Order::status, OrderStatus::Shipped))
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::ship(user, order))
-    }
-
-    async fn handle(order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> {
-        order
-            .update()
-            .status(OrderStatus::Shipped)
-            .shipped_at(laravel::now())
-            .await
-    }
-}
-# fn main() {}
-```
-
-Each selected row on the page whose record allows the action shows the patch. A delivered order, which the policy refuses, keeps its status, as it does in the result. A selection of every matching record patches the rows the page holds. The server's answer replaces the prediction: a record that the run skipped shows its stored values again, and the result toast counts it.
+Only eligible selected rows on the page change. A delivered order stays delivered. Selecting all matches still previews only the rows the browser holds. The response restores any skipped rows and counts them in the toast.
 
 ## Patch from the record
 
-Return a `RowPatch` from `ActionDefinition::optimistic_with` when the outcome depends on the record, such as a flag that the action turns over:
+`ToggleFeatured` needs the opposite of the product's current flag. Use `optimistic_with` to compute that value for each product and make the same change in `handle`.
 
-```rust,standalone_crate {title="src/admin/actions/toggle_featured.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, RowPatch};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/3]{meta='title="src/admin/actions/toggle_featured.rs"'}
 
-use crate::admin::resources::ProductResource;
-use crate::models::{Product, ProductPolicy, User};
-
-#[derive(Action)]
-pub struct ToggleFeatured;
-
-impl Action<ProductResource> for ToggleFeatured {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Product, ()>,
-    ) -> ActionDefinition<Product, ()> {
-        definition.icon(Icon::Star).optimistic_with(|product: &Product| {
-            RowPatch::new().set(Product::featured, !product.featured)
-        })
-    }
-
-    async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
-        Ok(ProductPolicy::update(user, product))
-    }
-
-    async fn handle(
-        product: &mut Product,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        let featured = !product.featured;
-        product.update().featured(featured).await?;
-        Ok(ActionResult::none())
-    }
-}
-# fn main() {}
-```
-
-The page computes the patch for each record it offers the action on, from the record as the row shows it. Only a record action has one record to read, and the run requires the row's version, as the [next section](#run-on-the-record-as-the-user-saw-it) describes. The two setters replace each other: the last one called decides.
+Only a record action has a single row to read. The record callback enables [version checking](#run-on-the-record-as-the-user-saw-it). If you set both kinds of patch, the last setter supplies the patch.
 
 ## Choose an eligible action [#know-when-a-run-cant-be-optimistic]
 
-Both setters exist only on `ActionDefinition<M, ()>`, the definition of an action without input: an input modal waits for its validation, so it can't close as the run starts. Registration rejects the other combinations with a panic:
+Both methods require `ActionDefinition<M, ()>`. A modal with input needs to stay open for validation errors. Registration also rejects these combinations.
 
 | Action | Message |
 |---|---|
@@ -167,63 +52,33 @@ Both setters exist only on `ActionDefinition<M, ()>`, the definition of an actio
 | A resource's or a user menu's action on no record | ``the action `sync-catalog` runs on no record, so it has no row to show its outcome in at once`` |
 | A form action | ``the form action `use-customer-country` has no modal of its own: it runs on the form's state, with a confirmation at most`` |
 
-A queued run reports its progress apart from the request, so its rows wait for the job instead.
+For a queued run, show [job progress](queued-actions.md#follow-and-cancel-a-run) while the worker handles the records.
 
 ## Run on the record as the user saw it
 
-Require a version when an operation depends on the values the user reviewed:
+Use `requires_version` when the decision depends on values the user reviewed. This `RefundOrder` demonstrates the confirmation and version check alone. Its handler returns `ActionResult::none()` and issues no refund.
 
-```rust,standalone_crate {title="src/admin/actions/refund_order.rs"}
-# use app::*;
-# use halogen::{Action, ActionResult};
-# use laravel::auth::Access;
-# use crate::admin::resources::OrderResource;
-# use crate::models::User;
-use halogen::{ActionDefinition, Color, Icon};
+::include[../../../rust/examples/shop/src/docs/actions/optimistic.rs#actions/optimistic/4]{meta='title="src/admin/actions/refund_order.rs"'}
 
-use crate::models::Order;
+After locking and authorization, the server compares the submitted version before calling the handler. A mismatch leaves the order alone and reports **The order changed since you opened it.**
 
-# #[derive(Action)]
-# pub struct RefundOrder;
-# impl Action<OrderResource> for RefundOrder {
-#     type Input = ();
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .label("Refund")
-        .icon(Icon::Undo2)
-        .color(Color::Danger)
-        .requires_confirmation()
-        .requires_version()
-}
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# fn main() {}
-```
+`optimistic_with` requests the check automatically. Add `requires_version` explicitly for a fixed patch. A bulk run compares the versions of individually selected rows.
 
-The trigger submits the record's version; after locking and authorization, the server compares it before calling the handler. A stale order produces **The order changed since you opened it.** and writes nothing.
-
-`optimistic_with` turns this check on, since its patch reads the row and must not stand for a record that someone else changed. `optimistic` leaves it off, since its patch reads nothing: add `requires_version()` beside it when the decision depends on what the row showed. A bulk version check compares each selected row.
-
-The token comes from the resource's [concurrent-edit protection](../resources/stale-saves.md). Requests without a token skip the comparison, and a resource using `without_version_check` supplies none.
+[Concurrent-edit protection](../resources/stale-saves.md) supplies the token. Requests without a token skip the comparison. A resource with `without_version_check` supplies none.
 
 ## Troubleshooting
 
 ### The row returns to its earlier value
 
-Read the result toast first. A refusal restores the rows. If the action succeeded, compare the patch with the handler and the model's hooks: the server's answer shows the saved value.
+Check the toast for a refusal. If the action succeeded, compare the patch with the handler and any model hooks that change the saved value.
 
 ### A selected row doesn't change
 
-The row's record doesn't allow the bulk action, so the patch leaves it as the run will. Check the action's `authorize` for that record.
+Check `authorize` for that record. A row that can't run the action keeps its original values during the visit.
 
 ### A record changed without another browser open
 
-Check jobs, hooks and external model updates. The version check covers writes beyond the action's own endpoint.
+Look for a worker, hook or other application write that changed the version after the page loaded.
 
 ## See also
 

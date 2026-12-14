@@ -1,3 +1,5 @@
+//#region tutorial/dashboard/5
+//#region widgets/charts/3
 use halogen::widgets::{ChartWidget, Context, Dataset, Widget};
 use halogen::{HasLabel, HasOptions};
 use laravel::time::ToSpan;
@@ -33,3 +35,5 @@ impl Widget for OrdersByStatus {
             .dataset(Dataset::new("Orders", counts)))
     }
 }
+//#endregion tutorial/dashboard/5
+//#endregion widgets/charts/3

@@ -12,7 +12,7 @@ prerequisites:
 filament: Table
 ---
 
-A table presents a resource’s records as typed columns. Search, sort, filters, tabs and pagination choose which records the panel user receives. Start with the query behavior your team needs, then choose how to display each value.
+Start with the question your list should answer. To find active headphones by price, let users search product names, filter by status and sort by price. Each of those choices belongs in the resource's `table` method.
 
 ```mermaid
 flowchart LR
@@ -23,64 +23,25 @@ flowchart LR
 
 ## A table in a resource
 
-Declare columns in the resource’s `table` method. This product list shows identifying text, a related category, a price and a status filter.
+`ProductResource` takes a `Table<Product>` and returns it with four columns and a filter. The name column shows the SKU underneath. The category column follows `Product::category` to `Category::name`.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::{HasColor, HasOptions};
+::include[../../../rust/examples/shop/src/docs/tables/index.rs#tables/index/2]{meta='title="src/admin/resources/products.rs" preview="Products under a search box and Filters and View buttons, each with its SKU under the name, Headphones, a dollar price and a green Active badge."'}
 
-use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+Import `HasOptions` to use the same status labels in the badges and the filter. `HasColor` supplies the badge colors. The form edits the name independently of which columns the list displays.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required(),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((
-                TextColumn::new(Product::name)
-                    .description(Product::sku)
-                    .sortable()
-                    .searchable(),
-                TextColumn::relationship(Product::category, Category::name)
-                    .label("Category"),
-                TextColumn::new(Product::price).money("USD").sortable(),
-                TextColumn::new(Product::status)
-                    .badge()
-                    .labels(ProductStatus::options())
-                    .colors(ProductStatus::colors()),
-            ))
-            .filters((
-                SelectFilter::new(Product::status).options(ProductStatus::options()),
-            ))
-    }
-}
-# fn main() {}
-```
-
-Tuples mix up to 32 column types; arrays and vectors hold one type. Repeated `columns` and `filters` calls append declarations.
+Use a tuple for up to 32 mixed column types. An array or vector holds one type. Calling `columns` or `filters` again adds to the list.
 
 ## Query and access
 
-The server applies the resource’s policy and query scope to list reads. That scope also bounds counts and badges. Denied access returns `403`. Column policy abilities withhold schema, values and query operations before serialization.
+Share `?search=headphones&sort=-price&filter[status]=active` to open those results with the highest price first. The server checks [list access and record scope](../concepts/authorization.md) for whoever opens the link. Denied list access returns `403`. The scope also limits counts and badges.
 
-Each filter accepts at most 1,000 values and at most 16 nested key levels. Only declared filters with usable values apply. Removing every chip suppresses defaults; **Reset** restores them and clears searches.
+Only declared filters with usable values narrow the query. Each accepts up to 1,000 values and 16 levels of nested keys. Remove an indicator to drop its condition. Clearing all indicators suppresses defaults. **Reset** restores defaults and clears searches.
 
-Search, sort and filter state lives in the URL. Filters narrow the same query and display removable indicators above the results. For example, `?search=headphones&sort=-price&filter[status]=active` describes a shareable list state.
-
-Use a model table for database records, a TableSource for another service’s rows, or browser querying for a bounded collection already loaded.
+The server sorts and pages the matching records. For a small set of loaded records, you can move search and sorting to the browser. Use `TableSource` for rows supplied by another service.
 
 ## Why it works this way
 
-Halogen keeps Filament’s column and filter names while using Rust value types to reject incompatible operations at compilation. The contract carries schema and records separately. Inertia partial reloads can refresh records while retaining the surrounding page and schema.
+Halogen uses Filament's names for columns and filters. Rust checks their value types against the model. The server removes columns denied by policy along with their values and query operations. Sending the schema separately lets an Inertia partial reload replace the records while keeping the list controls.
 
 ## Guides
 

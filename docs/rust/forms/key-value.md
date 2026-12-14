@@ -12,48 +12,17 @@ prerequisites:
 filament: KeyValue
 ---
 
-`KeyValue` edits a map through rows of keys and values.
+`KeyValue` lets the user edit a map one key and value at a time.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g."}
-# use app::*;
-use halogen::form::{Form, KeyValue, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+`ProductResource` gives specifications a full row below the category select. Each pair describes a product detail such as a weight of 250 g.
 
-use crate::models::{Category, Product, ProductPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/key_value.rs#forms/key-value/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its specifications as rows of keys and values, such as Weight and 250 g."'}
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug).required().unique(),
-            TextInput::new(Product::sku).required().max_length(32).unique(),
-            TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-            Select::relationship(Product::category_id, Category::name).required(),
-            KeyValue::new(Product::specifications)
-                .key_label("Specification")
-                .key_placeholder("Weight")
-                .value_placeholder("250 g")
-                .column_span_full(),
-        ))
-    }
+**Binds to:** `Json<BTreeMap<String, String>>` or its nullable form.
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `Json<BTreeMap<String, String>>` and its nullable variant.
-
-**Compiles only on:** `TextMap` columns. Create starts with no pairs. The browser omits blank keys and keeps the last row when a key repeats. Map storage does not preserve row order; use a repeater for ordered items.
+**Compiles only on:** columns implementing `TextMap`. Create starts empty. The browser skips blank keys and keeps the last row for a repeated key. Use a [repeater](repeater.md) when order matters.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -76,122 +45,80 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Key column label](#key_label) | `key_label` | `impl Into<String>` | Replace the key column’s label. |
-| [Value column label](#value_label) | `value_label` | `impl Into<String>` | Replace the value column’s label. |
-| [Empty key hint](#key_placeholder) | `key_placeholder` | `impl Into<String>` | Show example text in an empty key input without storing that text. |
-| [Empty value hint](#value_placeholder) | `value_placeholder` | `impl Into<String>` | Show example text in an empty value input without storing that text. |
-| [Insertion controls](#without_adding) | `without_adding` | — | Remove controls that add items. |
-| [Removal controls](#without_deleting) | `without_deleting` | — | Remove deletion controls. |
-| [Fixed keys](#without_editing_keys) | `without_editing_keys` | — | Make existing keys read-only while leaving their values editable. |
-| [Fixed values](#without_editing_values) | `without_editing_values` | — | Make values read-only while leaving keys editable. |
+| [Key column label](#key_label) | `key_label` | `impl Into<String>` | Name the first column. |
+| [Value column label](#value_label) | `value_label` | `impl Into<String>` | Name the second column. |
+| [Empty key hint](#key_placeholder) | `key_placeholder` | `impl Into<String>` | Suggest a key. |
+| [Empty value hint](#value_placeholder) | `value_placeholder` | `impl Into<String>` | Suggest a value. |
+| [Insertion controls](#without_adding) | `without_adding` | None | Hide the add control. |
+| [Removal controls](#without_deleting) | `without_deleting` | None | Hide row removal. |
+| [Fixed keys](#without_editing_keys) | `without_editing_keys` | None | Lock key inputs. |
+| [Fixed values](#without_editing_values) | `without_editing_values` | None | Lock value inputs. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+[Field basics](field-basics.md) covers the label and access for the entire map.
 
 ## Labels
 
-Labels name the control and helper text explains the expected value.
+Use column labels to explain what each half of a row holds. Placeholders give examples until the user types.
 
 ### Key column label [#key_label]
 
-Replace the key column’s label. The default is Key.
+`KeyValue::key_label` changes **Key** to **Specification** in the product form.
 
 [`key_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_label)
 
 ### Value column label [#value_label]
 
-Replace the value column’s label. The default is Value.
+`value_label` changes **Value** when the second column needs a more specific name.
 
 [`value_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_label)
 
 ### Empty key hint [#key_placeholder]
 
-Show example text in an empty key input without storing that text.
+`key_placeholder` shows **Weight** in a blank first cell. The hint doesn't create a key.
 
 [`key_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_placeholder)
 
 ### Empty value hint [#value_placeholder]
 
-Show example text in an empty value input without storing that text.
+`value_placeholder` shows **250 g** to suggest the expected units without filling the value.
 
 [`value_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_placeholder)
 
 ## What the user may change
 
-The following controls limit editing in the browser. Read-only field access is the server boundary when the entire map must stay unchanged.
+These settings control editing in the browser. Use [field authorization](field-authorization.md) to prevent writes to the entire map.
 
 ### Insertion controls [#without_adding]
 
-Remove controls that add items. Use a maximum-count rule to constrain submitted values independently.
+`without_adding` hides the button for inserting another pair.
 
 [`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_adding)
 
 ### Removal controls [#without_deleting]
 
-Remove deletion controls. This presentation option does not replace server count rules or field authorization.
+`without_deleting` keeps users from removing a row with the form controls.
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_deleting)
 
 ### Fixed keys [#without_editing_keys]
 
-Make existing keys read-only while leaving their values editable.
+To let the team update only existing specification values, combine `without_editing_keys` with the options that hide insertion and removal.
+
+::include[../../../rust/examples/shop/src/docs/forms/key_value.rs#forms/key-value/3]{meta='preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."'}
 
 [`without_editing_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_keys)
 
 ### Fixed values [#without_editing_values]
 
-Make values read-only while leaving keys editable.
-
-```rust,standalone_crate {preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-KeyValue::new(Product::specifications)
-    .without_adding()
-    .without_deleting()
-    .without_editing_keys()
-# ,)) }
-# fn main() {}
-```
+`without_editing_values` locks the second column. Leave key editing enabled if users should be able to rename specifications.
 
 [`without_editing_values` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_values)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+With the map on the registered product form, the [test](../testing/forms.md) builds a `BTreeMap` for battery life and weight. It submits `Some(Json(...))`, checks the Edit redirect and compares the stored map after reloading.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use std::collections::BTreeMap;
-
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn specifications_are_saved(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-    let specifications = BTreeMap::from([
-        ("Battery".to_owned(), "30 hours".to_owned()),
-        ("Weight".to_owned(), "250 g".to_owned()),
-    ]);
-
-    app.halogen()
-        .update::<ProductResource>(
-            &product.slug,
-            FormData::new()
-                .set(Product::specifications, Some(Json(specifications.clone()))),
-        )
-        .acting_as(&admin)
-        .await
-        .assert_redirect_contains("/edit");
-    let saved = Product::find(product.id).await?.expect("the product");
-    assert_eq!(saved.specifications, Some(Json(specifications)));
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/key_value.rs#forms/key-value/4]{meta='title="tests/products.rs"'}
 
 ## See also
 

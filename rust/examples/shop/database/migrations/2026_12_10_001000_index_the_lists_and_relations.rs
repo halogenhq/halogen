@@ -1,7 +1,9 @@
+//#region tutorial/ship/3
 use laravel::db::Transaction;
 
-/// The indexes that `halogen:doctor` asks of the panel: the key of each relation, which the counts,
-/// the filters and the items manager look records up by, and each column that a list sorts by.
+/// The indexes that `halogen:doctor` asks of the panel: the key of each relation, which
+/// the counts, the filters and the items manager look records up by, and each column that
+/// a list sorts by.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("orders", |table| {
@@ -34,3 +36,4 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
+//#endregion tutorial/ship/3

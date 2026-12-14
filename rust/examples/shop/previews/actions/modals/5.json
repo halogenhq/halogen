@@ -105,6 +105,130 @@
                     "name": "country",
                     "label": "Country",
                     "required": true
+                },
+                {
+                    "component": "Slider",
+                    "step": 5.0,
+                    "name": "discount",
+                    "label": "Discount",
+                    "required": false,
+                    "helperText": "Percent off every order the customer places.",
+                    "minValue": 0.0,
+                    "maxValue": 30.0
+                },
+                {
+                    "component": "CheckboxList",
+                    "descriptions": {
+                        "back_in_stock": "A product the customer looked at is in stock again.",
+                        "new_arrivals": "The products added to the catalog each week.",
+                        "offers": "Sales and coupons, a few times a month."
+                    },
+                    "name": "newsletters",
+                    "label": "Newsletters",
+                    "required": false,
+                    "default": [],
+                    "options": [
+                        {
+                            "value": "new_arrivals",
+                            "label": "New arrivals"
+                        },
+                        {
+                            "value": "offers",
+                            "label": "Offers"
+                        },
+                        {
+                            "value": "back_in_stock",
+                            "label": "Back in stock"
+                        }
+                    ],
+                    "columns": {
+                        "default": 1,
+                        "md": 2
+                    },
+                    "bulkToggleable": true
+                },
+                {
+                    "component": "TagsInput",
+                    "maxItems": 5,
+                    "name": "tags",
+                    "label": "Tags",
+                    "required": false,
+                    "default": [],
+                    "suggestions": [
+                        "wholesale",
+                        "vip",
+                        "press"
+                    ]
+                },
+                {
+                    "component": "Repeater",
+                    "children": [
+                        {
+                            "component": "TextInput",
+                            "maxLength": 50,
+                            "name": "label",
+                            "label": "Label",
+                            "required": true
+                        },
+                        {
+                            "component": "TextInput",
+                            "required": true,
+                            "name": "street",
+                            "label": "Street"
+                        },
+                        {
+                            "component": "FusedGroup",
+                            "children": [
+                                {
+                                    "component": "TextInput",
+                                    "maxLength": 20,
+                                    "name": "postal_code",
+                                    "label": "Postal code",
+                                    "required": false,
+                                    "nullable": true
+                                },
+                                {
+                                    "component": "TextInput",
+                                    "maxLength": 100,
+                                    "name": "city",
+                                    "label": "City",
+                                    "required": true,
+                                    "columnSpan": {
+                                        "default": 2
+                                    }
+                                }
+                            ],
+                            "label": "Postal code and city",
+                            "columns": {
+                                "default": 1,
+                                "md": 2,
+                                "2xl": 3
+                            }
+                        },
+                        {
+                            "component": "TextInput",
+                            "maxLength": 100,
+                            "name": "country",
+                            "label": "Country",
+                            "required": true
+                        },
+                        {
+                            "component": "Toggle",
+                            "default": false,
+                            "name": "primary",
+                            "label": "Primary",
+                            "required": false,
+                            "helperText": "Where an order ships unless the customer picks another."
+                        }
+                    ],
+                    "name": "addresses",
+                    "label": "Addresses",
+                    "required": false,
+                    "default": [],
+                    "columns": {
+                        "default": 1
+                    },
+                    "itemLabel": "label"
                 }
             ]
         },
@@ -353,7 +477,15 @@
                     "format": "date"
                 }
             ],
-            "filters": [],
+            "filters": [
+                {
+                    "component": "TernaryFilter",
+                    "name": "has_orders",
+                    "label": "Has ordered",
+                    "trueLabel": "Has ordered",
+                    "falseLabel": "Never ordered"
+                }
+            ],
             "recordActions": [
                 {
                     "group": [
@@ -393,7 +525,8 @@
                     {
                         "name": "name",
                         "label": "Name",
-                        "isMappingRequired": true
+                        "isMappingRequired": true,
+                        "example": "Olivia Martin"
                     },
                     {
                         "name": "email",
@@ -402,7 +535,8 @@
                         "guesses": [
                             "E-mail",
                             "Email address"
-                        ]
+                        ],
+                        "example": "olivia@example.com"
                     },
                     {
                         "name": "phone",
@@ -411,7 +545,8 @@
                     {
                         "name": "country",
                         "label": "Country",
-                        "isMappingRequired": true
+                        "isMappingRequired": true,
+                        "example": "Canada"
                     }
                 ],
                 "maxRows": 10000
