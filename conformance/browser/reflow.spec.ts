@@ -188,17 +188,29 @@ function layout(page: Page) {
             }
         }
 
-        // A tab that its list squeezes below its label's width lets the label run over the next tab.
+        // A tab that its list squeezes below its label's width lets the label run over the next tab. The label is the
+        // tab's elements and text but those for screen readers alone, whose box of a pixel shows none of the text that
+        // a range still measures past it, as WebKit's does for a badge's tooltip.
         for (const tab of document.querySelectorAll('[role="tab"]')) {
             if (!shown(tab)) continue;
-            const range = document.createRange();
-            range.selectNodeContents(tab);
-            const [label, box] = [range.getBoundingClientRect(), tab.getBoundingClientRect()];
-            const spills =
-                label.left < box.left - 1 ||
-                label.right > box.right + 1 ||
-                label.top < box.top - 1 ||
-                label.bottom > box.bottom + 1;
+            const parts = [...tab.querySelectorAll('*')]
+                .filter((element) => !visuallyHidden(element))
+                .map((element) => element.getBoundingClientRect());
+            const texts = document.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
+            for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+                if (!text.textContent?.trim() || visuallyHidden(text.parentElement!)) continue;
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                parts.push(range.getBoundingClientRect());
+            }
+            const box = tab.getBoundingClientRect();
+            const spills = parts.some(
+                (part) =>
+                    part.left < box.left - 1 ||
+                    part.right > box.right + 1 ||
+                    part.top < box.top - 1 ||
+                    part.bottom > box.bottom + 1,
+            );
             if (spills) findings.push(`${name(tab)} doesn't hold its label`);
         }
 
