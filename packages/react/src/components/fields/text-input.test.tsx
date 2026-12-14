@@ -234,6 +234,10 @@ describe('TextInputField on a number column', () => {
         expect(onChange).toHaveBeenLastCalledWith(1250000);
         fireEvent.blur(input);
         expect(input).toHaveProperty('value', '1,250,000');
+        fireEvent.change(input, { target: { value: '9007199254740993' } });
+        expect(onChange).toHaveBeenLastCalledWith('9007199254740993');
+        fireEvent.blur(input);
+        expect(input).toHaveProperty('value', '9,007,199,254,740,993');
         fireEvent.change(input, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
         set(2000);
