@@ -13,7 +13,7 @@ import * as Y from 'yjs';
 import translations from '@halogenhq/core/lang/en.json';
 import { RichEditorField } from '@/components/fields/rich-editor';
 import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
-import { ResourceForm } from '@/components/resource-form';
+import { ResourceForm } from '@/components/form/resource-form';
 import { connectRealtime } from '@/lib/realtime';
 
 vi.mock('@/lib/realtime', async (original) => ({

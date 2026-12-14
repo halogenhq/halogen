@@ -13,7 +13,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { RecordActions } from '@/components/actions/record-actions';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { useFormStore } from '@/lib/form-store';
 

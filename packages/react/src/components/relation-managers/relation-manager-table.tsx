@@ -16,7 +16,7 @@ import { useActionRunner, type ActionRunner } from '@/components/actions/action-
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { HeaderActionBar, useResourceActions } from '@/components/actions/header-actions';
-import { DataTable } from '@/components/data-table';
+import { DataTable } from '@/components/table/data-table';
 import { RelationManagerForm } from '@/components/relation-managers/relation-manager-form';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';

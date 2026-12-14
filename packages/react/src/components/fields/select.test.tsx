@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { isPresented, type FieldBase, type PresentedField, type Select, type TreeSelect } from '@halogenhq/core';
+import type { FieldBase, Select, SelectOption } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { http } from '@inertiajs/react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { http, usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FieldValue } from '@/components/entries/field-value';
 import { SelectField } from '@/components/fields/select';
-import { nest, TreeSelectField } from '@/components/fields/tree-select';
+import { base, classes, type Contract, controlled, field, options } from '@/test/fields';
+import { announced, checkCombobox, serveOptions, vietnamese } from '@/test/combobox';
 
 afterEach(() => {
     cleanup();
@@ -15,43 +15,169 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-const base: FieldBase = { name: 'reviewer_id', label: 'Reviewer', required: false };
+const reviewer: FieldBase = { name: 'reviewer_id', label: 'Reviewer', required: false };
 const url = '/admin/posts';
 
-/** Renders a select over a value in React state, as the form store holds it, recording what it writes. */
-function controlled(initial: FormDataConvertible, component: Select) {
-    const onChange = vi.fn<(value: FormDataConvertible) => void>();
-    function Store() {
-        const [value, setValue] = useState(initial);
-        return (
-            <SelectField
-                component={component}
-                optionsUrl={url}
-                value={value}
-                id={component.name}
-                disabled={false}
-                onChange={(next) => {
-                    onChange(next);
-                    setValue(next);
-                }}
-            />
-        );
-    }
-    render(<Store />);
-    return onChange;
-}
-
-/** Answers every request of Inertia's client with `options`. */
-function serve(options: unknown) {
-    const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
-    vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-    return request;
+function renderSelect(initial: FormDataConvertible, component: Select) {
+    return controlled(initial, (props) => <SelectField component={component} optionsUrl={url} {...props} />, {
+        id: component.name,
+    }).onChange;
 }
 
 describe('SelectField', () => {
-    it('shows each option with its image, icon and description', async () => {
-        controlled(null, {
+    it('shows the chosen option and writes another', async () => {
+        const component = { ...base, options };
+        const { onChange } = controlled('draft', (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        const trigger = screen.getByRole('combobox');
+        expect(trigger.textContent).toContain('Draft');
+        fireEvent.click(trigger);
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith('published');
+        expect(trigger.textContent).toContain('Published');
+    });
+
+    it('clears the choice of a nullable column with the button beside it', () => {
+        const component = { ...base, options, nullable: true };
+        const { onChange } = controlled('draft', (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(onChange).toHaveBeenLastCalledWith(null);
+        expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    });
+
+    it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
+        const look = (component: Select) => {
+            controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+            const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
+            const trigger = screen.getByRole('combobox').className.split(' ');
+            cleanup();
+            return { icon: icon!.split(' ').filter((name) => name.startsWith('size-')), trigger };
+        };
+        const plain = look({ ...base, options, nullable: true } as Select);
+        const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
+        expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
+        expect(plain.trigger).toContain('max-md:text-base');
+        expect(searchable.trigger).toContain('text-base');
+        controlled(['draft'], (props) => (
+            <SelectField component={{ ...base, options, multiple: true } as Select} optionsUrl={url} {...props} />
+        ));
+        expect(screen.getByRole('combobox').className.split(' ')).toContain('max-md:text-base');
+    });
+
+    it('writes a list from a multiple select', async () => {
+        const component = { ...base, options, multiple: true };
+        const { onChange } = controlled(['draft'], (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('combobox'));
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith(['draft', 'published']);
+    });
+
+    it('writes the option chosen from a search', async () => {
+        const component = { ...base, options, searchable: true };
+        const { onChange } = controlled(null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        const input = screen.getByRole('combobox');
+        fireEvent.input(input, { target: { value: 'Pub' } });
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(screen.queryByRole('option', { name: 'Draft' })).toBeNull();
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
+        expect(onChange).toHaveBeenLastCalledWith('published');
+    });
+
+    it('writes the list chosen from a search', async () => {
+        const component = { ...base, options, searchable: true, multiple: true };
+        const { onChange } = controlled(['published'], (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+        fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
+        expect(onChange).toHaveBeenLastCalledWith(['published', 'draft']);
+    });
+
+    it("writes the related records chosen from the server's search, starting with their preloaded labels", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = { ...base, name: 'tags', multiple: true, relationship: { titleAttribute: 'name' } };
+        const { onChange } = controlled(['7'], (props) => (
+            <SelectField
+                component={component}
+                optionsUrl={url}
+                optionLabel={[{ value: '7', label: 'Rust' }]}
+                {...props}
+            />
+        ));
+        expect(screen.getByText('Rust')).toBeTruthy();
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+        fireEvent.click(await screen.findByRole('option', { name: 'Draft' }));
+        expect(onChange).toHaveBeenLastCalledWith(['7', 'draft']);
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: `${url}/fields/tags/options` }));
+        vi.restoreAllMocks();
+    });
+
+    it('shows option groups under their headings and keeps disabled options from being chosen', async () => {
+        const component = {
             ...base,
+            options: [{ value: 'any', label: 'Anywhere' }],
+            optionGroups: [{ label: 'France', options: [{ value: 'paris', label: 'Paris' }] }],
+            disabledOptions: ['any'],
+        };
+        const { onChange } = controlled(null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('combobox'));
+        expect(await screen.findByText('France')).toBeTruthy();
+        expect(screen.getByRole('option', { name: 'Anywhere' }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(screen.getByRole('option', { name: 'Paris' }));
+        expect(onChange).toHaveBeenLastCalledWith('paris');
+    });
+
+    it('offers no more options once a multiple select holds its most', async () => {
+        const component = { ...base, options, multiple: true, maxItems: 1 };
+        controlled(['draft'], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.click(screen.getByRole('combobox'));
+        const published = await screen.findByRole('option', { name: 'Published' });
+        expect(published.getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('option', { name: 'Draft' }).getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('writes booleans from a boolean select', async () => {
+        const component = { ...base, boolean: true };
+        const { onChange } = controlled(true, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        const trigger = screen.getByRole('combobox');
+        expect(trigger.textContent).toContain('Yes');
+        fireEvent.click(trigger);
+        fireEvent.click(await screen.findByRole('option', { name: 'No' }));
+        expect(onChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it('preloads the related records, leaving out the record being edited', async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = {
+            ...base,
+            name: 'parent_id',
+            relationship: { titleAttribute: 'name', preload: true, ignoreRecord: true },
+        };
+        controlled(null, (props) => <SelectField component={component} optionsUrl={url} recordKey="4" {...props} />);
+        await waitFor(() =>
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({ url: `${url}/fields/parent_id/options`, params: { record: '4', page: 1 } }),
+            ),
+        );
+        vi.restoreAllMocks();
+    });
+
+    it('shows each option with its image, icon and description', async () => {
+        renderSelect(null, {
+            ...reviewer,
             options: [
                 { value: '1', label: 'Ann', description: 'Section editor', image: '/storage/ann.png' },
                 { value: '2', label: 'Bao', icon: 'user' },
@@ -66,8 +192,8 @@ describe('SelectField', () => {
     });
 
     it("keeps a nullable column's choice without a clear button when the placeholder isn't selectable", () => {
-        controlled('1', {
-            ...base,
+        renderSelect('1', {
+            ...reviewer,
             options: [{ value: '1', label: 'Ann' }],
             nullable: true,
             withoutSelectablePlaceholder: true,
@@ -76,20 +202,20 @@ describe('SelectField', () => {
     });
 
     it('shows its own message when there is no option', async () => {
-        controlled(null, { ...base, searchable: true, noOptionsMessage: 'No reviewers yet.' });
+        renderSelect(null, { ...reviewer, searchable: true, noOptionsMessage: 'No reviewers yet.' });
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
         expect(await screen.findByText('No reviewers yet.')).toBeTruthy();
     });
 
     it('shows its affixes around the select', () => {
-        controlled(null, { ...base, options: [], prefix: 'Room', suffix: 'floor' });
+        renderSelect(null, { ...reviewer, options: [], prefix: 'Room', suffix: 'floor' });
         expect(screen.getByText('Room')).toBeTruthy();
         expect(screen.getByText('floor')).toBeTruthy();
     });
 
     it('moves a chosen option of a reorderable select, which writes the new order', () => {
-        const onChange = controlled(['vi', 'en'], {
-            ...base,
+        const onChange = renderSelect(['vi', 'en'], {
+            ...reviewer,
             name: 'languages',
             options: [
                 { value: 'vi', label: 'Vietnamese' },
@@ -104,8 +230,8 @@ describe('SelectField', () => {
     });
 
     it('keeps the order of a read-only multiple choice', () => {
-        controlled(['vi', 'en'], {
-            ...base,
+        renderSelect(['vi', 'en'], {
+            ...reviewer,
             options: [
                 { value: 'vi', label: 'Vietnamese' },
                 { value: 'en', label: 'English' },
@@ -119,9 +245,9 @@ describe('SelectField', () => {
     });
 
     it('stops offering to create related records at the selection limit', async () => {
-        serve([]);
-        controlled(['1'], {
-            ...base,
+        serveOptions([]);
+        renderSelect(['1'], {
+            ...reviewer,
             multiple: true,
             maxItems: 1,
             relationship: { titleAttribute: 'name' },
@@ -133,14 +259,14 @@ describe('SelectField', () => {
     });
 
     it("offers to create a record as the search's last option, and edits the chosen one from inside the field", async () => {
-        serve([]);
+        serveOptions([]);
         const relationship = { titleAttribute: 'name' };
-        controlled(null, { ...base, name: 'venue_id', label: 'Venue', relationship, createOptionForm: true });
+        renderSelect(null, { ...reviewer, name: 'venue_id', label: 'Venue', relationship, createOptionForm: true });
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Toong Hub' } });
         expect(await screen.findByRole('option', { name: 'Create “Toong Hub”' })).toBeTruthy();
         expect(screen.queryByRole('button', { name: /record/ })).toBeNull();
         cleanup();
-        controlled('3', { ...base, name: 'venue_id', label: 'Venue', relationship, editOptionForm: true });
+        renderSelect('3', { ...reviewer, name: 'venue_id', label: 'Venue', relationship, editOptionForm: true });
         const edit = screen.getByRole('button', { name: 'Edit the record chosen for Venue' });
         // Inside the field's boundary, before the chevron.
         const group = edit.closest('[data-slot=input-group]')!;
@@ -148,7 +274,7 @@ describe('SelectField', () => {
         const chevron = screen.getByRole('button', { name: 'Show options' });
         expect(edit.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         cleanup();
-        controlled(null, { ...base, name: 'venue_id', label: 'Venue', relationship });
+        renderSelect(null, { ...reviewer, name: 'venue_id', label: 'Venue', relationship });
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Toong Hub' } });
         await waitFor(() => expect(screen.queryByRole('listbox')).toBeTruthy());
         expect(screen.queryByRole('option', { name: /Create/ })).toBeNull();
@@ -167,8 +293,8 @@ describe('SelectField', () => {
             data: JSON.stringify(url.endsWith('/option-form') ? tag : []),
         }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        controlled([], {
-            ...base,
+        renderSelect([], {
+            ...reviewer,
             name: 'tags',
             label: 'Tags',
             multiple: true,
@@ -188,7 +314,7 @@ describe('SelectField', () => {
 
     it('clears its choice with the button between the value and the chevron', () => {
         const options = [{ value: '1', label: 'News' }];
-        controlled('1', { ...base, name: 'subcategory_id', label: 'Subcategory', options, nullable: true });
+        renderSelect('1', { ...reviewer, name: 'subcategory_id', label: 'Subcategory', options, nullable: true });
         const trigger = screen.getByRole('combobox');
         // The chevron stays the trigger's last part, at its end, and the clear sits just before it, where a searchable
         // select's input group puts its clear before its chevron button.
@@ -196,7 +322,14 @@ describe('SelectField', () => {
         expect(trigger.className).not.toMatch(/\bpe-14\b/);
         expect(screen.getByRole('button', { name: 'Clear' }).className).toContain('end-9');
         cleanup();
-        controlled('1', { ...base, name: 'category_id', label: 'Category', options, nullable: true, searchable: true });
+        renderSelect('1', {
+            ...reviewer,
+            name: 'category_id',
+            label: 'Category',
+            options,
+            nullable: true,
+            searchable: true,
+        });
         const clear = screen.getByRole('button', { name: 'Clear' });
         const chevron = screen.getByRole('button', { name: 'Show options' });
         expect(clear.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -205,7 +338,7 @@ describe('SelectField', () => {
 
     it('shows a read-only choice as text, which the user may focus but not change', () => {
         const options = [{ value: '1', label: 'An Pham' }];
-        controlled('1', { ...base, name: 'user_id', label: 'Author', options, nullable: true, readOnly: true });
+        renderSelect('1', { ...reviewer, name: 'user_id', label: 'Author', options, nullable: true, readOnly: true });
         const trigger = screen.getByRole('combobox');
         expect(trigger).toHaveProperty('disabled', false);
         expect(trigger.getAttribute('aria-readonly')).toBe('true');
@@ -213,9 +346,9 @@ describe('SelectField', () => {
         expect(trigger.classList).toContain('bg-transparent!');
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
         cleanup();
-        serve([]);
-        controlled('1', {
-            ...base,
+        serveOptions([]);
+        renderSelect('1', {
+            ...reviewer,
             name: 'user_id',
             label: 'Author',
             relationship: { titleAttribute: 'name' },
@@ -231,9 +364,9 @@ describe('SelectField', () => {
 
     it('waits for the typing to pause as long as the field says before it searches', async () => {
         vi.useFakeTimers();
-        const request = serve([]);
-        controlled(null, {
-            ...base,
+        const request = serveOptions([]);
+        renderSelect(null, {
+            ...reviewer,
             relationship: { titleAttribute: 'name', preload: true },
             searchDebounce: 1000,
         });
@@ -247,8 +380,13 @@ describe('SelectField', () => {
 
     it('finds the options of a search-results select on the server as the user types', async () => {
         vi.useFakeTimers();
-        const request = serve([{ value: 'France', label: 'France' }]);
-        const onChange = controlled(null, { ...base, name: 'shipping_country', searchable: true, searchResults: true });
+        const request = serveOptions([{ value: 'France', label: 'France' }]);
+        const onChange = renderSelect(null, {
+            ...reviewer,
+            name: 'shipping_country',
+            searchable: true,
+            searchResults: true,
+        });
         fireEvent.input(screen.getByRole('combobox'), { target: { value: 'fra' } });
         await vi.advanceTimersByTimeAsync(1000);
         expect(request).toHaveBeenCalledWith(
@@ -280,7 +418,7 @@ describe('SelectField', () => {
             }),
         }));
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
-        controlled(null, { ...base, relationship: { titleAttribute: 'name', preload: true } });
+        renderSelect(null, { ...reviewer, relationship: { titleAttribute: 'name', preload: true } });
         const input = screen.getByRole('combobox');
         fireEvent.keyDown(input, { key: 'ArrowDown' });
         await screen.findByRole('option', { name: 'Bao' });
@@ -293,85 +431,185 @@ describe('SelectField', () => {
     });
 });
 
-describe('TreeSelectField', () => {
-    const categories = [
-        { value: '1', label: 'Engineering' },
-        { value: '2', label: 'Rust', parent: '1' },
-        { value: '3', label: 'Async', parent: '2' },
-        { value: '4', label: 'Culture' },
-    ];
+describe('SelectField with options from another field', () => {
+    const cities: Record<string, SelectOption[]> = {
+        '1': [
+            { value: '10', label: 'Paris' },
+            { value: '11', label: 'Lyon' },
+        ],
+        '2': [{ value: '20', label: 'Berlin' }],
+    };
+    const component = { ...base, name: 'city_id', nullable: true, optionsFrom: 'country_id' };
 
-    it('nests the options under their parents, leaving out those whose parent is missing', () => {
-        expect(nest(categories.filter((category) => category.value !== '2'))).toEqual([
-            { value: '1', label: 'Engineering' },
-            { value: '4', label: 'Culture' },
-        ]);
-        expect(nest(categories)[0]).toEqual({
-            value: '1',
-            label: 'Engineering',
-            children: [{ value: '2', label: 'Rust', children: [{ value: '3', label: 'Async' }] }],
-        });
+    /** Renders the city select under a country of `initial`, which `setParent` changes, over the endpoint's cities. */
+    function dependent(initial: FormDataConvertible) {
+        const request = vi.fn(async ({ params }: { params: { parent: string } }) => ({
+            data: JSON.stringify(cities[params.parent] ?? []),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parent: FormDataConvertible) => void = () => {};
+        function City(props: Contract) {
+            const [parent, setParent] = useState(initial);
+            set = setParent;
+            return <SelectField component={component} optionsUrl={url} parentValue={parent} {...props} />;
+        }
+        const { onChange } = controlled('10', (props) => <City {...props} />);
+        const parents = () => request.mock.calls.map(([config]) => config.params.parent);
+        return { onChange, parents, setParent: (parent: FormDataConvertible) => act(() => set(parent)) };
+    }
+
+    it("loads the parent's options and drops a choice that a new parent doesn't offer", async () => {
+        const { onChange, parents, setParent } = dependent(1);
+        const trigger = screen.getByRole('combobox');
+        await waitFor(() => expect(trigger.textContent).toContain('Paris'));
+        expect(parents()).toEqual(['1']);
+
+        setParent(2);
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual(['1', '2']);
+        fireEvent.click(trigger);
+        fireEvent.click(await screen.findByRole('option', { name: 'Berlin' }));
+        expect(onChange).toHaveBeenLastCalledWith('20');
+
+        setParent(null);
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual(['1', '2']);
     });
 
-    it('opens the tree, with the chosen record shown, and writes the record chosen in it', async () => {
-        const request = serve(categories);
-        const component: TreeSelect = {
-            ...base,
-            name: 'parent_id',
-            label: 'Parent',
-            nullable: true,
-            relationship: { titleAttribute: 'name', preload: true, ignoreRecord: true },
-        };
-        const onChange = vi.fn<(value: FormDataConvertible) => void>();
-        render(
-            <TreeSelectField
-                component={component}
-                optionsUrl={url}
-                optionLabel="Rust"
-                recordKey="9"
-                value="2"
-                id="parent_id"
-                disabled={false}
-                onChange={onChange}
-            />,
+    it('waits for the parent to settle, and keeps a choice that its options include', async () => {
+        const { onChange, parents, setParent } = dependent(1);
+        await waitFor(() => expect(parents()).toEqual(['1']));
+        setParent(2);
+        setParent(1);
+        await waitFor(() => expect(parents()).toEqual(['1', '1']));
+        await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Paris'));
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('loads the options of several parents for all their values, and none while one has no value', async () => {
+        const rooms = { ...base, name: 'room', nullable: true, optionsFrom: ['city_id', 'floor'] };
+        const request = vi.fn(async ({ params }: { params: { parent: string[] } }) => ({
+            data: JSON.stringify([{ value: params.parent.join('-'), label: `Room ${params.parent[1]}` }]),
+        }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        let set: (parents: FormDataConvertible[]) => void = () => {};
+        function Room(props: Contract) {
+            const [parents, setParents] = useState<FormDataConvertible[]>([10, 2]);
+            set = setParents;
+            return <SelectField component={rooms} optionsUrl={url} parentValue={parents} {...props} />;
+        }
+        const { onChange } = controlled('10-2', (props) => <Room {...props} />);
+        const parents = () => request.mock.calls.map(([config]) => config.params.parent);
+        await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Room 2'));
+        expect(parents()).toEqual([['10', '2']]);
+
+        act(() => set([10, null]));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+        expect(parents()).toEqual([['10', '2']]);
+
+        act(() => set([10, 3]));
+        await waitFor(() =>
+            expect(parents()).toEqual([
+                ['10', '2'],
+                ['10', '3'],
+            ]),
         );
+    });
+});
+
+describe('SelectField as a combobox', () => {
+    it.each<[string, Partial<Select>]>([
+        ['a select', { options }],
+        ['a multiple select', { options, multiple: true }],
+        ['a searchable select', { options, searchable: true }],
+        ['a searchable multiple select', { options, searchable: true, multiple: true }],
+        [
+            'a select with option groups',
+            { options, optionGroups: [{ label: 'Archive', options: [{ value: 'archived', label: 'Archived' }] }] },
+        ],
+    ])('builds %s', async (_, select) => {
+        const component = { ...base, label: 'Status', ...select };
+        controlled(component.multiple ? [] : null, (props) => (
+            <SelectField component={component} optionsUrl={url} {...props} />
+        ));
+        await checkCombobox();
+    });
+
+    it("builds a relationship select on the server's search", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify(options) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = {
+            ...base,
+            name: 'tags',
+            label: 'Tags',
+            multiple: true,
+            relationship: { titleAttribute: 'name' },
+        };
+        controlled([], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        await checkCombobox();
+    });
+});
+
+describe('SelectField announcements', () => {
+    afterEach(() => vi.mocked(usePage).mockRestore());
+
+    it('says how many options a searchable select finds', async () => {
+        vietnamese();
+        const component = { ...base, label: 'Status', options, searchable: true };
+        controlled(null, (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'dra' } });
+        await waitFor(() => expect(announced()).toContain('1 kết quả'), { timeout: 3000 });
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'zz' } });
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
+    });
+
+    it('names the chip that a multiple select removes', async () => {
+        vietnamese();
+        const component = { ...base, label: 'Status', options, searchable: true, multiple: true };
+        controlled(['draft'], (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Draft' }));
+        await waitFor(() => expect(announced()).toContain('Đã bỏ Draft'));
+    });
+
+    it("says what a relationship select's search on the server found", async () => {
+        vietnamese();
+        const request = vi.fn(async () => ({ data: JSON.stringify([]) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const component = { ...base, name: 'venue_id', label: 'Venue', relationship: { titleAttribute: 'name' } };
+        controlled(null, (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+        fireEvent.input(screen.getByRole('combobox'), { target: { value: 'Ha' } });
         await waitFor(() =>
             expect(request).toHaveBeenCalledWith(
-                expect.objectContaining({ url: `${url}/fields/parent_id/options`, params: { record: '9' } }),
+                expect.objectContaining({
+                    params: expect.objectContaining({ search: 'Ha' }),
+                }),
             ),
         );
-        const trigger = screen.getByRole('button', { name: 'Parent' });
-        expect(trigger.textContent).toContain('Rust');
-        expect(screen.getByRole('button', { name: 'Clear' }).classList).toContain('end-9');
-        // It looks like the other inputs: their boundary, on the card, and on the surface under it in dark mode.
-        expect(trigger.classList).toContain('border-input');
-        expect(trigger.classList).toContain('bg-card');
-        expect(trigger.classList).toContain('dark:bg-transparent');
-        expect(trigger.classList).not.toContain('dark:bg-input/30');
-        fireEvent.click(trigger);
-        const tree = await screen.findByRole('tree', { name: 'Parent' });
-        // The branches above the chosen record start expanded, and the others collapsed.
-        expect(tree.textContent).toBe('EngineeringRustCulture');
-        fireEvent.click(screen.getByRole('treeitem', { name: 'Culture' }));
-        expect(onChange).toHaveBeenLastCalledWith('4');
-        const clear = screen.getByRole('button', { name: 'Clear' });
-        clear.focus();
-        fireEvent.click(clear);
-        expect(onChange).toHaveBeenLastCalledWith(null);
-        expect(document.activeElement).toBe(trigger);
+        await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
+});
 
-    it("shows the chosen record's label on a View page, rather than its key", () => {
-        const component = {
-            component: 'TreeSelect',
-            ...base,
-            name: 'parent_id',
-            label: 'Parent',
-            relationship: { titleAttribute: 'name', preload: true },
-        } as PresentedField;
-        expect(isPresented(component)).toBe(true);
-        render(<FieldValue component={component} value="2" optionLabel="Rust" />);
-        expect(screen.getByText('Rust')).toBeTruthy();
-        expect(screen.queryByText('2')).toBeNull();
+describe("a field's control takes the density's height", () => {
+    it('as a plain, a searchable and a multiple select', () => {
+        field('draft', (props) => (
+            <SelectField component={{ ...base, options }} optionsUrl="/admin/posts" {...props} />
+        ));
+        expect(classes(screen.getByRole('combobox'))).toContain('data-[size=default]:h-control');
+        cleanup();
+        field(null, (props) => (
+            <SelectField component={{ ...base, options, searchable: true }} optionsUrl="/admin/posts" {...props} />
+        ));
+        expect(classes(screen.getByRole('combobox').closest('[data-slot="input-group"]'))).toContain('h-control');
+        cleanup();
+        field(['draft'], (props) => (
+            <SelectField
+                component={{ ...base, options, searchable: true, multiple: true }}
+                optionsUrl="/admin/posts"
+                {...props}
+            />
+        ));
+        expect(classes(screen.getByRole('combobox').closest('[data-slot="combobox-chips"]'))).toEqual(
+            expect.arrayContaining(['min-h-control', 'py-0.5']),
+        );
     });
 });

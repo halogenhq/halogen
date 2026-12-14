@@ -2,7 +2,7 @@ import { frameDraft, loginLabel, translator, type SharedProps, type AuthLoginPro
 import { Link, router, usePage } from '@inertiajs/react';
 import { useLayoutEffect, useState } from 'react';
 import { controlSurface } from '@/components/fields/control-state';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { AUTH_LINK, AuthLink } from '@/components/auth-link';

@@ -1,6 +1,6 @@
 import type { ActivityEntry, ActivityIndexProps, SharedProps } from '@halogenhq/core';
 import { ActivityChanges } from '@/components/activity-timeline';
-import { DataTable } from '@/components/data-table';
+import { DataTable } from '@/components/table/data-table';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 

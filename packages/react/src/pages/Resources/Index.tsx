@@ -24,7 +24,7 @@ import { actionsOf } from '@/components/actions/action-group-menu';
 import { builtinName } from '@/components/actions/builtin-actions';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
-import { DataTable, DataTableLoading } from '@/components/data-table';
+import { DataTable, DataTableLoading } from '@/components/table/data-table';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';

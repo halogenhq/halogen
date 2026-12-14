@@ -2,7 +2,7 @@ import type { NavigationBadge, SubNavigationItem, SubNavigationPosition } from '
 import { Link, usePage } from '@inertiajs/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
-import { NavBadge } from '@/components/nav-main';
+import { NavBadge } from '@/components/shell/nav-main';
 import { RenderHook } from '@/components/render-hook';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIsBelow } from '@/hooks/use-breakpoint';

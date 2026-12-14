@@ -1,0 +1,281 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { FieldBase } from '@halogenhq/core';
+import type { FormDataConvertible } from '@inertiajs/core';
+import { checkPattern } from '@ui-sdk/core/testing';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DateTimePickerField } from '@/components/fields/date-time-picker';
+import { base, classes, controlled, field, native, picker } from '@/test/fields';
+
+afterEach(cleanup);
+
+describe('DateTimePickerField', () => {
+    // Seconds other than `00`, which the input's value would leave out.
+    const local = '2026-12-02T10:30:15';
+
+    it('shows an instant in local time and writes it in UTC, or null when empty', () => {
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '');
+        expect(input.classList).toContain('max-w-field-date-time');
+        fireEvent.change(input, { target: { value: local } });
+        expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
+        expect(input).toHaveProperty('value', local);
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('draws a disabled date and time as a disabled text input, muted on the surface under them', () => {
+        controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
+        for (const control of [screen.getByLabelText('Title'), screen.getByRole('group', { name: 'Time of Title' })]) {
+            expect(control.className.split(' ')).toEqual(
+                expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']),
+            );
+            expect(control.className.split(' ')).not.toContain('bg-card');
+        }
+    });
+
+    it('shows a value written elsewhere', () => {
+        const { set } = controlled(new Date(local).toISOString(), (props) => (
+            <DateTimePickerField component={native} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', local);
+        set(new Date('2027-01-05T08:00:30').toISOString());
+        expect(input).toHaveProperty('value', '2027-01-05T08:00:30');
+    });
+
+    it('writes a date without a time as it is, or null when empty, within its bounds', () => {
+        const component = { ...native, withoutTime: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
+        const { onChange } = controlled('2026-12-02', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input.getAttribute('type')).toBe('date');
+        // As wide as a typed date, the schema's `inputWidth`, rather than its column.
+        expect(input.className).toContain('max-w-(--input-width)');
+        expect(input.parentElement!.style.getPropertyValue('--input-width')).toBe('10rem');
+        expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual(['2026-01-01', '2026-12-31']);
+        expect(input).toHaveProperty('value', '2026-12-02');
+        fireEvent.change(input, { target: { value: '2026-12-04' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-04');
+        fireEvent.change(input, { target: { value: '' } });
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it("shows an instant in the field's time zone, without seconds when it asks", () => {
+        const component = { ...native, timezone: 'Asia/Ho_Chi_Minh', withoutSeconds: true };
+        const { onChange } = controlled('2026-12-02T03:30:15Z', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02T10:30');
+        expect(input.getAttribute('step')).toBe('60');
+        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        fireEvent.change(input, { target: { value: '2026-12-02T11:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-02T04:00:00.000Z');
+    });
+
+    it("writes a wall time at the zone's offset on its date, across daylight saving", () => {
+        const component = { ...native, timezone: 'America/New_York' };
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '2026-03-08T03:30:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-03-08T07:30:00.000Z');
+        fireEvent.change(input, { target: { value: '2026-11-01T12:00:00' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-11-01T17:00:00.000Z');
+    });
+
+    it('bounds an instant by the start and the end of its dates in the zone it shows', () => {
+        const component = { ...native, timezone: 'Asia/Ho_Chi_Minh', minDate: '2026-01-01', maxDate: '2026-12-31' };
+        controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
+            '2026-01-01T00:00:00',
+            '2026-12-31T23:59:59',
+        ]);
+    });
+
+    it('writes a wall time as it is, without a time zone, within the bounds of its own dates', () => {
+        const component = { ...native, withoutTimezone: true, minDate: '2026-01-01', maxDate: '2026-12-31' };
+        const { onChange } = controlled('2026-12-02T10:30:15', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2026-12-02T10:30:15');
+        expect([input.getAttribute('min'), input.getAttribute('max')]).toEqual([
+            '2026-01-01T00:00:00',
+            '2026-12-31T23:59:59',
+        ]);
+        expect(screen.queryByText(/GMT/)).toBeNull();
+        fireEvent.change(input, { target: { value: '2026-12-04T18:30' } });
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-04T18:30');
+    });
+});
+
+describe('DateTimePickerField, designed', () => {
+    /** Types `text` into the date's input and commits it with Enter. */
+    function typeDate(text: string) {
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: text } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+    }
+
+    it("writes a typed date at midnight in the field's zone until a time is picked, beside the zone's offset", () => {
+        const component = { ...picker, timezone: 'Asia/Ho_Chi_Minh' };
+        const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        typeDate('2026-12-02');
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-01T17:00:00.000Z');
+        expect(screen.getByRole('group', { name: 'Time of Title' })).toBeTruthy();
+        expect(screen.getByText('GMT+7').getAttribute('title')).toBe('Asia/Ho_Chi_Minh');
+        expect(screen.getByLabelText('Title').getAttribute('aria-describedby')).toBe('title-time-zone');
+    });
+
+    it('picks a date in the calendar, which opens on the stored month and offers no disabled date', async () => {
+        const component = { ...picker, withoutTime: true, disabledDates: ['2026-12-25'], firstDayOfWeek: 1 };
+        const { onChange } = controlled('2026-12-02', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
+        const grid = await screen.findByRole('grid', { name: 'December 2026' });
+        expect(grid.querySelector('[role="columnheader"]')?.getAttribute('aria-label') ?? grid.textContent).toMatch(
+            /^Mo/,
+        );
+        expect(screen.getByRole('gridcell', { name: /December 25, 2026/ }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(screen.getByRole('gridcell', { name: /December 4, 2026/ }));
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-04');
+    });
+
+    it('opens an empty calendar on its default focused date', async () => {
+        const component = { ...picker, withoutTime: true, defaultFocusedDate: '2027-03-15' };
+        controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
+        expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
+    });
+
+    it("lists the times that its minutes step allows on the locale's clock and writes the one picked, as a wall time", async () => {
+        const component = { ...picker, withoutTimezone: true, withoutSeconds: true, minutesStep: 15 };
+        const { onChange } = controlled('2026-12-02T10:30:00', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        const time = screen.getByRole('combobox', { name: 'Time of Title' });
+        expect(time.textContent).toMatch(/^10:30\sAM$/);
+        fireEvent.click(time);
+        const times = await screen.findAllByRole('option');
+        expect(times).toHaveLength(96);
+        expect(times.slice(0, 3).map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
+            '12:00 AM',
+            '12:15 AM',
+            '12:30 AM',
+        ]);
+        fireEvent.click(screen.getByRole('option', { name: /^06:45\sPM$/ }));
+        expect(onChange).toHaveBeenLastCalledWith('2026-12-02T18:45:00');
+        await act(async () => {
+            await checkPattern(time.closest('[data-slot="field"]')!, 'combobox');
+        });
+    });
+
+    it('clears to null', () => {
+        const component = { ...picker, withoutTime: true };
+        const { onChange } = controlled('2026-12-02', (props) => (
+            <DateTimePickerField component={component} {...props} />
+        ));
+        typeDate('');
+        expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+});
+
+// The design tokens, which the tests read beside the package, as its own stylesheet does.
+const tokens = readFileSync(join(process.cwd(), '../core/css/tokens.css'), 'utf8');
+
+const startPicker: FieldBase & { inputWidth: string } = {
+    name: 'starts_at',
+    label: 'Starts at',
+    required: false,
+    inputWidth: '10rem',
+};
+
+/** Renders a date and time picker over a value in React state. */
+function DatePicker({ component, error }: { component: typeof startPicker; error?: string }) {
+    const [value, setValue] = useState<FormDataConvertible>(null);
+    return (
+        <DateTimePickerField
+            component={component}
+            value={value}
+            onChange={setValue}
+            id="starts_at"
+            disabled={false}
+            error={error}
+        />
+    );
+}
+
+describe("the calendar's month (UX-002)", () => {
+    it('sizes its cells from a control height that the tokens define', async () => {
+        render(<DatePicker component={{ ...startPicker, withoutTime: true } as typeof startPicker} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
+        const grid = await screen.findByRole('grid');
+        const calendar = grid.closest<HTMLElement>('[data-slot="calendar"]')!;
+        const [, token] = /^var\((--[\w-]+)\)$/.exec(calendar.style.getPropertyValue('--cell-size')) ?? [];
+        expect(token).toBeTruthy();
+        expect(tokens).toMatch(new RegExp(`${token}:`));
+    });
+});
+
+describe("the date and time inputs' rings (UX-029)", () => {
+    it("draw the registry's focus halo and an invalid ring on the date and on the time", () => {
+        render(<DatePicker component={startPicker} error="Pick a start." />);
+        const date = screen.getByLabelText('Starts at');
+        const time = screen.getByRole('group', { name: 'Time of Starts at' });
+        for (const control of [date, time]) {
+            expect(control.className).not.toMatch(/(^|\s)(focus-visible|focus-within):ring-1(\s|$)/);
+            expect(control.className).toMatch(/aria-invalid:ring-3/);
+            expect(control.getAttribute('aria-invalid')).toBe('true');
+        }
+        expect(date.className).toMatch(/focus-visible:ring-3 focus-visible:ring-ring\/50/);
+        expect(time.className).toMatch(/focus-within:ring-3 focus-within:ring-ring\/50/);
+    });
+});
+
+describe("a stepped time's clock (UX-017)", () => {
+    it('lists the times on the clock that the time segments show', async () => {
+        render(
+            <>
+                <DatePicker
+                    component={{ ...startPicker, withoutTimezone: true, minutesStep: 30 } as typeof startPicker}
+                />
+                <DateTimePickerField
+                    component={
+                        {
+                            ...startPicker,
+                            name: 'ends_at',
+                            label: 'Ends at',
+                            withoutTimezone: true,
+                        } as typeof startPicker
+                    }
+                    value="2026-12-02T18:00:00"
+                    onChange={() => {}}
+                    id="ends_at"
+                    disabled={false}
+                />
+            </>,
+        );
+        const segments = screen.getByRole('group', { name: 'Time of Ends at' });
+        expect(within(segments).getByRole('spinbutton', { name: /AM\/PM/i })).toBeTruthy();
+        fireEvent.click(screen.getByRole('combobox', { name: 'Time of Starts at' }));
+        expect((await screen.findByRole('option', { name: /^06:00\sPM$/ })).textContent).toMatch(/PM$/);
+    });
+});
+
+describe("a field's control takes the density's height", () => {
+    it("as a date's input and a time's segments, whose day period grows to its text", () => {
+        field(null, (props) => <DateTimePickerField component={{ ...base, inputWidth: '10rem' }} {...props} />);
+        expect(classes(screen.getByLabelText('Title'))).toContain('h-control');
+        const time = screen.getByRole('group', { name: 'Time of Title' });
+        expect(classes(time)).toContain('h-control');
+        expect(time.className).not.toMatch(/(^|\s)\S*:w-\S+/);
+    });
+});

@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+import type { FormDataConvertible } from '@inertiajs/core';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DateRangePickerField } from '@/components/fields/date-range-picker';
+import { picker } from '@/test/fields';
+
+afterEach(cleanup);
+
+describe('DateRangePickerField', () => {
+    const range = { label: 'When', children: [] };
+    const starts = {
+        ...picker,
+        name: 'starts_at',
+        label: 'Starts at',
+        timezone: 'UTC',
+        minutesStep: 15,
+        defaultFocusedDate: '2027-03-01',
+    };
+    const ends = { ...starts, name: 'ends_at', label: 'Ends at', defaultFocusedDate: undefined };
+
+    /** Renders a range over a value for each end in React state, and records what each end writes. */
+    function rangeOf(start: string | null, end: string | null, component = range) {
+        const writes = { start: vi.fn(), end: vi.fn() };
+        function Store() {
+            const [from, setFrom] = useState<FormDataConvertible>(start);
+            const [to, setTo] = useState<FormDataConvertible>(end);
+            const props = (
+                value: FormDataConvertible,
+                set: (value: FormDataConvertible) => void,
+                write: (value: FormDataConvertible) => void,
+                name: string,
+            ) => ({
+                value,
+                onChange: (next: FormDataConvertible) => {
+                    write(next);
+                    set(next);
+                },
+                id: name,
+                disabled: false,
+            });
+            return (
+                <DateRangePickerField
+                    component={component}
+                    start={{ component: starts, ...props(from, setFrom, writes.start, 'starts_at') }}
+                    end={{ component: ends, ...props(to, setTo, writes.end, 'ends_at') }}
+                />
+            );
+        }
+        render(<Store />);
+        return writes;
+    }
+
+    it('labels the range and an input for each end, and picks both ends in one calendar', async () => {
+        const writes = rangeOf(null, null, { ...range, helperText: 'Venues book by the quarter hour.' } as never);
+        expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
+        expect(screen.getByLabelText('Starts at').getAttribute('aria-describedby')).toContain('starts_at-range');
+        expect(screen.getByLabelText('Ends at')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for When' }));
+        await screen.findByRole('grid', { name: 'March 2027' });
+        fireEvent.click(screen.getByRole('gridcell', { name: /March 2, 2027/ }));
+        fireEvent.click(screen.getByRole('gridcell', { name: /March 4, 2027/ }));
+        const [start] = writes.start.mock.lastCall!;
+        const [end] = writes.end.mock.lastCall!;
+        expect(start).toBe('2027-03-02T00:00:00.000Z');
+        expect(end).toBe('2027-03-04T00:00:00.000Z');
+    });
+
+    it("opens the calendar from either end, whose input is the schema's width at most (B14)", async () => {
+        rangeOf(null, null);
+        for (const label of ['Starts at', 'Ends at']) {
+            const box = screen.getByLabelText(label).parentElement!;
+            expect(box.className).toContain('max-w-(--input-width)');
+            expect(box.style.getPropertyValue('--input-width')).toBe('10rem');
+            expect(box.className).not.toMatch(/(^|\s)sm:w-/);
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Ends at' }));
+        expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
+    });
+
+    it("writes each end's time from its own list of steps", async () => {
+        const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
+        expect(screen.getByLabelText('Starts at')).toHaveProperty('value', expect.stringMatching(/2027|3\/4/));
+        fireEvent.click(screen.getByRole('combobox', { name: 'Time of Ends at' }));
+        fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
+        expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
+        expect(writes.start).not.toHaveBeenCalled();
+    });
+
+    // P72: the ends kept the registry's page grey beside a row of fields on the card.
+    it("draws each end's date as a field draws its control: on the card, dashed when read-only, muted when disabled", () => {
+        const look = (readOnly: boolean, disabled: boolean) => {
+            const props = (component: typeof starts | typeof ends, id: string) => ({
+                component: { ...component, readOnly },
+                value: null,
+                onChange: () => {},
+                id,
+                disabled,
+            });
+            render(
+                <DateRangePickerField
+                    component={range}
+                    start={props(starts, 'starts_at')}
+                    end={props(ends, 'ends_at')}
+                />,
+            );
+            const classes = ['Starts at', 'Ends at'].map((label) => screen.getByLabelText(label).className.split(' '));
+            cleanup();
+            return classes;
+        };
+        for (const end of look(false, false)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'text-foreground']));
+            expect(end).not.toContain('bg-transparent');
+        }
+        for (const end of look(true, false))
+            expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
+        for (const end of look(false, true)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']));
+        }
+    });
+
+    it('clears both ends when either date is cleared', () => {
+        const writes = rangeOf('2027-03-04T11:00:00Z', '2027-03-04T14:00:00Z');
+        const end = screen.getByLabelText('Ends at');
+        fireEvent.change(end, { target: { value: '' } });
+        fireEvent.keyDown(end, { key: 'Enter' });
+        expect(writes.start).toHaveBeenLastCalledWith(null);
+        expect(writes.end).toHaveBeenLastCalledWith(null);
+    });
+});
+
+describe('a date range', () => {
+    const starts = { ...picker, name: 'starts_at', label: 'Starts at', timezone: 'Asia/Ho_Chi_Minh' };
+    const ends = { ...starts, name: 'ends_at', label: 'Ends at' };
+
+    /** Renders a range over a value for each end in React state, and records what each end writes. */
+    function Range({ errors = {} }: { errors?: { start?: string; end?: string } }) {
+        const [from, setFrom] = useState<FormDataConvertible>(null);
+        const [to, setTo] = useState<FormDataConvertible>(null);
+        return (
+            <DateRangePickerField
+                component={{ label: 'When', children: [] } as never}
+                start={{
+                    component: starts,
+                    value: from,
+                    onChange: setFrom,
+                    id: 'starts_at',
+                    disabled: false,
+                    error: errors.start,
+                }}
+                end={{ component: ends, value: to, onChange: setTo, id: 'ends_at', disabled: false, error: errors.end }}
+            />
+        );
+    }
+
+    it('says that the other end is empty once one end alone holds a date (UX-011)', () => {
+        render(<Range />);
+        const start = screen.getByLabelText('Starts at');
+        const end = screen.getByLabelText('Ends at');
+        fireEvent.change(start, { target: { value: '12/01/2026' } });
+        expect(screen.queryByText(/Enter both dates/)).toBeNull();
+        fireEvent.blur(start);
+        expect(screen.getByText('Enter both dates: Ends at is empty.').id).toBe('ends_at-error');
+        expect(end.getAttribute('aria-invalid')).toBe('true');
+        expect(end.getAttribute('aria-describedby')).toContain('ends_at-error');
+        expect(start.getAttribute('aria-invalid')).not.toBe('true');
+
+        fireEvent.change(end, { target: { value: '12/05/2026' } });
+        fireEvent.keyDown(end, { key: 'Enter' });
+        fireEvent.blur(end);
+        expect(screen.queryByText(/Enter both dates/)).toBeNull();
+    });
+
+    it("says so when the date alone is committed with Enter, and a server's error comes first", () => {
+        render(<Range errors={{ end: 'The end is required.' }} />);
+        const start = screen.getByLabelText('Starts at');
+        fireEvent.change(start, { target: { value: '12/01/2026' } });
+        act(() => {
+            fireEvent.keyDown(start, { key: 'Enter' });
+        });
+        expect(screen.getByText('The end is required.')).toBeTruthy();
+        expect(screen.queryByText(/Enter both dates/)).toBeNull();
+    });
+
+    it("keeps the zone's offset on the row of the end's controls, above its error (UX-069)", () => {
+        render(<Range errors={{ start: 'Pick a start.', end: 'Pick an end.' }} />);
+        const offset = screen.getByText('GMT+7');
+        const row = screen.getByRole('group', { name: 'Time of Ends at' }).parentElement!;
+        expect(offset.parentElement).toBe(row);
+        expect(row.contains(screen.getByText('Pick an end.'))).toBe(false);
+    });
+});

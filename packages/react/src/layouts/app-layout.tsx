@@ -4,8 +4,8 @@ import { prepareAnnouncements } from '@ui-sdk/core';
 import { lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { ActionProgress } from '@/components/action-progress';
-import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
-import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/app-sidebar-header';
+import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
+import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
@@ -23,10 +23,10 @@ import type { LayoutProps } from '@/types';
 
 // Loaded when first opened, since a page shows neither until the user asks for it.
 const CommandPalette = lazy(() =>
-    import('@/components/command-palette').then((module) => ({ default: module.CommandPalette })),
+    import('@/components/shell/command-palette').then((module) => ({ default: module.CommandPalette })),
 );
 const ShortcutSheet = lazy(() =>
-    import('@/components/shortcut-sheet').then((module) => ({ default: module.ShortcutSheet })),
+    import('@/components/shell/shortcut-sheet').then((module) => ({ default: module.ShortcutSheet })),
 );
 
 // Field ids are column names, so the skip link's target is prefixed.

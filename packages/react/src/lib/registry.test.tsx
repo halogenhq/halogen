@@ -3,7 +3,7 @@ import type { AnyComponent, CustomFieldProps, FormStore, ResourceRecord } from '
 import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { HostComponent } from '@/components/host-component';
 import { Icon } from '@/components/icon';
 import { useFormStore } from '@/lib/form-store';
