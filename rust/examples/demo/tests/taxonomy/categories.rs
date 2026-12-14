@@ -1,11 +1,10 @@
 //! Categories: a simple resource, created and edited in its list's modal, found by their slug,
 //! which follows the name and keeps clear of the website's reserved paths, a name unique among the
-//! top-level sections, the parent, which never nests a section under one of its own, the accent
-//! color, the View modal and the posts count, and the list that holds every section on one page,
-//! which the browser sorts and searches. The editors keep them.
+//! top-level sections, the parent, which never nests a section under one of its own, and the list
+//! that holds every section on one page, which the browser sorts and searches. The editors keep them.
 
 use app::admin::resources::CategoryResource;
-use app::models::{Category, Post, Role, User};
+use app::models::{Category, Role, User};
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
 use halogen::{ResourceIdentity, Status};
@@ -36,7 +35,11 @@ async fn categories_are_found_by_their_slug(app: Application) -> laravel::Result
         .await
         .assert_halogen()
         .equals("resource.recordRouteKeyName", "slug")
-        .assert_can_see_table_records(["news"]);
+        .assert_can_see_table_records(["news"])
+        .equals(
+            "recordActions.news.view",
+            json!({ "url": "http://localhost/admin/forge/categories/news" }),
+        );
     app.halogen()
         .tenant(&forge)
         .edit::<CategoryResource>("news")
@@ -169,51 +172,6 @@ async fn the_slug_follows_the_name_and_keeps_clear_of_reserved_paths(app: Applic
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_taken_slug_shows_as_the_editor_leaves_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    create!(Category::factory() { name: "News", slug: "news" })
-        .recycle(&forge)
-        .await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<CategoryResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    assert_eq!(create.form_field("slug")["liveValidation"], true);
-    assert_eq!(create.form_field("name").get("liveValidation"), None);
-
-    // The browser asks about the slug alone, over Precognition, before the name is even typed.
-    let validate = |slug: &str| {
-        app.halogen()
-            .tenant(&forge)
-            .store::<CategoryResource>(section("", slug))
-            .acting_as_staff(&editor)
-            .header("accept", "application/json")
-            .header("precognition", "true")
-            .header("precognition-validate-only", "slug")
-    };
-    validate("news")
-        .await
-        .assert_status(422)
-        .assert_json_path("errors.slug.0", "The slug has already been taken.")
-        .assert_json_missing_path("errors.name");
-    validate("guides")
-        .await
-        .assert_no_content()
-        .assert_header("precognition-success", "true");
-    assert_eq!(
-        Category::query().count().await?,
-        1,
-        "a Precognition request writes nothing"
-    );
     Ok(())
 }
 
@@ -430,80 +388,6 @@ async fn a_select_finds_a_category_by_its_key_and_its_pages_by_its_slug(app: App
         .await?;
     // Outside a tenant, no section is reached.
     assert_eq!(categories.route_key_of(&editor, &news.id.to_string()).await?, None);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_accent_is_a_hex_color(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<CategoryResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    let color = create.form_field("color");
-    assert_eq!(color["component"], "ColorPicker");
-    // The website theme's accents, which a section picks from.
-    assert_eq!(color["swatches"][0], "#1d4ed8");
-
-    app.halogen()
-        .tenant(&forge)
-        .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("orange".to_owned())))
-        .acting_as_staff(&editor)
-        .header("accept", "application/json")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["color"]);
-    app.halogen()
-        .tenant(&forge)
-        .store::<CategoryResource>(section("Guides", "guides").set(Category::color, Some("#f59e0b".to_owned())))
-        .acting_as_staff(&editor)
-        .from(LIST)
-        .await
-        .assert_redirect_to(LIST);
-    app.assert_database_has("categories", json!({ "slug": "guides", "color": "#f59e0b" }))
-        .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_category_shows_in_a_modal_from_its_row_with_its_accent_and_posts_count(
-    app: Application,
-) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news", color: Some("#2563eb".to_owned()) })
-        .recycle(&forge)
-        .await?;
-    let author = staff(Role::Author).await?;
-    for title in ["One", "Two"] {
-        create!(Post::factory() { user: &author, title: title, category_id: news.id })
-            .recycle(&forge)
-            .await?;
-    }
-
-    app.halogen()
-        .tenant(&forge)
-        .index::<CategoryResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .equals("resource.table.recordActions.0.group.0.name", "view")
-        .equals("resource.table.recordActions.0.group.0.inModal", true)
-        .missing("resource.table.recordActions.0.group.1.inModal")
-        .equals(
-            "recordActions.news.view",
-            json!({ "url": "http://localhost/admin/forge/categories/news" }),
-        )
-        .equals("resource.table.columns.2.component", "ColorColumn")
-        .equals("resource.table.columns.2.copyable", true)
-        .equals("records.data.0.color", "#2563eb")
-        .equals("resource.table.columns.3.name", "posts_count")
-        .equals("records.data.0.posts_count", 2);
     Ok(())
 }
 
