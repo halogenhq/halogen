@@ -119,7 +119,7 @@ The tests set `APP_BASE_PATH` and the encryption key, and use `laraveltest.SeedO
 - `tests/conformance` runs every HTTP case outside `smoke/` against the contract, on The Forge's seed. Sign-in cases use guest browsers, recovery and impersonation give the admin a recovery code, and realtime cases sign their grants with Reverb's settings. `known-missing.json` lists the cases that The Forge in Go doesn't pass yet, and fails the run on a listed case that passes.
 - `tests/tenancy/smoke_test.go` walks the posts, sections, tags and subscribers through `halogentest.AssertResourceSmoke`, and the events and audience tests walk the meetups, venues and issues.
 - The areas follow the magazine's desks: `tests/posts` for the newsroom, `tests/comments` for moderation, the sections and tags, and the photo desk, `tests/events` for meetups, venues and the Calendar, `tests/audience` for readers, issues and transfers, `tests/staff` for the staff, Change author, history and dashboards, `tests/tenancy` for the titles and the portal, and `tests/panel` for sign-in, mail links, navigation, languages, the palette, the home page, permissions and the Redirects plugin.
-- `tests/panel/plugin_fixtures_test.go`, `tests/comments/fields_test.go`, `tests/console` and the fixture panels of `tests/tenancy` hold fixtures of what the magazine places nowhere, as the [Not placed](#not-placed) list says.
+- `tests/plugins/plugins_test.go`, `tests/comments/fields_test.go`, `tests/console` and the fixture panels of `tests/tenancy` hold fixtures of what the magazine places nowhere, as the [Not placed](#not-placed) list says.
 - `plugins/redirects` tests the plugin on its own, with a fixture posts table, on SQLite or on the PostgreSQL, MySQL or MariaDB database that `DATABASE_URL` names.
 
 ## Running the benchmark
@@ -506,7 +506,7 @@ Paths are relative to this application, and case names refer to `conformance/htt
 |---|---|
 | `halogentest.ActAsFirst`, `ReadHTTPCases`, `ReadKnownMissing` | Every persona's test and `tests/conformance` |
 | `halogentest.AssertResourceSmoke` | `tests/tenancy/smoke_test.go`, `tests/events/speakers_test.go`, `tests/events/venues_test.go`, `tests/audience/sections_test.go` |
-| `halogentest.AssertPluginConforms`, `AssertRenderHookProps` | `tests/panel/plugins_test.go`, `tests/panel/plugin_fixtures_test.go`, `plugins/redirects/redirects_test.go` |
+| `halogentest.AssertPluginConforms`, `AssertRenderHookProps` | `tests/panel/plugins_test.go`, `tests/plugins/plugins_test.go`, `plugins/redirects/redirects_test.go` |
 | `halogentest.ResourceAt` with `FormState`, `Autosave` | `tests/events/reactivity_test.go`, `tests/posts/runs_test.go`, `tests/posts/saves_test.go` |
 | `halogentest.ReadFormPage`, `ReadInfolist`, `AssertSchemaSnapshot`, `AssertCustomProps`, `Validate` | `tests/posts`, `tests/events`, `tests/panel/settings_test.go` |
 | `halogentest.CallAction`, `CallActionAsShown`, `CallBulkAction`, `CallResourceAction`, `CallFooterAction` and the action assertions | `tests/posts`, `tests/events`, `tests/staff`, `tests/audience`, `tests/panel/settings_test.go` |
@@ -534,7 +534,7 @@ These features have no honest place in the magazine, and fixtures cover them ins
 
 - **Titles:** tenant domains, records owned through a join table, billing and a route prefix. The publisher keeps its titles under one host and doesn't bill itself, so the fixture panels of `tests/tenancy` cover them, as the Rust edition's crate tests do, and `tests/tenancy/panel_domain_test.go` covers a panel on a host of its own (`Panel.Domain`).
 - **A public programme:** both panels require a title, and a public programme of meetups needs a panel without tenants for `GuestAccess` (P51).
-- **A plugin's additions to every resource, a grant hook ahead of a policy and a plugin's second factor:** the magazine installs no such plugin, so the `pins` fixture of `tests/panel/plugin_fixtures_test.go` covers them.
+- **A plugin's additions to every resource, a grant hook ahead of a policy and a plugin's second factor:** the magazine installs no such plugin, so the `pins` fixture of `tests/plugins/plugins_test.go` covers them.
 - **The hooks around a reorder, a count entry over another resource's scope, a list's own search and sort functions, a relationship filter's query, a record store's isolation and the generators' outputs:** fixtures of `tests/comments/fields_test.go`, `tests/tenancy/store_isolation_test.go` and `tests/console`.
 - **Settings:** sending each invitee a personal reset link straight from the action (LG4).
 

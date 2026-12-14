@@ -1,4 +1,10 @@
-package panel
+// Package plugins holds fixtures of plugins in The Forge that its magazine
+// places nowhere: a plugin that installs a table of its own in both panels,
+// adds an action and a column to every resource, grants an ability ahead of
+// a policy and brings a second factor. It keeps a package of its own, since
+// each package migrates its test database once and the plugin's table must
+// be among its migrations.
+package plugins
 
 import (
 	"context"
