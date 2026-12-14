@@ -65,10 +65,9 @@ use crate::widgets::WidgetConfiguration;
 /// The writes take whether the panel wraps them in a database transaction, as
 /// [`Panel::database_transactions`](crate::Panel::database_transactions) sets it.
 ///
-/// The pages receive a projection of each record rather than the whole model: a row struct that
-/// `#[halogen::resource]` generates, of the attributes that
-/// [`index_attributes`](crate::macro_support::index_attributes) and
-/// [`edit_attributes`](crate::macro_support::edit_attributes) name.
+/// The pages receive a projection of each record rather than the whole model: the list its route
+/// key, its title and its columns, and the edit and View pages its route key, its title and the
+/// form's fields, or the infolist's entries.
 ///
 /// A relation manager bound to its owner record is a resource of the related records too (see
 /// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
@@ -904,9 +903,9 @@ pub trait ResourceActions<U>: Send + Sync {
     }
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
-    /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
-    /// gets its own transaction, in which it is read again, locked, and checked again against the
-    /// action, as [`run_action`](Self::run_action) does, and its own
+    /// modal's `input`, loading them a hundred at a time. Each record gets its own transaction, in
+    /// which it is read again, locked, and checked again against the action, as
+    /// [`run_action`](Self::run_action) does, and its own
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
     /// others written. An unknown action is a `404`, a run over the action's rate limit a `429`, and
     /// invalid input a `422`, as for `run_action`. The outcome holds each of `keys` once: invalid keys,
