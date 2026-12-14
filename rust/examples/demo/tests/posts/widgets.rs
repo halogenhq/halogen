@@ -2,10 +2,10 @@
 //! posts that the user may list in weeks stacked by section, follows the list's "My posts" toggle,
 //! and shows on the list alone.
 
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::resources::PostResource;
 use app::admin::widgets::PostsPerWeek;
-use app::models::{Category, Post, User};
+use app::models::{Category, Post, Role, User};
 use halogen::schema::{Chart, ChartType, Interval};
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -19,12 +19,8 @@ fn published(chart: &Chart) -> f64 {
 #[laravel::test]
 async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
     let news = create!(Category {
         publication: &forge,
         name: "News",
@@ -93,7 +89,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
 #[laravel::test]
 async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory().published() { user: &editor })
         .recycle(&forge)
         .await?;

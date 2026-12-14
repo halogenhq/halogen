@@ -1,7 +1,7 @@
 //! Stale saves of a staff record (D24), whose version is its `updated_at`: the save that another
 //! overtook writes nothing, and the edit page receives what it shows of the current record.
 
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use halogen::testing::prelude::*;
@@ -11,7 +11,7 @@ use laravel::testing::prelude::*;
 #[laravel::test]
 async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let tess =
         create!(User::factory().has(User::publications, &forge).author() { name: "Tess", api_token: "tok_secret" })
             .await?;

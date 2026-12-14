@@ -51,7 +51,7 @@ async fn a_save_tells_the_other_browsers_by_the_ids_of_the_post_and_its_editor(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor, title: "Hello" })
         .recycle(&forge)
         .await?;
@@ -235,12 +235,8 @@ async fn a_titles_channels_answer_its_own_staff_alone(app: Application) -> larav
 #[laravel::test]
 async fn publishing_a_contributors_post_shows_its_author_a_toast(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let post = create!(Post::factory() { user: &contributor, title: "Hello" })
         .recycle(&forge)
         .await?;

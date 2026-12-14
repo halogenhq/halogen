@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Stage, Tag, User};
+use app::models::{Category, Post, Role, Stage, Tag, User};
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{draft, forge, new_post};
+use crate::support::{draft, forge, new_post, staff};
 
 #[laravel::test]
 async fn a_post_published_without_a_date_goes_out_now(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let before = laravel::now().timestamp();
 
     // `mutate_before_create` dates it once the input is valid, before the model's setters run.
@@ -48,7 +48,7 @@ async fn a_post_published_without_a_date_goes_out_now(app: Application) -> larav
 #[laravel::test]
 async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let words = "word ".repeat(450);
     let untimed = create!(Post::factory() { user: &editor, content: format!("<p>{words}</p>") })
         .recycle(&forge)
@@ -83,12 +83,8 @@ async fn a_post_without_a_reading_time_opens_with_an_estimate(app: Application) 
 #[laravel::test]
 async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
 
     app.halogen()
         .tenant(&forge)
@@ -139,8 +135,8 @@ async fn only_editors_see_and_write_whether_a_post_is_featured(app: Application)
 #[laravel::test]
 async fn only_admins_see_and_set_a_writers_fee(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor, fee: 1_500_000 })
         .recycle(&forge)
         .await?;
@@ -225,12 +221,8 @@ async fn a_writers_fee_reads_in_the_admins_language_and_posts_as_a_number(app: A
 #[laravel::test]
 async fn writers_see_the_reviewer_an_editor_chose_but_cant_change_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let post = create!(Post::factory() {
         user: &contributor,
         title: "Reviewed",
@@ -337,7 +329,7 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
 #[laravel::test]
 async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let store = |published: bool, published_at: &str| {
         app.halogen()
             .tenant(&forge)
@@ -371,7 +363,7 @@ async fn a_create_ignores_and_drops_a_hidden_field(app: Application) -> laravel:
 #[laravel::test]
 async fn an_update_keeps_the_value_of_a_hidden_field(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory().published() { user: &editor })
         .recycle(&forge)
         .await?;
@@ -575,7 +567,7 @@ fn option(category: &Category) -> Value {
 #[laravel::test]
 async fn the_subcategories_are_the_categorys_children(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let Sections {
         news,
         releases,
@@ -631,7 +623,7 @@ async fn the_subcategories_are_the_categorys_children(app: Application) -> larav
 #[laravel::test]
 async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let Sections {
         news,
         releases,
@@ -683,7 +675,7 @@ async fn a_create_chooses_among_the_subcategories_of_the_category_it_writes(app:
 #[laravel::test]
 async fn an_update_checks_the_subcategory_against_the_category(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let Sections {
         news,
         releases,
@@ -796,7 +788,7 @@ async fn tags() -> laravel::Result<[Tag; 3]> {
 #[laravel::test]
 async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let [rust, laravel, react] = tags().await?;
 
     let create = app
@@ -896,7 +888,7 @@ async fn the_tags_select_syncs_the_chosen_tags_through_the_join_table(app: Appli
 #[laravel::test]
 async fn the_tags_load_a_page_at_a_time_with_their_total(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     for number in 1..=55 {
         Tag::create()
             .publication_id(forge.id)
@@ -949,7 +941,7 @@ async fn the_tags_load_a_page_at_a_time_with_their_total(app: Application) -> la
 #[laravel::test]
 async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let [rust, laravel, react] = tags().await?;
     let post = create!(Post::factory() { user: &editor, title: "Tagged" })
         .recycle(&forge)
@@ -986,11 +978,7 @@ async fn a_hundred_thousand_tags_are_a_422_before_any_is_read(app: Application) 
 #[laravel::test]
 async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let contributor = staff(Role::Contributor).await?;
     let [rust, laravel, _] = tags().await?;
     let post = create!(Post::factory() { user: &contributor, title: "Mine" })
         .recycle(&forge)
@@ -1025,7 +1013,7 @@ async fn a_contributor_who_lists_no_tags_keeps_the_ones_an_editor_chose(app: App
 #[laravel::test]
 async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let [rust, laravel, _] = tags().await?;
     draft(&editor, "Taken").await?;
     let post = create!(Post::factory() { user: &editor, title: "Kept" })
@@ -1069,12 +1057,8 @@ async fn a_save_that_a_hook_refuses_rolls_the_tag_sync_back(app: Application) ->
 #[laravel::test]
 async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let contributor = staff(Role::Contributor).await?;
+    let admin = staff(Role::Admin).await?;
     let url = format!(
         "{}?fill[title]=Pitch&fill[reading_time]=5&fill[fee]=500&fill[published]=1&fill[featured]=1\
          &fill[user_id]={}&fill[unknown]=x",
@@ -1120,11 +1104,7 @@ async fn a_create_link_fills_only_the_fields_that_the_writer_may_change(app: App
 #[laravel::test]
 async fn saving_a_live_post_says_that_readers_see_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .editor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor, title: "Rust 2027", published: true })
         .recycle(&forge)
         .await?;

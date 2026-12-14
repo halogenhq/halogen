@@ -13,7 +13,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde_json::Value;
 
 use crate::support::pending_comment;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 /// The posts table's column named `name`, with its props.
 fn column<'a>(page: &'a AssertableHalogenPage, name: &str) -> Option<&'a Value> {
@@ -120,8 +120,8 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
 #[laravel::test]
 async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
     let paid = create!(Post::factory() { user: &editor, title: "Paid", fee: 1_500_000 })
         .recycle(&forge)
         .await?;
@@ -159,7 +159,7 @@ async fn a_page_of_the_weekly_plan_totals_its_fees_apart_from_all_the_posts_and_
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let admin = staff(Role::Admin).await?;
     // Eleven posts, the last of which goes on to the list's second page of ten.
     for (title, stage, fee) in [
         ("A pitch", Stage::Pitch, 100),
@@ -286,7 +286,7 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     create!(Post::factory() {
         user: &editor,
         title: "Ownership in practice",
@@ -336,7 +336,7 @@ async fn the_posts_that_a_search_finds_by_their_authors_name_come_after_those_it
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let author = create!(User::factory().has(User::publications, &forge) { name: "Odalys Brennecke" }).await?;
     create!(Post::factory() { user: &author, title: "Notes from the build farm" })
         .recycle(&forge)
@@ -371,7 +371,7 @@ async fn the_posts_that_a_search_finds_by_their_authors_name_come_after_those_it
 )]
 async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let first = create!(Post::factory() { user: &editor, title: "First post" })
         .recycle(&forge)
         .await?;
@@ -447,7 +447,7 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
 #[laravel::test]
 async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let covered = create!(Post::factory() { user: &editor, cover: "covers/a.jpg", cover_licensed: true })
         .recycle(&forge)
         .await?;
@@ -470,7 +470,7 @@ async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) 
 #[laravel::test]
 async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let pitch = create!(Post::factory() { user: &editor, stage: Stage::Pitch })
         .recycle(&forge)
         .await?;
@@ -510,22 +510,10 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
 #[laravel::test]
 async fn the_author_filter_constrains_through_the_relation(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let ann = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let bob = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let cat = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    let bob = staff(Role::Author).await?;
+    let cat = staff(Role::Contributor).await?;
     let anns = create!(Post::factory() { user: &ann }).recycle(&forge).await?;
     let bobs = create!(Post::factory() { user: &bob }).recycle(&forge).await?;
     let cats = create!(Post::factory() { user: &cat }).recycle(&forge).await?;
@@ -635,7 +623,7 @@ async fn the_author_filter_offers_the_writers_alone(app: Application) -> laravel
 #[laravel::test]
 async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let news = Category::create()
         .publication_id(forge.id)
         .name("News")
@@ -691,24 +679,15 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
 
 #[laravel::test]
 async fn the_author_filter_of_a_large_masthead_searches_the_writers(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    staff(Role::Author).await?;
     let author = filter(&index(&app, &editor).await, "user").clone();
     assert!(author.get("searchable").is_none(), "a small masthead is listed whole");
     assert_eq!(author["options"].as_object().map(|options| options.len()), Some(1));
 
     // Past the options a page carries, the filter shows the first ones and searches the rest.
     for _ in 0..OPTIONS_LIMIT {
-        User::factory()
-            .has(User::publications, &forge)
-            .author()
-            .create()
-            .await?;
+        staff(Role::Author).await?;
     }
     let author = filter(&index(&app, &editor).await, "user").clone();
     assert_eq!(author["searchable"], json!(true));
@@ -722,12 +701,8 @@ async fn the_author_filter_of_a_large_masthead_searches_the_writers(app: Applica
 #[laravel::test]
 async fn a_moderators_author_filter_offers_no_one(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let moderator = User::factory()
-        .has(User::publications, &forge)
-        .moderator()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     Comment::create()
         .post_id(post.id)
@@ -811,7 +786,7 @@ async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app:
 #[laravel::test]
 async fn drafts_without_a_publication_date_come_last_either_way(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let now = Timestamp::now();
     create!(Post::factory().published() { user: &editor, title: "Older", published_at: now - 48.hours() })
         .recycle(&forge)
@@ -842,7 +817,7 @@ async fn drafts_without_a_publication_date_come_last_either_way(app: Application
 #[laravel::test]
 async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     for title in ["banana bread", "Apple pie", "Cherry tart", "apricot jam"] {
         create!(Post::factory() { user: &editor, title: title })
             .recycle(&forge)
@@ -874,7 +849,7 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
 #[laravel::test]
 async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     for _ in 0..12 {
         create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     }
@@ -918,7 +893,7 @@ async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_tot
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     for number in 1..=23 {
         create!(Post::factory() { user: &editor, title: format!("Post {number:02}") })
             .recycle(&forge)
@@ -972,11 +947,7 @@ async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_tot
 #[laravel::test]
 async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     for (title, stage) in [
         ("Ready one", Stage::Ready),
         ("Pitch one", Stage::Pitch),
@@ -1056,11 +1027,7 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
 #[laravel::test]
 async fn the_desk_groups_the_posts_by_section_with_the_unfiled_ones_last(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     let opinion = Category::create()
         .publication_id(forge.id)
         .name("Opinion")
@@ -1107,11 +1074,7 @@ async fn the_desk_groups_the_posts_by_section_with_the_unfiled_ones_last(app: Ap
 #[laravel::test]
 async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     let now = Timestamp::now();
     for (title, stage, published_at) in [
         ("Older ready", Stage::Ready, Some(now - 48.hours())),
@@ -1156,11 +1119,7 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
 #[laravel::test]
 async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     let unclaimed = create!(Post::factory() { user: &editor, title: "Unclaimed", stage: Stage::InReview })
         .recycle(&forge)
         .await?;

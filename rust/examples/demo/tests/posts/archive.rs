@@ -79,16 +79,8 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
 #[laravel::test]
 async fn a_writer_finds_only_their_own_posts_in_the_archive(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let ann = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let bob = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let ann = staff(Role::Author).await?;
+    let bob = staff(Role::Author).await?;
     let long_ago = Timestamp::now() - (120 * 24).hours();
     let anns = create!(Post::factory().published() { user: &ann, published_at: long_ago })
         .recycle(&forge)

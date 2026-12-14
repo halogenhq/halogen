@@ -3,20 +3,15 @@
 //! role's file alone.
 
 use app::admin::resources::PostResource;
-use app::models::{Role, User};
+use app::models::Role;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
-use crate::support::forge;
+use crate::support::staff;
 
 /// Asserts the snapshot of the posts' schema as a staff member with `role` sees it.
 async fn assert_snapshot(role: Role) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let user = User::factory()
-        .has(User::publications, &forge)
-        .role(role)
-        .create()
-        .await?;
+    let user = staff(role).await?;
     assert_schema_snapshot::<PostResource>(&user, role).await
 }
 

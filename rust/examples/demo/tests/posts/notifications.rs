@@ -4,7 +4,7 @@
 
 use app::admin::actions::{ChangeAuthor, ChangeAuthorInput, Publish, PublishInput};
 use app::admin::resources::PostResource;
-use app::models::{Post, Stage, User};
+use app::models::{Post, Role, Stage, User};
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
 use laravel::model::create;
@@ -13,7 +13,7 @@ use laravel::testing::prelude::*;
 
 use crate::edit_of;
 use crate::support::new_post;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 /// Whether `notification` is about `post` and opens its edit page, marking itself as read.
 fn opens(notification: &halogen::schema::Notification, post: &Post) -> bool {
@@ -30,12 +30,8 @@ fn opens(notification: &halogen::schema::Notification, post: &Post) -> bool {
 #[laravel::test]
 async fn publishing_a_contributors_post_notifies_its_author(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let post = create!(Post::factory() { user: &contributor, title: "Hello" })
         .recycle(&forge)
         .await?;
@@ -59,11 +55,7 @@ async fn publishing_a_contributors_post_notifies_its_author(app: Application) ->
 #[laravel::test]
 async fn publishing_your_own_post_notifies_nobody(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let notifications = notification::fake();
 
@@ -80,12 +72,8 @@ async fn publishing_your_own_post_notifies_nobody(app: Application) -> laravel::
 #[laravel::test]
 async fn handing_a_post_over_notifies_its_new_author(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &editor, title: "Yours now" })
         .recycle(&forge)
         .await?;
@@ -108,8 +96,8 @@ async fn handing_a_post_over_notifies_its_new_author(app: Application) -> larave
 #[laravel::test]
 async fn the_reviewer_that_a_new_post_names_is_notified(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let reviewer = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
+    let reviewer = staff(Role::Editor).await?;
     let notifications = notification::fake();
 
     app.halogen()
@@ -139,8 +127,8 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let reviewer = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
+    let reviewer = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor, stage: Stage::InReview })
         .recycle(&forge)
         .await?;
@@ -191,13 +179,9 @@ fn reviews(notification: &halogen::schema::Notification, post: &Post) -> bool {
 #[laravel::test]
 async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let reviewer = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let reviewer = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let post = create!(Post::factory() { user: &contributor, title: "Review me", stage: Stage::InReview })
         .recycle(&forge)
         .await?;

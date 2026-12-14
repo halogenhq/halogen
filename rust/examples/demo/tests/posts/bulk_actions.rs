@@ -1,10 +1,10 @@
 //! The posts' bulk actions and built-in actions: "Publish selected" on the selected posts, Delete on
 //! the selection and in the rows, and Edit, with their write events.
 
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::actions::PublishSelected;
 use app::admin::resources::PostResource;
-use app::models::{Post, Stage, User};
+use app::models::{Post, Role, Stage};
 use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
 use halogen::events::{ActionRan, BulkActionRan, FieldChange, RecordDeleted};
 use halogen::testing::prelude::*;
@@ -16,12 +16,8 @@ use laravel::testing::prelude::*;
 #[laravel::test]
 async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let pitched = create!(Post::factory() { user: &contributor }).recycle(&forge).await?;
     let published = create!(Post::factory().published() { user: &editor })
         .recycle(&forge)
@@ -63,17 +59,9 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
 #[laravel::test]
 async fn publish_selected_reports_each_selected_post(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let ready = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Ready" })
         .recycle(&forge)
         .await?;
@@ -154,12 +142,8 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
 #[laravel::test]
 async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
     let kept = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Kept" })
         .recycle(&forge)
         .await?;
@@ -193,7 +177,7 @@ async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(ap
 #[laravel::test]
 async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let rust = create!(Post::factory() { user: &editor, title: "Rust tips" })
         .recycle(&forge)
         .await?;
@@ -235,7 +219,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
 #[laravel::test]
 async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let drafts = Post::factory()
         .for_(Post::user, &editor)
         .count(2)
@@ -266,7 +250,7 @@ async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Appl
 #[laravel::test]
 async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let draft = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let published = create!(Post::factory().published() { user: &editor })
         .recycle(&forge)
@@ -299,12 +283,8 @@ async fn edit_leads_to_the_edit_page_of_the_records_the_policy_lets_the_user_upd
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let moderator = User::factory()
-        .has(User::publications, &forge)
-        .moderator()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let moderator = staff(Role::Moderator).await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
     app.halogen()

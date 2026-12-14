@@ -2,10 +2,10 @@
 //! on the edit and View pages, Add comment on the View page, and on the list "Sync partner feed" and
 //! the import in the header, with the export beside the bulk actions.
 
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SyncPartnerFeed};
 use app::admin::resources::PostResource;
-use app::models::{Post, Role, Stage, User};
+use app::models::{Post, Role, Stage};
 use halogen::action::ActionName;
 use halogen::action::{DeleteAction, EditAction};
 use halogen::testing::prelude::*;
@@ -17,12 +17,8 @@ use serde_json::json;
 #[laravel::test]
 async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let draft = create!(Post::factory() { user: &contributor, stage: Stage::Draft })
         .recycle(&forge)
         .await?;
@@ -63,7 +59,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
 #[laravel::test]
 async fn the_view_header_offers_the_post_actions_and_add_comment(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let syndicated = create!(Post::factory() {
         user: &editor,
         canonical_url: Some("https://blog.example.org/ownership".to_owned()),
@@ -94,12 +90,8 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
 
     app.halogen()
         .tenant(&forge)
@@ -128,11 +120,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
         .equals("actionStates.export", json!({}));
 
     // A viewer, who writes no post, reads and exports the list but imports nothing.
-    let viewer = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Viewer)
-        .create()
-        .await?;
+    let viewer = staff(Role::Viewer).await?;
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
@@ -158,7 +146,7 @@ async fn syncing_the_partner_feed_files_new_articles_and_updates_the_filed_ones(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let filed = create!(Post::factory() {
         user: &editor,
         title: "Ownership, slowly",

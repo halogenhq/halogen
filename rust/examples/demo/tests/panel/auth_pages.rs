@@ -305,7 +305,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         .assert_redirect_to("/admin/login");
 
     // A verified user goes on from the prompt.
-    let ada = User::factory().has(User::publications, &forge).create().await?;
+    let ada = staff(Role::Editor).await?;
     app.get("/admin/verify-email")
         .acting_as_staff(&ada)
         .await
@@ -332,7 +332,7 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
     mail.assert_queued_times::<VerificationEmail>(2);
 
     // A verified user goes on to the page they asked for, and gets no link.
-    let ada = User::factory().has(User::publications, &forge).create().await?;
+    let ada = staff(Role::Editor).await?;
     app.post("/admin/verify-email")
         .acting_as_staff(&ada)
         .await

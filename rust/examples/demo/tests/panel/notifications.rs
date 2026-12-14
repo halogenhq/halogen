@@ -48,9 +48,8 @@ async fn unread(app: &Application, user: &User) -> u64 {
 async fn the_bell_counts_the_unread_and_the_drawer_pages_through_the_users_own(
     app: Application,
 ) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
-    let bob = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
+    let bob = staff(Role::Editor).await?;
     notify(&ann, "First").await?;
     notify(&ann, "Second").await?;
     notify(&bob, "Bob's").await?;
@@ -83,8 +82,7 @@ async fn the_bell_counts_the_unread_and_the_drawer_pages_through_the_users_own(
 
 #[laravel::test]
 async fn the_drawer_pages_by_cursor(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
     for index in 0..21 {
         notify(&ann, &format!("Notification {index}")).await?;
     }
@@ -158,8 +156,7 @@ async fn an_unverified_staff_member_gets_no_notifications(app: Application) -> l
 
 #[laravel::test]
 async fn a_user_marks_removes_and_clears_their_notifications(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
     notify(&ann, "First").await?;
     notify(&ann, "Second").await?;
     let first = id_of(&app, &ann, "First").await;
@@ -206,9 +203,8 @@ async fn a_user_marks_removes_and_clears_their_notifications(app: Application) -
 
 #[laravel::test]
 async fn another_users_notification_is_missing_and_left_as_it_is(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
-    let bob = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
+    let bob = staff(Role::Editor).await?;
     notify(&ann, "Ann's").await?;
     let anns = id_of(&app, &ann, "Ann's").await;
     let url = format!("/admin/forge/database-notifications/{anns}");
@@ -241,8 +237,7 @@ async fn another_users_notification_is_missing_and_left_as_it_is(app: Applicatio
 
 #[laravel::test]
 async fn a_change_without_read_is_invalid_and_a_guest_is_sent_to_log_in(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
     notify(&ann, "Ann's").await?;
     let url = format!(
         "/admin/forge/database-notifications/{}",
@@ -290,8 +285,7 @@ async fn store(user: &User, title: &str) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn deleting_a_user_deletes_their_notifications(_app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
     store(&ann, "First").await?;
     ann.delete().await?;
     assert_eq!(DatabaseNotification::query().count().await?, 0);
@@ -300,8 +294,7 @@ async fn deleting_a_user_deletes_their_notifications(_app: Application) -> larav
 
 #[laravel::test]
 async fn sending_to_the_database_goes_through_the_channel(_app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
     let notifications = notification::fake();
 
     Notification::new("Export ready")
@@ -328,8 +321,7 @@ async fn sending_to_the_database_goes_through_the_channel(_app: Application) -> 
 
 #[laravel::test]
 async fn an_action_url_with_a_script_scheme_fails_the_send(_app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Editor).await?;
     let notifications = notification::fake();
     let script = || Notification::new("Ready").actions([NotificationAction::new("Open").url("javascript:alert(1)")]);
 

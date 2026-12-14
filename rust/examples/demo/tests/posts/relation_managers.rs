@@ -3,7 +3,7 @@
 
 use app::admin::relation_managers::TagsRelationManager;
 use app::admin::resources::{PostResource, TagResource};
-use app::models::{Post, Tag, User};
+use app::models::{Post, Role, Tag};
 use halogen::Status;
 use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
 use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
@@ -14,7 +14,7 @@ use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, draft, forge};
+use crate::support::{ActingAsStaff, draft, forge, staff};
 
 /// The titles of the records of a manager's table, in its order.
 fn titles(page: &AssertableHalogenPage, prop: &str, title: &str) -> Vec<String> {
@@ -43,7 +43,7 @@ async fn linked(post: &Post) -> laravel::Result<Vec<String>> {
 #[laravel::test]
 async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Tagged").await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -132,7 +132,7 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
 #[laravel::test]
 async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Tagged").await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -178,11 +178,7 @@ async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: 
 #[laravel::test]
 async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     let post = draft(&author, "Tagged").await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -233,12 +229,8 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
 #[laravel::test]
 async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
     let post = draft(&author, "Retagged").await?;
     let mut attached = Vec::new();
     for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
@@ -294,7 +286,7 @@ async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Applicat
 #[laravel::test]
 async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Picked").await?;
     let wasm = create!(Tag {
         publication: &forge,
@@ -358,7 +350,7 @@ async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Applicatio
 #[laravel::test]
 async fn a_tag_typed_on_a_post_that_the_magazine_has_is_the_one_it_takes(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Retagged").await?;
     let rust = create!(Tag {
         publication: &forge,

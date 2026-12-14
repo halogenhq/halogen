@@ -2,7 +2,7 @@
 //! the list's pages.
 
 use app::admin::resources::PostResource;
-use app::models::{Post, Stage, User};
+use app::models::{Post, Role, Stage, User};
 use halogen::Status;
 use halogen::action::{DeleteAction, DeleteBulkAction};
 use halogen::testing::prelude::*;
@@ -12,14 +12,14 @@ use serde_json::Map;
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{Queries, draft, forge};
+use crate::support::{Queries, draft, forge, staff};
 
 #[laravel::test]
 async fn posts_are_created_through_the_model_hooks_and_events(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     use laravel::model::Created;
 
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let events = laravel::event::fake();
 
     app.halogen()
@@ -59,16 +59,8 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     let forge = forge().await?;
     use laravel::model::Updated;
 
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let moderator = User::factory()
-        .has(User::publications, &forge)
-        .moderator()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
+    let moderator = staff(Role::Moderator).await?;
     let post = create!(Post::factory() { user: &author, title: "Old title", excerpt: "Kept" })
         .recycle(&forge)
         .await?;
@@ -159,7 +151,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
     use halogen::ResourceActions;
     use laravel::model::Deleted;
 
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let published = create!(Post::factory().published() { user: &editor })
         .recycle(&forge)
         .await?;
@@ -218,16 +210,8 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
 #[laravel::test]
 async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let viewer = User::factory()
-        .has(User::publications, &forge)
-        .viewer()
-        .create()
-        .await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let viewer = staff(Role::Viewer).await?;
+    let author = staff(Role::Author).await?;
     let draft = draft(&author, "Kept").await?;
 
     app.halogen()
@@ -257,12 +241,8 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
 
     // The create page has no author to choose, and the server ignores one that the input forges.
     let page = app
@@ -304,8 +284,7 @@ async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) 
 
 #[laravel::test]
 async fn create_another_returns_to_a_blank_create_form(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
 
     app.post("/admin/forge/posts?_another=1")
         .json(json!({ "user_id": editor.id, "title": "One of many" }))
@@ -323,7 +302,7 @@ async fn create_another_returns_to_a_blank_create_form(app: Application) -> lara
 #[laravel::test]
 async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let published = create!(Post::factory().published() { user: &editor, title: "Rust tips" })
         .recycle(&forge)
         .await?;
@@ -415,7 +394,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     Post::factory()
         .for_(Post::user, &editor)
         .count(105)
@@ -443,17 +422,9 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
 #[laravel::test]
 async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let ann = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let bob = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Author).await?;
+    let bob = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
     let anns = Post::factory()
         .for_(Post::user, &ann)
         .count(2)
@@ -501,7 +472,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
 #[laravel::test]
 async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Kept").await?;
 
     app.halogen()
@@ -520,7 +491,7 @@ async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let posts = Post::factory()
         .for_(Post::user, &editor)
         .count(4)
@@ -566,7 +537,7 @@ fn post_counts() -> Queries {
 #[laravel::test]
 async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     Post::factory()
         .for_(Post::user, &editor)
         .count(12)
@@ -594,7 +565,7 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
 #[laravel::test]
 async fn posts_that_sort_alike_appear_on_exactly_one_page(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let mut expected = Vec::new();
     for _ in 0..25 {
         expected.push(

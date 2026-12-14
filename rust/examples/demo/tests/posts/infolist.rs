@@ -5,7 +5,7 @@
 
 use app::admin::actions::{ChangeAuthor, Publish};
 use app::admin::resources::PostResource;
-use app::models::{Comment, Post, Role, User};
+use app::models::{Comment, Post, Role};
 use halogen::action::{ActionName, EditAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -13,12 +13,12 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 #[laravel::test]
 async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() {
         user: &editor,
         title: "Hello",
@@ -87,7 +87,7 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
 #[laravel::test]
 async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     create!(Comment::factory() { post: &post, body: "First!" })
         .recycle(&forge)
@@ -130,7 +130,7 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
 async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     local.put("covers/view.png", "pixels").await?;
     let post = create!(Post::factory() { user: &editor, cover: "covers/view.png", cover_licensed: true })
         .recycle(&forge)
@@ -158,7 +158,7 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
 async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor, cover: "covers/cleaned-up.png", cover_licensed: true })
         .recycle(&forge)
         .await?;
@@ -177,7 +177,7 @@ async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> larav
 #[laravel::test]
 async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() {
         user: &editor,
         content: Some("<p>Read <strong>this</strong></p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\">"),
@@ -211,7 +211,7 @@ async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -
 async fn an_articles_private_images_show_by_signed_urls(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     local.put("attachments/diagram.png", "pixels").await?;
     let post = create!(Post::factory() {
         user: &editor,
@@ -240,24 +240,12 @@ async fn an_articles_private_images_show_by_signed_urls(app: Application) -> lar
 #[laravel::test]
 async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let writer = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Author)
-        .create()
-        .await?;
+    let writer = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &writer, fee: Some(1_500_000) })
         .recycle(&forge)
         .await?;
-    let admin = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Admin)
-        .create()
-        .await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
 
     app.halogen()
         .tenant(&forge)
@@ -306,7 +294,7 @@ async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let draft = create!(Post::factory() {
         user: &editor,
         published: false,

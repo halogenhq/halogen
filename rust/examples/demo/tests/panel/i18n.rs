@@ -11,8 +11,8 @@ use laravel::model::create;
 use laravel::notification;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::forge;
+use crate::support::{ActingAsStaff, staff};
 
 const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
 
@@ -89,7 +89,6 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
     let html = app
         .get("/admin/login")
         .header("accept-language", VIETNAMESE)
@@ -101,11 +100,7 @@ async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result
     let html = app.get("/admin/login").await.text();
     assert!(html.contains(r#"<html lang="en" dir="ltr""#), "{html}");
 
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     let response = app
         .post("/admin/login")
         .header("accept-language", "vi")

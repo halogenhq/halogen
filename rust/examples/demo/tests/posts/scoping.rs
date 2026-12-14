@@ -2,7 +2,7 @@
 //! transaction around a post's write.
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role, User};
+use app::models::{Category, Post, Role};
 use halogen::action::{DeleteAction, DeleteBulkAction, EditAction};
 use halogen::testing::prelude::*;
 use halogen::{RecordAbility, Status};
@@ -11,17 +11,13 @@ use laravel::testing::prelude::*;
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, draft, forge, new_post};
+use crate::support::{Masthead, draft, forge, new_post, staff};
 
 #[laravel::test]
 async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let ann = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let bob = User::factory().has(User::publications, &forge).create().await?;
+    let ann = staff(Role::Author).await?;
+    let bob = staff(Role::Editor).await?;
     let anns = draft(&ann, "Ann's").await?;
     let bobs = draft(&bob, "Bob's").await?;
     let bobs_published = create!(Post::factory().published() { user: &bob })
@@ -141,17 +137,9 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
 #[laravel::test]
 async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let viewer = User::factory()
-        .has(User::publications, &forge)
-        .viewer()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let viewer = staff(Role::Viewer).await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
     let published = create!(Post::factory().published() { user: &editor, title: "The news" })
         .recycle(&forge)
         .await?;
@@ -227,7 +215,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
 #[laravel::test]
 async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     draft(&editor, "Taken").await?;
     let post = draft(&editor, "Mine").await?;
     let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
@@ -277,12 +265,8 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
 #[laravel::test]
 async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
     Post::factory()
         .for_(Post::user, &author)
         .count(PostResource::MAX_DRAFTS as usize)
@@ -359,12 +343,8 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
 #[laravel::test]
 async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let contributor = staff(Role::Contributor).await?;
+    let editor = staff(Role::Editor).await?;
     let news = Category::create()
         .publication_id(forge.id)
         .name("News")
@@ -431,16 +411,8 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let contributor = staff(Role::Contributor).await?;
+    let author = staff(Role::Author).await?;
     let pitched = draft(&contributor, "Pitched").await?;
     let forged = |title: &str| json!({ "title": title, "excerpt": "Out", "published": true, "published_at": "2026-12-02T10:00:00Z" });
 
