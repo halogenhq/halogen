@@ -24,7 +24,6 @@ import (
 	"halogenhq.dev/halogen/discussions"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
-	"halogenhq.dev/halogen/internal/discussion"
 )
 
 // memoryDiscussions is a discussions' store in memory, a fixture of a
@@ -197,7 +196,7 @@ func planningPanels(t *testing.T, store *memoryDiscussions) (func(who staffer) *
 	}
 	client := laraveltest.New(t, laravel.Options{
 		Packages:             []laravel.Package{notifications, panel("admin"), panel("write"), renderer},
-		NotificationChannels: []notification.Channel{discussion.NewChannel()},
+		NotificationChannels: []notification.Channel{discussions.NewChannel()},
 	})
 	fake := notificationtest.New(client)
 

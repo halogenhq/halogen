@@ -1,7 +1,6 @@
 // Package discussion holds what a panel's discussions queue outside the
-// panel: the notification of a message to one user, the channel of
-// Laravel's notifications that delivers it, and the rules of a message's
-// mentions, excerpt and timestamps.
+// panel: the notification of a message to one user, how it is delivered,
+// and the rules of a message's mentions, excerpt and timestamps.
 package discussion
 
 import (
@@ -15,7 +14,6 @@ import (
 	"time"
 	"unicode"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/notification"
 
 	"halogenhq.dev/halogen/internal/safeurl"
@@ -23,7 +21,7 @@ import (
 )
 
 // Channel is the name of the notification channel that delivers the
-// discussions' notifications, which package discussions registers once.
+// discussions' notifications, which discussions.NewChannel returns.
 const Channel = "halogen.discussion"
 
 const (
@@ -76,14 +74,6 @@ func (n Notification) Messages(any) (notification.Messages, error) {
 // open the panel, belongs to the tenant and may read the discussion. The
 // root package sets it as it loads.
 var Deliver func(ctx context.Context, user string, d Delivery) error
-
-// NewChannel returns the notification channel of the discussions, which
-// delivers each queued notification with Deliver.
-func NewChannel() notification.Channel {
-	return notification.NewChannel(Channel, func(user auth.Authenticatable) string { return user.AuthIdentifier() }, func(ctx context.Context, user string, d Delivery) error {
-		return Deliver(ctx, user, d)
-	})
-}
 
 // Excerpt returns the start of body, on one line, cut at 140 characters.
 func Excerpt(body string) string {

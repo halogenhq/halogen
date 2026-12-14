@@ -23,7 +23,9 @@ import (
 // DiscussionStore is the table of the panel's discussions, which package
 // discussions implements over the application's database: the messages of
 // one context, a record of a resource or a page, and the users who write and
-// read them. A key is a user's key as text.
+// read them. A key is a user's key as text. An application that implements
+// its own registers discussions.NewChannel once, which delivers the
+// messages' notifications.
 type DiscussionStore[U auth.Authenticatable] interface {
 	// IsRegistered reports whether the application lists the store among
 	// its packages, which delivers its notifications.

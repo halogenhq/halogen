@@ -35,7 +35,7 @@ The paths below start at the module root. Use the public packages for applicatio
 | `auth` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
 | `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
 | `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
-| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage` |
+| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
 | `doctor` | The report returned by a panel checkup |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
@@ -67,7 +67,7 @@ Use `halogen.NewPanel` to build a Laravel package. It registers its own routes a
 
 A table source lists rows. A record store implements the interfaces for the operations it offers. For example, `StoreUpdater` receives the key, version, validated form data and user. It returns a `Stored` result so the caller can distinguish a save from a stale edit.
 
-Each store of an optional feature is an interface of the root package that the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application can pass its own implementation instead.
+Each store of an optional feature is an interface of the root package that the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application can pass its own implementation instead. An application's own `DiscussionStore` registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, so that the queue can deliver the messages' notifications. A nil store, such as a `*savedviews.Views` left unset, leaves its feature off.
 
 ## Declarations and builders [#the-macros]
 

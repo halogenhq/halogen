@@ -59,6 +59,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/notification"
 	"go.laravel.com/str"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -128,6 +129,17 @@ func (d *Discussions[U]) Search(columns ...string) *Discussions[U] {
 	return d
 }
 
+// NewChannel returns the channel of Laravel's notifications that delivers
+// the discussions' notifications through their panel, which checks each
+// reader's access again. Discussions registers it. An application that keeps
+// its discussions in a halogen.DiscussionStore of its own registers it once,
+// in its store's package or in laravel.Options.NotificationChannels.
+func NewChannel() notification.Channel {
+	return notification.NewChannel(discussion.Channel, func(user auth.Authenticatable) string { return user.AuthIdentifier() }, func(ctx context.Context, user string, d discussion.Delivery) error {
+		return discussion.Deliver(ctx, user, d)
+	})
+}
+
 // Register adds the channel that delivers the discussions' notifications.
 func (d *Discussions[U]) Register(app *laravel.Registrar) error {
 	if d.table == "" {
@@ -136,7 +148,7 @@ func (d *Discussions[U]) Register(app *laravel.Registrar) error {
 	if len(d.search) == 0 {
 		return errors.New("discussions: Search names at least one of the users' columns, such as \"name\"")
 	}
-	app.NotificationChannels(discussion.NewChannel())
+	app.NotificationChannels(NewChannel())
 	d.registered.Store(true)
 
 	return nil
