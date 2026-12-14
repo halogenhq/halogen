@@ -23,8 +23,12 @@ import (
 
 // Render renders page with keyed, the props whose names the page learns as
 // it renders, such as widget:{name} and relationManager:{name}, which no
-// field of page can name. It names page's fields as inertia.RenderPage does.
+// field of page can name, and with inertia.RenderPage when it has none. It
+// names page's fields as inertia.RenderPage does.
 func Render(page inertia.Page, keyed inertia.Props) *web.Response {
+	if len(keyed) == 0 {
+		return inertia.RenderPage(page)
+	}
 	// Goes once RenderPage sends keyed props (the roadmap's LG22).
 	props := inertia.Props{}
 	for field, value := range reflect.Indirect(reflect.ValueOf(page)).Fields() {
