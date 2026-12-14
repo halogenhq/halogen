@@ -6,67 +6,19 @@ use halogen::custom::CustomPage;
 use halogen::form::Form;
 use halogen::i18n::Label;
 use halogen::testing::prelude::*;
-use halogen::{AbilitySubject, AssetModule, Page, Panel, PolicyAbility, Renderer, any_user, schema};
-use laravel::auth::{Access, Authenticatable, UserProvider, policy};
-use laravel::embed::Embedded;
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use halogen::{AbilitySubject, AssetModule, Page, Panel, PolicyAbility, any_user};
+use laravel::auth::{Access, policy};
 use laravel::testing::prelude::*;
-use serde::Serialize;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize)]
-pub struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
+use support::User;
+use support::renderer::Fixture;
 
 /// A user whom the hook denies the report.
-const DENIED: User = User { id: 7 };
+const DENIED: User = User::new(7, "Ada");
 /// A user whom the hook leaves to the policy.
-const DECIDED_BY_POLICY: User = User { id: 8 };
+const DECIDED_BY_POLICY: User = User::new(8, "Bob");
 
 struct ReportPolicy;
 
@@ -138,22 +90,8 @@ fn panel() -> Panel<User> {
         .authorize_with(denies_the_report)
 }
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel());
-        })
-}
-
 fn create() -> Application {
-    configure().create()
+    support::create(panel())
 }
 
 #[laravel::test(app = create)]

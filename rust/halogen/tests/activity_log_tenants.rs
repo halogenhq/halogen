@@ -1,17 +1,9 @@
-//! The activity log under tenants and in two panels, which the reference app gains with The Anvil and
-//! the contributors' portal (P16 T16.9, T16.10): an entry records the tenant that its write ran
-//! under, to which the Activity page keeps the entries of a record that is gone, and the test kit
-//! reads the log of the panel that a test's requests go to. The library's archive is the opt-out
-//! that no resource of the reference app takes: a resource `without_activity_log` records nothing
-//! and shows no timeline.
-//!
-//! A panel's tenants are models, which this fixture without a database has none of, so a middleware
-//! of the fixture's names the tenant from a header, in the hidden context value that the panel's
-//! tenant middleware fills.
+//! Two panels share a library. Each chooses its own actions and keeps its own activity log.
+//! The archive opts out of logging and has no timeline.
 
 use std::sync::Mutex;
 
-use halogen::action::DeleteAction;
+use halogen::action::{Actions, BulkActions, DeleteAction};
 use halogen::activity_log::{
     ActivityLogStore, ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity,
 };
@@ -19,93 +11,20 @@ use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Panel, PanelId, Renderer, Row, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
-use laravel::http::{Middleware, Next};
+use halogen::{
+    Action, ActionDefinition, ActionResult, Admin, BulkCollectionAction, Panel, PanelId, ResourcePage, Row, Status,
+    any_user, is_panel, schema,
+};
+use laravel::auth::Access;
 use laravel::inertia::ScrollMetadata;
-use laravel::prelude::*;
+use laravel::testing::prelude::*;
 use serde::Serialize;
+use serde_json::Value;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-/// An editor of both publications, who deletes images and reads the log.
-const EDITOR: User = User { id: 1 };
-
-/// The contributors' panel beside the panel `Admin`.
-pub struct Write;
-
-impl PanelId for Write {
-    const ID: &'static str = "write";
-}
-
-/// The header that names the request's tenant, by its key.
-const TENANT_HEADER: &str = "x-tenant";
-
-/// Names the request's tenant from [`TENANT_HEADER`], as the panel's tenant middleware does once it
-/// has found the tenant and checked that the user belongs to it.
-struct NameTenant;
-
-impl Middleware for NameTenant {
-    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        if let Some(tenant) = request
-            .headers()
-            .get(TENANT_HEADER)
-            .and_then(|value| value.to_str().ok())
-        {
-            laravel::context::add_hidden("halogen.tenant", tenant);
-        }
-        Ok(next.run(request).await)
-    }
-}
+use support::renderer::Fixture;
+use support::{EDITOR, User, WRITER, Write};
 
 /// An image of the library, whose name is its key.
 #[derive(Debug, Clone, PartialEq, Serialize, Row)]
@@ -178,6 +97,77 @@ impl ImagePolicy {
     }
 }
 
+static FEATURED: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+/// Features an image on the website's front page: one definition, written once for every resource of
+/// the library's images, with its authorization and its toast the same in each panel.
+#[derive(Action)]
+pub struct Feature;
+
+impl<R: halogen::ModelResource<Model = Image, User = User>> Action<R> for Feature {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
+        definition.label("Feature").icon(schema::Icon::Star)
+    }
+
+    async fn authorize(user: &User, _image: &Image) -> laravel::Result<Access> {
+        Ok(match user.is_editor {
+            true => Access::allow(),
+            false => Access::deny("Only the staff features images."),
+        })
+    }
+
+    async fn handle(_image: &mut Image, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        let panel = match is_panel::<Write>() {
+            true => Write::ID,
+            false => Admin::ID,
+        };
+        FEATURED.lock().unwrap().push(panel);
+        Ok(ActionResult::success("Featured."))
+    }
+}
+
+/// Retires an image from the library, which only the staff's panel offers.
+#[derive(Action)]
+pub struct Retire;
+
+impl Action<ImageResource> for Retire {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
+        definition.label("Retire")
+    }
+
+    async fn authorize(_user: &User, _image: &Image) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_image: &mut Image, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Retired."))
+    }
+}
+
+/// Shortlists the selected images, which only the staff's panel offers on the selection.
+#[derive(Action)]
+pub struct Shortlist;
+
+impl BulkCollectionAction<ImageResource> for Shortlist {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
+        definition.label("Shortlist")
+    }
+
+    async fn authorize(_user: &User, _image: &Image) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(_images: &mut [Image], _user: &User, _input: &()) -> laravel::Result<ActionResult> {
+        Ok(ActionResult::success("Shortlisted."))
+    }
+}
+
 #[halogen::resource(
     store = Library,
     policy = ImagePolicy,
@@ -194,6 +184,23 @@ impl ImageResource {
 
     fn table(table: Table<Image>) -> Table<Image> {
         table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .in_panel::<Admin>(|actions| actions.add::<Feature>().add::<Retire>())
+            .in_panel::<Write>(|actions| {
+                actions
+                    .add_with::<Feature>(|action| action.label("Suggest for the cover").color(schema::Color::Success))
+            })
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.in_panel::<Admin>(|actions| actions.add_collection::<Shortlist>())
+    }
+
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<DeleteAction>()
     }
 }
 
@@ -215,6 +222,10 @@ impl ArchiveResource {
 
     fn table(table: Table<Image>) -> Table<Image> {
         table.columns((TextColumn::new(Image::name),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Feature>().add::<DeleteAction>()
     }
 }
 
@@ -304,9 +315,7 @@ impl ActivityLogStore<User> for Log {
 fn admin() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
-        .middleware(NameTenant)
         .resource::<ImageResource>()
-        .resource::<ArchiveResource>()
         .activity_log::<Log>()
 }
 
@@ -316,21 +325,16 @@ fn write() -> Panel<User, Write> {
         .path("/write")
         .renderer::<Fixture>()
         .resource::<ImageResource>()
+        .resource::<ArchiveResource>()
         .activity_log::<Log>()
 }
 
 fn create() -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    support::configure(admin())
         .with_services(|app| {
-            app.instance(Users);
             app.instance(Library::default());
         })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
         .with_providers(|providers| {
-            providers.add(admin());
             providers.add(write());
         })
         .create()
@@ -353,31 +357,16 @@ fn each_panel_boots() {
 }
 
 #[laravel::test(app = create)]
-async fn an_entry_records_the_tenant_that_its_write_ran_under(app: Application) {
-    hold(&app, &["forge.jpg", "anvil.jpg", "shared.jpg"]).await;
-    for (image, tenant) in [
-        ("forge.jpg", Some("forge")),
-        ("anvil.jpg", Some("anvil")),
-        ("shared.jpg", None),
-    ] {
-        let mut request = app.halogen().call_action::<ImageResource, DeleteAction>(image, ());
-        if let Some(tenant) = tenant {
-            request = request.header(TENANT_HEADER, tenant);
-        }
-        request.acting_as(&EDITOR).await.assert_redirect();
-    }
-
+async fn a_test_reads_the_log_of_the_panel_that_its_requests_go_to(app: Application) {
+    hold(&app, &["shared.jpg", "portal.jpg"]).await;
     app.halogen()
-        .assert_activity_logged::<ImageResource>("forge.jpg", |entry| entry.tenant.as_deref() == Some("forge"))
-        .await;
+        .call_action::<ImageResource, DeleteAction>("shared.jpg", ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
     app.halogen()
         .assert_activity_logged::<ImageResource>("shared.jpg", |entry| entry.tenant.is_none())
         .await;
-}
-
-#[laravel::test(app = create)]
-async fn a_test_reads_the_log_of_the_panel_that_its_requests_go_to(app: Application) {
-    hold(&app, &["portal.jpg"]).await;
     app.halogen()
         .panel::<Write>()
         .call_action::<ImageResource, DeleteAction>("portal.jpg", ())
@@ -398,23 +387,151 @@ async fn a_resource_without_activity_log_records_nothing_and_shows_no_timeline(a
     hold(&app, &["logged.jpg", "archived.jpg"]).await;
     let logged = app
         .halogen()
+        .panel::<Write>()
         .show::<ImageResource>("logged.jpg")
         .acting_as(&EDITOR)
         .await;
     logged.assert_halogen().equals("hasActivity", true);
     let archived = app
         .halogen()
+        .panel::<Write>()
         .show::<ArchiveResource>("archived.jpg")
         .acting_as(&EDITOR)
         .await;
     archived.assert_halogen().missing("hasActivity").missing("activity");
 
     app.halogen()
+        .panel::<Write>()
         .call_action::<ArchiveResource, DeleteAction>("archived.jpg", ())
         .acting_as(&EDITOR)
         .await
         .assert_redirect();
     app.halogen()
+        .panel::<Write>()
         .assert_activity_not_logged::<ArchiveResource>("archived.jpg")
         .await;
+}
+
+/// The labels of the actions that a prop lists, in groups or not.
+fn labels(page: &AssertableHalogenPage, prop: &str) -> Vec<String> {
+    fn walk(items: &[Value], labels: &mut Vec<String>) {
+        for item in items {
+            match item["group"].as_array() {
+                Some(group) => walk(group, labels),
+                None => labels.extend(item["label"].as_str().map(str::to_owned)),
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(
+        page.prop(prop).and_then(Value::as_array).map_or(&[][..], Vec::as_slice),
+        &mut found,
+    );
+    found
+}
+
+#[laravel::test(app = create)]
+async fn each_panel_shows_the_action_as_it_configures_it(app: Application) {
+    hold(&app, &["cover"]).await;
+    assert_eq!(
+        ImageResource::url(ResourcePage::View("cover")).unwrap(),
+        "http://localhost/admin/media/cover"
+    );
+    assert_eq!(
+        ImageResource::url_in::<Write>(ResourcePage::View("cover")).unwrap(),
+        "http://localhost/write/media/cover"
+    );
+    app.get("/write/media").acting_as(&EDITOR).await.assert_ok();
+    let staff = app
+        .halogen()
+        .index::<ImageResource>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    assert_eq!(labels(&staff, "resource.table.recordActions"), ["Feature", "Retire"]);
+    assert_eq!(labels(&staff, "resource.table.toolbarActions"), ["Shortlist"]);
+
+    let contributors = app
+        .halogen()
+        .panel::<Write>()
+        .index::<ImageResource>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    assert_eq!(
+        labels(&contributors, "resource.table.recordActions"),
+        ["Suggest for the cover"]
+    );
+    assert!(labels(&contributors, "resource.table.toolbarActions").is_empty());
+}
+
+#[laravel::test(app = create)]
+async fn one_test_runs_the_same_action_in_each_panel(app: Application) {
+    hold(&app, &["cover"]).await;
+
+    app.halogen()
+        .call_action::<ImageResource, Feature>("cover", ())
+        .acting_as(&EDITOR)
+        .from("/admin/media")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Featured.");
+    app.halogen()
+        .panel::<Write>()
+        .call_action::<ImageResource, Feature>("cover", ())
+        .acting_as(&EDITOR)
+        .from("/write/media")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Featured.");
+    app.halogen()
+        .panel::<Write>()
+        .call_action::<ArchiveResource, Feature>("cover", ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    assert_eq!(*FEATURED.lock().unwrap(), ["admin", "write", "write"]);
+
+    app.halogen()
+        .call_action::<ImageResource, Feature>("cover", ())
+        .acting_as(&WRITER)
+        .await
+        .assert_forbidden();
+    app.halogen()
+        .panel::<Write>()
+        .call_action::<ImageResource, Feature>("cover", ())
+        .acting_as(&WRITER)
+        .await
+        .assert_forbidden();
+}
+
+#[laravel::test(app = create)]
+async fn a_run_posted_to_a_panel_that_didnt_add_the_action_is_not_found(app: Application) {
+    hold(&app, &["cover"]).await;
+    app.halogen()
+        .call_action::<ImageResource, Retire>("cover", ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect();
+    app.halogen()
+        .panel::<Write>()
+        .call_action::<ImageResource, Retire>("cover", ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_not_found();
+    app.halogen()
+        .panel::<Write>()
+        .call_bulk_collection_action::<ImageResource, Shortlist>(["cover"], ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_not_found();
+    app.halogen()
+        .call_action::<ArchiveResource, Feature>("cover", ())
+        .acting_as(&EDITOR)
+        .await
+        .assert_not_found();
 }

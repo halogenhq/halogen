@@ -128,6 +128,39 @@ async fn a_mention_notifies_only_those_who_may_read_the_post_and_names_the_other
 }
 
 #[laravel::test]
+async fn a_mention_requires_membership_at_posting_and_delivery(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let (writer, reviewer, post) = in_review().await?;
+    let outsider = User::factory().editor().create().await?;
+    let notifications = notification::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .post_message::<PostResource>(
+            post.id,
+            MessageInput::new("Who reviews the firmware story?")
+                .mention(&reviewer)
+                .mention(&outsider),
+        )
+        .acting_as_staff(&writer)
+        .await
+        .assert_status(201);
+    notifications.assert_not_notified(&outsider);
+    notifications.assert_discussion_notified(&reviewer);
+
+    forge.users().detach(&reviewer).await?;
+    notifications.deliver_discussion_notification(&reviewer).await?;
+    assert_eq!(
+        DatabaseNotification::query()
+            .filter(DatabaseNotification::user_id.eq(reviewer.id))
+            .count()
+            .await?,
+        0
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;

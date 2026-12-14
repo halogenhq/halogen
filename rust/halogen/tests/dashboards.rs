@@ -2,68 +2,17 @@
 //! and the dashboards that its boot refuses: one at a slug without a title, one beside a `home_url`,
 //! and one whose widget is placed on a resource's page.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use halogen::testing::prelude::*;
 use halogen::widgets::{Context, StatsOverviewWidget, Widget, WidgetPage, Widgets};
-use halogen::{Dashboard, Panel, PanelPage, Renderer, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use halogen::{Dashboard, Panel, PanelPage, any_user};
 use laravel::testing::prelude::*;
-use serde::Serialize;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
+use support::renderer::Fixture;
+use support::{User, boot_report};
 
-#[derive(Clone, Serialize)]
-struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-const USER: User = User { id: 1 };
+const USER: User = User::new(1, "Ann");
 
 /// A widget without figures.
 #[derive(Widget)]
@@ -155,28 +104,8 @@ fn panel() -> Panel<User> {
         .home_url("/admin/reports")
 }
 
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel());
-        })
-}
-
 fn create() -> Application {
-    configure().create()
-}
-
-/// The report that `panel` fails to boot with.
-fn boot_report(panel: &Panel<User>) -> String {
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
-    *panic.downcast::<String>().expect("the report")
+    support::create(panel())
 }
 
 #[test]

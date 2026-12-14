@@ -3,7 +3,6 @@
 //! script without a credential, its problems, its limits, the boot's refusals, and its OpenAPI
 //! document, validated as OpenAPI 3.1.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -14,11 +13,9 @@ use halogen::events::{AuthorizationDenied, Origin};
 use halogen::form::{Form, Operation, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionResult, Input, Page, Panel, PanelPage, Renderer, any_user, schema};
+use halogen::{Action, ActionResult, Input, Page, Panel, PanelPage, any_user};
 use jsonschema::{Draft, Registry};
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
+use laravel::auth::Access;
 use laravel::model::model;
 use laravel::rate_limit::Limit;
 use laravel::testing::prelude::*;
@@ -26,56 +23,10 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize, Deserialize)]
-pub struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-const EDITOR: User = User { id: 1 };
+use support::renderer::Fixture;
+use support::{EDITOR, User, boot_report};
 
 /// The personal access tokens, as a host's table keeps them: the user's key, the token and its hash.
 static TOKENS: Mutex<Vec<(i64, PersonalAccessToken, String)>> = Mutex::new(Vec::new());
@@ -111,7 +62,7 @@ impl AccessTokenStore<User> for AccessTokens {
             .iter()
             .find(|(_, token, _)| token.id == id)
             .map(|(owner, token, hash)| TokenCredential {
-                user: User { id: *owner },
+                user: User { id: *owner, ..EDITOR },
                 token: token.clone(),
                 token_hash: hash.clone(),
             }))
@@ -281,33 +232,12 @@ fn beside_pages() -> Panel<User> {
         .api(Api::new().action::<Reindex>())
 }
 
-fn app_with(panel: fn() -> Panel<User>) -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(move |providers| {
-            providers.add(panel());
-        })
-        .create()
-}
-
 fn api_only_app() -> Application {
-    app_with(api_only)
+    support::create(api_only())
 }
 
 fn beside_pages_app() -> Application {
-    app_with(beside_pages)
-}
-
-/// The boot's report of `panel`.
-fn boot_report(panel: &Panel<User>) -> String {
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
-    *panic.downcast::<String>().expect("the report")
+    support::create(beside_pages())
 }
 
 #[test]

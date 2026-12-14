@@ -3,8 +3,6 @@
 //! Content Security Policy or a widget of the home dashboard keeps the host's own, and one that sets a
 //! setting of one value that the host or another plugin set fails the boot, which names it.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use halogen::auth::{
     Challenge, ChallengeInput, MultiFactorAuthentication, MultiFactorAuthenticationProvider, Prepared,
 };
@@ -15,66 +13,18 @@ use halogen::testing::prelude::*;
 use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, Widgets};
 use halogen::{
     Colors, Dashboard, Density, HasLabel, Icon, NavigationGroup, NavigationItem, Page, Panel, PanelId, PanelPage,
-    PanelUser, Plugin, Renderer, ThemeMode, any_user, schema,
+    PanelUser, Plugin, ThemeMode, any_user, schema,
 };
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::foundation::ApplicationBuilder;
-use laravel::hash::PasswordHash;
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
-use serde::Serialize;
 use serde_json::Value;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
+use support::renderer::Fixture;
+use support::{User, boot_report};
 
-#[derive(Clone, Serialize)]
-struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-const USER: User = User { id: 1 };
+const USER: User = User::new(1, "Ann");
 
 /// The groups of the sidebar.
 #[derive(Clone, Copy, HasLabel)]
@@ -101,7 +51,7 @@ impl MultiFactorAuthenticationProvider<User> for Codes {
     }
 
     fn find_user<'a>(&'a self, id: i64) -> BoxFuture<'a, Option<User>> {
-        Box::pin(async move { Ok(Some(User { id })) })
+        Box::pin(async move { Ok(Some(User { id, ..USER })) })
     }
 
     fn prepare<'a>(&'a self, _challenge: Challenge<'a, User>) -> BoxFuture<'a, Prepared> {
@@ -334,33 +284,13 @@ fn host<D: Dashboard<User = User>>() -> Panel<User> {
         })
 }
 
-fn configure(panel: Panel<User>) -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
-        .with_providers(|providers| {
-            providers.add(panel);
-        })
-}
-
 fn create() -> Application {
-    configure(panel()).create()
+    support::create(panel())
 }
 
 /// The application whose home dashboard leaves the plugin's widget out.
 fn create_quiet() -> Application {
-    configure(host::<Quiet>().plugin::<Extras>()).create()
-}
-
-/// The report that `panel` fails to boot with.
-fn boot_report(panel: &Panel<User>) -> String {
-    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
-    *panic.downcast::<String>().expect("the report")
+    support::create(host::<Quiet>().plugin::<Extras>())
 }
 
 /// The sidebar's group of `label`.

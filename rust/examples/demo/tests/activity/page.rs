@@ -259,6 +259,10 @@ async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> 
             .acting_as_staff(&admin)
             .await
             .assert_redirect();
+        app.halogen()
+            .tenant(title)
+            .assert_activity_logged::<PostResource>(post.id, |entry| entry.tenant == Some(title.id.to_string()))
+            .await;
     }
 
     // Each post is gone, with no record left to check its title against: an entry keeps the title that it

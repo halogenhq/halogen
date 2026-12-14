@@ -3,127 +3,17 @@
 //! that the user doesn't belong to is a `404`, the panel's own path leads to the default tenant's
 //! host, and the panel's own pages stay on `APP_URL`'s host.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use halogen::form::Form;
-use halogen::macro_support::HasKey;
 use halogen::testing::prelude::*;
-use halogen::{HasTenants, Page, Panel, PanelPage, Renderer, Tenant, any_user, schema};
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
-use laravel::routing::RouteModel;
+use halogen::{Page, Panel, PanelPage, any_user};
+use laravel::auth::Access;
 use laravel::testing::prelude::*;
-use laravel::url::RouteParam;
-use serde::Serialize;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Clone, Serialize)]
-pub struct User {
-    id: i64,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
-
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-/// An editor of The Forge alone.
-const EDITOR: User = User { id: 1 };
-
-/// A publication, found by its slug, its route key, which names its host.
-#[derive(Debug, Clone, Serialize)]
-pub struct Publication {
-    id: i64,
-    slug: &'static str,
-    name: &'static str,
-}
-
-const FORGE: Publication = Publication {
-    id: 1,
-    slug: "forge",
-    name: "The Forge",
-};
-const ANVIL: Publication = Publication {
-    id: 2,
-    slug: "anvil",
-    name: "The Anvil",
-};
-
-impl RouteModel for Publication {
-    const PARAMETER: &'static str = "tenant";
-    type Key = String;
-
-    async fn find(slug: String) -> laravel::Result<Option<Self>> {
-        Ok([FORGE, ANVIL].into_iter().find(|publication| publication.slug == slug))
-    }
-}
-
-impl RouteParam for Publication {
-    fn to_route_param(&self) -> String {
-        self.slug.to_owned()
-    }
-}
-
-impl HasKey for Publication {
-    type Key = i64;
-
-    const KEY_COLUMN: &'static str = "id";
-}
-
-impl Tenant for Publication {
-    fn name(&self) -> String {
-        self.name.to_owned()
-    }
-}
-
-impl HasTenants<Publication> for User {
-    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
-        Ok(vec![FORGE])
-    }
-
-    async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
-        Ok(publication.id == FORGE.id)
-    }
-}
+use support::renderer::Fixture;
+use support::tenants::{FORGE, Publication};
+use support::{EDITOR, User, Write, boot_report};
 
 /// The masthead of the publication that the host names.
 struct Masthead;
@@ -158,26 +48,19 @@ fn panel() -> Panel<User> {
 }
 
 fn create() -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
+    support::configure(panel())
         .with_providers(|providers| {
-            providers.add(panel());
+            providers.add(
+                Panel::new(any_user::<User>)
+                    .id::<Write>()
+                    .path("/write")
+                    .renderer::<Fixture>()
+                    .tenant::<Publication>()
+                    .tenant_route_prefix("publication")
+                    .page::<Masthead>(),
+            );
         })
         .create()
-}
-
-/// The boot report of `panel`, which must fail to boot.
-fn report(panel: &Panel<User>) -> String {
-    *catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel)))
-        .expect_err("the panel boots")
-        .downcast::<String>()
-        .expect("the report")
 }
 
 #[test]
@@ -187,7 +70,7 @@ fn a_panel_with_tenant_domains_boots() {
 
 #[test]
 fn a_tenant_domain_is_a_host_with_one_tenant_label() {
-    let report = report(&panel().tenant_domain("https://{tenant}.example.com"));
+    let report = boot_report(&panel().tenant_domain("https://{tenant}.example.com"));
     assert!(
         report.contains("its tenant domain `https://{tenant}.example.com` isn't a host with one `{tenant}` label"),
         "{report}"
@@ -196,7 +79,7 @@ fn a_tenant_domain_is_a_host_with_one_tenant_label() {
 
 #[test]
 fn a_tenant_domain_takes_nothing_that_shapes_a_path() {
-    let report = report(&panel().tenant_route_prefix("publication"));
+    let report = boot_report(&panel().tenant_route_prefix("publication"));
     assert!(
         report.contains("where `tenant_route_prefix` has no path to shape"),
         "{report}"
@@ -208,8 +91,31 @@ fn a_tenant_domain_needs_tenants() {
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .tenant_domain("{tenant}.example.com");
-    let report = report(&panel);
+    let report = boot_report(&panel);
     assert!(report.contains("it sets `tenant_domain` without tenants"), "{report}");
+}
+
+#[laravel::test(app = create)]
+async fn a_path_prefix_applies_only_to_the_panel_that_sets_it(app: Application) {
+    app.get("/write")
+        .acting_as(&EDITOR)
+        .await
+        .assert_redirect_to("/write/publication/forge");
+    app.halogen()
+        .panel::<Write>()
+        .tenant(&FORGE)
+        .page::<Masthead>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok();
+    app.get("/write/publication/forge/masthead")
+        .acting_as(&EDITOR)
+        .await
+        .assert_ok();
+    app.get("/write/publication/anvil/masthead")
+        .acting_as(&EDITOR)
+        .await
+        .assert_not_found();
 }
 
 #[laravel::test(app = create)]

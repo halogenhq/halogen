@@ -5,10 +5,12 @@
 
 use app::models::{Role, User};
 use app::write::{DraftResource, Write};
+use halogen::events::Registered;
+use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
-use laravel::auth::VerificationEmail;
-use laravel::mail;
+use laravel::auth::{MustVerifyEmail, VerificationEmail};
 use laravel::testing::prelude::*;
+use laravel::{event, mail};
 
 use crate::support::forge;
 
@@ -60,6 +62,7 @@ async fn the_sign_ups_login_link_leads_a_returning_writer_to_the_magazines_login
 
 #[laravel::test]
 async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
     let mail = mail::fake();
 
     let signed_up = app.post("/write/register").json(lan()).await;
@@ -68,9 +71,15 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
         .filter(User::email.eq("lan@example.com"))
         .first_or_fail()
         .await?;
+    assert_security_event::<Registered>(&events, |event| event.actor == json!(lan.id));
+    app.get("/write")
+        .with_cookies_from(&signed_up)
+        .await
+        .assert_redirect_to("/write/verify-email");
     assert_eq!(lan.role, Role::Contributor);
     assert_eq!(lan.locale, "vi");
     assert!(lan.email_verified_at.is_none());
+    assert!(!lan.has_verified_email());
     assert!(
         lan.publications().get().await?.is_empty(),
         "an editor adds them to a title"
@@ -116,6 +125,19 @@ async fn a_new_writer_writes_in_the_portal_once_verified_and_added_to_a_title(ap
         .await
         .assert_halogen()
         .assert_count_table_records(0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_mismatched_password_creates_no_account(app: Application) -> laravel::Result<()> {
+    let mut input = lan();
+    input["email"] = json!("lan@example.com");
+    input["password_confirmation"] = json!("another passphrase");
+    app.post("/write/register")
+        .json(input)
+        .await
+        .assert_invalid(&["password"]);
+    assert!(User::first_where(User::email.eq("lan@example.com")).await?.is_none());
     Ok(())
 }
 

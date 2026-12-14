@@ -1,57 +1,25 @@
-//! Discussions under two panels and under tenants, which the reference app gains with its
-//! contributors' portal beside the staff's panel and The Anvil beside The Forge (P16 T16.12): a
-//! page's discussion is keyed under its tenant, so that each tenant has a thread of its own, and each
-//! panel delivers its own discussions' notifications, under its own access rule, with links into
-//! itself under the tenant. A notification reaches only a user who still belongs to the tenant as the
-//! queue delivers it.
+//! Each panel delivers its own page discussions under the current publication.
 
 use std::sync::Mutex;
 
 use halogen::discussions::{ContextRef, NewMessage, StoredMessage};
 use halogen::form::Form;
-use halogen::macro_support::HasKey;
 use halogen::testing::prelude::*;
 use halogen::{
-    Database, DatabaseNotificationPage, DatabaseNotificationStore, DiscussionChannel, DiscussionStore, HasTenants,
-    NotifiableKey, Page, Panel, PanelId, PanelPage, Renderer, Tenant, any_user, schema,
+    Database, DatabaseNotificationPage, DatabaseNotificationStore, DiscussionChannel, DiscussionStore, NotifiableKey,
+    Page, Panel, PanelPage, any_user, schema,
 };
-use laravel::auth::{Access, Authenticatable, UserProvider};
-use laravel::embed::Embedded;
-use laravel::hash::PasswordHash;
+use laravel::auth::Access;
 use laravel::inertia::ScrollMetadata;
 use laravel::notification::{self, Receives};
 use laravel::prelude::*;
-use laravel::routing::RouteModel;
-use laravel::url::RouteParam;
-use serde::Serialize;
 use serde_json::Value;
 
-#[path = "support/renderer/mod.rs"]
-mod renderer;
+pub mod support;
 
-use renderer::Fixture;
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct User {
-    id: i64,
-    name: &'static str,
-}
-
-impl Authenticatable for User {
-    type Id = i64;
-
-    fn auth_id(&self) -> i64 {
-        self.id
-    }
-
-    fn auth_password(&self) -> Option<&PasswordHash> {
-        None
-    }
-
-    fn remember_token(&self) -> Option<&str> {
-        None
-    }
-}
+use support::renderer::Fixture;
+use support::tenants::{ANVIL, FORGE, PUBLISHER, Publication};
+use support::{User, WRITER, Write};
 
 impl Receives<DiscussionChannel> for User {
     fn route(&self) -> Option<NotifiableKey> {
@@ -65,118 +33,8 @@ impl Receives<Database> for User {
     }
 }
 
-/// The session guard's provider, which finds no user: each request is sent `acting_as` its user.
-struct Users;
-
-impl UserProvider for Users {
-    type User = User;
-
-    async fn find(&self, _id: &i64) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn find_for_login(&self, _login: &str) -> laravel::Result<Option<User>> {
-        Ok(None)
-    }
-
-    async fn update_password(&self, _user: &User, _password: &PasswordHash) -> laravel::Result<()> {
-        Ok(())
-    }
-
-    async fn update_remember_token(&self, _user: &User, _token: &str) -> laravel::Result<()> {
-        Ok(())
-    }
-}
-
-/// An editor of both publications, who works in both panels.
-const EDITOR: User = User { id: 1, name: "Ann" };
-/// A writer of The Forge, whom the contributors' panel lets in too.
-const WRITER: User = User { id: 2, name: "Bao" };
-/// A member of The Forge's staff alone, whom the contributors' panel keeps out.
-const STAFF: User = User { id: 3, name: "Chi" };
-/// A freelancer of The Forge, whom an editor takes off the publication.
-const FREELANCER: User = User { id: 4, name: "Dung" };
-
-const USERS: [User; 4] = [EDITOR, WRITER, STAFF, FREELANCER];
-
-/// A publication, found by its slug, its route key.
-#[derive(Debug, Clone, Serialize)]
-pub struct Publication {
-    id: i64,
-    slug: &'static str,
-    name: &'static str,
-}
-
-const FORGE: Publication = Publication {
-    id: 1,
-    slug: "forge",
-    name: "The Forge",
-};
-const ANVIL: Publication = Publication {
-    id: 2,
-    slug: "anvil",
-    name: "The Anvil",
-};
-
-impl RouteModel for Publication {
-    const PARAMETER: &'static str = "tenant";
-    type Key = String;
-
-    async fn find(slug: String) -> laravel::Result<Option<Self>> {
-        Ok([FORGE, ANVIL].into_iter().find(|publication| publication.slug == slug))
-    }
-}
-
-impl RouteParam for Publication {
-    fn to_route_param(&self) -> String {
-        self.slug.to_owned()
-    }
-}
-
-impl HasKey for Publication {
-    type Key = i64;
-
-    const KEY_COLUMN: &'static str = "id";
-}
-
-impl Tenant for Publication {
-    fn name(&self) -> String {
-        self.name.to_owned()
-    }
-}
-
-/// Who works for which publication, by the keys of the user and of the publication.
-const MEMBERSHIPS: [(i64, i64); 5] = [(1, 1), (1, 2), (2, 1), (3, 1), (4, 1)];
-
-/// The memberships that an editor ended since, shared by every test of the file.
-static ENDED: Mutex<Vec<(i64, i64)>> = Mutex::new(Vec::new());
-
-impl User {
-    fn works_for(&self, publication: &Publication) -> bool {
-        let membership = (self.id, publication.id);
-        MEMBERSHIPS.contains(&membership) && !ENDED.lock().unwrap().contains(&membership)
-    }
-}
-
-impl HasTenants<Publication> for User {
-    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
-        Ok([FORGE, ANVIL]
-            .into_iter()
-            .filter(|publication| self.works_for(publication))
-            .collect())
-    }
-
-    async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
-        Ok(self.works_for(publication))
-    }
-}
-
-/// The contributors' panel beside the panel `Admin`.
-pub struct Write;
-
-impl PanelId for Write {
-    const ID: &'static str = "write";
-}
+const STAFF: User = User::new(3, "Chi");
+const USERS: [User; 3] = [PUBLISHER, WRITER, STAFF];
 
 /// Whether `user` may open the contributors' panel.
 fn is_contributor(user: &User) -> bool {
@@ -402,16 +260,8 @@ fn write() -> Panel<User, Write> {
 }
 
 fn create() -> Application {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_services(|app| {
-            app.instance(Users);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<Users>();
-        })
+    support::configure(admin())
         .with_providers(|providers| {
-            providers.add(admin());
             providers.add(write());
         })
         .create()
@@ -423,7 +273,7 @@ async fn thread(app: &Application, tenant: &Publication) -> Vec<String> {
         .halogen()
         .tenant(tenant)
         .page_discussion::<Board>()
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_ok()
         .json();
@@ -450,7 +300,7 @@ async fn a_pages_discussion_is_one_thread_for_each_tenant(app: Application) {
         app.halogen()
             .tenant(tenant)
             .post_page_message::<Board>(MessageInput::new(body))
-            .acting_as(&EDITOR)
+            .acting_as(&PUBLISHER)
             .await
             .assert_status(201);
     }
@@ -471,7 +321,7 @@ async fn each_panel_delivers_its_own_discussions_notifications_under_the_tenant(
     app.halogen()
         .tenant(&FORGE)
         .post_page_message::<Board>(MessageInput::new("Can you check the layout?").mention(&WRITER))
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(201);
     notifications.deliver_discussion_notification(&WRITER).await.unwrap();
@@ -481,7 +331,7 @@ async fn each_panel_delivers_its_own_discussions_notifications_under_the_tenant(
         .panel::<Write>()
         .tenant(&FORGE)
         .post_page_message::<Board>(MessageInput::new("Your pitch is in.").mention(&WRITER))
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(201);
     notifications.deliver_discussion_notification(&WRITER).await.unwrap();
@@ -502,7 +352,7 @@ async fn a_panel_delivers_under_its_own_access_rule(app: Application) {
         .panel::<Write>()
         .tenant(&FORGE)
         .post_page_message::<Board>(MessageInput::new("Who has the proofs?").mention(&STAFF))
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(201);
     notifications.assert_not_notified(&STAFF);
@@ -511,39 +361,9 @@ async fn a_panel_delivers_under_its_own_access_rule(app: Application) {
     app.halogen()
         .tenant(&FORGE)
         .post_page_message::<Board>(MessageInput::new("Who has the proofs?").mention(&STAFF))
-        .acting_as(&EDITOR)
+        .acting_as(&PUBLISHER)
         .await
         .assert_status(201);
     notifications.deliver_discussion_notification(&STAFF).await.unwrap();
     assert_eq!(received(&STAFF), ["http://localhost/admin/forge/board"]);
-}
-
-#[laravel::test(app = create)]
-async fn a_mention_reaches_the_members_of_the_tenant_alone(app: Application) {
-    let notifications = notification::fake();
-    app.halogen()
-        .tenant(&ANVIL)
-        .post_page_message::<Board>(MessageInput::new("Who reviews the firmware story?").mention(&WRITER))
-        .acting_as(&EDITOR)
-        .await
-        .assert_status(201);
-    notifications.assert_not_notified(&WRITER);
-}
-
-#[laravel::test(app = create)]
-async fn a_delivery_to_a_user_taken_off_the_tenant_since_is_dropped(app: Application) {
-    let notifications = notification::fake();
-    app.halogen()
-        .tenant(&FORGE)
-        .post_page_message::<Board>(MessageInput::new("The sources for your column?").mention(&FREELANCER))
-        .acting_as(&EDITOR)
-        .await
-        .assert_status(201);
-    ENDED.lock().unwrap().push((FREELANCER.id, FORGE.id));
-
-    notifications
-        .deliver_discussion_notification(&FREELANCER)
-        .await
-        .unwrap();
-    assert_eq!(received(&FREELANCER), Vec::<String>::new());
 }

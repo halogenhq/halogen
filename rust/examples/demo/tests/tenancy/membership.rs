@@ -79,6 +79,14 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
         };
         assert_eq!(response.status(), 404, "{method} {path}");
     }
+    app.get("/admin/press/calendar")
+        .acting_as_staff(&writer)
+        .await
+        .assert_not_found();
+    app.get("/write/anvil/calendar")
+        .acting_as(&writer)
+        .await
+        .assert_not_found();
     assert_eq!(Post::find_or_fail(theirs.id).await?.title, "Rust on the RP2350");
 
     // The tenant menu names The Forge under its label, and lists no other title.
@@ -92,6 +100,15 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
     page.equals("panel.tenant.name", "The Forge");
     page.equals("panel.tenant.label", "Current publication");
     assert!(other_titles(&page).await.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_guest_logs_in_before_the_tenant_is_looked_up(app: Application) -> laravel::Result<()> {
+    let anvil = anvil().await?;
+    app.get(format!("/admin/{}/calendar", anvil.slug))
+        .await
+        .assert_redirect_to("/admin/login");
     Ok(())
 }
 
@@ -188,6 +205,17 @@ async fn a_new_title_takes_no_other_titles_slug(app: Application) -> laravel::Re
         .await
         .assert_redirect();
     assert_eq!(Publication::query().count().await?, before + 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_without_a_title_lands_on_registration(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().role(Role::Admin).create().await?;
+    app.get("/admin")
+        .acting_as_staff(&admin)
+        .await
+        .assert_redirect_to("/admin/new");
+    app.get("/admin/new").acting_as_staff(&admin).await.assert_ok();
     Ok(())
 }
 
