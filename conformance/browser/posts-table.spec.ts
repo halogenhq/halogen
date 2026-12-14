@@ -5,26 +5,18 @@ import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
 
-import { columnHeaders, expect, logIn, records, test, toast } from './support';
+import { columnHeaders, columnIndex, expect, logIn, records, test, toast } from './support';
 
 /** The posts table, apart from the header widget's table of values. */
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const rows = (page: Page) => records(table(page));
 
-/** The index of the column headed `header` among a row's cells, since the selection column comes and goes. */
-async function column(page: Page, header: string) {
-    const headers = await columnHeaders(table(page)).allInnerTexts();
-    return headers.findIndex((text) => text.trim() === header);
-}
-
-/** The cell of `row` in the column headed `header`. */
 async function cell(page: Page, row: Locator, header: string) {
-    return row.getByRole('cell').nth(await column(page, header));
+    return row.getByRole('cell').nth(await columnIndex(table(page), header));
 }
 
-/** The cells of every row in the column headed `header`. */
 async function cells(page: Page, header: string) {
-    const index = await column(page, header);
+    const index = await columnIndex(table(page), header);
     return (await rows(page).all()).map((row) => row.getByRole('cell').nth(index));
 }
 

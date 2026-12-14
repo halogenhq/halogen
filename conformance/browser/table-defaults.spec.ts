@@ -5,7 +5,7 @@
 // post unchanged.
 import type { Page, Request } from '@playwright/test';
 
-import { columnHeaders, expect, navigation, passChallenge, records, test, toast } from './support';
+import { columnIndex, expect, navigation, passChallenge, records, test, toast } from './support';
 
 const isPrefetch = (request: Request) => request.headers().purpose === 'prefetch';
 const editPath = /^\/admin\/forge\/posts\/\d+\/edit$/;
@@ -19,11 +19,9 @@ const rowLink = (page: Page, slug: string) =>
         .getByRole('link')
         .first();
 
-/** The slugs of the first two posts on the list, which tell their rows apart. */
+// The first two posts' slugs, which tell their rows apart.
 async function firstSlugs(page: Page) {
-    const column = (await columnHeaders(posts(page)).allInnerTexts()).findIndex(
-        (text) => text.trim() === 'Slug',
-    );
+    const column = await columnIndex(posts(page), 'Slug');
     const rows = (await records(posts(page)).all()).slice(0, 2);
     return Promise.all(rows.map((row) => row.getByRole('cell').nth(column).innerText()));
 }
