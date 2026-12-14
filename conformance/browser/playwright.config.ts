@@ -5,9 +5,10 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 import { backend } from './backend';
+import type { RendererOptions } from './support';
 
-// Each renderer has its projects, named by its ID, its server and its own screenshot baselines, Chromium's under
-// `__screenshots__/{projectName}/` and WebKit's under `__screenshots__/{projectName}-webkit/`. A scenario about one
+// Each renderer has its server, its four projects, named after its ID, and its own screenshot baselines, Chromium's
+// under `__screenshots__/{renderer}/` and WebKit's under `__screenshots__/{renderer}-webkit/`. A scenario about one
 // renderer's internals carries the renderer's tag, such as `@react`, and runs only in that renderer's projects.
 const renderers = ['react'];
 
@@ -38,15 +39,18 @@ const reverb = {
 };
 
 // Rendering differs between operating systems, so the screenshots come from one place wherever the suite runs:
-// Playwright's Linux image, of the release installed here, which `run-server` serves from Docker with its Chromium and
-// its WebKit. The visual scenarios connect to it, and so do WebKit's layout scenarios, since the image brings WebKit
-// where the host installs Chromium alone; the browser it launches is the one that the project names. It reaches the
-// Forge on the host through that connection, and listens 1000 ports above the Forge, so that runs on different ports
-// don't share it. The baselines are its arm64 build's, which an Apple silicon Mac and CI's arm64 runner both run
-// natively; rendering differs between CPUs too.
+// Playwright's Linux image, of the release installed here. CI runs the whole suite inside it. Elsewhere `run-server`
+// serves the image from Docker with its Chromium and its WebKit, and the visual scenarios connect to it, as do WebKit's
+// layout scenarios, since the image brings WebKit where the host installs Chromium alone; the browser it launches is
+// the one that the project names. It reaches the Forge on the host through that connection, and listens 1000 ports
+// above the Forge, so that runs on different ports don't share it. The baselines are its arm64 build's, which an Apple
+// silicon Mac and CI's arm64 runners both run natively; rendering differs between CPUs too.
+const inImage = !!process.env.CI;
 const playwright = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 const browserPort = port + 1000;
-const image = { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' };
+const image = inImage
+    ? {}
+    : { connectOptions: { wsEndpoint: `ws://127.0.0.1:${browserPort}/`, exposeNetwork: '<loopback>' } };
 
 // The scenarios that hold the layout, the targets, axe and the joined controls to the panel's rules in WebKit too.
 const webkitLayout = ['reflow.spec.ts', 'accessibility.spec.ts', 'joined-controls.spec.ts'];
@@ -66,48 +70,51 @@ const excluded = (renderer: string) => [
     ...backend.missing,
 ];
 
-export default defineConfig({
+export default defineConfig<RendererOptions>({
     // The scenarios share one seed and count what they read, so they run one at a time, and the screenshots, which
     // come first, see the seed before any scenario writes to it.
     workers: 1,
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
-    reporter: process.env.CI ? [['github'], ['list']] : 'list',
-    snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
+    // CI shards the suite, and the shards' blob reports merge into one HTML report, each test tagged with its backend
+    // and engine.
+    reporter: process.env.CI ? [['blob'], ['github'], ['list']] : 'list',
+    tag: process.env.E2E_TAG,
     use: { browserName: 'chromium', trace: 'retain-on-failure' },
     // The baselines come from one image, so a pixel differs only when the panel does: Playwright's default of 0.2 lets
     // a ring's tint or a hairline's shade pass.
     expect: { toHaveScreenshot: { threshold: 0.05 } },
-    // Each renderer's screenshots in Chromium and then in WebKit, both in the image; then every scenario in the local
-    // Chromium; then the layout scenarios in the image's WebKit.
+    // Each renderer's screenshots in Chromium and then in WebKit, both in the image; then every scenario in Chromium;
+    // then the layout scenarios in the image's WebKit.
     projects: [
         ...renderers.flatMap((renderer, index) => [
             {
-                name: renderer,
+                name: `${renderer}-visual-chromium`,
                 testMatch: 'visual.spec.ts',
                 grepInvert: excluded(renderer),
-                use: { baseURL: baseURL(index), connectOptions: image },
+                snapshotPathTemplate: `{testDir}/__screenshots__/${renderer}/{testFilePath}/{arg}{ext}`,
+                use: { renderer, baseURL: baseURL(index), ...image },
             },
             {
-                name: renderer,
+                name: `${renderer}-visual-webkit`,
                 testMatch: 'visual.spec.ts',
                 grepInvert: excluded(renderer),
-                snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}-webkit/{testFilePath}/{arg}{ext}',
-                use: { browserName: 'webkit' as const, baseURL: baseURL(index), connectOptions: image },
+                snapshotPathTemplate: `{testDir}/__screenshots__/${renderer}-webkit/{testFilePath}/{arg}{ext}`,
+                use: { renderer, browserName: 'webkit' as const, baseURL: baseURL(index), ...image },
             },
         ]),
         ...renderers.map((renderer, index) => ({
-            name: renderer,
+            name: `${renderer}-chromium`,
             testMatch: '*.spec.ts',
             testIgnore: 'visual.spec.ts',
             grepInvert: excluded(renderer),
-            use: { baseURL: baseURL(index) },
+            use: { renderer, baseURL: baseURL(index) },
         })),
         ...renderers.map((renderer, index) => ({
-            name: renderer,
+            name: `${renderer}-webkit`,
             testMatch: webkitLayout,
             grepInvert: excluded(renderer),
-            use: { browserName: 'webkit' as const, baseURL: baseURL(index), connectOptions: image },
+            use: { renderer, browserName: 'webkit' as const, baseURL: baseURL(index), ...image },
         })),
     ],
     webServer: [
@@ -148,17 +155,21 @@ export default defineConfig({
                   },
                   timeout: 180_000,
               }))),
-        {
-            command:
-                `docker run --rm --init -p 127.0.0.1:${browserPort}:3000 --user pwuser ` +
-                `--workdir /home/pwuser mcr.microsoft.com/playwright:v${playwright}-noble ` +
-                `npx -y playwright@${playwright} run-server --port 3000 --host 0.0.0.0`,
-            url: `http://127.0.0.1:${browserPort}/`,
-            reuseExistingServer: true,
-            // Docker passes the signal on to the server, so the container stops with the run.
-            gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-            // The first run pulls the image.
-            timeout: 600_000,
-        },
+        ...(inImage
+            ? []
+            : [
+                  {
+                      command:
+                          `docker run --rm --init -p 127.0.0.1:${browserPort}:3000 --user pwuser ` +
+                          `--workdir /home/pwuser mcr.microsoft.com/playwright:v${playwright}-noble ` +
+                          `npx -y playwright@${playwright} run-server --port 3000 --host 0.0.0.0`,
+                      url: `http://127.0.0.1:${browserPort}/`,
+                      reuseExistingServer: true,
+                      // Docker passes the signal on to the server, so the container stops with the run.
+                      gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
+                      // The first run pulls the image.
+                      timeout: 600_000,
+                  },
+              ]),
     ],
 });
