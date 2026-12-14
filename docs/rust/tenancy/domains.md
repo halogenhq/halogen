@@ -13,81 +13,54 @@ prerequisites:
 filament: Tenancy
 ---
 
-Serve Audio's records from its own host, such as `audio.shop.example.com/admin/orders`. Configure [tenant membership](set-up.md) and [record ownership](ownership.md) before choosing host routing.
+Serve Audio's orders at `audio.shop.example.com/admin/orders`. Keep the same [membership](set-up.md) and [record ownership](ownership.md) rules as a panel that identifies stores by path.
 
 ## Set the tenant host pattern
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
+In `panel()`, register `Store` and give `Panel::tenant_domain` a host pattern with one complete `{tenant}` label.
 
-use crate::models::{Store, User};
-use crate::policies::AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/tenancy/domains.rs#tenancy/domains/1]{meta='title="src/admin/mod.rs"'}
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .tenant::<Store>()
-        .tenant_domain("{tenant}.shop.example.com")
-}
-# fn main() {}
-```
+The label comes from the model route key. Set `#[model(route_key = "slug")]` on `Store` to use `audio`. Domain parameters take no separate binding column.
 
-Use one `{tenant}` label. The tenant model's route key supplies it, so set `#[model(route_key = "slug")]` on the model. Domain parameters don't support a separate binding column.
+Tenant pages answer only on the matching host. A missing store or denied membership returns `404`. The path-based URL won't open the same page. Login and store registration stay on the panel domain or application host.
 
-Tenant pages answer only on their host. Missing or inaccessible tenants return `404`. Their path-based equivalents aren't alternative entry points. Account and tenant-registration pages remain on the panel domain or the application host.
-
-`tenancy::url(&store)?` builds an absolute tenant home using the configured scheme, port and host pattern. Switching hosts loads a full document. An Inertia redirect from the panel root uses a location response to reach the default tenant host.
+Use `halogen::tenancy::url(&store)?` for an absolute home URL. It keeps the scheme and port and inserts the store's key into the host. A host switch loads a full document. Inertia uses a location response to send users from the panel root to their default store.
 
 ## Share the session across intended hosts
+
+For a login at `shop.example.com` and stores beneath it, give the session cookie a shared parent domain.
 
 ```dotenv {title=".env"}
 SESSION_DOMAIN=.shop.example.com
 ```
 
-The cookie domain must cover the panel host and tenant hosts. Configure DNS and TLS for each served host too. Trusted-host checks must permit the selected base domain and its tenant subdomains:
+Configure DNS and TLS for the hosts you serve. To supply an explicit trusted-host list, import `Application` and `ApplicationBuilder`. This `configure()` function returns the builder after registering the middleware settings.
 
-```rust,standalone_crate {title="src/app.rs"}
-# use app::*;
-use laravel::Application;
-use laravel::foundation::ApplicationBuilder;
+::include[../../../rust/examples/shop/src/docs/tenancy/domains.rs#tenancy/domains/3]{meta='title="src/app.rs"'}
 
-pub fn configure() -> ApplicationBuilder {
-    Application::configure().with_middleware(|middleware, _| {
-        middleware.trust_hosts([
-            "store.example.org",
-            "shop.example.com",
-            "*.shop.example.com",
-        ]);
-    })
-}
-# fn main() {}
-```
-
-An explicit trusted-host list replaces the default. Include the application's own host when it also serves account routes. Share a session domain only across subdomains controlled by the same application.
+The list replaces the default. It permits `shop.example.com`, its subdomains and the separate application host `store.example.org`. The cookie above covers only the shop domain and its subdomains. Keep the login that shares that cookie on a covered host. Share cookies only across subdomains your application controls.
 
 ## Reject conflicting routing settings
 
-The pattern contains no scheme, port, path or parameter besides its single tenant label:
+Give the pattern one tenant label and no scheme, port, path or additional parameter. An invalid host fails boot.
 
 ```text
 its tenant domain `https://{tenant}.shop.example.com` isn't a host with one `{tenant}` label, such as `{tenant}.example.com`
 ```
 
-Path-specific overrides conflict with host routing:
+Remove both `tenant_route_prefix` and `tenant_slug_attribute` when you enable domain routing. The prefix conflict produces this diagnostic.
 
 ```text
 its tenants answer on their own hosts, `{tenant}.shop.example.com`, where `tenant_route_prefix` has no path to shape: drop it, and find the tenants by their model's route key, as `#[model(route_key = "slug")]` sets it
 ```
 
-`tenant_slug_attribute` and `tenant_route_prefix` shape paths, so don't combine them with `tenant_domain`. Every tenant option still requires `tenant::<T>()`.
+Keep `tenant::<Store>()` on the panel. Choose route keys that fit one host label. Halogen accepts ASCII letters, digits, hyphens and underscores and lowercases the label. It omits unrepresentable keys from the menu.
 
-Route keys must fit the host label representation. Unrepresentable tenant keys are omitted from the menu rather than generating invalid destinations. Test both the account host and a tenant host, including denied membership and absolute links back to login.
-
+Test the account host, an authorized store, denied membership and absolute links back to login.
 
 ## See also
 
-- Explanation: [Tenant boundaries](index.md)
-- How-to: [Run several panels](../panels/multiple-panels.md)
-- Testing: [Test tenant isolation](../testing/tenancy.md)
+- **Explanation** [Tenant boundaries](index.md)
+- **How-to** [Run several panels](../panels/multiple-panels.md)
+- **Testing** [Test tenant isolation](../testing/tenancy.md)

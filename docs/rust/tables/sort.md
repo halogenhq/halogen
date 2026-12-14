@@ -12,163 +12,63 @@ prerequisites:
 filament: sortable
 ---
 
-Give order queues a stable default and let users refine it with one or several sortable columns.
-
-Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
+Open the [orders list](index.md) with recent orders first. Let staff change the order by customer, total or order number and keep their choice in the URL.
 
 ## Let users sort by a column
 
-Call `sortable()` on each column users may order. A header click selects ascending order and another reverses it. The URL carries `sort=total` or `sort=-total`; **Sort by** inside **View** offers the same choices on cards. Undeclared names are ignored.
+In `OrderResource::table`, mark each user choice `sortable()`. `Table::default_sort` puts the latest `placed_at` first. Sorting the **Customer** column follows `Order::customer` to `Customer::name`.
 
-Relationship sorting requires `#[belongs_to]`. Counts support sorting; existence, sum and average aggregates do not.
+::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/1]{meta='title="src/admin/resources/orders.rs" preview="Orders sorted by Placed at, newest first, with a down arrow on its header: #10265 for Hugo Fontaine, #10264 for Poppy Turner and #10263 for Ethan Carter."'}
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders sorted by Placed at, newest first, with a down arrow on its header: #10265 for Hugo Fontaine, #10264 for Poppy Turner and #10263 for Ethan Carter."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
+Click **Total** for ascending order (`sort=total`) and again for descending (`sort=-total`). On cards, open **View** and choose **Sort by**. Halogen ignores names the table doesn't offer.
 
-use crate::models::{Customer, Order, OrderPolicy};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((
-                TextColumn::new(Order::number).prefix("#").sortable(),
-                TextColumn::relationship(Order::customer, Customer::name)
-                    .label("Customer")
-                    .sortable(),
-                TextColumn::new(Order::total).money("USD").sortable(),
-                TextColumn::new(Order::placed_at).date_time().sortable(),
-            ))
-            .default_sort(Order::placed_at, SortDirection::Desc)
-    }
-}
-# fn main() {}
-```
+Sorting by related text requires `#[belongs_to]`. Among [relationship aggregates](relationship-columns.md), only counts support sorting.
 
 ## Sort by several columns
 
-Shift-click adds a sort level. The URL joins levels with commas, such as `sort=customer__name,-placed_at`. At most five levels apply. Header numbers indicate priority, and the first sorted header announces the order to assistive technology.
+Hold `Shift` when clicking another header to add a level. For example, `sort=customer__name,-placed_at` orders each customer's purchases by date within customer name. The list accepts up to five levels. Numbers on the headers show priority. The first sorted header announces its direction to assistive technology.
 
 ## Set the default order
 
-Use `default_sort` for one column or `default_sort_by` for an ordered set of levels. Defaults apply when the URL contains no accepted sort. Their columns do not need a user-facing `sortable()` declaration.
+Use `Table::default_sort_by` for several levels. This `Table<Customer>` function sorts names alphabetically within each country. Defaults apply when the URL has no accepted sort. You can use a default without making its header sortable.
 
-```rust,standalone_crate {preview="Customers sorted by country and then name, with United Kingdom and Poppy Turner before United States and Ethan Carter."}
-# use app::*;
-use halogen::table::{Sort, Table, TextColumn};
-use crate::models::*;
-
-fn table(table: Table<Customer>) -> Table<Customer> {
-    table
-        .columns((
-            TextColumn::new(Customer::country),
-            TextColumn::new(Customer::name),
-        ))
-        .default_sort_by([Sort::asc(Customer::country), Sort::asc(Customer::name)])
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/2]{meta='preview="Customers sorted by country and then name, with United Kingdom and Poppy Turner before United States and Ethan Carter."'}
 
 ## Sort by an order that no column holds
 
-Declare `Sort::named` and pair it with a resource method marked `#[sort]`. The method receives the query and direction and returns the ordered query. A declaration without its matching method, or the reverse, fails boot.
+To show orders awaiting shipment first, pair `Sort::named` with a resource method carrying the same `#[sort]` name. The default uses `halogen::table::SortDirection`. The method receives `laravel::db::Direction` and returns the ordered `Builder<Order>`.
 
-Computed columns use `sortable_by` to name stored columns instead of a custom method.
+::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/3]{meta='title="src/admin/resources/orders.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Sort, SortDirection, Table, TextColumn};
-use laravel::db::{Builder, Direction, expr};
-
-use crate::models::{Order, OrderPolicy};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((
-                TextColumn::new(Order::number).sortable(),
-                TextColumn::new(Order::placed_at).date_time().sortable(),
-            ))
-            .default_sort_by([Sort::named("waiting_first", SortDirection::Desc)])
-    }
-
-    /// The orders still to ship, then the shipped ones, newest first when descending.
-    #[sort("waiting_first")]
-    fn waiting_first(query: Builder<Order>, direction: Direction) -> Builder<Order> {
-        query
-            .order_by(expr(Order::shipped_at.is_null()).order(direction))
-            .order_by(Order::placed_at.expr().order(direction))
-    }
-}
-# fn main() {}
-```
+In descending order, `waiting_first` puts null shipment times first, then sorts each set by placement time. Boot rejects an unmatched declaration or method. For a computed column backed by stored values, use `sortable_by` to name those columns.
 
 ## Put empty values first
 
-Set `sort_nulls(Nulls::First)` to place absent values first. The default places them last for either direction across the supported database engines.
+Nulls fall last in both directions by default. In the orders column tuple, use `Nulls::First` to put orders awaiting shipment above shipped orders when sorting by shipment time.
 
-```rust,standalone_crate {preview="A Shipped at column sorted from its header, the two orders not yet shipped first as dashes, then Nov 15, 2026, 4:05 PM."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::new(Order::shipped_at)
-    .date_time()
-    .sortable()
-    .sort_nulls(Nulls::First)
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/4]{meta='preview="A Shipped at column sorted from its header, the two orders not yet shipped first as dashes, then Nov 15, 2026, 4:05 PM."'}
 
 ## Sort codes by their characters
 
-Use `Collation::Binary` for identifiers whose character ordering matters. Otherwise PostgreSQL, MySQL and MariaDB use database collation; SQLite uses `NOCASE` for ASCII case folding.
+For a product SKU, choose `Collation::Binary` on the sortable column. Otherwise PostgreSQL, MySQL and MariaDB use the database collation. SQLite uses `NOCASE` for ASCII case folding.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::new(Product::sku)
-    .sortable()
-    .sort_collation(Collation::Binary)
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/sort.rs#tables/sort/5]
 
 ## What every sort guarantees
 
-The record key breaks ties in the final level’s direction. This keeps equal values in one order across pages, though concurrent writes can move records. Cursor ordering requires non-null stored sort and group values and rejects counts, named methods and full-text relevance. Browser tables compare the displayed column values.
+The record key breaks ties in the direction of the final level. This keeps equal values in a stable order across pages. Concurrent writes can still move a record.
+
+[Cursor pagination](pagination.md#page-by-cursor) requires non-null stored sort and group values. Counts, named methods and full-text relevance can't supply that order. [Browser tables](client-side.md) compare loaded column values.
 
 ## Troubleshooting
 
 ### A sort by a column does nothing
 
-Check that the user receives the column and that its sort is declared or accepted as a default. Unrecognized or unauthorized URL sorts are ignored.
+Check the column's visibility for that user and the name in the URL. Only an authorized sortable column accepts a user sort. A default alone doesn't enable header sorting.
 
 ### The panel refuses to boot over a sortable relationship column
 
-Check the relation kind. Use a belongs-to relation for related text sorting, or a count for a collection. Cursor tables cannot use the count alternative.
+Check the relation type. Use a belongs-to column for related text. For a collection, sort by its count on a list with numbered or simple pages.
 
 ## See also
 

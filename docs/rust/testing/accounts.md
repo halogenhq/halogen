@@ -10,86 +10,61 @@ prerequisites:
   - testing/set-up
 ---
 
-Test authentication flows through their routes. Use session helpers when the test’s subject starts after authentication. Complete [test setup](set-up.md) first.
+Use a [test application](set-up.md) to exercise each account route with the cookies from the preceding response. For tests that start after sign-in, prepare the session directly.
 
 ## Pass the multi-factor challenge
 
-`acting_as` supplies identity; `with_multi_factor_challenge_passed(&user)` supplies a completed MFA session. Resource smoke tests perform both. Use this helper for protected domain behavior, and test the challenge separately.
+The order list needs an authenticated staff member. Import both testing preludes, pass the user to `acting_as` and mark the challenge complete for that same user.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::User;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/accounts.rs#testing/accounts/1]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn staff_with_a_second_factor_reach_the_orders(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-
-    app.halogen()
-        .index::<OrderResource>()
-        .acting_as(&staff)
-        .with_multi_factor_challenge_passed(&staff)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index");
-    Ok(())
-}
-```
+This checks that staff reach the Index component with a completed session. [Resource smoke tests](smoke-tests.md) prepare that session for you.
 
 ## Answer the challenge
 
-Post to `/admin/multi-factor-authentication/challenge` using the login response’s cookies. App codes come from `app_authentication_code`, email codes from the mail fake, and recovery input uses `recovery_code`. Freeze time to test replay rejection and travel to another period for a fresh app code.
+To test the challenge itself, sign in with a user who has a second factor. Carry the login cookies into a post to `/admin/multi-factor-authentication/challenge`.
 
-Recovery codes work once, including concurrent requests. The sixth answer within a minute is limited. Challenge routes remain outside tenant context; success selects the default tenant. Passkeys need a browser virtual authenticator.
+- For an authenticator app, freeze time and generate a code with `app_authentication_code`. Try the code twice, then advance the clock into the next period.
+- For email, read `email_authentication_code` from the mail fake.
+- Submit `recovery_code` twice. Only one request can consume it, even if both arrive together.
+- For a passkey, use a virtual authenticator in a [browser test](browser-tests.md).
+
+Check the rate limit on the sixth attempt in a minute. On a tenant panel the challenge runs outside the tenant path. Success takes the user to their default tenant.
 
 ## Confirm the password
 
-`with_password_confirmed(&user)` seeds confirmation at the test clock. Without it, protected Inertia requests redirect to `/admin/confirm-password`; JSON requests return `423`. Travel beyond the timeout and test that another user’s confirmation grants no access.
+A protected Inertia visit redirects to `/admin/confirm-password` when confirmation is missing. A JSON request returns `423`. Submit a password or an enabled factor code. Check for `422` on invalid input and a return to the original page on success. Inspect the [confirmation events](../reference/events.md).
 
-Exercise the form with a password or enabled factor code. Invalid input returns `422`; success returns to the originating page. Assert `PasswordConfirmed` and `PasswordConfirmationFailed` events.
+Use `with_password_confirmed(&user)` to set the confirmation time. Advance past the timeout and check that the panel asks again. Try a different user in the same session too.
 
 ## Impersonate a user
 
-Run `ImpersonateAction` as Inertia and read the signed location with `impersonation_url()`. Visit it as the original user, check `assert_impersonated_by`, then stop with `DELETE /admin/impersonation` and `assert_not_impersonating`. Another user cannot use the link.
+Run `ImpersonateAction` as an Inertia request. Visit the signed `impersonation_url()` as the original user and check `assert_impersonated_by`. A different user must fail. Send `DELETE /admin/impersonation` and check `assert_not_impersonating`.
 
-For a test starting inside impersonation, combine `acting_as` and `impersonated_by`. Start and stop routes use the outer panel path and emit their security events; tenant panels select each user’s default tenant.
+Both routes use the outer panel path and emit security events. Check the default tenant after each switch. To start inside an impersonation, combine `acting_as` with `impersonated_by`.
 
 ## Change an email address
 
-Profile submission queues verification to the requested address and reversal mail to the stored address. Assert that storage keeps the original address until verification. Read links through `email_change_verification_url` and `email_change_revert_url`.
+Submit the profile, then check both mail recipients. Read `email_change_verification_url` from the message to the requested address and `email_change_revert_url` from the one to the stored address.
 
-Only the requesting user may verify; another user receives `403`. Reversal needs no login and redirects to login after restoring the address. Assert the requested, changed and reverted events at their corresponding steps.
+The stored address stays in place until the requesting user verifies the change. Another user gets `403`. Visit the reversal link as a guest and check the restored address and login redirect. Assert the request, change and reversal events separately.
 
 ## Test the sign-up
 
-Open `/admin/register` and inspect `Halogen/Auth/Register`, then submit all required registration fields. Success authenticates and redirects into the panel or to email verification. `InvalidInput` returns `422`; the third registration per address within a minute is limited.
+On a panel with registration enabled, open `/admin/register` and check `Halogen/Auth/Register`. Submit the required fields and check `Registered`, authentication and the redirect into the panel or to verification. Expect `422` for `InvalidInput` and a rate limit on the third registration per address in a minute.
 
-Assert `Registered`. Registration alone creates no tenant membership; without tenant registration, a user with no tenant receives the waiting page with `403`.
+Registration creates no tenant membership. Without tenant registration, a user without a tenant sees the waiting page with `403`.
 
 ## Test what a guest reaches
 
-Ordinary guest requests redirect to login. For guest-access panels, test allowed List and View requests without `acting_as`: `auth.user` is null, creation is unavailable, table actions are absent and navigation contains accessible pages. Denied JSON requests return their status directly. Guest access cannot share a tenant panel.
+Leave out `acting_as`. Shop redirects an anonymous visit to the order list to its login page.
 
-```rust,no_run,test_harness {title="tests/guests.rs"}
-use app::admin::resources::OrderResource;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/accounts.rs#testing/accounts/2]{meta='title="tests/guests.rs"'}
 
-#[laravel::test]
-async fn a_guest_is_sent_to_the_login(app: Application) -> laravel::Result<()> {
-    app.halogen()
-        .index::<OrderResource>()
-        .await
-        .assert_redirect_to("/admin/login");
-    Ok(())
-}
-```
+On a panel with guest access, open each public list and View page. Check that `auth.user` is null, navigation reflects access and guests can't create records or run table actions. Check denied JSON requests by status. Tenant panels can't enable guest access.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

@@ -4,7 +4,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("halogen_collaboration_drafts", |table| {
             table.ulid("id").primary();
-            // MySQL and MariaDB index a key of 3072 bytes and name an index in 64 characters at most.
+            // MySQL and MariaDB index a key of 3072 bytes and name an index in 64
+            // characters at most.
             table.string("panel").length(64);
             table.string("resource").length(128);
             table.string("record_key");

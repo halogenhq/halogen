@@ -12,131 +12,57 @@ prerequisites:
 filament: Saved views
 ---
 
-Let staff store frequently used list queries, restore a personal default and share useful views with their team.
-
-Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
+Save a list's query and layout together. A staff member can open a personal default each morning or apply a colleague's shared view.
 
 ## Store the views
 
-Generate a saved-view model and migration, then register the model with the panel. The model uses `#[halogen::saved_view(user = User)]`. Its storage includes owner, panel, resource, name, JSON state, sharing and default flags, and timestamps. Index panel, resource and user; the owner foreign key cascades on deletion. `halogen:doctor` reports missing storage.
+Generate the saved-view model and migration for your [resource lists](index.md).
 
 ```sh
 laravel halogen:install --saved-views
 ```
 
-```rust,standalone_crate {title="src/models/saved_view.rs"}
-# use app::*;
-use halogen::schema::props::TableState;
-use laravel::db::Json;
-use laravel::model::model;
-use laravel::str::Ulid;
-use laravel::time::Timestamp;
+The `#[halogen::saved_view(user = User)]` attribute connects the model to its owner. `Json<TableState>` holds the list settings. Separate fields identify the panel and resource and track sharing and default status.
 
-use crate::models::User;
+::include[../../../rust/examples/shop/src/docs/tables/saved_views.rs#tables/saved-views/2]{meta='title="src/models/saved_view.rs"'}
 
-/// A list's state that a user keeps under a name, which the list's Views menu applies.
-#[model(table = "saved_views")]
-#[halogen::saved_view(user = User)]
-pub struct SavedView {
-    pub id: Ulid,
-    pub user_id: i64,
-    pub panel: String,
-    pub resource: String,
-    pub name: String,
-    pub state: Json<TableState>,
-    pub shared: bool,
-    pub is_default: bool,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-}
-# fn main() {}
-```
+Index the panel, resource and user together. Deleting the owner cascades to their views. Use `halogen:doctor` to check for missing storage.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use laravel::model::model;
-# #[model(table = "saved_views")]
-# #[halogen::saved_view(user = User)]
-# pub struct SavedView {
-#     pub id: laravel::str::Ulid,
-#     pub user_id: i64,
-#     pub panel: String,
-#     pub resource: String,
-#     pub name: String,
-#     pub state: laravel::db::Json<halogen::schema::props::TableState>,
-#     pub shared: bool,
-#     pub is_default: bool,
-#     pub created_at: laravel::time::Timestamp,
-#     pub updated_at: laravel::time::Timestamp,
-# }
-use halogen::Panel;
+Export `SavedView` from your models module and bring it into scope alongside `User` in `src/admin/mod.rs`. Register it with `Panel::saved_views` on the panel that serves the lists.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).saved_views::<SavedView>()
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/saved_views.rs#tables/saved-views/3]{meta='title="src/admin/mod.rs"'}
 
 ## What a view keeps
 
-A view stores search, column searches, filters, sort, group, tab and page size, together with column visibility, order, pins, widths and density. It omits the current page and cursor. Applying it writes query state into the URL.
+The query includes global and column searches, filters, sorts, grouping, the active tab and page size. The layout keeps column visibility, order, pins, widths and density. Applying the view puts its query in the URL and omits the page and cursor.
 
-Saving and applying both discard unavailable names. A saved view whose filters have all become unavailable still suppresses the table’s default filters.
+Halogen drops unavailable names when saving and applying a view. If all its filters have disappeared, the view still suppresses the table's default filters.
 
 ## Save, rename and set a default
 
-Inside **View**, **Views** lets users save, overwrite, rename, delete or share their own views. Owned views appear before colleagues’ shared views, alphabetically within each group. Each user has at most one default per list.
+Open **View** and use **Views** to save, overwrite, rename or delete a view. Your own views come first, followed by shared views. Each group sorts alphabetically.
 
-A bare-list visit applies that default before the browser’s remembered query. Navigation within the list preserves the chosen state, including an explicitly cleared search.
+You can choose one default per list. A visit with no query applies that default before the browser's remembered query. While you navigate the list, it keeps explicit choices such as clearing the search.
 
 ## Share views with the team
 
-Allow sharing through the optional record-free `share_views` policy method. The user also needs `view_any`. Colleagues may apply shared views or copy them; only their owner may modify them. Attempts against another owner return `404`.
+On `OrderPolicy`, `view_any` admits the team. The optional `share_views` ability takes a user alone and reserves sharing for admins. Sharing requires both abilities.
 
-Tenant panels scope views by tenant key. Sharing stays within that tenant, and a changed tenant slug does not lose the views.
+::include[../../../rust/examples/shop/src/docs/tables/saved_views.rs#tables/saved-views/4]{meta='title="src/models/order.rs"'}
 
-```rust,standalone_crate {title="src/models/order.rs"}
-# use app::*;
-use laravel::auth::policy;
-
-use crate::models::User;
-
-pub struct OrderPolicy;
-
-#[policy]
-impl OrderPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    /// Admins share their views of the orders with the team.
-    pub fn share_views(user: &User) -> bool {
-        user.is_admin()
-    }
-}
-# fn main() {}
-```
+Colleagues can apply a shared view or save their own copy. Only the owner can change it. Editing another user's view returns `404`. On a tenant panel, sharing stays within the tenant. Views follow the tenant key through slug changes.
 
 ## Leave a list without views
 
-Call `without_saved_views()` to remove the menu and make saved-view endpoints return `404`. `without_query_persistence()` separately prevents restoring the browser’s last query. Guest users have no saved-view menu.
+In the resource's `table` method, use `Table::without_saved_views` to hide the menu and return `404` on its endpoints. Add `without_query_persistence` to stop the browser restoring the last query as well.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> {
-table.without_saved_views().without_query_persistence()
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/saved_views.rs#tables/saved-views/5]
+
+Guests have no saved-view menu.
 
 ## The endpoints
 
-Saved views use POST on `{panel}/{resource}/saved-views` to create, PATCH on its `/{id}` to update, and DELETE on that path to delete. Tenant paths include the tenant segment. Each request checks `view_any` and redirects to the list; mutations wait for other in-flight requests.
+Create a view with `POST {panel}/{resource}/saved-views`. Append `/{id}` and use `PATCH` to update it or `DELETE` to remove it. Include the tenant segment on tenant panels. Requests check `view_any` and redirect back to the list. Mutations wait for in-flight requests.
 
 ## See also
 

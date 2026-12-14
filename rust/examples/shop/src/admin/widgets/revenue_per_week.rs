@@ -1,3 +1,5 @@
+//#region tutorial/dashboard/3
+//#region widgets/charts/1
 use halogen::schema::NumberFormat;
 use halogen::widgets::{ChartWidget, Context, Curve, Interval, Trend, Widget};
 
@@ -13,7 +15,8 @@ impl Widget for RevenuePerWeek {
     type Content = ChartWidget;
 
     const HEADING: Option<&'static str> = Some("Revenue per week");
-    const DESCRIPTION: Option<&'static str> = Some("The last 16 weeks, cancelled orders excluded.");
+    const DESCRIPTION: Option<&'static str> =
+        Some("The last 16 weeks, cancelled orders excluded.");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let paid = context
@@ -33,3 +36,5 @@ impl Widget for RevenuePerWeek {
             }))
     }
 }
+//#endregion tutorial/dashboard/3
+//#endregion widgets/charts/1

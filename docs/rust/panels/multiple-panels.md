@@ -13,57 +13,19 @@ prerequisites:
 filament: Panel
 ---
 
-Give catalog staff and packers separate entry points while sharing the store's resource declarations. Configure the [first panel](index.md) before adding another.
+Open Orders directly at `/warehouse` for packers and keep the dashboard at `/admin` for the office. The two [panels](index.md) can share resource types while choosing their own home pages, navigation and entry rules.
 
 ## Declare the second panel
 
-Choose an identity type and call `id` immediately after `Panel::new`:
+Implement `PanelId` for `Warehouse` and set its ID to `warehouse`. The module defines a `WarehousePolicy` that admits both team roles. Its `panel()` returns `Panel<User, Warehouse>` with top navigation and an order list as its home.
 
-```rust,standalone_crate {title="src/warehouse/mod.rs"}
-# use app::*;
-use halogen::{Panel, PanelId, ResourcePage};
-use halogen_react::React;
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/warehouse/mod.rs#panels/multiple-panels/1]{meta='title="src/warehouse/mod.rs"'}
 
-use crate::admin::resources::{CustomerResource, OrderResource};
-use crate::models::User;
+Add both providers in `src/app.rs` with `providers.add(admin::panel())` and `providers.add(warehouse::panel())`. Each panel needs its own [related resources](../reference/boot-resources.md#relationships). With Shop's full Orders definition, also register order items for the Items manager, products for those items, and categories and tags for products.
 
-/// The warehouse's panel, where the team packs and ships the orders.
-pub struct Warehouse;
+Reusing Orders keeps its query. To show only orders awaiting packing, put that restriction in the resource query.
 
-impl PanelId for Warehouse {
-    const ID: &'static str = "warehouse";
-}
-
-/// Who may open the warehouse's panel.
-pub struct WarehousePolicy;
-
-#[policy]
-impl WarehousePolicy {
-    /// The whole team packs orders, admins and staff alike.
-    pub fn view_panel(_user: &User) -> bool {
-        true
-    }
-}
-
-pub fn panel() -> Panel<User, Warehouse> {
-    Panel::new(WarehousePolicy::view_panel)
-        .id::<Warehouse>()
-        .path("/warehouse")
-        .renderer::<React>()
-        .top_navigation()
-        .home_url_with(|_user: &User| {
-            OrderResource::url_in::<Warehouse>(ResourcePage::Index)
-        })
-        .resource::<OrderResource>()
-        .resource::<CustomerResource>()
-}
-# fn main() {}
-```
-
-Register both returned providers in `src/app.rs`. Each `Panel<User, P>` has its own container entry, path, access rule and handler instantiations. Reusing Orders does not narrow its query to orders awaiting packing; put that restriction in the resource query.
-
-Pages, plugins, login pages and boot callbacks bind to the active identity. Changing identity after adding them fails boot:
+Call `id::<Warehouse>()` immediately after constructing the panel. Pages, login pages, plugins and boot callbacks bind to the identity you selected. Adding a plugin first fails boot.
 
 ```text
 `.id::<Warehouse>()` comes right after `Panel::new`, but its plugins came before it, bound to the panel `admin`: call `.id` first
@@ -71,158 +33,58 @@ Pages, plugins, login pages and boot callbacks bind to the active identity. Chan
 
 ## Generate its module
 
+To have the generator write the module and register its provider, run the panel command.
+
 ```shell
 laravel make:halogen-panel Warehouse
 ```
 
-The generator creates the module, identity and provider registration. Add resources explicitly and use `--panel Warehouse` when generating its pages.
+Choose the access rule and add the resources to the generated panel. The page generator accepts `--panel Warehouse` to put pages in `src/warehouse/pages/`.
 
 ## Build links to the destination panel
 
-Use a typed destination rather than joining path strings:
+Import `crate::warehouse::Warehouse` in the admin panel and add **Packing table** to Sales. The item's `url_with` callback uses the same destination as the warehouse's `home_url_with` callback.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# mod warehouse {
-#     pub struct Warehouse;
-#     impl halogen::PanelId for Warehouse {
-#         const ID: &'static str = "warehouse";
-#     }
-# }
-use halogen::{Icon, NavigationItem, Panel, ResourcePage};
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/4]{meta='title="src/admin/mod.rs"'}
 
-use crate::admin::Department;
-use crate::admin::resources::OrderResource;
-use crate::models::User;
-use crate::policies::AdminPolicy;
-use crate::warehouse::Warehouse;
+`OrderResource::url_in::<Warehouse>(ResourcePage::Index)` checks the identity type at compilation. Register Orders in the destination panel so the link resolves. A resource's plain `url` targets `Admin`. Built-in save redirects stay in the serving panel.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .navigation_item(
-            NavigationItem::new("Packing table")
-                .url_with(|_user: &User| {
-                    OrderResource::url_in::<Warehouse>(ResourcePage::Index)
-                })
-                .icon(Icon::Package)
-                .group(Department::Sales),
-        )
-}
-# fn main() {}
-```
-
-`url_in::<Warehouse>` checks the identity type at compilation. It doesn't prove the destination is registered. Resource `url` targets `Admin`; internal panel handlers retain the panel serving the request. Inject `Panel<User, Warehouse>` when a handler needs that configuration.
+The container holds each panel separately. Inject `Panel<User, Warehouse>` when a handler needs the warehouse configuration.
 
 ## Mount a panel on a domain
 
-A panel may also select a host:
+To move the warehouse to the root of its own host, replace the beginning of the builder. Continue with the renderer and resource registrations after `path`.
 
-```rust,standalone_crate {title="src/warehouse/mod.rs"}
-# use app::*;
-# use halogen::{Panel, PanelId};
-# use halogen_react::React;
-# use crate::models::User;
-# use crate::policies::AdminPolicy as WarehousePolicy;
-# pub struct Warehouse;
-# impl PanelId for Warehouse {
-#     const ID: &'static str = "warehouse";
-# }
-# pub fn panel() -> Panel<User, Warehouse> {
-Panel::new(WarehousePolicy::view_panel)
-    .id::<Warehouse>()
-    .domain("warehouse.example.com")
-    .path("/")
-#     .renderer::<React>()
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/5]{meta='title="src/warehouse/mod.rs"'}
 
-Pass a host, without a scheme or path. An invalid value fails boot:
+Pass a host to `domain`. A scheme or path fails the boot check.
 
 ```text
 its domain `https://warehouse.example.com` isn't a host, such as `write.example.com`
 ```
 
-Cross-origin links perform a full document visit. Configure trusted hosts and the session cookie domain when the same login must reach both hosts.
+Cross-origin links load a full document. Configure trusted hosts and the session cookie domain when the same login needs to reach both hosts.
 
 ## Configure a shared page per panel
 
-`page_with` and `custom_page_with` customize a registration without creating another page type:
+Use `page_with` for a panel-specific registration of `ShippingRatesPage`. The warehouse uses the slug `rates` and the label **Rates** and removes the usual navigation group.
 
-```rust,standalone_crate {title="src/warehouse/mod.rs"}
-# use app::*;
-# use halogen::form::Form;
-# use halogen::entries::TextEntry;
-# use halogen::{Input, Panel, PanelId};
-# use halogen_react::React;
-# use serde::{Deserialize, Serialize};
-# use crate::models::User;
-# use crate::policies::AdminPolicy as WarehousePolicy;
-# pub struct Warehouse;
-# impl PanelId for Warehouse {
-#     const ID: &'static str = "warehouse";
-# }
-# #[derive(Input, Serialize, Deserialize)]
-# pub struct ShippingRates {
-#     pub domestic: String,
-# }
-# #[halogen::page(policy = WarehousePolicy::view_panel)]
-# impl ShippingRatesPage {
-#     fn components(form: Form<ShippingRates>) -> Form<ShippingRates> {
-#         form.components((TextEntry::new(ShippingRates::domestic),))
-#     }
-#     async fn mount(_user: &User) -> laravel::Result<ShippingRates> {
-#         Ok(ShippingRates { domestic: "$4.90".to_owned() })
-#     }
-# }
-# pub fn panel() -> Panel<User, Warehouse> {
-Panel::new(WarehousePolicy::view_panel)
-    .id::<Warehouse>()
-    .page_with::<ShippingRatesPage>(|page| {
-        page.slug("rates").navigation_label("Rates").without_navigation_group()
-    })
-#     .renderer::<React>()
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/7]{meta='title="src/warehouse/mod.rs"'}
 
-A panel cannot combine a home dashboard with `home_url` or `home_url_with`. The latter selects a typed destination for each user and follows tenant context.
+The page keeps its policy in both panels. Use `custom_page_with` for a [custom page](../pages/custom-pages.md). A home dashboard can't share the panel root with a destination set by `home_url` or `home_url_with`.
 
 ## Use the active panel in application code
 
-An action can branch on `is_panel::<Warehouse>()`:
+Use `halogen::is_panel` in shared code to identify the panel that served a request or dispatched a job. The `shipped_message(&Order) -> String` helper adds the shipping country in its warehouse branch.
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-use halogen::{PanelId, is_panel};
+::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/8]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-use crate::models::Order;
+When using the warehouse module above, import its `crate::warehouse::Warehouse` in place of the helper's local type and `PanelId` implementation. The check compares the Rust types. Giving two different types the same `ID` won't make the warehouse branch run.
 
-/// The warehouse's panel.
-pub struct Warehouse;
-
-impl PanelId for Warehouse {
-    const ID: &'static str = "warehouse";
-}
-
-/// The packer reads where the parcel goes; the office reads who it's for.
-pub fn shipped_message(order: &Order) -> String {
-    let number = &order.number;
-    match is_panel::<Warehouse>() {
-        true => format!("Order #{number} is on its way to {}.", order.shipping_country),
-        false => format!("Order #{number} shipped."),
-    }
-}
-# fn main() {}
-```
-
-Prefer a shared policy for shared access rules. Identity-dependent presentation doesn't replace authorization. Page actions and custom handlers offer typed URLs to each registered panel as well.
-
+Use [action placement](../actions/placing-actions.md) to offer an action in one panel. Its policy still decides who can run it.
 
 ## See also
 
-- How-to: [Set up a tenant-aware panel](../tenancy/set-up.md)
-- Reference: [Panel configuration](configuration.md)
-- Testing: [Test pages and widgets](../testing/pages-and-widgets.md)
+- **How-to** [Set up a tenant-aware panel](../tenancy/set-up.md)
+- **Reference** [Panel configuration](configuration.md)
+- **Testing** [Test pages and widgets](../testing/pages-and-widgets.md)

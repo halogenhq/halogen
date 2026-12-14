@@ -248,7 +248,10 @@ pub async fn catalog() -> laravel::Result<()> {
 }
 
 async fn category(slug: &str) -> laravel::Result<Category> {
-    Category::query().filter(Category::slug.eq(slug)).first_or_fail().await
+    Category::query()
+        .filter(Category::slug.eq(slug))
+        .first_or_fail()
+        .await
 }
 
 /// The store page's description, as the rich editor writes its HTML.

@@ -12,69 +12,19 @@ prerequisites:
 filament: FileUpload
 ---
 
-`FileUpload` uploads the files a user picks, drops or pastes before the form saves, and stores their paths in the record's column.
+`FileUpload` transfers each file as the user picks, drops or pastes it. Saving the form writes the stored paths to the record.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{
-    Derive, FileUpload, Form, Hidden, PanelLayout, Section, Select, TextInput,
-};
-use halogen::table::{Table, TextColumn};
+`ProductResource` groups photos and a manual in **Media**. The grid holds up to eight images. The team can drag a photo into first place to choose the cover. The second field accepts one PDF and keeps its original name in `Product::manual_name`.
 
-use crate::models::{Category, Product, ProductPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs"'}
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug)
-                .derive_from(Product::name, Derive::Slug)
-                .required()
-                .unique(),
-            TextInput::new(Product::sku).label("SKU").required().max_length(32).unique(),
-            TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-            Select::tree(Product::category_id, Category::name, Category::parent_id)
-                .required(),
-            Section::new("Media").schema((
-                // The first photo is the cover on the store's pages.
-                FileUpload::new(Product::images)
-                    .image()
-                    .disk("public")
-                    .directory("products")
-                    .reorderable()
-                    .max_files(8)
-                    .panel_layout(PanelLayout::Grid),
-                FileUpload::new(Product::manual)
-                    .disk("public")
-                    .directory("manuals")
-                    .accepted_file_types(["application/pdf"])
-                    .max_size_kb(20_480)
-                    .store_file_names_in(Product::manual_name)
-                    .downloadable(),
-                Hidden::new(Product::manual_name),
-            )),
-        ))
-    }
+The drop zone shows progress for each file. The form waits for uploads to finish before saving. The manual's 20,480 KB field limit also needs a [multipart request limit](#max_size_kb) large enough for the file and form data.
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+**Binds to:** `String` for a single path or `Json<Vec<String>>` for a list. Both accept nullable forms.
 
-The product's photos are a list of up to eight images in a grid, and its manual is one PDF whose original name the hidden `manual_name` keeps. The drop zone takes files from the file browser, a drop or a paste, shows each file's progress, and holds the form's save until every upload has finished.
-
-**Binds to:** a column of one path, `String` or `Option<String>`, or of a list of paths, `Json<Vec<String>>` or an `Option` of one.
-
-**Compiles only on:** the column types above, which implement `FilePath`. Any other column fails to compile:
+**Compiles only on:** columns implementing `FilePath`. Use a path column in place of a numeric column such as `Product::stock`.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -96,338 +46,257 @@ error[E0277]: a file component can't take a column of type `i32`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Storage disk](#disk) | `disk` | `impl Into<String>` | Stores the files on a configured disk. |
-| [Storage directory](#directory) | `directory` | `&str` | Stores the files under a directory of the disk. |
-| [File URLs](#visibility) | `visibility` | `FileVisibility` | Links the files through public or signed URLs. |
-| [Image-only uploads](#image) | `image` | | Takes images alone, checked by their content, and shows thumbnails. |
-| [Portrait uploads](#avatar) | `avatar` | | Takes one portrait, shown in a circle. |
-| [Editing before upload](#image_editor) | `image_editor` | | Opens crop, rotate and flip controls before an image uploads. |
-| [Available crop shapes](#image_editor_aspect_ratios) | `image_editor_aspect_ratios` | `impl IntoIterator<Item = AspectRatio>` | Offers these shapes in the image editor. |
-| [Circular crop](#circle_cropper) | `circle_cropper` | | Crops through a circle into a square PNG with transparent corners. |
-| [Automatic crop](#automatically_crop_to) | `automatically_crop_to` | `AspectRatio` | Crops each image about its center before it uploads. |
-| [Automatic resize](#automatically_resize_to_width) | `automatically_resize_to_width` | `u32` | Scales each image down to a width in pixels before it uploads. |
-| [Accepted file types](#accepted_file_types) | `accepted_file_types` | `impl IntoIterator<Item = impl Into<String>>` | Takes only these types. |
-| [Minimum file size](#min_size_kb) | `min_size_kb` | `u32` | Refuses a file under this many kilobytes. |
-| [Maximum file size](#max_size_kb) | `max_size_kb` | `u32` | Refuses a file over this many kilobytes. |
-| [Image dimensions](#image_dimensions) | `image_dimensions` | `ImageDimensions` | Refuses an image outside these pixel bounds. |
-| [Image shape](#image_aspect_ratio) | `image_aspect_ratio` | `AspectRatio` | Refuses an image of another shape. |
-| [Minimum file count](#min_files) | `min_files` | `u32` | Requires at least this many files in a list. |
-| [Maximum file count](#max_files) | `max_files` | `u32` | Takes at most this many files in a list. |
-| [Stored order](#reorderable) | `reorderable` | | Lets the user reorder a list by its handles. |
-| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | | Adds up and down buttons beside the handles. |
-| [Append order](#append_files) | `append_files` | | Adds uploads at the end of a list. |
-| [Concurrent uploads](#max_parallel_uploads) | `max_parallel_uploads` | `u32` | Uploads at most this many files at once. |
-| [Download links](#downloadable) | `downloadable` | | Links each stored file for download. |
-| [Open links](#openable) | `openable` | | Links each stored file to open in a new tab. |
-| [File names without thumbnails](#without_previews) | `without_previews` | | Shows file names in place of image thumbnails. |
-| [Removal controls](#without_deleting) | `without_deleting` | | Hides the remove buttons. |
-| [Pasted files](#without_pasting) | `without_pasting` | | Stops the drop zone from taking pasted files. |
-| [File arrangement](#panel_layout) | `panel_layout` | `PanelLayout` | Lays the files out as rows or as a grid of tiles. |
-| [Original file names](#store_file_names_in) | `store_file_names_in` | a column | Keeps each file's original name in another column. |
-| [Stored file names](#file_name_with) | `file_name_with` | `Fn(&str) -> String` | Names each stored file from its original name. |
+| [Storage disk](#disk) | `disk` | `impl Into<String>` | Choose a filesystem disk. |
+| [Storage directory](#directory) | `directory` | `&str` | Set a path prefix. |
+| [File URLs](#visibility) | `visibility` | `FileVisibility` | Choose public or signed links. |
+| [Image-only uploads](#image) | `image` | | Accept supported images. |
+| [Portrait uploads](#avatar) | `avatar` | | Prepare a portrait. |
+| [Editing before upload](#image_editor) | `image_editor` | | Let the user adjust the image. |
+| [Available crop shapes](#image_editor_aspect_ratios) | `image_editor_aspect_ratios` | `impl IntoIterator<Item = AspectRatio>` | Offer preset crop ratios. |
+| [Circular crop](#circle_cropper) | `circle_cropper` | | Crop through a circle. |
+| [Automatic crop](#automatically_crop_to) | `automatically_crop_to` | `AspectRatio` | Center a crop. |
+| [Automatic resize](#automatically_resize_to_width) | `automatically_resize_to_width` | `u32` | Scale down wide images. |
+| [Accepted file types](#accepted_file_types) | `accepted_file_types` | `impl IntoIterator<Item = impl Into<String>>` | Limit formats. |
+| [Minimum file size](#min_size_kb) | `min_size_kb` | `u32` | Enforce a minimum size. |
+| [Maximum file size](#max_size_kb) | `max_size_kb` | `u32` | Enforce a maximum size. |
+| [Image dimensions](#image_dimensions) | `image_dimensions` | `ImageDimensions` | Check pixel dimensions. |
+| [Image shape](#image_aspect_ratio) | `image_aspect_ratio` | `AspectRatio` | Require a ratio. |
+| [Minimum file count](#min_files) | `min_files` | `u32` | Require a minimum count. |
+| [Maximum file count](#max_files) | `max_files` | `u32` | Limit the list length. |
+| [Stored order](#reorderable) | `reorderable` | | Allow movement by handle. |
+| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | | Add movement buttons. |
+| [Append order](#append_files) | `append_files` | | Put additions last. |
+| [Concurrent uploads](#max_parallel_uploads) | `max_parallel_uploads` | `u32` | Limit simultaneous transfers. |
+| [Download links](#downloadable) | `downloadable` | | Offer downloads. |
+| [Open links](#openable) | `openable` | | Open stored files separately. |
+| [File names without thumbnails](#without_previews) | `without_previews` | | Show names alone. |
+| [Removal controls](#without_deleting) | `without_deleting` | | Hide removal controls. |
+| [Pasted files](#without_pasting) | `without_pasting` | | Ignore clipboard files. |
+| [File arrangement](#panel_layout) | `panel_layout` | `PanelLayout` | Choose rows or tiles. |
+| [Original file names](#store_file_names_in) | `store_file_names_in` | a column | Retain original names. |
+| [Stored file names](#file_name_with) | `file_name_with` | `Fn(&str) -> String` | Choose stored filenames. |
 
-[Field basics](field-basics.md) describes the options that every field shares: its label, its access and its place in the grid. [Validation rules](validation-rules.md) lists the rules beside the file rules here.
+[Field basics](field-basics.md) covers access and placement. See [Validation rules](validation-rules.md) for file errors.
 
 ## How uploads work
 
-Each file uploads on its own, as the user picks it, to `POST {panel}/uploads`. The route checks the file against the field's rules and keeps it for a day, then answers an encrypted token that binds the upload to the user's session and to the field it is for. That field is one of a form that takes files:
+Each file goes to `POST {panel}/uploads`. The endpoint checks authorization and the field's file rules. It holds the upload for a day and returns an encrypted token tied to the session, form and field path. A user can upload up to 60 files per minute.
 
-- a resource's create or edit form;
-- a schema page's form, or a record page's form on one record;
-- the modal of a record or resource action, or of a page's header action.
+Use uploads on resource Create and Edit forms, schema pages and record pages. Record actions, resource actions and page header actions can collect files in a modal. Bulk actions and user menu actions reject file fields at boot. Relation manager forms lock their file fields.
 
-A field in a repeater's items or a builder's blocks uploads under its path, such as `variants.photo`, which every item shares. A bulk action's modal and a user menu action's take no files, so the boot check refuses a file field in them, and a relation manager's forms show their file fields locked.
+A [repeater](repeater.md) or [builder](builder.md) uses the item's field path. For example, all items in a list can share `variants.photo`. The target's policy or action authorization still applies.
 
-The save takes the tokens of its own target and field, and the paths that the record holds in that field already. A token of another form or field, or a path that the record never held, fails the save with a `422`. Each target keeps its own access: the resource's policy, the action's `authorize`, or the page's policy decides who may upload for it. A user uploads at most 60 files a minute. The save writes the paths in its transaction, and deletes the files that it replaced or removed once the transaction commits; a save that fails deletes nothing.
+A save accepts matching tokens and paths the record already holds in that field. Other values return `422`. Halogen copies uploads to their destination in the save transaction. After commit, it removes temporary uploads and files the record dropped. A failed save preserves the record's existing files.
 
 ## Storage
 
-The disk and the directory decide where a file's path points. [Store uploads and generated files](../deployment/files.md) covers the disks themselves, the cleanup of the day's uploads and private files.
+Choose where the disk stores files and how the panel links to them. [Store uploads and generated files](../deployment/files.md) covers disk configuration and cleanup.
 
 ### Storage disk [#disk]
 
-`disk` names a disk of the application's filesystem configuration. Without it, the field uses the configuration's default disk, which keeps its files private unless the configuration says otherwise.
+`FileUpload::disk` takes a configured filesystem disk name. Omit it to use the application's default disk.
 
 [`disk` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.disk)
 
 ### Storage directory [#directory]
 
-`directory` stores the files under a directory of the disk, such as `products`, so the column holds `products/...` paths.
+`directory` sets the directory within the disk. The product form keeps photos under `products` and PDFs under `manuals`.
 
 [`directory` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.directory)
 
 ### File URLs [#visibility]
 
-`visibility` takes `FileVisibility::Public`, which links the files through the disk's public URLs, or `FileVisibility::Private`, which signs each link for 30 minutes. A field on the `public` disk is public unless it says otherwise:
+The `public` disk uses public links by default. Set `FileVisibility::Public` explicitly for a bucket serving store images. `FileVisibility::Private` uses signed links that expire after 30 minutes.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{FileUpload, FileVisibility, Form};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-// The bucket serves the photos to the store, so the previews need no signature.
-FileUpload::new(Product::images)
-    .image()
-    .disk("s3")
-    .directory("products")
-    .visibility(FileVisibility::Public)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`visibility` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.visibility)
 
 ## Images
 
-The browser prepares an image before it uploads: it turns the image upright by its EXIF orientation, then crops and scales it as the options below ask, so the dimensions that the server checks are the ones the user sees. It rewrites a JPEG, PNG or WebP, and uploads a GIF or BMP as it is.
+The browser applies EXIF orientation before cropping and resizing JPEG, PNG and WebP images. It sends GIF and BMP files unchanged. The server checks the dimensions of the resulting upload.
 
 ### Image-only uploads [#image]
 
-`image` takes JPEG, PNG, GIF, BMP and WebP images, which the server recognizes by the file's content rather than its name, and refuses SVG. The field shows each image as a thumbnail.
+`image` shows thumbnails and checks file content for JPEG, PNG, GIF, BMP or WebP. SVG fails the image check.
 
 [`image` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image)
 
 ### Portrait uploads [#avatar]
 
-`avatar` takes one image, shown in a circle. The browser crops it to a square about its center and scales it to 500 pixels before it uploads.
+`avatar` displays one image in a circle. The browser centers a square crop and scales it down to at most 500 pixels wide.
 
 [`avatar` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.avatar)
 
 ### Editing before upload [#image_editor]
 
-`image_editor` opens each picked image in an editor with crop, rotate and flip controls before it uploads, and Cancel leaves that file out. The field's shape and pixel bounds hold the crop to what the rules take:
+In a category form, use `image_editor` for a banner. The user can crop, rotate or flip the image before upload. **Cancel** skips that file. This field requires a 16:9 crop at least 1,200 pixels wide and scales widths above 2,400 down to 2,400.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{AspectRatio, FileUpload, Form, ImageDimensions};
-# use crate::models::Category;
-# fn form(form: Form<Category>) -> Form<Category> {
-#     form.components((
-// A shelf's banner fills the store's 16:9 header, 1,200 pixels wide or more.
-FileUpload::new(Category::image)
-    .label("Banner")
-    .disk("public")
-    .directory("categories")
-    .image_editor()
-    .image_aspect_ratio(AspectRatio::new(16, 9))
-    .image_dimensions(ImageDimensions::new().min_width(1200))
-    .automatically_resize_to_width(2400)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`image_editor` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image_editor)
 
 ### Available crop shapes [#image_editor_aspect_ratios]
 
-`image_editor_aspect_ratios` offers its `AspectRatio`s as the editor's crop shapes, and the editor opens on the first.
+`image_editor_aspect_ratios` takes a list of `AspectRatio` values. The first shape is selected when the editor opens.
 
 [`image_editor_aspect_ratios` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image_editor_aspect_ratios)
 
 ### Circular crop [#circle_cropper]
 
-`circle_cropper` crops through a circular frame and stores a square PNG whose corners are transparent.
+`circle_cropper` uses a circular frame. The resulting square PNG has transparent corners.
 
 [`circle_cropper` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.circle_cropper)
 
 ### Automatic crop [#automatically_crop_to]
 
-`automatically_crop_to` crops each image about its center to its `AspectRatio` before it uploads. A crop that the user made in the image editor wins over it.
+`automatically_crop_to` centers the crop at the given ratio. An explicit crop in the editor takes precedence.
 
 [`automatically_crop_to` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.automatically_crop_to)
 
 ### Automatic resize [#automatically_resize_to_width]
 
-`automatically_resize_to_width` scales an image wider than its width in pixels down to it before it uploads, and leaves a narrower image as it is.
+`automatically_resize_to_width` takes pixels. Images narrower than the limit keep their width.
 
 [`automatically_resize_to_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.automatically_resize_to_width)
 
 ## Rules of each file
 
-These rules check each file on its own, as it uploads and again as the form saves. The drop zone names the types, sizes, counts and image bounds that it takes before the user picks a file, and the server's checks decide.
+The drop zone describes the constraints before selection. Halogen checks individual files on upload and again when the form saves. File counts apply to the list.
 
 ### Accepted file types [#accepted_file_types]
 
-`accepted_file_types` takes MIME types such as `application/pdf`, groups such as `image/*`, or extensions such as `pdf`. The browser refuses another type at once, and the server checks the file's content.
+`accepted_file_types` accepts MIME types such as `application/pdf`, wildcards such as `image/*` and extensions such as `pdf`. The browser filters choices and the server checks the content.
 
 [`accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.accepted_file_types)
 
 ### Minimum file size [#min_size_kb]
 
-`min_size_kb` refuses a file under its size, in kilobytes of 1,024 bytes.
+`min_size_kb` sets a per-file minimum in units of 1,024 bytes.
 
 [`min_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.min_size_kb)
 
 ### Maximum file size [#max_size_kb]
 
-`max_size_kb` refuses a file over its size, in kilobytes of 1,024 bytes. The upload route also refuses a request over the server's limit of 16 MB, which the application's `LimitUploads` middleware raises.
+`max_size_kb` uses the same units. Laravel for Rust limits multipart requests to 16 MB by default. Raise `LimitUploads` above the largest file you allow to leave room for multipart data. An oversized request returns `413` before field validation.
 
 [`max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_size_kb)
 
 ### Image dimensions [#image_dimensions]
 
-`image_dimensions` takes `ImageDimensions` bounds, such as `ImageDimensions::new().min_width(1200)`, and refuses an image outside them, as it uploads and as the form saves.
+`image_dimensions` takes `ImageDimensions`. The banner's `min_width(1200)` rejects a narrower crop even when the original image was wide enough.
 
 [`image_dimensions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image_dimensions)
 
 ### Image shape [#image_aspect_ratio]
 
-`image_aspect_ratio` refuses an image whose shape differs from its `AspectRatio` by more than a pixel of rounding. The image editor crops to that shape.
+`image_aspect_ratio` constrains the editor and permits one pixel of rounding on the server.
 
 [`image_aspect_ratio` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image_aspect_ratio)
 
 ### Minimum file count [#min_files]
 
-`min_files` requires at least its count of files in a list's field.
+`min_files` sets the least number of paths a list must contain.
 
 [`min_files` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.min_files)
 
 ### Maximum file count [#max_files]
 
-`max_files` takes at most its count of files in a list's field. Once the list is full, the drop zone names each further file that it refuses.
+`max_files` bounds the list. After eight product photos, the drop zone names each further file it refuses.
 
 [`max_files` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_files)
 
 ## Lists of files
 
-A list's column holds its paths in the order the field shows them, which the options below let the user change.
+The stored path list follows the order the user sees. Upload concurrency controls how many transfers run together.
 
 ### Stored order [#reorderable]
 
-`reorderable` gives each file a handle that moves it by pointer or by keyboard, and the save writes the order the user chose.
+`reorderable` gives each file a handle for pointer or keyboard movement. Put the cover first before saving.
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.reorderable)
 
 ### Movement buttons [#reorderable_with_buttons]
 
-`reorderable_with_buttons` adds up and down buttons beside the handles.
+`reorderable_with_buttons` gives users up and down buttons next to the handles.
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.reorderable_with_buttons)
 
 ### Append order [#append_files]
 
-`append_files` adds each upload at the end of the list, where it goes first without it.
+The field normally inserts a file first. Use `append_files` to keep the current cover in place.
 
 [`append_files` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.append_files)
 
 ### Concurrent uploads [#max_parallel_uploads]
 
-`max_parallel_uploads` uploads at most its count of files at once, and the others wait for one to finish:
+This product field appends photos and lets the team move them with buttons. `max_parallel_uploads(2)` runs two transfers at a time. The rest wait for a slot.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{FileUpload, Form};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-// New photos join the end, after the cover.
-FileUpload::new(Product::images)
-    .image()
-    .reorderable_with_buttons()
-    .append_files()
-    .max_parallel_uploads(2)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_parallel_uploads` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_parallel_uploads)
 
 ## Showing and keeping files
 
-The edit and View pages show the files that the record holds. The options below change how they show; none of them lets the save take a path that the record didn't hold, and a field of one file can still be replaced when its remove button is hidden.
+Edit and View display the record's files. Display settings don't expand the set of paths a save accepts.
 
 ### Download links [#downloadable]
 
-`downloadable` links each stored file for download, under its original name when the field keeps one. A private file's link is signed, and only a user whom the policy lets view the record may follow it.
+`downloadable` offers a download under the original name when available. A private download requires a signed link and access to view the record.
 
 [`downloadable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.downloadable)
 
 ### Open links [#openable]
 
-`openable` links each stored file to open in a new tab, signed as a download link is.
+`openable` opens the file in another tab. Private links follow the same signing rules.
 
 [`openable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.openable)
 
 ### File names without thumbnails [#without_previews]
 
-`without_previews` shows each file's name where an image would show a thumbnail.
+`without_previews` replaces thumbnails with filenames.
 
 [`without_previews` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.without_previews)
 
 ### Removal controls [#without_deleting]
 
-`without_deleting` hides the remove buttons. It changes what the field shows, while the count rules and the field's access still decide what the save takes.
+`without_deleting` hides removal buttons. A single-file input can still accept a replacement. Use field access to prevent changes.
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.without_deleting)
 
 ### Pasted files [#without_pasting]
 
-`without_pasting` stops the focused drop zone from taking files pasted from the clipboard.
+`without_pasting` keeps the focused drop zone from accepting clipboard files.
 
 [`without_pasting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.without_pasting)
 
 ### File arrangement [#panel_layout]
 
-`panel_layout` takes `PanelLayout::List`, one file per row, or `PanelLayout::Grid`, square tiles.
+`PanelLayout::List` places one file per row. `PanelLayout::Grid` uses square tiles for the photos in the example.
 
 [`panel_layout` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.panel_layout)
 
 ### Original file names [#store_file_names_in]
 
-`store_file_names_in` keeps each file's original name in another column of the form: an `Option<String>` for a field of one file, or a JSON map from path to name for a list. The save writes the names that the uploads carried, whatever the input says for that column, and the boot check refuses a column of another shape.
+`store_file_names_in` needs a companion field in the form. Use `Option<String>` for a single name or a JSON map keyed by path for several. Boot rejects an incompatible shape. The save takes names from the uploads even if the request supplies other names.
 
 [`store_file_names_in` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.store_file_names_in)
 
 ### Stored file names [#file_name_with]
 
-`file_name_with` names each stored file from the last segment of its original name, and keeps only the last segment of what the closure returns. Each file sits in a random directory of its own, so two files of one name never collide:
+`file_name_with` receives only the last segment of the original name. Halogen also keeps only the last segment of its result. A random directory per file prevents collisions. This manual field lowercases the name and replaces spaces with dashes.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{FileUpload, Form};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-// "Aria Headphones Manual.PDF" is stored as ".../aria-headphones-manual.pdf".
-FileUpload::new(Product::manual)
-    .file_name_with(|name: &str| name.to_lowercase().replace(' ', "-"))
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`file_name_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.file_name_with)
 
 ## Testing
 
-Submit a path that the record never held, and check that the save refuses it and leaves the column as it was. [Test forms](../testing/forms.md) shows typed input and the field-error assertions, and [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) the uploads of a schema or record page's form.
+With the manual upload registered, this [test](../testing/forms.md) submits a path the product never held. It checks the error on `manual`, reloads the product and verifies that the column remains empty.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/forms/file_upload.rs#forms/file-upload/7]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn a_product_keeps_its_own_manual(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-    let stolen = FormData::new().set(Product::manual, "manuals/someone-elses.pdf");
-
-    app.halogen()
-        .update::<ProductResource>(&product.slug, stolen)
-        .acting_as(&admin)
-        .submitted_from(&app.halogen().edit_url::<ProductResource>(&product.slug))
-        .await
-        .assert_redirect_back_with_errors(&["manual"]);
-    assert!(Product::find_or_fail(product.id).await?.manual.is_none());
-    Ok(())
-}
-```
+For schema and record pages, see [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 
 ## See also
 

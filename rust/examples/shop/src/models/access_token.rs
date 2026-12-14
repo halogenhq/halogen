@@ -1,3 +1,4 @@
+//#region integrations/access/2
 use halogen::ai::Grant;
 use laravel::db::Json;
 use laravel::model::model;
@@ -6,8 +7,8 @@ use laravel::time::Timestamp;
 
 use crate::models::User;
 
-/// A team member's personal access token, with which an AI client such as Claude Code acts as them,
-/// within the token's grant and never beyond their own policies.
+/// A team member's personal access token, with which an AI client such as Claude Code
+/// acts as them, within the token's grant and never beyond their own policies.
 #[model(table = "halogen_access_tokens")]
 #[halogen::access_token(user = User)]
 pub struct AccessToken {
@@ -22,3 +23,4 @@ pub struct AccessToken {
     pub revoked_at: Option<Timestamp>,
     pub created_at: Timestamp,
 }
+//#endregion integrations/access/2

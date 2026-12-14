@@ -12,57 +12,17 @@ prerequisites:
 filament: FusedGroup
 ---
 
-`FusedGroup` combines several inputs into one visible control while validating and writing each field separately.
+Use `FusedGroup` for inputs that share a label and border but keep separate values and validation errors.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with two addresses, Home and Office, each with its postal code and city fused into one control under one label."}
-# use app::*;
-use halogen::form::{Form, FusedGroup, Repeater, TextInput};
-use halogen::table::{Table, TextColumn};
+In `CustomerResource::form`, each [repeater](../forms/repeater.md) item gets its own **Postal code and city** control. The resource uses `CustomerPolicy` and lists customers by name. Inside the repeater, build the control on `Form<Address>`.
 
-use crate::models::{Address, Customer, CustomerPolicy};
+::include[../../../rust/examples/shop/src/docs/layouts/fused_group.rs#layouts/fused-group/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with two addresses, Home and Office, each with its postal code and city fused into one control under one label."'}
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            TextInput::new(Customer::country).required().max_length(100),
-            Repeater::new(Customer::addresses)
-                .schema(|address: Form<Address>| {
-                    address.components((
-                        TextInput::new(Address::label).required().max_length(50),
-                        TextInput::new(Address::street).required(),
-                        FusedGroup::new("Postal code and city").columns(3).schema((
-                            TextInput::new(Address::postal_code).max_length(20),
-                            TextInput::new(Address::city)
-                                .required()
-                                .max_length(100)
-                                .column_span(2),
-                        )),
-                        TextInput::new(Address::country).required().max_length(100),
-                    ))
-                })
-                .item_label(Address::label),
-        ))
-    }
+**Binds to:** `Address::postal_code` and `Address::city` in each item of `Customer::addresses`. The group stores nothing of its own.
 
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** the child fields' columns, including fields inside a repeater item. **Compiles only on:** children implementing the containing form's component trait.
-
-The postal code and city share a visible label and border. Each child keeps its own accessible name and error path. Where the row cannot fit, the controls stack separately.
+**Compiles only on:** Children that implement `FormComponent` for the enclosing form's model. Inside the item, use address fields.
 
 ## Options
 
@@ -76,89 +36,59 @@ The postal code and city share a visible label and border. Each child keeps its 
 | [Visual order](#column_order) | `column_order` | Fixed or responsive `i16` | Choose visual order. |
 | [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Restrict all children. |
 
-[Field basics](../forms/field-basics.md) covers child labels, validation and placement. [Section visibility](section-and-fieldset.md#visibility) defines the inherited restrictions.
+See [Field basics](../forms/field-basics.md) for the options on each input and [Section visibility](section-and-fieldset.md#visibility) for inherited restrictions.
 
 ## Composition
 
-
 ### Label [#new]
 
-`FusedGroup::new` takes the shared visible label. Child labels remain available to assistive technology.
+Give `FusedGroup::new` a label that names both parts. Screen readers still announce the postal code and city by their individual labels.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.new).
 
 ### Children [#schema]
 
-`schema` appends fields. Each field retains its own required, validation and write behavior; the group has no combined stored value.
+`FusedGroup::schema` appends the fields in reading order. The postal code can be empty, but the city is required. Users see errors together below the control. Each input points to its own error.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.schema).
 
 ### Columns [#columns]
 
-Set a column count of at least one. The fused row keeps its chosen ratios rather than stepping through the regular grid thresholds. A city spanning two columns can sit beside a one-column postal code.
+The default row has one column per field. `FusedGroup::columns` sets a count of at least one. With three columns and a span of two for the city, the city gets twice the space of the postal code. The row keeps that ratio until the fields have to stack.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.columns).
 
 ### Column span [#column_span]
 
-Choose the group’s span in its parent grid; `column_span_full` fills a row.
+`FusedGroup::column_span` sets the space for the entire control in its parent grid. Use `column_span_full` to take the row.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_span).
 
 ### Starting column [#column_start]
 
-Set a fixed or responsive starting column in the parent grid.
+`FusedGroup::column_start` sets the first parent column. Pass a number for all widths or a `Responsive` value to move the group as space changes.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_start).
 
 ### Visual order [#column_order]
 
-Use fixed or responsive order values. Keep the declaration order appropriate for keyboard navigation.
+`FusedGroup::column_order` moves the group visually. Declare the fields in the order you want users to reach them by keyboard.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_order).
 
 ### Visibility [#visibility]
 
-Apply an operation, expression or ability to the whole group. Restrictions reach its fields, including server validation and writes.
+Use `hidden_on` for an operation, `visible_when` or `hidden_when` for a form expression, and `visible_for` for a policy ability. The server applies the group's restrictions to both fields when it validates and writes them.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.visible_for).
 
 ## Testing
 
-Assert errors on each child’s indexed path. Sharing a border does not combine the fields:
+Keep the seeded customer's required values with `edit_of`. As staff, submit one **Home** address with a postal code and an empty city.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Address, Customer, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/layouts/fused_group.rs#layouts/fused-group/2]{meta='title="tests/customers.rs"'}
 
-#[laravel::test]
-async fn an_address_needs_its_city(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-    let address = Address {
-        label: "Home".to_owned(),
-        street: "1 Market Street".to_owned(),
-        city: String::new(),
-        postal_code: Some("94105".to_owned()),
-        country: "United States".to_owned(),
-        primary: true,
-    };
-
-    app.halogen()
-        .update::<CustomerResource>(
-            customer.id,
-            FormData::new().set(Customer::addresses, Some(Json(vec![address]))),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["addresses.0.city"]);
-    Ok(())
-}
-```
+The update returns 422. `assert_invalid` checks `addresses.0.city`, the path of the missing value in the first item.
 
 ## See also
 

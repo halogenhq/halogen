@@ -6,8 +6,8 @@ use laravel::time::Timestamp;
 use crate::models::category::keeps_catalog;
 use crate::models::{Product, User};
 
-/// A label that the store's search and collections find products by, such as Wireless or Gift idea,
-/// linked to its products through the `product_tag` join table.
+/// A label that the store's search and collections find products by, such as Wireless or
+/// Gift idea, linked to its products through the `product_tag` join table.
 #[model]
 pub struct Tag {
     pub id: i64,

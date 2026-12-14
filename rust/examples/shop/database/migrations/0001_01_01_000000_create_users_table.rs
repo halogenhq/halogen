@@ -1,3 +1,4 @@
+//#region tutorial/set-up/5
 use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
@@ -25,3 +26,4 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         })
         .await
 }
+//#endregion tutorial/set-up/5

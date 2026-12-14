@@ -13,297 +13,63 @@ prerequisites:
 filament: Tenancy
 ---
 
-Put store selection and store management in the tenant menu. Complete [tenant setup](set-up.md) before registering the lifecycle pages.
+Let members switch stores and give admins separate forms to open a store and edit its name. Configure [the tenant model and membership checks](set-up.md) before adding the pages.
 
 ## Switch stores through the menu [#switch-tenants-from-the-tenant-menu]
 
-Add application links and commands:
+To add **Storefront** to the tenant menu, import `Icon` and `MenuItem`. The panel registers `Store` and gives the link a store icon. The fixed URL opens in another tab without a tenant segment.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Icon, MenuItem, Panel};
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/tenancy/tenant_pages.rs#tenancy/tenant-pages/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::{Store, User};
-use crate::policies::AdminPolicy;
+The menu shows the selected store's name, label and logo or initials. Opening it loads the user's stores. With ten or more, users can search the list. Switching stores targets the equivalent page where possible. From a record page it opens the resource list.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .tenant::<Store>()
-        .tenant_menu_items([MenuItem::new("Storefront")
-            .url("https://shop.example.com")
-            .open_url_in_new_tab()
-            .icon(Icon::Store)])
-}
-# fn main() {}
-```
-
-The menu displays the current name, label and image or initials. Opening it loads tenant choices. From an ordinary page, switching targets the equivalent page; from a record page, it leads to the resource list. At ten tenants, a search field narrows choices.
-
-`tenant_menu_items` accepts links and typed user-menu actions under the current tenant. Literal URLs don't gain a tenant segment. `without_tenant_switcher()` removes other tenants but retains menu items; `without_tenant_menu()` removes the whole menu. Render hooks can surround its location.
+Use `MenuItem::action::<A>()` for a [user menu action](../panels/user-menu.md#add-links-and-actions) under the selected tenant. Call `without_tenant_switcher()` to keep menu items but hide other stores. Call `without_tenant_menu()` to hide the whole menu. [Render hooks](../extending/render-hooks.md) can place content around it.
 
 ## Register a store
 
-Generate the schema page:
+Generate a schema page for store registration.
 
 ```shell
 laravel make:halogen-page RegisterStore --tenant-registration
 ```
 
-The generator infers the tenant model; `--model` overrides it. The handler owns store creation and first membership:
+The generator infers the tenant model. Pass `--model` to choose it explicitly. Shop's `RegisterStorePage` uses `StorePolicy::create` and a `NewStore` input with a name and slug.
 
-```rust,standalone_crate {title="src/admin/pages/register_store.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::json::{Map, Value};
-use halogen::{ActionResult, Input};
-use laravel::model::create;
-use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules};
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/admin/pages/register_store.rs#tenancy/tenant-pages/3]{meta='title="src/admin/pages/register_store.rs"'}
 
-use crate::models::{Store, StorePolicy, User};
+The form requires both values and limits each to 255 characters. The slug also takes the `alpha_dash` rule. In `submit`, `halogen::tenancy::is_reserved_slug` protects panel paths such as `login`. A separate uniqueness rule checks `Store::slug`.
 
-/// What a new store starts with.
-#[derive(Input, Serialize, Deserialize)]
-pub struct NewStore {
-    pub name: String,
-    /// The store's address in the panel, as `/admin/{slug}`.
-    pub slug: String,
-}
+After creating the store, the handler attaches the user before redirecting to `halogen::tenancy::url(&store)?`. The first request to the store can then pass the membership check.
 
-#[halogen::page(slug = "new", title = "Open a store", policy = StorePolicy::create)]
-impl RegisterStorePage {
-    fn components(form: Form<NewStore>) -> Form<NewStore> {
-        form.components((
-            TextInput::new(NewStore::name).required().max_length(255),
-            TextInput::new(NewStore::slug).required().alpha_dash().max_length(255),
-        ))
-    }
-
-    async fn submit(user: &User, data: NewStore) -> laravel::Result<ActionResult> {
-        if halogen::tenancy::is_reserved_slug(&data.slug) {
-            return Err(InvalidInput::new()
-                .with("slug", "The panel uses this address for a page of its own.")
-                .into());
-        }
-        let input = Map::from_iter([(
-            "slug".to_owned(),
-            Value::from(data.slug.as_str()),
-        )]);
-        Rules::new()
-            .field("slug", [Rule::unique(Store::slug)])
-            .validate(&input)
-            .await?;
-
-        let store = create!(Store {
-            name: &data.name,
-            slug: &data.slug,
-        })
-        .await?;
-        store.users().attach(user).await?;
-        Ok(ActionResult::none().redirect(halogen::tenancy::url(&store)?))
-    }
-}
-# fn main() {}
-```
-
-Register `tenant_registration::<RegisterStorePage>()`. Its `/admin/new` route sits outside any tenant. A user with no default store reaches it when authorized.
-
-Check reserved and duplicate slugs before creation. `is_reserved_slug` identifies panel-root names that would shadow routes. Create membership before redirecting to `tenancy::url`, so the resulting tenant request passes the same membership check as every other request.
+Registration lives outside the selected tenant at `/admin/new`. An authorized user without a default store can reach it from the panel root.
 
 ## Edit the selected store
+
+Generate a profile page for the selected store.
 
 ```shell
 laravel make:halogen-page EditStoreProfile --tenant-profile
 ```
 
-The profile mounts and submits the current tenant by its identified key:
+`EditStoreProfilePage` checks `StorePolicy::update`. Its `StoreProfile` input contains only the name. Both `mount` and `submit` load the store through the module's async `current()` helper.
 
-```rust,standalone_crate {title="src/admin/pages/edit_store_profile.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::{ActionResult, Input};
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/admin/pages/edit_store_profile.rs#tenancy/tenant-pages/5]{meta='title="src/admin/pages/edit_store_profile.rs"'}
 
-use crate::models::{Store, StorePolicy, User};
-
-/// What the profile edits of the current store.
-#[derive(Input, Serialize, Deserialize)]
-pub struct StoreProfile {
-    pub name: String,
-}
-
-#[halogen::page(slug = "store", title = "Store profile", policy = StorePolicy::update)]
-impl EditStoreProfilePage {
-    fn components(form: Form<StoreProfile>) -> Form<StoreProfile> {
-        form.components((TextInput::new(StoreProfile::name).required().max_length(255),))
-    }
-
-    async fn mount(_user: &User) -> laravel::Result<StoreProfile> {
-        let store = current().await?;
-        Ok(StoreProfile { name: store.name })
-    }
-
-    async fn submit(
-        _user: &User,
-        profile: StoreProfile,
-    ) -> laravel::Result<ActionResult> {
-        let mut store = current().await?;
-        store.update().name(profile.name).await?;
-        Ok(ActionResult::success("Saved."))
-    }
-}
-
-/// The store that the request's URL names, which the panel checked the user belongs to.
-async fn current() -> laravel::Result<Store> {
-    let key = halogen::tenancy::key::<Store>()?;
-    Store::find(key).await?.ok_or_else(|| laravel::abort(404))
-}
-# fn main() {}
-```
-
-The generated slug follows the tenant model, giving `/admin/audio/store`. Its policy controls both the menu link and direct access. Add columns to input, form, mount and update together; don't accept an ownership target from arbitrary form input.
+The helper reads the identified key with `halogen::tenancy::key::<Store>()?` and returns `404` if the row is missing. The form never chooses the target store. To edit another attribute, include it in the input, components, mount and update.
 
 ## Register both lifecycle pages
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# mod admin {
-#     pub mod pages {
-# pub mod register_store {
-#     use app::*;
-#     use halogen::Tenant;
-#     use laravel::model::{BelongsToMany, model};
-#     use halogen::form::{Form, TextInput};
-#     use halogen::json::{Map, Value};
-#     use halogen::{ActionResult, Input};
-#     use laravel::model::create;
-#     use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules};
-#     use serde::{Deserialize, Serialize};
-#
-#     use crate::models::{Store, StorePolicy, User};
-#
-#     /// What a new store starts with.
-#     #[derive(Input, Serialize, Deserialize)]
-#     pub struct NewStore {
-#         pub name: String,
-#         /// The store's address in the panel, as `/admin/{slug}`.
-#         pub slug: String,
-#     }
-#
-#     #[halogen::page(slug = "new", title = "Open a store", policy = StorePolicy::create)]
-#     impl RegisterStorePage {
-#         fn components(form: Form<NewStore>) -> Form<NewStore> {
-#             form.components((
-#                 TextInput::new(NewStore::name).required().max_length(255),
-#                 TextInput::new(NewStore::slug).required().alpha_dash().max_length(255),
-#             ))
-#         }
-#
-#         async fn submit(user: &User, data: NewStore) -> laravel::Result<ActionResult> {
-#             if halogen::tenancy::is_reserved_slug(&data.slug) {
-#                 return Err(InvalidInput::new()
-#                     .with("slug", "The panel uses this address for a page of its own.")
-#                     .into());
-#             }
-#             let input = Map::from_iter([(
-#                 "slug".to_owned(),
-#                 Value::from(data.slug.as_str()),
-#             )]);
-#             Rules::new()
-#                 .field("slug", [Rule::unique(Store::slug)])
-#                 .validate(&input)
-#                 .await?;
-#
-#             let store = create!(Store {
-#                 name: &data.name,
-#                 slug: &data.slug,
-#             })
-#             .await?;
-#             store.users().attach(user).await?;
-#             Ok(ActionResult::none().redirect(halogen::tenancy::url(&store)?))
-#         }
-#     }
-# }
-# pub mod edit_store_profile {
-#     use app::*;
-#     use halogen::Tenant;
-#     use laravel::model::model;
-#     use halogen::form::{Form, TextInput};
-#     use halogen::{ActionResult, Input};
-#     use serde::{Deserialize, Serialize};
-#
-#     use crate::models::{Store, StorePolicy, User};
-#
-#     /// What the profile edits of the current store.
-#     #[derive(Input, Serialize, Deserialize)]
-#     pub struct StoreProfile {
-#         pub name: String,
-#     }
-#
-#     #[halogen::page(
-#         slug = "store",
-#         title = "Store profile",
-#         policy = StorePolicy::update
-#     )]
-#     impl EditStoreProfilePage {
-#         fn components(form: Form<StoreProfile>) -> Form<StoreProfile> {
-#             form.components((
-#                 TextInput::new(StoreProfile::name).required().max_length(255),
-#             ))
-#         }
-#
-#         async fn mount(_user: &User) -> laravel::Result<StoreProfile> {
-#             let store = current().await?;
-#             Ok(StoreProfile { name: store.name })
-#         }
-#
-#         async fn submit(
-#             _user: &User,
-#             profile: StoreProfile,
-#         ) -> laravel::Result<ActionResult> {
-#             let mut store = current().await?;
-#             store.update().name(profile.name).await?;
-#             Ok(ActionResult::success("Saved."))
-#         }
-#     }
-#
-#     /// The current store, after the panel checks membership.
-#     async fn current() -> laravel::Result<Store> {
-#         let key = halogen::tenancy::key::<Store>()?;
-#         Store::find(key).await?.ok_or_else(|| laravel::abort(404))
-#     }
-# }
-#         pub use register_store::RegisterStorePage;
-#         pub use edit_store_profile::EditStoreProfilePage;
-#     }
-# }
-use halogen::Panel;
-use halogen_react::React;
+Import both page types from `crate::admin::pages`. Register them with `tenant_registration` and `tenant_profile` after `tenant::<Store>()`.
 
-use crate::admin::pages::{EditStoreProfilePage, RegisterStorePage};
-use crate::models::{Store, User};
-use crate::policies::AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/tenancy/tenant_pages.rs#tenancy/tenant-pages/6]{meta='title="src/admin/mod.rs"'}
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .tenant::<Store>()
-        .tenant_registration::<RegisterStorePage>()
-        .tenant_profile::<EditStoreProfilePage>()
-}
-# fn main() {}
-```
+The menu shows links the user's policies allow. Direct requests face the same checks. For the slug `audio`, the store profile opens at `/admin/audio/store`. The user's own profile uses `profile`. Keep the slugs distinct to avoid a boot error.
 
-These registrations place links in the tenant menu instead of ordinary navigation. Registration uses the tenant create policy and profile uses update. Keep the store profile slug distinct from the user profile's `profile` slug; duplicate page paths fail boot.
-
-User account details and store details remain different workflows. A member authorized to edit their own name doesn't thereby gain permission to change the store.
-
+Shop's store policies reserve both operations for admins. Editing a personal profile grants no right to rename a store.
 
 ## See also
 
-- Explanation: [Tenant boundaries](index.md)
-- How-to: [Build schema pages](../pages/schema-pages.md)
-- How-to: [Require subscriptions](billing.md)
-- Testing: [Test tenant isolation](../testing/tenancy.md)
+- **Explanation** [Tenant boundaries](index.md)
+- **How-to** [Build schema pages](../pages/schema-pages.md)
+- **How-to** [Require subscriptions](billing.md)
+- **Testing** [Test tenant isolation](../testing/tenancy.md)

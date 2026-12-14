@@ -12,268 +12,129 @@ prerequisites:
 filament: Notification
 ---
 
-`Notification` builds the message shared by toast, database and broadcast delivery.
+`Notification` defines the [message content](index.md) that toasts, stored messages and broadcasts share.
 
 ## Usage
 
-Create the content before choosing its delivery. `Notification::new` takes the title and defaults to `Status::Info`:
+Return a notification from a helper to choose delivery at the call site. `saved_notification` supplies only a title, so the message uses `Status::Info`.
 
-```rust,standalone_crate {title="src/notifications/saved.rs" preview="An info toast titled Saved."}
-# use app::*;
-use halogen::Notification;
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/1]{meta='title="src/notifications/saved.rs" preview="An info toast titled Saved."'}
 
-fn saved_notification() -> Notification {
-    Notification::new("Saved.")
-}
-# fn main() {}
-```
+**Binds to** no model column. A message can stand alone.
 
-**Binds to:** no model column. A notification is message content, independent of a resource.
-
-**Compiles only on:** database recipients implement `Receives<Database>`; broadcast recipients implement `Authenticatable`. A notification's record action requires `A: Action<R, Input = ()>` and `R: ModelResource`.
+**Compiles only on** recipients that implement `Receives<Database> + Sync` for storage or `Authenticatable` for broadcasts. A record action requires `R: ModelResource` and `A: Action<R, Input = ()>`.
 
 ## Options
 
-| Option | Method | Takes | Does |
+| Option | Method | Takes | Effect |
 |---|---|---|---|
-| [Title](#title) | `new` | `impl Into<String>` | Constructs the message with an info status. |
-| [Body](#body) | `body`, `markdown_body` | text; `&str` Markdown | Places text below the title. |
-| [Status](#status) | `status` | `Status` | Sets the default icon and icon color. |
-| [Background](#background) | `color` | `Color` | Tints the background. |
-| [Icon](#icon) | `icon`, `icon_color` | `Icon`; `Color` | Overrides the status appearance. |
-| [Actions](#actions) | `actions` | iterable of `NotificationAction` | Replaces the follow-up actions. |
-| [Lifetime](#lifetime) | `duration`, `persistent` | `Duration`; no argument | Chooses timed or manual dismissal. |
+| [Title](#title) | `new` | `impl Into<String>` | Creates an informational message |
+| [Status](#status) | `status` | `Status` | Selects default icon, color and announcement priority |
+| [Body](#body) | `body`, `markdown_body` | Text or Markdown | Adds detail below the title |
+| [Background](#background) | `color` | `Color` | Tints the message |
+| [Icon](#icon) | `icon`, `icon_color` | `Icon`, `Color` | Overrides the status defaults |
+| [Actions](#actions) | `actions` | Iterable of `NotificationAction` | Replaces the actions |
+| [Lifetime](#lifetime) | `duration`, `persistent` | `Duration` or no argument | Sets dismissal behavior |
 
-[Show a toast](toasts.md) covers request delivery and panel placement. Database and broadcast delivery use the same content options.
+Choose [toast placement](toasts.md#place-the-messages) on the panel.
 
 ## Content
 
 ### Title
 
-Pass a readable outcome to `new`, such as **Order #10263 shipped.** Titles are application text, not action IDs. `String` and `&str` also convert to a notification where a result accepts one.
-
-[Notification constructor](https://docs.rs/halogen/latest/halogen/struct.Notification.html#method.new).
+Give `Notification::new` an outcome the user can recognize, such as **Order #10263 shipped.** A result that accepts a notification can also take a `String` or `&str` for the title.
 
 ### Status
 
-`Success` confirms a completed operation:
+Use `Status::Success` to confirm that an order shipped.
 
-```rust,standalone_crate {preview="A success toast titled Order #10263 shipped."}
-# use app::*;
-use halogen::{Notification, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/2]{meta='preview="A success toast titled Order #10263 shipped."'}
 
-fn notification() -> Notification {
-    Notification::new("Order #10263 shipped.").status(Status::Success)
-}
-# fn main() {}
-```
+Choose `Status::Warning` when the user can act on a condition such as depleted stock.
 
-`Warning` calls attention to a condition the user can address:
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/3]{meta='preview="A warning toast titled Pulse Sport Earbuds is out of stock."'}
 
-```rust,standalone_crate {preview="A warning toast titled Pulse Sport Earbuds is out of stock."}
-# use app::*;
-use halogen::{Notification, Status};
+Use `Status::Danger` for a failed shipment. Screen readers announce it immediately.
 
-fn notification() -> Notification {
-    Notification::new("Pulse Sport Earbuds is out of stock").status(Status::Warning)
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/4]{meta='preview="A danger toast titled Order #10263 could not be shipped."'}
 
-`Danger` reports a failure and uses immediate screen-reader announcements:
-
-```rust,standalone_crate {preview="A danger toast titled Order #10263 could not be shipped."}
-# use app::*;
-use halogen::{Notification, Status};
-
-fn notification() -> Notification {
-    Notification::new("Order #10263 could not be shipped").status(Status::Danger)
-}
-# fn main() {}
-```
-
-`Info` is the default. Status determines the fallback icon and icon color; a separate background color is optional.
-
-[Status option](https://docs.rs/halogen/latest/halogen/struct.Notification.html#method.status).
+All other statuses use polite announcements. Each status supplies a default icon and icon color.
 
 ### Body
 
-`body` shows plain text beneath the title:
+Use `body` for plain text. The stock receipt puts the quantity and product name below the title.
 
-```rust,standalone_crate {preview="An info toast titled Stock received with the body Added 20 units of Pulse Sport Earbuds."}
-# use app::*;
-use halogen::Notification;
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/5]{meta='preview="An info toast titled Stock received with the body Added 20 units of Pulse Sport Earbuds."'}
 
-fn stock_notification() -> Notification {
-    Notification::new("Stock received")
-        .body("Added 20 units of Pulse Sport Earbuds.")
-}
-# fn main() {}
-```
-
-`markdown_body` supports tables and strikethrough as well as emphasis. The server renders and sanitizes it with the rich editor's HTML rules. Calling either body method clears the other body representation.
-
-[Body options](https://docs.rs/halogen/latest/halogen/struct.Notification.html#method.markdown_body).
+For emphasis, tables or strikethrough, pass Markdown to `markdown_body`. The server renders it and applies the rich editor's HTML sanitization rules. The last body method replaces the earlier content.
 
 ### Background
 
-Set `color` to tint the background. This sample also formats the order number with Markdown:
+`gift_notification` uses Markdown to emphasize the order number and `color` to tint the background.
 
-```rust,standalone_crate {preview="An info-tinted Gift order toast with order number #10263 in bold in its body."}
-# use app::*;
-use halogen::{Color, Notification, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/6]{meta='preview="An info-tinted Gift order toast with order number #10263 in bold in its body."'}
 
-fn gift_notification() -> Notification {
-    Notification::new("Gift order")
-        .markdown_body("Order **#10263** asks for gift wrap.")
-        .status(Status::Info)
-        .color(Color::Info)
-}
-# fn main() {}
-```
-
-The background color doesn't change the status or its announcement priority.
-
-[Background option](https://docs.rs/halogen/latest/halogen/struct.Notification.html#method.color).
+Changing the background leaves status and announcement priority intact.
 
 ### Icon
 
-`icon` replaces the status icon without changing the status:
+Choose a truck with `icon` to distinguish shipping messages.
 
-```rust,standalone_crate {preview="An Order #10263 shipped toast with a truck icon."}
-# use app::*;
-use halogen::{Icon, Notification};
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/7]{meta='preview="An Order #10263 shipped toast with a truck icon."'}
 
-fn shipping_notification() -> Notification {
-    Notification::new("Order #10263 shipped").icon(Icon::Truck)
-}
-# fn main() {}
-```
+Set `icon_color` to draw the truck in the panel's primary color.
 
-`icon_color` replaces the icon's color:
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/8]{meta='preview="An Order #10263 shipped toast with a primary-colored truck icon."'}
 
-```rust,standalone_crate {preview="An Order #10263 shipped toast with a primary-colored truck icon."}
-# use app::*;
-use halogen::{Color, Icon, Notification};
-
-fn shipping_notification() -> Notification {
-    Notification::new("Order #10263 shipped")
-        .icon(Icon::Truck)
-        .icon_color(Color::Primary)
-}
-# fn main() {}
-```
-
-Choose from the panel's [icons](../panels/icons.md) and [colors](../panels/colors.md).
-
-[Icon options](https://docs.rs/halogen/latest/halogen/struct.Notification.html#method.icon_color).
+See [icons](../panels/icons.md) and [colors](../panels/colors.md) for available values.
 
 ## Follow-up work
 
 ### Actions
 
-Pass labelled `NotificationAction` builders to `actions`. They appear as links by default:
+Pass the complete action list to `actions`. **View order** uses the default link presentation. **Dismiss** uses a button that closes the message.
 
-```rust,standalone_crate {preview="A success toast titled Order #10263 created with a View order link and a Dismiss button."}
-# use app::*;
-use halogen::{Notification, NotificationAction, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/9]{meta='preview="A success toast titled Order #10263 created with a View order link and a Dismiss button."'}
 
-fn order_notification() -> Notification {
-    Notification::new("Order #10263 created")
-        .status(Status::Success)
-        .actions([
-            NotificationAction::new("View order").url("/admin/orders/10263"),
-            NotificationAction::new("Dismiss").button().close(),
-        ])
-}
-# fn main() {}
-```
+The [naming rule](../reference/routes.md) turns each label into a kebab-case action name. Use [trigger options](../actions/placing-actions.md) for links, buttons, icon buttons, size, badges, tooltips and label placement.
 
-The label derives the action's kebab-case name by the [contract's naming rule](../reference/routes.md). Appearance uses the [action trigger options](../actions/placing-actions.md): `link`, `button`, `icon_button`, `icon`, `color`, `tooltip`, `size`, `outlined`, `badge`, `icon_position`, `labeled_from`, `count_badge` and `label`.
+| Method | Behavior |
+|---|---|
+| `url(url)` | Navigate to the destination |
+| `open_url_in_new_tab()` | Keep the panel open in the original tab |
+| `run::<R, A>(&key)?` | Submit a record action without a modal |
+| `close()` | Dismiss after selection |
+| `mark_as_read()`, `mark_as_unread()` | Change a stored message's read state |
 
-| Behaviour | Method | Result |
-|---|---|---|
-| Link | `url(url)` | Opens the URL. |
-| Another tab | `open_url_in_new_tab()` | Keeps the panel page open. |
-| Record action | `run::<R, A>(&key)?` | Posts to the typed action without a modal. |
-| Dismissal | `close()` | Closes after selection. |
-| Read state | `mark_as_read()`, `mark_as_unread()` | Changes stored-message state. |
+Register `MarkAsShipped` in `OrderResource::record_actions` before offering it on a toast. `run` takes the record's route key, the order's number.
 
-The run below collects no input. Register `MarkAsShipped` in `OrderResource::record_actions`:
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/10]{meta='title="src/admin/resources/orders.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::{Notification, NotificationAction, Status};
+The action must collect no input. The server checks scope, authorization, visibility, disabled state, password confirmation and rate limits. An unregistered action or inaccessible key returns `404`. URL construction requires the resource's panel.
 
-use crate::admin::actions::MarkAsShipped;
-use crate::admin::resources::OrderResource;
-use crate::models::Order;
+A link or a destination-free action dismisses the toast. A run keeps it open unless you call `close()`. Read-state changes precede same-tab navigation and runs. A separate tab opens immediately while the change proceeds.
 
-fn offer_shipping(order: &Order) -> laravel::Result<()> {
-    Notification::new(format!("Order #{} created", order.number))
-        .status(Status::Success)
-        .actions([
-            NotificationAction::new("Ship now")
-                .button()
-                .run::<OrderResource, MarkAsShipped>(&order.id)?
-                .close(),
-        ])
-        .send()
-}
-# fn main() {}
-```
-
-The server checks scope, authorization, visibility, disabled state, password confirmation and rate limits. An absent registration or out-of-scope record returns `404`. URL construction fails if the resource's panel isn't registered.
-
-A link, or an action with neither URL nor run, dismisses a toast automatically. A run retains it unless `close()` is set. Stored-message read-state changes happen before same-tab navigation or a run; another-tab navigation opens immediately while the request proceeds.
-
-URLs must be relative or use `http`, `https`, `mailto` or `tel`. All three delivery methods reject unsafe URLs before delivery:
+All three delivery paths check URLs. Use relative URLs or the `http`, `https`, `mailto` or `tel` scheme.
 
 ```text
 the `open` action of the notification `Ready` opens `javascript:alert(1)`: a notification's action opens a relative URL, or one whose scheme is `http`, `https`, `mailto` or `tel`
 ```
 
-[Notification actions](https://docs.rs/halogen/latest/halogen/struct.NotificationAction.html).
-
 ### Lifetime
 
-Use `persistent` for a message that should wait for a decision:
+Keep a download link visible until the user dismisses it with `persistent()`.
 
-```rust,standalone_crate {preview="A success toast titled Price list ready with a Download link and a close button."}
-# use app::*;
-use halogen::{Notification, NotificationAction, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/12]{meta='preview="A success toast titled Price list ready with a Download link and a close button."'}
 
-fn price_list_notification() -> Notification {
-    Notification::new("Price list ready")
-        .status(Status::Success)
-        .persistent()
-        .actions([NotificationAction::new("Download").url("/admin/price-list.csv")])
-}
-# fn main() {}
-```
+For a timed confirmation, pass a `Duration`. This one lasts ten seconds.
 
-Use `duration` for timed dismissal:
+::include[../../../rust/examples/shop/src/docs/notifications/reference.rs#notifications/reference/13]
 
-```rust,standalone_crate
-# use app::*;
-use std::time::Duration;
-
-use halogen::Notification;
-
-fn saved_notification() -> Notification {
-    Notification::new("Saved.").duration(Duration::from_secs(10))
-}
-# fn main() {}
-```
-
-The builder serializes the duration in milliseconds. Without either setting, the renderer chooses the timeout. The last lifetime setting wins. Stored messages remain in the database until removed, regardless of toast duration.
-
-[Lifetime options](https://docs.rs/halogen/latest/halogen/struct.Notification.html#method.duration).
+Halogen sends milliseconds. The last lifetime option wins. If you omit both, the renderer chooses the timeout. Toast dismissal leaves stored messages intact.
 
 ## Testing
 
-Check flashed messages through the action test kit and stored or broadcast delivery through the framework fakes. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows recipient and content assertions. A preview illustrates content; it neither sends nor stores the message.
-
+Check the flashed title and status after an action. Use notification and broadcast fakes to verify recipients and content for each channel. A preview shows the message without delivering it.
 
 ## See also
 

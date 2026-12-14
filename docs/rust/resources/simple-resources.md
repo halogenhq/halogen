@@ -12,139 +12,54 @@ prerequisites:
 filament: Simple resource
 ---
 
-Keep the list visible while users create and edit short records in modals.
-
-Start with a [resource](index.md), or generate one with `make:halogen-resource Category --simple`. Use full record pages when the form and the work around a record need more space.
+Keep users on the category list while they add a category or rename one. Generate a [resource](create-a-resource.md) with `make:halogen-resource Category --simple` or change its declaration.
 
 ## Declare modal editing
 
-Add `simple` to the resource declaration:
+Add `simple` to `CategoryResource`. The form derives the slug from the name and excludes the current category from its parent picker. The list shows both name and slug.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and its headphones slug, with a New category button."}
-# use app::*;
-use halogen::Icon;
-use halogen::form::{Derive, Form, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/simple_resources.rs#resources/simple-resources/1]{meta='title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and its headphones slug, with a New category button."'}
 
-use crate::admin::Department;
-use crate::models::{Category, CategoryPolicy};
-
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    simple,
-    navigation_icon = Icon::FolderTree,
-    navigation_group = Department::Catalog,
-    navigation_sort = 2,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((
-            TextInput::new(Category::name).required().max_length(255),
-            TextInput::new(Category::slug)
-                .derive_from(Category::name, Derive::Slug)
-                .required()
-                .max_length(255)
-                .unique(),
-            Select::tree(Category::parent_id, Category::name, Category::parent_id)
-                .label("Parent")
-                .ignore_record(),
-        ))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((
-            TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::new(Category::slug),
-        ))
-    }
-}
-# fn main() {}
-```
-
-**New category**, **Edit** and row clicks open the modal. The View page remains available, while the Create and Edit paths return `404`.
+The create button, **Edit** and a row click open modals. View keeps its page. Separate Create and Edit paths return `404`.
 
 ## Link directly to a form
 
-| Destination | URL |
+| Form | List URL |
 |---|---|
 | Create | `/admin/categories?create=1` |
 | Edit | `/admin/categories?edit=12` |
 
-Search, filters and pagination may remain in the URL. Closing the form removes its modal query value. Typed `ResourcePage` links select these URLs automatically.
+[Typed links](linking.md) pick the modal URL automatically. Closing removes the modal parameter and preserves search, filters and pagination.
 
-A direct visit loads the list and the modal's data together. Opening a form from the list requests only the modal's data and loads the form's code when needed.
+A direct visit loads both list and form data. Opening a modal from the list fetches only the form data and loads the form code on demand.
 
 ## Retain the resource checks
 
-Modals use the manager form path with the resource's rules, typed values, hooks and events. Edit carries a version for conflicts. A `form_locked` reason makes the fields read-only.
+Modals use the manager form path with the resource's validation, hooks and events. Edit sends a [version](stale-saves.md) and displays locked forms read-only.
 
-A successful save closes the modal, flashes the configured message and reloads the rows without losing the table's state. Invalid input keeps the modal open. Modals save through their buttons and don't autosave. Page redirect preferences don't apply, because the list remains the destination.
+On success, the modal closes, shows the configured message and refreshes the rows in place. Validation errors keep the form open. Users save with the buttons. Autosave and page redirects don't apply.
 
 ## Keep record actions in the rows
 
-The create and edit modals have no header, so a simple resource has no page header for them. Declaring `create_header_actions` or `edit_header_actions` on a simple resource is a compile error that names the function and suggests removing it, or removing `simple` to give the records their own pages. The edit page's default View and Delete actions aren't offered either.
+Use `record_actions` for row operations and `index_header_actions` for the list. Modals omit Edit's default **View** and **Delete** header actions. View still accepts `view_header_actions`.
 
-Put a record's actions in `record_actions`, which the rows show, and the list's own actions in `index_header_actions`. The View page keeps its header, which `view_header_actions` declares.
+Declaring `create_header_actions` or `edit_header_actions` fails compilation. Remove the method or drop `simple` to give the form its own page.
 
 ## Use a slide-over
 
-Configure the edit action's presentation:
+To edit a name in a side panel, configure `EditAction` with `slide_over()` and `modal_width(Width::Large)`. The row keeps **Delete** beside it.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Category, CategoryPolicy};
-use halogen::Width;
-use halogen::action::{Actions, DeleteAction, EditAction};
+::include[../../../rust/examples/shop/src/docs/resources/simple_resources.rs#resources/simple-resources/2]{meta='title="src/admin/resources/categories.rs"'}
 
-# #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
-# impl CategoryResource {
-#     fn form(form: Form<Category>) -> Form<Category> {
-#         form.components((TextInput::new(Category::name).required(),))
-#     }
-#     fn table(table: Table<Category>) -> Table<Category> {
-#         table.columns((TextColumn::new(Category::name),))
-#     }
-fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-    actions
-        .add_with::<EditAction>(|edit| edit.slide_over().modal_width(Width::Large))
-        .add::<DeleteAction>()
-}
-# }
-# fn main() {}
-```
-
-The [modal guide](../actions/modals.md) covers width and presentation. The same policy and write path protect either presentation.
+The [modal layout](../actions/modals.md) leaves authorization and saving unchanged.
 
 ## Control repeated creation
 
-Remove **Create & create another** from the resource table when each successful creation should close the form:
+By default, **Create & create another** clears the fields for the next entry. Replace the resource's `table` method with this version to remove that choice.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Category, CategoryPolicy};
-# #[halogen::resource(model = Category, policy = CategoryPolicy, simple)]
-# impl CategoryResource {
-#     fn form(form: Form<Category>) -> Form<Category> {
-#         form.components((TextInput::new(Category::name).required(),))
-#     }
-fn table(table: Table<Category>) -> Table<Category> {
-    table
-        .columns((TextColumn::new(Category::name).searchable(),))
-        .without_create_another()
-}
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/resources/simple_resources.rs#resources/simple-resources/3]{meta='title="src/admin/resources/categories.rs"'}
 
-Otherwise the control clears the form for another entry. `EditAction::save_with` can replace a modal write while keeping validation, hooks and version checks; [replacement writes](replacing-writes.md) describes its signature.
-
-Test both modal query links and denied submissions. A hidden trigger doesn't prevent a user from constructing a URL.
+To customize an edit, use [`EditAction::save_with`](replacing-writes.md). Validation, hooks and version checks still run. Test both direct URLs and denied submissions.
 
 ## See also
 

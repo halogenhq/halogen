@@ -12,9 +12,9 @@ prerequisites:
 filament: Resource
 ---
 
-A resource gives records a list, creation and editing forms, and a read-only View page. Its declaration connects [the schema and renderer](../concepts/schema-and-renderers.md) to typed columns, policies and record queries.
+Use a resource when users need to find a record, inspect it and make changes. For example, a customer service team can search by name, check an order count and correct an email address.
 
-Choose a model resource for database records or a record store for another data source. Choose full pages for substantial forms and simple-resource modals for short, repeated edits.
+Start with a Laravel for Rust model for database records. For data you fetch elsewhere, implement a [record store](record-stores.md). Choose full pages for a multi-step task or [list modals](simple-resources.md) for short edits.
 
 ```mermaid
 flowchart LR
@@ -26,69 +26,38 @@ flowchart LR
 
 ## Record workflow
 
-Declare the form and table together:
+In `CustomerResource`, the table shows the customer's name, country and order count. The form asks for the email address in place of the count. Both builders take columns from `Customer`.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A Customers list with a New customer button, a search field and sortable Name, Country and Orders columns over two customers."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/index.rs#resources/index/2]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a New customer button, a search field and sortable Name, Country and Orders columns over two customers."'}
 
-use crate::models::{Customer, CustomerPolicy};
+[Register the resource](create-a-resource.md) to give it routes. The model's route key identifies each record. Shop uses an ID for a customer, a slug for a product and a number for an order.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            TextInput::new(Customer::country).required().max_length(100),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((
-            TextColumn::new(Customer::name).sortable().searchable(),
-            TextColumn::new(Customer::country).sortable(),
-            TextColumn::count(Customer::orders).label("Orders").sortable(),
-        ))
-    }
-}
-# fn main() {}
-```
-
-Register `CustomerResource` on the panel. The model's route key identifies records; Shop uses customer IDs, product slugs and order numbers. Fields, columns and entries select the attributes sent to the browser. Unused model columns stay on the server.
-
-Create and Edit share `form`; List uses `table`; View uses an `infolist` or a read-only rendering of the form. Policies authorize operations, while query scopes determine which records can be reached.
+List uses `table`. Create and Edit share `form`. View displays that form read-only unless you supply an [infolist](../infolists/index.md).
 
 ## Why it works this way
 
-The resource keeps the record workflow in one declaration, as Filament's resource does. Typed column builders make invalid model/component combinations compiler errors. The versioned schema lets the renderer draw the same workflow without model-specific client pages. Writes repeat policy checks and validation on the server.
+As in Filament, you describe the workflow once per resource. Rust checks that a field accepts its column's type. Halogen sends the [schema](../concepts/schema-and-renderers.md) and the values the page needs to the renderer. You don't write a client page for each model.
+
+A scope limits which records a user can reach. The policy decides what they can do with those records. The server checks access again when they save.
 
 ## Guides
 
-- [Define and register a resource](create-a-resource.md).
-- Customize [List](list-page.md), [Create](create-page.md), [Edit](edit-page.md) and [View](view-page.md).
-- [Authorize operations](authorization.md) and [scope records](scoping.md).
-- [Set labels, URLs and navigation](labels-and-urls.md).
-- [Manage records in modals](simple-resources.md).
-- [Manage related records](relation-managers.md), [add record pages](record-pages.md) or [nest a resource](nested-resources.md).
-- [Enable global search](global-search.md) and [place widgets](widgets.md).
-- [Run write hooks](lifecycle-hooks.md), [replace writes](replacing-writes.md) and [handle concurrent edits](stale-saves.md).
-- [Delete, trash and restore](soft-deletes.md).
-- [Export](exports.md) and [import records](imports.md).
-- [Offer another view](lenses.md) or [use other data](record-stores.md).
-- [Link to pages and actions](linking.md) and [keep activity history](activity-log.md).
+- [Generate and register a resource](create-a-resource.md).
+- Configure the [List](list-page.md), [Create](create-page.md), [Edit](edit-page.md) and [View](view-page.md) pages.
+- [Authorize operations](authorization.md) and [scope queries](scoping.md).
+- [Choose labels, paths and navigation](labels-and-urls.md).
+- [Edit in modals](simple-resources.md).
+- Show related records in [relation managers](relation-managers.md), [record pages](record-pages.md) or [nested resources](nested-resources.md).
+- [Configure global search](global-search.md) and [add widgets](widgets.md).
+- [Run hooks](lifecycle-hooks.md), [replace a write](replacing-writes.md) or [handle concurrent edits](stale-saves.md).
+- [Restore or permanently delete records](soft-deletes.md).
+- [Export](exports.md) and [import](imports.md) records.
+- [Add a lens](lenses.md) or [connect a record store](record-stores.md).
+- [Link to actions and pages](linking.md) and [log changes](activity-log.md).
 
 ## Reference
 
-- [Resource definition](definition.md): arguments, functions and capability traits.
-
-[Test resource pages and writes](../testing/resources.md) checks the workflow from the user's perspective.
-
+[Resource definition](definition.md) lists the macro arguments, methods and capability traits. Use [resource tests](../testing/resources.md) to check what each user can see and save.
 
 ## See also
 

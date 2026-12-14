@@ -13,138 +13,62 @@ prerequisites:
 filament: RepeatableEntry
 ---
 
-`RepeatableEntry` draws a read-only entry schema for each related record or stored JSON item.
+`RepeatableEntry` displays the same set of read-only entries for each related record or each item in a JSON list.
 
 ## Usage
 
-Show a customer’s orders as rows, with child entries bound to the order model.
+Put this builder in the customer resource's `infolist` method. It takes and returns `Infolist<Customer>`. Inside `Customer::orders`, the child entries read `Order` columns.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's name over their orders as the rows of a table: each order's number, status badge, total in dollars and placed date."}
-# use app::*;
-use halogen::entries::{Alignment, Infolist, RepeatableEntry, TableColumn, TextEntry};
-use halogen::{HasColor, HasOptions};
+::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s name over their orders as the rows of a table: each order’s number, status badge, total in dollars and placed date."'}
 
-use crate::models::{Customer, Order, OrderStatus};
+The customer's name spans the grid above the orders table. The four headings follow the order of the four entries. **Total** gets an end-aligned column eight rem wide.
 
-fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-    infolist.components((
-        TextEntry::new(Customer::name).column_span_full(),
-        RepeatableEntry::relationship(Customer::orders)
-            .label("Orders")
-            .placeholder("No orders yet")
-            .schema((
-                TextEntry::new(Order::number).prefix("#"),
-                TextEntry::new(Order::status)
-                    .badge()
-                    .labels(OrderStatus::options())
-                    .colors(OrderStatus::colors()),
-                TextEntry::new(Order::total).money("USD"),
-                TextEntry::new(Order::placed_at).date(),
-            ))
-            .table([
-                TableColumn::new("Order"),
-                TableColumn::new("Status"),
-                TableColumn::new("Total").alignment(Alignment::End).width("8rem"),
-                TableColumn::new("Placed"),
-            ])
-            .column_span_full(),
-    ))
-}
-# fn main() {}
-```
+**Binds to:** A relation to many records, `Json<Vec<T>>` or an optional JSON list. For an editable list, use a [repeater](../forms/repeater.md).
 
-**Binds to:** Relations to many, `Json<Vec<T>>` and nullable JSON lists. Child entries bind to the item type. The builder is an infolist component, not an editable repeater.
-
-**Compiles only on:** an infolist whose model matches the parent column, with child entries matching the item type.
+**Compiles only on:** A relation or column on the parent model and components of the related model or item type. A JSON column must implement `EntryItems`.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Item schema](#schema) | `schema` | item entries and layouts | Defines each item’s contents. |
-| [Item columns](#columns) | `columns` | number or `Responsive` | Sets columns within each item. |
-| [Item grid](#grid) | `grid` | number or `Responsive` | Sets columns of items. |
-| [Table presentation](#table) | `table` | `TableColumn` iterator | Uses rows instead of cards. |
-| [Container opt-out](#without_container) | `without_container` | — | Removes card or table borders. |
-| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Sets the processing cap. |
-| [Processing limit opt-out](#without_max_items_for_processing) | `without_max_items_for_processing` | — | Removes the processing cap. |
+| [Item schema](#schema) | `schema` | item entries and layouts | Choose what one item shows. |
+| [Item columns](#columns) | `columns` | number or `Responsive` | Arrange entries inside a card. |
+| [Item grid](#grid) | `grid` | number or `Responsive` | Place cards beside one another. |
+| [Table presentation](#table) | `table` | `TableColumn` iterator | Give each item a row. |
+| [Container opt-out](#without_container) | `without_container` | None | Remove the surrounding container. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Bound the number of items processed. |
+| [Processing limit opt-out](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Process the entire collection. |
 
-Also use the shared [entry options](entry-basics.md).
+Use [entry options](entry-basics.md) for the surrounding label, placeholder and grid span.
 
 ## Related items [#repeatableentryrelationship]
 
-Write the relation as a path inside the resource’s `infolist` so the macro can bind its name. The relation loads in one query. A registered related resource applies its scope, `view_any` policy and soft-delete exclusion. Denial shows the placeholder. Child entries may read or compute item values but cannot load nested item relations.
+Write `RepeatableEntry::relationship(Customer::orders)` directly in the resource's `infolist` so the macro can name the relation. Moving the path out of that method can leave it unbound.
 
 ```text
 an infolist can't name a repeatable entry: write its relation as a path, as in `RepeatableEntry::relationship(Post::comments)`, in the `infolist()` of a `#[halogen::resource]`
 ```
 
+The relation loads in one query. A registered orders resource supplies its [scope](../resources/scoping.md), `view_any` check and soft-delete exclusion. A denial leaves the placeholder. Each child can read or compute order values. It can't load another relation inside the item.
+
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.relationship)
 
 ## Stored JSON items [#repeatableentrynew]
 
-Bind a stored JSON list whose item type implements serialization and deserialization. Derive `halogen::Input` on the item to expose typed columns. Only declared child entry values travel to the browser; omitted item attributes are not sent.
+Use `RepeatableEntry::new` for `Customer::addresses`. The item type must serialize and deserialize. Derive `halogen::Input` to give `Address` typed fields for the child entries.
 
-```rust,standalone_crate {title="src/models/customer.rs"}
-# use app::*;
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/3]{meta='title="src/models/customer.rs"'}
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
-pub struct Address {
-    pub label: String,
-    pub street: String,
-    pub city: String,
-    #[serde(default)]
-    pub postal_code: Option<String>,
-    pub country: String,
-    #[serde(default)]
-    pub primary: bool,
-}
-# fn main() {}
-```
+Export `Address` from the models module. In the customer infolist, use the address label, a primary indicator, street, city and country. The stored postal code stays out of the entry state because the schema omits it.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Ethan Carter’s two addresses as cards side by side: Home with a green check, Office with a red cross, each with street, city and country."}
-# use app::*;
-use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TextEntry};
-use halogen::table::FontWeight;
+::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/4]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s two addresses as cards side by side: Home with a green check, Office with a red cross, each with street, city and country."'}
 
-use crate::models::{Address, Customer};
-
-fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-    infolist.components((RepeatableEntry::new(Customer::addresses)
-        .label("Addresses")
-        .placeholder("No addresses")
-        .grid(2)
-        .columns(2)
-        .schema((
-            TextEntry::new(Address::label).hidden_label().weight(FontWeight::Medium),
-            IconEntry::new(Address::primary)
-                .boolean()
-                .labels([(true, "Primary"), (false, "Other")])
-                .icon_only(),
-            TextEntry::new(Address::street).column_span_full(),
-            TextEntry::new(Address::city),
-            TextEntry::new(Address::country),
-        ))
-        .column_span_full(),))
-}
-# fn main() {}
-```
+A scalar such as `Order::notes` can't provide items, even when it holds text that looks like JSON.
 
 <details>
-<summary><code>RepeatableEntry::new</code> on a text column</summary>
+<summary>Why optional order notes can't supply a repeated entry</summary>
 
-```rust,compile_fail,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::entries::{Infolist, RepeatableEntry};
-
-use crate::models::Order;
-
-fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-    infolist.components((RepeatableEntry::new(Order::notes),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/tests/compile_fail/infolists/repeatable_entry/repeatableentrynew_3.rs#infolists/repeatable-entry/5]{lang="rust,compile_fail" meta='title="src/admin/resources/orders.rs"'}
 
 ```text
 error[E0277]: a repeatable entry can't repeat a column of type `Option<String>`
@@ -158,56 +82,39 @@ error[E0277]: a repeatable entry can't repeat a column of type `Option<String>`
 
 ### Schema
 
-Pass child entries and layouts to `schema`. Their typed columns belong to the JSON item or related model. Relationship entries inside an item schema are rejected at boot.
+Pass a tuple of entries and layouts to `schema` for a mix of component types. An array or vector works for one type. Repeated calls append components. Each item loads with its parent, so nested lazy sections fail boot.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.schema)
 
 ### Item columns [#columns]
 
-Set the grid column count inside each repeated item. Pass a number or responsive declaration to fit the item’s entries to its available width.
+`columns` arranges entries within one item. It defaults to one column. In the address example, the street spans both columns and the city sits beside the country.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.columns)
 
 ### Item grid [#grid]
 
-Set the number of repeated items beside each other with `grid`. This differs from `columns`, which arranges entries within one item.
+`grid` places whole items side by side. Cards stack by default. A numeric grid fits as many columns as can keep 14rem each. Use `Responsive` for explicit breakpoints on either grid.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.grid)
 
 ### Table presentation [#table]
 
-Call `table` after `schema` with one `TableColumn` per child entry. Header options include `hidden_header_label`, `wrap_header`, `alignment` and `width`. Layout children and mismatched header counts fail while building the declaration.
+Call `table` after `schema`. Give each component a `TableColumn` in order. A count mismatch panics while building the declaration. Use `hidden_header_label`, `wrap_header`, `alignment` and `width` to adjust individual columns.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.table)
 
 ### Container opt-out [#without_container]
 
-Call `without_container()` to remove the surface and border around repeated items. Their entries and loading behavior remain the same.
+To list addresses without a card around each one, call `without_container()`. This `Infolist<Customer>` keeps only the label and street and spans the outer grid.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="Addresses shows Home at 1480 Valencia Street and Office at 600 Montgomery Street without card borders."}
-# use app::*;
-# use halogen::entries::*;
-# use crate::models::*;
-fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
-    infolist.components((
-        RepeatableEntry::new(Customer::addresses)
-            .label("Addresses")
-            .schema((
-                TextEntry::new(Address::label),
-                TextEntry::new(Address::street),
-            ))
-            .without_container()
-            .column_span_full(),
-    ))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/7]{meta='title="src/admin/resources/customers.rs" preview="Addresses shows Home at 1480 Valencia Street and Office at 600 Montgomery Street without card borders."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_container)
 
 ## Item limit
 
-The processing cap protects the response from large collections. Its default is 1,000 items; exceeding it returns `413` before entry states are assembled. This is a rejection rather than pagination. Use a relation manager when the collection can grow without a bound.
+The default cap is 1,000 items. A larger collection returns `413` before Halogen assembles item state. For orders that can grow beyond the cap, use a [relation manager](../resources/relation-managers.md) with pagination.
 
 ```text
 The `orders` entry processes at most 1000 items.
@@ -215,69 +122,23 @@ The `orders` entry processes at most 1000 items.
 
 ### Processing limit [#max_items_for_processing]
 
-Set `max_items_for_processing` to bound conversion into entry state. The default is 1,000 items. Exceeding it returns `413` before states are built; it does not paginate the collection. Use a relation manager for unbounded related records.
+To cap one order at 100 lines for display, put this component in the order resource's `infolist`. It reads quantity and unit price from `OrderItem`. A 101st line rejects the request instead of starting another page.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::entries::*;
-# use crate::models::*;
-# fn infolist(infolist: Infolist<Order>) -> Infolist<Order> { infolist.components((
-RepeatableEntry::relationship(Order::items)
-    .schema((
-        TextEntry::new(OrderItem::quantity),
-        TextEntry::new(OrderItem::unit_price).money("USD"),
-    ))
-    .max_items_for_processing(100)
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/9]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.max_items_for_processing)
 
 ### Processing limit opt-out [#without_max_items_for_processing]
 
-Call `without_max_items_for_processing()` to process every item. This removes the protection against an unexpectedly large relationship or JSON list.
+`without_max_items_for_processing()` removes the cap. Use it only when you can afford to process and send every related record or stored item.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.RepeatableEntry.html#method.without_max_items_for_processing)
 
 ## Testing
 
-Each repeated item carries child state under `values`. Compare its nested attributes and assert omitted item fields stay absent. [Test resource pages and writes](../testing/resources.md) covers View requests.
+The [View test](../testing/resources.md) creates a customer with an Austin address that includes a postal code. It checks the first item's `values.city` and verifies that `values.postal_code` is absent from the response.
 
-```rust,no_run,test_harness {title="tests/customer_view.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Address, Customer, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn a_customer_shows_their_addresses(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let home = Address {
-        label: "Home".into(),
-        street: "1100 Congress Ave".into(),
-        city: "Austin".into(),
-        postal_code: Some("78701".into()),
-        country: "United States".into(),
-        primary: true,
-    };
-    let customer = create!(Customer::factory() {
-        addresses: Some(Json(vec![home])),
-    })
-    .await?;
-
-    app.halogen()
-        .show::<CustomerResource>(customer.id)
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .equals("record.addresses.0.values.city", "Austin")
-        .missing("record.addresses.0.values.postal_code");
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/infolists/repeatable_entry.rs#infolists/repeatable-entry/10]{meta='title="tests/customer_view.rs"'}
 
 ## See also
 

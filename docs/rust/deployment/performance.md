@@ -10,112 +10,68 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Measure the request before changing its configuration. Read [where the panel spends time](../concepts/performance.md), then use database plans and traces to locate expensive work.
+Measure a slow panel visit before changing it. Use [request traces](observability.md#export-traces) to separate time in the database from authorization, validation and writes. Compare the result with [how the panel loads data](../concepts/performance.md).
 
 ## Find the slow part
 
-Run the doctor against production-like data for missing relation and sort indexes. At 100,000 rows it flags search and exact counts for review, without verifying search indexes. Trace resource and action attributes to separate list queries from authorization, validation and writes.
+Run [the doctor](doctor.md) on representative data. Check the resource and action on slow spans. At 100,000 rows the doctor calls out searches and exact counts. Inspect the database plan yourself to see which indexes the query actually uses.
 
 ## Index what the lists sort and look up
 
-Index foreign keys, sortable columns and default ordering. Put tenant and parent equality columns before the sort column. Compare indexes with actual filtering and ordering through the engine’s execution plan.
+Cover foreign keys used by counts and relationship filters. Check the default ordering as well as user-selectable sorts. For lists scoped by tenant and parent, put those equality columns ahead of the sort column. Compare the plan for an unfiltered list with the filters users choose most often.
 
 ## Count large lists with a limit
 
-A count cap reads at most cap plus one matching keys and displays an over-cap total with a plus sign. It uses no row estimate. Simple and cursor pagination omit totals; they cannot combine with a count cap. Page-only reloads can carry the total to avoid recounting.
+This `OrderResource` has a required number field and a two-column table. It searches by number, sorts by placement time descending and caps the count at 10,000.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{SearchMode, SortDirection, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/deployment/performance.rs#deployment/performance/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy};
+The count reads at most 10,001 matching keys. The extra key distinguishes an exact total from a lower bound. A page-only reload can reuse the total.
 
-#[halogen::resource(model = Order, policy = OrderPolicy)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((
-                TextColumn::new(Order::number).searchable(),
-                TextColumn::new(Order::placed_at).date_time().sortable(),
-            ))
-            .default_sort(Order::placed_at, SortDirection::Desc)
-            .count_limit(10_000)
-            .search_mode(SearchMode::Trigram)
-    }
-}
-# fn main() {}
-```
-
-| Mode | Result in the list | Use |
+| Pagination | Total | Navigation |
 |---|---|---|
-| Exact, the default | Total and numbered pages | A complete total helps users navigate. |
-| `count_limit(10_000)` | Exact total through the cap; `10,000+` beyond it, with previous/next and no last page | Counts need a bound on searchable or filtered lists. |
-| `simple_paginate()` | Previous/next without a total | Counting adds little value. |
-| `cursor_paginate()` | Previous/next by cursor, without offsets or a total | Users page deeply through a stable sort order. |
+| Default | Exact | Numbered pages |
+| `count_limit(10_000)` | Exact through 10,000, then `10,000+` | Above the cap, previous and next without a last page |
+| `simple_paginate()` | None | Previous and next |
+| `cursor_paginate()` | None | Move by cursor through a stable order without deep offsets |
+
+Choose a cap only with counted pagination. Simple and cursor modes skip the count.
 
 ## Search large lists through an index
 
-Contains search remains a substring match and can scan despite a B-tree index. Trigram uses PostgreSQL’s matching index and falls back to contains on other engines. Full-text search uses each engine’s index and relevance order. Engine search caps retrieval at 1,000 keys before resource scoping.
+A B-tree can still leave a contains search scanning rows. Match the search mode to an index and check the plan for a typical term.
 
-| Mode | Behavior |
+| Mode | Query behavior |
 |---|---|
-| `Trigram` | PostgreSQL substring matching through a trigram index; other engines keep contains matching. |
-| `FullText` | Full-text search on each engine, ordered by relevance until the user chooses a sort. |
-| `Engine` | Retrieval through the model's search engine, capped at 1,000 keys before resource scoping. |
+| `SearchMode::Trigram` | The order list above can use a PostgreSQL trigram index for substring matches. Other engines use contains matching. |
+| `SearchMode::FullText` | Use the engine's full-text index and relevance ordering until the user chooses a sort. |
+| `SearchMode::Engine` | Retrieve up to 1,000 keys through the model's search engine before applying resource scope. |
 
 ## Send only what a page shows
 
-Keep projection enabled to send declared page attributes. `without_projection` sends whole records, including columns hidden by the schema, and receives a doctor finding. Use partial reloads for data that changes independently.
+Keep projection on. It selects the route key, record title, displayed attributes and required relation keys. Related values need only their display keys and titles. `without_projection` sends whole serialized records, including hidden columns, and raises a doctor finding.
 
-Projection selects route key, record title, displayed attributes and required relationship keys. Related data loads only keys and titles needed for display. List and record props evaluate when requested. The resource schema is an Inertia once prop keyed by its visible-schema hash. Navigation reuse accounts for user attributes, tenant, locale, messages and application run. Select options load on opening or through `preload()`, up to 50 by default.
+Use partial reloads for independent changes. List and record props evaluate on request. Inertia reuses the resource schema as a once prop keyed by its visible hash. Navigation reuse accounts for the user, tenant, locale, messages and application run.
+
+Selects fetch choices when opened. With `preload()` they load ahead of time, up to 50 by default.
 
 ## Load widgets after the page, and cache the slow ones
 
-Choose eager, deferred or lazy widget delivery by what the user needs first. Cache expensive calculations with an appropriate user and tenant boundary, and invalidate them when relevant data changes. Test actual query counts and latency.
+In `ShopDashboard::widgets`, load `ShopOverview` eagerly, cache `RevenuePerWeek` and leave `OrdersByStatus` on its default loading schedule.
 
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-use halogen::widgets::Widgets;
-use halogen::{Dashboard, PanelPage};
-use laravel::time::ToSpan;
+::include[../../../rust/examples/shop/src/docs/deployment/performance.rs#deployment/performance/2]{meta='title="src/admin/dashboard.rs"'}
 
-use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
-use crate::models::User;
+Widgets defer data by default. Charts wait until visible. The revenue value stays fresh for ten minutes. Until it reaches one hour old, the panel can show it while recomputing in the background.
 
-pub struct ShopDashboard;
-
-impl PanelPage for ShopDashboard {
-    type User = User;
-    const SLUG: &'static str = "";
-}
-
-impl Dashboard for ShopDashboard {
-    type Filters = ();
-
-    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets
-            .add_with::<ShopOverview>(|widget| widget.eager())
-            .add_with::<RevenuePerWeek>(|widget| widget.cache(10.minutes(), 1.hours()))
-            .add::<OrdersByStatus>()
-    }
-}
-# fn main() {}
-```
-
-Widget data is deferred by default; charts wait until visible. The example keeps revenue data fresh for ten minutes and permits stale data during background recomputation. Cache identity includes widget type, filters, user, location, scoped table query and tenant ownership scope.
+The cache key accounts for widget type, filters, user, location, table query and tenant ownership scope. Compare query count and latency on a cold load and a repeat visit.
 
 ## Use the panel's asset caching and compression
 
-Embedded assets use versioned URLs and caching headers. Keep standard compression and dynamic imports; avoid bundling every optional control into the first page. Treat published bundle budgets as regression limits rather than permission to skip measurement.
+Keep authenticated pages out of shared proxy caches. Content-hashed chunks, fonts and icons have a one-year immutable cache. Fixed-name entries and shared modules need the matching hash query for immutable caching. Otherwise they use `no-cache`.
 
-Exclude authenticated pages from shared proxy caches. Content-hashed chunks, fonts and icons use a one-year immutable cache. Fixed-name entries and shared modules are immutable with the matching hash query; otherwise they use no-cache. Eligible HTML, Inertia and assets use Brotli or gzip. Compression excludes known bodies below 32 bytes, gRPC, event streams, non-SVG images and CSV, including streamed exports. An outer compression layer does not compress twice.
+Eligible HTML, Inertia responses and assets use Brotli or gzip. The compressor skips known bodies under 32 bytes, gRPC, event streams, non-SVG images and CSV, including streamed exports. An outer layer skips already compressed responses.
 
-Action modal forms load when opened. The renderer package’s gzip budgets are 132.8 kB for the shell, 34.7 kB for the reference posts page/table and 347.1 kB for its full first load. These configured file groups can include matching later-loaded chunks; measure actual browser requests for your page.
+Keep optional controls in dynamic imports. Modal forms load on opening. The renderer's gzip limits are 135.6 kB for the shell, 36 kB for the reference posts page and table, and 357.8 kB for the full first load. These file groups can include chunks loaded later. Use browser requests to measure your own page.
 
 ## See also
 

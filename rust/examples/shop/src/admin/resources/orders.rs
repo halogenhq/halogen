@@ -1,16 +1,29 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::action::{
+    ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction,
+    ViewAction,
+};
 use halogen::entries::{Infolist, TextEntry};
-use halogen::form::{ContainerSize, DateTimePicker, Flex, Form, Section, Select, TextInput, Textarea, ToggleButtons};
+use halogen::export::ExportAction;
+use halogen::form::{
+    Checkbox, ContainerSize, Date, DateTimePicker, Flex, Form, Hidden, Radio, Section,
+    Select, TextInput, Textarea, TimePicker, ToggleButtons,
+};
+use halogen::mcp::McpAccess;
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{SortDirection, Tab, Table, TextColumn};
+use halogen::table::{
+    BooleanConstraint, Count, DateConstraint, DateFilter, Group, QueryBuilder,
+    RelationshipConstraint, SelectConstraint, SortDirection, Tab, Table, TextColumn,
+    TextConstraint,
+};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
+use laravel::time::{ToSpan, civil};
 
 use crate::admin::Department;
 use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped, UseCustomerCountry};
 use crate::admin::relation_managers::ItemsRelationManager;
-use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
+use crate::models::{Customer, Order, OrderPolicy, OrderStatus, ShippingMethod, User};
 
-/// The customers' orders, newest first, which the team ships from the list.
+/// The customers' orders, newest first, which the team ships and exports from the list.
 #[halogen::resource(
     model = Order,
     policy = OrderPolicy,
@@ -33,12 +46,30 @@ impl OrderResource {
                     .label("Customer")
                     .searchable()
                     .required(),
-                TextInput::new(Order::total).prefix("$").required().min_value(0.0),
+                TextInput::new(Order::total)
+                    .prefix("$")
+                    .required()
+                    .min_value(0.0),
                 TextInput::new(Order::shipping_country)
                     .required()
                     .max_length(100)
                     .suffix_action::<UseCustomerCountry>(),
-                DateTimePicker::new(Order::placed_at).required(),
+                DateTimePicker::new(Order::placed_at)
+                    .required()
+                    .before_date(Date::Now),
+                // Couriers deliver from 8 am to 8 pm, on the half hour.
+                TimePicker::new(Order::deliver_after)
+                    .min_time(civil::time(8, 0, 0, 0))
+                    .max_time(civil::time(20, 0, 0, 0))
+                    .minutes_step(30)
+                    .helper_text("When the customer is home to take the parcel."),
+                // Whoever enters an order took it.
+                Hidden::fill_on_create(Order::user_id, |user: &User| user.id),
+                Radio::new(Order::shipping_method)
+                    .enum_options()
+                    .default(ShippingMethod::Standard),
+                Checkbox::new(Order::gift_wrap)
+                    .helper_text("Ships without its prices on the packing slip."),
                 Textarea::new(Order::notes).rows(3).column_span_full(),
             )),
             Section::new("Status").without_grow().schema((
@@ -53,8 +84,8 @@ impl OrderResource {
         )),))
     }
 
-    /// The team works through the orders by status, from the tabs, and finds one by its number or
-    /// its customer's name.
+    /// The team works through the orders by status, from the tabs, and finds one by its
+    /// number or its customer's name.
     fn table(table: Table<Order>) -> Table<Order> {
         table
             .columns((
@@ -62,7 +93,8 @@ impl OrderResource {
                     .label("Order")
                     .prefix("#")
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .summarize(Count::new().label("Orders")),
                 TextColumn::relationship(Order::customer, Customer::name)
                     .label("Customer")
                     .description(Order::shipping_country)
@@ -73,10 +105,19 @@ impl OrderResource {
                     .labels(OrderStatus::options())
                     .colors(OrderStatus::colors())
                     .icon_with(|order: &Order| Some(order.status.icon()))
+                    // An open order placed more than two days ago turns red.
+                    .color_with(|order: &Order| {
+                        let overdue = (laravel::now() - 48.hours()).timestamp();
+                        (order.status.is_open() && order.placed_at < overdue)
+                            .then_some(Color::Danger)
+                    })
                     .sortable(),
                 TextColumn::count(Order::items).label("Items"),
                 TextColumn::new(Order::total).money("USD").sortable(),
-                TextColumn::new(Order::placed_at).label("Placed").date_time().sortable(),
+                TextColumn::new(Order::placed_at)
+                    .label("Placed")
+                    .date_time()
+                    .sortable(),
             ))
             .tabs([
                 Tab::new("all"),
@@ -100,21 +141,49 @@ impl OrderResource {
                     .icon(Icon::CircleX)
                     .filter(Order::status, OrderStatus::Cancelled),
             ])
+            .groups((
+                Group::new(Order::status)
+                    .labels(OrderStatus::options())
+                    .collapsible(),
+                Group::date(Order::placed_at)
+                    .label("Day placed")
+                    .descending(),
+            ))
+            .filters((
+                DateFilter::new(Order::placed_at).label("Placed"),
+                QueryBuilder::new().label("Segment").constraints((
+                    TextConstraint::new(Order::shipping_country).label("Ships to"),
+                    SelectConstraint::new(Order::status).options(OrderStatus::options()),
+                    DateConstraint::new(Order::placed_at).label("Placed"),
+                    DateConstraint::new(Order::shipped_at).label("Shipped"),
+                    BooleanConstraint::new(Order::gift_wrap),
+                    RelationshipConstraint::new(Order::items),
+                )),
+            ))
             .search_placeholder("Search by order number or customer")
             .default_sort(Order::placed_at, SortDirection::Desc)
     }
 
-    /// The View page reads the order as the form lays it out, beside where it is on its way, with
-    /// what the customer ordered under it.
+    /// The orders that the list matches, in its order, as a file of the columns that the
+    /// team sees in the list.
+    fn export(action: ExportAction<Order>) -> ExportAction<Order> {
+        action
+    }
+
+    /// The View page reads the order as the form lays it out, beside where it is on its
+    /// way, with what the customer ordered under it.
     fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
         infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
             Section::new("Order").columns(2).schema((
                 TextEntry::new(Order::number).prefix("#"),
-                TextEntry::relationship(Order::customer, Customer::name).label("Customer"),
+                TextEntry::relationship(Order::customer, Customer::name)
+                    .label("Customer"),
                 TextEntry::new(Order::total).money("USD"),
                 TextEntry::new(Order::shipping_country),
                 TextEntry::new(Order::placed_at).label("Placed").date_time(),
-                TextEntry::new(Order::notes).placeholder("No notes").column_span_full(),
+                TextEntry::new(Order::notes)
+                    .placeholder("No notes")
+                    .column_span_full(),
             )),
             Section::new("Status").without_grow().schema((
                 TextEntry::new(Order::status)
@@ -133,6 +202,7 @@ impl OrderResource {
         managers.add::<ItemsRelationManager>()
     }
 
+    //#region tutorial/view-page/2
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add::<MarkAsShipped>().group(
             ActionGroup::new()
@@ -141,8 +211,26 @@ impl OrderResource {
                 .add::<DeleteAction>(),
         )
     }
+    //#endregion tutorial/view-page/2
 
+    //#region tutorial/actions/5
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
-        actions.add::<MarkSelectedAsShipped>().add::<DeleteBulkAction>()
+        actions
+            .add::<MarkSelectedAsShipped>()
+            .add::<DeleteBulkAction>()
     }
+    //#endregion tutorial/actions/5
+
+    /// AI clients read the orders without their notes, ship them, and delete one once the
+    /// user confirms it.
+    //#region integrations/mcp-server/3
+    fn mcp() -> McpAccess<Self> {
+        McpAccess::read()
+            .description("Orders awaiting shipment or already with the carrier.")
+            .delete()
+            .action::<MarkAsShipped>()
+            .bulk_action::<MarkSelectedAsShipped>()
+            .without_fields([Order::notes])
+    }
+    //#endregion integrations/mcp-server/3
 }

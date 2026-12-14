@@ -17,14 +17,17 @@ pub struct Profile {
     pub current_password: Option<String>,
 }
 
-/// The logged-in user's own page, first in the user menu. Below its form, the panel offers to change
-/// the password and to turn second factors on and off.
+/// The logged-in user's own page, first in the user menu. Below its form, the panel
+/// offers to change the password and to turn second factors on and off.
 #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
 impl ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
         form.components((
             TextInput::new(Profile::name).required().max_length(255),
-            TextInput::new(Profile::email).email().required().max_length(255),
+            TextInput::new(Profile::email)
+                .email()
+                .required()
+                .max_length(255),
             TextInput::new(Profile::current_password)
                 .label("Current password")
                 .password()
@@ -42,12 +45,15 @@ impl ProfilePage {
         })
     }
 
-    /// A new address needs the current password, which its field checked, and mustn't be another
-    /// user's. It waits for its owner to open the link that the panel mails it.
+    /// A new address needs the current password, which its field checked, and mustn't be
+    /// another user's. It waits for its owner to open the link that the panel mails it.
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
         if profile.email != user.email {
             let input = Map::from_iter([
-                ("current_password".to_owned(), Value::from(profile.current_password)),
+                (
+                    "current_password".to_owned(),
+                    Value::from(profile.current_password),
+                ),
                 ("email".to_owned(), Value::from(profile.email.as_str())),
             ]);
             Rules::new()

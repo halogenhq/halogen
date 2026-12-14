@@ -10,25 +10,27 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A panel ships as one application binary, the runtime files beside it and the production services it relies on. The [framework deployment guide](https://laravel.com/rust/docs/0.x/deployment) covers hosting the server, and [the write lifecycle](../concepts/writes.md) covers the background work that a panel queues.
+Ship the panel with your application binary. Keep its runtime files available and check the migrated database before you admit traffic. Use the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment) for the server itself.
 
 ## Build one binary
 
-A release build embeds the renderer's bundle through `halogen-react`, which serves it under `/vendor/halogen-react/`, so the release needs neither a renderer build nor a Node runtime. Frontend code of your own, themes and asset modules build as their own instructions say. The optional features you enable decide which dependencies the binary holds.
+Build the application with the driver and optional features your deployment uses.
 
 ```shell
 cargo build --release
 ```
 
+`halogen-react` embeds the renderer bundle and serves it under `/vendor/halogen-react/`. The panel needs no separate renderer build or Node process. Build your own frontend, themes and asset modules according to their instructions.
+
 ## Put the files beside it
 
-Ship the application's `public`, `resources/views` and `storage` directories with the binary. The embedded panel assets need no publishing command. The renderer's schema version must match the server's, or the panel doesn't boot. Every server and worker reads uploads and generated files from the storage they share.
+Deploy `public`, `resources/views` and `storage` with the application. There's no publishing step for the embedded assets. The panel checks the renderer's schema version at boot.
+
+Give each server and worker access to the same [uploads and generated files](files.md). A worker may finish a file that another server later delivers.
 
 ## Set the production environment
 
-Production values come through the framework's configuration. Keep one `APP_KEY` across releases and instances: another key invalidates sessions and pending uploads, and can't decrypt the authenticator secrets stored under the old one. Set the public HTTPS URL before users register passkeys or the queue sends links.
-
-The access policy that the installer generates admits users only in the `local` and `testing` environments, so replace it with your rule of who belongs in the panel. Use a shared cache and a queue that workers read. Keep debug output off, since a write's error toast shows the error's message and source location in debug mode.
+Replace the installer's local and testing access rule with your [panel policy](../users-and-access/panel-access.md). Supply real credentials for the environment below. Set the public URL before the team registers passkeys or receives links by email.
 
 ```ini {title=".env"}
 APP_NAME=Shop
@@ -42,72 +44,65 @@ CACHE_STORE=database
 SESSION_DRIVER=database
 ```
 
-| Setting | In production |
+| Setting | What depends on it |
 |---|---|
-| `APP_NAME` | The panel's default brand and the suffix of its page titles; `Panel::brand_name` overrides it. |
-| `APP_ENV`, `APP_DEBUG` | `production` and `false`. In debug mode a write's error toast shows the error's message and source location. The installed access policy admits users only in `local` and `testing`, so supply your own rule. |
-| `APP_KEY` | One key across servers and releases. It protects cookies, upload tokens, authenticator secrets and the URLs that the application signs. Rotating it invalidates sessions and pending uploads and leaves the stored authenticator secrets unreadable. S3 presigned URLs use the storage credentials instead. |
-| `APP_URL` | The public HTTPS URL. Links in emails and queued notifications start with it, and passkeys take its host as their relying party, so moving the host affects the passkeys that users registered. |
-| `QUEUE_CONNECTION` | A connection that workers read. The doctor reports a `sync` default outside development. |
-| `CACHE_STORE` | A store that every server and the console share, such as `database` or `redis`, which holds the throttles, the upload quotas, the one-time export links, the session lock and maintenance mode. The `memory` store keeps each of them inside one process. |
-| `SESSION_DRIVER` | A server-side store, such as `database` or `redis`, whose sessions the session lock serializes. The `cookie` driver keeps the session in the browser and takes no lock. |
-| `SESSION_DOMAIN` | For [tenant domains](../tenancy/domains.md), their parent domain, such as `.example.com`, so that one login serves them all. |
-| `BROADCAST_CONNECTION`, `REVERB_*` | The credentials that [Run realtime in production](realtime.md) lists, when the panel broadcasts. |
-| Plugin configuration | Every configuration section that a registered plugin requires; a missing section stops the boot. |
+| `APP_NAME` | Default brand and page title suffix. Override with `Panel::brand_name`. |
+| `APP_ENV`, `APP_DEBUG` | Use `production` and `false`. Debug write errors can expose a message and source location in a toast. |
+| `APP_KEY` | Keep the same key on all instances and releases. Changing it invalidates sessions, pending uploads and signed application URLs. Existing authenticator secrets need the original key. S3 signs its own URLs with storage credentials. |
+| `APP_URL` | Use the public HTTPS origin for links in email and queued notifications. Changing the host affects passkeys registered for that relying party. |
+| `QUEUE_CONNECTION` | Pick a connection the workers consume. The doctor flags `sync` outside development. |
+| `CACHE_STORE` | Share a store such as `database` or `redis` across servers and console commands. It holds maintenance state, throttles, upload quotas, one-time export links and session locks. |
+| `SESSION_DRIVER` | Use a shared server-side store such as `database` or `redis` for session locking. |
+| `SESSION_DOMAIN` | Set a common parent such as `.example.com` for a login shared across [tenant domains](../tenancy/domains.md). |
+| `BROADCAST_CONNECTION`, `REVERB_*` | Supply the [broadcast service settings](realtime.md) for live updates. |
+| Plugin settings | Provide every required configuration section before boot. |
 
 ## Trust the load balancer and the hosts
 
-Trust the proxy networks that terminate HTTPS, and list the hosts that the application, its panels and its tenants answer on. A throttle that counts per client address sees the client's address only through a trusted proxy, and the proxy's own otherwise. An explicit host list replaces the framework's default, and a request for any other host gets `400`. HTTPS turns on secure cookies, the browser's history encryption and passkeys.
+In `configure()`, add both calls to your existing `with_middleware` closure. Replace the example proxy range with the networks that actually terminate HTTPS. List the application, panel and tenant hosts you serve.
 
-```rust,standalone_crate {title="src/app.rs"}
-use laravel::Application;
-use laravel::foundation::ApplicationBuilder;
+::include[../../../rust/examples/shop/src/docs/deployment/deployment.rs#deployment/deployment/3]{meta='title="src/app.rs"'}
 
-pub fn configure() -> ApplicationBuilder {
-    Application::configure().with_middleware(|middleware, _| {
-        middleware.trust_proxies(["10.0.0.0/8"]);
-        middleware.trust_hosts(["shop.example.com", "*.shop.example.com"]);
-    })
-}
-# fn main() {}
-```
+A trusted proxy lets the application recover the client address for throttling and the HTTPS scheme for secure cookies. Without that trust, multiple visitors can share the proxy's address. The explicit host list replaces the default. Other hosts receive `400`. Serve the panel over HTTPS for passkeys and browser history encryption.
 
 ## Run one request of a session at a time
 
-The framework reads a session before a request and writes the whole of it back afterwards. Of two requests of one session that overlap, the one that finishes last writes back what it read before the other wrote: a save's toast disappears, or a logout comes undone when the bell's poll finishes after it. The panel holds a lock in the cache store around each request of a session, as Laravel's `Route::block()` does, so the second request reads what the first wrote.
+A request reads its session and writes the whole session back when it finishes. If a notification poll and a save overlap, the poll can overwrite the save's toast. It could even overwrite a logout.
 
-A request waits up to 10 seconds for the lock and holds it for up to 10 seconds. One that waits longer answers `423 Locked` with `Retry-After: 1`. The renderer waits that second and sends the request once more, and shows a toast when the second try is refused too. A request that runs longer than the lock, such as a large upload, lets the next request of its session in.
+Halogen takes a cache lock before reading a server-side session and releases it after writing. Choose the maximum hold time and the wait separately.
 
-| Method | Default | Does |
+| Panel method | Default | Effect |
 |---|---|---|
-| `session_lock` | 10 seconds | How long a request holds the lock, at least a second |
-| `session_lock_wait` | 10 seconds | How long a request waits for the lock; zero answers `423` at once |
-| `without_session_lock` | Lock enabled | Lets the requests of a session overlap |
+| `session_lock` | 10 seconds | Set the maximum hold time. Choose a span of at least one second. |
+| `session_lock_wait` | 10 seconds | Wait for another request to finish. Zero refuses immediately if busy. |
+| `without_session_lock` | Locking on | Allow overlapping requests. |
 
-A request without a session cookie takes no lock, nor does any request under the `cookie` session driver. The lock holds across servers when they share the cache store, while the `memory` store's locks hold inside one process.
+A request that waits too long receives `423 Locked` and `Retry-After: 1`. The renderer retries once after that second and shows a toast if the retry also fails. A long upload can outlive its lock and overlap the next request.
+
+Requests without a session cookie and sessions using the `cookie` driver take no lock. A `memory` cache coordinates only one process.
 
 ## Hold the panels in maintenance
 
-`halogen:down` puts every panel of the application in maintenance mode, as Laravel's `down` does, and `halogen:up` ends it. Meanwhile each panel answers its requests with `503 Service Unavailable`: a page load gets the panel's maintenance page, an Inertia visit the same page as an Inertia response, and a request that expects JSON a JSON message. A visit from a page that is already open keeps the page and its form as they are, with a toast that the server is down for maintenance. The readiness route, the MCP endpoint and the OAuth endpoints answer a bare `503`, and `/up` stays live.
+Use `halogen:down` to pause every panel. The command writes a marker in the default cache. Use the same store for web and console processes. The command rejects `memory` and `discard`.
 
 ```shell
 ./halogen-shop halogen:down --with-secret --retry=60 --refresh=15
 ```
 
-| Flag | Does |
+| Option | Effect |
 |---|---|
-| `--with-secret` | Generates a secret of 32 letters and digits and prints its URL, as Laravel's `--with-secret` does |
-| `--secret <SECRET>` | Takes the secret you give, of letters, digits, `-` and `_`. Not with `--with-secret`. |
-| `--retry <SECONDS>` | The `Retry-After` header of each `503` |
-| `--refresh <SECONDS>` | The `Refresh` header, after which a browser reloads the maintenance page |
+| `--with-secret` | Generate 32 letters and digits and print the bypass URL. |
+| `--secret <SECRET>` | Supply a secret of letters, digits, `-` and `_` instead of generating one. |
+| `--retry <SECONDS>` | Set `Retry-After` on maintenance responses. |
+| `--refresh <SECONDS>` | Tell browsers when to reload the maintenance page. |
 
-Opening the secret's URL under a panel's path, such as `/admin/{secret}`, sets an encrypted cookie that lets that browser past the maintenance page for 12 hours, and leads to the panel's home. The cookie lets the browser reach the panel, not past its login, and a later `halogen:down` with another secret stops every earlier cookie. Anyone who guesses the secret reaches the panel during the release, so let the command generate it rather than reuse a word of your own. The cache keeps only the secret's SHA-256 hash.
+Panel requests return `503 Service Unavailable`. Full visits see the maintenance page and JSON requests get a message. An Inertia visit receives the maintenance page as an Inertia response. An already open panel keeps the user's form and shows a maintenance toast. Readiness, MCP and OAuth endpoints return a bare `503`. The application's `/up` stays live.
 
-The mode is a marker in the default cache store, which the command writes and each panel request reads, so the web servers must read the console's store. The command refuses the `memory` and `discard` stores, which no server would read.
+Use the generated URL under a panel path, such as `/admin/{secret}`, to inspect the release. It sets an encrypted cookie for 12 hours and redirects to the panel home. You still need to sign in. Protect the printed URL. The cache stores only the SHA-256 hash, and changing the secret invalidates older cookies.
 
 ## Deploy a release
 
-Hold the panels in maintenance while the migrations run, open the secret's URL that `halogen:down` printed to check the release in a panel, run `halogen:doctor --strict` with the production configuration, and end maintenance before admitting traffic. Start the binary from its application directory, or set `APP_BASE_PATH`. Restart the workers with every release. When the asset versions change, open Inertia pages reload on their next visit.
+Run the release commands from the application directory or set `APP_BASE_PATH`. Pause the panels for migrations and use the production configuration for the [strict inspection](doctor.md). Before the final command, check the panel through the printed URL and resolve any findings.
 
 ```shell
 ./halogen-shop halogen:down --with-secret --retry=60
@@ -116,23 +111,34 @@ Hold the panels in maintenance while the migrations run, open the secret's URL t
 ./halogen-shop halogen:up
 ```
 
+Start or restart the application with the release binary.
+
 ```shell
 ./halogen-shop
 ```
 
-Use `/up` for frequent liveness checks. A configured readiness route inspects the database and the storage during a deployment, and answers `503` until `halogen:up`, so a platform that waits for readiness admits the release once maintenance ends.
+Restart workers with the same release. Open Inertia pages reload on the next visit if asset versions changed.
+
+Use `/up` for frequent liveness checks. The optional [readiness route](doctor.md#probe-a-release-before-it-takes-traffic) checks storage and the database. It returns `503` during maintenance, so end maintenance before waiting for readiness.
 
 ## Run what the panel needs beside the server
 
-Keep the workers and the scheduler under process management. The queue carries mail, actions, exports, imports, notifications and broadcasts. Run the scheduler every minute and schedule the pruning. A panel that broadcasts also needs a Reverb service that its browsers reach.
+Supervise [workers and scheduled tasks](workers.md). Workers deliver mail, actions, exports, imports, notifications and broadcasts. Run the scheduler every minute and register pruning. For live updates, provide a [Reverb service](realtime.md) reachable by browsers.
 
 ## Serve panels on their own hosts
 
-`Panel::domain` keeps a panel to its host. Panels on distinct domains may share a path, `/` included. A panel's identity also scopes its activity, its channels and where its generated files live, so moving a panel's host or path makes earlier export links answer `404`.
+Set `Panel::domain` to restrict a panel to one host. Panels on different domains can share a path, including `/`. Panel identity scopes channels, activity and generated files. After a host or path change, earlier export links return `404`.
 
 ## Troubleshooting
 
-Users locked out of the login together point to a proxy that isn't trusted. Email links on the wrong host point to the public URL or its scheme. A `400` on a panel's host points to a host missing from the trusted list. A release that logs everyone out may have replaced the encryption key. Toasts that say a request waited too long point to a request of the session that runs past the lock's wait, or to a cache store that answers slowly. Panels that stay up after `halogen:down`, or down after `halogen:up`, point to servers that read another cache store than the console.
+| Symptom | Check first |
+|---|---|
+| Several users hit a login throttle together | Trusted proxy networks and the client address the application sees. |
+| Email points to the wrong destination | Scheme and host in `APP_URL`. |
+| Panel requests return `400` | The explicit host list. |
+| Everyone loses their session on release | The key on each instance. |
+| Requests repeatedly time out waiting for a session | Slow requests in the same session and cache latency. |
+| Maintenance commands have no visible effect | The cache store used by the console and by each server. |
 
 ## See also
 

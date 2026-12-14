@@ -11,187 +11,78 @@ prerequisites:
   - testing/set-up
 ---
 
-Check the contracts your server extensions implement before you test what they do. A plugin conforms in each panel it supports, a custom component receives the props its schema describes, and a record store pages, searches and writes as the panel expects. Set up [feature tests](set-up.md) first; a plugin crate, which has no application of its own, gets one from Halogen.
+Start with the contract your extension implements. A plain Rust test can check a plugin declaration or a renderer bundle. Use a [test application](set-up.md) for routes, services and stored records.
 
 ## Check a plugin
 
-`assert_plugin_conforms::<U, P, R>()` boots the plugin `P`, built with its `Default`, in an `Admin` panel of its own, without tenants, with the renderer `R` and the plugin's default config section. It fails when the plugin or one of its asset modules was built for another schema version, when the panel's boot check reports a problem, such as a component that no asset module lists, and when the schema of a resource or a render hook doesn't read back as the types the renderer is generated from. It needs no application, so it runs as a plain `#[test]`:
+Import Shop's `StockAlerts`, its `User` model and `halogen_react::React`. Give `assert_plugin_conforms` those types in user, plugin, renderer order.
 
-```rust,no_run,test_harness {title="tests/stock_alerts_plugin.rs"}
-use app::admin::plugins::StockAlerts;
-use app::models::User;
-use halogen::testing::assert_plugin_conforms;
-use halogen_react::React;
+::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
 
-#[test]
-fn stock_alerts_conforms() {
-    assert_plugin_conforms::<User, StockAlerts, React>();
-}
-```
+The helper builds the default plugin in an Admin panel without tenants. It checks schema versions, asset registrations and panel boot. It also reads resource and render hook schemas back into the types the renderer expects. Run it for each supported renderer.
 
-With the `contract-checks` feature, the check also validates the props that the panel sets once on each component of the plugin's asset modules, on its resources and its render hooks, against the component's `resources/js/halogen/<name>.schema.json`. It reads the schemas in the crate that the plugin's `MANIFEST_DIR` names, or else in the crate whose tests run, so a plugin crate's schemas are checked in your application's tests as in the crate's own. A failure names the component, its owner, the JSON pointer and the rule. Props that a hook computes with `props_with` exist only in a request: a feature test reads them from the page's `renderHookProps`.
+With `contract-checks`, the helper validates static component props against `resources/js/halogen/<name>.schema.json`. It looks in the plugin's `MANIFEST_DIR` or falls back to the crate running the tests. A failure identifies the component, owner, JSON path and rule.
 
-Run it once for each renderer the plugin claims. It doesn't run the plugin's async `boot` or its `services`, and doesn't read the application's public files: [`assert_panel_boots`](smoke-tests.md) checks the application's configured panel, with the values its `plugin_with` calls set, which a feature test boots.
+Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for configured values and public files. Exercise async `boot` and `services` in an application. Read `props_with` results from the page's `renderHookProps`.
 
 ## Check a plugin in a panel of its own ID and tenant
 
-`assert_plugin_conforms_in::<P, R, _, _>(panel)` runs the same checks in the panel that the test builds: a panel of any ID, with a tenant, and with the resources and pages that a plugin generic over your resource or page needs beside it. Under a tenant the boot check also asks each of the plugin's resources whose records they are, so a resource without a tenant ownership fails there:
+Build the panel yourself when the plugin relies on a particular ID, resource or page. Here `Suppliers` implements `PanelId`. The test passes a panel at `/suppliers` to `assert_plugin_conforms_in`.
 
-```rust,no_run,test_harness {title="tests/maintenance_banner.rs"}
-# mod maintenance_banner {
-#     use halogen::{Panel, PanelId, Plugin, schema};
-#     use laravel::auth::Authenticatable;
-#     use serde::Serialize;
-#     #[derive(Default)]
-#     pub struct MaintenanceBanner;
-#     impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBanner {
-#         const ID: &'static str = "maintenance-banner";
-#         const SCHEMA: u32 = schema::VERSION;
-#         type Config = ();
-#         fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-#             panel
-#         }
-#     }
-# }
-use app::models::User;
-use halogen::testing::assert_plugin_conforms_in;
-use halogen::{Panel, PanelId, any_user};
-use halogen_react::React;
-use maintenance_banner::MaintenanceBanner;
+::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/2]{meta='title="tests/maintenance_banner.rs"'}
 
-/// The panel of the store's suppliers, beside the admin panel.
-struct Suppliers;
-
-impl PanelId for Suppliers {
-    const ID: &'static str = "suppliers";
-}
-
-#[test]
-fn the_banner_conforms_in_the_suppliers_panel() {
-    let panel = Panel::new(any_user::<User>).id::<Suppliers>().path("/suppliers");
-    assert_plugin_conforms_in::<MaintenanceBanner, React, _, _>(panel);
-}
-```
-
-The maintenance banner is a plugin of any panel, `Plugin<U, P>` for every `P: PanelId`. A plugin of one panel's ID, such as Shop's Stock alerts, which implements `Plugin<User>` for the admin panel alone, compiles only in a panel of that ID. Add `.tenant::<T>()` to the panel to check a plugin that a panel with tenants installs.
+`MaintenanceBanner` accepts any `P: PanelId`. Shop's `StockAlerts` implements `Plugin<User>` for Admin alone. To check tenant ownership too, add `tenant::<T>()` and register the resources the plugin expects. The boot check reports resources without ownership.
 
 ## Test a plugin crate
 
-A plugin generic over the application's user, as [Package and publish a plugin](../plugins/publish.md#make-it-generic-over-the-applications-user) builds it, has no user model to test with. `halogen::testing::FixtureUser` stands in, and each request names one with `acting_as`. A plugin whose user trait asks something of the user implements that trait for `FixtureUser`, as an application implements it for its own `User`, in the crate's unit tests under `src/`: Rust's orphan rule refuses the implementation in `tests/`, where both the trait and the type belong to other crates. A plugin bounded by `Authenticatable + Serialize` alone, as the maintenance banner is, tests from `tests/`.
+A [plugin generic over the user](../plugins/publish.md#make-it-generic-over-the-applications-user) can use `FixtureUser`. If you require your own user trait, implement it for that fixture inside the crate under `src/`. Rust's orphan rule prevents an integration test from implementing a foreign trait for a foreign type.
 
-`plugin_app(env!("CARGO_MANIFEST_DIR"), panel)` builds the application of a plugin crate's tests, as laravel-rust's [packages guide](https://laravel.com/rust/docs/0.x/packages#testing-packages) builds a package's: the `testing` environment, the panel as its provider, the session guard over fixture users and `refresh_database` on an in-memory SQLite database. The panel runs the plugin's `config` and `services` as an application's panel does, so each test migrates afresh from the migrations that your plugin's `services` adds. Enable laravel-rust's `database-sqlite` feature in the crate's dev-dependencies. The function returns the `ApplicationBuilder`, so a test adds what its plugin needs, and a crate that tests on PostgreSQL too replaces `DATABASE_URL` with `with_env`:
+Enable Laravel for Rust's `database-sqlite` feature in development dependencies. `configure` returns an `ApplicationBuilder` from `plugin_app`. The `create` function builds the application for `#[laravel::test(app = create)]`.
 
-```rust,no_run,test_harness {title="tests/common/mod.rs"}
-# mod maintenance_banner {
-#     use halogen::{Panel, PanelId, Plugin, schema};
-#     use laravel::auth::Authenticatable;
-#     use serde::Serialize;
-#     #[derive(Default)]
-#     pub struct MaintenanceBanner;
-#     impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for MaintenanceBanner {
-#         const ID: &'static str = "maintenance-banner";
-#         const SCHEMA: u32 = schema::VERSION;
-#         type Config = ();
-#         fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
-#             panel
-#         }
-#     }
-# }
-use halogen::testing::{FixtureUser, plugin_app};
-use halogen::{Panel, any_user};
-use halogen_react::React;
-use laravel::foundation::ApplicationBuilder;
-use laravel::testing::prelude::*;
-use maintenance_banner::MaintenanceBanner;
+::include[../../../rust/examples/shop/tests/plugin_crate.rs#testing/extensions/3]{meta='title="tests/common/mod.rs"'}
 
-pub fn configure() -> ApplicationBuilder {
-    let panel = Panel::new(any_user::<FixtureUser>)
-        .renderer::<React>()
-        .plugin::<MaintenanceBanner>();
-    plugin_app(env!("CARGO_MANIFEST_DIR"), panel)
-}
+The test checks that Ada can open the dashboard. To verify the banner itself, assert its props on the response. Pass a fixture to `acting_as` on every request. The fixture provider can't look up a user by key or sign one in with a password.
 
-pub fn create() -> Application {
-    configure().create()
-}
-
-#[laravel::test(app = create)]
-async fn the_banner_shows_above_the_dashboard(app: Application) {
-    app.get("/admin")
-        .acting_as(&FixtureUser::new(1, "Ada"))
-        .await
-        .assert_ok();
-}
-```
-
-The fixture user's provider finds no user by its key, so every request names its user with `acting_as`, and no test signs in with a password. A test of a value the application configures in code adds the plugin with `plugin_with` instead.
+The builder sets up testing, a session guard and an isolated in-memory database. The panel runs the plugin's configuration and services, including migration registration. Override `DATABASE_URL` with `with_env` for another engine. Use `plugin_with` to exercise application settings.
 
 ## Check a custom component's props
 
-With `contract-checks`, `assert_custom_props(&panel, component, schema)` validates serialized static props against the component's `.schema.json`. It visits resources, schema pages and render hooks, including plugins. Failures name the location, JSON pointer and rule; an unused component also fails.
+Register `StockStepper` on a product form and put its schema in the indicated file. With `contract-checks` enabled, read the file as text and pass the panel, component name and schema to `assert_custom_props`.
 
-Request-computed hook props, custom page props and widget content are outside this static check. Test those through the endpoint that supplies them. Generate TypeScript from the same schema with `json2ts`.
+::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/4]{meta='title="tests/components.rs"'}
 
-```rust,no_run,test_harness {title="tests/components.rs"}
-use halogen::testing::assert_custom_props;
-
-#[test]
-fn the_stock_stepper_receives_what_its_schema_describes() {
-    let schema = std::fs::read_to_string("resources/js/halogen/stock-stepper.schema.json")
-        .expect("the stepper's schema");
-    assert_custom_props(&app::admin::panel(), "StockStepper", &schema);
-}
-```
+The assertion checks static props on resources, schema pages and render hooks, including plugin contributions. An unused component fails too. Passing a string for an integer step produces this diagnostic.
 
 ```text
 the props of `StockStepper` aren't what its schema describes:
 - ProductResource, at `/step`: "1" is not of type "integer" (/properties/step/type)
 ```
 
+Generate the component's TypeScript types from the same schema with `json2ts`. Test request-dependent props, custom pages and widget content through their endpoints.
+
 ## Check a record store
 
-Build `StoreFixtures` with visible keys, search results, a tied sort and an unreachable key. Writable stores also need create and update data. Populate the service fake before calling `assert_store_conforms::<S, User>(&app, fixtures).await?`.
+Derive `halogen::Row` for a rate card and mark `service` as its key. The `fixtures` function describes three visible services, a search with one match, a sort on `zone` and one inaccessible key.
 
-The assertion checks stable pages of two, totals, search, key tiebreaks, reachable records and supported writes. Writable stores must refuse stale versions as `Stored::Stale`. Run tenant-aware stores inside scope and add cross-tenant resource requests; model-based isolation assertions can't inspect store rows.
+::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/6]{meta='title="tests/rate_cards.rs"'}
 
-```rust,no_run,test_harness {title="tests/rate_cards.rs"}
-use app::models::User;
-use halogen::testing::prelude::*;
-use serde::Serialize;
+Populate the service fake with those rows. Give two the same zone to exercise the key tiebreaker. Call `assert_store_conforms::<S, User>(&app, fixtures(&admin)).await?` to check two-row pages, totals, search, sorting and direct lookups.
 
-#[derive(halogen::Row, Serialize, Clone)]
-pub struct RateCard {
-    #[row(key)]
-    pub service: String,
-    pub zone: String,
-}
-
-pub fn fixtures(admin: &User) -> StoreFixtures<'_, User, RateCard> {
-    StoreFixtures::new(admin, ["dhl-express", "ups-ground", "usps-priority"])
-        .search("ground", ["ups-ground"])
-        .sort(RateCard::zone)
-        .outside("fedex-freight")
-}
-```
+For a writable store supply create and update data. Expect `Stored::Stale` for a stale version. Run tenant stores inside their scope and test cross-tenant requests separately. Model assertions can't inspect store rows.
 
 ## Check a renderer
 
-Renderer authors call `assert_renderer_conforms::<R>()`, imported by name. It checks the ID, schema version, bundle files, manifest, shared modules, generator stubs and stylesheet package path. The package path check doesn't read npm files.
+Import the renderer type and call the fully qualified assertion in a plain test.
 
-Frontend drawing and element behavior belong to the [shared conformance guide](../../shared/frontend-conformance.md), which covers corpus, element, accessibility and browser checks.
+::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
 
-```rust,no_run,test_harness {title="tests/contract.rs"}
-use halogen_react::React;
+The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks stylesheet sources, tokens and contrast across modes and densities.
 
-#[test]
-fn the_renderer_keeps_the_contract() {
-    halogen::testing::assert_renderer_conforms::<React>();
-}
-```
+Use [frontend conformance tests](../../shared/frontend-conformance.md) for rendering, custom elements and accessibility.
 
 ## See also
 
-- How-to: [Package and publish a plugin](../plugins/publish.md)
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](smoke-tests.md)
-- Reference: [Testing helpers and assertions](reference.md)
+- **How-to** [Package and publish a plugin](../plugins/publish.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](smoke-tests.md)
+- **Reference** [Testing helpers and assertions](reference.md)

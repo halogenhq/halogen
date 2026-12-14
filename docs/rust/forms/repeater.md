@@ -13,76 +13,21 @@ prerequisites:
 filament: Repeater
 ---
 
-`Repeater` edits a typed list by repeating the same item form.
+`Repeater` lets users edit a list of items that share one typed form.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button."}
-# use app::*;
-use halogen::form::{Form, Repeater, TextInput, Toggle};
-use halogen::table::{Table, TextColumn};
+In `CustomerResource`, each address has a two-column `Form<Address>`. The team can add up to five addresses and fold each one under its label. `distinct` on the primary toggle allows at most one primary address.
 
-use crate::models::{Address, Customer, CustomerPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button."'}
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            TextInput::new(Customer::country).required().max_length(100),
-            Repeater::new(Customer::addresses)
-                .schema(|address: Form<Address>| {
-                    address.columns(2).components((
-                        TextInput::new(Address::label).required().max_length(50),
-                        // One address at most is the primary.
-                        Toggle::new(Address::primary).distinct(),
-                        TextInput::new(Address::street).required().column_span_full(),
-                        TextInput::new(Address::postal_code).max_length(20),
-                        TextInput::new(Address::city).required().max_length(100),
-                        TextInput::new(Address::country).required().max_length(100),
-                    ))
-                })
-                .item_label(Address::label)
-                .add_action_label("Add address")
-                .max_items(5)
-                .collapsible()
-                .column_span_full(),
-        ))
-    }
+Derive `halogen::Input`, `Serialize` and `Deserialize` on `Address`. Give members the form can omit a serde default. Here `postal_code` can be absent and `primary` defaults to false.
 
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/2]{meta='title="src/models/customer.rs"'}
 
-```rust,standalone_crate {title="src/models/customer.rs"}
-use serde::{Deserialize, Serialize};
+**Binds to:** `Json<Vec<T>>` or its nullable form for typed input items. Use [has_many](#repeaterhas_many) for related records.
 
-/// An address that a customer ships to, one of the list on their record.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
-pub struct Address {
-    pub label: String,
-    pub street: String,
-    pub city: String,
-    #[serde(default)]
-    pub postal_code: Option<String>,
-    pub country: String,
-    #[serde(default)]
-    pub primary: bool,
-}
-# fn main() {}
-```
-
-**Binds to:** `Json<Vec<T>>` or nullable equivalents where `T` derives `Input`, `Serialize` and `Deserialize`. The [has-many constructor](#repeaterhas_many) binds to a `#[has_many]` relation and repeats its related records.
-
-**Compiles only on:** typed item lists with fields from the correct item type. JSON items submit objects and report indexed errors such as `addresses.1.city`. Omitted input members need serde defaults because only writable declared fields are decoded.
+**Compiles only on:** a list of inputs whose component types match the item form. A string list needs a field such as [TagsInput](tags-input.md).
 
 <details>
 <summary>Compiler rejection</summary>
@@ -99,6 +44,8 @@ error[E0277]: the trait bound `String: Input` is not satisfied
 ```
 
 </details>
+
+Inside `Form<Address>`, bind fields to `Address`. A field bound to the enclosing customer fails the component check.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -120,50 +67,52 @@ error[E0277]: `halogen::form::TagsInput<Customer>` isn't a component of a `Form<
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Item fields](#schema) | `schema` | `FnOnce(Form<T>) -> Form<T>` | Build each item’s typed form from an empty one-column `Form<T>`. |
-| [Table rows](#table) | `table` | `TableColumn`s | Draw each item as a row and supply one `TableColumn` for each form component. |
-| [Item columns](#grid) | `grid` | columns | Arrange item cards beside one another using fixed or responsive columns. |
-| [Single-field items](#simple) | `simple` | one field | Display one field per item without a card or heading. |
-| [Reduced spacing](#compact) | `compact` | — | Reduce space inside item cards or table cells. |
-| [Item heading value](#item_label) | `item_label` | a column of `T` | Use a typed item column’s current value as its card heading. |
-| [Item positions](#item_numbers) | `item_numbers` | — | Prefix labelled headings with their one-based position. |
-| [Wrapped item headings](#without_item_label_truncation) | `without_item_label_truncation` | — | Allow long item headings to wrap instead of truncating them on one line. |
-| [Add-button label](#add_action_label) | `add_action_label` | `impl Into<String>` | Replace the text on the list’s add button with the supplied label. |
-| [Add-button position](#add_action_alignment) | `add_action_alignment` | `Alignment` | Place the add button at `Alignment::Start`, `Center` or `End`. |
-| [Insertion between items](#add_between) | `add_between` | — | Offer insertion between adjacent items, as well as at the end. |
-| [Minimum count](#min_items) | `min_items` | `u32` | Require at least the configured item count when a value is supplied. |
-| [Maximum count](#max_items) | `max_items` | `u32` | Reject a list above the configured count and stop the control offering further items once it reaches that count. |
-| [Initial item count](#default_items) | `default_items` | `u32` | Initialize an unfilled form with the item defaults at this count, raised to `min_items` if needed. |
-| [Copying items](#cloneable) | `cloneable` | — | Add a copy control that inserts a duplicate immediately after its source. |
-| [Folding items](#collapsible) | `collapsible` | — | Offer controls to fold expanded items to their headings. |
-| [Initially folded items](#collapsed) | `collapsed` | — | Enable folding and start with item fields hidden. |
-| [Insertion controls](#without_adding) | `without_adding` | — | Remove controls that add items. |
-| [Removal controls](#without_deleting) | `without_deleting` | — | Remove deletion controls, and keep the related records a has-many save leaves out. |
-| [Confirmation before removal](#requires_delete_confirmation) | `requires_delete_confirmation` | — | Ask the user to confirm before removing an item from the form. |
-| [Actions on item values](#extra_item_actions) | `extra_item_actions` | `ClientAction<T>`s | Add `ClientAction<T>` controls that operate on the current item. |
-| [Fixed insertion order](#without_reordering) | `without_reordering` | — | Remove movement controls and retain insertion order. |
-| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | — | Add up and down buttons alongside the drag handles, providing another way to change list order. |
-| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Cap the number of values processed independently of the user-facing count rule. |
-| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | — | Remove the processing-count cap. |
-| [Persistent item positions](#order_column) | `order_column` | an integer column | Use a typed integer column of the related model to store one-based positions. |
-| [Hooks on related records](#hooks-on-related-records) | `after_create` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after the save creates a related record from an item. |
-| [Hooks on related records](#hooks-on-related-records) | `after_save` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after the save updates a related record from the item that carries its key. |
-| [Hooks on related records](#hooks-on-related-records) | `before_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Run before the save deletes a related record that it leaves out. |
-| [Hooks on related records](#hooks-on-related-records) | `after_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after the save deletes a related record, with the record as it was. |
+| [Item fields](#schema) | `schema` | `FnOnce(Form<T>) -> Form<T>` | Define one item form. |
+| [Table rows](#table) | `table` | `TableColumn`s | Present items as rows. |
+| [Item columns](#grid) | `grid` | columns | Lay cards out in columns. |
+| [Single-field items](#simple) | `simple` | one field | Show one field per item. |
+| [Reduced spacing](#compact) | `compact` | None | Reduce spacing. |
+| [Item heading value](#item_label) | `item_label` | a column of `T` | Use a field value as the heading. |
+| [Item positions](#item_numbers) | `item_numbers` | None | Number labelled items. |
+| [Wrapped item headings](#without_item_label_truncation) | `without_item_label_truncation` | None | Wrap long headings. |
+| [Add-button label](#add_action_label) | `add_action_label` | `impl Into<String>` | Name the add button. |
+| [Add-button position](#add_action_alignment) | `add_action_alignment` | `Alignment` | Align the add button. |
+| [Insertion between items](#add_between) | `add_between` | None | Insert between cards. |
+| [Minimum count](#min_items) | `min_items` | `u32` | Set the minimum count. |
+| [Maximum count](#max_items) | `max_items` | `u32` | Set the maximum count. |
+| [Initial item count](#default_items) | `default_items` | `u32` | Choose the starting count. |
+| [Copying items](#cloneable) | `cloneable` | None | Duplicate an item. |
+| [Folding items](#collapsible) | `collapsible` | None | Allow folding. |
+| [Initially folded items](#collapsed) | `collapsed` | None | Start folded. |
+| [Insertion controls](#without_adding) | `without_adding` | None | Hide insertion controls. |
+| [Removal controls](#without_deleting) | `without_deleting` | None | Prevent removal through the control. |
+| [Confirmation before removal](#requires_delete_confirmation) | `requires_delete_confirmation` | None | Confirm removal. |
+| [Actions on item values](#extra_item_actions) | `extra_item_actions` | `ClientAction<T>`s | Run a local action on an item. |
+| [Fixed insertion order](#without_reordering) | `without_reordering` | None | Hide movement controls. |
+| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Offer up and down buttons. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Bound processing work. |
+| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Lift the processing cap. |
+| [Persistent item positions](#order_column) | `order_column` | an integer column | Store related positions. |
+| [Hooks on related records](#hooks-on-related-records) | `after_create` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after an insert. |
+| [Hooks on related records](#hooks-on-related-records) | `after_save` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after a change. |
+| [Hooks on related records](#hooks-on-related-records) | `before_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Run before removal. |
+| [Hooks on related records](#hooks-on-related-records) | `after_delete` | `async Fn(&N, &U) -> laravel::Result<()>` | Run after removal. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+See [Field basics](field-basics.md) for shared settings and [Validation rules](validation-rules.md) for list and field errors.
 
 ## Items
 
-Each JSON item has its own expression context and dependent-option parents. A file field in an item uploads under the item field's path, the list's name and the field's, and accepts only a token issued for that path or a file that the field held in one of the record's items. Relationship choices use the related resource. A [live field](live-fields.md#fill-an-items-fields) of an item reads and sets that item’s own fields, at paths such as `addresses.1.city`. Field abilities still apply. Because a JSON list is replaced as a whole, denying visibility or editing on any item field makes the whole list read-only. Has-many items update only the fields the user may change. Use serde defaults for members an item form can omit.
+Each JSON item submits an object. The second address's city has the path `addresses.1.city`. Expressions, dependent choices and [live hooks](live-fields.md#fill-an-items-fields) read values in that item. A relationship select still uses the related resource.
 
-Item forms reject `unique`, form actions, selects with option forms and a wizard step’s `after_validation`, each of which needs a form’s own state, and the panel fails to boot with one. A has-many repeater goes in a form’s own fields or in [the items of another has-many repeater](#lists-inside-related-record-items), never in the items of a JSON list, whose items aren't records.
+Uploads need a token for the item's field path or a file already held by that field in one of the record's items. Because a save replaces the entire JSON list, denying access to one item field makes the list read-only. A related-record repeater can update individual permitted fields.
 
-`distinct()` checks a field across the items of its list: a later item that holds an earlier item’s value gets “The … field has a duplicate value.” under its own path, and `false`, `null` and blank text don't count. Only a list checks it, so a form’s own field that is `distinct()` fails the boot with ``` `primary` is `distinct()`, which only a list checks across its items: a field outside any repeater or builder holds one value, so drop the setter, or use `unique` for a column ```.
+`distinct` flags a repeated value on the later item. It skips `false`, `null` and blank text. That's why several addresses can have the primary switch off. Applying `distinct` outside a repeater or builder stops boot.
 
 ### Item fields [#schema]
 
-`Repeater::schema` builds a `Form<T>` for each item. Nested JSON lists and layout components are supported. Server validation runs each child’s rules at its indexed path. A unique rule belongs to a model column and is rejected in item forms.
+`Repeater::schema` takes a closure over `Form<T>`. Use layouts or nested JSON lists inside it. A has-many repeater needs a record as its parent, so it can nest only in [related-record items](#lists-inside-related-record-items).
+
+Item forms reject server form actions, option modals, wizard step `after_validation` callbacks and `unique`. A model-level uniqueness check here gives this boot error.
 
 ```text
 the `label` field of the `addresses` repeater's items can't be `unique`, which only a model's column can be
@@ -173,315 +122,115 @@ the `label` field of the `addresses` repeater's items can't be `unique`, which o
 
 ## Layout
 
-Choose the arrangement for the space the field occupies. Responsive values follow container width.
+The following customer forms use label, street, city and country. The omitted address members have serde defaults.
 
 ### Table rows [#table]
 
-Draw each item as a row and supply one `TableColumn` for each form component. Mismatched counts stop boot; headers replace visible field labels while preserving accessible names.
+Give `table` one `TableColumn` for each item component. Headers replace visible field labels while controls retain accessible names. A count mismatch stops boot.
 
 ```text
 the `addresses` repeater's table has 3 columns for the 6 components of its items
 ```
 
-```rust,standalone_crate {preview="An Addresses table with Home and Office rows under Label, Street, City and Country headers."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .table([
-            TableColumn::new("Label"),
-            TableColumn::new("Street"),
-            TableColumn::new("City"),
-            TableColumn::new("Country"),
-        ]),))
-}
-# fn main() {}
-```
+The four fields below have matching headers in the same order.
+
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/7]{meta='preview="An Addresses table with Home and Office rows under Label, Street, City and Country headers."'}
 
 [`table` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.table)
 
 ### Item columns [#grid]
 
-Arrange item cards beside one another using fixed or responsive columns. Numeric columns retain a 14 rem minimum.
+`grid(2)` places two address cards side by side where each has at least 14 rem. Use `Responsive` for explicit container thresholds.
 
-```rust,standalone_crate {preview="Home and Office address cards side by side, each with its Label, Street, City and Country inputs."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .grid(2),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/8]{meta='preview="Home and Office address cards side by side, each with its Label, Street, City and Country inputs."'}
 
 [`grid` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.grid)
 
 ### Single-field items [#simple]
 
-Display one field per item without a card or heading. Stored items remain objects of the input struct rather than scalar values.
+`simple` displays one control without a card or heading. Each item still decodes as an object. This street-only layout needs defaults for `label`, `city` and `country` before it can save an `Address`.
 
-```rust,standalone_crate {preview="An Addresses list of two plain street inputs, 1480 Valencia Street and 600 Montgomery Street, above an Add to Addresses button."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::{Address, Customer};
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-Repeater::new(Customer::addresses).simple(TextInput::new(Address::street).required())
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/9]{meta='preview="An Addresses list of two plain street inputs, 1480 Valencia Street and 600 Montgomery Street, above an Add to Addresses button."'}
 
 [`simple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.simple)
 
 ### Reduced spacing [#compact]
 
-Reduce space inside item cards or table cells.
+`compact` reduces padding within address cards. It also works on table cells.
 
-```rust,standalone_crate {preview="Home and Office address cards with compact spacing around their Label, Street, City and Country inputs."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .compact(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/10]{meta='preview="Home and Office address cards with compact spacing around their Label, Street, City and Country inputs."'}
 
 [`compact` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.compact)
 
 ### Item heading value [#item_label]
 
-Use a typed item column’s current value as its card heading.
+`item_label` uses the current `Address::label` so the heading changes as the user edits it.
 
-```rust,standalone_crate {preview="Address cards headed Home and Office, each with its Label, Street, City and Country inputs."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/11]{meta='preview="Address cards headed Home and Office, each with its Label, Street, City and Country inputs."'}
 
 [`item_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_label)
 
 ### Item positions [#item_numbers]
 
-Prefix labelled headings with their one-based position.
+Add `item_numbers` to prefix each address label with its position, starting at one.
 
-```rust,standalone_crate {preview="Address cards headed 1. Home and 2. Office."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .item_numbers(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/12]{meta='preview="Address cards headed 1. Home and 2. Office."'}
 
 [`item_numbers` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_numbers)
 
 ### Wrapped item headings [#without_item_label_truncation]
 
-Allow long item headings to wrap instead of truncating them on one line.
+Use the street as the heading and `without_item_label_truncation` to show long street names on several lines.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::street)
-        .without_item_label_truncation(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/13]{meta='title="src/admin/resources/products.rs"'}
 
 [`without_item_label_truncation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_item_label_truncation)
 
 ## Adding and deleting
 
-Insertion, cloning and removal operate on unsaved items. Server count rules independently validate what a request submits.
+Adding, copying and removing items changes the unsaved list. The server checks counts on submission.
 
 ### Add-button label [#add_action_label]
 
-Replace the text on the list’s add button with the supplied label.
+`add_action_label` tells the user exactly what **Add address** inserts.
 
-```rust,standalone_crate {preview="Home and Office address cards above an Add address button."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .add_action_label("Add address"),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/14]{meta='preview="Home and Office address cards above an Add address button."'}
 
 [`add_action_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_label)
 
 ### Add-button position [#add_action_alignment]
 
-Place the add button at `Alignment::Start`, `Center` or `End`. It starts at Start.
+Import `Alignment` from `halogen::schema`. This variant moves the button from `Start` to `End`. Use `Center` to center it.
 
-```rust,standalone_crate {preview="Home and Office address cards with the Add to Addresses button aligned to the end."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-use halogen::schema::Alignment;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .add_action_alignment(Alignment::End),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/15]{meta='preview="Home and Office address cards with the Add to Addresses button aligned to the end."'}
 
 [`add_action_alignment` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_alignment)
 
 ### Insertion between items [#add_between]
 
-Offer insertion between adjacent items, as well as at the end. Repeater grids and tables keep insertion at the end.
+`add_between` lets users insert an address between cards. Grids and tables keep the add button at the end.
 
-```rust,standalone_crate {preview="Home and Office address cards with an insertion button between them."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .add_between(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/16]{meta='preview="Home and Office address cards with an insertion button between them."'}
 
 [`add_between` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_between)
 
 ### Minimum count [#min_items]
 
-`Repeater::min_items` sets a server count rule and supplies at least that many blank items when a form has no value. A minimum above `max_items` stops boot.
+`min_items` sets a server rule and starts an unfilled form with at least that many items. A minimum above the maximum stops boot.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.min_items)
 
 ### Maximum count [#max_items]
 
-Reject a list above the configured count and stop the control offering further items once it reaches that count.
+This form allows two addresses. At two, the control stops offering additions. The server rejects longer lists.
 
-```rust,standalone_crate {preview="Home and Office address cards at the two-item limit, with no add button."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .max_items(2),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/17]{meta='preview="Home and Office address cards at the two-item limit, with no add button."'}
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.max_items)
 
 ### Initial item count [#default_items]
 
-Initialize an unfilled form with the item defaults at this count, raised to `min_items` if needed. Edit uses stored items. Exceeding `max_items` stops boot.
+`default_items` fills an empty form with item defaults. The count rises to `min_items` if needed. Edit uses stored items. A starting count above `max_items` stops boot.
 
 ```text
 the `addresses` repeater starts with 6 items, but holds at most 5
@@ -491,460 +240,159 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 ### Copying items [#cloneable]
 
-Add a copy control that inserts a duplicate immediately after its source.
+`cloneable` inserts a copy after the selected address so the user can edit only the parts that differ.
 
-```rust,standalone_crate {preview="Home and Office address cards with copy controls beside their headings."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .cloneable(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/19]{meta='preview="Home and Office address cards with copy controls beside their headings."'}
 
 [`cloneable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.cloneable)
 
 ### Folding items [#collapsible]
 
-Offer controls to fold expanded items to their headings.
+`collapsible` starts addresses open and lets the team fold each one to its label.
 
-```rust,standalone_crate {preview="Expanded Home and Office address cards with collapse controls."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .collapsible(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/20]{meta='preview="Expanded Home and Office address cards with collapse controls."'}
 
 [`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsible)
 
 ### Initially folded items [#collapsed]
 
-Enable folding and start with item fields hidden. Validation errors open the affected item.
+`collapsed` shows the labels first. An error opens the address containing the invalid field.
 
-```rust,standalone_crate {preview="Home and Office address headings with their fields folded away."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .collapsed(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/21]{meta='preview="Home and Office address headings with their fields folded away."'}
 
 [`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsed)
 
 ### Insertion controls [#without_adding]
 
-Remove controls that add items. Use a maximum-count rule to constrain submitted values independently.
+`without_adding` hides the controls for adding addresses. Use `max_items` to limit submitted counts.
 
-```rust,standalone_crate {preview="Home and Office address cards with no add button below them."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .without_adding(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/22]{meta='preview="Home and Office address cards with no add button below them."'}
 
 [`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_adding)
 
 ### Removal controls [#without_deleting]
 
-`Repeater::without_deleting` removes deletion controls. A has-many save also keeps the related records that the submitted list leaves out, with their files and the records of their own lists. Count rules remain independent.
+`without_deleting` hides the removal buttons. For a has-many list it also preserves omitted records, their files and their nested records on save.
 
-```rust,standalone_crate {preview="Home and Office address cards with drag handles and no delete controls."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .without_deleting(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/23]{meta='preview="Home and Office address cards with drag handles and no delete controls."'}
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_deleting)
 
 ### Confirmation before removal [#requires_delete_confirmation]
 
-Ask the user to confirm before removing an item from the form.
+`requires_delete_confirmation` asks the team to confirm before the form removes an address.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .requires_delete_confirmation(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/24]{meta='title="src/admin/resources/products.rs"'}
 
 [`requires_delete_confirmation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.requires_delete_confirmation)
 
 ### Actions on item values [#extra_item_actions]
 
-Add `ClientAction<T>` controls that operate on the current item. A target absent from its form stops boot.
+Import `ClientAction` from `halogen::action`. **Copy street** reads the street of the selected address. An action targeting a field outside the item form stops boot.
 
-```rust,standalone_crate {preview="Home and Office address cards with a Copy street action on each."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::action::ClientAction;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .extra_item_actions([ClientAction::copy("Copy street", Address::street)]),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/25]{meta='preview="Home and Office address cards with a Copy street action on each."'}
 
 [`extra_item_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.extra_item_actions)
 
 ## Ordering
 
-Drag handles support Space or Enter to pick up, arrows or Home and End to move, and Space or Enter to drop. Escape restores the original position. Movement is announced and emits one field change after a drop.
+Drag a handle or press `Space` or `Enter` to pick up an item. Move with the arrows, `Home` or `End`. Press `Space` or `Enter` to drop, or `Escape` to restore the original position. The control announces movement and emits one field change on drop.
 
 ### Fixed insertion order [#without_reordering]
 
-Remove movement controls and retain insertion order.
+`without_reordering` removes movement controls so addresses stay in insertion order.
 
-```rust,standalone_crate {preview="Home and Office address cards without drag handles."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .without_reordering(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/26]{meta='preview="Home and Office address cards without drag handles."'}
 
 [`without_reordering` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_reordering)
 
 ### Movement buttons [#reorderable_with_buttons]
 
-Add up and down buttons alongside the drag handles, providing another way to change list order.
+`reorderable_with_buttons` adds up and down buttons next to the drag handles.
 
-```rust,standalone_crate {preview="Home and Office address cards with up and down movement buttons beside their drag handles."}
-# use app::*;
-use crate::models::Address;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::new(Customer::addresses)
-        .schema(|address: Form<Address>| {
-            address.components((
-                TextInput::new(Address::label),
-                TextInput::new(Address::street),
-                TextInput::new(Address::city),
-                TextInput::new(Address::country),
-            ))
-        })
-        .item_label(Address::label)
-        .reorderable_with_buttons(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/27]{meta='preview="Home and Office address cards with up and down movement buttons beside their drag handles."'}
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.reorderable_with_buttons)
 
 ## Limits
 
-A processing cap bounds stored lists during display as well as submitted lists during save. The default is 500 items. Each list has its own cap, a list inside an item included, and a request whose list holds more returns `413` before any item is read. The cap is separate from the user-facing `max_items` rule.
+Each list has its own processing cap, including lists inside another item. It applies to stored and submitted lists independently of `max_items`.
 
 ### Processing limit [#max_items_for_processing]
 
-`Repeater::max_items_for_processing` changes the cap from its default of 500 items for stored and submitted lists. Exceeding it returns `413` before child fields are processed. The edit page of a has-many repeater reads at most one record past the cap, so a relation that holds more is the same `413`.
+`max_items_for_processing` defaults to 500. A longer list returns `413` before child processing. Edit reads at most one related record beyond the cap to detect an oversized relation.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.max_items_for_processing)
 
 ### Unbounded processing [#without_max_items_for_processing]
 
-Remove the processing-count cap. Set a finite cap when requests must bound their per-item work.
+`without_max_items_for_processing` removes the early check. Keep a finite cap when each request needs to bound the work per list.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_max_items_for_processing)
 
 ## Related-record items [#repeaterhas_many]
 
-`Repeater::has_many` loads a typed `#[has_many]` relation into forms of its related model, and the resource's save writes them in its transaction, after the record. Submitted keys match only this parent’s related records. The first item carrying a matching key updates that record, and an item that changes nothing writes nothing. Unmatched items, including clones, create records through the relation, which sets the foreign key. Omitted existing records are deleted unless the repeater is `without_deleting()`.
+Use `Repeater::has_many` on `Order::items` to edit related `OrderItem` records. Each row pairs a required product with a quantity of at least one and a nonnegative unit price. The table headers mark all three required.
 
-The related model's resource authorizes each write with its policy: `create` once per save, and `update` or `delete` for each record. The panel fails to boot when the related model has no resource. A denied write, a failed hook or any other error rolls back the record and every related record written before it. The related model's setters run its hooks and events, and the record's `RecordUpdated` event carries one `FieldChange` for the field.
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/28]{meta='preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."'}
 
-The items take files and lists of related records of their own. They reject the same settings as other item forms, and a live field of an item reads and sets that item’s own fields. Use a [relation manager](../resources/relation-managers.md) when the related records are many, need their own table, scope or actions, or are written one at a time.
+Register the related resource or boot fails. The parent save writes its record first, then its items in the same transaction. The version includes the items. Halogen locks the related records and checks for [concurrent edits](../resources/stale-saves.md) before matching them.
 
-```rust,standalone_crate {preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::{Order, OrderItem, Product};
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-Repeater::has_many(Order::items)
-    .schema(|item: Form<OrderItem>| {
-        item.components((
-            Select::relationship(OrderItem::product_id, Product::name)
-                .searchable()
-                .required(),
-            TextInput::new(OrderItem::quantity).required().min_value(1),
-            TextInput::new(OrderItem::unit_price).prefix("$").required().min_value(0.0),
-        ))
-    })
-    .table([
-        TableColumn::new("Product").mark_as_required(),
-        TableColumn::new("Quantity").mark_as_required().width("8rem"),
-        TableColumn::new("Unit price").mark_as_required().width("10rem"),
-    ])
-    .label("Items")
-    .add_action_label("Add item")
-# ,)) }
-# fn main() {}
-```
+Only keys belonging to this parent match. The first match updates the record if anything changed. Unmatched items and clones create records through the relation, which supplies the foreign key. Omitted records are deleted unless `without_deleting` preserves them.
 
-A save whose related records changed since the page opened is a conflict: the version token covers the edit record's items, and the save locks the related records before it pairs the items with them.
+The related policy checks `create` once per save and `update` or `delete` per record. A denial or hook failure rolls back the entire save. Model hooks and events run on each write. The parent's `RecordUpdated` includes one `FieldChange` for the list.
+
+Use a [relation manager](../resources/relation-managers.md) for large collections or records that need separate saves, scopes or actions.
 
 [`Repeater::has_many` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.has_many)
 
 ### Persistent item positions [#order_column]
 
-Use a typed integer column of the related model to store one-based positions. Edit loads in that order and save writes changed positions. Without an order column, the edit page lists the records by key and the items can't be reordered. A column that isn't an `i16`, `i32` or `i64` fails to compile.
+`order_column` takes an `i16`, `i32` or `i64` column on the related model. Positions start at one. Edit loads in position order and saves write changed positions. Without that column, Edit orders by key and disables movement.
 
 [`order_column` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.order_column)
 
 ### Lists inside related-record items
 
-An item's form may hold a has-many repeater over its own model's relation. The save writes depth first: each item's record, then the records of the lists in that item, before the next item. Each list pairs its items with the records of its own parent record, under the related model's own policy, so a key from another parent's list creates a record instead of moving one.
+The customer form below repeats `Customer::orders`. Each `Form<Order>` includes a full-width repeater for `Order::items`. Halogen writes an order and its items before moving to the next order.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{DateTimePicker, Form, Repeater, Select, TextInput};
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/29]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, Order, OrderItem, Product};
+Each inner list has its own cap and parent. A key from a different parent creates a record without moving the original. An error on the first line of the second order can appear at `orders.1.items.0.quantity`.
 
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Repeater::has_many(Customer::orders).schema(|order: Form<Order>| {
-        order.columns(2).components((
-            TextInput::new(Order::number).required().max_length(20),
-            TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-            TextInput::new(Order::shipping_country).required().max_length(100),
-            DateTimePicker::new(Order::placed_at).required(),
-            Repeater::has_many(Order::items)
-                .schema(|item: Form<OrderItem>| {
-                    item.components((
-                        Select::relationship(OrderItem::product_id, Product::name).required(),
-                        TextInput::new(OrderItem::quantity).required().min_value(1),
-                        TextInput::new(OrderItem::unit_price).required().min_value(0.0),
-                    ))
-                })
-                .column_span_full(),
-        ))
-    }),))
-}
-# fn main() {}
-```
-
-Errors keep each item's path, such as `orders.1.items.0.quantity`, and the processing cap applies to each inner list. Deleting an item deletes its record's inner records first, each under the inner list's policy and hooks. An inner list that is `without_deleting()` keeps its records, so deleting an item whose record still holds some fails the save with a `403`: ``The record can't be deleted: the `orders.items` repeater keeps the related records it holds.`` A has-many repeater in the items of a JSON list or a builder's blocks fails the boot, since those items aren't records.
+Deletion works inside out under each policy and hook. When `without_deleting` keeps inner records, deleting their parent fails with `403`. A JSON item or builder block can't own a has-many relation.
 
 ### Files in related-record items
 
-A file field in an item uploads under the item field's path, such as `products.manual`, and stores the file's path in the related record's column. An item submits a token uploaded for that path or a path that the field held in one of the record's related records, and any other value is the item field's `422`.
+In the category form, **Manuals** edits existing products without offering insertion or removal. Each product has a name and a PDF upload.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{FileUpload, Form, Repeater, TextInput};
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/30]{meta='title="src/admin/resources/categories.rs"'}
 
-use crate::models::{Category, Product};
+The file field accepts a token for `products.manual` or a path already held by that field on a related record. Other paths give `422` on the item field. The product stores the file path.
 
-fn form(form: Form<Category>) -> Form<Category> {
-    form.components((Repeater::has_many(Category::products)
-        .schema(|product: Form<Product>| {
-            product.components((
-                TextInput::new(Product::name).required().max_length(255),
-                FileUpload::new(Product::manual).accepted_file_types(["application/pdf"]),
-            ))
-        })
-        .label("Manuals")
-        .without_adding()
-        .without_deleting(),))
-}
-# fn main() {}
-```
-
-After the save commits, the disk drops a file that a deleted record held or that an item replaced, and a failed save deletes the uploads it stored. A record that the save keeps without writing its field, because no item carries it under `without_deleting()` or its item leaves the field out, keeps its file.
+After commit, Halogen removes replaced files and those of deleted records. A failed save removes the uploads it stored. A retained record whose file field wasn't written keeps its file.
 
 ### Hooks on related records
 
-`after_create`, `after_save`, `before_delete` and `after_delete` run an async closure over the related record and the panel's user, inside the save's transaction. `after_create` runs once the record exists and before its own lists are written, `after_save` after an update that changed something, `before_delete` once the policy allows the delete, and `after_delete` with the record as it was. An error from a hook rolls back the whole save and answers with its status.
+Pass async callbacks over `&OrderItem` and `&User`. Here `after_create` subtracts the inserted quantity and `after_delete` adds it back. `restock` finds the product and updates its stock. These two hooks don't adjust stock when a user edits an existing quantity.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, Repeater, Select, TextInput};
+::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/31]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderItem, Product, User};
+`after_create` runs before nested lists. `after_save` runs after a changed update. `before_delete` follows policy approval and `after_delete` receives the original record. Errors roll back the transaction and return the hook's status.
 
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((Repeater::has_many(Order::items)
-        .schema(|item: Form<OrderItem>| {
-            item.components((
-                Select::relationship(OrderItem::product_id, Product::name).required(),
-                TextInput::new(OrderItem::quantity).required().min_value(1),
-                TextInput::new(OrderItem::unit_price).required().min_value(0.0),
-            ))
-        })
-        .after_create(async |item: &OrderItem, _user: &User| {
-            restock(item.product_id, -item.quantity).await
-        })
-        .after_delete(async |item: &OrderItem, _user: &User| {
-            restock(item.product_id, item.quantity).await
-        }),))
-}
-
-async fn restock(product_id: i64, quantity: i32) -> laravel::Result<()> {
-    match Product::find(product_id).await? {
-        Some(mut product) => {
-            let stock = product.stock + quantity;
-            product.update().stock(stock).await
-        }
-        None => Ok(()),
-    }
-}
-# fn main() {}
-```
-
-A hook over another model than the relation's fails to compile with `E0631`, a type mismatch in its arguments. A hook whose user isn't the panel's fails the boot, naming the repeater, the setter and both types. The related model's own hooks and events run for every write too, so keep a hook to what this form's saves alone need.
+A wrong record type gives `E0631`. A wrong user type stops boot and names the repeater, setter and types. Related model hooks still run.
 
 [`after_create` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.after_create)
 
 ### Records of a join table
 
-A `#[belongs_to_many]` relation's join rows aren't items: a repeater writes no join row. When the join table has its own key and model, declare a `#[has_many]` relation to that model and repeat it with `Repeater::has_many`, choosing the other side with a `Select::relationship` and editing the join row's own columns beside it. Its records then follow every rule of this section. A join table without a key of its own is a [relation manager's](../resources/relation-managers.md) to attach and detach.
+A many-to-many relation doesn't expose its join rows as repeater items. If the join table has a model and key, declare a has-many relation to that model. Use a relationship select for the other side and edit the join columns alongside it. For a keyless join table, attach and detach through a relation manager.
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+With the address form registered, this [test](../testing/forms.md) builds **Home** and **Office** with both primary flags set. The second flag violates `distinct`, so the staff update expects `422` and `addresses.1.primary`.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Address, Customer, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::testing::prelude::*;
-
-fn address(label: &str) -> Address {
-    Address {
-        label: label.to_owned(),
-        street: "1 Market Street".to_owned(),
-        city: "San Francisco".to_owned(),
-        postal_code: None,
-        country: "United States".to_owned(),
-        primary: true,
-    }
-}
-
-#[laravel::test]
-async fn one_address_is_primary(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-    let addresses = vec![address("Home"), address("Office")];
-
-    app.halogen()
-        .update::<CustomerResource>(
-            customer.id,
-            FormData::new().set(Customer::addresses, Some(Json(addresses))),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["addresses.1.primary"]);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/repeater.rs#forms/repeater/32]{meta='title="tests/customers.rs"'}
 
 ## See also
 

@@ -12,84 +12,45 @@ prerequisites:
 filament: passwordReset
 ---
 
-Let staff recover their password through a link sent by email. Configure the [login](login.md), a queue worker and mail delivery before you turn recovery on.
+Let staff request a password reset by email from [login](login.md). Configure mail delivery and a queue worker before offering recovery.
 
 ## Enable the recovery pages
 
-`password_reset()` adds **Forgot password?** to the login page:
+Add `Panel::password_reset` to your panel alongside the renderer. Users get a **Forgot password?** link on the login form.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
+::include[../../../rust/examples/shop/src/docs/users_and_access/password_reset.rs#users-and-access/password-reset/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+The user model supplies the mail recipient. This example derives `Authenticatable` and `MustVerifyEmail`, skips the password and remember token during serialization, and implements `From<&User> for Address`.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).password_reset()
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/users_and_access/password_reset.rs#users-and-access/password-reset/2]{meta='title="src/models/user.rs"'}
 
-The user model converts `&User` into a mail `Address`:
-
-```rust,standalone_crate {title="src/models/user.rs"}
-# use app::*;
-use laravel::mail::Address;
-use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
-use laravel::hash::PasswordHash;
-use laravel::model::model;
-use laravel::time::Timestamp;
-
-#[model]
-#[derive(Authenticatable, MustVerifyEmail)]
-pub struct User {
-    pub id: i64,
-    pub name: String,
-    pub email: String,
-    pub email_verified_at: Option<Timestamp>,
-    #[serde(skip)]
-    pub password: PasswordHash,
-    #[serde(skip)]
-    pub remember_token: Option<RememberToken>,
-}
-
-/// Where password resets, verification links and email codes go.
-impl From<&User> for Address {
-    fn from(user: &User) -> Self {
-        Address::new(&user.email).with_name(&user.name)
-    }
-}
-# fn main() {}
-```
-
-The framework queues `ResetPasswordEmail` to that address. Keep the account's login field the same throughout: the reset token belongs to its value.
+Laravel for Rust queues `ResetPasswordEmail` to the user's email address with their name. The token belongs to the login value. Keep that value unchanged throughout the reset.
 
 ## Follow the reset flow
 
-The request form opens at `{panel}/forgot-password`. It gives the same answer for an unknown user, a user whom the panel refuses, a second request soon after the first and a queue failure: **If an account matches, we've emailed it a link to reset its password.** A queue failure is reported to the application's error reporting, without telling the browser whether the account exists.
+The link on the login form opens `{panel}/forgot-password`. An accepted request always shows **If an account matches, we've emailed it a link to reset its password.** Unknown accounts, denied admission, repeat requests within a minute and queue failures get the same answer.
 
-The answer takes as long, too. Each request waits until the panel's timebox has passed since it started, 500 ms unless [`timebox`](login.md#make-every-attempt-take-as-long) sets it, so that, seen from the browser, looking up a known account and queueing its email takes as long as finding none. A request that takes longer than the timebox answers when it is done and logs a warning.
+Link requests wait for the [login timebox](login.md#make-every-attempt-take-as-long), 500 milliseconds by default. If lookup and queueing take longer, the panel logs a warning and responds when they finish.
 
-The link opens `{panel}/reset-password/{token}`. It lasts 60 minutes and works once. A token that is invalid or expired shows **This link has expired**, with a way to request another. A successful reset changes the password, ends the user's other sessions and returns the user to the login page.
+The emailed link opens `{panel}/reset-password/{token}`. It works once and expires after 60 minutes. An invalid or expired token shows **This link has expired** and offers another request. A successful reset changes the password, ends other sessions and returns the user to login.
 
-The request form and the reset form each allow two requests a minute per IP address, and the reset form also two per login. A request over a limit answers at once, keeps the form's input and shows the wait.
+Each form allows two requests per minute per IP address. The reset form also limits each login to two per minute. Over the limit, the form keeps its input and shows the wait immediately.
 
 ## Change the paths or forms
 
-`request_password_reset_route_slug` changes the request form's segment. `reset_password_route_slug` changes the reset form's segment, in the links that the emails carry as well. Keep both distinct from the resources' and pages' slugs.
+Set `request_password_reset_route_slug` for the request form and `reset_password_route_slug` for the form linked in the email. Choose distinct segments that leave resource and page slugs available.
 
-`password_reset_pages::<Q, R>()` supplies your own `RequestPasswordReset` and `ResetPassword` implementations. Their forms and checks keep the panel's handling of tokens, limits and the timebox. [Customize account forms](customize-auth-pages.md#replace-the-password-reset-pages) describes their typed fields.
+Use `password_reset_pages::<Q, R>()` to provide your own `RequestPasswordReset` and `ResetPassword` types. [Custom reset forms](customize-auth-pages.md#replace-the-password-reset-pages) retain token handling, limits and the timebox.
 
 ## Diagnose delivery failures
 
-Run `cargo run -- queue:work`, or use a synchronous queue in local development. Look for queue errors in the application's error reporting: the browser's answer is the same whether or not the email went out. Check the application's public URL, so that the links reach the panel's host.
+Check application error reports for queue failures. The browser message can't confirm delivery. Run `cargo run -- queue:work` or use a synchronous queue locally. Check that the public application URL points to the panel's host.
 
-Assert `PasswordResetRequested` and `PasswordReset` with event fakes, and follow the emailed link with the account test helpers. Test invalid and used tokens as well as a successful recovery.
+Use event fakes for `PasswordResetRequested` and `PasswordReset`. Follow the emailed link in an account test and check that a second use fails.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- How-to: [Configure login](login.md)
-- How-to: [Verify replacement email addresses](email-change.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **How-to** [Configure login](login.md)
+- **How-to** [Verify replacement email addresses](email-change.md)
+- **Testing** [Test account flows](../testing/accounts.md)

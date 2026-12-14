@@ -12,132 +12,55 @@ prerequisites:
 filament: Dependent select options
 ---
 
-Load select choices from other field values and validate the selected value against its parents.
-
-Before you start, declare the parent fields and a [Select](select.md) for the dependent value.
+A customer who picks Canada can choose a province or territory. If they switch countries, the [select](select.md) reloads its choices and clears a region that doesn't belong.
 
 ## Load options from another field's value
 
-Pass a typed parent column and async options function to `Select::options_with`. The function returns `(value, label)` pairs and may query a database or service. A nullable parent is unwrapped for the callback; an empty parent skips it and offers no choices. Selecting Canada loads its provinces, while selecting Germany leaves this nullable region empty. Changing a parent reloads options and clears a selection absent from them.
+Add both selects to `CustomerResource::form`. `COUNTRIES` supplies five fixed choices. Pass `Customer::country` and the async function `regions` to `Select::options_with` on `Customer::region`.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{Form, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/forms/dependent_options.rs#forms/dependent-options/1]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy};
-
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.columns(2).components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            Select::new(Customer::country)
-                .options(COUNTRIES.map(|country| (country, country)))
-                .searchable()
-                .required(),
-            Select::new(Customer::region)
-                .label("State, province or territory")
-                .options_with(Customer::country, regions),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-
-/// The countries the shop ships to.
-const COUNTRIES: [&str; 5] = ["Australia", "Canada", "Germany", "Japan", "United States"];
-
-/// The regions the shop ships to in `country`, or none where an address names none.
-async fn regions(country: String) -> laravel::Result<Vec<(&'static str, &'static str)>> {
-    let regions: &[&str] = match country.as_str() {
-        "Australia" => &["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"],
-        "Canada" => &[
-            "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT",
-        ],
-        "United States" => &["AL", "AK", "AZ", "CA", "CO", "FL", "NY", "TX", "WA"],
-        _ => &[],
-    };
-    Ok(regions.iter().map(|region| (*region, *region)).collect())
-}
-# fn main() {}
-```
+`regions` takes a `String` and returns value and label pairs in a `laravel::Result`. Each code serves as both. Germany and Japan return an empty list, which leaves the optional region blank. An empty parent skips the callback. For a nullable parent, the callback receives the inner value.
 
 ## Query the database for the options
 
-Use ordinary async queries inside the options function. Its query has only the scope you write; Halogen does not add a resource scope to an arbitrary callback. Apply application access restrictions explicitly. For a foreign key whose choices should follow a related resource, use a [relationship select](relationship-select.md) instead.
+A callback can load records. `subcategories` takes a parent ID, filters `Category::parent_id`, sorts by name and returns each child's ID and name.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use crate::models::Category;
-/// The categories under `parent`, by name.
-async fn subcategories(parent: i64) -> laravel::Result<Vec<(i64, String)>> {
-    let categories = Category::query()
-        .filter(Category::parent_id.eq(parent))
-        .order_by(Category::name.asc())
-        .get()
-        .await?;
-    Ok(categories.into_iter().map(|category| (category.id, category.name)).collect())
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/dependent_options.rs#forms/dependent-options/2]{meta='title="src/admin/resources/categories.rs"'}
+
+Apply your access restrictions in that query. Halogen doesn't add a resource scope to a callback you write. Use a [relationship select](relationship-select.md) when the choices should follow a related resource.
 
 ## Depend on several fields
 
-Pass a tuple of up to four parent columns. The callback receives their unwrapped values as a tuple and runs only when all parents are filled. Here both country and region decide whether Express is offered.
+Pass up to four parent keys as a tuple. The async callback takes one tuple in the same order. Halogen calls it once every parent has a value.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::Select;
-use serde::{Deserialize, Serialize};
+`ShippingInput` declares three members. The `form` function adds the carrier select. Add controls for `country` and `region` to the same form so the user can supply both parents.
 
-#[derive(halogen::Input, Serialize, Deserialize)]
-struct ShippingInput {
-    country: String,
-    region: String,
-    carrier: Option<String>,
-}
-async fn carriers(
-    (country, region): (String, String),
-) -> laravel::Result<Vec<(&'static str, &'static str)>> {
-    let options = match (country.as_str(), region.as_str()) {
-        ("Canada", "ON" | "QC") => vec![("standard", "Standard"), ("express", "Express")],
-        _ => vec![("standard", "Standard")],
-    };
-    Ok(options)
-}
-# fn main() { let _ =
-Select::new(ShippingInput::carrier)
-    .options_with((ShippingInput::country, ShippingInput::region), carriers)
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/dependent_options.rs#forms/dependent-options/3]{meta='title="src/admin/resources/customers.rs"'}
+
+`carriers` offers **Express** alongside **Standard** for Ontario and Quebec in Canada. Other combinations get **Standard** alone.
 
 ## What the server checks
 
-Save reloads the valid options from the submitted parents. An omitted Edit parent uses the record’s value. A choice outside those results attaches an error to the dependent field and prevents the write. An unchanged Edit choice can be retained with its unchanged parents even if the source omits it. Repeater and builder parents resolve inside the same item.
+On save, Halogen checks the selection against options loaded for the submitted parents. An omitted Edit parent keeps its stored value. If a parent changes, even a retained choice must fit. A mismatch puts an error on the dependent field and stops the write.
+
+Edit can keep an unchanged selection with unchanged parents even if the source drops it. Inside a repeater or builder, each item supplies its own parents.
 
 ## Choose between a dependent select and a live field
 
-Use an options function when only a select’s choices depend on a parent. A [live hook](live-fields.md) can additionally set values or adjust several controls. Its option patch cannot broaden the choices accepted by the declared source. Use an [expression](expressions.md) for visibility derived entirely from form values.
+Use `options_with` when only the choices change. A [live hook](live-fields.md) can set values or adjust several fields, but its choices must still pass the declared source on save. For visibility alone, use an [expression](expressions.md).
 
 ## Troubleshooting
 
-A dependent select needs exactly one option source and filled parents. Inspect the callback’s result before changing the field’s presentation.
+Check the values going into the callback and the pairs coming back.
 
 ### The select never offers anything
 
-Check every parent, including empty text and nullable values. Enum callbacks receive values decoded from serde names rather than display labels.
+An empty string or a missing parent can leave the field without options. For an enum, check the serialized value. The callback receives the decoded enum.
 
 ### The option source prevents boot
 
-Remove a second source or `disabled_options_with`, and make sure the select is not its own parent. The source must define all of its permitted options.
+Give the select one source. Remove `disabled_options_with` and any reference to the select as its own parent. Return only choices the user may submit.
 
 ## See also
 

@@ -12,127 +12,71 @@ prerequisites:
 roadmap: [P59]
 ---
 
-A test of the HTTP API calls it as a script would, with a personal access token of one of the panel's users, and asserts what the script reads: the records, the `ETag`, each problem's status and JSON Pointer, each record's outcome and the queued run. Declare the resources' [API access](../integrations/http-api.md) and [set up the tests](set-up.md) first.
+Exercise the [HTTP API](../integrations/http-api.md) with the same grants and version checks as a script. [Set up your test application](set-up.md) and expose each operation you intend to call.
 
 ## Call the HTTP API
 
-`app.halogen().api(&user)` is a client over the panel's API. Its first request creates a personal access token of the user's, with `Scope::Read` unless `scopes` grants others, and every request sends it as `Authorization: Bearer`. Under a tenant, `app.halogen().tenant(&team).api(&user)` calls `{panel}/{tenant}/api`.
+`app.halogen().api(&user)` creates a personal access token on the first request and sends it as a bearer token. It starts with read access. Here the staff member also needs `Scope::Write` to change the notes.
 
-```rust,ignore {title="tests/api.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::ai::Scope;
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-use serde_json::json;
+Choose an unused order number for the fixture. Read the order by that number and copy its `ETag` into `If-Match`. After the patch, fetch the order by primary key to check the stored notes.
 
-#[laravel::test]
-async fn a_script_corrects_the_notes_of_the_order_it_read(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = create!(Order::factory() { number: "10263" }).await?;
-    let api = app.halogen().api(&staff).scopes([Scope::Read, Scope::Write]);
+::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/1]{meta='title="tests/api.rs"'}
 
-    let read = api.get::<OrderResource>("10263").await;
-    read.assert_ok();
-    let etag = read.header("etag").expect("the order's version").to_owned();
+Use `tenant(&team)` before `api(&user)` to select `{panel}/{tenant}/api`. Restrict resources with `only::<R>()` or supply a token with `token`. Add headers or JSON before awaiting a request.
 
-    api.patch::<OrderResource>("10263", json!({ "notes": "Leave at the door" }))
-        .header("if-match", &etag)
-        .await
-        .assert_ok();
-    assert_eq!(
-        Order::find_or_fail(order.id).await?.notes.as_deref(),
-        Some("Leave at the door")
-    );
-    Ok(())
-}
-```
-
-| Method | Calls |
+| Method | Request |
 |---|---|
-| `index::<R>()` | `GET {api}/{resource}` |
-| `get::<R>(key)` | `GET {api}/{resource}/{key}` |
-| `post::<R>(body)` | `POST {api}/{resource}` |
-| `patch::<R>(key, body)` | `PATCH {api}/{resource}/{key}` |
-| `delete::<R>(key)` | `DELETE {api}/{resource}/{key}` |
-| `action::<A>(body)` | `POST {api}/{resource}/actions/{action}` of the one resource that opens `A`, or a page's action at `{api}/actions/{action}` |
-| `search(text)`, `openapi()` | The search and the OpenAPI document |
-| `run(location)` | A queued run at the `Location` of its `202` |
-| `request(method, path)` | Any path under the API, such as a list's query string or a nested resource's path under its parent record |
-
-Each returns a request that `header(..)` and `json(..)` extend before it is awaited. `only::<R>()` narrows the token to some resources, and `token(..)` sends one that the test made, such as a revoked token.
+| `index::<R>()`, `get::<R>(key)` | Read a list or one record |
+| `post::<R>(body)` | Create a record |
+| `patch::<R>(key, body)`, `delete::<R>(key)` | Change or delete a record |
+| `action::<A>(body)` | Run the action on the resource that exposes it or at the panel level |
+| `search(text)`, `openapi()` | Search or fetch the OpenAPI document |
+| `run(location)` | Read a queued run |
+| `request(method, path)` | Supply a path under the API, including query parameters or a nested record |
 
 ## Assert preconditions and problems
 
-Every error of the API is a problem, which the assertions of `AssertsApi` check, and with `contract-checks` they validate it against the contract's `Problem`:
+Start with a fresh read. Use this sequence in place of the successful patch above. Omit the tag, try an invalid country, make a valid change and reuse the original tag.
 
-```rust,ignore {title="tests/api.rs"}
-api.patch::<OrderResource>("10263", json!({ "notes": "Leave at the door" }))
-    .await
-    .assert_precondition_required();
+::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/2]{meta='title="tests/api.rs"'}
 
-api.patch::<OrderResource>("10263", json!({ "shipping_country": "" }))
-    .header("if-match", &etag)
-    .await
-    .assert_problem(422, "/shipping_country");
+Only the valid change advances the version. Check that the final request leaves **Leave at the door** in storage. With `contract-checks`, the `AssertsApi` assertions validate the response against `Problem` for errors.
 
-api.patch::<OrderResource>("10263", json!({ "notes": "Leave at the door" }))
-    .header("if-match", &etag)
-    .await
-    .assert_ok();
-api.patch::<OrderResource>("10263", json!({ "notes": "Call first" }))
-    .header("if-match", &etag)
-    .await
-    .assert_precondition_failed();
-```
-
-| Assertion | Passes on |
+| Assertion | Expected response |
 |---|---|
-| `assert_problem(status, pointer)` | A problem of `status` whose errors name the input at `pointer`, such as `/shipping_country` or an action's `/input/note` |
-| `assert_problem_status(status)` | A problem of `status`, whatever its inputs |
-| `assert_precondition_required()` | A `428` |
-| `assert_precondition_failed()` | A `412` with the record as it is now in `record`, and its `ETag` |
-| `assert_accepted()` | A `202` whose `Location` is a run under `/api/runs/` |
-
-A failed write writes nothing, so assert the stored record beside the problem. The second write above still sends the tag of the version before the first, so it is the script that never read the first write's change, and the `412` hands it the order as it is now.
+| `assert_problem(status, pointer)` | The given status and an error at the JSON Pointer |
+| `assert_problem_status(status)` | The given problem status regardless of field |
+| `assert_precondition_required()` | `428` for a missing precondition |
+| `assert_precondition_failed()` | `412` with the stored `record` and its `ETag` |
+| `assert_accepted()` | `202` with a `Location` under `/api/runs/` |
 
 ## Assert an action's outcomes
 
-`action::<A>` sends the action's `selection` and `input`, and the answer's `records` hold each selected record's outcome:
+Expose `MarkSelectedAsShipped`, import it from `app::admin::actions` and give the client the actions scope. Select all processing orders except `10270`. The test checks the first outcome in `records`.
 
-```rust,ignore {title="tests/api.rs"}
-let response = api
-    .action::<MarkSelectedAsShipped>(json!({
-        "selection": { "all": true, "read": "processing", "except": ["10270"] },
-    }))
-    .await;
-response.assert_ok();
-assert_eq!(response.json()["records"][0]["outcome"], "succeeded");
-```
+::include[../../../rust/examples/shop/samples/roadmap/testing/http-api.rs#testing/http-api/3]{meta='title="tests/api.rs"'}
 
-A selection that the list can't resolve, a filter that it doesn't offer, is a `422` at `/selection/filters/{name}`, and a token without `actions` a `403` whose `WWW-Authenticate` holds `insufficient_scope`.
+Check the remaining keys too when exclusions matter. An unsupported filter gives `422` at `/selection/filters/{name}`. A missing actions scope gives `403` with `insufficient_scope` in `WWW-Authenticate`.
 
 ## Follow a queued run
 
-With `queue::fake()`, a queued action's call answers `202` and runs nothing. `assert_accepted()` checks the answer, and `run(location)` reads the run at its `Location`, whose `status` is `queued`. Run the batch's jobs with `app.job(job)` and its callback with `app.callback(finished).finally()`, from `queue.queued_run::<R, _>()`, as [Test actions](actions.md) does for a run from the pages; the run then reads `finished`, with each record's outcome in `records`. Another user's client gets a `404` at the same URL.
+Install `queue::fake()` before dispatch. Use `assert_accepted()` and pass the response's `Location` to `run`. Expect `queued`. Retrieve the batch with `queue.queued_run::<R, _>()` and [run its jobs](actions.md#test-a-queued-action) with `app.job`. Finish with `app.callback(finished).finally()`.
+
+Read the run again. Check `finished` and the outcomes in `records`. A different user gets `404` at that URL.
 
 ## Denied and unreachable records
 
-Test what a script can't reach as well as what it can: a resource that opens nothing is a `404` for every method, an operation that it doesn't open the same `404`, a record outside the user's scope or under another tenant a `404`, and a policy's denial a `403`. A field that `without_fields` keeps out shows in no answer, an admin's included, and a query that sorts, filters or groups by it is a `422`.
+Expect `404` for an unexposed resource or operation, a record outside the query scope or one in another tenant. A policy denial gives `403`.
+
+Check that `without_fields` omits a field even for an admin. Sorting, filtering or grouping by that field should return `422`.
 
 ## Helpers
 
-The API's client starts from `app.halogen()`, beside the [testing helpers and assertions](reference.md) of the rest of the panel, and creates its token as the [access token](mcp.md#create-an-access-token) helper does.
-
-| Helper | Does |
-|---|---|
-| [`app.halogen().api(&user)`](#call-the-http-api) | A client over the panel's HTTP API, with `scopes`, `only` and `token` |
-| [`AssertsApi`](#assert-preconditions-and-problems) | `assert_problem`, `assert_problem_status`, `assert_precondition_required`, `assert_precondition_failed` and `assert_accepted` |
+The [test kit](reference.md) supplies the [API client](#call-the-http-api) and [response assertions](#assert-preconditions-and-problems). To control token expiry or revocation, [create the token separately](mcp.md#create-an-access-token).
 
 ## See also
 
-- How-to: [Serve an HTTP API](../integrations/http-api.md)
-- Reference: [HTTP API requests and responses](../../shared/http-api.md)
-- Testing: [Test the MCP server](mcp.md)
-- Testing: [Test actions](actions.md)
+- **How-to** [Serve an HTTP API](../integrations/http-api.md)
+- **Reference** [HTTP API requests and responses](../../shared/http-api.md)
+- **Testing** [Test the MCP server](mcp.md)
+- **Testing** [Test actions](actions.md)

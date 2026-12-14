@@ -13,150 +13,64 @@ prerequisites:
 filament: Timezones
 ---
 
-Show dates and amounts using the store team's chosen conventions. Read [localization](languages.md) first: message language, formatting locale and time zone are independent settings.
+Show an order in the store's time zone and format its total using the reader's conventions. You can choose both settings independently of the [interface language](languages.md).
 
 ## Set the panel’s time zone
 
-The default is UTC. Choose an IANA zone on the panel:
+Use `Panel::timezone` to replace the UTC default. Shop's `panel()` selects `America/New_York` even when the browser uses a different zone.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .timezone("America/New_York")
-}
-# fn main() {}
-```
-
-The zone applies to date columns and entries, date filters, exports and pickers without an override. An invalid fixed zone fails boot. The browser's own zone doesn't replace the panel setting.
+The zone applies to timestamp columns and entries, date filters, exports and pickers without an override. An invalid fixed IANA zone fails boot.
 
 ## Respect a user preference
 
-Return a stored zone with `timezone_with`:
+Chain `timezone_with` after the store's zone. Its callback takes `&User` and returns the stored `Option<String>`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use halogen::Panel;
-# use halogen_react::React;
-# use crate::models::User;
-# use crate::policies::AdminPolicy;
-# pub fn panel() -> Panel<User> {
-Panel::new(AdminPolicy::view_panel)
-    .renderer::<React>()
-    .timezone("America/New_York")
-    .timezone_with(|user: &User| user.timezone.clone())
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/2]{meta='title="src/admin/mod.rs"'}
 
-The callback takes `&User` and returns `Option<String>`. A guest, missing preference or invalid preference uses the fixed panel zone.
+Guests and users with a missing or invalid preference get the fixed zone.
 
 ## Override one control or column
 
-An individual picker can choose another zone:
+In the orders resource, use `placed_at()` to build a required `DateTimePicker<Order, laravel::time::Timestamp>`. It binds to `Order::placed_at` and always uses the store's zone.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::DateTimePicker;
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/3]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::Order;
+For the list, `placed()` returns a `TextColumn` over the same timestamp. Call `date_time()` and give the column the same zone as the picker.
 
-# fn placed_at() -> DateTimePicker<Order, laravel::time::Timestamp> {
-DateTimePicker::new(Order::placed_at).timezone("America/New_York").required()
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/4]{meta='title="src/admin/resources/orders.rs"'}
 
-A displayed timestamp can also pin its zone:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::table::TextColumn;
-
-use crate::models::Order;
-
-# fn placed() -> TextColumn<Order, laravel::time::Timestamp> {
-TextColumn::new(Order::placed_at).date_time().timezone("America/New_York")
-# }
-# fn main() {}
-```
-
-Timestamp values represent instants; changing the display zone doesn't change those instants. Date-only and time-only values don't acquire a date or zone merely through formatting. [Date and time fields](../forms/date-time-picker.md) explains their input types.
+The zone changes how users read the instant. It leaves the stored instant intact. [Date-only and time-only fields](../forms/date-time-picker.md) keep their own types.
 
 ## Read the zone in application code
 
-Use the request's zone when formatting a timestamp in application code:
+Import `halogen::i18n::timezone` in the widget. The `placed_on(&Order) -> String` helper converts the timestamp to the request's zone before formatting the calendar day.
 
-```rust,standalone_crate {title="src/admin/widgets/orders_by_day.rs"}
-# use app::*;
-use halogen::i18n::timezone;
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/5]{meta='title="src/admin/widgets/orders_by_day.rs"'}
 
-use crate::models::Order;
-
-/// The local calendar day, with English weekday and month names.
-pub fn placed_on(order: &Order) -> String {
-    order.placed_at.to_zoned_datetime(timezone()).strftime("%A %-d %B").to_string()
-}
-# fn main() {}
-```
-
-The formatter reads `halogen::i18n::timezone()` and presents the timestamp in that zone. Outside a panel request the helper returns UTC. This Rust formatter uses English weekday and month names; translating the panel does not translate that output. For daily reports, use local calendar boundaries before querying the corresponding instants.
+This format uses English weekday and month names even on a translated page. Outside a panel request, `timezone()` returns UTC. For daily reports, find the boundaries of the local calendar day before querying the corresponding instants.
 
 ## Use the shared formatting helpers
 
-Custom components read the panel's formatting context rather than the browser's defaults. Their hooks and formatting calls belong in [the shared frontend reference](../../shared/javascript-react.md); the server supplies the resolved locale and zone in shared props.
+The server supplies the resolved formatting locale and time zone in shared props. In a custom component, use the [renderer hooks and formatters](../../shared/javascript-react.md) to match the surrounding panel.
 
 ## Choose a number and date locale [#write-numbers-in-the-readers-locale]
 
-A fixed formatting locale or per-request resolver can differ from the interface language:
+Set `Panel::formatting_locale` to `es-ES` and let signed-in users override it with their saved locale. The resolver receives the request and an optional user.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/6]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+A missing or invalid result falls back to the fixed formatting locale, then to the request language. Invalid fixed BCP 47 tags fail boot. Read the resolved value with `halogen::i18n::formatting_locale()`.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .formatting_locale("es-ES")
-        .formatting_locale_with(|_request: &laravel::http::Request, user: Option<&User>| {
-            user.and_then(|user| user.locale.clone())
-        })
-}
-# fn main() {}
-```
+The order resource's `form` takes and returns a `Form<Order>`. Its required `TextInput` binds to `Order::total` and specifies USD. The formatting locale controls how the field reads typed numbers.
 
-`formatting_locale_with` takes the request and optional user. An absent or invalid result falls back to the fixed formatting locale, then the request's language. Invalid fixed BCP 47 tags fail boot. Server code reads `halogen::i18n::formatting_locale()`.
+::include[../../../rust/examples/shop/src/docs/panels/time_zones.rs#panels/time-zones/7]{meta='title="src/admin/resources/orders.rs"'}
 
-Numeric text inputs parse the same conventions:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-
-use crate::models::Order;
-
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((TextInput::new(Order::total).money("USD").required(),))
-}
-# fn main() {}
-```
-
-Columns, entries, stats and charts can pin their own locale. Keep data numeric and let formatting supply separators and currency placement.
-
+Keep the amount numeric. Let the formatter place the currency and separators. A column, entry, stat or chart can choose its own locale with `locale`.
 
 ## See also
 
-- Reference: [Date and time fields](../forms/date-time-picker.md)
-- How-to: [Filter dates](../tables/date-filter.md)
-- Testing: [Test tables](../testing/tables.md)
+- **Reference** [Date and time fields](../forms/date-time-picker.md)
+- **How-to** [Filter dates](../tables/date-filter.md)
+- **Testing** [Test tables](../testing/tables.md)

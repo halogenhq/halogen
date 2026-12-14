@@ -13,230 +13,47 @@ prerequisites:
 filament: Action
 ---
 
-Ask the team to review a consequential action before submitting it, or require recent identity confirmation. Define an [action](write-an-action.md) with its own authorization before adding either requirement.
+Give the user a chance to review a decision, or require proof of identity before the write. Keep the [action's authorization](write-an-action.md#what-a-run-checks) in place for both.
 
 ## Ask the user to confirm
 
-For an action with no input fields, call `requires_confirmation`:
+Use `ActionDefinition::requires_confirmation` on an action without fields. In these cancellation examples, `authorize` allows the run and `handle` returns `ActionResult::none()`. Take the modal settings into your own authorized cancellation handler.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel the order button beside Cancel."}
-# use app::*;
-# use halogen::{Action, ActionResult};
-# use laravel::auth::Access;
-# use crate::admin::resources::OrderResource;
-# use crate::models::User;
-use halogen::{ActionDefinition, Color, Icon};
+::include[../../../rust/examples/shop/src/docs/actions/confirmation.rs#actions/confirmation/1]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel the order button beside Cancel."'}
 
-use crate::models::Order;
-
-# #[derive(Action)]
-# pub struct CancelOrder;
-# impl Action<OrderResource> for CancelOrder {
-#     type Input = ();
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .icon(Icon::CircleX)
-        .color(Color::Danger)
-        .requires_confirmation()
-        .modal_description(
-            "The customer gets no parcel, and the order leaves the open tabs.",
-        )
-        .modal_submit_action_label("Cancel the order")
-}
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# fn main() {}
-```
-
-Explain the consequence in `modal_description`. A plain confirmation otherwise asks **Are you sure you would like to do this?** and uses medium width. Danger confirmations focus the heading, reducing accidental submission with Enter. Fields already provide a review and submit step.
+The default medium-width dialog asks **Are you sure you would like to do this?** Use `modal_description` to explain the consequence and `modal_submit_action_label` to name the decision. A danger confirmation focuses the heading to guard against accidental submission with Enter. A form already gives the user a submit step.
 
 ## Show the record before the user confirms
 
-Use `content` for a read-only infolist above the controls:
+For a decision that depends on the order, give `content` a read-only [infolist](../infolists/index.md). This version displays the total in USD, destination country and notes above **Cancel the order**.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
-# use app::*;
-# use halogen::{Action, ActionResult};
-# use laravel::auth::Access;
-# use crate::admin::resources::OrderResource;
-# use crate::models::User;
-use halogen::entries::{Infolist, TextEntry};
-use halogen::{ActionDefinition, Color, Icon};
+::include[../../../rust/examples/shop/src/docs/actions/confirmation.rs#actions/confirmation/2]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-use crate::models::Order;
+Halogen checks access before it loads the order details. Modal content can't contain lazy infolist sections.
 
-# #[derive(Action)]
-# pub struct CancelOrder;
-# impl Action<OrderResource> for CancelOrder {
-#     type Input = ();
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .icon(Icon::CircleX)
-        .color(Color::Danger)
-        .modal_heading("Cancel this order?")
-        .content(Infolist::new().components((
-            TextEntry::new(Order::total).money("USD"),
-            TextEntry::new(Order::shipping_country),
-            TextEntry::new(Order::notes),
-        )))
-        .modal_submit_action_label("Cancel the order")
-}
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# fn main() {}
-```
+For a fixed question, set `modal_heading` to **Cancel this order?** and supply the explanation directly. This version needs no record data to draw the dialog.
 
-Opening record-dependent content checks access before loading it. Lazy infolist sections are rejected in modal content. For a consequence that needs no record details, use a fixed heading:
-
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel this order confirmation with a warning icon, a cancellation description and a red Cancel the order button."}
-# use app::*;
-# use halogen::{Action, ActionResult};
-# use laravel::auth::Access;
-# use crate::admin::resources::OrderResource;
-# use crate::models::User;
-use halogen::entries::{Infolist, TextEntry};
-use halogen::{ActionDefinition, Color, Icon};
-
-use crate::models::Order;
-
-# #[derive(Action)]
-# pub struct CancelOrder;
-# impl Action<OrderResource> for CancelOrder {
-#     type Input = ();
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .icon(Icon::CircleX)
-        .color(Color::Danger)
-        .modal_heading("Cancel this order?")
-        .requires_confirmation()
-        .modal_description("The customer gets no parcel; the order leaves the open tabs.")
-        .modal_submit_action_label("Cancel the order")
-}
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/actions/confirmation.rs#actions/confirmation/3]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel this order confirmation with a warning icon, a cancellation description and a red Cancel the order button."'}
 
 ## Ask for the password first
 
-Refunds can require a recent identity check:
+Combine `requires_password_confirmation` with the decision prompt for `RefundOrder`. The action hides cancelled orders and checks that the user is an admin.
 
-```rust,standalone_crate {title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/confirmation.rs#actions/confirmation/4]{meta='title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderStatus, User};
+The handler records a refund by replacing the notes and marking the order cancelled. It doesn't call a payment provider. Connect your payment workflow before you use that success message for an actual refund.
 
-/// Records a refund of what the customer paid, and closes the order.
-#[derive(Action)]
-pub struct RefundOrder;
-
-impl Action<OrderResource> for RefundOrder {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition
-            .label("Refund")
-            .icon(Icon::Undo2)
-            .color(Color::Danger)
-            .requires_confirmation()
-            .modal_description("The customer gets back what they paid.")
-            .requires_password_confirmation()
-            .visible_with(|order: &Order| order.status != OrderStatus::Cancelled)
-    }
-
-    async fn authorize(user: &User, _order: &Order) -> laravel::Result<Access> {
-        Ok(match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin refunds an order."),
-        })
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        let note = format!("Refunded ${}.", order.total);
-        order
-            .update()
-            .status(OrderStatus::Cancelled)
-            .notes(Some(note))
-            .await?;
-        Ok(ActionResult::success(format!(
-            "Order #{} refunded.",
-            order.number
-        )))
-    }
-}
-# fn main() {}
-```
-
-`requires_password_confirmation` runs after action authorization and before rate limiting and input validation. A browser that lacks confirmation is sent through the panel's identity confirmation flow. The completed check is carried into queued work. Read [password confirmation](../users-and-access/password-confirmation.md) for its lifetime and account-method configuration.
-
-Confirmation doesn't grant permission. The handler's authorization still decides whether this user may refund this order. An MCP client that runs the action asks its user to confirm in the same way, which [Serve an MCP server](../integrations/mcp-server.md#confirm-destructive-runs) declares.
+The server checks authorization before [identity confirmation](../users-and-access/password-confirmation.md). A browser without a recent confirmation goes through the panel's confirmation flow before rate limiting or validation. A queued run carries the completed check into its jobs. [MCP confirmation](../integrations/mcp-server.md#confirm-destructive-runs) covers runs from a client.
 
 ## Show what a denied user may not do
 
-Denied actions are hidden by default. Keep the trigger with the policy's explanation when understanding the restriction helps the team:
+By default, a denied action disappears. Use `authorization_tooltip` to keep a disabled trigger and show the denial reason. `Restock` also disables archived products through a separate record check.
 
-```rust,standalone_crate {title="src/admin/actions/restock.rs"}
-# use app::*;
-# use halogen::{Action, ActionResult};
-# use laravel::auth::Access;
-# use crate::admin::resources::ProductResource;
-# use crate::models::User;
-use halogen::{ActionDefinition, Icon};
+::include[../../../rust/examples/shop/src/docs/actions/confirmation.rs#actions/confirmation/5]{meta='title="src/admin/actions/restock.rs"'}
 
-use crate::models::{Product, ProductStatus};
+The example always returns `Access::allow()`, so the archived-product tooltip comes from `disabled_with` and `tooltip`. Return a denial from `authorize` to exercise the authorization tooltip. The example leaves the stock unchanged.
 
-# #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
-# pub struct RestockInput {
-#     pub quantity: i32,
-# }
-# #[derive(Action)]
-# pub struct Restock;
-# impl Action<ProductResource> for Restock {
-#     type Input = RestockInput;
-fn definition(
-    definition: ActionDefinition<Product, RestockInput>,
-) -> ActionDefinition<Product, RestockInput> {
-    definition
-        .icon(Icon::PackagePlus)
-        .authorization_tooltip()
-        .disabled_with(|product: &Product| product.status == ProductStatus::Archived)
-        .tooltip("An archived product takes no stock.")
-}
-#     async fn authorize(_user: &User, _product: &Product) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_product: &mut Product, _user: &User, _input: RestockInput) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# fn main() {}
-```
-
-`authorization_tooltip` shows the denial on a disabled trigger. `authorization_notification` shows it in a toast when triggered. `authorization_message` supplies fallback wording when the policy gives none. These options change presentation; the endpoint still refuses the operation.
+Use `authorization_notification` to show a denial in a toast when the user tries the action. Set `authorization_message` for policies that supply no reason. The server still refuses the run.
 
 ## See also
 

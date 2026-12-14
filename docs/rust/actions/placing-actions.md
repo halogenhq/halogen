@@ -12,339 +12,95 @@ prerequisites:
 filament: Action
 ---
 
-Put an operation beside the record, the selection or the page it acts on. Define its [action type](write-an-action.md) first, then register it in the list of its place.
+Place an [action](write-an-action.md) where the team chooses its target. A row supplies one record, the selection bar supplies several and a page header can offer work independent of either.
 
 ## List a resource's actions
 
 | Resource method | Placement | Default |
 |---|---|---|
-| `record_actions` | List rows | Edit and Delete menu |
-| `toolbar_actions` | Toolbar and selection bar | Bulk Delete |
-| `index_header_actions` | List header | Configured export and import |
-| `create_header_actions` | Create header | Empty |
+| `record_actions` | List rows | Menu with Edit and Delete |
+| `toolbar_actions` | Toolbar and selection bar | Selection delete |
+| `index_header_actions` | List header | Export and import when configured |
+| `create_header_actions` | Create header | No actions |
 | `edit_header_actions` | Edit header | View and Delete |
 | `view_header_actions` | View header | Edit |
 
-Declaring a method replaces that place's defaults. Return its list in the order the page shows it:
+Declaring a list replaces its defaults. This `record_actions` function takes and returns `Actions<OrderResource>`. It puts shipping beside a menu containing a link to the customer and two built-in actions.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, UrlAction};
-use halogen::{Icon, ResourcePage};
+::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::admin::actions::MarkAsShipped;
-use crate::admin::resources::{CustomerResource, OrderResource};
-use crate::models::Order;
-
-fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
-    let open_customer =
-        UrlAction::new("Open customer")
-            .icon(Icon::User)
-            .url_with(|order: &Order| {
-                CustomerResource::url(ResourcePage::Edit(&order.customer_id)).ok()
-            });
-
-    actions
-        .group(ActionGroup::new().button_group().add::<MarkAsShipped>())
-        .group(
-            ActionGroup::new()
-                .group(ActionGroup::new().label("Customer").add_url(open_customer))
-                .add::<EditAction>()
-                .add::<DeleteAction>(),
-        )
-}
-# fn main() {}
-```
-
-`Actions<R>` takes record actions with `add`, a placement override with `add_with`, record links with `add_url`, work on no record with `add_resource_action` and links on no record with `add_resource_url`. `BulkActions<R>` adds bulk and collection actions. The compiler checks that each action belongs to the resource.
+Use `add` for a record action, `add_with` to adjust it at this placement and `add_url` for a record link. For work without a record use `add_resource_action` or `add_resource_url`. `BulkActions<R>` accepts per-record and collection actions. The compiler checks the target type.
 
 ## Group actions in a menu
 
-A group shows related actions behind one trigger, an icon button unless the group shows it otherwise. Each place has its group, which takes that place's actions:
+Groups open behind an icon button by default. Choose the group type that matches the list.
 
-| Group | Place | Takes |
+| Group | Where it belongs | Contents |
 |---|---|---|
-| `ActionGroup<R>` | A row's actions and a record page's header | Record actions, URL actions and groups of its kind |
-| `BulkActionGroup<R>` | The table's selection | Bulk and collection actions, as [Act on many records](bulk-actions.md) shows |
-| `PageActionGroup<P>` | A schema page's, a custom page's or a dashboard's header | Page actions and groups of its kind |
+| `ActionGroup<R>` | Row or record header | Record actions, links and nested groups |
+| `BulkActionGroup<R>` | Selection bar | [Bulk and collection actions](bulk-actions.md) |
+| `PageActionGroup<P>` | Page or dashboard header | Page actions and nested groups |
 
-A group added to a group with `group` is a section of the menu, set apart from the actions around it by a divider and under its label when it has one. In the sample above, the row's menu holds a **Customer** section with the customer's link, then **Edit** and **Delete**, and `button_group` shows **Mark as shipped** as a row of joined buttons rather than a menu.
+A nested group forms a section with a divider and optional label. Above, **Customer** groups the link before **Edit** and **Delete**. `button_group` keeps shipping visible without opening the menu.
 
-A record's and a page's group share their options:
+Record and page groups share these controls.
 
 | Method | Takes | Does |
 |---|---|---|
-| `add`, `add_with` | An action type | Adds the action, as the place's list does, with `add_with` changing its definition there |
-| `group` | A group of the same kind | Adds a section |
-| `label` | `impl Into<Label>` | Names the trigger, for assistive technology when it shows only its icon |
-| `icon`, `color`, `tooltip` | `Icon`, `Color`, `impl Into<String>` | Sets the trigger's icon, its color through the panel's tokens and the text that shows on hover or focus |
-| `button`, `link`, `icon_button`, `badge` | Nothing | Shows the trigger as a button, a link, an icon alone or a badge |
-| `outlined`, `size`, `icon_position` | Nothing, `ActionSize`, `IconPosition` | Styles the trigger |
-| `labeled_from` | `ContainerSize` | Shows the label from that container size, and the icon alone below it |
-| `count_badge` | `Badge` | Shows a badge, such as a count, on the trigger's corner |
-| `dropdown_placement` | `DropdownPlacement` | Opens the menu elsewhere than below the trigger, up to its end |
-| `dropdown_width` | `Width` | Sets the menu's width, which defaults to its longest label |
+| `add`, `add_with` | An action type | Register an action and optionally adjust its definition here. |
+| `group` | A group of the same kind | Start a menu section. |
+| `label` | `impl Into<Label>` | Supply a name even when only the icon is visible. |
+| `icon`, `color`, `tooltip` | `Icon`, `Color`, `impl Into<String>` | Choose the symbol, tone and hover or focus text. |
+| `button`, `link`, `icon_button`, `badge` | Nothing | Choose how the user opens the menu. |
+| `outlined`, `size`, `icon_position` | Nothing, `ActionSize`, `IconPosition` | Control the outline, dimensions and icon position. |
+| `labeled_from` | `ContainerSize` | Hide the label below this width. |
+| `count_badge` | `Badge` | Place a badge on the corner. |
+| `dropdown_placement` | `DropdownPlacement` | Set the opening direction and alignment. |
+| `dropdown_width` | `Width` | Override sizing to the longest label. |
 
-`ActionGroup` adds `add_url` for a link of the record, `max_height` for the menu's height in pixels before it scrolls, and `button_group`, in which a section is a menu of its own at the end of the row. A list holds each action once, in its groups or beside them: an action added twice panics at boot with "the action `archive-sold-out` is added twice: add it once", and two actions that share an ID panic with both types and the ID they share.
+`ActionGroup` also takes `add_url`, `max_height` in pixels before scrolling and `button_group`. A nested section in a button group becomes a menu at the end of the row.
 
-:::note[Coming from Filament]
-Filament's one `ActionGroup` holds any action. Halogen's actions are typed by their place, so each place has its own group, and a record action added to a page's menu doesn't compile.
-:::
+Register each action once across the list and its groups. Duplicates fail boot with “the action `archive-sold-out` is added twice: add it once”. If two types share an ID, the error names both types and that ID.
 
 ## Run an action on no record
 
-`ResourceAction<R>` runs a task over the resource without a record:
+Use `ResourceAction<OrderResource>` for a command that chooses its own records. `CancelStaleOrders` asks an admin to confirm and cancels pending orders placed more than 30 days ago.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."}
-# use app::*;
-use halogen::action::ResourceAction;
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
-use laravel::time::{Dates, ToSpan};
+::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/2]{meta='title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderStatus, User};
+Register it with `add_resource_action` in a header or toolbar. `authorize` receives only the user. This example gives admins authority over all matching orders through `Order::query()`. If access varies by record, scope the query and check each write in the handler.
 
-/// Cancels the orders whose payment hasn't cleared in 30 days.
-#[derive(Action)]
-pub struct CancelStaleOrders;
-
-impl ResourceAction<OrderResource> for CancelStaleOrders {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .icon(Icon::Clock)
-            .requires_confirmation()
-            .modal_description(
-                "Pending orders placed more than 30 days ago are cancelled.",
-            )
-    }
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin cancels orders in bulk."),
-        })
-    }
-
-    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let cutoff = laravel::now().minus(30.days()).timestamp();
-        let stale = Order::query()
-            .filter(Order::status.eq(OrderStatus::Pending) & Order::placed_at.lt(cutoff))
-            .get()
-            .await?;
-        let count = stale.len();
-        for mut order in stale {
-            order.update().status(OrderStatus::Cancelled).await?;
-        }
-        Ok(ActionResult::success(format!(
-            "Cancelled {count} stale orders."
-        )))
-    }
-}
-# fn main() {}
-```
-
-Register it with `add_resource_action` in a resource's header or toolbar. Its authorization receives the user alone, so the handler resolves and authorizes each record it changes: access to the header authorizes no unbounded write. A header link that opens a list, with a count read for the user, is a [`ResourceUrlAction`](url-actions.md#open-a-list-from-its-header).
+For navigation to a list with a count, use a [resource link](url-actions.md#open-a-list-from-its-header).
 
 ## On a page or a dashboard
 
-A `PageAction<P>` acts on a schema page, a custom page or a dashboard:
+Implement `PageAction<ShopDashboard>` for `ArchiveSoldOut`. The handler finds active products at zero stock and reports how many it archives. The `header_actions` function shows the registration in `PageActions<ShopDashboard>`.
 
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-use halogen::action::{PageAction, PageActions};
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/3]{meta='title="src/admin/dashboard.rs"'}
 
-use crate::admin::dashboard::ShopDashboard;
-use crate::models::{Product, ProductStatus, User};
+Use `header_actions` on a dashboard, schema page or [custom page](../../shared/custom-pages.md). The endpoint checks both page admission and action authorization. `count_badge_with` supplies a badge for the current user. Denied actions disappear unless you choose a tooltip or notification.
 
-/// Takes the active products that sold out off the store.
-#[derive(Action)]
-pub struct ArchiveSoldOut;
+To collect maintenance tasks, define `ReorderLowStock` as another action on `ShopDashboard` and bring both types into scope. This alternative header opens an outlined **Catalog** menu with a **Stock** section.
 
-impl PageAction<ShopDashboard> for ArchiveSoldOut {
-    type Input = ();
+::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/4]{meta='title="src/admin/dashboard.rs"'}
 
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label("Archive sold-out products")
-            .icon(Icon::Archive)
-            .requires_confirmation()
-    }
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin changes the catalog."),
-        })
-    }
-
-    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let sold_out = Product::query()
-            .filter(Product::status.eq(ProductStatus::Active) & Product::stock.eq(0))
-            .get()
-            .await?;
-        let count = sold_out.len();
-        for mut product in sold_out {
-            product.update().status(ProductStatus::Archived).await?;
-        }
-        Ok(ActionResult::success(format!("Archived {count} products.")))
-    }
-}
-
-fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashboard> {
-    actions.add::<ArchiveSoldOut>()
-}
-# fn main() {}
-```
-
-Register it in `header_actions(PageActions<Self>)`. The endpoint checks the page's admission and the action's own authorization. The header shows each action as it is for the user, with the badge that `count_badge_with` reads. A denied action is hidden, disabled with the denial's text under `authorization_tooltip`, or shown with a toast of the denial under `authorization_notification`. A custom page's header shows them through the shared [header integration](../../shared/custom-pages.md).
-
-A page's upkeep, reached for less often than its main task, waits in a `PageActionGroup`. Here the dashboard's **Catalog** button opens a menu with the archive, then a **Stock** section:
-
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-# use halogen::{Action, ActionDefinition, ActionResult};
-# use laravel::auth::Access;
-# use crate::models::User;
-# #[derive(Action)]
-# pub struct ArchiveSoldOut;
-# impl PageAction<ShopDashboard> for ArchiveSoldOut {
-#     type Input = ();
-#     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-#         definition.label("Archive sold-out products")
-#     }
-#     async fn authorize(_user: &User) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::success("Archived 0 products."))
-#     }
-# }
-# #[derive(Action)]
-# pub struct ReorderLowStock;
-# impl PageAction<ShopDashboard> for ReorderLowStock {
-#     type Input = ();
-#     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-#         definition.label("Reorder low stock")
-#     }
-#     async fn authorize(_user: &User) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::success("Reordered 0 products."))
-#     }
-# }
-use halogen::Icon;
-use halogen::action::{PageAction, PageActionGroup, PageActions};
-use halogen::schema::DropdownPlacement;
-
-use crate::admin::dashboard::ShopDashboard;
-
-fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashboard> {
-    actions.group(
-        PageActionGroup::new()
-            .label("Catalog")
-            .icon(Icon::Store)
-            .button()
-            .outlined()
-            .dropdown_placement(DropdownPlacement::BottomStart)
-            .add::<ArchiveSoldOut>()
-            .group(PageActionGroup::new().label("Stock").add::<ReorderLowStock>()),
-    )
-}
-# fn main() {}
-```
-
-Each action in the menu keeps its own authorization and confirmation, and runs through the same endpoint as one in the header. The menu shows the actions that the user may see, and a group that hides every action from the user doesn't show.
+The group disappears when the user can't see any of its actions. Each visible action keeps its confirmation and endpoint checks.
 
 ## In the user menu
 
-`UserMenuAction<User>` runs a task on the signed-in account:
+For a change to the signed-in account, implement `UserMenuAction<User>`. `ChangeMyName` accepts one required name of up to 255 characters and updates the signed-in user.
 
-```rust,standalone_crate {title="src/admin/actions/change_my_name.rs"}
-# use app::*;
-use halogen::action::UserMenuAction;
-use halogen::form::TextInput;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
-use laravel::auth::Access;
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/5]{meta='title="src/admin/actions/change_my_name.rs"'}
 
-use crate::models::User;
-
-#[derive(Action)]
-pub struct ChangeMyName;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct ChangeMyNameInput {
-    pub name: String,
-}
-
-impl UserMenuAction<User> for ChangeMyName {
-    type Input = ChangeMyNameInput;
-
-    fn definition(
-        definition: ActionDefinition<(), ChangeMyNameInput>,
-    ) -> ActionDefinition<(), ChangeMyNameInput> {
-        definition
-            .icon(Icon::UserPen)
-            .schema((TextInput::new(ChangeMyNameInput::name)
-                .required()
-                .max_length(255),))
-    }
-
-    async fn authorize(_user: &User) -> laravel::Result<Access> {
-        Ok(Access::allow())
-    }
-
-    async fn handle(
-        user: &User,
-        input: ChangeMyNameInput,
-    ) -> laravel::Result<ActionResult> {
-        let mut me = user.clone();
-        me.update().name(input.name).await?;
-        Ok(ActionResult::success("Your name is changed."))
-    }
-}
-# fn main() {}
-```
-
-Place it through the panel's user menu builder. Its input is its own; it receives no resource record and no upload scope.
+Pass `MenuItem::action::<ChangeMyName>()` to the panel's [user menu](../panels/user-menu.md) through `user_menu_items`. The action has its own input and receives no resource record or upload scope.
 
 ## Show other actions in each panel
 
-The panel's typed identity tailors a shared resource's list to each panel:
+Use `in_panel` to vary a shared resource's list by `PanelId`. This version of `record_actions` offers shipping everywhere. The admin panel adds editing and deletion. The warehouse labels its edit operation **Add a packing note**.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::action::{Actions, DeleteAction, EditAction};
-use halogen::{Admin, PanelId};
+::include[../../../rust/examples/shop/src/docs/actions/placing_actions.rs#actions/placing-actions/6]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::admin::actions::MarkAsShipped;
-use crate::admin::resources::OrderResource;
-
-/// The warehouse's panel, where the packers work.
-pub struct Warehouse;
-
-impl PanelId for Warehouse {
-    const ID: &'static str = "warehouse";
-}
-
-fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
-    actions
-        .add::<MarkAsShipped>()
-        .in_panel::<Admin>(|actions| actions.add::<EditAction>().add::<DeleteAction>())
-        .in_panel::<Warehouse>(|actions| {
-            actions.add_with::<EditAction>(|action| action.label("Add a packing note"))
-        })
-}
-# fn main() {}
-```
-
-Each panel still runs its own admission and its destinations' checks. Relation managers have action lists of their own, and check access to the parent before a related operation. Entries and notification buttons name typed record actions rather than repeating their handlers.
+A different label doesn't restrict editable fields. Each panel checks admission and the destination still checks access. [Relation managers](../resources/relation-managers.md) have separate action lists and check the parent before related work. Entries and notification buttons can reuse a registered record action by type.
 
 ## See also
 

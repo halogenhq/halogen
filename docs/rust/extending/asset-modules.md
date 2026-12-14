@@ -11,192 +11,121 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-An `AssetModule` binds a browser entry and the components it registers to the panel that serves it. The shared [asset-module contract](../../shared/asset-module-contract.md) defines the registry's loaders and what the browser runs.
+Register an `AssetModule` on the panel to load a browser entry and check the names it supplies. The [asset module contract](../../shared/asset-module-contract.md) describes how the browser runs the entry and resolves each loader.
 
 ## Constructors and options
 
 | Method | Takes | Does |
 |---|---|---|
-| `new::<T>` | A path of the public directory | An application's module for the target `T` |
-| `embedded::<T>` | A namespace, the embedded files and the entry's path | A module that a crate carries |
-| `components` | Component names | Lists the fields, columns, entries, widgets and hooks it registers |
-| `pages` | Page names | Lists the custom pages it registers |
-| `schema` | `u32` | States the schema version that its files were built for |
-| `stylesheets` | Paths | Links its CSS after the panel's stylesheet |
+| [`AssetModule::new::<T>`](#new) | Path under `public` | Load an application entry for target `T`. |
+| [`AssetModule::embedded::<T>`](#embedded) | Namespace, `Embedded` files and entry path | Serve files packaged with a crate. |
+| [`components`](#components) | Component names | Declare the module's non-page registrations. |
+| [`pages`](#pages) | Page names | Declare custom page registrations. |
+| [`schema`](#schema) | `u32` | Identify the schema the module implements. |
+| [`stylesheets`](#stylesheets) | Paths or URLs | Link CSS when the module loads. |
 
 ## Public files [#new]
 
-Register an application's entries on the panel:
+This `panel` function returns a `Panel<User>` guarded by `AdminPolicy::view_panel`. The React entry supplies three stock components and the **Restock** page. A separate custom element entry supplies `LoginHelp`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{AssetModule, CustomElements, Panel};
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .asset_module(
-            AssetModule::new::<React>("/build/halogen-extensions.js")
-                .components(["StockStepper", "StockLevel", "StockLevelEntry"])
-                .pages(["Restock"]),
-        )
-        .asset_module(
-            AssetModule::new::<CustomElements>("/halogen/elements.js")
-                .components(["LoginHelp"]),
-        )
-}
-# fn main() {}
-```
-
-A public entry's path starts with `/` and has no query or fragment, and the boot checks that the file exists. Deploy the chunks it imports with it: a missing import leaves the module's version unchanged, but the browser fails when it requests the file.
+Start each entry path with `/` and omit query strings and fragments. The boot check looks for the entry under `public`. Deploy its imported chunks alongside it. An unreadable import contributes nothing to the version and fails when the browser requests it.
 
 ## Embedded files [#embedded]
 
-A crate embeds its module's files:
+Package the Stock Alerts files with `laravel::embed!`. The `module` function returns an `AssetModule` that serves `StockAlertsNotice` and its CSS under `/vendor/stock-alerts/`.
 
-```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
-use halogen::{AssetModule, CustomElements};
-use laravel::embed::Embedded;
+::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
-
-pub fn module() -> AssetModule {
-    AssetModule::embedded::<CustomElements>("stock-alerts", BUNDLE, "stock-alerts.js")
-        .components(["StockAlertsNotice"])
-        .stylesheets(["stock-alerts.css"])
-        .schema(1)
-}
-# fn main() {}
-```
-
-The panel serves the entry under `/vendor/stock-alerts/`, and relative imports resolve beside it. The namespace is a plain name, which neither is `halogen` nor starts with `halogen-`. The entry and each listed stylesheet must be in the embedded files.
+Keep imports relative to the entry. Include both `stock-alerts.js` and `stock-alerts.css` in the embedded directory. Choose a plain namespace. Halogen reserves `halogen` and names beginning with `halogen-`.
 
 ## Component manifest [#components]
 
-`components` names every component but a page that the module registers, and `pages` names its custom pages. The names match the server's declarations and the browser's registrations. The boot compares the manifests with the names that the panel renders; it runs no JavaScript.
+List fields, columns, entries, filters, layouts, widgets and render hooks under `components`. Match each Rust declaration's `COMPONENT` to the name the JavaScript entry registers. The boot check compares names without executing the entry.
 
 ## Page manifest [#pages]
 
-List each `CustomPage::COMPONENT` under `pages`. A module keeps its component and page manifests apart, even when one entry holds both loaders. A plugin's components come from that plugin's modules.
+Put each `CustomPage::COMPONENT` in `pages`, even if the same entry also registers fields. In the public example, `Restock` belongs here and `StockStepper` belongs in `components`.
 
 ## Schema version [#schema]
 
-An application's module may omit `schema`; when it states one, it equals `halogen::schema::VERSION`. A plugin's module states it, equal to the plugin's `SCHEMA` and to this Halogen's. The version is apart from any release number.
+`schema` identifies the wire format independently of the package release. An application can omit it. If present, it must match `halogen::schema::VERSION`. Every plugin module must declare the version and match both Halogen and `Plugin::SCHEMA`.
 
 ## Stylesheets
 
-An embedded module's stylesheets are paths in its files; a public module's are paths of the public directory or URLs on another origin. A local stylesheet is checked and versioned by its content; one on another origin keeps its URL, and the policy's `style-src` must allow its origin.
+Use paths within the embedded directory for an embedded module. A public module accepts public paths or external URLs. Halogen checks local files and versions them by content. External URLs stay intact and need an origin allowed by `style-src`.
 
-The page links the stylesheets of the modules it loads after the panel's stylesheet, then the panel's own `Panel::stylesheet`s, each URL once, however many modules list it. Cascade layers and specificity decide between their rules.
+The page links the panel's base stylesheet first, then the loaded modules' CSS, then files from `Panel::stylesheet`. Each URL appears once. Cascade layers and specificity still apply.
 
 ## Styling a plugin
 
-A plugin styles its elements with the panel's utilities, compiled into a stylesheet of its own. `@halogenhq/core/plugin.css` is the entry: it gives the plugin's markup Halogen's utilities, such as `bg-inset`, `text-muted-foreground`, `p-section` and `rounded-lg`, its variants and its patterns, such as `section-card`. It adds no preflight, no token values and no theme variables, which the panel's stylesheet and your theme set, so each utility reads the page's variable and follows the panel's light and dark modes, density, colors and theme.
+Use `@halogenhq/core/plugin.css` to compile the utilities your plugin uses. It supplies variants and patterns such as `section-card` without duplicating preflight or setting theme variables. Classes such as `bg-inset` and `p-section` read the panel's colors and spacing.
 
-Write the plugin's stylesheet beside its elements, with the files whose classes it compiles:
+Point `@source` at the JavaScript files that contain the notice's class names.
 
 ```css {title="src/admin/plugins/stock_alerts/css/stock-alerts.css"}
 @import '@halogenhq/core/plugin.css';
 @source '../dist/*.js';
 ```
 
-Compile it with the Tailwind CLI into the embedded directory, and list it in the module's `stylesheets`:
+Add `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` as development dependencies. Compile into the directory that `module` embeds.
 
 ```shell
 npx @tailwindcss/cli -i src/admin/plugins/stock_alerts/css/stock-alerts.css -o src/admin/plugins/stock_alerts/dist/stock-alerts.css --minify
 ```
 
-The output holds only the utilities that the plugin's files name. They sit in the `components` cascade layer, which the panel's stylesheet declares below `utilities`, so a utility of the panel or of your theme wins over a plugin's, whatever order the page links them in. The plugin's package lists `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` among its development dependencies; the crate ships the compiled file, so the application builds nothing.
+List the output in `stylesheets` and ship it with the crate. The application can load it without a CSS build. Plugin utilities live in the `components` layer, below the panel and theme's `utilities` layer.
 
 ## Targets
 
-A renderer's type targets its framework's components, and `CustomElements` works on any renderer. A panel loads your application's modules for its renderer and its custom-element modules; an application's module for another renderer fails the boot.
+An application can register modules for its renderer and for `CustomElements` together. A module for another renderer fails the boot check.
 
-A plugin carries a module for each renderer it supports, and custom elements for the others. A panel loads the plugin's modules for its renderer, and the plugin's custom-element modules only when the plugin has no module for that renderer. One component can then ship both ways:
+Halogen selects modules separately for each plugin. If the plugin supports the panel's renderer, the panel loads that target's modules. Otherwise it uses the plugin's custom elements.
 
-```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
-# use app::*;
-use halogen::{AssetModule, CustomElements, Panel, Plugin};
-use halogen_react::React;
-use laravel::embed::Embedded;
+For this variant of `StockAlerts`, build a second entry at `dist/react/stock-alerts.js` before embedding the directory. `Plugin<User>::register` adds both targets for the same notice.
 
-use crate::models::User;
+::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-const BUNDLE: Embedded = laravel::embed!("src/admin/plugins/stock_alerts/dist");
-
-/// The notice as a React component, which a React panel loads.
-fn react() -> AssetModule {
-    AssetModule::embedded::<React>("stock-alerts", BUNDLE, "react/stock-alerts.js")
-        .components(["StockAlertsNotice"])
-        .schema(1)
-}
-
-/// The notice as a custom element, which a panel of any other renderer loads.
-fn elements() -> AssetModule {
-    AssetModule::embedded::<CustomElements>("stock-alerts", BUNDLE, "stock-alerts.js")
-        .components(["StockAlertsNotice"])
-        .stylesheets(["stock-alerts.css"])
-        .schema(1)
-}
-
-#[derive(Default)]
-pub struct StockAlerts;
-
-impl Plugin<User> for StockAlerts {
-    const ID: &'static str = "stock-alerts";
-    const SCHEMA: u32 = 1;
-    type Config = ();
-
-    fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
-        panel.asset_module(react()).asset_module(elements())
-    }
-}
-# fn main() {}
-```
-
-A React panel loads `react/stock-alerts.js` alone, and the browser registers `StockAlertsNotice` once. A panel of another renderer loads `stock-alerts.js` and its stylesheet. Once a plugin has a module for the panel's renderer, its components come from those modules: a component that they don't list fails the boot, even when its custom-element module lists it.
+A React panel loads only `react/stock-alerts.js`. Other renderers load `stock-alerts.js` with its stylesheet. The selected modules must cover every component the plugin uses. Halogen won't fill a missing name from the other target or from the application's modules.
 
 ## Manifests
 
-A component that no loaded module lists fails the boot, naming its owner:
+If a resource uses an unlisted component, the boot error identifies the resource and the missing name.
 
 ```text
 the panel at `/admin` can't boot:
 - ProductResource renders the component `StockStepper`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockStepper"])`
 ```
 
-Two modules that the page loads and that list one name fail the boot too, since the browser would register the name twice:
+If two loaded modules claim one name, the error identifies both entries.
 
 ```text
 the panel at `/admin` can't boot:
 - the asset module `/build/halogen-extensions.js` and the asset module `/halogen/elements.js` both list `LoginHelp`, which the page loads and would register twice: list it in one of them
 ```
 
-Keep the names in step when you rename a declaration or a loader. An application's module never stands in for a component that a plugin's modules miss.
+Keep a single registration for each name the page loads. When renaming a component, change the declaration, manifest and browser registration together.
 
 ## Loading and versions
 
-A public entry's version hashes the graph of its relative imports that the server reads. An embedded entry's version is its own hash, and its graph also joins Inertia's asset version. The import map versions each shared file on its own. Only the modules that the panel loads join its version and its page.
+The public entry's version covers its readable relative imports. An embedded entry uses its own content hash. Its import graph also contributes to the Inertia asset version. The import map versions shared files individually.
 
-Production reads each file once; debug mode reads the public development output again on each request. A changed asset version makes Inertia reload the page on the next visit. The renderer loads the modules' registrations before it resolves the page.
+Only selected modules affect the page and its version. Production reads the files once. With `APP_DEBUG`, Halogen rereads public files on each request. A version change causes a full reload on the next Inertia visit. The renderer registers modules before resolving the page.
 
 ## Building a module
 
-Build a renderer's components with the generated library build:
+Use the generated library build for renderer components.
 
 ```shell
 npm run build:halogen
 ```
 
-Plain JavaScript custom elements are served as they are. Keep the import map's shared specifiers external and deploy the whole output. Shared's contract owns the registry's functions, loading errors and runtime dependencies.
+Keep shared import map specifiers external and deploy the entire output. Plain JavaScript custom elements can run directly from `public`.
 
 ## Testing
 
-Boot the configured panel to check targets, the modules it loads, manifests, schema versions and local files; `assert_plugin_conforms::<User, P, R>()` runs the same checks for a plugin on the renderer `R`, so run it for each renderer the plugin has a module for. Validate a component's props against its JSON Schema, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
+Boot your panel to check targets, manifests, versions and local files. Run `assert_plugin_conforms::<User, P, R>()` for each renderer a plugin supports. Check props against their JSON Schema and exercise the loaders with [frontend conformance](../../shared/frontend-conformance.md).
 
 ## See also
 

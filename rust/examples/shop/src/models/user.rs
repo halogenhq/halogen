@@ -1,6 +1,6 @@
 use halogen::auth::{
-    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasEmailChangeVerification,
-    HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
+    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
 use laravel::auth::social;
 use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
@@ -14,7 +14,16 @@ use serde::{Deserialize, Serialize};
 
 /// What a member of the shop's team does, which decides what the panel lets them do.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, laravel::Enum, halogen::HasLabel, halogen::HasOptions,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasOptions,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
@@ -24,9 +33,9 @@ pub enum Role {
     Staff,
 }
 
-/// A member of the shop's team, who logs in to the panel with their email and password, and with a
-/// second factor once they turn one on: a code from their authenticator app, with recovery codes for a
-/// lost phone, a code by email, or a passkey.
+/// A member of the shop's team, who logs in to the panel with their email and password,
+/// and with a second factor once they turn one on: a code from their authenticator app,
+/// with recovery codes for a lost phone, a code by email, or a passkey.
 #[model]
 #[derive(
     Authenticatable,
@@ -46,7 +55,8 @@ pub struct User {
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub role: Role,
-    /// The language the panel speaks to them, a BCP 47 tag such as `es`, or none for the panel's.
+    /// The language the panel speaks to them, a BCP 47 tag such as `es`, or none for the
+    /// panel's.
     pub locale: Option<String>,
     /// The IANA time zone they work in, such as `Europe/Madrid`, or none for the panel's.
     pub timezone: Option<String>,
@@ -85,7 +95,10 @@ impl From<&User> for Address {
 /// A new address replaces the old one only once its owner opens the link mailed to it.
 impl HasEmailChangeVerification for User {
     async fn change_email(&mut self, email: &str) -> laravel::Result<()> {
-        self.update().email(email).email_verified_at(laravel::now()).await
+        self.update()
+            .email(email)
+            .email_verified_at(laravel::now())
+            .await
     }
 
     async fn find_for_email_change(id: i64) -> laravel::Result<Option<Self>> {
@@ -93,9 +106,12 @@ impl HasEmailChangeVerification for User {
     }
 }
 
-/// A provider logs in the member of the team whose address it verified, and never creates an account.
+/// A provider logs in the member of the team whose address it verified, and never creates
+/// an account.
 impl HasSocialLogin for User {
-    async fn find_for_social_login(profile: &social::User) -> laravel::Result<Option<Self>> {
+    async fn find_for_social_login(
+        profile: &social::User,
+    ) -> laravel::Result<Option<Self>> {
         match profile.verified_email() {
             Some(email) => User::query().filter(User::email.eq(email)).first().await,
             None => Ok(None),

@@ -78,22 +78,27 @@ const ORDERS: usize = 320;
 const ORDER_DAYS: f64 = 180.0;
 const CUSTOMER_DAYS: f64 = 400.0;
 
-/// The customers and their orders. Both grow over time, more of them each week than the week before,
-/// so the dashboard's figures rise against the month before. An order's status follows its age: the
-/// last two days' are pending, the two before processing, the rest of the week's shipped and older
-/// ones delivered, with one in seventeen cancelled.
+/// The customers and their orders. Both grow over time, more of them each week than the
+/// week before, so the dashboard's figures rise against the month before. An order's
+/// status follows its age: the last two days' are pending, the two before processing, the
+/// rest of the week's shipped and older ones delivered, with one in seventeen cancelled.
 #[seeder]
 pub async fn sales() -> laravel::Result<()> {
-    Customer::insert(CUSTOMERS.iter().enumerate().map(|(index, (name, country))| {
-        let joined = ago(minutes_ago(index, CUSTOMERS.len(), CUSTOMER_DAYS));
-        row!(Customer {
-            name: *name,
-            email: email(name),
-            country: *country,
-            created_at: joined,
-            updated_at: joined,
-        })
-    }))
+    Customer::insert(
+        CUSTOMERS
+            .iter()
+            .enumerate()
+            .map(|(index, (name, country))| {
+                let joined = ago(minutes_ago(index, CUSTOMERS.len(), CUSTOMER_DAYS));
+                row!(Customer {
+                    name: *name,
+                    email: email(name),
+                    country: *country,
+                    created_at: joined,
+                    updated_at: joined,
+                })
+            }),
+    )
     .await?;
     let customers = Customer::query().order_by(Customer::id.asc()).get().await?;
     let products = Product::query()
@@ -108,7 +113,8 @@ pub async fn sales() -> laravel::Result<()> {
         let minutes = minutes_ago(index, ORDERS, ORDER_DAYS);
         let placed = ago(minutes);
         let status = status(index, minutes / MINUTES_PER_DAY);
-        // Each order's customer had joined before it, so the older orders go to the older customers.
+        // Each order's customer had joined before it, so the older orders go to the older
+        // customers.
         let joined = customers
             .iter()
             .filter(|customer| customer.created_at < placed)
@@ -116,9 +122,11 @@ pub async fn sales() -> laravel::Result<()> {
             .max(1);
         let customer = &customers[(index * 37 + 11) % joined];
         let items = order_items(index, &products);
-        let total = items.iter().fold(Decimal::from(0), |total, (product, quantity)| {
-            total + &product.price * Decimal::from(*quantity)
-        });
+        let total = items
+            .iter()
+            .fold(Decimal::from(0), |total, (product, quantity)| {
+                total + &product.price * Decimal::from(*quantity)
+            });
         orders.push(row!(Order {
             customer_id: customer.id,
             number: (10_001 + index).to_string(),
@@ -126,7 +134,8 @@ pub async fn sales() -> laravel::Result<()> {
             total,
             shipping_country: customer.country.as_str(),
             placed_at: placed,
-            shipped_at: matches!(status, OrderStatus::Shipped | OrderStatus::Delivered).then(|| placed + 26.hours()),
+            shipped_at: matches!(status, OrderStatus::Shipped | OrderStatus::Delivered)
+                .then(|| placed + 26.hours()),
             created_at: placed,
             updated_at: placed,
         }));
@@ -135,18 +144,23 @@ pub async fn sales() -> laravel::Result<()> {
     Order::insert(orders).await?;
 
     let orders = Order::query().order_by(Order::id.asc()).get().await?;
-    OrderItem::insert(orders.iter().zip(&lines).flat_map(|(order, (items, placed))| {
-        items.iter().map(move |(product, quantity)| {
-            row!(OrderItem {
-                order_id: order.id,
-                product_id: product.id,
-                quantity: *quantity,
-                unit_price: product.price.clone(),
-                created_at: *placed,
-                updated_at: *placed,
-            })
-        })
-    }))
+    OrderItem::insert(
+        orders
+            .iter()
+            .zip(&lines)
+            .flat_map(|(order, (items, placed))| {
+                items.iter().map(move |(product, quantity)| {
+                    row!(OrderItem {
+                        order_id: order.id,
+                        product_id: product.id,
+                        quantity: *quantity,
+                        unit_price: product.price.clone(),
+                        created_at: *placed,
+                        updated_at: *placed,
+                    })
+                })
+            }),
+    )
     .await?;
 
     Ok(())
@@ -154,8 +168,8 @@ pub async fn sales() -> laravel::Result<()> {
 
 const MINUTES_PER_DAY: i64 = 24 * 60;
 
-/// How many minutes before the seed the `index`th of `count` records falls, spread over `span` days,
-/// in order, with more of them in each day than in the one before.
+/// How many minutes before the seed the `index`th of `count` records falls, spread over
+/// `span` days, in order, with more of them in each day than in the one before.
 fn minutes_ago(index: usize, count: usize, span: f64) -> i64 {
     let share = (index as f64 + 0.5) / count as f64;
     (span * (1.0 - share.sqrt()) * MINUTES_PER_DAY as f64) as i64
@@ -173,11 +187,16 @@ fn status(index: usize, days: i64) -> OrderStatus {
 
 /// One to three of the products, each once or twice.
 fn order_items(index: usize, products: &[Product]) -> Vec<(&Product, i32)> {
-    let lines = 1 + usize::from(index.is_multiple_of(3)) + usize::from(index.is_multiple_of(7));
+    let lines =
+        1 + usize::from(index.is_multiple_of(3)) + usize::from(index.is_multiple_of(7));
     (0..lines)
         .map(|line| {
             let product = &products[(index * 7 + line * 5) % products.len()];
-            let quantity = if (index + line).is_multiple_of(5) { 2 } else { 1 };
+            let quantity = if (index + line).is_multiple_of(5) {
+                2
+            } else {
+                1
+            };
             (product, quantity)
         })
         .collect()

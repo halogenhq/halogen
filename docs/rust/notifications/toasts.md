@@ -12,145 +12,51 @@ prerequisites:
 filament: Notification
 ---
 
-A toast tells the panel user what their request did. Return an action result or call `Notification::send` during the request.
-
-Before you start, read [The life of a write](../concepts/writes.md). Use [Notification options](reference.md) for message content and action controls.
+Tell users what their request did on the next panel page. Return feedback from an action or send a [notification](reference.md) during the request.
 
 ## Return feedback from an action
 
-An action returns `ActionResult::success` after its write succeeds. This order action checks the shipping ability before updating the order:
+Implement `Action<OrderResource>` for `MarkAsShipped`. The action checks `OrderPolicy::ship`, updates the status and shipment time, then returns the order number in a success toast.
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[derive(Action)]
-pub struct MarkAsShipped;
-
-impl Action<OrderResource> for MarkAsShipped {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-        definition.icon(Icon::Truck)
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::ship(user, order))
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order
-            .update()
-            .status(OrderStatus::Shipped)
-            .shipped_at(laravel::now())
-            .await?;
-        Ok(ActionResult::success(format!("Order #{} shipped.", order.number)))
-    }
-}
-# fn main() {}
-```
-
-The title identifies the shipped order. `ActionResult::danger` produces a danger message; `ActionResult::notify` accepts a complete `Notification`. Resource creation and saving supply **Created.** and **Saved.** feedback.
+Use `ActionResult::danger` for a failure or `ActionResult::notify` for a complete notification. Standard resource writes already confirm **Created.** and **Saved.**
 
 ## Send feedback from a hook or handler
 
-Call `Notification::send()` when your code needs an additional message. Shop can warn when an active product has no stock:
+In `ProductResource::after_save`, call `Notification::send` when an active product has zero stock. Keep the required name rule on your product form.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-use halogen::{Notification, Status};
+::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/2]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, ProductStatus, User};
+The warning appears alongside the save confirmation. Each successful send appends to the request's `toasts` array in order. An unsafe action URL returns an error before the message joins the array.
 
-#[halogen::resource(model = Product, policy = ProductPolicy)]
-impl ProductResource {
-#     fn form(form: Form<Product>) -> Form<Product> {
-#         form.components((TextInput::new(Product::name),))
-#     }
-#     fn table(table: Table<Product>) -> Table<Product> {
-#         table.columns((TextColumn::new(Product::name),))
-#     }
-    async fn after_save(product: &Product, _user: &User) -> laravel::Result<()> {
-        if product.status == ProductStatus::Active && product.stock == 0 {
-            Notification::new(format!("{} is out of stock", product.name))
-                .body("The store shows it as sold out until you restock it.")
-                .status(Status::Warning)
-                .send()?;
-        }
-        Ok(())
-    }
-}
-# fn main() {}
-```
-
-The warning appears alongside the resource's save confirmation. Each successful send adds to the request's `toasts` array in send order; later sends preserve earlier messages.
-
-The send validates action URLs before adding anything. It returns an error for an unsafe URL. Without an Inertia request leading to a page, the send has no visible effect. Background work should use [database delivery](database.md) or [broadcast delivery](broadcast.md).
+A visible toast needs an Inertia request leading to a page. For work in a job, choose [database](database.md) or [broadcast](broadcast.md) delivery.
 
 ## Place the messages
 
-Set `Panel::notifications_position` on the panel that receives the messages:
+Move the toast region to the top center with `Panel::notifications_position`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{NotificationsPosition, Panel};
+::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/3]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Choose `TopStart`, `TopCenter`, `TopEnd`, `BottomStart`, `BottomCenter` or the default `BottomEnd`. Start and end follow writing direction. Alignment applies from the `sm` breakpoint. Bottom positions leave space for sticky form actions.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .notifications_position(NotificationsPosition::TopCenter)
-}
-# fn main() {}
-```
-
-Choose `TopStart`, `TopCenter`, `TopEnd`, `BottomStart`, `BottomCenter` or `BottomEnd`. The default is `BottomEnd`; start and end follow the writing direction. Alignment applies from the `sm` breakpoint. Bottom messages leave room for the sticky form action bar.
-
-The toast region is labelled **Notifications** in the panel's language. Danger messages receive immediate screen-reader announcements; the other statuses use polite announcements.
+The localized **Notifications** region announces danger messages immediately. Other statuses use polite announcements.
 
 ## Word failed-request messages
 
-Configure a title and body for an HTTP error status with `Panel::error_notification`:
+Give a `413` response an upload-specific message with `Panel::error_notification`. Match the wording to your actual file limit.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use laravel::http::StatusCode;
+::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/4]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+The setting changes the message only. Failed saves keep input. Validation errors appear beside fields. Policy denials keep their reasons. Server failures use configured or generic text. Debug mode can add a source location.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).error_notification(
-        StatusCode::PAYLOAD_TOO_LARGE,
-        "Too large to save",
-        "Attach product photos under 5 MB.",
-    )
-}
-# fn main() {}
-```
-
-This changes the `413` message; it doesn't set the upload limit. Failed saves retain their input and show feedback. Validation failures produce field errors. Policy denial messages retain their wording, while server errors use configured or generic wording. With `APP_DEBUG`, details can include a source location.
-
-Boot rejects a non-error status and `422` for this configuration. `without_error_notifications()` disables the handling: failed saves can render error pages, and requests refused before panel handling use Inertia's error dialog. See [Handle errors](../panels/errors.md) for the page behaviour.
+Boot rejects non-error statuses and `422`. With `without_error_notifications()`, a failed save can open an error page. Inertia handles refusals that precede panel handling. See [failed-request feedback](../panels/errors.md).
 
 ## Check delivery and follow-up actions
 
-Use the [action assertions](../testing/actions.md) to check the flashed title and status after a write. Test the failure path with denied authorization and invalid input too. A notification action invokes the resource endpoint under that endpoint's scope and authorization; the toast doesn't bypass them.
+Use [action assertions](../testing/actions.md) to check title and status after [a write](../concepts/writes.md). Test denied actions and invalid input too.
 
-For a missing message, check that the response leads to a panel page. For a notification action returning `404`, check the resource's `record_actions` registration and the record's scope.
-
+If a toast is missing, check the response destination. If a follow-up action returns `404`, check its registration in `record_actions`, its route key and the record's scope.
 
 ## See also
 

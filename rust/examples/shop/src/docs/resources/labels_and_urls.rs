@@ -1,0 +1,330 @@
+//! The samples of docs/rust/resources/labels-and-urls.md.
+
+pub mod set_record_labels {
+    //#region resources/labels-and-urls/1
+    use halogen::Icon;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use laravel::auth::policy;
+
+    use crate::models::User;
+
+    #[halogen::resource(
+        model = User,
+        policy = TeamPolicy,
+        slug = "team",
+        model_label = "team member",
+        plural_model_label = "team",
+        navigation_label = "Team",
+        navigation_icon = Icon::UserCog,
+        record_title_attribute = User::name
+    )]
+    impl TeamResource {
+        fn form(form: Form<User>) -> Form<User> {
+            form.components((TextInput::new(User::name).required().max_length(255),))
+        }
+
+        fn table(table: Table<User>) -> Table<User> {
+            table.columns((TextColumn::new(User::name).sortable().searchable(),))
+        }
+    }
+
+    /// Only an admin manages the team.
+    pub struct TeamPolicy;
+
+    #[policy]
+    impl TeamPolicy {
+        pub fn view_any(user: &User) -> bool {
+            user.is_admin()
+        }
+
+        pub fn create(user: &User) -> bool {
+            user.is_admin()
+        }
+
+        pub fn update(user: &User, _member: &User) -> bool {
+            user.is_admin()
+        }
+
+        pub fn delete(user: &User, member: &User) -> bool {
+            user.is_admin() && user.id != member.id
+        }
+    }
+    //#endregion resources/labels-and-urls/1
+}
+
+pub mod arrange_navigation {
+    //#region resources/labels-and-urls/3
+    use halogen::Icon;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::admin::Department;
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Category, CategoryPolicy};
+
+    #[halogen::resource(
+        model = Category,
+        policy = CategoryPolicy,
+        simple,
+        navigation_icon = Icon::FolderTree,
+        navigation_active_icon = Icon::FolderOpen,
+        navigation_group = Department::Catalog,
+        navigation_parent_item = ProductResource,
+        record_title_attribute = Category::name
+    )]
+    impl CategoryResource {
+        fn form(form: Form<Category>) -> Form<Category> {
+            form.components((TextInput::new(Category::name).required(),))
+        }
+
+        fn table(table: Table<Category>) -> Table<Category> {
+            table.columns((TextColumn::new(Category::name),))
+        }
+        // …
+    }
+    //#endregion resources/labels-and-urls/3
+}
+
+pub mod show_badge_item {
+    //#region resources/labels-and-urls/4
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use halogen::{Badge, Color};
+
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        /// The orders paid for and waiting to be packed, when there are any.
+        async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+            let waiting = Self::scoped_query(user)?
+                .filter(Order::status.eq(OrderStatus::Processing))
+                .count()
+                .await?;
+            Ok((waiting > 0).then(|| Badge::new(waiting).color(Color::Warning)))
+        }
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required().max_length(20),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).searchable(),))
+        }
+    }
+    //#endregion resources/labels-and-urls/4
+}
+
+pub mod name_individual_records {
+    //#region resources/labels-and-urls/5
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    use laravel::db::Builder;
+
+    use crate::models::{Order, OrderPolicy, User};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        /// Each order reads with its customer, whom its title names.
+        fn query(query: Builder<Order>, _user: &User) -> Builder<Order> {
+            query.with(Order::customer)
+        }
+
+        /// "Order #10263 for Olivia Martin".
+        fn record_title(order: &Order) -> String {
+            match order.customer.try_loaded() {
+                Some(customer) => {
+                    format!("Order #{} for {}", order.number, customer.name)
+                }
+                None => format!("Order #{}", order.number),
+            }
+        }
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required().max_length(20),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).searchable(),))
+        }
+    }
+    //#endregion resources/labels-and-urls/5
+}
+
+pub mod word_page_headings {
+    //#region resources/labels-and-urls/6
+    use halogen::HeadingPage;
+    use halogen::form::{Form, TextInput};
+    use halogen::schema::PageHeading;
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        /// The list says when the team ships, and a shipped order's edit page says it has
+        /// left.
+        fn page_heading(
+            page: HeadingPage<'_, Order>,
+            _user: &User,
+        ) -> laravel::Result<PageHeading> {
+            Ok(match page {
+                HeadingPage::Index => PageHeading {
+                    subheading: Some("Paid orders ship within two working days.".into()),
+                    ..PageHeading::default()
+                },
+                HeadingPage::Edit(order) if order.status == OrderStatus::Shipped => PageHeading {
+                    subheading: Some("This order has shipped: a change reaches the customer's receipt only.".into()),
+                    ..PageHeading::default()
+                },
+                _ => PageHeading::default(),
+            })
+        }
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required().max_length(20),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).searchable(),))
+        }
+    }
+    //#endregion resources/labels-and-urls/6
+}
+
+pub mod register_configured_resource {
+    //#region resources/labels-and-urls/7
+    use halogen::ResourceConfiguration;
+    use halogen::form::{Form, TextInput};
+    use halogen::i18n::Label;
+    use halogen::table::{Table, TextColumn};
+    use laravel::db::Builder;
+
+    use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+    /// The lists of orders: every order, and the packing queue, the orders paid for and
+    /// waiting to be packed, which no order starts in.
+    #[derive(Default)]
+    pub enum OrderList {
+        #[default]
+        All,
+        Packing,
+    }
+
+    impl ResourceConfiguration for OrderList {
+        fn slug(&self) -> Option<&str> {
+            match self {
+                Self::All => None,
+                Self::Packing => Some("packing-queue"),
+            }
+        }
+
+        fn plural_model_label(&self) -> Option<Label> {
+            match self {
+                Self::All => None,
+                Self::Packing => Some("orders to pack".into()),
+            }
+        }
+
+        fn navigation_label(&self) -> Option<Label> {
+            match self {
+                Self::All => None,
+                Self::Packing => Some("Packing queue".into()),
+            }
+        }
+
+        fn has_create_page(&self) -> bool {
+            matches!(self, Self::All)
+        }
+    }
+
+    #[halogen::resource(
+        model = Order,
+        policy = OrderPolicy,
+        configuration = OrderList,
+        record_title_attribute = Order::number
+    )]
+    impl OrderResource {
+        fn query(
+            query: Builder<Order>,
+            _user: &User,
+            list: &OrderList,
+        ) -> Builder<Order> {
+            match list {
+                OrderList::All => query,
+                OrderList::Packing => {
+                    query.filter(Order::status.eq(OrderStatus::Processing))
+                }
+            }
+        }
+
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required().max_length(20),))
+        }
+
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number).sortable().searchable(),))
+        }
+    }
+    //#endregion resources/labels-and-urls/7
+}
+
+pub mod register_configured_resource_2 {
+    use crate::models::{Order, OrderPolicy};
+    use halogen::ResourceConfiguration;
+    use halogen::form::{Form, TextInput};
+    use halogen::table::{Table, TextColumn};
+    #[derive(Default)]
+    pub enum OrderList {
+        #[default]
+        All,
+        Packing,
+    }
+    impl ResourceConfiguration for OrderList {
+        fn slug(&self) -> Option<&str> {
+            match self {
+                Self::All => None,
+                Self::Packing => Some("packing-queue"),
+            }
+        }
+    }
+    #[halogen::resource(model = Order, policy = OrderPolicy, configuration = OrderList)]
+    impl OrderResource {
+        fn form(form: Form<Order>) -> Form<Order> {
+            form.components((TextInput::new(Order::number).required(),))
+        }
+        fn table(table: Table<Order>) -> Table<Order> {
+            table.columns((TextColumn::new(Order::number),))
+        }
+    }
+    //#region resources/labels-and-urls/8
+    use halogen::{Panel, ResourcePage};
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    pub fn panel() -> Panel<User> {
+        Panel::new(AdminPolicy::view_panel)
+            .resource::<OrderResource>()
+            .configured_resource(OrderResource::with_configuration(OrderList::Packing))
+    }
+
+    /// The URL of the packing queue's list, at `packing-queue` under the panel's path.
+    pub fn packing_queue() -> laravel::Result<String> {
+        OrderResource::configured_url(&OrderList::Packing, ResourcePage::Index)
+    }
+    //#endregion resources/labels-and-urls/8
+}

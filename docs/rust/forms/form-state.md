@@ -13,74 +13,67 @@ prerequisites:
 filament: Field lifecycle
 ---
 
-A form value passes through several representations before it becomes a stored column. A price can appear as formatted input, travel as decimal text and reach a typed model setter. Choosing the right lifecycle stage keeps presentation separate from the value your validation rules check.
+A parcel can weigh 1,500 grams in storage and show 1.5 kilograms on a form. Where you convert the weight determines which number the rules check. That choice also determines what the user sees after a failed save.
 
-A resource form binds fields to model columns. An action or schema page binds them to an input struct. Both use typed field declarations, but only a resource write automatically persists model columns. Extra resource inputs reach hooks without becoming column assignments.
+Follow a value through a resource form to decide where to put each conversion. [Extra inputs](extra-inputs.md) go through the same field checks. They reach resource hooks without becoming model assignments.
 
 ## Initial and loaded values
 
-Create starts with field defaults, including user-dependent `default_with` values. URL prefill can supply editable starting values. A missing writable create value can use its default during submission too. Defaults do not supply a field excluded by access, disabling or operation restrictions.
+Create starts with defaults. A fixed default or a `default_with` callback over the user can supply an omitted writable value on submit, too. URL prefill gives the user an editable starting point. Access restrictions still apply.
 
-Edit loads values projected from the record’s declared fields. An omitted field stays omitted, including passwords. Extra inputs have no stored column; initialize them in the resource’s `mutate_before_fill` hook when Edit needs a starting value.
+Edit starts with the record values the user may see. A password stays out of that data. Use `mutate_before_fill` to prepare several values together or to initialize an extra input.
 
-After preparation, `after_state_hydrated` transforms a typed field value. It also runs on Create defaults. `format_state_with` then formats JSON for Edit and View; it does not run on Create defaults. Repeated hooks compose in declaration order. A typed hook must accept the full decoded type, including `Option` for nullable columns; a mismatch stops form construction.
+A field's `after_state_hydrated` callback receives a typed value. On the product form, the callback below uppercases the SKU as Halogen fills the text input.
 
-For example, an SKU can display uppercase while retaining text storage:
+::include[../../../rust/examples/shop/src/docs/forms/form_state.rs#forms/form-state/1]{meta='title="src/admin/resources/products.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use crate::models::Product;
+Typed hydration also applies to Create defaults. On Edit and View, `format_state_with` runs next and works with JSON. It skips Create defaults. Multiple callbacks at one stage run in declaration order.
 
-fn main() {
-    let _ = TextInput::new(Product::sku)
-        .after_state_hydrated(|sku: String| sku.to_uppercase());
-}
-```
-
-A display transform can affect the value a later save submits. Pair transformations deliberately when the interface uses different units or shapes from storage, rather than assuming formatting is a permanent storage rule.
+Filling an input can affect a later save. If the form shows kilograms, convert them back to grams on submit. [Transform values on the way in and out](transforming-values.md) shows both callbacks.
 
 ## Live editing state
 
-The browser holds unsaved values while the user edits. Expressions evaluate those values to show, hide, require or disable controls. Derived text follows source fields until the destination is edited manually. Neither operation requires a server request.
+The browser keeps the values the user is editing. [Expressions](expressions.md) read them as the user types. A slug derived from a name follows the name until the user edits the slug. Both work without a request.
 
-A live field sends state to an authorized server hook and merges its returned patch. `FormState::get` reads typed input and `set` changes it. An absent or undecodable field reads `None`; an empty nullable column reads `Some(None)`. The distinction matters when a hook must preserve an existing value instead of clearing it.
+A [live field](live-fields.md) sends the form state to a server hook. The hook can read and change typed values through `FormState::get` and `set`. A missing or undecodable field returns `None`. An empty nullable field returns `Some(None)`, so a hook can tell when the user cleared it.
 
-Live patches can also adjust displayed choices and field states. Those adjustments do not redefine the save’s constraints. A patched required mark needs a declared rule, and patched options remain subject to the configured option source. Use expressions when a server-enforced requirement depends on another value.
+The browser merges the returned changes, discards stale responses and keeps edits made during the request. It flushes pending live changes before submit. A hook can change the choices or required mark the user sees. The field declaration still determines what a save accepts.
 
-The browser discards obsolete live responses and preserves edits made while a request runs. Submission flushes pending live changes so validation sees the accepted form state. Draft recovery and autosave operate on this editing state; they still pass through the resource write.
+[Drafts](drafts-and-autosave.md) remember edits in browser history. Autosave submits them through the resource's update path.
 
 ## Submitted and validated input
 
-The server authorizes the operation and resolves which values may participate. Field abilities, operation restrictions, read-only access and expressions apply even to a direct request. Hidden or disabled values cannot become writable merely because the client supplies them.
+The server authorizes the operation and checks each field against the user's abilities and the operation. It evaluates expressions again. Disabled and read-only values stay out of the write even when a request supplies them.
 
-Character removal precedes trimming and JSON `dehydrate_state_with` hooks. Column-compatible decoding and the field’s validation then check the transformed input. Resource rules join field rules. Relationship choices are checked against allowed records, and dependent choices are checked against their parent values. Failure prevents persistence and returns field errors.
+A field hidden by an expression normally drops out too. `dehydrated_when_hidden` keeps its value for validation and writing. It can't override a denied ability or an operation restriction. Inside a list, each item's expressions and error paths refer to that item.
 
-Conditional requirements accumulate. A field hidden by an expression is excluded unless `dehydrated_when_hidden` retains it; that option does not override policy denial, disabling or operation hiding. In list items, expression values and error paths belong to that item’s context.
+For text, Halogen removes the specified characters and trims the result before running `dehydrate_state_with` on JSON. It checks the transformed input against the column type and the field and resource rules. A relationship key must be available to the user. A dependent choice must fit its parents.
 
-Precognition performs authorized validation without the write. It validates named fields, and current-password verification stays on submit so blur checks cannot spend password guesses.
+A failed check returns field errors and stops the write. [Precognition](validation.md) can run checks for named fields before submit. Current-password verification waits for submission.
 
 ## Typed values and persistence
 
-After validation, `mutate_dehydrated_state_with` transforms the typed value. It receives the field’s decoded input type rather than arbitrary JSON. Extra inputs are separated from model values and decoded for hooks. `Hidden::fill_on_create` supplies server-owned assignments independently of submitted input.
+After validation, `mutate_dehydrated_state_with` receives the decoded field value. A nullable column needs a callback over the full `Option<T>`. An incompatible type stops form construction.
 
-The resource can then change typed write data in `mutate_before_create` or `mutate_before_save`, run its before hook and persist through model setters or a replacement write. Related writes, write events and after hooks follow their own transaction boundaries. A field-level transform does not replace those resource-level guarantees.
+Halogen separates extra inputs for hooks and supplies server assignments such as `Hidden::fill_on_create`. The resource can change typed write data in `mutate_before_create` or `mutate_before_save`. Its before hook runs before the model setters or the resource's replacement write.
 
-| Stage | Use it for |
+Use the stage that has the information your change needs.
+
+| To do this | Use |
 |---|---|
-| Default and prefill | Initial editable Create values |
-| Typed hydration | Loaded-value conversion |
-| JSON formatting | Edit and View presentation shapes |
-| Live state | Unsaved interactions and dependent behaviour |
-| Cleaning and JSON dehydration | Input the rules should validate |
-| Typed mutation | A validated value prepared for persistence or hooks |
-| Resource write hooks | Changes involving several values, the record or application work |
+| Start a Create form with an editable value | A default or URL prefill |
+| Change a loaded typed value | `after_state_hydrated` |
+| Format Edit and View data | `format_state_with` |
+| React to unsaved edits | An expression or live hook |
+| Change what validation checks | Text cleaning or `dehydrate_state_with` |
+| Prepare one validated value for storage | `mutate_dehydrated_state_with` |
+| Change several values together | A resource write hook |
 
 ## Why it works this way
 
-The browser needs immediate feedback, while the server owns acceptance and persistence. Reusing expressions on both sides gives users responsive controls without trusting a client’s visibility decision. Typed columns and input structs make incompatible controls and hook arguments fail before a request runs.
+A browser can give immediate feedback, but a submission can arrive without ever opening the form. Evaluating the same expressions on the server keeps the write consistent with the controls.
 
-Filament’s hydration and dehydration hooks provide familiar lifecycle names. Halogen distinguishes arbitrary submitted JSON from validated typed values, so each callback states which representation it handles. Resource hooks remain the place for work involving the whole write rather than overloading a field formatter.
+Halogen uses Filament's terms hydration and dehydration for filling fields and collecting input. Separating JSON callbacks from typed callbacks lets you handle malformed input before validation and use decoded values afterward. A resource hook can then work with the whole record.
 
 ## See also
 

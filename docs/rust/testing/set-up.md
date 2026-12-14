@@ -10,38 +10,19 @@ prerequisites:
   - testing/set-up
 ---
 
-Build feature tests with one database per test and users whose roles match your policies. [Install Halogen](../getting-started/installation.md) before configuring the test application.
+After [installation](../getting-started/installation.md), give each test an isolated application. Use the same roles, policies and seed data that your panel uses.
 
 ## Import the preludes
 
-Import the framework and Halogen preludes together. `app.halogen()` selects the registered `Admin` panel; resource helpers return a framework request. Authenticate with `acting_as`, await it, then use `assert_halogen()` to inspect the page.
+Bring `halogen::testing::prelude::*` and `laravel::testing::prelude::*` into your test module. Laravel for Rust supplies the application and HTTP assertions. Halogen adds `app.halogen()` and `assert_halogen()`.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::User;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/set_up.rs#testing/set-up/1]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn the_team_opens_the_orders(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-
-    app.halogen()
-        .index::<OrderResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .resource::<OrderResource>();
-    Ok(())
-}
-```
+The test opens the default panel's order list as a staff member. Checking the component identifies a List page. Checking `OrderResource` distinguishes it from every other list.
 
 ## Check every page against the contract
 
-Enable `contract-checks` in development dependencies, using the same Halogen version as your application. The installer includes this setting. Full visits, flash, validation errors and endpoint JSON are checked against `contract/v1`; a failure identifies the test, JSON pointer and violated rule.
-
-Use `assert_halogen_partial_reload()` when sending partial-reload headers yourself. It validates the supplied props without requiring omitted shared props. `reload_only` and `widget_data` perform their own reload checks. The validator stays out of release builds when enabled only for tests.
+Enable `contract-checks` on the development dependency. The installer sets this up. Match both version requirements to the release you use.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -51,39 +32,19 @@ halogen = "0.2"
 halogen = { version = "0.2", features = ["contract-checks"] }
 ```
 
+Halogen checks full pages, flash data, validation errors and the JSON its helpers read against the embedded contract. Failures identify the test, the JSON path and the rule.
+
+If you send partial reload headers yourself, use `assert_halogen_partial_reload()`. It checks each returned prop without requiring the rest of the page. The `reload_only` and `widget_data` helpers handle this for you.
+
 ## Give each test its own database
 
-`#[laravel::test]` creates the application through `app::testing::create()`. Configure `refresh_database()` so each test runs migrations in a separate database. The connection comes from `.env.testing` or `.env`; its user needs database-creation rights.
+`#[laravel::test]` calls `app::testing::create()`. Shop also exposes `create_with(panel: Panel<User>)` for tests that need different registrations. Both pass an application builder through the same `configure` function.
 
-A fixed URL makes links repeatable. The memory stores isolate sessions and cache, four bcrypt rounds reduce login work, and the synchronous queue completes jobs during requests unless a fake intercepts them. Run `cargo test` from the application crate.
+::include[../../../rust/examples/shop/src/testing.rs#testing/set-up/3]{meta='title="src/testing.rs"'}
 
-```rust,standalone_crate {title="src/testing.rs"}
-# use app::*;
-# mod testing {
-use laravel::Application;
-use laravel::foundation::ApplicationBuilder;
+Set the test connection in `.env.testing` or `.env`. Give the database user permission to create test databases where the engine requires it. `refresh_database()` isolates the tests and `seed_once` gives them the same starting records.
 
-pub fn create() -> Application {
-    configure().create()
-}
-
-pub fn configure() -> ApplicationBuilder {
-    crate::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("APP_ENV", "testing"),
-            ("APP_URL", "http://localhost"),
-            ("BCRYPT_ROUNDS", "4"),
-            ("CACHE_STORE", "memory"),
-            ("MAIL_MAILER", "log"),
-            ("QUEUE_CONNECTION", "sync"),
-            ("SESSION_DRIVER", "memory"),
-        ])
-        .refresh_database()
-}
-# }
-# fn main() {}
-```
+The fixed URL keeps redirect assertions reproducible. Sessions and cache stay in memory. Jobs run during the request unless a fake intercepts them. Run the suite from the application crate.
 
 ```shell
 cargo test
@@ -91,63 +52,34 @@ cargo test
 
 ## Make a user of each role
 
-Create records through factories and specify the values your assertions depend on. Shop creates admins by default; `staff()` selects staff. Omit `acting_as` to send a guest request.
+`User::factory()` creates an admin. Use `staff()` for a staff member or omit `acting_as` for a guest. Compare the two signed-in users against the same customer.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, User};
-use halogen::RecordAbility;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/set_up.rs#testing/set-up/5]{meta='title="tests/customers.rs"'}
 
-#[laravel::test]
-async fn staff_keep_the_customers_that_admins_delete(
-    app: Application,
-) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-    let panel = app.halogen();
-
-    panel
-        .index::<CustomerResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([customer.id])
-        .assert_record_forbidden(RecordAbility::Delete, customer.id);
-    panel
-        .index::<CustomerResource>()
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .assert_record_allowed(RecordAbility::Delete, customer.id);
-    Ok(())
-}
-```
+Searching by name brings the customer onto the first page alongside any matching seed records. The staff member sees the row. Only the admin receives permission to delete it. Test the [delete request](authorization.md) separately.
 
 ## Pass the second factor and the tenant
 
-Authentication alone does not complete MFA. Add `with_multi_factor_challenge_passed(&user)` when testing a protected feature rather than the challenge. Select `tenant(&store)` after creating membership, or `panel::<Warehouse>()` for another panel. Keep repeated session setup in test support.
+For a protected request, pair `acting_as` with `with_multi_factor_challenge_passed(&user)`. Leave the challenge in place for [account tests](accounts.md). Create the user's membership before selecting `tenant(&store)`. Select another panel with `panel::<Warehouse>()`.
 
 ## Start from the generated tests
 
-Use generated tests as a starting point, then add policy-denied roles and application-specific assertions. Factories are required by the generated resource and action tests; generators warn when they cannot find one. Custom pages and components need tests through their supplying pages and browser controls.
+The [generators](../reference/commands.md) write tests under `tests/`. Supply the model factories that resource and action tests call. Check the generator's warnings if a factory is missing.
 
-| Command | Test file and purpose |
-|---|---|
-| `halogen:install` | `panel_boots.rs`: [check the panel's configuration](smoke-tests.md#check-that-the-panel-boots) |
-| `make:halogen-resource --generate` | `<records>_resource.rs`: a [smoke test](smoke-tests.md) and a [schema snapshot](authorization.md#keep-each-roles-view-in-a-snapshot) |
-| `make:halogen-action` | `<action>_action.rs`: run a record action, a bulk action with `--bulk`, or a page action with `--page` |
-| `make:halogen-page` | `<page>_page.rs`: open the page and, with `--form`, submit its form |
-| `make:halogen-plugin` | `<plugin>_plugin.rs`: [check the plugin's contract](extensions.md#check-a-plugin) |
+| Command | File | First check |
+|---|---|---|
+| `halogen:install` | `panel_boots.rs` | [Panel boot](smoke-tests.md#check-that-the-panel-boots) |
+| `make:halogen-resource --generate` | `<records>_resource.rs` | [Smoke test](smoke-tests.md) and [schema snapshot](authorization.md#keep-each-roles-view-in-a-snapshot) |
+| `make:halogen-action` | `<action>_action.rs` | Record, bulk (`--bulk`) or page (`--page`) action |
+| `make:halogen-page` | `<page>_page.rs` | Page visit and, with `--form`, submission |
+| `make:halogen-plugin` | `<plugin>_plugin.rs` | [Plugin contract](extensions.md#check-a-plugin) |
 
 ## Put each test where its feature lives
 
-Keep order lists, shipping actions and their policy decisions together in `tests/orders.rs`. Test your configuration and domain rules. The framework suites cover shared submission, pagination and serialization machinery.
+Keep the order list, shipping action and related policy tests together in `tests/orders.rs`. Share repeated session setup across modules. For a custom component, check the page that supplies its props and exercise the controls in a browser.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

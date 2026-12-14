@@ -13,276 +13,112 @@ prerequisites:
 filament: multiFactorAuthentication
 ---
 
-Ask a user who enrolled a second factor for it after their password, and require enrollment where their role needs it. Register a [profile](profile.md) first: users set up and remove their factors there.
+Challenge users after their password and require selected roles to enroll a second factor. Register a [profile](profile.md) where users can set up and remove their factors.
 
 ## Configure providers and required enrollment
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen::auth::{
-    AppAuthentication, EmailAuthentication, MultiFactorAuthentication,
-    PasskeyAuthentication,
-};
-use laravel::auth::policy;
+Shop's team can choose an authenticator app with recovery codes, emailed codes or passkeys. To make enrollment mandatory for admins, define `SecurityPolicy::requires_multi_factor_authentication` and pass it to `required_for`. Keep the renderer when applying these registrations to your panel.
 
-use crate::admin::pages::ProfilePage;
-use crate::models::User;
-use crate::policies::AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/1]{meta='title="src/admin/mod.rs"'}
 
-pub struct SecurityPolicy;
-
-#[policy]
-impl SecurityPolicy {
-    pub fn requires_multi_factor_authentication(user: &User) -> bool {
-        user.is_admin()
-    }
-}
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .profile::<ProfilePage>()
-        .multi_factor_authentication(
-            MultiFactorAuthentication::new()
-                .app(AppAuthentication::new().recoverable())
-                .email(EmailAuthentication::new())
-                .passkeys(PasskeyAuthentication::new())
-                .required_for(SecurityPolicy::requires_multi_factor_authentication),
-        )
-}
-# fn main() {}
-```
-
-`required_for` takes a policy ability; `required()` covers everyone. Without either, enrollment is optional, as it is in Shop. Boot rejects multi-factor authentication without a profile, and two providers with one ID.
+Use `required()` to cover everyone. Omit both requirements to make enrollment optional. A missing profile or duplicate provider ID fails boot.
 
 ## Add storage to the user model
 
-```rust,standalone_crate {title="src/models/user.rs"}
-# use app::*;
-use halogen::auth::{
-    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
-    HasPasskeys, Passkey,
-};
-use laravel::auth::{Authenticatable, RememberToken};
-use laravel::crypt::Encrypted;
-use laravel::db::Json;
-use laravel::hash::PasswordHash;
-use laravel::model::model;
-use laravel::time::Timestamp;
+Derive the storage traits for the providers you offer. This `User` model imports `Encrypted` for secrets and `Json` for passkeys. Keep your mail address conversion for email delivery and your `is_admin` method for the enrollment rule.
 
-use crate::models::Role;
+::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/2]{meta='title="src/models/user.rs"'}
 
-#[model]
-#[derive(
-    Authenticatable,
-    laravel::auth::MustVerifyEmail,
-    HasAppAuthentication,
-    HasAppAuthenticationRecovery,
-    HasEmailAuthentication,
-    HasPasskeys,
-)]
-pub struct User {
-    pub id: i64,
-    pub name: String,
-    pub email: String,
-    pub email_verified_at: Option<Timestamp>,
-    pub role: Role,
-    #[serde(skip)]
-    pub password: PasswordHash,
-    #[serde(skip)]
-    pub remember_token: Option<RememberToken>,
-    #[serde(skip)]
-    pub app_authentication_secret: Option<Encrypted<String>>,
-    #[serde(skip)]
-    pub app_authentication_last_step: Option<i64>,
-    #[serde(skip)]
-    pub app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>,
-    #[default]
-    pub has_email_authentication: bool,
-    #[serde(skip)]
-    pub passkeys: Option<Json<Vec<Passkey>>>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-}
-# fn main() {}
-```
-
-| Provider | Derive | Stored values |
+| Provider | Derive | Fields |
 |---|---|---|
 | Authenticator app | `HasAppAuthentication` | Encrypted secret and last accepted step |
-| Recovery codes | `HasAppAuthenticationRecovery` | Encrypted code list |
-| Email | `HasEmailAuthentication` | Enabled flag |
-| Passkeys | `HasPasskeys` | JSON passkey list |
+| Recovery codes | `HasAppAuthenticationRecovery` | Encrypted list of codes |
+| Email | `HasEmailAuthentication` | Boolean enabled flag |
+| Passkeys | `HasPasskeys` | JSON list of `Passkey` values |
 
-Keep secrets, recovery codes and passkeys out of serialization with `#[serde(skip)]`. A missing derive or a field of the wrong type fails compilation. Add the matching database columns:
+Keep the secret, last step, recovery codes and passkeys out of serialized user data with `#[serde(skip)]`. Rust checks the derives and field types.
 
-```rust,standalone_crate {title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.rs"}
-# use app::*;
-use laravel::db::Transaction;
+The migration's `migrate` function alters `users` through the supplied transaction. The email flag defaults to false. The other four columns allow nulls.
 
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .alter("users", |table| {
-            table.text("app_authentication_secret").nullable();
-            table.big_integer("app_authentication_last_step").nullable();
-            table.text("app_authentication_recovery_codes").nullable();
-            table.boolean("has_email_authentication").default(false);
-            table.json("passkeys").nullable();
-        })
-        .await
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/3]{meta='title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.rs"'}
 
 ## Complete challenges and enrollment
 
-A user with an enabled factor goes from the login form to `{panel}/multi-factor-authentication/challenge`. The pending login lasts ten minutes. All providers share one budget of five attempts a minute per user, counted before the answer is checked. A valid answer completes the login; an expired challenge, a changed password or the removal of every factor sends the user back to the login form.
+After credentials pass, a user with an active factor goes to `{panel}/multi-factor-authentication/challenge`. The pending login lasts ten minutes. All providers share five attempts per minute per user. Each attempt counts before verification.
 
-A user signed in elsewhere still passes the panel's challenge, and a JSON request that needs it gets `403`. A required user without an enabled provider goes to the set-up page. The challenge, the set-up page and logout stay reachable.
+A valid answer completes login. An expired challenge, a password change or removal of all factors sends the user back to login. Users signed in elsewhere still face the panel challenge. JSON requests that require a challenge get `403`.
+
+A user required to enroll who has no active provider goes to `{panel}/multi-factor-authentication/set-up`. The challenge, setup and logout routes stay available.
 
 ## Configure authenticator codes
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::auth::AppAuthentication;
+Pass `app_codes()` to `MultiFactorAuthentication::app` to show **Shop admin** as the issuer and issue ten recovery codes.
 
-use crate::models::User;
+::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/4]{meta='title="src/admin/mod.rs"'}
 
-pub fn app_codes() -> AppAuthentication<User> {
-    AppAuthentication::new()
-        .recoverable()
-        .recovery_code_count(10)
-        .brand_name("Shop admin")
-}
-# fn main() {}
-```
+The app uses six-digit SHA-1 TOTP codes with 30-second periods. Halogen accepts one period on either side and conditionally stores the accepted step. Concurrent submissions can't spend the same step twice.
 
-App codes are six-digit SHA-1 TOTP codes with 30-second periods and one period of tolerance either side. The accepted step is stored conditionally, so a code can't pass twice, even in concurrent requests. Secrets use encrypted storage.
-
-`recoverable()` hands out eight recovery codes by default; `recovery_code_count` changes the count. Each code works once. `without_recovery_code_regeneration()` removes the control that replaces them. `brand_name` overrides the issuer the authenticator app shows. The profile shows recovery codes once, so ask users to store them somewhere safe.
+`recoverable()` issues eight single-use codes by default. Change the count with `recovery_code_count`. Users see the codes once and should store them safely. Call `without_recovery_code_regeneration()` to remove the replacement control.
 
 ## Configure emailed codes
 
-Email codes have six digits and expire after four minutes unless `code_expiry_minutes` sets another time. Their cached hashes are bound to the user, the panel and the browser session, and a code that passes is spent. Asking for another code replaces the earlier one, at most twice a minute per user.
+Email codes contain six digits and expire after four minutes. Set `EmailAuthentication::code_expiry_minutes` to change the lifetime. The cached hash belongs to the user, panel and browser session. A successful check spends the code.
 
-Delivery queues `EmailAuthenticationCode` to the model's mail address, so a queue worker must run. An enabled factor still requires the user to control that address.
+Requesting another code replaces the earlier one, at most twice per minute per user. Run a queue worker to deliver `EmailAuthenticationCode` to the model's mail address.
 
 ## Offer passkeys
 
-Passkeys use WebAuthn through the user's authenticator. Users register, name and remove them on the profile. Enrollment and sign-in need the same HTTPS origin, or localhost: the relying party's host and origin come from the URL generator.
+The default-enabled `passkeys` feature lets users register, name and remove WebAuthn credentials on their profile. Use the same HTTPS origin or localhost for enrollment and login. The URL generator supplies the relying party's host and origin.
 
-A ceremony lasts five minutes, belongs to the browser that started it and works once. An assertion must match one of the user's registered credentials. The default-enabled `passkeys` feature supplies this provider.
+Each ceremony belongs to the browser that started it, lasts five minutes and works once. The assertion must match a credential registered to the user.
 
 ## Add a provider of your own
 
-`MultiFactorAuthentication::provider` offers a factor that Halogen doesn't ship, such as codes by text message, from your application or a plugin crate. It takes a [`MultiFactorAuthenticationProvider`](https://docs.rs/halogen/latest/halogen/auth/trait.MultiFactorAuthenticationProvider.html), and the challenge asks for it as it asks for the built-in providers:
+Implement [`MultiFactorAuthenticationProvider`](https://docs.rs/halogen/latest/halogen/auth/trait.MultiFactorAuthenticationProvider.html) and pass it to `MultiFactorAuthentication::provider`. For example, an application or plugin can send codes by text message.
 
-| Method | Does |
+| Method | Responsibility |
 |---|---|
-| `id` | Names the provider among the panel's, as `sms`; the challenge's request and the actions' URLs use it. |
-| `label` | Names it in the choice between providers and on the profile. |
-| `is_enabled` | Says whether the user turned it on, from the user model. |
-| `input` | Asks for a code of a given length, or a passkey assertion. |
-| `find_user` | Reads the user again while the challenge runs, as no one is logged in yet. |
-| `prepare` | Gets the challenge ready as it opens or as the user asks for another code, such as sending the text message. |
-| `verify` | Checks the answer and spends it. |
-| `disable` | Turns the factor off and deletes what it stored. |
-| `actions` | Adds the actions that set the factor up and turn it off. |
+| `id` | Supply the unique provider name used in requests and URLs |
+| `label` | Name the method on the profile and challenge |
+| `is_enabled` | Read the user's enrollment state |
+| `input` | Specify a code length or passkey assertion |
+| `find_user` | Reload the account before login completes |
+| `prepare` | Start a challenge or send a replacement code |
+| `verify` | Check and spend the answer |
+| `disable` | Clear stored credentials and disable the factor |
+| `actions` | Supply enrollment and removal controls |
 
-Scope anything `prepare` keeps to the `Challenge`'s user, panel and session, so a code sent to one browser never passes another's challenge.
+Scope state saved by `prepare` to the user, panel and session in `Challenge`. A code sent to one browser must fail in another.
 
 ### Setting it up from the profile
 
-The profile's section and the set-up page list your provider under its label, with whether the user turned it on. Its `actions` adds the controls that manage it, each a [user menu action](../panels/user-menu.md#add-links-and-actions), to the `ProviderActions` it receives, as `actions.add::<SetUpTextMessages>().add::<TurnOffTextMessages>()`. The buttons show in that order.
+The profile and setup page show the provider's label and enrollment state. Add [user menu actions](../panels/user-menu.md#add-links-and-actions) to `ProviderActions` in display order. Each runs for the signed-in user without a record.
 
-Each action runs for the logged-in user on no record. Its `authorize` decides whether the user sees it, so the set-up shows while the factor is off and turning it off shows while it is on. A set-up's modal asks for the code your provider sent, as a `OneTimeCodeInput`, and its `handle` saves the factor once the code is right, or returns the field's error. The buttons post to `{panel}/multi-factor-authentication/{provider}/actions/{action}`: an unknown provider or action answers `404`, a denied one `403` and invalid input `422`. After a run, the action's toast shows and the page reads the provider's state again.
+Use `authorize` to show setup while the factor is off and removal while it's on. A setup modal can collect the code with [`OneTimeCodeInput`](../forms/one-time-code-input.md). In `handle`, verify it before saving enrollment or return a field error.
 
-An action that takes a built-in action's name, or whose modal can't be submitted, panics at boot.
+Buttons post to `{panel}/multi-factor-authentication/{provider}/actions/{action}`. Unknown providers or actions return `404`, denials return `403` and invalid input returns `422`. After success the page shows the toast and refreshes enrollment. A built-in action name or a modal that can't submit fails boot.
 
 ## Reset a user's factors
 
-An authorized recovery action can clear the factors of a user who lost their device, through the storage traits:
+Authorize the recovery action before calling `reset_second_factors(&mut User)`. This async helper clears the app secret and recovery codes, disables email authentication and empties the passkey list.
 
-```rust,standalone_crate {title="src/admin/actions/reset_second_factors.rs"}
-# use app::*;
-use halogen::auth::{
-    HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
-    HasPasskeys,
-};
+::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/5]{meta='title="src/admin/actions/reset_second_factors.rs"'}
 
-use crate::models::User;
-
-pub async fn reset_second_factors(member: &mut User) -> laravel::Result<()> {
-    member.save_app_authentication_secret(None).await?;
-    member.save_app_authentication_recovery_codes(None).await?;
-    member.save_email_authentication(false).await?;
-    member
-        .change_passkeys(|passkeys| {
-            let had = !passkeys.is_empty();
-            passkeys.clear();
-            had
-        })
-        .await?;
-    Ok(())
-}
-# fn main() {}
-```
-
-Authorize the caller before running it; a provider of your own resets through its `disable`. During impersonation the target's challenge counts as passed, because the acting user already passed their own; a recent password confirmation stays tied to its user.
+For a custom provider, call its `disable` method. During impersonation the actor's challenge covers the target. Recent password confirmation stays tied to each user.
 
 ## Test a challenge
 
-Use the mail fake to read the code, and carry the pending login's cookies:
+Fake mail and enable email authentication for Olivia. The test submits her password, opens the challenge to trigger delivery and submits the mailed code. Both challenge requests carry the login cookies.
 
-```rust,no_run,test_harness {title="tests/multi_factor_authentication.rs"}
-use app::admin::resources::OrderResource;
-use app::models::User;
-use halogen::auth::HasEmailAuthentication;
-use halogen::testing::prelude::*;
-use laravel::mail;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/users_and_access/mfa.rs#users-and-access/mfa/6]{meta='title="tests/multi_factor_authentication.rs"'}
 
-#[laravel::test]
-async fn an_emailed_code_logs_the_admin_in(app: Application) -> laravel::Result<()> {
-    let mail = mail::fake();
-    let mut olivia = User::factory().create().await?;
-    olivia.save_email_authentication(true).await?;
+The final Orders request uses `acting_as`, which bypasses login. It supplies the passed challenge explicitly with `with_multi_factor_challenge_passed`.
 
-    let login = app
-        .post("/admin/login")
-        .json(json!({ "email": olivia.email, "password": "password" }))
-        .await;
-    login.assert_redirect_to("/admin/multi-factor-authentication/challenge");
-    // The challenge mails the code as it opens.
-    app.get("/admin/multi-factor-authentication/challenge")
-        .with_cookies_from(&login)
-        .await
-        .assert_ok();
-    app.post("/admin/multi-factor-authentication/challenge")
-        .with_cookies_from(&login)
-        .json(json!({
-            "provider": "email",
-            "code": mail.email_authentication_code(&olivia),
-        }))
-        .await
-        .assert_redirect_to("/admin");
-
-    // Requests sent as a user skip the login, so they say the challenge passed.
-    app.halogen()
-        .index::<OrderResource>()
-        .acting_as(&olivia)
-        .with_multi_factor_challenge_passed(&olivia)
-        .await
-        .assert_ok();
-    Ok(())
-}
-```
-
-Also test required enrollment, wrong and replayed answers, expiry and removed factors. A test of a provider of your own posts its actions like any user menu action, and a plugin's tests can stand in for a provider with `FakeMultiFactorAuthenticationProvider`, which accepts one fixed code for the users it's enabled for and records each challenge it prepared and each answer that passed. [Account tests](../testing/accounts.md) cover the helpers for a passed challenge when the test concerns another operation.
+Also test required enrollment, invalid and replayed answers, expiry and removal. For plugin tests, `FakeMultiFactorAuthenticationProvider` accepts a fixed code for enabled users and records prepared challenges and accepted answers.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- How-to: [Ask for the password again](password-confirmation.md)
-- Reference: [Optional features](../reference/optional-features.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **How-to** [Ask for the password again](password-confirmation.md)
+- **Reference** [Optional features](../reference/optional-features.md)
+- **Testing** [Test account flows](../testing/accounts.md)

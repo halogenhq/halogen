@@ -13,229 +13,65 @@ prerequisites:
 filament: stackedOnMobile
 ---
 
-Arrange records for the available screen and let users keep a column layout suited to their work.
-
-Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
+Choose which order details fit on a phone and which product details deserve a card on every screen. Start with the columns in your [resource table](index.md).
 
 ## Show records as cards on a phone
 
-Below the window’s `sm` breakpoint, 40rem, rows become cards. Assign `card_title`, `card_description`, `card_badge` and `card_meta` to place values deliberately. The title carries the record link.
+Below the window's `sm` breakpoint of `40rem`, the list turns rows into cards. The card title links to the record. Selection and actions stay available. Users sort through **Sort by**.
 
 ### Choose what a card shows
 
-Without explicit roles, the record-title column supplies the heading, falling back to the first non-badge text column. The first badge supplies its badge; the first two eligible visible values after the title supply metadata. Images are excluded from that fallback.
+By default, Halogen uses the record title column or the first text column without a badge. It takes the first badge and up to two eligible visible values after the title for metadata. It skips images when choosing metadata.
 
-Any explicit role selects explicit placement. Hidden columns stay off cards. Selection and record actions remain reachable; **Sort by** replaces header clicks. Call `without_stacked_on_mobile()` to retain scrolling rows on phones.
+Assigning a role switches to explicit placement. In `OrderResource`, the order number becomes the title, the customer's name the description and the status the badge. Total and placement time fill the metadata slots. The shipping country stays in the row layout.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasColor, HasOptions};
+::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
-            TextColumn::new(Order::number).prefix("#").card_title(),
-            TextColumn::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .card_description(),
-            TextColumn::new(Order::status)
-                .badge()
-                .labels(OrderStatus::options())
-                .colors(OrderStatus::colors())
-                .card_badge(),
-            TextColumn::new(Order::total).money("USD").card_meta(),
-            TextColumn::new(Order::placed_at).since().card_meta(),
-            TextColumn::new(Order::shipping_country),
-        ))
-    }
-}
-# fn main() {}
-```
+Hidden columns stay off cards. To keep scrolling rows on phones, call `Table::without_stacked_on_mobile`.
 
 ## Lay records out as cards
 
-Use `columns_layout` to place column builders in `Split`, `Stack` and `Panel` layouts. Split places siblings beside each other from its container breakpoint and lets growing children share spare space. Stack places them vertically. Panels can be collapsible or initially collapsed.
+For a product grid at every width, use `Table::columns_layout`. This resource stacks up to three images, then puts the name above the category in a `Stack`. A `Split` places the price alongside that stack from `ContainerSize::Xs`. The SKU starts inside a collapsed `Panel`.
 
-Use `content_grid` for multiple cards per row. Numeric grids maintain a 14rem minimum per card; `Responsive` gives explicit breakpoints. The column manager and sort menu continue to work.
+::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/2]{meta='title="src/admin/resources/products.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{
-    ContainerSize, FontWeight, ImageColumn, Panel, Responsive, Split, Stack, Table,
-    TextColumn,
-};
-
-use crate::models::{Category, Product, ProductPolicy};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required(),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns_layout((
-                ImageColumn::new(Product::images)
-                    .decorative()
-                    .disk("public")
-                    .stacked()
-                    .limit(3),
-                Split::new((
-                    Stack::new((
-                        TextColumn::new(Product::name)
-                            .weight(FontWeight::SemiBold)
-                            .sortable()
-                            .searchable(),
-                        TextColumn::relationship(Product::category, Category::name)
-                            .label("Category"),
-                    )),
-                    TextColumn::new(Product::price).money("USD").sortable(),
-                ))
-                .from(ContainerSize::Xs),
-                Panel::new((TextColumn::new(Product::sku).label("SKU"),)).collapsed(),
-            ))
-            .content_grid(
-                Responsive::new(1)
-                    .at(ContainerSize::Xl3, 2)
-                    .at(ContainerSize::Xl5, 3),
-            )
-    }
-}
-# fn main() {}
-```
+Growing children share the split's spare width. `content_grid` starts with one card per row, then fits two at `Xl3` and three at `Xl5`. A numeric grid keeps a `14rem` minimum per card. Users can still manage columns and sort.
 
 ## Hide columns on narrow tables
 
-Use a column’s `visible_from` against the table’s container width. Wide tables scroll inside their frame and keep headers beneath the panel bar. Selection, expansion and pinned columns remain at the start. Record actions stay at their configured edge. `record_actions_position` accepts `BeforeColumns` or `BeforeCells` when actions belong before data.
+Set `visible_from` on a column to use the table container's width. Wide rows scroll inside the table while headers stay below the panel bar. Selection, expansion and pinned columns stay at the start. To move record actions ahead of the data, set `record_actions_position` to `BeforeColumns` or `BeforeCells`.
 
 ## Head columns together
 
-Pass a `ColumnGroup` to `column_group` for a shared heading. Choose its alignment and allow wrapping when necessary. Hidden columns reduce the span; moving members can split it, and hiding every member removes the heading.
+In the orders table, pass a `ColumnGroup` to `Table::column_group`. **Fulfilment** spans the destination and the shipment time. An unshipped order shows **Not yet**.
 
-```rust,standalone_crate {preview="A Fulfilment heading over two columns, Ships to with each order's country and Shipped at with 10263's date and Not yet for the others."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> {
-table.column_group(ColumnGroup::new(
-    "Fulfilment",
-    (
-        TextColumn::new(Order::shipping_country).label("Ships to"),
-        TextColumn::new(Order::shipped_at).date_time().placeholder("Not yet"),
-    ),
-))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/3]{meta='preview="A Fulfilment heading over two columns, Ships to with each order’s country and Shipped at with 10263’s date and Not yet for the others."'}
+
+You can align the heading and allow it to wrap. Hiding a member reduces the span. Moving columns can split the heading. Hiding every member removes it.
 
 ## Let users arrange their columns
 
-A toggleable column enables **Columns** inside **View**. Users can choose visibility, order, start pins and widths between 48 and 960 pixels. Changes wait for **Apply**; **Reset layout** returns to the declaration.
+Mark at least one column `toggleable()` to offer **Columns** under **View**. This `Table<Order>` function lets users toggle status and total. It opens a two-column modal and changes the default compact density to `Comfortable`.
 
-The manager can be a dropdown or modal with one to four form columns. Density is Compact by default; `density(TableDensity::Comfortable)` changes rows. Layouts are remembered per user, panel and resource, cleared on logout, and stripped of absent column names. Saved views store layouts on the server.
+::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/4]{meta='preview="Orders 10263, 10264 and 10265 with their statuses and dollar totals in comfortable rows, under a View button."'}
 
-```rust,standalone_crate {preview="Orders 10263, 10264 and 10265 with their statuses and dollar totals in comfortable rows, under a View button."}
-# use app::*;
-use halogen::table::{ColumnManagerLayout, Table, TableDensity, TextColumn};
-use crate::models::*;
+Use a dropdown or modal with one to four form columns. Users can hide, reorder, pin at the start and resize columns between 48 and 960 pixels. **Apply** commits their choices. **Reset layout** restores the declaration.
 
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((
-            TextColumn::new(Order::number),
-            TextColumn::new(Order::status).toggleable(),
-            TextColumn::new(Order::total).money("USD").toggleable(),
-        ))
-        .column_manager_layout(ColumnManagerLayout::Modal)
-        .column_manager_columns(2)
-        .density(TableDensity::Comfortable)
-}
-# fn main() {}
-```
+The browser remembers layouts per user, panel and resource. It discards missing column names and clears layouts on logout. [Saved views](saved-views.md) keep layouts on the server.
 
 ## Shade, border and tint rows
 
-Give the table a `heading` and supporting `description`. Use `striped()` for alternate shading and `column_borders()` for vertical separators. `record_color_with` computes a row or card tint from each typed record on the server.
+Use `heading` and `description` above the table or `column_borders()` for vertical rules. This product table shades alternate rows with `striped()`. The server calls `record_color_with` for each product and returns `Color::Danger` when stock falls below 30.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{Table, TextColumn};
-use crate::models::*;
-use halogen::Color;
-
-fn table(table: Table<Product>) -> Table<Product> {
-    table
-        .columns((
-            TextColumn::new(Product::name),
-            TextColumn::new(Product::stock),
-        ))
-        .striped()
-        .record_color_with(|product: &Product| (product.stock < 30).then_some(Color::Danger))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/5]
 
 ## Make a table read-only for some users
 
-Pass a record-free policy ability to `read_only_for`. Users it allows can read, navigate and refine the list, but receive no selection, table action or reorder controls. Editable cells are disabled and empty-state and column actions suppressed.
+Pass a record-free ability to `Table::read_only_for`. Here `CatalogPolicy::reads_only` returns true for staff. `ProductPolicy` remains the resource policy. Staff can navigate and search the product names.
 
-Cell writes return `403`. Record actions may still be offered independently by View or Edit headers, and resource actions by page headers, subject to their own authorization.
+::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/6]{meta='title="src/admin/resources/products.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::auth::policy;
-
-use crate::models::{Product, ProductPolicy, User};
-
-pub struct CatalogPolicy;
-
-#[policy]
-impl CatalogPolicy {
-    /// The staff read the catalog; only admins change it.
-    pub fn reads_only(user: &User) -> bool {
-        !user.is_admin()
-    }
-}
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required(),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((TextColumn::new(Product::name).searchable(),))
-            .read_only_for(CatalogPolicy::reads_only)
-    }
-}
-# fn main() {}
-```
+Read-only users get no selection, reorder controls or table actions. Halogen suppresses empty-state and column actions and disables editable cells. Cell requests return `403`. Page header actions still use their own authorization.
 
 ## See also
 

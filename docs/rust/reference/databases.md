@@ -10,118 +10,83 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-The application selects the database driver; Halogen keeps the same resource declaration across supported engines.
+Choose the driver in your application and match `DATABASE_URL` to it. The same resource can run on all four engines, with differences in search, ordering and write locks.
 
 ## Supported engines
 
-The table records the repository’s CI engine matrix. Main Rust jobs use PostgreSQL 18; matrix jobs cover the listed edge releases and browser smoke. MySQL and MariaDB share a driver. Shop’s driver flags select the corresponding framework feature.
+Halogen enables Laravel for Rust's database support. The application enables a driver feature. Shop uses PostgreSQL by default and offers `mysql` and `sqlite` features. Use the MariaDB URL scheme to select its dialect on the MySQL driver.
 
-| Engine | CI versions | laravel-rust feature | Example `DATABASE_URL` |
+| Engine | Versions exercised in CI | Laravel for Rust feature | Example connection |
 |---|---|---|---|
-| PostgreSQL | 15, 18 and 19 | `database-postgres` | `postgres://shop:secret@db.internal/shop` |
-| MySQL | 8.4 and 9.7 | `database-mysql` | `mysql://shop:secret@db.internal/shop` |
-| MariaDB | 10.11 and 12.3 | `database-mysql` | `mariadb://shop:secret@db.internal/shop` |
-| SQLite | The bundled `rusqlite` build | `database-sqlite` | `sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal` |
+| PostgreSQL | 15, 18 and 19 | `database-postgres` | `postgres://shop@localhost/shop` |
+| MySQL | 8.4 and 9.7 | `database-mysql` | `mysql://shop@localhost/shop` |
+| MariaDB | 10.11 and 12.3 | `database-mysql` | `mariadb://shop@localhost/shop` |
+| SQLite | Bundled SQLite | `database-sqlite` | `sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal` |
 
 ## What each engine needs
 
 ### PostgreSQL
 
-Create `unaccent` for folded contains search. Trigram search also needs `pg_trgm`, an immutable unaccent wrapper and a matching GIN index. Full-text indexes must match the chosen text-search configuration.
+Folded substring search needs `unaccent`. Import `Driver` and `Transaction` from `laravel::db`. The migration checks the transaction's driver so it can run on all four engines.
 
-```rust,standalone_crate {title="database/migrations/000002_create_unaccent_extension.rs"}
-use laravel::db::{Driver, Transaction};
+::include[../../../rust/examples/shop/src/docs/reference/databases.rs#reference/databases/1]{meta='title="database/migrations/000002_create_unaccent_extension.rs"'}
 
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    if tx.driver() == Driver::Postgres {
-        tx.query("CREATE EXTENSION IF NOT EXISTS unaccent").statement().await?;
-    }
-    Ok(())
-}
-# fn main() {}
-```
+For trigram search, install `pg_trgm`, supply the immutable wrapper `immutable_unaccent(text)` and create a GIN index on the same expression the query uses. For full text, match the index's text search configuration to the table's language.
 
 ### MySQL and MariaDB
 
-Use `utf8mb4` text for folding collations. Full-text indexes cover the declared searchable columns in their declared order. InnoDB full-text queries require committed rows.
+Use `utf8mb4` for searchable text. Build the full-text index over the searchable columns in declaration order. InnoDB full-text search needs committed rows.
 
 ### SQLite
 
-Use WAL for reads during writes. Full-text search needs `{table}_fts` with FTS5, `unicode61` and diacritic removal. See [search setup](../tables/search.md).
+Use write-ahead logging for reads during writes. For [full-text search](../tables/search.md#fulltext), maintain an FTS5 table named `{table}_fts`. Configure the `unicode61` tokenizer with diacritic removal for accent matching.
 
 ## Search
 
-Folded search ignores case and accents. `without_search_folding` chooses exact matching semantics for identifiers. Contains never changes modes automatically with table size. Values are bound or escaped for literal syntax; identifiers come from declarations.
+`Contains` remains the default at every table size. For case-sensitive identifiers, use `without_search_folding()`. A term can still match part of an identifier. The query treats wildcard characters in the search term literally.
 
-| Engine | Folded substring search | `without_search_folding()` |
+| Engine | Default substring comparison | Without folding |
 |---|---|---|
-| PostgreSQL | `unaccent(column) ilike unaccent(pattern)` | `column like pattern` |
-| MySQL | `column collate utf8mb4_0900_ai_ci like pattern` | `column like pattern collate utf8mb4_bin` |
-| MariaDB | `column collate utf8mb4_uca1400_ai_ci like pattern` | `column like pattern collate utf8mb4_bin` |
-| SQLite | Unicode case and accent folding | `instr(column, term) > 0` |
+| PostgreSQL | `ILIKE` with `unaccent` on both operands | `LIKE` |
+| MySQL | `LIKE` with `utf8mb4_0900_ai_ci` | `utf8mb4_bin` |
+| MariaDB | `LIKE` with `utf8mb4_uca1400_ai_ci` | `utf8mb4_bin` |
+| SQLite | `LIKE` folds ASCII case only | `instr(column, term) > 0` |
 
-| Mode | PostgreSQL | MySQL and MariaDB | SQLite |
-|---|---|---|---|
-| `Contains` | Folded substring match | Collated substring match | Folded substring match |
-| `Trigram` | Substring match through an index over `immutable_unaccent(column)` | Same matching as `Contains` | Same matching as `Contains` |
-| `FullText` | `db::search` with `websearch_to_tsquery` | Boolean `MATCH … AGAINST` | FTS5 |
-| `Engine` | Model search engine, with Halogen's `search` feature | Model search engine | Model search engine |
+| Mode | How it finds matches |
+|---|---|
+| `Contains` | Uses the substring comparison above. |
+| `Trigram` | Uses the indexed `immutable_unaccent(column)` expression on PostgreSQL and substring matching elsewhere. |
+| `FullText` | Uses PostgreSQL's `websearch_to_tsquery`, boolean `MATCH … AGAINST` on MySQL and MariaDB, or SQLite FTS5. |
+| `Engine` | Uses the model's search engine with Halogen's `search` feature. |
 
 ## Sorting
 
-Nulls sort last in either direction unless `Nulls::First` is selected. The engine’s native placement is used where possible; otherwise a null-order expression enforces it. Choose database collation according to the text order your application requires.
+Text ordering has its own collation. Nulls sort last in both directions by default. Halogen uses native placement where possible and a null-order expression elsewhere.
 
-| Engine | `Collation::CaseInsensitive`, the default | `Collation::Binary` |
+| Engine | Default `Collation::CaseInsensitive` | `Collation::Binary` |
 |---|---|---|
 | PostgreSQL | Database collation | `"C"` |
 | MySQL and MariaDB | Database collation | `utf8mb4_bin` |
-| SQLite | `NOCASE`, which folds ASCII case | Column's declared collation |
+| SQLite | `NOCASE` for ASCII letters | Column collation |
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Collation, Nulls, Table, TextColumn};
+This `OrderResource` requires the number on its form. Its table imports `Collation` and `Nulls` to set two independent ordering rules.
 
-use crate::models::{Order, OrderPolicy};
+::include[../../../rust/examples/shop/src/docs/reference/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
-#[halogen::resource(model = Order, policy = OrderPolicy)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
-            TextColumn::new(Order::number)
-                .sortable()
-                .searchable()
-                .without_search_folding()
-                .sort_collation(Collation::Binary),
-            TextColumn::new(Order::shipped_at)
-                .date_time()
-                .sortable()
-                .sort_nulls(Nulls::First),
-        ))
-    }
-}
-# fn main() {}
-```
+Sorting by number uses binary order. Searching the number also preserves case because the column disables folding. Sorting by shipment time puts unshipped orders first.
 
 ## Concurrent saves
 
-Version checks reject stale record writes. Use [stale-save tests](../testing/resources.md#catch-a-stale-save) and database constraints for invariants spanning concurrent requests. Transactions preserve the write and its related work together.
+A versioned save checks the stored record inside the write transaction. PostgreSQL, MySQL and MariaDB lock the row with `SELECT … FOR UPDATE`. SQLite takes the write lock before reading by issuing a write that changes no rows.
 
-| Engine | Write coordination |
-|---|---|
-| PostgreSQL, MySQL and MariaDB | Lock the row with `SELECT … FOR UPDATE` during the write transaction. Action checks use row locks too. |
-| SQLite | Acquire the write lock through a write that changes no row before reading. A second save waits, then sees the committed version and reports the conflict. |
+A competing save can then see the committed version and report a conflict. [Test the stale submission](../testing/resources.md#catch-a-stale-save) and use database constraints for rules involving multiple records.
 
 ## Tests on each engine
 
-Run The Forge with an explicit dedicated database and its selected driver. Its feature and HTTP suites verify engine behavior against the shared cases. Keep full-text test writes committed before searching.
+Run The Forge's feature tests and HTTP cases with the driver you deploy. Point each run at a dedicated test database. Commit full-text fixtures before searching on InnoDB. Include accented terms and tied sort values so the tests exercise the engine's actual comparison rules.
 
 ## See also
 
-- How-to: [Deploy a panel](../deployment/deployment.md)
-- Testing: [Set up tests](../testing/set-up.md)
-- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- **How-to** [Deploy a panel](../deployment/deployment.md)
+- **Testing** [Set up tests](../testing/set-up.md)
+- **Explanation** [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

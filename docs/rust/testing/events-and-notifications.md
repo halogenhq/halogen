@@ -10,115 +10,58 @@ prerequisites:
   - testing/set-up
 ---
 
-Use framework fakes to inspect the side effects of authorized panel requests. Start with [test setup](set-up.md) and the [write lifecycle](../concepts/writes.md).
+Choose a fake for the effect you want to check. In a [test application](set-up.md), keep the fake alive until you have inspected the events, deliveries or broadcasts from the request.
 
 ## Assert a write event
 
-`assert_write_event::<E>(&events, predicate)` finds a matching event and lists recorded events on failure. Inspect actor, resource and `change(field)` before/after values. Secrets are redacted. Transactional events arrive on commit; unchanged saves emit no `RecordUpdated`.
+Create the staff member, customer and order before installing `event::fake()`. Import `RecordUpdated` and `ActionRan` from `halogen::events`. Use the first to check a customer move and the second to check a shipment.
 
-The event fake suppresses listeners, including undo and activity work. Run the original write without that fake when its listeners are the subject, or start the fake after it for undo assertions.
+::include[../../../rust/examples/shop/tests/docs/testing/events_and_notifications.rs#testing/events-and-notifications/1]{meta='title="tests/customers.rs"'}
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::actions::MarkAsShipped;
-use app::admin::resources::{CustomerResource, OrderResource};
-use app::models::{Customer, Order, User};
-use halogen::events::{ActionRan, RecordUpdated};
-use halogen::testing::prelude::*;
-use laravel::event;
-use laravel::testing::prelude::*;
+The update sends only `country`. When testing Shop's full Edit form, send the customer's name and email too. Both are required. Check that the actor matches the staff member and that the country changed to Japan.
 
-#[laravel::test]
-async fn a_move_and_a_shipment_leave_their_events(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-    let order = Order::factory().create().await?;
+The shipment runs `MarkAsShipped` with the order number and empty input. Its predicate checks the resource slug and the change to shipped. If a predicate fails to match, `assert_write_event` shows the events the fake received.
 
-    let events = event::fake();
-    app.halogen()
-        .update::<CustomerResource>(
-            customer.id,
-            FormData::new().set(Customer::country, "Japan"),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_redirect();
-    assert_write_event::<RecordUpdated>(&events, |event| {
-        event.actor == json!(staff.id)
-            && event
-                .change("country")
-                .is_some_and(|change| change.new == "Japan")
-    });
-
-    app.halogen()
-        .call_action::<OrderResource, MarkAsShipped>(&order.number, ())
-        .acting_as(&staff)
-        .await
-        .assert_redirect();
-    assert_write_event::<ActionRan>(&events, |event| {
-        event.resource == "orders"
-            && event
-                .change("status")
-                .is_some_and(|change| change.new == "shipped")
-    });
-    Ok(())
-}
-```
+A [write](../concepts/writes.md) that changes nothing emits no `RecordUpdated`. Transactional events arrive on commit and secret values stay redacted. Faking events suppresses listeners that record activity and undo. To test an undo, install the fake after the original write.
 
 ## Assert a security event
 
-`assert_security_event` checks typed authentication, account, access-denial, import and export events. Login requests use the outer panel path even with tenants. See the [event catalogue](../reference/events.md) for payload fields.
+Send the staff member's email and a wrong password to the login URL. Even on a tenant panel, use the outer panel's URL. Check for a `422` and match the login on `LoginFailed` to the email you submitted.
 
-```rust,no_run,test_harness {title="tests/login.rs"}
-use app::models::User;
-use halogen::events::LoginFailed;
-use halogen::testing::prelude::*;
-use laravel::event;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/events_and_notifications.rs#testing/events-and-notifications/2]{meta='title="tests/login.rs"'}
 
-#[laravel::test]
-async fn a_wrong_password_is_on_the_trail(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-
-    let events = event::fake();
-    app.post("/admin/login")
-        .json(json!({ "email": staff.email, "password": "wrong" }))
-        .await
-        .assert_unprocessable();
-    assert_security_event::<LoginFailed>(&events, |event| event.login == staff.email);
-    Ok(())
-}
-```
+`assert_security_event` also covers account changes, denied requests, exports and imports. See the [event payloads](../reference/events.md).
 
 ## Assert a database notification
 
-With the notification fake, call `assert_database_notification_sent::<T>(&user, predicate)` or its not-sent counterpart. Match the drawer schema’s title, body, status, icon and actions. Queued and immediate sends are recorded; transactional sends count after commit.
+Pass the recipient and a predicate to the notification fake's `assert_database_notification_sent::<T>`. Match the drawer's title, body, status, icon and actions. Use the negative assertion to check who received nothing. Both immediate and queued notifications count. Wait for commit inside a transaction.
 
-Without a fake, inspect `unreadDatabaseNotificationsCount` and reload `databaseNotifications` for the drawer. Links retain originating panel and tenant.
+To check delivery through the store, read `unreadDatabaseNotificationsCount` and reload `databaseNotifications`. Follow the links and check the panel and tenant.
 
 ## Assert what the panel broadcasts
 
-With the broadcast fake, call `assert_record_broadcast::<R, User>(primary_key)` or `assert_notification_broadcast`. These use primary keys, rather than resource route keys. Test channel metadata and authorization with permitted and denied users. Browser-to-browser focus events need browser tests.
+For an order, pass its primary key to `assert_record_broadcast::<R, User>`. The order number identifies the record in URLs. Use `assert_notification_broadcast` for a notification.
+
+Check channel access with users on both sides of the policy. Exercise focus changes between windows [in a browser](browser-tests.md).
 
 ## Assert the activity log
 
-Call the selected panel’s async `assert_activity_logged` or `assert_activity_not_logged`. A missing configured store panics. Match `LoggedActivity` actor, batch, tenant, event and changes with `changed` or `change`. Activity shares the write transaction, so rollback removes it.
+Configure an activity store on the panel. The async `assert_activity_logged` and `assert_activity_not_logged` helpers panic without one. Match the actor, tenant, batch and event on `LoggedActivity`. Inspect individual fields with `changed` or `change`. Roll back a write and verify the log has no entry for it.
 
 ## Test a discussion
 
-Read and post through resource or page discussion helpers. Build `MessageInput` with `reply_to`, `mention` or forged `mention_key`. Posts return `201`; `unnotified` identifies mentions without delivery. Scoped records return `404`, denials `403`.
+Read a discussion on a page or resource. Post a `MessageInput` with `reply_to` or `mention`. A successful post returns `201`. Check `unnotified` for mentions without delivery. Try an invalid recipient with `mention_key`, a denied request for `403` and a record outside the scope for `404`.
 
-Notification, mail and broadcast fakes expose discussion-specific assertions. `deliver_discussion_notification` delivers queued work and rechecks read access. Test lost access between dispatch and delivery.
+Inspect notification, mail and broadcast fakes independently. Revoke read access before `deliver_discussion_notification` to verify that queued delivery checks permission again.
 
 ## Test a shared draft
 
-Use `collaboration_draft`, `start_draft` and `sync_draft` with the resource route key and typed field. Supply Yjs v1 updates, which `yrs` can encode. The request requires update access, an unlocked form and an editable field.
+Call `collaboration_draft`, `start_draft` and `sync_draft` with the record's route key and typed field. The user needs update access, an unlocked form and an editable field. Send Yjs v1 updates, for example from `yrs`.
 
-Broadcast assertions instead take the primary key. `assert_draft_synced` checks relay without a record write; its negative counterpart checks absence. `assert_attachments_settled` checks the save and replacement of upload tokens with stored paths.
+Use `assert_draft_synced` to check that an edit reached collaborators without writing the record. Match broadcasts by primary key. After a save, use `assert_attachments_settled` to check that stored paths replaced the upload tokens.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

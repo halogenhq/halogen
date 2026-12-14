@@ -12,45 +12,17 @@ prerequisites:
 filament: Checkbox
 ---
 
-`Checkbox` writes a boolean through a labelled box.
+`Checkbox` gives a boolean value a labelled box the user can check or clear.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text."}
-# use app::*;
-use halogen::form::{Checkbox, DateTimePicker, Form, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+`OrderResource::form` puts `Order::gift_wrap` after the order details. Its helper text explains why the packing slip on a gift omits prices.
 
-use crate::models::{Customer, Order, OrderPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/checkbox.rs#forms/checkbox/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number, customer, total, shipping country and placed date, and the Gift wrap checkbox checked under its helper text."'}
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            TextInput::new(Order::number).required().max_length(20).unique(),
-            Select::relationship(Order::customer_id, Customer::name).required(),
-            TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-            TextInput::new(Order::shipping_country).required().max_length(100),
-            DateTimePicker::new(Order::placed_at).required(),
-            Checkbox::new(Order::gift_wrap)
-                .helper_text("Ships without its prices on the packing slip."),
-        ))
-    }
+**Binds to:** a `bool` column or input member.
 
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `bool` columns and boolean input members.
-
-**Compiles only on:** `Boolean` columns. A checked box writes `true`; an unchecked box writes `false`. Create uses `false` when omitted unless a default overrides it. Strings, numbers and `null` fail decoding.
+**Compiles only on:** columns implementing `Boolean`. A checked box sends `true` and a cleared box sends `false`. Numbers, strings and `null` fail decoding.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -74,131 +46,54 @@ error[E0277]: a boolean component can't show a column of type `Option<String>`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Initial value](#default) | `default` | `bool` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
-| [Required agreement](#accepted) | `accepted` | — | Require the boolean value `true` and mark the control required. |
-| [Required refusal](#declined) | `declined` | — | Require the boolean value `false` on the server. |
+| [Initial value](#default) | `default` | `bool` | Start checked or unchecked. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Choose a starting value per user. |
+| [Required agreement](#accepted) | `accepted` | None | Require a checked box. |
+| [Required refusal](#declined) | `declined` | None | Require an unchecked box. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+[Field basics](field-basics.md) covers placement and [Validation rules](validation-rules.md) lists messages.
 
 ## Values
 
-Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
+Create starts unchecked unless you supply a default. Edit uses the stored flag.
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+Replace the gift wrap checkbox in the order form to start it checked. An omitted writable value also takes this default on Create.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Checkbox, Form};
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> {
-#     form.components((
-Checkbox::new(Order::gift_wrap).default(true)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/checkbox.rs#forms/checkbox/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
+`Checkbox::default_with` receives the signed-in user. Return a boolean the field can decode. An incompatible value causes a server error.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
 
 ## Rules
 
-Rules apply during a write, including a direct submission that bypasses the control.
+The server checks direct requests too. Combining `accepted` and `declined` stops boot.
 
 ### Required agreement [#accepted]
 
-Require the boolean value `true` and mark the control required. Combining this with `declined` stops boot.
+`CancelOrder` permits pending and processing orders. Its modal requires the user to confirm the refund through `CancelOrderInput::refunded` before `handle` sets the status to cancelled. The team handles the refund separately.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
-# use app::*;
-use halogen::form::Checkbox;
-use halogen::{Action, ActionDefinition, ActionResult, Input};
-use laravel::auth::Access;
-use serde::{Deserialize, Serialize};
-
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderStatus, User};
-
-/// Cancels an open order, once the team has refunded its payment.
-#[derive(Action)]
-pub struct CancelOrder;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct CancelOrderInput {
-    pub refunded: bool,
-}
-
-impl Action<OrderResource> for CancelOrder {
-    type Input = CancelOrderInput;
-
-    fn definition(
-        definition: ActionDefinition<Order, CancelOrderInput>,
-    ) -> ActionDefinition<Order, CancelOrderInput> {
-        definition.schema((Checkbox::new(CancelOrderInput::refunded)
-            .label("The customer's payment is refunded")
-            .accepted(),))
-    }
-
-    async fn authorize(_user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(match order.status.is_open() {
-            true => Access::allow(),
-            false => Access::deny("Only a pending or processing order is cancelled."),
-        })
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: CancelOrderInput,
-    ) -> laravel::Result<ActionResult> {
-        order.update().status(OrderStatus::Cancelled).await?;
-        Ok(ActionResult::success(format!("Order #{} cancelled.", order.number)))
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/checkbox.rs#forms/checkbox/4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.accepted)
 
 ### Required refusal [#declined]
 
-Require the boolean value `false` on the server. Combining this with `accepted` stops boot.
+`declined` requires `false`. Use it when checking the box should prevent submission.
 
 [`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+With the checkbox on the registered order form, this [test](../testing/forms.md) submits `true` as staff. It checks the redirect and reloads the order by ID to verify gift wrap.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn an_order_is_wrapped_as_a_gift(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = Order::factory().create().await?;
-    let wrapped = FormData::new().set(Order::gift_wrap, true);
-
-    app.halogen()
-        .update::<OrderResource>(&order.number, wrapped)
-        .acting_as(&staff)
-        .await
-        .assert_redirect();
-    assert!(Order::find_or_fail(order.id).await?.gift_wrap);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/checkbox.rs#forms/checkbox/5]{meta='title="tests/orders.rs"'}
 
 ## See also
 

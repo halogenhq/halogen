@@ -12,117 +12,23 @@ prerequisites:
 filament: Custom data
 ---
 
-Display shipping-rate rows from a carrier with typed table columns and server-controlled pagination.
-
-Before you start, define a [schema page](../pages/schema-pages.md) and decide which operations the carrier’s data can support.
+Show a carrier's shipping rates on a [schema page](../pages/schema-pages.md). The carrier supplies the rows. Your source sorts them and returns the requested page.
 
 ## Describe each row
 
-Derive `halogen::Row` and `Serialize` on the row struct. Mark one unique field with `#[row(key)]`. The derive supplies typed field keys for columns and filters; it does not turn the row into a database model.
+Give each service a unique key. On `ShippingRate`, `#[row(key)]` marks the service name. Deriving `halogen::Row` supplies typed fields for the table. `Serialize` lets Halogen send the service, decimal price and delivery time to the browser.
 
-```rust,standalone_crate {title="src/admin/pages/shipping_rates.rs"}
-# use app::*;
-use laravel::numeric::Decimal;
-use serde::Serialize;
-
-/// A service of the carrier's, with what it costs to ship one of the shop's parcels.
-#[derive(halogen::Row, Serialize, Clone)]
-pub struct ShippingRate {
-    #[row(key)]
-    pub service: String,
-    pub price: Decimal,
-    pub days: i32,
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/custom_data.rs#tables/custom-data/1]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 ## Implement the source and page
 
-Implement `TableSource<User>` and return `SourcePage<Row>` from `records`. `SourceQuery` supplies accepted search, sort levels, filters, a one-based page and page size. `offset()` calculates the preceding row count.
+The following page module includes `ShippingRate`. Supply `carrier::rates()` in your application to fetch the carrier's full list. `CarrierRates` implements `TableSource<User>` for that row type. Its async `records` method takes `&SourceQuery` and `&User` and returns `laravel::Result<SourcePage<ShippingRate>>`.
 
-This carrier returns all rates together. The source applies the requested sort before slicing the page. A remote API that paginates should receive the same accepted query instead. Use the supplied user to enforce access to the carrier’s data.
+::include[../../../rust/examples/shop/src/docs/tables/custom_data.rs#tables/custom-data/2]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
-```rust,standalone_crate {title="src/admin/pages/shipping_rates.rs"}
-# use app::*;
-use halogen::form::Form;
-use halogen::table::{
-    SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn,
-};
-use halogen::PageTable;
-use laravel::numeric::Decimal;
-use serde::Serialize;
+`AdminPolicy::view_panel` controls access to `ShippingRatesPage`. If rates vary by user, use the user argument in `records` to restrict them before counting. Propagate a failed carrier request with `?` so users can distinguish an error from an empty list.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-#[derive(halogen::Row, Serialize, Clone)]
-pub struct ShippingRate {
-    #[row(key)]
-    pub service: String,
-    pub price: Decimal,
-    pub days: i32,
-}
-
-/// The carrier's rates, which its API returns all at once.
-pub struct CarrierRates;
-
-impl TableSource<User> for CarrierRates {
-    type Row = ShippingRate;
-
-    const SORTABLE: &'static [&'static str] = &["price", "service"];
-
-    async fn records(
-        &self,
-        query: &SourceQuery,
-        _user: &User,
-    ) -> laravel::Result<SourcePage<ShippingRate>> {
-        let mut rates = carrier::rates().await?;
-        for &(field, direction) in query.sort.iter().rev() {
-            rates.sort_by(|a, b| {
-                let order = match field {
-                    "price" => a.price.cmp(&b.price),
-                    _ => a.service.cmp(&b.service),
-                };
-                if direction == SortDirection::Desc { order.reverse() } else { order }
-            });
-        }
-        let total = rates.len() as u64;
-        let rows = rates
-            .into_iter()
-            .skip(query.offset() as usize)
-            .take(query.per_page as usize)
-            .collect();
-        Ok(SourcePage { rows, total: Some(total) })
-    }
-}
-
-#[halogen::page(policy = AdminPolicy::view_panel)]
-impl ShippingRatesPage {
-    fn components(form: Form<()>) -> Form<()> {
-        form
-    }
-
-    fn table() -> PageTable<User> {
-        let table = Table::new()
-            .columns((
-                TextColumn::new(ShippingRate::service),
-                TextColumn::new(ShippingRate::price).money("USD").sortable(),
-                TextColumn::new(ShippingRate::days).numeric(0).suffix(" days"),
-            ))
-            .default_sort(ShippingRate::price, SortDirection::Asc)
-            .paginated([10, 25]);
-        PageTable::source(CarrierRates, table)
-    }
-}
-# mod carrier {
-#     pub async fn rates() -> laravel::Result<Vec<super::ShippingRate>> {
-#         Ok(Vec::new())
-#     }
-# }
-# fn main() {}
-```
-
-Register the page in your panel as described in [Build a page from fields, tables and widgets](../pages/schema-pages.md). `PageTable::source` connects the row declaration to its source. Page table query parameters use a `table` prefix, such as `table[page]=2`, and table changes reload that table.
+`ShippingRatesPage::table` returns a `PageTable<User>`. `PageTable::source` pairs the source with a table that shows prices in dollars and offers 10 or 25 rows per page. Register the page in your panel. A change such as `table[page]=2` reloads the page's table.
 
 ## Declare supported operations
 
@@ -132,15 +38,17 @@ Register the page in your panel as described in [Build a page from fields, table
 | Search | `SEARCHABLE` | Allows the table’s search input to reach the source. |
 | Filters | `FILTERABLE` | Names each filter the source applies. |
 
-The panel checks these capabilities at boot. It rejects a table that declares a sort, search or filter its source cannot perform. Sorted queries end with the unique key; unsorted paginated queries use that key alone. This keeps equal values in a stable order across pages. Your source must honor every supplied sort level.
+Boot checks the table against these declarations. You can run the same checks with `source_problems::<User, CarrierRates>(owner, &table)`.
 
-Use `source_problems::<User, CarrierRates>(owner, &table)` to inspect the same checks directly. A source error propagates through the page request; do not replace a failed carrier read with an empty successful result.
+The user can sort by price. The source also accepts `service` because Halogen adds the unique key to break ties. A paginated query with no other sort uses the key alone. The loop applies stable sorts in reverse priority so the first requested field decides the final order.
+
+`SourceQuery` carries accepted searches, filters, sort levels, a one-based page and its size. For a carrier that pages its own results, forward those choices, including every sort level.
 
 ## Choose count behavior
 
-Return `total: Some(count)` for numbered navigation over all matches. Return `None` when the source cannot count; a full page then enables **Next**. The total describes all matches before slicing, not the current page length.
+Count matches before skipping `query.offset()` rows and taking `query.per_page`. Returning `Some(total)` enables numbered pages. If the carrier can't count, return `None`. A full page then enables **Next**.
 
-Source rows have no model record pages or row actions. For writable records over external storage, use a resource record store. For model records queried locally after loading, choose a browser table instead.
+Source rows have no record pages or row actions. Use a [record store](../resources/record-stores.md) when users need to edit external records.
 
 ## See also
 

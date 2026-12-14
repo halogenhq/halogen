@@ -1,0 +1,31 @@
+error[E0277]: a date component can't show a column of type `String`
+ --> tests/compile_fail/infolists/text_entry/usage_2.rs:8:56
+  |
+8 |     infolist.components((TextEntry::new(Order::number).date_time(),))
+  |                                                        ^^^^^^^^^ this column isn't a `Timestamp`, a `Date` or a `DateTime`
+  |
+  = help: the trait `halogen::DateTime` is not implemented for `String`
+  = note: date components take a `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one
+help: the following other types implement trait `halogen::DateTime`
+ --> $WORKSPACE/halogen/src/model_column.rs
+  |
+  | impl DateTime for Timestamp {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::timestamp::Timestamp`
+...
+  | impl DateTime for civil::Date {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::date::Date`
+...
+  | impl DateTime for civil::DateTime {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `jiff::civil::datetime::DateTime`
+...
+  | impl<T: DateTime> DateTime for Option<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+note: required by a bound in `halogen::entries::TextEntry::<M, V, S>::date_time`
+ --> $WORKSPACE/halogen/src/entries/text_entry.rs
+  |
+  | impl<M, V, S> TextEntry<M, V, S> {
+...
+  |     pub fn date_time(self) -> Self
+  |     where
+  |         V: DateTime,
+  |            ^^^^^^^^ required by this bound in `TextEntry::<M, V, S>::date_time`

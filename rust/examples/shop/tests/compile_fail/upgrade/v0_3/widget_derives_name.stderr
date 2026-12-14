@@ -1,0 +1,27 @@
+error[E0277]: `ShopOverview` has no widget name
+ --> tests/compile_fail/upgrade/v0_3/widget_derives_name.rs:9:17
+  |
+9 | impl Widget for ShopOverview {
+  |                 ^^^^^^^^^^^^ derive the name of this widget
+  |
+help: the trait `WidgetName` is not implemented for `ShopOverview`
+ --> tests/compile_fail/upgrade/v0_3/widget_derives_name.rs:7:1
+  |
+7 | pub struct ShopOverview;
+  | ^^^^^^^^^^^^^^^^^^^^^^^
+  = note: add `#[derive(halogen::widgets::Widget)]` to `ShopOverview`
+  = help: the following other types implement trait `WidgetName`:
+            CustomerOrders
+            CustomerSpend
+            OrdersByStatus
+            OrdersToPack
+            Revenue
+            RevenuePerWeek
+            ShippingQueue
+            UnitsByProduct
+          and $N others
+note: required by a bound in `halogen::widgets::Widget`
+ --> $WORKSPACE/halogen/src/widgets/widget.rs
+  |
+  | pub trait Widget: WidgetName + Send + Sync + 'static {
+  |                   ^^^^^^^^^^ required by this bound in `Widget`

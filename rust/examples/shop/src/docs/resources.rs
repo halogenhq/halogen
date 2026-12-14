@@ -1,30 +1,24 @@
-//! The pages of `docs/rust/resources/`.
-
-pages! {
-    Overview = "docs/rust/resources/index.md",
-    CreateAResource = "docs/rust/resources/create-a-resource.md",
-    ListPage = "docs/rust/resources/list-page.md",
-    CreatePage = "docs/rust/resources/create-page.md",
-    EditPage = "docs/rust/resources/edit-page.md",
-    ViewPage = "docs/rust/resources/view-page.md",
-    Authorization = "docs/rust/resources/authorization.md",
-    Scoping = "docs/rust/resources/scoping.md",
-    LabelsAndUrls = "docs/rust/resources/labels-and-urls.md",
-    SimpleResources = "docs/rust/resources/simple-resources.md",
-    RelationManagers = "docs/rust/resources/relation-managers.md",
-    RecordPages = "docs/rust/resources/record-pages.md",
-    NestedResources = "docs/rust/resources/nested-resources.md",
-    GlobalSearch = "docs/rust/resources/global-search.md",
-    Widgets = "docs/rust/resources/widgets.md",
-    LifecycleHooks = "docs/rust/resources/lifecycle-hooks.md",
-    ReplacingWrites = "docs/rust/resources/replacing-writes.md",
-    StaleSaves = "docs/rust/resources/stale-saves.md",
-    SoftDeletes = "docs/rust/resources/soft-deletes.md",
-    Exports = "docs/rust/resources/exports.md",
-    Imports = "docs/rust/resources/imports.md",
-    Lenses = "docs/rust/resources/lenses.md",
-    RecordStores = "docs/rust/resources/record-stores.md",
-    Linking = "docs/rust/resources/linking.md",
-    ActivityLog = "docs/rust/resources/activity-log.md",
-    Definition = "docs/rust/resources/definition.md",
-}
+pub mod activity_log;
+pub mod authorization;
+pub mod create_a_resource;
+pub mod create_page;
+pub mod definition;
+pub mod edit_page;
+pub mod exports;
+pub mod global_search;
+pub mod imports;
+pub mod index;
+pub mod labels_and_urls;
+pub mod lifecycle_hooks;
+pub mod linking;
+pub mod list_page;
+pub mod nested_resources;
+pub mod record_pages;
+pub mod relation_managers;
+pub mod replacing_writes;
+pub mod scoping;
+pub mod simple_resources;
+pub mod soft_deletes;
+pub mod stale_saves;
+pub mod view_page;
+pub mod widgets;

@@ -2,8 +2,8 @@ use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
 
-/// The draft of a collaborative field of a record, which its open forms write together until one of
-/// them saves.
+/// The draft of a collaborative field of a record, which its open forms write together
+/// until one of them saves.
 #[model(table = "halogen_collaboration_drafts")]
 #[halogen::collaboration_draft]
 pub struct CollaborationDraft {

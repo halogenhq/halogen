@@ -1,0 +1,15 @@
+mod accounts;
+mod actions;
+mod authorization;
+mod events_and_notifications;
+mod exports_and_imports;
+mod extensions;
+mod forms;
+mod index;
+mod mcp;
+mod pages_and_widgets;
+mod resources;
+mod set_up;
+mod smoke_tests;
+mod tables;
+mod tenancy;

@@ -12,47 +12,29 @@ prerequisites:
 filament: JsField
 ---
 
-Declare Shop's stock stepper once and draw it as a custom element, which any renderer hosts through the [element contract](../../shared/element-contract.md). Start with the [extension points](index.md); Shared's [Build a custom element](../../shared/custom-elements.md) writes the element itself.
+Build Shop's stock stepper as a standard custom element so it can run on any renderer. Start with the [extension points](index.md) and use [Build a custom element](../../shared/custom-elements.md) for the browser implementation.
 
 ## Generate the declaration
+
+Choose the element target when generating `StockStepper`.
 
 ```shell
 laravel make:halogen-component StockStepper --element
 ```
 
-`--element` writes a custom element in place of the renderer's component: the Rust declaration, the component's schema, the element's file and its registration.
+`--element` writes the Rust declaration, JSON Schema, element source and registration. You can serve the generated JavaScript directly.
 
 ## Declare typed props
 
-An element's declaration is the custom kind's trait, as a renderer's component's is:
+Implement `CustomField` for `StockStepper`. The `COMPONENT` constant gives the registry name. `StockStepperProps::step` tells the element how far each press moves the count. The count itself is an `i32`.
 
-```rust,standalone_crate {title="src/admin/components/stock_stepper.rs"}
-use halogen::custom::CustomField;
-use serde::Serialize;
+::include[../../../rust/examples/shop/src/docs/extending/custom_elements.rs#extending/custom-elements/2]{meta='title="src/admin/components/stock_stepper.rs"'}
 
-/// What the `StockStepper` element receives besides its field's props.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StockStepperProps {
-    /// How many units one press of a button adds or takes away.
-    pub step: i32,
-}
-
-pub struct StockStepper;
-
-impl CustomField for StockStepper {
-    const COMPONENT: &'static str = "StockStepper";
-    type Props = StockStepperProps;
-    type Value = i32;
-}
-# fn main() {}
-```
-
-The declaration names the component, not its HTML tag, and its props are data that travel with the field. `Value` is the type of the column it writes, Shop's stock, without its `Option`. Bind it to a column in the resource's form as you bind [any custom field](custom-components.md#bind-the-field-to-a-column): the values it writes pass the resource's validation and the field's authorization.
+Bind the stepper to `Product::stock` in the [resource form](custom-components.md#bind-the-field-to-a-column). For a nullable column, keep `Value` as the inner type. The same authorization and validation rules apply to changes sent by the element.
 
 ## Describe the props contract
 
-Keep the component's schema beside the element's source, with the props as the schema and the value under `$defs`:
+Keep the JSON Schema with the element source. Require a positive integer for `step` and describe the stock value separately under `$defs`. Choose a positive step in Rust too, since `i32` alone permits zero and negative values.
 
 ```json {title="resources/js/halogen/stock-stepper.schema.json"}
 {
@@ -71,52 +53,35 @@ Keep the component's schema beside the element's source, with the props as the s
 }
 ```
 
-Generate the frontend's types from it, `StockStepperProps` and, through `--unreachableDefinitions`, `StockStepperValue`:
+Generate `StockStepperProps` and `StockStepperValue` together. `--unreachableDefinitions` includes the definition under `$defs`.
 
 ```shell
 npx json2ts -i 'resources/js/halogen/*.schema.json' -o resources/js/halogen --unreachableDefinitions
 ```
 
-The Rust types and the schema describe the same JSON. `assert_custom_props` checks representative values against the schema, their optional and nullable states among them, and the schema stays the contract when another backend serves the same element.
+Test representative props with `assert_custom_props`. Include absent and null values when your schema allows them. Each backend serving the element can use the same schema.
 
 ## Register the module on the panel
 
-An element's module targets `CustomElements` rather than a renderer:
+The panel uses `halogen_react::React` to render pages. Its `/halogen/elements.js` entry targets `halogen::CustomElements` so the element can also run with other renderers.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{AssetModule, CustomElements, Panel};
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/extending/custom_elements.rs#extending/custom-elements/5]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Match `StockStepper` in the manifest and the browser registration. The registration maps that name to a lowercase HTML tag with a hyphen. The [element contract](../../shared/element-contract.md) specifies properties, events, focus and disabled state.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .asset_module(
-            AssetModule::new::<CustomElements>("/halogen/elements.js")
-                .components(["StockStepper"]),
-        )
-}
-# fn main() {}
-```
-
-The listed name matches the Rust constant and the module's registration, which maps it to the element's tag, lowercase with a hyphen. Shared's [element contract](../../shared/element-contract.md) gives each kind's properties, its events, its focus and its disabled state.
-
-An element of plain JavaScript can be served from `public` without a bundler. One written in TypeScript or with dependencies is built, and every file the build emits is deployed with its entry, with core's and the registry's imports kept external as the [asset module contract](../../shared/asset-module-contract.md) says.
+Serve plain JavaScript under `public`. For TypeScript or bundled dependencies, deploy all emitted files. Keep core and registry imports external as described in the [asset module contract](../../shared/asset-module-contract.md).
 
 ## Share an element beyond a field
 
-Every custom kind can be an element: a column, an entry, a filter, a layout, a widget, a render hook and a page. Each declares its trait and its typed props where its area does, as [Integrate custom fields, columns and entries](custom-components.md) shows for filters and layouts, and its module lists the components under `components` and the pages under `pages`.
+Use the trait and typed props for the kind you need. List fields, columns, entries, filters, layouts, widgets and render hooks in `components`. Put custom pages in `pages`.
 
-A filter's element writes the value that the resource's `#[filter]` method reads, through the same `halogen-change` event as a field's. A layout's element places the components it holds, which the panel renders in its light DOM, each under a slot of its own, with a `<slot>` for each in its shadow root, so that the fields keep their labels and their theme.
+A [filter](custom-components.md#add-a-filter) sends `halogen-change` like a field. Its value becomes the input to the resource's `#[filter]` method. A [layout](custom-components.md#add-a-layout) receives children in its light DOM. Give each child a corresponding `<slot>` in the shadow root so the panel can render fields with their labels and theme.
 
-A [plugin](../plugins/build.md) ships the declarations and their elements together: its embedded module targets `CustomElements` and declares the schema version its elements implement.
+To distribute the element in a [plugin](../plugins/build.md), embed its module, target `CustomElements` and declare its schema version.
 
 ## Test the integration
 
-Check the Rust props against their schema and boot the configured panel. The browser's [frontend conformance](../../shared/frontend-conformance.md) checks the properties and events that the renderer relies on for each kind, which a server's boot doesn't reach.
+Check props against the schema and boot the panel to verify registration. Run [frontend conformance](../../shared/frontend-conformance.md) to check the properties and events in the browser.
 
 ## See also
 

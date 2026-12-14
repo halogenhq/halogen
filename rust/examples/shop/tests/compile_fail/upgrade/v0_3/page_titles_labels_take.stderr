@@ -1,0 +1,13 @@
+error[E0438]: const `TITLE` is not a member of trait `CustomPage`
+  --> tests/compile_fail/upgrade/v0_3/page_titles_labels_take.rs:15:5
+   |
+15 |     const TITLE: &'static str = "Scan to ship";
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a member of trait `CustomPage`
+
+error[E0046]: not all trait items implemented, missing: `title`
+ --> tests/compile_fail/upgrade/v0_3/page_titles_labels_take.rs:9:1
+  |
+9 | impl CustomPage for ScanToShipPage {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `title` in implementation
+  |
+  = help: implement the missing item: `fn title() -> halogen::i18n::Label { todo!() }`

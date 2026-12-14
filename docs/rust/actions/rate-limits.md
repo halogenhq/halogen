@@ -12,98 +12,33 @@ prerequisites:
 filament: Action
 ---
 
-Cap repeated action attempts, such as resending an order confirmation. Define the [action](write-an-action.md) first, then choose the period and the scope that protect its work.
+Let each user resend an order confirmation three times an hour. Put the limit on the [action](write-an-action.md) so the same counter applies wherever the team runs it.
 
 ## Limit an action
 
-Pass the framework's `Limit` value to `ActionDefinition::rate_limit`:
+Import `laravel::rate_limit::Limit`. In `ResendConfirmation`, set `ActionDefinition::rate_limit` before building the warning notification.
 
-```rust,standalone_crate {title="src/admin/actions/resend_confirmation.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
-use laravel::auth::Access;
-use laravel::mail::{self, Message};
-use laravel::rate_limit::Limit;
+::include[../../../rust/examples/shop/src/docs/actions/rate_limits.rs#actions/rate-limits/1]{meta='title="src/admin/actions/resend_confirmation.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Customer, Order, User};
+A fourth attempt before the allowance replenishes returns `429` without looking up the customer. An allowed run queues mail or returns a danger toast if the customer is missing. Replace the unconditional `Access::allow()` with your order policy.
 
-#[derive(Action)]
-pub struct ResendConfirmation;
-
-impl Action<OrderResource> for ResendConfirmation {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition
-            .label("Resend confirmation")
-            .icon(Icon::MailCheck)
-            .rate_limit(Limit::per_hour(3))
-            .rate_limited_notification_with(|wait| {
-                Notification::new("Three confirmations an hour")
-                    .body(format!(
-                        "Resend this one in {} minutes.",
-                        wait.as_millis().div_ceil(60_000)
-                    ))
-                    .status(Status::Warning)
-            })
-    }
-
-    async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-        Ok(Access::allow())
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        let customer = Customer::query()
-            .filter(Customer::id.eq(order.customer_id))
-            .first()
-            .await?;
-        let Some(customer) = customer else {
-            return Ok(ActionResult::danger(
-                "This order has no customer to write to.",
-            ));
-        };
-        let message = Message::new()
-            .subject(format!("Your order #{}", order.number))
-            .text(format!(
-                "We have your order #{} for ${}.",
-                order.number, order.total
-            ));
-        mail::to(customer.email.as_str()).queue(message).await?;
-        Ok(ActionResult::success(format!(
-            "Confirmation sent to {}.",
-            customer.email
-        )))
-    }
-}
-# fn main() {}
-```
-
-This declaration permits three attempts per hour for each user and order. A fourth returns `429` without calling the handler. `Limit::per_minute`, `per_hour` and `per_day` include the period in the value.
-
-`rate_limited_notification_with` receives the remaining `ExactDuration` and returns a notification. Without that callback, the panel shows **Too many attempts** and the seconds to wait. Set the limit before configuring its notification; reversing those calls panics during definition building.
+Set the window with `Limit::per_minute`, `Limit::per_hour` or `Limit::per_day`. The default toast says **Too many attempts** and gives the wait in seconds. The callback receives an `ExactDuration` and rounds the wait up to whole minutes. Calling `rate_limited_notification_with` before `rate_limit` panics while building the definition.
 
 ## Count attempts in the right scope [#know-what-counts-as-a-run]
 
-| Kind | Counter for each user |
+| Action | What shares one user's allowance |
 |---|---|
-| Record or form action | Action and record |
-| Bulk action | Action across selections |
-| Resource, page or user menu action | Action |
+| Record or form | The same action on the same record. |
+| Bulk | All selections for that action. |
+| Resource, page or user menu | All runs of that action. |
 
-An order-specific limit allows another order its own attempts. Toast buttons share the same record action counter as row and header triggers. The limiter uses the default application cache and replenishes attempts over the configured period.
+A row, header and toast button for the same order share the allowance. Another order gets its own. The limiter uses the application's default cache store and replenishes attempts over the chosen period.
 
-A download counts when following the link executes its handler. Precognition doesn't consume action attempts. A request stopped for password confirmation consumes none either. Apply separate application limits when an external service requires a global budget across all users.
+Precognition and a request stopped for password confirmation don't use an attempt. A download counts when the user follows the link that executes the handler. If a mail provider limits the whole account, enforce that budget separately.
 
 ## Test the refusal
 
-Exercise the endpoint repeatedly as one user and assert the throttled response and notification. Also check another user or record when isolation of counters matters. [Test actions](../testing/actions.md) describes the action request helpers.
+Use the [action request helpers](../testing/actions.md) to repeat the request as one user on one order. Check the fourth response and its wait message. Change the order or the user and check that the first request succeeds.
 
 ## See also
 

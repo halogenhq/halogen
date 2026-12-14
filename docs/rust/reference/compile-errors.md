@@ -10,7 +10,7 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Find the message reported by your declaration, then correct the named configuration. Examples use Shop names; your report substitutes application types, columns and paths. [Types and boot checks](../concepts/type-safety.md) explains when these checks run.
+Match the first compiler message to the type, method or attribute it names. Your application supplies the model names and source paths. If compilation succeeds and startup fails, read the [boot report](boot-errors.md).
 
 ## Common compile errors
 
@@ -20,28 +20,20 @@ Find the message reported by your declaration, then correct the named configurat
 error[E0277]: the trait bound `Draft: Model` is not satisfied
 ```
 
-Apply the framework’s `#[model]` to the managed struct or name the intended model in the resource.
+The resource macro needs a Laravel for Rust model. Apply `#[model]` to `Draft` if it represents a stored record, or change the resource's `model` argument to the model you meant to manage.
 
 ### A component that doesn't fit the column
 
-```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, Toggle};
+The `form` function takes and returns a `Form<Product>`. The column belongs to the correct model, but the [toggle](../forms/toggle.md) requires a boolean value.
 
-use crate::models::Product;
-
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Toggle::new(Product::name),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/tests/compile_fail/reference/compile_errors/component_doesnt_fit_column.rs#reference/compile-errors/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 ```text
 error[E0277]: a boolean component can't show a column of type `String`
 ```
 
 <details>
-<summary>Compiler notes from the declaration</summary>
+<summary>Columns accepted by boolean controls</summary>
 
 ```text
 `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
@@ -49,7 +41,7 @@ error[E0277]: a boolean component can't show a column of type `String`
 
 </details>
 
-Bind boolean components to a boolean column such as `Product::featured`, or use a text component for names.
+Use `Toggle::new(Product::featured)` to edit the flag. To edit the name, import `TextInput` from `halogen::form` and use `TextInput::new(Product::name)`.
 
 ### A policy without a method
 
@@ -58,7 +50,7 @@ error[E0277]: `ProductPolicy` lacks a method that `#[halogen::resource]` authori
 ```
 
 <details>
-<summary>Compiler notes from the declaration</summary>
+<summary>Required policy signatures</summary>
 
 ```text
 a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with `view = true`, `pub fn view(user: &User, record: &Post)`
@@ -68,7 +60,7 @@ each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `asy
 
 </details>
 
-Implement all policy abilities the resource requires. Include view for an independently authorized View page and restore/force-delete for soft deletion.
+Check `ProductPolicy` for public `view_any`, `create`, `update` and `delete` methods. Use `&Product` for the record argument here. Add `view` for independent View access and both `restore` and `force_delete` for soft deletes. See [policy methods](../users-and-access/policies.md).
 
 ### An action of another resource
 
@@ -77,7 +69,7 @@ error[E0277]: `MarkAsShipped` isn't an action of `ProductResource`
 ```
 
 <details>
-<summary>Compiler notes from the declaration</summary>
+<summary>Record action registration</summary>
 
 ```text
 implement `halogen::Action<{R}>` for `{Self}`, and add it to the resource's `record_actions`
@@ -85,7 +77,7 @@ implement `halogen::Action<{R}>` for `{Self}`, and add it to the resource's `rec
 
 </details>
 
-Place the action on the resource it implements, or implement the matching resource action trait.
+Register `MarkAsShipped` on `OrderResource`. For a product operation, [write an action](../actions/write-an-action.md) implementing `halogen::Action<ProductResource>` and add it to that resource's record actions.
 
 ### A column of another model
 
@@ -94,7 +86,7 @@ error[E0277]: `laravel::model::Column<Order, String>` isn't a column of `Product
 ```
 
 <details>
-<summary>Compiler notes from the declaration</summary>
+<summary>Columns for related values</summary>
 
 ```text
 a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
@@ -102,7 +94,7 @@ a relationship's column is a column of its related model, as in `TextColumn::rel
 
 </details>
 
-Use a column of the resource model. For related values, select the relationship constructor and its related model’s column.
+Use `Product::name` for the product's own name. To display its category, give `TextColumn::relationship` the relation on the product and the label column on the category, `Product::category` and `Category::name`.
 
 ## Slug spelling
 
@@ -110,10 +102,10 @@ Use a column of the resource model. For related values, select the relationship 
 a resource's slug is one path segment in kebab case, lowercase ASCII letters and digits joined by dashes, such as `blog-posts`
 ```
 
-Declare `slug = "blog-posts"` on the resource rather than an underscore, slash or uppercase spelling. Runtime slugs have a separate [boot diagnostic](boot-resources.md#slug-spelling).
+Set `slug = "blog-posts"` on the resource. Use a single dash between words and keep the whole slug in one path segment. For a slug supplied at runtime, see the [boot diagnostic](boot-resources.md#slug-spelling).
 
 ## See also
 
-- Reference: [Diagnose a failed boot](boot-errors.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- How-to: [Check a release with halogen:doctor](../deployment/doctor.md)
+- **Reference** [Diagnose a failed boot](boot-errors.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **How-to** [Check a release with halogen:doctor](../deployment/doctor.md)

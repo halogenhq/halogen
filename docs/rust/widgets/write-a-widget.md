@@ -11,313 +11,118 @@ prerequisites:
 filament: Widget
 ---
 
-A widget computes content for the acting user and can be placed on several pages without duplicating its query.
-
-Read [Dashboards and widgets](index.md) for the page model. Choose [stats](stats.md), [charts](charts.md) or a [resource table](table-widgets.md) as its content.
+Build a **To ship** widget that counts pending and processing orders and links each count to its list tab. Use the same declaration on a [dashboard](index.md) or a resource page.
 
 ## Generate the declaration
 
-Create a stats overview:
+Generate a stats overview for the shipping queue.
 
 ```sh
 laravel make:halogen-widget OrdersToShip
 ```
 
-The generator exports the widget and registers it on the installed home dashboard. Select one kind:
+The command exports the widget and registers it on the installed home dashboard.
 
-| Flag | Effect |
+| Flag | Result |
 |---|---|
-| `--stats` | Stats overview; the default. |
-| `--chart` | Line chart. |
-| `--table --resource OrderResource` | Table over the named resource. |
-| `--model Order` | Starts counts for stats or a timestamp-based chart. |
-| `--path src/models/order.rs` | Resolves a model not reachable from `src/lib.rs`; requires `--model`. |
-| `--without-dashboard` | Omits dashboard registration. |
-| `--force` | Overwrites the file. |
+| `--stats` | Stats overview, the default |
+| `--chart` | Line chart |
+| `--table --resource OrderResource` | Table for the specified resource |
+| `--model Order` | Model counts or a chart over timestamps |
+| `--path src/models/order.rs` | Find a model outside the module tree. Requires `--model`. |
+| `--without-dashboard` | Skip home registration |
+| `--force` | Replace the file |
 
-A table requires a resource and rejects model/path flags. Inspect the generated query before using its figures for decisions.
+Choose one widget kind. Table generation requires a resource and rejects model and path flags.
 
 ## Compute scoped content
 
-Derive `Widget` to supply a name, then implement its user, filters, content and asynchronous content function:
+Derive `Widget` for the name. Implement the trait with `User`, no filters and `StatsOverviewWidget` content. The async method builds both counts from scoped order queries and links them with `ListUrl<OrderResource>`.
 
-```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
-# use app::*;
-use halogen::Icon;
-use halogen::widgets::{Context, ListUrl, Stat, StatsOverviewWidget, Widget};
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/2]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderStatus, User};
+Aggregates don't infer access from a column. Pass a scoped query to each one. If the panel has no resource for that model, `scope` leaves the builder unchanged.
 
-/// The orders that wait to leave the warehouse, each figure a link to its tab of the list.
-#[derive(Widget)]
-pub struct OrdersToShip;
-
-impl Widget for OrdersToShip {
-    type User = User;
-    type Filters = ();
-    type Content = StatsOverviewWidget;
-
-    const HEADING: Option<&'static str> = Some("To ship");
-
-    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-        let with_status = |status: OrderStatus| {
-            context
-                .scope::<Order>(Order::query())
-                .filter(Order::status.eq(status))
-        };
-        Ok(StatsOverviewWidget::new([
-            Stat::count::<Order>()
-                .query(with_status(OrderStatus::Pending))
-                .label("Pending")
-                .await?
-                .icon(Icon::Clock)
-                .url(ListUrl::<OrderResource>::new().tab("pending").url()?),
-            Stat::count::<Order>()
-                .query(with_status(OrderStatus::Processing))
-                .label("Processing")
-                .await?
-                .icon(Icon::Package)
-                .url(ListUrl::<OrderResource>::new().tab("processing").url()?),
-        ]))
-    }
-}
-# fn main() {}
-```
-
-Pass `context.scope` queries to aggregates. Aggregates don't infer resource scopes from their columns. Without a registered resource for the model, `scope` leaves the query unchanged.
-
-| Context method | Value |
+| Context method | Returns |
 |---|---|
-| `user()` | Acting panel user. |
-| `filters()` | Validated dashboard filters. |
-| `scope::<M>(query)` | Query restricted by the registered model resource. |
-| `table_query()` | Surrounding resource list state, or `None`. |
-| `record_key()` | Edit or View route key, or `None`. |
-| `page()` | Resource page kind, or `None` on dashboards. |
-| `is_panel::<P>()` | Whether this request belongs to panel `P`. |
-| `chart_filter::<F>()` | Chart selection, falling back to its default. |
+| `user()` | Acting user |
+| `filters()` | Validated dashboard input |
+| `scope::<M>(query)` | Builder with the registered resource's restrictions |
+| `table_query()` | Surrounding list state, if present |
+| `record_key()` | Edit or View key, if present |
+| `page()` | Resource page kind or `None` on dashboards |
+| `is_panel::<P>()` | Whether the request belongs to panel `P` |
+| `chart_filter::<F>()` | Selected chart option or its default |
 
-Use `Filters = ()` for resource widgets and dashboards without filters. Override the heading when it depends on context:
+Use `Filters = ()` for resource widgets and unfiltered dashboards. To address the user by name, add this method to the widget implementation.
 
-```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
-# use app::*;
-# use halogen::widgets::{Context, StatsOverviewWidget, Widget};
-# use crate::models::User;
-# #[derive(Widget)]
-# pub struct OrdersToShip;
-# impl Widget for OrdersToShip {
-#     type User = User;
-#     type Filters = ();
-#     type Content = StatsOverviewWidget;
-#     async fn content(_: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-#         Ok(StatsOverviewWidget::new([]))
-#     }
-fn heading(context: &Context<'_, Self>) -> Option<String> {
-    Some(format!("To ship, {}", context.user().name))
-}
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/3]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
 
-The heading runs with the page, before deferred content. Keep expensive data work in `content`.
+The heading runs with the page. Keep expensive queries in `content` so they can load separately.
 
 ## Declare a stable name
 
-The derived name follows the [wire naming rule](../reference/routes.md): `OrdersToShip` becomes `orders-to-ship`. It keys the prop and URL state, such as `orders-to-ship[page]=2`. Override it explicitly when necessary:
+The [naming rule](../reference/routes.md) turns `OrdersToShip` into `orders-to-ship`. The name identifies the prop and URL state such as `orders-to-ship[page]=2`. To retain it when renaming the type, set it explicitly.
 
-```rust,standalone_crate {title="src/admin/widgets/orders_to_ship.rs"}
-# use app::*;
-# use halogen::widgets::{Context, StatsOverviewWidget};
-# use crate::models::User;
-use halogen::widgets::Widget;
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/4]{meta='title="src/admin/widgets/orders_to_ship.rs"'}
 
-#[derive(Widget)]
-#[widget(name = "orders-to-ship")]
-pub struct ShippingQueue;
-# impl Widget for ShippingQueue {
-#     type User = User;
-#     type Filters = ();
-#     type Content = StatsOverviewWidget;
-#     async fn content(_: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-#         Ok(StatsOverviewWidget::new([]))
-#     }
-# }
-# fn main() {}
-```
-
-Names must use lowercase ASCII words and digits joined by single dashes. Invalid names fail compilation. Names must also be distinct within a page.
+Use lowercase ASCII words and digits joined by single dashes. Invalid names fail compilation. Keep names unique within a page.
 
 ## Restrict the audience
 
-Define an ability for figures that only admins may read:
+Define `ReportPolicy::view_revenue` to admit admins.
 
-```rust,standalone_crate {title="src/policies/report.rs"}
-# use app::*;
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/policies/report.rs#widgets/write-a-widget/5]{meta='title="src/policies/report.rs"'}
 
-use crate::models::User;
+Export the policy from `crate::policies`. Apply it to both widgets that include revenue. Leave `OrdersByStatus` available to everyone on the dashboard.
 
-/// What the dashboards show to whom.
-pub struct ReportPolicy;
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/6]{meta='title="src/admin/dashboard.rs"'}
 
-#[policy]
-impl ReportPolicy {
-    pub fn view_revenue(user: &User) -> bool {
-        user.is_admin()
-    }
-}
-# fn main() {}
-```
-
-Apply it to the registration:
-
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-# mod policies {
-#     use app::models::User;
-#     use laravel::auth::policy;
-#     pub struct ReportPolicy;
-#     #[policy]
-#     impl ReportPolicy {
-#         pub fn view_revenue(user: &User) -> bool {
-#             user.is_admin()
-#         }
-#     }
-# }
-use halogen::widgets::Widgets;
-use halogen::{Dashboard, PanelPage};
-
-use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
-use crate::models::User;
-use crate::policies::ReportPolicy;
-
-pub struct ShopDashboard;
-
-impl PanelPage for ShopDashboard {
-    type User = User;
-    const SLUG: &'static str = "";
-}
-
-impl Dashboard for ShopDashboard {
-    type Filters = ();
-
-    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets
-            .add_with::<ShopOverview>(|widget| {
-                widget.eager().visible_for(ReportPolicy::view_revenue)
-            })
-            .add_with::<RevenuePerWeek>(|widget| {
-                widget.visible_for(ReportPolicy::view_revenue)
-            })
-            .add::<OrdersByStatus>()
-    }
-}
-# fn main() {}
-```
-
-Halogen checks visibility before content on full visits and partial reloads. Denied users receive neither schema nor data. A table widget additionally requires its resource's `view_any`.
+Full visits and partial reloads check visibility before computing content. Denied users receive neither schema nor data. A [table widget](table-widgets.md) also checks `view_any`.
 
 ## Place and load a widget
 
-| Registration method | Effect |
+| Registration option | Effect |
 |---|---|
-| `visible_for(ability)` | Authorizes before sending content. |
-| `eager()` | Computes content in the initial response. |
-| `poll(Duration)` | Reloads periodically, pausing during writes. |
-| `live::<Model>()` | Refreshes after resource broadcasts. |
-| `cache(fresh, stale)` | Uses fresh data, then stale data while recomputing. |
-| `column_span(n)`, `column_span_full()` | Sets the grid span. |
-| `visible_from(ContainerSize)` | Hides below a container width. |
-| `placeholder_height(pixels)` | Reserves loading space. |
-| `on(WidgetPage)` | Selects resource page kinds; repeat for several kinds. |
+| `visible_for(ability)` | Check access before loading |
+| `eager()` | Include data in the initial response |
+| `poll(Duration)` | Refresh periodically between writes |
+| `live::<Model>()` | Refresh on resource broadcasts |
+| `cache(fresh, stale)` | Serve cached data while refreshing stale values |
+| `column_span(n)`, `column_span_full()` | Choose grid width |
+| `visible_from(ContainerSize)` | Hide below a container width |
+| `placeholder_height(pixels)` | Reserve space during loading |
+| `on(WidgetPage)` | Select one resource page kind per call |
 
-Most widgets defer data into separate requests. Charts wait until visible and load their drawing code then. Eager content delays the initial response. A content failure stays inside the widget with a retry control.
+Most content loads in a separate request. [Charts](charts.md) wait until visible to load their data and drawing code. A failed request leaves a retry control in that widget.
 
-Responsive hiding isn't authorization. Hidden stats and tables can still load; a hidden chart waits for visibility unless eager.
+Responsive hiding can still load stats and tables. Use an ability to restrict private content.
 
 ## Keep content current
 
-Use live updates with a polling fallback:
+This registration combines order broadcasts with a one-minute polling fallback. The local widget returns an empty overview. Use the same `add_with` call with the counts defined above in your dashboard's `widgets` method.
 
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-# use halogen::widgets::{Context, StatsOverviewWidget, Widget, Widgets};
-# use crate::models::User;
-# #[derive(Widget)]
-# pub struct OrdersToShip;
-# impl Widget for OrdersToShip {
-#     type User = User;
-#     type Filters = ();
-#     type Content = StatsOverviewWidget;
-#     async fn content(_: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-#         Ok(StatsOverviewWidget::new([]))
-#     }
-# }
-use std::time::Duration;
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/7]{meta='title="src/admin/dashboard.rs"'}
 
-use crate::models::Order;
-
-# fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-widgets.add_with::<OrdersToShip>(|widget| {
-    widget.live::<Order>().poll(Duration::from_secs(60))
-})
-# }
-# fn main() {}
-```
-
-Connected live subscriptions replace polling. Without a connected Reverb server, the polling interval applies. A resource subscription requires `view_any`. Partial reloads request the widget prop and retain surrounding form and table state. Table widgets follow their own resource automatically.
+A connected Reverb subscription replaces polling and requires `view_any`. A partial reload fetches the widget prop while keeping form and table state. Table widgets follow their own resource automatically.
 
 ## Cache expensive queries
 
-Set fresh and stale durations:
+In the dashboard, register `RevenuePerWeek` with ten minutes of freshness and a one-hour cache window.
 
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-# use halogen::widgets::Widgets;
-# use crate::admin::widgets::RevenuePerWeek;
-# use crate::models::User;
-use laravel::time::ToSpan;
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/8]{meta='title="src/admin/dashboard.rs"'}
 
-# fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-widgets.add_with::<RevenuePerWeek>(|widget| widget.cache(10.minutes(), 1.hour()))
-# }
-# fn main() {}
-```
-
-This serves fresh content for ten minutes and stale content while recomputing for the rest of the hour. Keys include widget type, user, tenant, validated filters, surrounding record or table state and widget URL state. Cached figures aren't shared between users.
+During the rest of the hour, users can see stale data while the query runs again. The key includes widget type, user, tenant, validated filters, record or table context and widget URL state.
 
 ## Place content beside records
 
-Resource header and footer hooks register the same widget types:
+In `OrderResource::header_widgets`, add `OrdersByStatus` to List alone. Keep the required rule for the order number in your form.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-use halogen::widgets::{WidgetPage, Widgets};
+::include[../../../rust/examples/shop/src/docs/widgets/write_a_widget.rs#widgets/write-a-widget/9]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::admin::widgets::OrdersByStatus;
-use crate::models::{Order, OrderPolicy, User};
+Without `on`, the widget appears on List, Edit and View. Overlapping header and footer registrations fail boot. See [resource context](../resources/widgets.md) for record keys and list filters.
 
-#[halogen::resource(model = Order, policy = OrderPolicy)]
-impl OrderResource {
-#     fn form(form: Form<Order>) -> Form<Order> {
-#         form.components((TextInput::new(Order::number),))
-#     }
-#     fn table(table: Table<Order>) -> Table<Order> {
-#         table.columns((TextColumn::new(Order::number),))
-#     }
-    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add_with::<OrdersByStatus>(|widget| widget.on(WidgetPage::Index))
-    }
-}
-# fn main() {}
-```
-
-Without `on`, a resource widget appears on List, Edit and View. Restrict it when its content requires record or table context. Overlapping header/footer placement fails boot. [Resource widgets](../resources/widgets.md) covers contextual queries.
-
-For custom drawing, return serializable content implementing `CustomWidget` and register its component through an asset module. The component receives the content as `data`; the [server integration guide](../extending/custom-components.md) covers registration.
+For custom drawing, implement `CustomWidget` on serializable content. [Register its component](../extending/custom-components.md) in your asset module. It receives the content as `data`.
 
 ## Troubleshooting
 
@@ -327,7 +132,7 @@ For custom drawing, return serializable content implementing `CustomWidget` and 
 the widget `orders-to-ship` is added twice
 ```
 
-Register each widget once in a page's list.
+Keep one registration of the widget in the page's list.
 
 ### Shared name
 
@@ -335,8 +140,7 @@ Register each widget once in a page's list.
 the widgets `crate::admin::widgets::OrdersToShip` and `crate::reports::OrdersToShip` share the name `orders-to-ship`: declare another for one of them with `#[widget(name = "..")]`
 ```
 
-Declare distinct names for different widget types on one page. A type that implements `Widget` without deriving its name also fails compilation. Visibility assertions help distinguish a denied widget from one waiting to load.
-
+Assign distinct names with `#[widget(name = "..")]`. Implementing the trait without deriving the widget name also fails compilation. Test visibility separately from deferred loading.
 
 ## See also
 

@@ -13,61 +13,19 @@ filament: Section
 roadmap: [P32]
 ---
 
-`Section` gives a group a heading, `Fieldset` gives it a legend, and `Group` arranges children without a frame.
+Use a `Section` for a heading and controls, a `Fieldset` for a legend or a `Group` to arrange fields without a frame.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."}
-# use app::*;
-use halogen::form::{
-    ContainerSize, DateTimePicker, Flex, Form, Section, Select, TextInput, Textarea,
-    ToggleButtons,
-};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasColor, HasIcon, HasOptions, Icon};
+In `OrderResource::form`, split the work between **Order** and **Status**. The first section gives its fields two columns and lets notes take a full row. The second uses `OrderStatus` for a single column of buttons above the shipment date.
 
-use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."'}
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((Flex::new().from(ContainerSize::Xl3).schema((
-            Section::new("Order").columns(2).schema((
-                TextInput::new(Order::number).prefix("#").required().unique(),
-                Select::relationship(Order::customer_id, Customer::name).required(),
-                TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-                TextInput::new(Order::shipping_country).required().max_length(100),
-                DateTimePicker::new(Order::placed_at).required(),
-                Textarea::new(Order::notes).rows(3).column_span_full(),
-            )),
-            Section::new("Status")
-                .icon(Icon::Truck)
-                .without_grow()
-                .schema((
-                    ToggleButtons::new(Order::status)
-                        .options(OrderStatus::options())
-                        .colors(OrderStatus::colors())
-                        .icons(OrderStatus::icons())
-                        .columns(1),
-                    DateTimePicker::new(Order::shipped_at),
-                )),
-        )),))
-    }
+**Binds to:** The child fields or entries. Grouping them leaves their values on `Order`. The resource uses `OrderPolicy` and makes the order number searchable.
 
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
+**Compiles only on:** Children that implement the form or infolist component trait for the enclosing model.
 
-**Binds to:** child fields or entries of the containing model. **Compiles only on:** children implementing the form or infolist's component trait. Ordinary groups carry no stored value and do not change a child's type.
-
-Page sections form cards. Nested sections stay within their existing card; modal forms omit the outer card treatment.
+At 48rem the [Flex row](grid-and-flex.md#flex-rows) puts **Status** beside **Order**. A top-level page section has its own card. Nested sections share the outer card, and modal forms omit that frame.
 
 ## Options
 
@@ -94,372 +52,187 @@ Page sections form cards. Nested sections stay within their existing card; modal
 | [Related record](#groupbelongs_to) | `Group::belongs_to / Fieldset::has_one` | Typed relation | Edit a singular related record. |
 | [Deferred entries](#lazy) | `lazy` | Flag | Load an infolist section when visible. |
 
-Section-only appearance and action options don't apply to Fieldset or Group. The shared field placement rules are in [Field basics](../forms/field-basics.md).
+Appearance and action settings on `Section` apply to the section itself. For options on individual fields, see [Field basics](../forms/field-basics.md).
 
 ## Construction
 
-
 ### Construction [#new]
 
-`Section::new` takes a heading; `Fieldset::new` takes a legend. `Group::new()` is unlabelled.
+Pass the heading to `Section::new` or the legend to `Fieldset::new`. `Group::new` takes no arguments.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.new).
 
 ### Children [#schema]
 
-`schema` appends children. Use a mixed tuple of up to 32 component types, an array or a vector.
+Call `schema` to append children to any of the three layouts. A tuple accepts up to 32 mixed components. Use a vector or array for components of one type.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.schema).
 
 ## Section appearance
 
+These `Form<Customer>` variations use the same email and phone fields. Choose the treatment that suits the surrounding form.
 
 ### Description [#description]
 
-Place supporting text below the heading.
+`Section::description` explains why the shop needs contact details. The text sits between **Contact** and its inputs.
 
-```rust,standalone_crate {preview="A Contact section with a description above Ethan Carter’s Email and Phone inputs."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact")
-        .description("Where the shop reaches the customer about an order.")
-        .schema((
-            TextInput::new(Customer::email).email(),
-            TextInput::new(Customer::phone).tel(),
-        )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/2]{meta='preview="A Contact section with a description above Ethan Carter’s Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.description).
 
 ### Heading icon [#icon]
 
-Place an icon before the heading. Keep the heading text descriptive.
+`Section::icon` places `halogen::Icon::Mail` before **Contact**. Keep the heading meaningful on its own.
 
-```rust,standalone_crate {preview="A Contact section with a mail icon before its heading above Email and Phone inputs."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").icon(halogen::Icon::Mail).schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/3]{meta='preview="A Contact section with a mail icon before its heading above Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.icon).
 
 ### Heading aside [#aside]
 
-Move the heading and description beside the fields from 48rem of section width. At narrower widths they remain above.
+Use this section in the customer form's `components` tuple. `Section::aside` puts the heading and description beside the fields at 48rem of section width. Below that they sit above the fields.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-Section::new("Contact")
-    .description("Where the shop reaches the customer about an order.")
-    .aside()
-    .schema((
-        TextInput::new(Customer::email).email().required().unique(),
-        TextInput::new(Customer::phone).tel().max_length(32),
-    ))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/4]
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.aside).
 
 ### Compact spacing [#compact]
 
-Reduce padding and gaps inside the section.
+`Section::compact` reduces the padding around **Contact** and the gaps between its fields.
 
-```rust,standalone_crate {preview="A Contact section with compact spacing around Ethan Carter’s Email and Phone inputs."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").compact().schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/5]{meta='preview="A Contact section with compact spacing around Ethan Carter’s Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.compact).
 
 ### Secondary surface [#secondary]
 
-Use an inset surface for supporting content outside another card.
+`Section::secondary` gives **Contact** an inset background. Use it for supporting information outside another card.
 
-```rust,standalone_crate {preview="A Contact section on an inset surface containing Ethan Carter’s Email and Phone inputs."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").secondary().schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/6]{meta='preview="A Contact section on an inset surface containing Ethan Carter’s Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.secondary).
 
 ### Collapsing [#collapsible]
 
-Add a toggle and start expanded. Collapsing hides presentation; it does not remove values from submission.
+`Section::collapsible` adds a toggle and opens **Contact** by default. Folding the section leaves email and phone in the submission.
 
-```rust,standalone_crate {preview="An expanded Contact section with a collapse button above Email and Phone inputs."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").collapsible().schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/7]{meta='preview="An expanded Contact section with a collapse button above Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsible).
 
 ### Initial collapse [#collapsed]
 
-Add a toggle and start folded. Validation errors open the section holding the invalid field.
+`Section::collapsed` starts with only the heading and toggle visible. If validation fails on email or phone, the section opens to reveal the error.
 
-```rust,standalone_crate {preview="A collapsed Contact section showing only its heading and expand button, its Email and Phone fields folded away."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").collapsed().schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/8]{meta='preview="A collapsed Contact section showing only its heading and expand button, its Email and Phone fields folded away."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsed).
 
 ### Remembered collapse [#persist_collapsed]
 
-Remember the user’s collapsed choice in the browser. Use distinct section headings to distinguish state.
+`Section::persist_collapsed` lets the browser remember the user's choice. Give sections distinct headings so each can keep its own state.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.persist_collapsed).
 
 ### Header actions [#header_actions]
 
-In a form, pass `Actions<M>` to place typed form actions beside the heading, which run on the form's state. They retain their own authorization and input handling. In an infolist, pass `InfolistActions<M>`, whose `add::<A>()` names one of the resource's record actions and whose `add_url` takes a `UrlAction<M>`: each button runs on the record that the View page shows and appears as the record offers the action to the user. [Entry basics](../infolists/entry-basics.md#sectionheader_actions) has the infolist's sample.
+In a form, `Section::header_actions` takes `Actions<M>`. The controls beside the heading act on the form's state. Each action checks access and handles its own input.
+
+For a View page, pass `InfolistActions<M>`. Use `add::<A>()` for a resource action or `add_url` for a `UrlAction<M>`. The record determines which actions the user can see. See [infolist header actions](../infolists/entry-basics.md#sectionheader_actions).
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.header_actions).
 
 ## Fieldsets and unframed groups
 
-A fieldset supplies a legend for its related fields:
+Place this fieldset in the customer form to give the two inputs a common legend. Email remains required and unique. Phone accepts up to 32 characters.
 
-```rust,standalone_crate {preview="A Contact fieldset framing Ethan Carter’s Email and Phone inputs side by side under its legend."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-Fieldset::new("Contact").schema((
-    TextInput::new(Customer::email).email().required().unique(),
-    TextInput::new(Customer::phone).tel().max_length(32),
-))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/9]{meta='preview="A Contact fieldset framing Ethan Carter’s Email and Phone inputs side by side under its legend."'}
 
 ### Borderless fieldset [#without_border]
 
-Keep the legend and grouping while removing its enclosing border.
+`Fieldset::without_border` keeps **Contact** as the legend and removes the line around the fields.
 
-```rust,standalone_crate {preview="A Contact legend above Email and Phone inputs without an enclosing fieldset border."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Fieldset::new("Contact").without_border().schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/10]{meta='preview="A Contact legend above Email and Phone inputs without an enclosing fieldset border."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Fieldset.html#method.without_border).
 
-An unframed group can apply one expression to several children:
+When the group needs only a condition, use `Group`. This order form keeps the status selector visible. Selecting **Shipped** reveals the required shipment date.
 
-```rust,standalone_crate {preview="A Shipped status select above a required Shipped at picker."}
-# use app::*;
-use crate::models::Order;
-use halogen::form::*;
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((
-        Select::new(Order::status).enum_options(),
-        Group::new()
-            .visible_when(field(Order::status).eq("shipped"))
-            .schema((DateTimePicker::new(Order::shipped_at).required(),)),
-    ))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/11]{meta='preview="A Shipped status select above a required Shipped at picker."'}
 
 ### Fixed aside [#without_grow]
 
-A Group or Section inside Flex can reserve a 20rem aside instead of sharing available space.
+Use `Section::without_grow` as in **Status**, or `Group::without_grow` for an unframed stack. In a `Flex` row either one reserves 20rem.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Group.html#method.without_grow).
 
 ## Columns and restrictions
 
-
 ### Columns [#columns]
 
-An explicit child grid gives fields one-column spans by default. A Section without columns inherits the form grid and full-row spans. Fieldset defaults to up to two columns; Group defaults to one.
+A section inherits the form's grid and full-row spans. A fieldset fits up to two columns and a group starts with one. Calling `Section::columns` gives each child a span of one. These two inputs share a row when space allows.
 
-```rust,standalone_crate {preview="A Contact section with Ethan Carter’s Email and Phone inputs in two columns."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").columns(2).schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/12]{meta='preview="A Contact section with Ethan Carter’s Email and Phone inputs in two columns."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.columns).
 
 ### Inline labels [#inline_label]
 
-Put labels beside controls when each field has at least 24rem. Narrower fields keep stacked labels.
+With `Section::inline_label`, each contact field puts its label beside the input at 24rem of field width. Narrower fields keep it above.
 
-```rust,standalone_crate {preview="A Contact section with Email and Phone labels beside their inputs."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((Section::new("Contact").inline_label().schema((
-        TextInput::new(Customer::email).email(),
-        TextInput::new(Customer::phone).tel(),
-    )),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/13]{meta='preview="A Contact section with Email and Phone labels beside their inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.inline_label).
 
 ### Grid placement [#column_span]
 
-Set a parent-grid span with `column_span`, or fill the row with `column_span_full`. `column_start` and `column_order` accept responsive values. Visual order does not change keyboard order. See [grid placement](grid-and-flex.md#grid-placement).
+`column_span` and `column_span_full` size the layout in its parent. `column_start` and `column_order` can vary with width. Keyboard navigation follows declaration order. See [Grid placement](grid-and-flex.md#grid-placement).
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.column_span).
 
 ### Visibility [#visibility]
 
-`hidden_on` takes an operation; `visible_when` and `hidden_when` take expressions; `visible_for` takes an ability. These rules propagate to children. Denied or hidden fields are neither validated nor written. An empty visible group disappears.
+Use `hidden_on` for an operation, `visible_when` or `hidden_when` for an expression and `visible_for` for an ability. Children inherit these conditions. The server skips hidden or denied fields when validating and writing. The layout disappears when no children remain visible.
 
-In an infolist, `visible_for` and `visible_with`, which takes a closure over the record, decide on the server whether the layout shows: a layout that either hides leaves the View page with its entries' values and its header actions. [Entry basics](../infolists/entry-basics.md#sectionvisible_with) has the infolist's sample.
+In an infolist, combine `visible_for` with a `visible_with` closure over the record. If either check hides the layout, the server omits its entry values and header actions too. See [entry visibility](../infolists/entry-basics.md#sectionvisible_with).
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_for).
 
 ## Section saves
 
-
 ### Footer actions [#footer_actions]
 
-A footer takes form actions or `[SaveSectionAction]`. A section save validates and writes only its fields; other invalid fields do not block it. Resource update authorization still runs.
+`Section::footer_actions` accepts form actions or a section save. To save the status independently on Edit, use this **Status** section in the order form. Import `SaveSectionAction` from `halogen::action`.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::form::*;
-use halogen::action::SaveSectionAction;
-use halogen::{HasOptions, Icon};
+::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/14]
 
-use crate::models::{Order, OrderStatus};
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-
-Section::new("Status")
-    .icon(Icon::Truck)
-    .footer_actions([SaveSectionAction])
-    .schema((
-        ToggleButtons::new(Order::status).options(OrderStatus::options()),
-        DateTimePicker::new(Order::shipped_at),
-    ))
-# ,)) }
-# fn main() {}
-```
+The resource checks update access. Only the submitted section's fields take part in validation and the write. An invalid total elsewhere in the form won't block a status change.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.footer_actions).
 
 ## Related records
 
-
 ### Related record [#groupbelongs_to]
 
-`Group::belongs_to` and `Fieldset::has_one` take typed singular relations and build a nested `Form<Related>`. Use the related model’s columns inside that form.
+Use `Group::belongs_to` or `Fieldset::has_one` to edit one related record. In the order form, `Order::customer` gives the closure a `Form<Customer>`. Bind both inputs to `Customer` columns inside it.
 
-```rust,ignore
-Group::belongs_to(Order::customer).schema(|customer: Form<Customer>| {
-    customer.columns(2).components((
-        TextInput::new(Customer::email).email().required(),
-        TextInput::new(Customer::phone).tel().max_length(32),
-    ))
-})
-```
+::include[../../../rust/examples/shop/samples/roadmap/layouts/section-and-fieldset.rs#layouts/section-and-fieldset/15]
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Group.html#method.belongs_to).
 
 ### Deferred entries [#lazy]
 
-On an infolist, `lazy()` loads entries once the section is visible. Its heading-derived key follows the contract naming rule. Keep headings distinct when they identify deferred props.
+On an infolist, `Section::lazy` requests the section's entries when it scrolls into view. The prop `lazyEntries.<key>` uses the heading in kebab case. Choose distinct headings for deferred sections.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.lazy).
 
 ## Testing
 
-Check saves and denied fields through [form tests](../testing/forms.md), then inspect collapse and responsive states in the browser:
+`the_status_saves_alone` acts as staff and sends only `Order::status` to the order's update route. `_section=1` selects a partial save. The test checks the redirect back to Edit and reads the stored status by ID.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, OrderStatus, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/16]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn the_status_saves_alone(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = Order::factory().create().await?;
-
-    app.halogen()
-        .query([("_section", 1)])
-        .update::<OrderResource>(
-            &order.number,
-            FormData::new().set(Order::status, OrderStatus::Processing),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_redirect_contains("/edit");
-    app.assert_database_has("orders", json!({ "id": order.id, "status": "processing" }))
-        .await;
-    Ok(())
-}
-```
+Use a browser test for the footer button and for sections that open on validation errors.
 
 ## See also
 

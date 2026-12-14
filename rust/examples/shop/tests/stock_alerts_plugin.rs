@@ -1,7 +1,8 @@
-//! The Stock alerts plugin conforms to the panel's plugin contract, which the panel's boot checks, its
-//! notice's props are what their schema describes, and its list of the products that run low downloads
-//! for the admins alone.
+//! The Stock alerts plugin conforms to the panel's plugin contract, which the panel's
+//! boot checks, its notice's props are what their schema describes, and its list of the
+//! products that run low downloads for the admins alone.
 
+//#region plugins/build/7
 use app::admin::plugins::StockAlerts;
 use app::models::{Product, User};
 use halogen::testing::prelude::*;
@@ -14,8 +15,12 @@ fn stock_alerts_conforms() {
     assert_plugin_conforms::<User, StockAlerts, React>();
 }
 
+/// The active products with fewer than 10 units, fewest first: one with 3 and the seed's
+/// studio headphones, which only an admin may download.
 #[laravel::test]
-async fn admins_download_the_products_that_run_low(app: Application) -> laravel::Result<()> {
+async fn admins_download_the_products_that_run_low(
+    app: Application,
+) -> laravel::Result<()> {
     let low = create!(Product::factory() { stock: 3 }).await?;
     create!(Product::factory() { stock: 40 }).await?;
 
@@ -28,17 +33,30 @@ async fn admins_download_the_products_that_run_low(app: Application) -> laravel:
         .await
         .assert_forbidden();
     let admin = User::factory().create().await?;
-    let download = app.get("/admin/stock-alerts/low-stock").acting_as(&admin).await;
+    let download = app
+        .get("/admin/stock-alerts/low-stock")
+        .acting_as(&admin)
+        .await;
     download.assert_ok();
-    assert_eq!(download.header("content-type"), Some("text/csv; charset=utf-8"));
-    assert_eq!(download.text(), format!("sku,name,stock\n{},{},3\n", low.sku, low.name));
+    assert_eq!(
+        download.header("content-type"),
+        Some("text/csv; charset=utf-8")
+    );
+    assert_eq!(
+        download.text(),
+        format!(
+            "sku,name,stock\n{},{},3\nAUD-1003,Studio Monitor Headphones,8\n",
+            low.sku, low.name
+        )
+    );
     Ok(())
 }
 
+/// The seed's studio headphones are the one product that runs low.
 #[laravel::test]
-async fn the_notice_counts_the_products_that_run_low(app: Application) -> laravel::Result<()> {
-    create!(Product::factory() { stock: 3 }).await?;
-    create!(Product::factory() { stock: 40 }).await?;
+async fn the_notice_counts_the_products_that_run_low(
+    app: Application,
+) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
 
     let props = app
@@ -53,5 +71,10 @@ async fn the_notice_counts_the_products_that_run_low(app: Application) -> larave
         .await;
     assert_eq!(props["count"], 1);
     assert_eq!(props["threshold"], 10);
+    assert_eq!(
+        props["url"],
+        "http://localhost/admin/stock-alerts/low-stock"
+    );
     Ok(())
 }
+//#endregion plugins/build/7

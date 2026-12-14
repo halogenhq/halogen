@@ -10,142 +10,58 @@ prerequisites:
   - testing/set-up
 ---
 
-Check the form offered to each role, then submit input to prove the server enforces the same rules. Start with [resource requests](resources.md).
+Test a form as the user who fills it out. Open the [resource page](resources.md) to inspect the fields and their state. Send a separate request to check which values the server writes.
 
 ## Assert on the fields
 
-Use typed field assertions after `assert_halogen()`. Check presence, labels, state and validation rules on Create and Edit. A field’s default is a Create concern; its stored state is an Edit concern.
+Visit Create as an admin. Shop's product form should include the SKU and category fields and show the featured toggle. Check the SKU's rules on the field itself.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::User;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/forms.rs#testing/forms/1]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn a_sku_is_required_and_short(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
+`form_field("sku")` returns the field props. The test reads `required` and `maxLength` to check the 32-character limit. Check initial values on Create and stored values on Edit.
 
-    let page = app
-        .halogen()
-        .create::<ProductResource>()
-        .acting_as(&admin)
-        .await
-        .assert_halogen();
-    page.assert_form_field_exists("sku")
-        .assert_form_field_exists("category_id")
-        .assert_form_field_visible("featured");
-    let sku = page.form_field("sku");
-    assert_eq!(sku["required"], true);
-    assert_eq!(sku["maxLength"], 32);
-    Ok(())
-}
-```
+For [validation](../forms/validation.md) without a save, send a `precognitive()` request. Check the result with `assert_precognition_valid` or `assert_precognition_invalid`.
 
 ## Check hidden, disabled and read-only fields
 
-Hidden, disabled and read-only fields have different submission behavior. Test their schema and send a forged value to verify storage. A field excluded by `visible_for` is absent: use `assert_form_field_does_not_exist`, rather than a hidden-field assertion.
+A hidden field can still appear in the schema. When `visible_for` removes a field entirely, use `assert_form_field_does_not_exist`. For a disabled or read-only field, try to change it in a submission. Fetch the record again and check its stored value.
 
 ## Change a live field
 
-Build `form_state::<R>(input)`, call `set(column, value)`, then authenticate. Add `record(key)` for Edit. `assert_set`, `assert_not_set` and `patch` inspect the returned values and field states; no record is saved.
+Give `form_state::<R>(input)` the original form state. Change a field with `set(column, value)`. For Edit, select `record(key)`. Send the request as the user and inspect the patch with `assert_set`, `assert_not_set` or `patch`. The hook leaves storage alone.
 
-The endpoint returns `403` for denied writes and `404` for absent hooks, fields or scoped records. It shares the live-validation rate limit. Browser-derived slugs need browser tests because `derive_from` runs there.
+A denied write returns `403`. A missing hook, missing field or unreachable record returns `404`. The endpoint shares the live validation rate limit. Check a slug from `derive_from` [in the browser](browser-tests.md).
 
 ## Fetch a relationship select's options
 
-Call `options::<R>(field)` after `search` and read the typed options with `assert_options()`. Related scopes and tenant ownership still apply. Add `record` to the query for an Edit context, and `parent` or repeated `parent[]` for dependent choices.
+Create Mai and Sam with `create!`. As staff, search for `mai` on the order form's `customer_id` select. The test imports `SelectOption` from `halogen::schema` to compare the full result with one option.
 
-`filter_options::<R>(filter)` tests relationship filters. Send `values[]` to resolve selected labels. Hidden or uneditable fields return `403`; unsupported fields return `404`.
+::include[../../../rust/examples/shop/tests/docs/testing/forms.rs#testing/forms/2]{meta='title="tests/orders.rs"'}
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Customer, User};
-use halogen::schema::SelectOption;
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+The value is Mai's ID as a string. The label is her name. Both the related resource's scope and the tenant restrict the choices.
 
-#[laravel::test]
-async fn the_customer_select_finds_a_customer_by_name(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let mai = create!(Customer::factory() { name: "Mai Pham" }).await?;
-    create!(Customer::factory() { name: "Sam Rivera" }).await?;
-
-    let options = app
-        .halogen()
-        .search("mai")
-        .options::<OrderResource>("customer_id")
-        .acting_as(&staff)
-        .await
-        .assert_options();
-    assert_eq!(options, [SelectOption::new(mai.id.to_string(), "Mai Pham")]);
-    Ok(())
-}
-```
+Send `record` for Edit. For dependent options use `parent` or repeated `parent[]`. Resolve selected labels with `values[]`. Table filters use `filter_options::<R>`. Expect `403` for a hidden or uneditable field and `404` for one without option support.
 
 ## Create and edit the related record in place
 
-Load modal forms with `option_form` and `edit_option_form`; save with `create_option` and `update_option`, using the related model’s `FormData`. `assert_option_form()` reads the heading, resource, form, record and selected labels.
+Open the modal with `option_form` or `edit_option_form`. Use `assert_option_form()` to inspect the heading, resource, form, record and labels. Submit the related model's `FormData` with `create_option` or `update_option`.
 
-These writes use the related resource’s policy, validation and hooks. Success flashes `option.value` and `option.label`. JSON validation failures return `422`; policy denials return `403`, and scoped-out records return `404`.
+Check the related resource's policy, validation and hooks. A successful submission flashes `option.value` and `option.label`. Invalid JSON input gives `422`, a refusal gives `403` and a record outside the scope gives `404`.
 
 ## Upload a file
 
-Fake the destination disk, upload an attachment, then pass `assert_upload_token()` into the save. Carry the upload response’s cookies: tokens belong to their session and expire after a day. Check the saved path and file existence.
+Fake the public disk. Upload an 800 by 800 image from `Attachment::fake_image` with `edit_upload`. Use the product slug in both requests and carry the upload cookies into the save.
 
-Use dotted paths for repeater or builder files, then place the token inside the submitted item. Anonymous uploads return `401`, denied writes `403`, unknown fields or scoped records `404`, and invalid files `422` on `file`. Tokens from another field and paths not owned by the record fail save validation.
+::include[../../../rust/examples/shop/tests/docs/testing/forms.rs#testing/forms/3]{meta='title="tests/products.rs"'}
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::http::client::Attachment;
-use laravel::storage;
-use laravel::testing::prelude::*;
+`assert_upload_token()` supplies the token for the `laravel::db::Json` list. The example sends the images field alone. For Shop's full Edit form, include the product's name, slug, SKU, price and category in the update too. After saving, read the stored path, check its `products/` prefix and look for the file on the fake disk.
 
-#[laravel::test]
-async fn an_admin_adds_a_photo_to_a_product(app: Application) -> laravel::Result<()> {
-    let public = storage::fake("public")?;
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
+An upload token belongs to one session and expires after a day. For a nested field, upload to its dotted path and put the token inside the item. Try a token from another field and a stored path the record doesn't own. Both saves should fail.
 
-    let uploaded = app
-        .halogen()
-        .edit_upload::<ProductResource>(
-            &product.slug,
-            "images",
-            Attachment::fake_image("aria.png", 800, 800),
-        )
-        .acting_as(&admin)
-        .await;
-    let token = uploaded.assert_upload_token();
-
-    app.halogen()
-        .update::<ProductResource>(
-            &product.slug,
-            FormData::new().set(Product::images, Json(vec![token])),
-        )
-        .acting_as(&admin)
-        .with_cookies_from(&uploaded)
-        .await
-        .assert_redirect();
-
-    let images = Product::find_or_fail(product.id)
-        .await?
-        .images
-        .expect("the product's photos");
-    assert!(images.0[0].starts_with("products/"), "{:?}", images.0);
-    public.assert_exists(&images.0[0]).await;
-    Ok(())
-}
-```
+Check anonymous requests (`401`), denied access (`403`), unknown fields or unreachable records (`404`) and invalid files (`422` on `file`).
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

@@ -10,50 +10,25 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Separate files you publish from uploads and generated files that require authorization. Configure disks through the [framework filesystem guide](https://laravel.com/rust/docs/0.x/filesystem) before selecting them on the panel.
+Keep working files private while publishing the photos your storefront needs. Define the disks in [Laravel for Rust](https://laravel.com/rust/docs/0.x/filesystem), then choose where each file goes before and after a save.
 
 ## Choose a disk for each kind of file
 
-A field’s disk holds retained files. The panel’s files disk stages uploads and holds generated work; action-level `file_disk` can select another destination for exports or imports. An authorized save moves the pending upload to its field destination.
+An upload waits on the panel's files disk until an authorized write claims its token. The field determines the final destination. In this `ProductResource`, the form accepts up to eight images under `products` on the public disk. The table displays the product name.
 
-Private preview URLs last 30 minutes. Field visibility chooses URL generation, not bucket permissions. Keep record-view authorization on download and open links.
+::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/1]{meta='title="src/admin/resources/products.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{FileUpload, Form, TextInput};
-use halogen::table::{Table, TextColumn};
-
-use crate::models::{Product, ProductPolicy};
-
-#[halogen::resource(model = Product, policy = ProductPolicy)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required(),
-            FileUpload::new(Product::images)
-                .image()
-                .disk("public")
-                .directory("products")
-                .max_files(8),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name),))
-    }
-}
-# fn main() {}
-```
-
-| File kind | Disk selection | Access |
+| File | Disk | How the user reaches it |
 |---|---|---|
-| Files retained by a field | `FileUpload::disk(..)`, otherwise the application default | `public` uses plain URLs; other disks use signed URLs unless field visibility overrides that choice. |
-| Uploads awaiting a save, page submission or action | `Panel::files_disk(..)`, otherwise the application default | An authorized operation takes the matching upload token. |
-| Queued exports and failed import rows | The action's `file_disk(..)`, otherwise the panel's files disk | The requesting user downloads through the panel's authorization checks. |
+| Saved field value | `FileUpload::disk` or the application default | Plain URLs on `public`, signed URLs elsewhere unless field visibility overrides the choice. |
+| Pending upload | `Panel::files_disk` or the application default | The matching save, page submission or action claims the token. |
+| Queued export or failed import rows | The operation's `file_disk` or the panel files disk | The panel checks the requesting user's access. |
+
+Private preview links last 30 minutes. Field visibility controls URL generation. Configure bucket permissions separately and check record access on open and download links.
 
 ## Keep files off the server's own disk
 
-Disposable local storage cannot preserve files across releases or share them with workers. Select durable shared storage for every server and worker. For S3-compatible storage, enable the framework’s `s3` feature and configure private credentials and bucket access. Give published images a separate public disk.
+Choose durable storage that all servers and workers can read. Replacing an instance can erase files on its local filesystem. For S3-compatible storage, enable the framework's `s3` feature and configure credentials for a private bucket.
 
 ```ini {title=".env"}
 FILESYSTEM_DISK=s3
@@ -63,88 +38,51 @@ AWS_DEFAULT_REGION=eu-west-1
 AWS_BUCKET=shop-private
 ```
 
+Keep published catalog media on its own disk. Move existing files when you change the storage behind a disk.
+
 ## Keep the files disk private
 
-Select a private disk with `files_disk`. Boot checks reject unknown disks and identifiable public storage, including public-backed read-through disks. The check covers export and import disk overrides too.
+`Panel::files_disk` overrides the application default. This alternative selects `local` explicitly. In a multi-server deployment, mount shared private storage there or use the private bucket above.
 
-Halogen cannot inspect an S3 bucket policy. Verify it separately. `allow_public_files_disk()` bypasses privacy checks and lets anyone holding a public URL download the file; the doctor reports this opt-out and probes write/delete access.
+::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/3]{meta='title="src/admin/mod.rs"'}
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .files_disk("local")
-}
-# fn main() {}
-```
+Boot checks reject unknown disks and disks Halogen recognizes as public, including read-through disks backed by public storage. The checks also apply to export and import overrides. Selecting `public` for working files produces this error.
 
 ```text
 the panel at `/admin` can't boot:
 - the panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`
 ```
 
+Verify S3 bucket policy separately. `allow_public_files_disk()` bypasses the privacy check. Anyone with a public URL can then fetch its file. [The doctor](doctor.md) flags the opt-out and tests write and delete access.
+
 ## Limit what users upload
 
-Configure field size rules and optionally cap pending bytes per user. The server validates content during upload and again when the write claims its token. Tokens bind the file to its destination. Unclaimed uploads are pruned after a day.
+Set field limits for individual files and a panel quota for uploads awaiting a save. This panel caps each user's pending data at 200 MiB.
 
-The request-body default is 16 MiB, upload rate is 60 files per user per minute, and pending bytes are uncapped until configured. Exceeded quotas return `422` on the file; rate limits return `429`.
+::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/5]{meta='title="src/admin/mod.rs"'}
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .max_pending_upload_bytes(200 * 1024 * 1024)
-}
-# fn main() {}
-```
-
-| Limit | Default | Configuration or response |
+| Limit | Default | Setting or response |
 |---|---|---|
-| File size | The field's rules | `FileUpload::max_size_kb(..)` |
-| Upload request body | 16 MiB | Framework `LimitUploads` middleware |
-| Upload rate | 60 files per user per minute | Further requests receive `429`. |
-| Pending upload bytes | Uncapped | `Panel::max_pending_upload_bytes(..)`; exceeding it produces a `422` file error. |
+| Individual file | Field rules | `FileUpload::max_size_kb` |
+| Request body | 16 MiB | Framework `LimitUploads` middleware |
+| Rate | 60 files per user per minute | `429` above the limit |
+| Pending bytes | No cap | `Panel::max_pending_upload_bytes` returns a `422` field error on excess. |
+
+The server checks content on upload and again when a write claims the destination-bound token. [Scheduled pruning](workers.md#schedule-halogenprune) removes unclaimed uploads older than a day.
 
 ## Keep export files for as long as you need
 
-`exports_retention` governs exports and failed import rows. Its default is seven days. After expiry, downloads return `410` even before pruning deletes the file. Use positive spans in days or smaller units; months, years and nonpositive spans panic.
+Exports and failed import rows remain available for seven days by default. Import `laravel::time::ToSpan` to set the retention to 30 days.
 
-Directories identify user, panel URL and tenant. Moving the panel to another host or path makes earlier links return `404`.
+::include[../../../rust/examples/shop/src/docs/deployment/files.rs#deployment/files/6]{meta='title="src/admin/mod.rs"'}
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-use laravel::time::ToSpan;
+Choose a fixed span of at least one second. Months and years have variable lengths and cause a panic. Expired downloads return `410` even before pruning removes the file.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .exports_retention(30.days())
-}
-# fn main() {}
-```
+Directories distinguish the user, panel URL and tenant. Moving the panel to another host or path leaves earlier links pointing at the wrong location and returns `404`.
 
 ## Troubleshooting
 
-For files lost after release, inspect local storage replacement and migrate existing data to shared storage. For expired private previews, reload page props. Local private disks need a configured mount for signed URLs; bucket presigned URLs go directly to storage.
+If a worker writes a file the server can't find, compare their disk settings and mounts. For an expired private preview, reload the page props to get a fresh URL. Local private files need a signed URL mount. Presigned bucket links go directly to storage.
 
 ## See also
 

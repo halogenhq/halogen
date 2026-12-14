@@ -1,8 +1,9 @@
-//! Shop's smoke cases, `conformance/http/smoke`, which every language's Shop passes: each resource
-//! walked through its list, pages and writes by an admin, who holds every ability, and refused to the
-//! staff where its policy keeps them out, the catalog's writes and every delete. Each case is a test
-//! of its own, on the shop's seed in a database of its own, acting as the persona that the case
-//! names, the seeded member of the team of that `Role`.
+//! Shop's smoke cases, `conformance/http/smoke`, which every language's Shop passes: each
+//! resource walked through its list, pages and writes by an admin, who holds every
+//! ability, and refused to the staff where its policy keeps them out, the catalog's
+//! writes and every delete. Each case is a test of its own, on the shop's seed in a
+//! database of its own, acting as the persona that the case names, the seeded member of
+//! the team of that `Role`.
 
 use std::path::PathBuf;
 
@@ -13,13 +14,9 @@ use laravel::testing::TestRequest;
 use serde_json::Value;
 
 fn cases() -> HttpCases {
-    HttpCases::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/http"))
-}
-
-/// The shop, seeded once for each copy of the database, so that its records keep the keys that the
-/// cases name.
-fn seeded() -> Application {
-    app::testing::configure().seed_once(app::seeders::database).create()
+    HttpCases::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../conformance/http"),
+    )
 }
 
 /// The seeded member of the team who first took `persona`, a `Role`, such as `staff`.
@@ -43,12 +40,12 @@ async fn passes(app: &Application, name: &str) {
         .await;
 }
 
-/// A test for each smoke case, by its name under `conformance/http`, and a check that the list names
-/// them all.
+/// A test for each smoke case, by its name under `conformance/http`, and a check that the
+/// list names them all.
 macro_rules! cases {
     ($($test:ident => $name:literal,)*) => {
         $(
-            #[laravel::test(app = seeded)]
+            #[laravel::test]
             async fn $test(app: Application) {
                 passes(&app, $name).await;
             }

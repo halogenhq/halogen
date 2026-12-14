@@ -12,199 +12,51 @@ prerequisites:
 filament: Resource widgets
 ---
 
-Place contextual summaries above or below a resource's List, Edit and View content.
-
-[Write a widget](../widgets/write-a-widget.md) supplies the widget declaration. [Authorization](../concepts/authorization.md) explains the access boundary its data queries must respect.
+Show stock counts above the product list or a customer's spending below their record. [Widgets](../widgets/write-a-widget.md) can use the page's context to decide which records to count.
 
 ## Register a list summary
 
-Return `Widgets<User>` from `header_widgets` or `footer_widgets`:
+Define `StockLevels` and register it in `ProductResource::header_widgets`. The widget starts each query with active products in scope. Low stock means one to nine units. Sold out includes zero and negative stock.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, Widgets};
-use halogen::{Color, Icon};
+::include[../../../rust/examples/shop/src/docs/resources/widgets.rs#resources/widgets/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, ProductStatus, User};
-
-/// The active products, and how many of them are low on stock or sold out.
-#[derive(Widget)]
-pub struct StockLevels;
-
-impl Widget for StockLevels {
-    type User = User;
-    type Filters = ();
-    type Content = StatsOverviewWidget;
-
-    async fn content(
-        context: &Context<'_, Self>,
-    ) -> laravel::Result<StatsOverviewWidget> {
-        let active = || {
-            context
-                .scope::<Product>(Product::query())
-                .filter(Product::status.eq(ProductStatus::Active))
-        };
-        Ok(StatsOverviewWidget::new([
-            Stat::count::<Product>().query(active()).label("Active products").await?,
-            Stat::count::<Product>()
-                .query(active().filter(Product::stock.between(1, 9)))
-                .label("Low on stock")
-                .await?
-                .description("Below 10 units")
-                .icon(Icon::TriangleExclamationPoint)
-                .color(Color::Warning),
-            Stat::count::<Product>()
-                .query(active().filter(Product::stock.le(0)))
-                .label("Sold out")
-                .await?
-                .color(Color::Danger),
-        ]))
-    }
-}
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add_with::<StockLevels>(|widget| widget.on(WidgetPage::Index))
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).sortable().searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The stock summary appears between the product heading and table. Deferred data lets records display before the count finishes. `eager` moves computation into the initial response when the page must wait for it.
+The three stats appear between the heading and the table. Deferred content lets rows appear first. Choose `eager` when the initial response must include the figures.
 
 ## Select resource page kinds
 
-Without restrictions, registrations appear on Index, Edit and View. Repeat `on` for every included page:
+By default, a registration covers List, Edit and View. Call `on` once per page you want to keep.
 
-| Page | Context |
+| Page | Available context |
 |---|---|
-| `WidgetPage::Index` | `table_query()` gives table state. |
-| `WidgetPage::Edit` | `record_key()` gives the route key. |
-| `WidgetPage::View` | `record_key()` gives the route key. |
+| `WidgetPage::Index` | Table state through `table_query()` |
+| `WidgetPage::Edit` | Route key through `record_key()` |
+| `WidgetPage::View` | Route key through `record_key()` |
 
-Excluded pages receive neither widget content nor component code. `page()` identifies the resource context and returns `None` on a dashboard.
+Excluded pages receive neither the component code nor its data. `page()` identifies the resource page and returns `None` on a dashboard.
 
 ## Compute record-specific figures
 
-Use the route key to narrow the widget's own query:
+`CustomerOrders` parses the route key as an `i64` and returns an empty overview if it can't. The two footer stats count orders and sum spending in USD, excluding cancelled orders.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget, WidgetPage, Widgets};
+::include[../../../rust/examples/shop/src/docs/resources/widgets.rs#resources/widgets/2]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy, Order, OrderStatus, User};
-
-/// The orders a customer placed and what they spent, cancelled orders left out.
-#[derive(Widget)]
-pub struct CustomerOrders;
-
-impl Widget for CustomerOrders {
-    type User = User;
-    type Filters = ();
-    type Content = StatsOverviewWidget;
-
-    async fn content(
-        context: &Context<'_, Self>,
-    ) -> laravel::Result<StatsOverviewWidget> {
-        let key = context.record_key().and_then(|key| key.parse::<i64>().ok());
-        let Some(customer) = key else {
-            return Ok(StatsOverviewWidget::new([]));
-        };
-        let paid = || {
-            context
-                .scope::<Order>(Order::query())
-                .filter(Order::customer_id.eq(customer))
-                .filter(Order::status.ne(OrderStatus::Cancelled))
-        };
-        Ok(StatsOverviewWidget::new([
-            Stat::count::<Order>().query(paid()).label("Orders").await?,
-            Stat::sum(Order::total).query(paid()).label("Spent").await?.money("USD"),
-        ]))
-    }
-}
-
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add_with::<CustomerOrders>(|widget| {
-            widget.on(WidgetPage::Edit).on(WidgetPage::View)
-        })
-    }
-
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Keys arrive as text: a customer key parses as `i64`, while products use slugs. The surrounding page authorizes its record before loading widgets, but doesn't automatically narrow arbitrary queries made by widget content.
+The key arrives as text. Keep it as text for a product slug. The page authorizes the customer, but your order query still needs the customer predicate.
 
 ## Retain scope and current filters
 
-`context.scope::<M>(query)` applies the registered model resource's user and tenant scope. Without a registered resource, it leaves the query unchanged. On Index, also account for `table_query()` when the figure should match current search, filters and tabs. Access scope and table selection are separate restrictions.
+`Context::scope` applies the registered resource's user and tenant restrictions. Without a registered resource it leaves the builder unchanged. To match a filtered list, also read `table_query()` and account for its search, filters and tab.
 
 ## Set audience and refreshes
 
-Configure registrations with `add_with`:
+Import `std::time::Duration` and replace the product resource's header method to poll once a minute for users who can create products.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use std::time::Duration;
-# use halogen::widgets::{Context, StatsOverviewWidget, Widget, WidgetPage, Widgets};
-# use crate::models::{ProductPolicy, User};
-# #[derive(Widget)]
-# pub struct StockLevels;
-# impl Widget for StockLevels {
-#     type User = User;
-#     type Filters = ();
-#     type Content = StatsOverviewWidget;
-#     async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-#         Ok(StatsOverviewWidget::new([]))
-#     }
-# }
-fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
-    widgets.add_with::<StockLevels>(|widget| {
-        widget
-            .on(WidgetPage::Index)
-            .visible_for(ProductPolicy::create)
-            .poll(Duration::from_secs(60))
-    })
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/resources/widgets.rs#resources/widgets/3]{meta='title="src/admin/resources/products.rs"'}
 
-`visible_for` checks before sending schema or data. Shared widget options cover polling, live refresh, caching, responsive visibility and column span. Responsive hiding alone doesn't authorize content.
+`visible_for` checks access before sending schema or data. Responsive hiding alone provides no [access check](../concepts/authorization.md).
 
-Overlapping registration of the same widget in header and footer fails boot. Use distinct `on` page sets to place it differently on different pages. Dashboard widgets can't use `on`; store-backed resources reject widget hooks. Nested widgets retain their parent context.
+Boot rejects the same widget in both header and footer on overlapping pages. Use disjoint page sets to move it between placements. Dashboards reject `on`. Stores reject widget hooks. Nested resources retain the parent context.
 
-Check visibility and content from each registered resource page with the [widget assertions](../testing/pages-and-widgets.md), including a user denied access to the figures.
-
+Use [widget assertions](../testing/pages-and-widgets.md) on each page, including a user denied the figures.
 
 ## See also
 

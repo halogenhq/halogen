@@ -12,76 +12,46 @@ prerequisites:
 filament: Action
 ---
 
-A key binding runs an action from the keyboard wherever the page shows the action: in the page's header, or on the table row that has the focus. Where you [place the action](placing-actions.md) decides which other actions share its page, and so which bindings can clash with it.
+Give a header action or the focused row's action a keyboard shortcut. Choose the [placement](placing-actions.md) first so you know which actions share the same keys.
 
 ## Bind a key
 
-Pass typed keys to `ActionDefinition::key_bindings` in the action's `definition`:
+Import `Key` and `KeyBinding` from `halogen`. Pass a list of bindings to `ActionDefinition::key_bindings`. This version of `MarkAsShipped` binds `S` and predicts a shipped status.
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-# use halogen::{Action, ActionResult};
-# use laravel::auth::Access;
-# use crate::admin::resources::OrderResource;
-# use crate::models::User;
-use halogen::{ActionDefinition, Icon, Key, KeyBinding, RowPatch};
+::include[../../../rust/examples/shop/src/docs/actions/key_bindings.rs#actions/key-bindings/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-use crate::models::{Order, OrderStatus};
+On a focused order row, `S` activates the same trigger as a button press. The example permits the run and returns `ActionResult::none()` without saving the status. Use the [shipping implementation](optimistic.md#patch-the-row-at-once) for the policy and write.
 
-# #[derive(Action)]
-# pub struct MarkAsShipped;
-# impl Action<OrderResource> for MarkAsShipped {
-#     type Input = ();
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition
-        .icon(Icon::Truck)
-        .optimistic_with(|_order: &Order| {
-            RowPatch::new().set(Order::status, OrderStatus::Shipped)
-        })
-        .key_bindings([KeyBinding::new(Key::S)])
-}
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# fn main() {}
-```
-
-On the orders list, `S` marks the focused order as shipped. The shortcut does what a press of the trigger does: it opens the action's confirmation or modal when it has one, and the server checks `authorize` as it does for every run. An action that the page hides from the user, or that the record refuses, offers no shortcut. The page's shortcut sheet, which `?` opens, lists the binding under the action's label, and the [command palette](../panels/command-palette.md) offers the header's actions with their keys.
+A shortcut opens any confirmation or input modal the action requires. Hidden or unavailable actions don't run. Press `?` to see the binding under the action label. The [command palette](../panels/command-palette.md) also lists keys for header actions.
 
 ## Write a binding
 
-| Declaration | Keys |
+| Binding | Keys to press |
 |---|---|
-| `KeyBinding::new(Key::S)` | `S` alone |
-| `KeyBinding::primary(Key::P)` | `Cmd+P` on macOS, `Ctrl+P` elsewhere |
-| `.alt()` | Adds `Alt` |
-| `.shift()` | Adds `Shift` |
+| `KeyBinding::new(Key::S)` | `S` |
+| `KeyBinding::primary(Key::P)` | `Cmd+P` on macOS or `Ctrl+P` elsewhere |
+| `.alt()` | Include `Alt`. |
+| `.shift()` | Include `Shift`. |
 
-`key_bindings` takes any number of bindings, and each one runs the action. The schema writes them in UI SDK's shortcut syntax, the modifiers first in the order `mod`, `alt`, `shift`, then the key, as in `mod+shift+p`, and several apart by spaces, as in `p mod+shift+p`. Shift with `Key::Slash` is `?`, and with Alt it is `alt+shift+/`.
+Each binding in the list activates the same action. The schema puts modifiers in `mod`, `alt`, `shift` order and separates alternatives with spaces, as in `p mod+shift+p`. Shift with `Key::Slash` gives `?`. Adding Alt gives `alt+shift+/`.
 
 ## Match keys across layouts [#how-the-browser-matches-keys]
 
-The browser matches letters and digits by their physical key, so a binding works on any keyboard layout, and `?` by the character typed. A binding of one key alone doesn't run while the focus is in a field, and each user can turn those bindings off in the shortcut sheet, while the ones with a modifier keep running. [Keyboard shortcuts](../../shared/keyboard-shortcuts.md) describes the panel's own keys and how a renderer matches each binding.
+The browser matches letters and digits by physical key and `?` by the character typed. Single-key shortcuts pause while a field has focus. A user can turn them off in the shortcut sheet and keep bindings with modifiers. See [Keyboard shortcuts](../../shared/keyboard-shortcuts.md).
 
 ## Keep the panel's shortcuts available [#keys-the-panel-keeps]
 
-The panel keeps three bindings for itself:
+Leave these combinations free. Taking one for an action fails the boot check.
 
-| Keys | Does |
+| Keys | Panel command |
 |---|---|
-| `?` | Opens the shortcut sheet |
-| `Cmd+K` / `Ctrl+K` | Opens the command palette |
-| `Cmd+S` / `Ctrl+S` | Saves the form on the create and edit pages |
-
-An action that takes one of them fails the boot check, so bind your actions to other keys.
+| `?` | Show the shortcuts. |
+| `Cmd+K` / `Ctrl+K` | Open the command palette. |
+| `Cmd+S` / `Ctrl+S` | Save a Create or Edit form. |
 
 ## Resolve boot errors [#what-the-boot-check-refuses]
 
-The boot check reads the actions that each page shows together: a list's row actions and header actions, and each create, edit and View page's header actions. The panel fails to boot with every problem it finds.
+Halogen checks list headers together with row actions. It checks the Create, Edit and View headers separately. The boot report includes every conflict it finds.
 
 ### Two actions share a binding
 
@@ -89,7 +59,7 @@ The boot check reads the actions that each page shows together: a list's row act
 OrderResource's actions `mark-as-shipped` and `ship-now` both bind `s` on one page: give each its own
 ```
 
-Two actions on one page bind the same keys. Give one of them another binding.
+Change one binding. A row action can clash with a header even when their buttons sit far apart.
 
 ### An action takes a panel's shortcut
 
@@ -97,7 +67,7 @@ Two actions on one page bind the same keys. Give one of them another binding.
 OrderResource's edit page's action `mark-as-shipped` binds `mod+s`, which saves the form: give it another key
 ```
 
-The binding is one that the panel keeps. Choose keys outside the [panel's shortcuts](#keys-the-panel-keeps).
+Choose a combination outside the [reserved keys](#keys-the-panel-keeps). On Edit, the primary modifier with `S` already saves the form.
 
 ### Enter without a modifier
 
@@ -105,7 +75,7 @@ The binding is one that the panel keeps. Choose keys outside the [panel's shortc
 OrderResource's action `mark-as-shipped` binds `enter`, which also presses the focused button: hold `mod` or `alt` with it, as in `KeyBinding::primary(Key::Enter)`
 ```
 
-Enter alone, or with Shift, would also press the button that has the focus. Hold the primary modifier or Alt with it.
+Use `KeyBinding::primary(Key::Enter)` or include Alt. Enter alone or with Shift also activates the focused button.
 
 ### A bulk action with a binding
 
@@ -113,7 +83,7 @@ Enter alone, or with Shift, would also press the button that has the focus. Hold
 OrderResource's bulk action `mark-selected-as-shipped` has key bindings, which no shortcut runs: a bulk action runs on the selected records, so remove them
 ```
 
-A bulk action runs from the selection bar on the selected records, and no shortcut runs it. Remove its bindings. A form action's definition refuses bindings the same way as the form is built.
+Remove the binding and use the selection bar. Form actions also reject bindings when the form is built.
 
 ## See also
 

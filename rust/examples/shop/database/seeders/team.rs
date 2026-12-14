@@ -1,9 +1,11 @@
+//#region tutorial/set-up/9
 use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::models::{Role, User};
 
-/// The shop's team: an admin and one of the staff, who both log in with the password `password`.
+/// The shop's team: an admin and one of the staff, who both log in with the password
+/// `password`.
 const TEAM: [(&str, &str, Role); 2] = [
     ("Olivia Martin", "admin@example.com", Role::Admin),
     ("Sam Rivera", "staff@example.com", Role::Staff),
@@ -24,3 +26,4 @@ pub async fn team() -> laravel::Result<()> {
 
     Ok(())
 }
+//#endregion tutorial/set-up/9

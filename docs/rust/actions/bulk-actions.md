@@ -12,290 +12,66 @@ prerequisites:
 filament: BulkAction
 ---
 
-Ship a selection of orders with one submission and report each record's outcome. Start with the resource's [action authorization](write-an-action.md) and a selectable list.
+Let staff select several orders, ship the open ones and see how many the policy refused. Start with an orders table and a [shipping ability](write-an-action.md#what-a-run-checks) that checks one order.
 
 ## Write a bulk action
 
-Implement `BulkAction<R>` when each order can be handled independently:
+Implement `BulkAction<OrderResource>` for `MarkSelectedAsShipped`. Halogen calls `authorize` for each order and passes `handle` one mutable order and a shared reference to the validated input.
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, BulkAction, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+The handler writes the status and shipment time and returns `laravel::Result<()>`. To generate this kind of action, pass `--bulk` and `--resource OrderResource` to `make:halogen-action`.
 
-/// Hands every selected order that is still open to the carrier, and skips the others.
-#[derive(Action)]
-pub struct MarkSelectedAsShipped;
+Export the action from `crate::admin::actions`. This `toolbar_actions` function takes and returns `BulkActions<OrderResource>`. Use its body in your resource to keep shipping visible and group deletion in a menu.
 
-impl BulkAction<OrderResource> for MarkSelectedAsShipped {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
-        definition
-            .label("Mark as shipped")
-            .icon(Icon::Truck)
-            .deselect_records_after_completion()
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::ship(user, order))
-    }
-
-    async fn handle(order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> {
-        order
-            .update()
-            .status(OrderStatus::Shipped)
-            .shipped_at(laravel::now())
-            .await
-    }
-}
-# fn main() {}
-```
-
-The handler receives one mutable record and a reference to shared, validated input. Its result is `laravel::Result<()>`. Register it in the toolbar:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::action::{BulkActionGroup, BulkActions, DeleteBulkAction};
-
-use crate::admin::actions::MarkSelectedAsShipped;
-use crate::admin::resources::OrderResource;
-
-fn toolbar_actions(actions: BulkActions<OrderResource>) -> BulkActions<OrderResource> {
-    actions
-        .add::<MarkSelectedAsShipped>()
-        .group(BulkActionGroup::new().add::<DeleteBulkAction>())
-}
-# fn main() {}
-```
-
-`BulkActionGroup` groups selection operations. The generator accepts `--bulk` alongside `--resource`.
+::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ## Check and write each record [#how-a-bulk-run-goes]
 
-Authorization, visibility and disabled checks apply to every selected record. Refused records are rejected without preventing allowed records from running. Records load in chunks of 100. With write transactions enabled, each record is reloaded, locked and authorized within its own transaction.
+Users can select individual rows or all matches except specific rows. For all matches, the server reapplies search and filters to the scoped resource query. It loads records in chunks of 100.
 
-The selection can hold explicit keys or all matching records with exclusions. The server rebuilds the resource's scoped query using its search and filters; a submitted selection cannot bypass that scope. In-request processing has a 20-second budget. Queue larger work rather than relying on the request to finish it.
+Each order must pass authorization, visibility and disabled checks. A refusal skips that order. With write transactions enabled, each order normally gets its own transaction. Halogen reloads and locks it and repeats authorization before the write.
+
+A request has 20 seconds for bulk work. [Queue the action](queued-actions.md) when the selection can take longer.
 
 ## Report each record's outcome
 
-| Outcome | Meaning |
+| Outcome | What happened |
 |---|---|
-| `Succeeded` | Handler completed |
-| `Rejected` | Authorization or `Skip` refused it |
-| `Failed` | Handler failed, including `Fail` |
-| `NotAttempted` | Execution stopped before reaching it |
+| `Succeeded` | The handler finished the record. |
+| `Rejected` | A check refused it or the handler returned `Skip`. |
+| `Failed` | The handler returned `Fail` or another error. |
+| `NotAttempted` | The run stopped before this record. |
 
-Reasons appear in the summary. `success_notification_title` and `failure_notification_title` customize its headings; `deselect_records_after_completion` clears the selection.
+The summary includes reasons. Use `success_notification_title` and `failure_notification_title` to name the outcomes. The selection stays available for another operation unless you call `deselect_records_after_completion` as shipping does.
 
 ## Run on all or none
 
-Use `atomic` for a bulk operation that must roll back together:
+Use `ActionDefinition::atomic` to put the writes in one transaction. `PutOnSale` accepts a discount of 5 to 70 percent and writes the reduced price rounded to two decimal places.
 
-```rust,standalone_crate {title="src/admin/actions/put_on_sale.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use halogen::{Action, ActionDefinition, BulkAction, Fail, Icon, Input};
-use laravel::auth::Access;
-use laravel::numeric::Decimal;
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/3]{meta='title="src/admin/actions/put_on_sale.rs"'}
 
-use crate::admin::resources::ProductResource;
-use crate::models::{Product, ProductPolicy, ProductStatus, User};
-
-#[derive(Action)]
-pub struct PutOnSale;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct PutOnSaleInput {
-    pub percent: i32,
-}
-
-impl BulkAction<ProductResource> for PutOnSale {
-    type Input = PutOnSaleInput;
-
-    fn definition(
-        definition: ActionDefinition<Product, PutOnSaleInput>,
-    ) -> ActionDefinition<Product, PutOnSaleInput> {
-        definition
-            .icon(Icon::Percent)
-            .schema((TextInput::new(PutOnSaleInput::percent)
-                .label("Discount")
-                .required()
-                .min_value(5)
-                .max_value(70)
-                .suffix("%"),))
-            .atomic()
-            .failure_notification_title("The sale didn't start")
-    }
-
-    async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
-        Ok(ProductPolicy::update(user, product))
-    }
-
-    async fn handle(
-        product: &mut Product,
-        _user: &User,
-        input: &PutOnSaleInput,
-    ) -> laravel::Result<()> {
-        if product.status != ProductStatus::Active {
-            return Err(Fail(format!("{} isn't in the store", product.name)).into());
-        }
-        let factor = Decimal::from(100 - input.percent) / Decimal::from(100);
-        let price = (product.price.clone() * factor).round(2);
-        product.update().price(price).await
-    }
-}
-# fn main() {}
-```
-
-A failure rolls back the transaction and reports the affected records. Database rollback cannot reverse a payment, email or other external operation. Keep such side effects outside a transaction's promise of atomicity.
+An inactive product returns `Fail` and rolls back the price changes. Other handler errors also roll back the transaction. `Skip` still excludes only its own record. A rollback can't retract email or reverse an external payment.
 
 ## Handle the selection in one call
 
-Use `BulkCollectionAction<R>` when one operation needs the allowed records together:
+Choose `BulkCollectionAction<CustomerResource>` when the handler needs the allowed records together. `EmailCustomers` builds one message addressed to the user and puts the customers on the blind copy list.
 
-```rust,standalone_crate {title="src/admin/actions/email_customers.rs"}
-# use app::*;
-use halogen::form::{TextInput, Textarea};
-use halogen::{
-    Action, ActionDefinition, ActionResult, BulkCollectionAction, Icon, Input,
-};
-use laravel::auth::Access;
-use laravel::mail::{self, Message};
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/4]{meta='title="src/admin/actions/email_customers.rs"'}
 
-use crate::admin::resources::CustomerResource;
-use crate::models::{Customer, CustomerPolicy, User};
-
-#[derive(Action)]
-pub struct EmailCustomers;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct EmailCustomersInput {
-    pub subject: String,
-    pub message: String,
-}
-
-impl BulkCollectionAction<CustomerResource> for EmailCustomers {
-    type Input = EmailCustomersInput;
-
-    fn definition(
-        definition: ActionDefinition<Customer, EmailCustomersInput>,
-    ) -> ActionDefinition<Customer, EmailCustomersInput> {
-        definition.label("Email").icon(Icon::Mail).schema((
-            TextInput::new(EmailCustomersInput::subject)
-                .required()
-                .max_length(150),
-            Textarea::new(EmailCustomersInput::message).required(),
-        ))
-    }
-
-    async fn authorize(user: &User, customer: &Customer) -> laravel::Result<Access> {
-        Ok(CustomerPolicy::update(user, customer).into())
-    }
-
-    async fn handle(
-        customers: &mut [Customer],
-        user: &User,
-        input: &EmailCustomersInput,
-    ) -> laravel::Result<ActionResult> {
-        let addresses: Vec<&str> = customers
-            .iter()
-            .map(|customer| customer.email.as_str())
-            .collect();
-        let message = Message::new()
-            .subject(input.subject.clone())
-            .text(input.message.clone());
-        mail::to(user.email.as_str())
-            .bcc(addresses)
-            .queue(message)
-            .await?;
-        Ok(ActionResult::success(format!(
-            "Emailed {} customers.",
-            customers.len()
-        )))
-    }
-}
-# fn main() {}
-```
-
-The handler receives a mutable slice and returns `ActionResult`. The resource's `max_selectable_records` bounds this in-memory collection. Authorizations still run per record before the collection handler receives it.
+Halogen authorizes each customer before passing `&mut [Customer]` to the handler. Bound the in-memory collection with the table's `max_selectable_records`. The returned `ActionResult` reports how many recipients went into the queued message. Delivery happens later.
 
 ## Read the selection from a record action
 
-An action acting on one target can also receive selected route keys:
+Use a record action when one row supplies the value to copy. `CopyCategoryToSelected` takes the source category from that row. `access_selected_records` fills `CopyCategoryInput::products` with selected product slugs.
 
-```rust,standalone_crate {title="src/admin/actions/copy_category.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
-use laravel::auth::Access;
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/5]{meta='title="src/admin/actions/copy_category.rs"'}
 
-use crate::admin::resources::ProductResource;
-use crate::models::{Product, ProductPolicy, User};
-
-#[derive(Action)]
-pub struct CopyCategoryToSelected;
-
-#[derive(Input, Serialize, Deserialize)]
-pub struct CopyCategoryInput {
-    /// The selected products' slugs, within the products list's scope.
-    pub products: Vec<String>,
-}
-
-impl Action<ProductResource> for CopyCategoryToSelected {
-    type Input = CopyCategoryInput;
-
-    fn definition(
-        definition: ActionDefinition<Product, CopyCategoryInput>,
-    ) -> ActionDefinition<Product, CopyCategoryInput> {
-        definition
-            .label("Copy category to selected")
-            .icon(Icon::FolderInput)
-            .requires_confirmation()
-            .access_selected_records(CopyCategoryInput::products)
-    }
-
-    async fn authorize(user: &User, product: &Product) -> laravel::Result<Access> {
-        Ok(ProductPolicy::update(user, product))
-    }
-
-    async fn handle(
-        product: &mut Product,
-        user: &User,
-        input: CopyCategoryInput,
-    ) -> laravel::Result<ActionResult> {
-        let selected = Product::query()
-            .filter(Product::slug.is_in(input.products))
-            .get()
-            .await?;
-        let mut copied = 0;
-        for mut other in selected
-            .into_iter()
-            .filter(|other: &Product| other.id != product.id)
-        {
-            if ProductPolicy::update(user, &other).allowed() {
-                other.update().category_id(product.category_id).await?;
-                copied += 1;
-            }
-        }
-        Ok(ActionResult::success(format!(
-            "Copied the category to {copied} products."
-        )))
-    }
-}
-# fn main() {}
-```
-
-`access_selected_records` names the typed input field. Resolve those keys through allowed queries and authorize operations performed on them; possession of a key isn't permission.
+The server keeps keys within the list scope and selection limit. The handler skips the source product and checks `ProductPolicy::update` for each destination. A page header supplies an empty selection. Use `Table::selectable` if the list has no bulk actions.
 
 ## Run on the rows as the user saw them
 
-`requires_version` compares each selected row's supplied version before writing it. A stale row keeps its values and receives an outcome. Read [concurrent edits](../resources/stale-saves.md) for the resource's version source.
+`requires_version` checks each supplied [record version](../resources/stale-saves.md). A changed row gets a rejection while others can proceed. Choose individual rows for this check. An all-matching selection carries no versions, and a missing version gives the server nothing to compare.
 
 ## See also
 

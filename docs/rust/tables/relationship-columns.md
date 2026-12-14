@@ -14,235 +14,113 @@ filament: TextColumn
 roadmap: [P26]
 ---
 
-Relationship and aggregate columns show related data beside each record, read through the model's relations for the whole page at once, and a computed column shows what a closure computes from the record.
+Use a relationship column to show a related value, an aggregate to summarize related records or a computed column to derive a value from the row.
 
 ## Usage
 
-Declare the relation and the related column as typed paths inside the resource's `table` method.
+In `OrderResource::table`, write the relation and column paths directly in each constructor. **Customer** shows the buyer's name. **Lines** counts item records. **Units** sums their quantities, so a single line can contribute several units.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer's name, its count of lines and its sum of units."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer’s name, its count of lines and its sum of units."'}
 
-use crate::models::{Customer, Order, OrderItem, OrderPolicy};
+**Binds to:** a relation of the table model and, where needed, a column of the related model. A computed column takes a closure over the table model.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((
-            TextColumn::new(Order::number).searchable(),
-            TextColumn::relationship(Order::customer, Customer::name)
-                .label("Customer")
-                .sortable()
-                .searchable(),
-            TextColumn::count(Order::items).label("Lines").sortable(),
-            TextColumn::sum(Order::items, OrderItem::quantity).label("Units"),
-        ))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** a relation of the model and a column of its related model, or a typed closure over the table's model.
-
-**Compiles only on:** relations of the table's model and columns of the related model. Numeric aggregates require numeric related values, and a computed value must serialize.
+**Compiles only on:** matching relation and column types. Sums and averages require numeric inputs. Computed results must implement `Serialize`.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Relationship values](#textcolumnrelationship) | `TextColumn::relationship` | Relation and related column | Shows the related value; supports text search and belongs-to sorting. |
-| [Related record count](#textcolumncount) | `TextColumn::count` | Relation | Shows a sortable count. |
-| [Related record presence](#textcolumnexists) | `TextColumn::exists` | Relation | Shows Yes or No. |
-| [Related value sum](#textcolumnsum) | `TextColumn::sum` | Relation and numeric column | Shows a total, zero without contributions. |
-| [Related value average](#textcolumnavg) | `TextColumn::avg` | Relation and numeric column | Shows a mean, empty without contributions. |
-| [Computed values](#textcolumncomputed) | `TextColumn::computed` | Name and `Fn(&M) -> V` | Computes each row's value. |
-| [Values loaded after the rows](#lazy) | `lazy` | Nothing | Computes a computed column's values as the rows show. |
+| [Relationship values](#textcolumnrelationship) | `TextColumn::relationship` | Relation and related column | Displays a column from the related model. |
+| [Related record count](#textcolumncount) | `TextColumn::count` | Relation | Counts related records and supports sorting. |
+| [Related record presence](#textcolumnexists) | `TextColumn::exists` | Relation | Answers whether a related record exists. |
+| [Related value sum](#textcolumnsum) | `TextColumn::sum` | Relation and numeric column | Adds the related values. |
+| [Related value average](#textcolumnavg) | `TextColumn::avg` | Relation and numeric column | Finds their mean. |
+| [Computed values](#textcolumncomputed) | `TextColumn::computed` | Name and `Fn(&M) -> V` | Derives a value from the record. |
+| [Values loaded after the rows](#lazy) | `lazy` | Nothing | Defers computation until the table appears. |
 
-Also use the shared [column options](column-basics.md).
+See [Column basics](column-basics.md) for placement, visibility and links.
 
 ## Relationship values [#textcolumnrelationship]
 
-Pass a relation and its related model's column as paths. The macro names the value after both, `customer__name` here.
+For an order's customer, `TextColumn::relationship` combines `Order::customer` and `Customer::name`. The resource macro names the result `customer__name`.
 
-Through a `#[belongs_to]` relation, whose foreign key the record holds, the list reads that column alone, through the relation as you declared it: its owner key and its `filter` hold. The column comes as an aggregate of the one related record, `with_max` in Laravel for Rust's terms, which the database computes as a subquery of the list's own query, or as one query for the page's foreign keys when the list's query joins another table, as a sort by a relationship does. A customer's password, token or long notes never leave the database for a list that shows their name. A column whose type doesn't order, such as a `bool`, and any other relation, such as a many-to-many, load the related records whole, one batched query for the page, and the cell holds the column of each.
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/2]{meta='preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
 
-When the panel's resource of the related model [soft-deletes](../resources/soft-deletes.md) its records, a relation to many records loads them without those in the trash, as a [count](#textcolumncount) leaves them out: a product's Tags cell lists the tags that the store still shows. A related model with no resource in the panel, or whose resource keeps no trash, lists every related record.
+A missing key or a customer excluded by the relation's filter leaves the cell empty. To give a cell a separate destination, use [`url_with`](column-basics.md#url_with).
 
-Sorting requires `#[belongs_to]`, and joins the related table under the column's name. Search looks through the text of other relation kinds too. A CSV export of the column reads its values the same way, one page of the file at a time.
+For an orderable value on a `#[belongs_to]` relation, Halogen reads only the requested column. Laravel for Rust's `with_max` applies the relation's owner key and filter to that single related record. The database uses a subquery, or one query for the page's foreign keys when the list already joins another table.
 
-```rust,standalone_crate {preview="A Customer column with each order's customer: Ethan Carter, Poppy Turner and Hugo Fontaine."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> { table.columns((
-TextColumn::relationship(Order::customer, Customer::name).label("Customer")
-# ,)) }
-# fn main() {}
-```
+For a value without ordering, such as `bool`, or another relation kind, Halogen loads complete related records in a batch. A collection supplies one value per related record. If its resource [soft-deletes records](../resources/soft-deletes.md), the collection omits the trash.
 
-A record without a related record, its foreign key `NULL` or naming no record that the relation's filter keeps, shows an empty cell. [`url_with`](text-column.md) links a cell to a URL that a closure gives each record, such as the related record's page.
+Sorting by related text requires `#[belongs_to]` and joins the related table under the column name. Search can also match text across other relation types. CSV exports load related values one page at a time.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.relationship)
 
 ## Related record count [#textcolumncount]
 
-`TextColumn::count` shows the number of related records under `{relation}_count`. It sorts, except under cursor pagination, whose boot check refuses a count sort.
+`TextColumn::count` returns `{relation}_count`. On a customer row, `orders_count` gives the number of orders. You can sort by this count except with [cursor paging](pagination.md#page-by-cursor), which rejects the sort at boot.
 
-When the panel's resource of the related model [soft-deletes](../resources/soft-deletes.md) its records, the count leaves those in the trash out, and so does its sort: a customer whose cancelled order sits in the trash counts the orders the store still shows. The same holds for [presence](#textcolumnexists), [sums](#textcolumnsum) and [averages](#textcolumnavg). A related model with no resource in the panel, or whose resource keeps no trash, counts every related record.
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/3]{meta='preview="A sortable Orders column with the two customers’ order counts, 7 and 1."'}
 
-```rust,standalone_crate {preview="A sortable Orders column with the two customers' order counts, 7 and 1."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
-TextColumn::count(Customer::orders).label("Orders").sortable()
-# ,)) }
-# fn main() {}
-```
+When the related resource uses soft deletes, counts and their ordering exclude trashed records. The same rule applies to presence, sums and averages. Without that resource or its soft-delete setting, the aggregate includes every record in the relation.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.count)
 
 ## Related record presence [#textcolumnexists]
 
-`TextColumn::exists` shows `{relation}_exists` as **Yes** or **No** in the user's language. It doesn't sort. `IconColumn::exists` shows the same check as a check mark or a cross.
+In the products table, `TextColumn::exists` gives `order_items_exists` the heading **Ever sold**. It displays a localized **Yes** or **No**. Use [`IconColumn::exists`](icon-column.md#iconcolumnexists) for a check or cross. Presence has no sort.
 
-```rust,standalone_crate {preview="An Ever sold column reading Yes for both the headphones and the earbuds."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Product>) -> Table<Product> { table.columns((
-TextColumn::exists(Product::order_items).label("Ever sold")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/4]{meta='preview="An Ever sold column reading Yes for both the headphones and the earbuds."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.exists)
 
 ## Related value sum [#textcolumnsum]
 
-`TextColumn::sum` adds a numeric column of the related records under `{relation}_sum_{column}`. The value is zero when no related record contributes. It doesn't sort.
+In the customers table, `TextColumn::sum` adds `Order::total` under `orders_sum_total`. The cell formats the result as dollars and shows zero without contributing values. A sum can't supply a sort.
 
-```rust,standalone_crate {preview="A Spent column with the two customers' order totals in dollars, $1,149.00 and $129.00."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
-TextColumn::sum(Customer::orders, Order::total).label("Spent").money("USD")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/5]{meta='preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sum)
 
 ## Related value average [#textcolumnavg]
 
-`TextColumn::avg` averages a numeric column of the related records under `{relation}_avg_{column}`. With no contributing value, the cell is empty. It doesn't sort.
+Use `TextColumn::avg` on the same relation for `orders_avg_total`. This column shows the average order amount in dollars. With no contributing values the cell stays empty. An average has no sort.
 
-```rust,standalone_crate {preview="An Average order column with $164.14 for the first customer and $129.00 for the second."}
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
-TextColumn::avg(Customer::orders, Order::total).label("Average order").money("USD")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/6]{meta='preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.avg)
 
 ## Computed values [#textcolumncomputed]
 
-Give `TextColumn::computed` a name of its own, apart from the table's other columns and the model's attributes, and a closure over the record. The closure runs once for each row of the page. `sortable_by` names the stored columns that the column sorts by, in turn, and `searchable_by` the columns that the search looks in. Call them again for columns of another type. A [client-side table](client-side.md) refuses `sortable_by` at boot, since the browser sorts the values it shows.
+Give `TextColumn::computed` a name distinct from other columns and model attributes. Its closure runs once per returned record. The **Contact** cell displays a phone number when present and falls back to email.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
-TextColumn::computed("contact", |customer: &Customer| {
-    customer.phone.clone().unwrap_or_else(|| customer.email.clone())
-})
-.sortable_by([Customer::email])
-.searchable_by([Customer::phone])
-.searchable_by([Customer::email])
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/7]
+
+`sortable_by` orders by email even when the cell shows a phone number. Both fields participate in search. Separate `searchable_by` calls accommodate the optional phone and required email types. You can also repeat `sortable_by` for different types. [Browser tables](client-side.md) reject mapped sorts at boot.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.computed)
 
 ### Values loaded after the rows [#lazy]
 
-`lazy()` keeps a computed column's values out of the list's rows, so that the rows don't wait for a closure that takes long to run. The cell shows a pulsing placeholder, which a screen reader reads as **Loading Fraud risk…**. Once any part of the table is in view, the page asks for the `lazyStates` prop with the route keys of the rows that wait, as `lazy[]=10263&lazy[]=10264`, and the server runs the closure for those records alone, a page's worth at a time, while the page's URL stays as it is. The values render as the rows' own would, Markdown and HTML sanitized.
+Use `lazy()` when the list can display orders before a calculation finishes. The following orders table passes the synchronous `fraud_risk` function to `computed`. US and Canadian orders return **Low**. Elsewhere, gift wrapping gives **Review** and other orders return **Medium**.
 
-A row waits again whenever it arrives anew: the next rows of a list that scrolls infinitely, another page or search, and a refresh, a poll, a live update or a cell's write that brings the row back. Each asks for its own rows' values, so a value never outlives the row it was computed for.
+::include[../../../rust/examples/shop/src/docs/tables/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::table::{Table, TextColumn};
+The initial rows omit the result. A placeholder announces **Loading Fraud risk…**. When the table enters view, the browser requests `lazyStates` for the waiting route keys, such as `lazy[]=10263&lazy[]=10264`. It batches a page at a time and keeps the list URL intact. Markdown and HTML still go through sanitization.
 
-use crate::models::Order;
-
-fn table(table: Table<Order>) -> Table<Order> {
-    table.columns((
-        TextColumn::new(Order::number),
-        TextColumn::computed("fraud_risk", fraud_risk)
-            .label("Fraud risk")
-            .lazy(),
-    ))
-}
-
-// The store's fraud rules, which take a while to run over an order.
-fn fraud_risk(order: &Order) -> &'static str {
-    match order.shipping_country.as_str() {
-        "US" | "CA" => "Low",
-        _ if order.gift_wrap => "Review",
-        _ => "Medium",
-    }
-}
-# fn main() {}
-```
-
-The closure is synchronous, as every computed column's is. A [relation manager](../resources/relation-managers.md) and a table widget compute the value with their rows.
+Each incoming row gets its own calculation. That includes rows added by scrolling or replaced by a page change, search, poll, live update or cell write. [Relation managers](../resources/relation-managers.md) and table widgets compute the value with their rows.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.lazy)
 
 ## Testing
 
-Compare the keys that the list gives each row, such as `items_count`. `assert_computed_column_exists` checks a computed column by name, and `sort_relationship` and `sort_computed` sort by one. A lazy column is absent from `records.data`: reload its values with `reload_only(&["lazyStates"])`, and compare `lazyStates.<route key>.<column>` with `equals`. [Test tables](../testing/tables.md) covers each helper, and `laravel::db::listen` records the SQL of a visit when a test holds the list to the related columns it reads.
+The test creates an order without items and requests `OrderResource` as a signed-in user. It checks `records.data.0.items_count` for zero. With several orders, put the fixture first or narrow the list to its number.
 
-```rust,no_run,test_harness {title="tests/tables.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/relationship_columns.rs#tables/relationship-columns/9]{meta='title="tests/tables.rs"'}
 
-#[laravel::test]
-async fn the_list_exposes_its_declared_values(
-    app: Application,
-) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
-    let _record = Order::factory().create().await?;
+Check computed declarations with `assert_computed_column_exists`. Use `sort_relationship` or `sort_computed` for sorting. For a lazy value, call `reload_only(&["lazyStates"])` and compare `lazyStates.<route key>.<column>` with `equals`.
 
-    app.halogen()
-        .index::<OrderResource>()
-        .acting_as(&user)
-        .await
-        .assert_halogen()
-        .equals("records.data.0.items_count", 0);
-    Ok(())
-}
-```
+[Test tables](../testing/tables.md) covers these helpers. To check which columns the query reads, record the SQL with `laravel::db::listen`.
 
 ## See also
 

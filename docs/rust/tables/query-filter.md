@@ -12,52 +12,17 @@ prerequisites:
 filament: Filter
 ---
 
-`QueryFilter` delegates a named restriction to a typed resource query method.
+`QueryFilter` runs a named resource method to narrow a list by a condition or by values from a filter form.
 
 ## Usage
 
-Use a checkbox for a fixed condition or a typed form for values that the query needs.
+Give the products table a **Low stock** switch. `QueryFilter` names the condition `low_stock`. The matching method takes a `Builder<Product>`, a `&User` and a `&FilterValue`. It keeps products with fewer than ten units.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{FilterValue, QueryFilter, Table, TextColumn};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/src/docs/tables/query_filter.rs#tables/query-filter/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, User};
+**Binds to:** a resource method marked `#[filter]` with the filter's name. A filter form supplies its own input type.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((TextColumn::new(Product::name).searchable(),))
-            .filters([QueryFilter::new("low_stock").label("Low stock").toggle()])
-    }
-
-    /// "Low stock": the products to reorder, below 10 units.
-    #[filter("low_stock")]
-    fn low_stock(
-        query: Builder<Product>,
-        _user: &User,
-        _value: &FilterValue,
-    ) -> Builder<Product> {
-        query.filter(Product::stock.lt(10))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** A resource query method paired by name with `#[filter]`; form filters derive their value type from an `Input` struct.
-
-**Compiles only on:** a resource with the paired query method. Missing methods produce the compiler diagnostic below; orphaned methods fail boot.
+**Compiles only on:** a resource with the method named in the declaration.
 
 <details>
 <summary>A <code>QueryFilter</code> without its method</summary>
@@ -72,6 +37,8 @@ error: `QueryFilter::new("low_stock")` needs a method that applies it: `#[filter
 
 </details>
 
+A method left without a matching filter fails the boot check.
+
 ```text
 ProductResource's `#[filter("low_stock")]` method applies no filter: add `QueryFilter::new("low_stock")` to `table()`
 ```
@@ -80,56 +47,26 @@ ProductResource's `#[filter("low_stock")]` method applies no filter: add `QueryF
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Switch control](#toggle) | `toggle` | — | Shows a switch rather than a checkbox. |
-| [Default value](#default) | `default` | — | Turns the filter on while the URL sets no filter. |
-| [Filter form](#schema) | `schema` | `FnOnce(Form<I>) -> Form<I>` | Asks for the filter's value with a form. |
-| [Filter indicators](#indicators_with) | `indicators_with` | `Fn(&I) -> Vec<Indicator>` | The chips that say what a form's input keeps. |
+| [Switch control](#toggle) | `toggle` | None | Displays a switch for a fixed condition. |
+| [Default value](#default) | `default` | None | Starts with the condition active. |
+| [Filter form](#schema) | `schema` | `FnOnce(Form<I>) -> Form<I>` | Collects typed values for the query. |
+| [Filter indicators](#indicators_with) | `indicators_with` | `Fn(&I) -> Vec<Indicator>` | Describes the active inputs above the list. |
 
-Also use the shared [filter options](filter-basics.md).
+For labels and visibility, see [Filter basics](filter-basics.md).
 
 ## On or off
 
 ### Switch control [#toggle]
 
-Call `toggle()` to draw an on/off query filter as a switch instead of a checkbox. Filters with a typed form cannot use this mode.
+An on/off filter uses a checkbox by default. `QueryFilter::toggle` draws the **Low stock** switch. Use it only on a filter without a form.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.toggle)
 
 ### Default value [#default]
 
-Call `default()` to turn the on/off filter on when the URL sets no table filters. A filter with a form cannot use this option.
+`QueryFilter::default` turns the switch on when the URL sets no filters. In `OrderResource` the **To ship** switch calls `open`. It accepts pending and processing orders.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{FilterValue, QueryFilter, Table, TextColumn};
-use laravel::db::Builder;
-
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((TextColumn::new(Order::number).searchable(),))
-            .filters([QueryFilter::new("open").label("To ship").toggle().default()])
-    }
-
-    #[filter("open")]
-    fn open(query: Builder<Order>, _user: &User, _value: &FilterValue) -> Builder<Order> {
-        query.filter(Order::status.is_in([OrderStatus::Pending, OrderStatus::Processing]))
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/query_filter.rs#tables/query-filter/4]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.default)
 
@@ -137,129 +74,29 @@ impl OrderResource {
 
 ### Schema
 
-Build a typed `Form<I>` with `schema`, where `I` derives `halogen::Input`. A matching `#[filter]` method receives validated `&I` values under `filter[name][field]`. Invalid or empty input leaves the query unchanged. Form filters cannot combine with `toggle` or `default`.
+For a price range, derive `halogen::Input`, `Serialize` and `Deserialize` on `PriceRange`. Both bounds are optional `Decimal` values. `QueryFilter::schema` builds a two-column `Form<PriceRange>` and sets a minimum of zero on each field.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::Input;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Indicator, QueryFilter, Table, TextColumn};
-use laravel::db::Builder;
-use laravel::numeric::Decimal;
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/tables/query_filter.rs#tables/query-filter/5]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy, User};
-
-/// The cheapest and the dearest price a customer asked about, in dollars.
-#[derive(Input, Serialize, Deserialize)]
-pub struct PriceRange {
-    pub min: Option<Decimal>,
-    pub max: Option<Decimal>,
-}
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((TextColumn::new(Product::name).searchable(),))
-            .filters([QueryFilter::new("price")
-                .label("Price")
-                .schema(|form: Form<PriceRange>| {
-                    form.columns(2).components((
-                        TextInput::new(PriceRange::min)
-                            .label("From")
-                            .prefix("$")
-                            .min_value(0.0),
-                        TextInput::new(PriceRange::max)
-                            .label("To")
-                            .prefix("$")
-                            .min_value(0.0),
-                    ))
-                })
-                .indicators_with(|range: &PriceRange| {
-                    let mut chips = Vec::new();
-                    if let Some(min) = &range.min {
-                        chips.push(
-                            Indicator::new(format!("From ${min}"))
-                                .removing(PriceRange::min),
-                        );
-                    }
-                    if let Some(max) = &range.max {
-                        chips.push(
-                            Indicator::new(format!("Up to ${max}"))
-                                .removing(PriceRange::max),
-                        );
-                    }
-                    chips
-                })])
-    }
-
-    /// "Price": the products from `min` to `max` dollars, either bound left open.
-    #[filter("price")]
-    fn price(
-        query: Builder<Product>,
-        _user: &User,
-        range: &PriceRange,
-    ) -> Builder<Product> {
-        let query = match range.min.clone() {
-            Some(min) => query.filter(Product::price.ge(min)),
-            None => query,
-        };
-        match range.max.clone() {
-            Some(max) => query.filter(Product::price.le(max)),
-            None => query,
-        }
-    }
-}
-# fn main() {}
-```
+The URL carries `filter[price][min]` and `filter[price][max]`. The method receives a validated `&PriceRange` and applies each supplied bound inclusively. Empty or invalid input leaves the query unchanged. A form filter can't use `toggle` or `default`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.schema)
 
 ### Filter indicators [#indicators_with]
 
-Call `indicators_with` after `schema` with a closure over the same input type. Return `Indicator::new(label)` values; `removable()` clears the filter and `removing(Input::field)` clears one input. The default chip uses the filter label.
+Call `indicators_with` after `schema` with the same input type. Each supplied price produces an `Indicator`. The **From** chip clears only `PriceRange::min` because it calls `removing` with that field. The upper chip works independently.
+
+Use `removable()` to clear the whole filter. Without a callback, the indicator uses the filter label.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.indicators_with)
 
 ## Testing
 
-Use `filter_named` with `true` for an on/off filter or an object for a typed form. Check invalid input leaves the query unchanged. [Test tables](../testing/tables.md) covers matching and excluded records.
+On a `ProductResource` that declares `low_stock`, send `filter_named("low_stock", true)`. This admin request should include the product with three units and exclude the one with forty.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/query_filter.rs#tables/query-filter/6]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn low_stock_lists_the_products_to_reorder(
-    app: Application,
-) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let short = create!(Product::factory() { stock: 3 }).await?;
-    let stocked = create!(Product::factory() { stock: 40 }).await?;
-
-    app.halogen()
-        .filter_named("low_stock", true)
-        .index::<ProductResource>()
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([&short.slug])
-        .assert_can_not_see_table_records([&stocked.slug]);
-    Ok(())
-}
-```
+For the price form, send an object with `min` or `max` and check the results at each boundary. Include invalid input in your [table tests](../testing/tables.md).
 
 ## See also
 

@@ -9,78 +9,67 @@ related:
   - getting-started/compatibility
 ---
 
-A declaration describes the controls and operations a page offers. The schema carries that description to a renderer, which draws it in the browser. Keeping those responsibilities distinct lets you extend presentation without moving authorization into frontend code.
+A product form needs a label, a value and a way to choose a category. Your Rust declaration describes those controls. Halogen sends the description and the values as Inertia props. The renderer draws the form and sends changes back to the server for validation and authorization.
 
 ## Declarations produce descriptions
 
-Builders accept Laravel for Rust's typed columns and produce schema values. This form binds a product's SKU and category:
+This `form` function takes a `Form<Product>` and returns it with two required fields. Import `Category` as well as `Product` because the select reads its labels from a related model.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, Select, TextInput};
+::include[../../../rust/examples/shop/src/docs/concepts/schema_and_renderers.rs#concepts/schema-and-renderers/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, Product};
+`TextInput` binds the SKU to `Product::sku`. Its length limit appears as `maxLength` in the schema. `Select::relationship` binds the stored key to `Product::category_id` and displays `Category::name`. The user searches by name and submits a key.
 
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((
-        TextInput::new(Product::sku).label("SKU").required().max_length(32),
-        Select::relationship(Product::category_id, Category::name)
-            .label("Category")
-            .searchable()
-            .required(),
-    ))
-}
-# fn main() {}
-```
+The schema uses camel case for options. Record attributes keep their column spelling, so `category_id` retains its underscore. The server resolves translated labels in the request's locale.
 
-
-The browser receives field names, labels and options such as `maxLength`. Model attribute names retain their column spelling, so `category_id` remains snake_case. Translated labels are resolved for the request before serialization.
-
-Closures, policies and hooks remain server code. Their answers can enter page props; their implementations do not. Expressions supplied through `visible_when` are data that both the browser and server evaluate.
+A policy, closure or hook runs on the server. The browser can receive the result, such as a default value or permission to edit. An expression passed to `visible_when` travels as data. The browser can evaluate it as the user types and the server can evaluate it again on submission.
 
 ## One contract for both editions
 
-The hand-written JSON Schema files under `contract/v1` define the wire. They cover the UI schema, pages, shared props, records, errors, query strings, uploads and broadcasts. Rust's serde types in `halogen-schema` implement that contract. Core's TypeScript types are generated from the contract, with no backend language as their source.
+The [JSON contract](../../shared/schema.md) lives in `contract/v1`. Its files describe the UI schema, page and shared props, records, validation errors, queries, uploads and broadcasts. Rust's serde types in `halogen-schema` implement those definitions. Core generates its TypeScript types from the JSON Schema files.
 
-`v: 1` identifies the schema version independently of a package release. Additions within a schema version must preserve existing payloads; incompatible wire changes require another version. The renderer declares the version its bundle understands, and panel boot rejects a mismatch.
+The schema carries `v: 1` independently of a crate's release number. An addition within a version must leave existing payloads valid. An incompatible change requires another schema version. The panel checks the renderer's declared version at boot and rejects a mismatch.
 
-The frozen corpus lives in `conformance/corpus`. Builder parity checks that declarations reproduce its cases. Renderer conformance checks that the browser draws them. Presence cases separately protect the difference between an absent prop, a `null` prop and a supplied value.
+The frozen examples in `conformance/corpus` serve both ends of a request. Builder tests check that each backend produces the expected description. [Renderer tests](../../shared/frontend-conformance.md) draw those same descriptions. Separate cases exercise absent, null and populated values.
 
 ## Schema and request values
 
-| Payload | Purpose |
+A user can open two products with identical controls and different values. The page separates the reusable description from the data that belongs to this visit.
+
+| Part | Examples |
 |---|---|
 | Resource schema | Slug, labels, form, table, infolist and action definitions |
-| Record data | Projected attributes and identifying values |
-| Request state | Query, abilities, headings, counts and widget results |
+| Record | Projected attributes and identifying values |
+| Request state | Filters, abilities, headings, counts and widget results |
 | Shared props | Panel shell, user, navigation and translations |
-| Flash | Feedback from the operation leading to the page |
+| Flash | Toasts or conflict details from the preceding operation |
 
-A partial response can omit a prop without clearing its value. Rust represents a prop allowing both absence and null as `Option<Option<T>>` with serde's double-option handling. Collapsing the two states would change Inertia reuse behaviour.
+By default Halogen projects the attributes the page needs. A column's presence on the model alone doesn't expose it. [Field authorization](../forms/field-authorization.md) can narrow the projection further. If you disable projection, review everything the model serializes.
 
-Record projection follows what the page declares. A column on a model doesn't automatically expose its value. Field authorization narrows values further. Opting out of projection requires reviewing the model's complete serialized output.
+On a partial reload, leaving a prop out can preserve its earlier value. Sending `null` can clear it. For props that allow both, Rust uses `Option<Option<T>>` with double-option deserialization. The outer option records presence and the inner one represents the nullable value.
 
 ## Embedded rendering and extensions
 
-The panel chooses `halogen_react::React` with `Panel::renderer`. The `halogen-react` crate embeds the built assets from `@halogenhq/react`; a deployed panel serves them from its binary. Ordinary Rust resource changes require neither a Node server nor a frontend build.
+Select `halogen_react::React` with `.renderer::<halogen_react::React>()`. The crate embeds the bundle built by `@halogenhq/react`. Your deployed binary can serve the panel. Editing an ordinary Rust resource needs no Node server or frontend build.
 
-Frontend work is appropriate for a custom component, custom page, custom element, theme or asset module. Its build belongs to your extension. The server still declares props and checks access. Use the [renderer integration guide](../extending/renderer-integration.md) for the server half and the shared frontend guides for browser implementation.
+Build browser assets when you provide a custom component, custom page, custom element, theme or asset module. Keep the prop declaration and access checks on the server. The [renderer integration guide](../extending/renderer-integration.md) covers registration.
 
-In this repository, `packages/react/dist/panel` is the renderer build output and `rust/halogen-react/dist` is its CI-managed crate copy. The framework-free catalog lives at `packages/core/lang/en.json`, with a CI copy carried by the Rust crate.
+In the repository, the renderer builds into `packages/react/dist/panel`. CI copies the bundle into `rust/halogen-react/dist` and the shared English catalog from `packages/core/lang/en.json` into the backend packages.
 
 ## Reuse and the reason for the boundary
 
-The visible resource schema supplies the content hash for an Inertia `once` prop. Changes to labels or field access change that hash. Reusing a description avoids sending it repeatedly, while every request still checks access.
+Halogen hashes the visible resource schema for an Inertia `once` prop. Opening another product can reuse the description. If a label changes or a policy removes a field, the visible schema changes and so does the hash.
+
+Each request still checks access. A cached description can't authorize a save or grant access to a record.
 
 ## Why it works this way
 
-A neutral contract lets different backends and renderers agree on observable behaviour. It also makes projection testable without a browser. A renderer must implement that contract and its conformance suite; choosing another renderer is more work than replacing a stylesheet.
+Filament renders server components through Blade and Livewire. Halogen transfers a description that one renderer can draw for either backend. The first visit pays for that description. Reuse reduces the cost on later visits.
 
-PHP Filament's Blade and Livewire drawing sits closer to server components. Halogen uses a serialized boundary so presentation can vary independently of typed declarations. Its initial schema has a transfer cost, which browser reuse reduces on subsequent visits.
+This separation also lets a server test inspect exactly which fields reached the page. To change the appearance of those fields, start with a theme. To supply a renderer, implement the full contract and run the conformance suite.
 
 ## See also
 
-- How-to: [Build an asset module](../extending/asset-modules.md)
-- How-to: [Control field access](../forms/field-authorization.md)
-- Reference: [The schema](../../shared/schema.md)
-- Testing: [Snapshot schemas](../testing/resources.md)
+- **How-to** [Build an asset module](../extending/asset-modules.md)
+- **How-to** [Control field access](../forms/field-authorization.md)
+- **Reference** [The schema](../../shared/schema.md)
+- **Testing** [Compare role snapshots](../testing/authorization.md#keep-each-roles-view-in-a-snapshot)

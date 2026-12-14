@@ -11,133 +11,68 @@ prerequisites:
   - concepts/request-lifecycle
 ---
 
-A scope limits the records a query can find. A policy authorizes an operation on those records. Halogen applies both on the server, so changing a hidden button in browser tools cannot grant access.
+A staff member can find a delivered order in Shop and read its address. They can't ship it again or delete it. A [query scope](../resources/scoping.md) determines which records the user can find. A [policy](../resources/authorization.md) decides what they can do with each one.
 
 ## Panel entry and resource abilities
 
-The panel's access rule controls entry to the application area. Resource policies then answer narrower questions:
+The [panel access rule](../users-and-access/panel-access.md) admits a user to the panel. The resource then checks the ability for the requested operation.
 
-| Policy method | Use |
+| Policy method | What it controls |
 |---|---|
-| `view_any` | Listing, searching and resource navigation |
-| `create` | Create page and store operation |
-| `update` | Editing and saving; default record viewing |
-| `view` | Separate record viewing when `view = true` |
+| `view_any` | List access, search and the resource's navigation item |
+| `create` | Opening Create and storing a record |
+| `update` | Opening Edit, saving and, by default, viewing a record |
+| `view` | Viewing a record independently when the resource sets `view = true` |
 | `delete` | Deleting a reachable record |
-| `restore`, `force_delete` | Soft-delete recovery and permanent deletion |
+| `restore`, `force_delete` | Recovering or permanently deleting a trashed record |
 
-Policies can return `bool` or `Access`, including asynchronous and fallible forms. `Access` supplies a reason that the panel can present. Shop allows both team roles to maintain orders but reserves deletion for admins:
+Shop's `OrderPolicy` uses `bool` for three decisions that apply to everyone on the team. The other two use Laravel for Rust's `Access` so the panel can explain a refusal.
 
-```rust,standalone_crate {title="src/models/order.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/concepts/authorization.rs#concepts/authorization/1]{meta='title="src/models/order.rs"'}
 
-use crate::models::{Order, User};
+The delete ability checks the user. The shipping ability checks the record. `OrderStatus::is_open` accepts pending and processing orders. An admin can delete an order but still can't ship a delivered one.
 
-pub struct OrderPolicy;
-
-#[policy]
-impl OrderPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(_user: &User) -> bool {
-        true
-    }
-
-    pub fn update(_user: &User, _order: &Order) -> bool {
-        true
-    }
-
-    pub fn delete(user: &User, _order: &Order) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin deletes an order."),
-        }
-    }
-
-    /// Hands an order to the carrier, once it has been paid for or packed.
-    pub fn ship(_user: &User, order: &Order) -> Access {
-        match order.status.is_open() {
-            true => Access::allow(),
-            false => Access::deny("Only a pending or processing order ships."),
-        }
-    }
-}
-# fn main() {}
-```
-
-
-`ship` is the business ability used by the shipping action. Required resource methods are compile-time obligations; custom action authorization calls the ability appropriate to the operation.
+Rust checks that the policy implements the methods required by the resource. They can be async or return a `laravel::Result`. The shipping action calls the additional `ship` ability when it authorizes a run.
 
 ## Reachable records
 
-Tenant ownership constrains a tenant resource before its `query` hook narrows records for the user. Record lookup happens within that query. A key outside it returns `404`, including a direct write or action request.
+Halogen applies tenant ownership before the resource's `query` hook. Both narrow the database query before it fetches rows. That keeps inaccessible orders out of the list and its counts.
 
-Database scopes can constrain lists before loading records. They don't need to fetch every row to hide those outside the user's domain. A record policy then decides whether the particular operation is allowed on a reachable row.
+A direct record URL starts from the same query. A key outside the scope gives `404` before the record ability runs. The same lookup protects writes and action requests.
 
-Relationship selects use the related resource's scope and authorization. The server also validates the submitted related key. A relationship needing that scope cannot boot without its related resource registered in the same panel.
+A relationship select needs the related resource's scope and authorization. Register that resource in the same panel. The boot check catches a missing registration. When a user saves, the server checks the submitted key again.
 
-An application route that calls a model finder directly has its own responsibility to apply scope and authorization. The panel doesn't rewrite arbitrary application queries.
+If you look up a model directly in an application route, apply the appropriate scope and policy there too. Panel registration doesn't change arbitrary model queries.
 
 ## Actions and field access
 
-Actions require authorization, and bulk actions check each selected record. A mixed shipping selection can therefore complete for open orders and skip those already delivered. Permission on one row never grants permission on every selected row.
+A bulk action checks each selected order. If a selection contains a pending order and a delivered one, the handler can ship the first and skip the second. [Test both outcomes](../testing/actions.md#run-a-bulk-action) in one request.
 
-Field `visible_for` withholds both the field and its value. `editable_for` can keep a value visible while preventing changes. Unauthorized input is excluded from validation and persistence. This form hides phone details from staff:
+[Field abilities](../forms/field-authorization.md) control which values reach the browser and which values a user may change. Here `ContactDetailsPolicy::view_phone` checks the user's role. The `Form<Customer>` builder applies that ability to the phone input.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/docs/concepts/authorization.rs#concepts/authorization/2]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, User};
+Staff receive the name field. Only admins receive the phone field and its value. If staff should see the number but leave it intact, use `editable_for`. In both cases Halogen excludes an unauthorized change from validation and persistence.
 
-pub struct ContactDetailsPolicy;
-
-#[policy]
-impl ContactDetailsPolicy {
-    /// The staff ship to a customer's address; only an admin calls them.
-    pub fn view_phone(user: &User) -> bool {
-        user.is_admin()
-    }
-}
-
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((
-        TextInput::new(Customer::name).required().max_length(255),
-        TextInput::new(Customer::phone)
-            .tel()
-            .max_length(32)
-            .visible_for(ContactDetailsPolicy::view_phone),
-    ))
-}
-# fn main() {}
-```
-
-
-Display expressions serve another purpose. They make controls react to form state, but a hidden control isn't a replacement for a policy ability. Use field authorization for access rules and expressions for conditional input behaviour.
+Apply an appropriate check anywhere else you display the number. Use display expressions for conditions such as showing a second address when a user selects a delivery option. They describe form behavior. A policy decides who may read the address.
 
 ## Denials and repeated checks
 
-Denied `view_any` removes the resource's navigation item and refuses its list. Denied create removes the create affordance. A reachable record's denied page request returns `403`, while scope failures remain `404`.
+A denied `view_any` removes the navigation item and blocks the list. A denied `create` removes the create button. A reachable record can still give `403` on Edit. A policy can also hide it with `Access::deny_as_not_found`.
 
-A denied ordinary form write can return to the form with a toast explaining the policy result. Typed test helpers can also send direct action requests and assert their denied HTTP response. Response presentation depends on the request; the operation remains refused.
+A refused form submission can return to the form with a danger toast. A direct action request can return the denial status. Check the stored record in both tests.
 
-Each request repeats the checks it needs. A stale browser schema can display an action that was allowed earlier, but it cannot preserve permission after revocation.
+Permission can change between opening and submitting a form. Halogen repeats the checks on submission, so a button left on an open page can't preserve revoked access.
 
 ## Why it works this way
 
-The application's policy owns its roles and business rules. Halogen doesn't require a second permissions database. A `Role` enum is enough for Shop's two-role workflow.
+Shop keeps its two roles on the user. The same policy methods can combine those roles with order status without maintaining a separate permission store.
 
-Scopes and abilities have different jobs: hiding a row from a query and refusing to change a visible row produce different outcomes. Keeping that order avoids disclosing unreachable records.
-
-PHP Filament offers bulk authorization methods such as `deleteAny`. Halogen's per-record checking supports order-state rules within mixed selections, at a query cost that grows with the selection. Bound those selections and test partial outcomes.
+Filament offers bulk abilities such as `deleteAny`. Checking each selected record lets Halogen account for differences within the selection. If an ability queries the database, those reads grow with the selection. Limit the selection size and test a mixture of allowed and refused records.
 
 ## See also
 
-- How-to: [Authorize a resource](../resources/authorization.md)
-- How-to: [Scope records](../resources/scoping.md)
-- Reference: [Policy methods](../users-and-access/policies.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- **How-to** [Authorize a resource](../resources/authorization.md)
+- **How-to** [Scope records](../resources/scoping.md)
+- **Reference** [Policy methods](../users-and-access/policies.md)
+- **Testing** [Test authorization](../testing/authorization.md)
