@@ -4,19 +4,29 @@ import { HttpResponseError as l } from "@inertiajs/core";
 import { Link as u, router as d, useHttp as f } from "@inertiajs/react";
 import { useState as p } from "react";
 import { Fragment as m, jsx as h, jsxs as g } from "react/jsx-runtime";
+// ../../../packages/core/dist/date-filter.js
+function _(e, t = /* @__PURE__ */ new Date()) {
+	let n = new Intl.DateTimeFormat("en-US", {
+		timeZone: e,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit"
+	}).formatToParts(t), r = (e) => n.find((t) => t.type === e)?.value ?? "";
+	return `${r("year")}-${r("month")}-${r("day")}`;
+}
 // resources/js/halogen/pages/calendar.tsx
-function _({ props: e }) {
-	let t = y(e.moveUrl), i = o(), a = E(e.month, i), s = e.weeks.flat().filter((e) => e.inMonth && e.events.length > 0);
+function v({ props: e }) {
+	let t = b(e.moveUrl), i = o(), a = _(c()), s = O(e.month, i), l = e.weeks.flat().filter((e) => e.inMonth && e.events.length > 0);
 	return /* @__PURE__ */ g(r, {
-		title: a,
+		title: s,
 		actions: /* @__PURE__ */ g("nav", {
 			"aria-label": "Months",
 			className: "flex items-center gap-2",
-			children: [/* @__PURE__ */ h(v, {
+			children: [/* @__PURE__ */ h(y, {
 				month: e.previousMonth,
 				rel: "prev",
 				locale: i
-			}), /* @__PURE__ */ h(v, {
+			}), /* @__PURE__ */ h(y, {
 				month: e.nextMonth,
 				rel: "next",
 				locale: i
@@ -28,33 +38,37 @@ function _({ props: e }) {
 			children: [
 				/* @__PURE__ */ g("caption", {
 					className: "sr-only",
-					children: ["Posts and meetups in ", a]
+					children: ["Posts and meetups in ", s]
 				}),
 				/* @__PURE__ */ h("thead", { children: /* @__PURE__ */ h("tr", { children: e.weeks[0].map((e) => /* @__PURE__ */ h("th", {
 					scope: "col",
-					className: "px-2 py-1 text-start font-medium text-muted-foreground",
-					children: w(e.date, i)
+					className: "p-2 text-start font-medium text-muted-foreground",
+					children: E(e.date, i)
 				}, e.date)) }) }),
-				/* @__PURE__ */ h("tbody", { children: e.weeks.map((e) => /* @__PURE__ */ h("tr", { children: e.map((e) => /* @__PURE__ */ h(x, {
+				/* @__PURE__ */ h("tbody", { children: e.weeks.map((e) => /* @__PURE__ */ h("tr", { children: e.map((e) => /* @__PURE__ */ h(C, {
 					day: e,
+					isToday: e.date === a,
 					move: t
 				}, e.date)) }, e[0].date)) })
 			]
 		}), /* @__PURE__ */ h("div", {
 			className: "@2xl:hidden",
-			children: s.length > 0 ? /* @__PURE__ */ h("ol", {
-				"aria-label": `Posts and meetups in ${a}`,
+			children: l.length > 0 ? /* @__PURE__ */ h("ol", {
+				"aria-label": `Posts and meetups in ${s}`,
 				className: "flex flex-col divide-y",
-				children: s.map((e) => /* @__PURE__ */ h(S, { day: e }, e.date))
+				children: l.map((e) => /* @__PURE__ */ h(w, {
+					day: e,
+					isToday: e.date === a
+				}, e.date))
 			}) : /* @__PURE__ */ h(n, {
 				title: "Nothing this month",
-				description: `No post or meetup falls in ${a}.`
+				description: `No post or meetup falls in ${s}.`
 			})
 		})]
 	});
 }
-function v({ month: e, rel: n, locale: r }) {
-	let i = E(e, r, "short");
+function y({ month: e, rel: n, locale: r }) {
+	let i = O(e, r, "short");
 	return /* @__PURE__ */ g(t, {
 		variant: "outline",
 		size: "sm",
@@ -78,7 +92,7 @@ function v({ month: e, rel: n, locale: r }) {
 		]
 	});
 }
-function y(e) {
+function b(e) {
 	let [t, n] = p(null), r = s(), i = f({
 		meetup: 0,
 		day: ""
@@ -99,64 +113,67 @@ function y(e) {
 				}), d.reload({ only: ["props"] });
 			}, (e) => void a({
 				status: "danger",
-				title: b(e)
+				title: x(e)
 			}));
 		}
 	} : null;
 }
-function b(e) {
+function x(e) {
 	if (e instanceof l) try {
 		let { message: t } = JSON.parse(e.response.data);
 		if (typeof t == "string" && t) return t;
 	} catch {}
 	return "The meetup stays on its day.";
 }
-function x({ day: t, move: n }) {
-	let r = e("date", t.date, { locale: o() }), [i, a] = p(!1), s = n?.dragged != null;
+var S = "bg-primary-subtle font-medium text-primary-text";
+function C({ day: t, isToday: n, move: r }) {
+	let i = e("date", t.date, { locale: o() }), [a, s] = p(!1), c = r?.dragged != null;
 	return /* @__PURE__ */ g("td", {
-		className: `h-24 border p-1 align-top ${t.inMonth ? "" : "text-muted-foreground"} ${i ? "bg-muted" : ""}`,
+		className: `h-24 border p-2 align-top ${t.inMonth ? "" : "text-muted-foreground"} ${a ? "bg-muted" : ""}`,
 		"data-day": t.date,
+		"aria-current": n ? "date" : void 0,
 		onDragOver: (e) => {
-			s && (e.preventDefault(), a(!0));
+			c && (e.preventDefault(), s(!0));
 		},
-		onDragLeave: () => a(!1),
+		onDragLeave: () => s(!1),
 		onDrop: (e) => {
-			e.preventDefault(), a(!1), n?.drop(t.date);
+			e.preventDefault(), s(!1), r?.drop(t.date);
 		},
 		children: [/* @__PURE__ */ h("time", {
 			dateTime: t.date,
-			title: r?.full,
-			className: "tabular-nums",
+			title: i?.full,
+			className: `-ms-1.5 rounded-md px-1.5 tabular-nums ${n ? S : ""}`,
 			children: Number(t.date.slice(8))
 		}), t.events.length > 0 && /* @__PURE__ */ h("ul", {
 			className: "mt-1 flex flex-col gap-1",
 			children: t.events.map((e, t) => /* @__PURE__ */ h("li", {
-				draggable: !!n && e.meetup !== null,
+				draggable: !!r && e.meetup !== null,
 				onDragStart: (t) => {
-					t.dataTransfer.effectAllowed = "move", n?.drag(e.meetup);
+					t.dataTransfer.effectAllowed = "move", r?.drag(e.meetup);
 				},
-				onDragEnd: () => n?.drag(null),
-				children: /* @__PURE__ */ h(C, { event: e })
+				onDragEnd: () => r?.drag(null),
+				children: /* @__PURE__ */ h(T, { event: e })
 			}, t))
 		})]
 	});
 }
-function S({ day: t }) {
-	let n = o(), r = e("date", t.date, { locale: n });
+function w({ day: t, isToday: n }) {
+	let r = o(), i = e("date", t.date, { locale: r });
 	return /* @__PURE__ */ g("li", {
 		className: "flex flex-col gap-2 py-3 first:pt-0 last:pb-0",
+		"aria-current": n ? "date" : void 0,
 		children: [/* @__PURE__ */ h("time", {
 			dateTime: t.date,
-			title: r?.full,
-			className: "text-label",
-			children: T(t.date, n)
+			title: i?.full,
+			className: `text-label ${n ? "text-primary-text" : ""}`,
+			children: D(t.date, r)
 		}), /* @__PURE__ */ h("ul", {
 			className: "flex flex-col gap-2 text-sm",
-			children: t.events.map((e, t) => /* @__PURE__ */ h("li", { children: /* @__PURE__ */ h(C, { event: e }) }, t))
+			children: t.events.map((e, t) => /* @__PURE__ */ h("li", { children: /* @__PURE__ */ h(T, { event: e }) }, t))
 		})]
 	});
 }
-function C({ event: t }) {
+function T({ event: t }) {
 	let n = e("time", t.at, {
 		locale: o(),
 		timeZone: c()
@@ -185,13 +202,13 @@ function C({ event: t }) {
 		children: r
 	});
 }
-function w(e, t) {
+function E(e, t) {
 	return (/* @__PURE__ */ new Date(`${e}T00:00:00Z`)).toLocaleDateString(t, {
 		weekday: "short",
 		timeZone: "UTC"
 	});
 }
-function T(e, t) {
+function D(e, t) {
 	return (/* @__PURE__ */ new Date(`${e}T00:00:00Z`)).toLocaleDateString(t, {
 		weekday: "long",
 		day: "numeric",
@@ -199,11 +216,11 @@ function T(e, t) {
 		timeZone: "UTC"
 	});
 }
-function E(e, t, n = "long") {
+function O(e, t, n = "long") {
 	return (/* @__PURE__ */ new Date(`${e}-01T00:00:00Z`)).toLocaleDateString(t, {
 		month: n,
 		year: "numeric",
 		timeZone: "UTC"
 	});
 }
-export { _ as default };
+export { v as default };
