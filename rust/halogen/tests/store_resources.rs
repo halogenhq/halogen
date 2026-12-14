@@ -18,7 +18,7 @@ use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
 use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, any_user, schema};
 use laravel::auth::Access;
-use laravel::event::{self, Event};
+use laravel::event::Event;
 use laravel::http::client::Attachment;
 use laravel::storage;
 use laravel::testing::prelude::*;
