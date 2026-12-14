@@ -81,3 +81,9 @@ it("stacks a narrow fused group's controls closer than the form's fields", async
         'row-gap: calc(var(--spacing) * 2);',
     );
 });
+
+// P72: a table repeater's time select kept its own width while the controls beside it filled their columns.
+it("fills a table repeater's cell with its select, over a width that the select's kind sets as important", async () => {
+    const css = await compiled('fields', 'fields-fill');
+    expect(css).toMatch(/\.fields-fill \[data-slot='select-trigger'\] \{\s*min-width: 100%;/);
+});

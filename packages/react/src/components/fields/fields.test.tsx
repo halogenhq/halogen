@@ -1635,10 +1635,18 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('18:31');
     });
 
+    // P72: the registry's merge keeps its fit beside a width it doesn't know, which sorts before it, and a field gives
+    // its children its full width, so the time's width took neither until it was important.
+    it("takes the time's width as an important utility, over the registry's fit and its field's full width", () => {
+        controlled(null, (props) => <TimePickerField component={{ ...base, minutesStep: 30 }} {...props} />);
+        const trigger = screen.getByLabelText('Title');
+        expect([...trigger.classList]).toEqual(expect.arrayContaining(['w-field-time!', 'max-w-full']));
+        expect([...trigger.classList]).not.toContain('w-field-time');
+    });
+
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
-        expect(screen.getByLabelText('Title').classList).toContain('w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([

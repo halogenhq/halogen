@@ -318,9 +318,11 @@ export function TimeControl(props: TimeControlProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    // A definite width, which a range's end counts when it sizes its row, unlike a percentage.
+                    // A definite width, which a range's end counts when it sizes its row, unlike a percentage. It is
+                    // important over the registry's fit, which its merge keeps beside a name it doesn't know, and a
+                    // field's full width for its children.
                     className={cn(
-                        'w-field-time max-w-full tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
+                        'w-field-time! max-w-full tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >
