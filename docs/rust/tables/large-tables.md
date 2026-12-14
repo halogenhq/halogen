@@ -33,7 +33,7 @@ Check indexes on foreign keys and on the keys used to find related records. `hal
 
 In the resource's `table` method, set a positive `Table::count_limit` when users rarely need the exact size of a broad result.
 
-::include[../../../rust/examples/shop/src/docs/tables/large_tables.rs#tables/large-tables/2]
+::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/2]
 
 The count stops after 10,001 matches. Beyond 10,000 the footer shows **10000+** with **Previous** and **Next**. Tab badges use the same cap. A narrower result keeps its exact count. To skip counting, use [simple pages](pagination.md#page-without-a-count) and omit tab counts.
 
@@ -41,7 +41,7 @@ The count stops after 10,001 matches. Beyond 10,000 the footer shows **10000+** 
 
 Index the stored sort keys and read after the last values on each page. For the orders list, import `SortDirection` from `halogen::table` and use `Order::placed_at` in descending order.
 
-::include[../../../rust/examples/shop/src/docs/tables/large_tables.rs#tables/large-tables/3]
+::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/3]
 
 `Table::cursor_paginate` and `infinite_scroll` require non-null sort and group values. Boot rejects count sorts, named sorts and full-text relevance. Streamed exports also use keyset paging. They break ties by record key and read related sort values with each batch.
 
@@ -49,7 +49,7 @@ Index the stored sort keys and read after the last values on each page. For the 
 
 For PostgreSQL, make the customer's email searchable and select `SearchMode::Trigram`. Create the matching [trigram index](search.md#trigram) so the database can use it for substrings.
 
-::include[../../../rust/examples/shop/src/docs/tables/large_tables.rs#tables/large-tables/4]
+::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/4]
 
 Choose `FullText` for indexed words or `Engine` for an indexed model. The engine supplies at most 1,000 keys before scope and filters apply. A related search switches to a subquery beyond 1,000 foreign keys.
 
@@ -57,7 +57,7 @@ Choose `FullText` for indexed words or `Engine` for an indexed model. The engine
 
 If a filtered count still delays the page, call `Table::lazy_loaded`. This customer table combines a searchable email column with a capped count.
 
-::include[../../../rust/examples/shop/src/docs/tables/large_tables.rs#tables/large-tables/5]
+::include[../../../rust/examples/shop/docs/tables/src/large_tables.rs#tables/large-tables/5]
 
 The first response draws the header, widgets, tabs, filters and table frame. Row placeholders announce **Loading customers…**. One Inertia partial reload brings in `records`, `can` and `query` along with row URLs, actions, versions, groups, summaries and filter indicators.
 
@@ -77,7 +77,7 @@ ItemsRelationManager can't load its records after its tab: a relation manager's 
 
 Use `load_table().await` after `assert_halogen()` to follow the browser's reload before checking a customer ID. The test imports the application's `CustomerResource` and acts as an admin.
 
-::include[../../../rust/examples/shop/tests/docs/tables/large_tables.rs#tables/large-tables/8]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/tables/tests/samples/large_tables.rs#tables/large-tables/8]{meta='title="tests/customers.rs"'}
 
 If the initial response already contains the rows, `load_table` returns it unchanged. To test deferral itself, check that the first response omits `records` before loading the table.
 

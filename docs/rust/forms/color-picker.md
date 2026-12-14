@@ -18,7 +18,7 @@ filament: ColorPicker
 
 `CategoryResource` defines six store accents in `PALETTE`. Its modal offers those swatches for `Category::color` and its table uses `ColorColumn` to show the saved **Accent**.
 
-::include[../../../rust/examples/shop/src/docs/forms/color_picker.rs#forms/color-picker/1]{meta='title="src/admin/resources/categories.rs" preview="A category’s form with its name, its slug and a Color field showing its hex value beside a swatch."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/color_picker.rs#forms/color-picker/1]{meta='title="src/admin/resources/categories.rs" preview="A category’s form with its name, its slug and a Color field showing its hex value beside a swatch."'}
 
 **Binds to:** `String` and `Option<String>`.
 
@@ -62,7 +62,7 @@ The chosen notation determines the channels the user edits and the text the serv
 
 Import `ColorFormat` from `halogen::form`. Choose `Hex`, `Rgb`, `Hsl` or `Oklch`. This category field accepts OKLCH values such as `oklch(0.546 0.245 262.88)`.
 
-::include[../../../rust/examples/shop/src/docs/forms/color_picker.rs#forms/color-picker/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/color_picker.rs#forms/color-picker/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`format` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.format)
 
@@ -76,7 +76,7 @@ Import `ColorFormat` from `halogen::form`. Choose `Hex`, `Rgb`, `Hsl` or `Oklch`
 
 Give `swatches` colours in the picker's notation. This shorter palette offers blue, green and orange below the picker.
 
-::include[../../../rust/examples/shop/src/docs/forms/color_picker.rs#forms/color-picker/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/color_picker.rs#forms/color-picker/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`swatches` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.swatches)
 
@@ -88,7 +88,7 @@ Defaults apply on Create. Edit shows the stored accent.
 
 Start the category at blue. The same hex value fills an omitted writable field on Create.
 
-::include[../../../rust/examples/shop/src/docs/forms/color_picker.rs#forms/color-picker/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/color_picker.rs#forms/color-picker/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default)
 
@@ -102,7 +102,7 @@ Start the category at blue. The same hex value fills an omitted writable field o
 
 With the hex picker registered, the [test](../testing/forms.md) submits two values as an admin. It checks the error for `orange`, saves `#ea580c` and verifies the reloaded category.
 
-::include[../../../rust/examples/shop/tests/docs/forms/color_picker.rs#forms/color-picker/6]{meta='title="tests/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/color_picker.rs#forms/color-picker/6]{meta='title="tests/categories.rs"'}
 
 ## See also
 

@@ -19,7 +19,7 @@ Give each store its own address inside the panel. A member can open a store only
 
 Set the route key on `Store` to `slug`. Its `users` relation uses the `store_user` pivot. Implement `Tenant` for the store and `HasTenants<Store>` for the user in the same module.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/set_up.rs#tenancy/set-up/1]{meta='title="src/models/store.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/set_up.rs#tenancy/set-up/1]{meta='title="src/models/store.rs"'}
 
 `Tenant::name` supplies the menu text. `avatar_url` returns the optional logo. You can also supply a `current_tenant_label`.
 
@@ -31,7 +31,7 @@ By default, `default_tenant` takes the first store in that list. If you override
 
 Import `Store` alongside `User`. In `panel()`, call `tenant::<Store>()` after selecting the renderer.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/set_up.rs#tenancy/set-up/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/set_up.rs#tenancy/set-up/2]{meta='title="src/admin/mod.rs"'}
 
 The panel serves resources, dashboards, clusters, schema pages and custom pages under `{panel}/{tenant}`. Each model-backed resource must also declare [how the store owns its records](ownership.md).
 
@@ -39,7 +39,7 @@ The panel serves resources, dashboards, clusters, schema pages and custom pages 
 
 With the model above, the slug `audio` gives the address `/admin/audio`. To serve it at `/admin/store/audio`, keep the same imports and use this version of `panel()`.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/set_up.rs#tenancy/set-up/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/set_up.rs#tenancy/set-up/3]{meta='title="src/admin/mod.rs"'}
 
 `tenant_slug_attribute(Store::slug)` explicitly selects the column the model already uses. You can choose another column of `Store` for path lookup. `tenant_route_prefix("store")` puts a fixed segment before it. [Domain routing](domains.md) uses the model route key and accepts neither override.
 
@@ -55,7 +55,7 @@ Login, sign-up, verification, second-factor challenges, password confirmation, i
 
 To load the store in application code, import `crate::models::Store` in a helper module. The async `current_store` function reads the typed primary key and calls `Store::find`. It returns `404` if the row has disappeared.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/set_up.rs#tenancy/set-up/4]{meta='title="src/models/store.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/set_up.rs#tenancy/set-up/4]{meta='title="src/models/store.rs"'}
 
 A handler can also read `request.extension::<Store>()`. Use `halogen::tenancy::key::<Store>()` after identification, including in `tenant_middleware`. It returns an error on account routes without a selected store or when the tenant type differs.
 

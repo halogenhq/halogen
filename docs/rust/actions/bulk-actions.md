@@ -18,13 +18,13 @@ Let staff select several orders, ship the open ones and see how many the policy 
 
 Implement `BulkAction<OrderResource>` for `MarkSelectedAsShipped`. Halogen calls `authorize` for each order and passes `handle` one mutable order and a shared reference to the validated input.
 
-::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 The handler writes the status and shipment time and returns `laravel::Result<()>`. To generate this kind of action, pass `--bulk` and `--resource OrderResource` to `make:halogen-action`.
 
 Export the action from `crate::admin::actions`. This `toolbar_actions` function takes and returns `BulkActions<OrderResource>`. Use its body in your resource to keep shipping visible and group deletion in a menu.
 
-::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ## Check and write each record [#how-a-bulk-run-goes]
 
@@ -49,7 +49,7 @@ The summary includes reasons. Use `success_notification_title` and `failure_noti
 
 Use `ActionDefinition::atomic` to put the writes in one transaction. `PutOnSale` accepts a discount of 5 to 70 percent and writes the reduced price rounded to two decimal places.
 
-::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/3]{meta='title="src/admin/actions/put_on_sale.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/3]{meta='title="src/admin/actions/put_on_sale.rs"'}
 
 An inactive product returns `Fail` and rolls back the price changes. Other handler errors also roll back the transaction. `Skip` still excludes only its own record. A rollback can't retract email or reverse an external payment.
 
@@ -57,7 +57,7 @@ An inactive product returns `Fail` and rolls back the price changes. Other handl
 
 Choose `BulkCollectionAction<CustomerResource>` when the handler needs the allowed records together. `EmailCustomers` builds one message addressed to the user and puts the customers on the blind copy list.
 
-::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/4]{meta='title="src/admin/actions/email_customers.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/4]{meta='title="src/admin/actions/email_customers.rs"'}
 
 Halogen authorizes each customer before passing `&mut [Customer]` to the handler. Bound the in-memory collection with the table's `max_selectable_records`. The returned `ActionResult` reports how many recipients went into the queued message. Delivery happens later.
 
@@ -65,7 +65,7 @@ Halogen authorizes each customer before passing `&mut [Customer]` to the handler
 
 Use a record action when one row supplies the value to copy. `CopyCategoryToSelected` takes the source category from that row. `access_selected_records` fills `CopyCategoryInput::products` with selected product slugs.
 
-::include[../../../rust/examples/shop/src/docs/actions/bulk_actions.rs#actions/bulk-actions/5]{meta='title="src/admin/actions/copy_category.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/5]{meta='title="src/admin/actions/copy_category.rs"'}
 
 The server keeps keys within the list scope and selection limit. The handler skips the source product and checks `ProductPolicy::update` for each destination. A page header supplies an empty selection. Use `Table::selectable` if the list has no bulk actions.
 

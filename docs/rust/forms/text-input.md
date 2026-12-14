@@ -18,7 +18,7 @@ filament: TextInput
 
 `CustomerResource::form` returns four inputs. Name and country have length limits. Email must be unique. Phone is optional and has a copy button. The table makes the customer's name searchable.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with name, email, phone and country inputs, filled in for Ethan Carter."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with name, email, phone and country inputs, filled in for Ethan Carter."'}
 
 **Binds to:** text, supported integers, `f32`, `f64`, `Decimal`, IP addresses and their nullable forms. `PasswordHash` uses masked entry.
 
@@ -83,7 +83,7 @@ The column determines the initial control. Choose a more specific kind to guide 
 
 `TextInput::email` requests email entry and checks the address on the server. This customer form also requires a value and checks uniqueness.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/3]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/3]{meta='title="src/admin/resources/customers.rs"'}
 
 [`email` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.email)
 
@@ -91,7 +91,7 @@ The column determines the initial control. Choose a more specific kind to guide 
 
 `tel` requests a telephone keypad. The customer field accepts up to 32 characters, including a leading plus, parentheses and digit groups separated by spaces, dots, slashes or dashes.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/4]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/4]{meta='title="src/admin/resources/customers.rs"'}
 
 [`tel` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.tel)
 
@@ -99,7 +99,7 @@ The column determines the initial control. Choose a more specific kind to guide 
 
 `SupplierInput` derives `halogen::Input` and the serde traits. If the user fills its optional website, `url` requires HTTP or HTTPS. This form also limits the address to 255 characters.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`url` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.url)
 
@@ -107,7 +107,7 @@ The column determines the initial control. Choose a more specific kind to guide 
 
 The `TeamMember` input requires a password on Create and checks a minimum length of 12. `password` masks entry, preserves spaces and excludes the value from drafts. Edit omits a stored password and leaves it unchanged on blank input.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`password` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.password)
 
@@ -115,7 +115,7 @@ The `TeamMember` input requires a password on Create and checks a minimum length
 
 Call `revealable` after `password` for a button that shows and hides the typed text. A masked field has no `copyable` method.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/7]{meta='title="src/admin/resources/products.rs" preview="An empty Password input with a show-password button, on a new team member form."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/7]{meta='title="src/admin/resources/products.rs" preview="An empty Password input with a show-password button, on a new team member form."'}
 
 [`revealable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.revealable)
 
@@ -123,7 +123,7 @@ Call `revealable` after `password` for a button that shows and hides the typed t
 
 `Account::current_password` holds a string. Call `current_password` after `password` to check a nonempty submission against the signed-in user's hash. Add `required` to reject blanks. The limit is five guesses per minute.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/8]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/8]{meta='title="src/admin/resources/products.rs"'}
 
 [`current_password` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.current_password)
 
@@ -135,7 +135,7 @@ Numeric columns select number entry automatically. Use the column's integer type
 
 `ShippingInput::weight_kg` stays a `String`. `numeric` requests a numeric keyboard and checks that the entered text represents a number.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/9]{meta='title="src/admin/resources/products.rs"'}
 
 [`numeric` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.numeric)
 
@@ -143,7 +143,7 @@ Numeric columns select number entry automatically. Use the column's integer type
 
 `integer` sets a default increment of one and checks for a whole number. `AddressInput` uses a five-character string for the postal code so it can retain leading zeros.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/10]{meta='title="src/admin/resources/products.rs"'}
 
 [`integer` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.integer)
 
@@ -151,7 +151,7 @@ Numeric columns select number entry automatically. Use the column's integer type
 
 `min_value` accepts the boundary. The stock input allows zero units and rejects negative counts.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/11]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/11]{meta='title="src/admin/resources/products.rs"'}
 
 [`min_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.min_value)
 
@@ -159,7 +159,7 @@ Numeric columns select number entry automatically. Use the column's integer type
 
 Bound the dollar price between zero and 10,000 inclusive. The control and the server apply both bounds.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/12]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/12]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.max_value)
 
@@ -167,7 +167,7 @@ Bound the dollar price between zero and 10,000 inclusive. The control and the se
 
 `step` changes how far the browser moves the price per increment. Here it moves by a cent. Use a separate rule to enforce multiples.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/13]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/13]{meta='title="src/admin/resources/products.rs"'}
 
 [`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.step)
 
@@ -175,7 +175,7 @@ Bound the dollar price between zero and 10,000 inclusive. The control and the se
 
 `multiple_of` checks the divisor on save. This product form accepts nonnegative stock in packs of six. The browser uses six as its increment unless `step` overrides it.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/14]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/14]{meta='title="src/admin/resources/products.rs"'}
 
 [`multiple_of` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.multiple_of)
 
@@ -183,7 +183,7 @@ Bound the dollar price between zero and 10,000 inclusive. The control and the se
 
 `SaleInput` declares two `Decimal` members. The function adds the regular price input. Include the sale price input alongside it so `gt` can compare both values.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/15]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/15]{meta='title="src/admin/resources/products.rs"'}
 
 [`gt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.gt)
 
@@ -197,7 +197,7 @@ Use `gte` when the regular price can equal the sale price.
 
 To attach the comparison to the sale price, use `lt` on that field. Include a regular price input in the same form. Equal prices fail.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/16]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/16]{meta='title="src/admin/resources/products.rs"'}
 
 [`lt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.lt)
 
@@ -215,7 +215,7 @@ Affixes help users read the value. The submitted input excludes the decorations.
 
 `prefix` shows a hash before the order number.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/17]{meta='title="src/admin/resources/orders.rs" preview="A Number input with a # add-on before it, holding order 10263."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/17]{meta='title="src/admin/resources/orders.rs" preview="A Number input with a # add-on before it, holding order 10263."'}
 
 [`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.prefix)
 
@@ -223,7 +223,7 @@ Affixes help users read the value. The submitted input excludes the decorations.
 
 `suffix` puts **units** after the stock count.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/18]{meta='title="src/admin/resources/products.rs" preview="A Stock input holding 25 with a units add-on after it, for the Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/18]{meta='title="src/admin/resources/products.rs" preview="A Stock input holding 25 with a units add-on after it, for the Aria Wireless Headphones."'}
 
 [`suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix)
 
@@ -231,7 +231,7 @@ Affixes help users read the value. The submitted input excludes the decorations.
 
 Import `halogen::Icon` for `Icon::Mail`. It sits before the email address and after any prefix text.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/19]{meta='title="src/admin/resources/customers.rs" preview="An Email input with an envelope icon before ethan.carter@example.com inside its box."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/19]{meta='title="src/admin/resources/customers.rs" preview="An Email input with an envelope icon before ethan.carter@example.com inside its box."'}
 
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.prefix_icon)
 
@@ -239,7 +239,7 @@ Import `halogen::Icon` for `Icon::Mail`. It sits before the email address and af
 
 `Icon::Globe` sits after the country and before any suffix text.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/20]{meta='title="src/admin/resources/customers.rs" preview="A Country input holding United States with a globe icon at the end of its box."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/20]{meta='title="src/admin/resources/customers.rs" preview="A Country input holding United States with a globe icon at the end of its box."'}
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix_icon)
 
@@ -247,7 +247,7 @@ Import `halogen::Icon` for `Icon::Mail`. It sits before the email address and af
 
 `copyable` adds a clipboard button to the telephone input. It copies the current phone number.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/21]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/21]{meta='title="src/admin/resources/customers.rs"'}
 
 [`copyable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.copyable)
 
@@ -265,7 +265,7 @@ Pass a `FormAction` type to `prefix_action` for a server button at the start of 
 
 `NormalizeSku` implements `FormAction<Product>`. Its `authorize` allows admins. Its `handle` uppercases the SKU in `FormState<Product>` and returns `ActionResult::none()`. The `form` function places the button after the SKU.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/22]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/22]{meta='title="src/admin/resources/products.rs"'}
 
 [`suffix_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix_action)
 
@@ -279,7 +279,7 @@ Pass a `FormAction` type to `prefix_action` for a server button at the start of 
 
 Import `ClientAction` from `halogen::action`. Place this slug input alongside `Product::name`. **Generate from name** uses `Derive::Slug` when the user presses the wand button.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/23]{meta='title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones with a wand button inside its box that fills it from the name."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/23]{meta='title="src/admin/resources/products.rs" preview="A Slug input holding aria-wireless-headphones with a wand button inside its box that fills it from the name."'}
 
 [`suffix_client_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.suffix_client_action)
 
@@ -291,7 +291,7 @@ Choose a format, mask or keyboard hint according to the input. The server still 
 
 `money("USD")` displays the price using the request's formatting locale and submits the amount. The currency code must contain three ASCII letters or boot fails. An unreadable amount fails validation.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/24]{meta='title="src/admin/resources/products.rs" preview="A Price input showing $249.00 as US dollars for the Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/24]{meta='title="src/admin/resources/products.rs" preview="A Price input showing $249.00 as US dollars for the Aria Wireless Headphones."'}
 
 [`money` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.money)
 
@@ -299,7 +299,7 @@ Choose a format, mask or keyboard hint according to the input. The server still 
 
 For fixed separators, import `Money` from `halogen::form`. This mask groups thousands with commas and uses a dot before two decimal places.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/25]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/25]{meta='title="src/admin/resources/products.rs"'}
 
 For text, `Pattern` uses `9` for a digit, `a` for a letter and `*` for either. The server requires a complete match.
 
@@ -309,7 +309,7 @@ For text, `Pattern` uses `9` for a digit, `a` for a letter and `*` for either. T
 
 `datalist` suggests three countries while accepting others. To limit the user to declared choices, use a [select](select.md).
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/26]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/26]{meta='title="src/admin/resources/customers.rs"'}
 
 [`datalist` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.datalist)
 
@@ -317,7 +317,7 @@ For text, `Pattern` uses `9` for a digit, `a` for a letter and `*` for either. T
 
 `Autocapitalize::Words` asks a touch keyboard to capitalize each word of the customer name. Other choices are `Sentences`, `Characters` and `None`. The server doesn't change the case.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/27]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/27]{meta='title="src/admin/resources/customers.rs"'}
 
 [`autocapitalize` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.autocapitalize)
 
@@ -325,7 +325,7 @@ For text, `Pattern` uses `9` for a digit, `a` for a letter and `*` for either. T
 
 `Autocomplete::CountryName` tells the browser which saved value to offer. Use `Autocomplete::Off` to request no autofill. Password fields normally request `new-password`.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/28]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/28]{meta='title="src/admin/resources/customers.rs"'}
 
 [`autocomplete` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.autocomplete)
 
@@ -337,7 +337,7 @@ The server removes specified characters and then trims text before validation. S
 
 `trim` removes spaces around the customer's name. Whitespace alone becomes `None` on a nullable text field. Passwords keep spaces.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/29]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/29]{meta='title="src/admin/resources/customers.rs"'}
 
 [`trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.trim)
 
@@ -345,7 +345,7 @@ The server removes specified characters and then trims text before validation. S
 
 `GiftInput` preserves surrounding spaces in the engraving even when the panel trims by default.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/30]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/30]{meta='title="src/admin/resources/products.rs"'}
 
 [`without_trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.without_trim)
 
@@ -353,7 +353,7 @@ The server removes specified characters and then trims text before validation. S
 
 Strip parentheses, dashes and spaces before checking the phone number. Repeat `strip_characters` to add more characters.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/31]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/31]{meta='title="src/admin/resources/customers.rs"'}
 
 [`strip_characters` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.strip_characters)
 
@@ -365,7 +365,7 @@ The browser follows the source until the user edits the destination. See [Transf
 
 Add this slug field alongside the product name. `Derive::Slug` generates a suggestion that must pass the required and unique checks. Other transformations include `Copy`, `Lowercase`, `Uppercase` and `Trim`.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/32]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/32]{meta='title="src/admin/resources/products.rs"'}
 
 [`derive_from` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.derive_from)
 
@@ -373,7 +373,7 @@ Add this slug field alongside the product name. `Derive::Slug` generates a sugge
 
 `ListingInput` declares the name, brand and title. Add inputs for both sources beside this title field. The tuple puts brand first, followed by a space and the name.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/33]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/33]{meta='title="src/admin/resources/products.rs"'}
 
 Each `{}` consumes one source. Use `{{` and `}}` for literal braces. A mismatched count stops boot.
 
@@ -387,7 +387,7 @@ Defaults fill Create and supply missing writable values on submit. Edit starts w
 
 This customer form starts the country at **United States**. The user can replace it.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/34]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/34]{meta='title="src/admin/resources/customers.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default)
 
@@ -395,7 +395,7 @@ This customer form starts the country at **United States**. The user can replace
 
 `default_with` receives `&User`. The order notes start with **Taken by** followed by the team member's name. An incompatible return value causes a server error.
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/35]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/35]{meta='title="src/admin/resources/orders.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.default_with)
 
@@ -403,7 +403,7 @@ This customer form starts the country at **United States**. The user can replace
 
 This [test](../testing/forms.md) creates a customer as staff with spaces around the name. It checks the Edit redirect and uses `assert_database_has` to look for the trimmed name.
 
-::include[../../../rust/examples/shop/tests/docs/forms/text_input.rs#forms/text-input/36]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/text_input.rs#forms/text-input/36]{meta='title="tests/customers.rs"'}
 
 ## See also
 

@@ -25,11 +25,11 @@ cargo run -- make:halogen-page Profile --profile
 
 Shop's `Profile` input holds the name, email and an optional current password. `ProfilePage` uses `AdminPolicy::view_panel` and requires both name and email, each limited to 255 characters.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/2]{meta='title="src/admin/pages/profile.rs"'}
 
 Import `ProfilePage` from `crate::admin::pages`. Register it and enable verified email changes on the panel that selects your renderer.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/profile.rs#users-and-access/profile/3]{meta='title="src/admin/mod.rs"'}
 
 Users reach **Profile** from the [user menu](../panels/user-menu.md) at `/admin/profile` or under the selected tenant. The page can override the menu label and default `CircleUser` icon. You can also add [client and token management](../integrations/access.md#let-users-create-tokens).
 

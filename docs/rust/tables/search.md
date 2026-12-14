@@ -19,7 +19,7 @@ Let staff find an order by number or customer name. Add other search targets to 
 
 In `OrderResource::table`, `TextColumn::searchable` adds the order number and the related customer's name to the search box. `Table::searchable` also checks the order ID and shipping country. The dollar total stays out of the search.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders, each #number beside its customer and its total in dollars, under the list’s search box."'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A list of orders, each #number beside its customer and its total in dollars, under the list’s search box."'}
 
 A searchable text column takes `String` or `Option<String>`. For other value types, the table compares a term for equality when it can parse that term as the target type.
 
@@ -29,13 +29,13 @@ The server splits up to 1,000 characters into words and quoted phrases. Every te
 
 For a phrase that must occur together in the notes, use `Table::without_split_search_terms` in the orders table.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/2]
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/2]
 
 ## Word the box and pace the search
 
 The default placeholder names the search targets. `Table::search_placeholder` takes text or a catalog key. This `table` function names the two targets and uses `std::time::Duration` to shorten the pause after typing from 500 ms to 250 ms.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/3]{meta='preview="Orders 10263, 10264 and 10265 beside their customer names under a Search by order number or customer box."'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/3]{meta='preview="Orders 10263, 10264 and 10265 beside their customer names under a Search by order number or customer box."'}
 
 Use `search_on_blur()` to wait until the user leaves the box or presses `Enter`.
 
@@ -45,17 +45,17 @@ PostgreSQL uses `unaccent`. MySQL uses `utf8mb4_0900_ai_ci` and MariaDB uses `ut
 
 Install `unaccent` in a migration. The driver check skips the statement on other databases.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
 For product codes, put `without_search_folding()` on the searchable SKU column to leave the spelling to the database comparison.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/5]
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/5]
 
 ## Give a column its own search box
 
 Add these columns to `Table<Customer>`. Both offer a separate search box. `without_global_search()` keeps email out of the shared box, while phone accepts both searches.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/6]{meta='preview="Customers’ emails and phones under the list’s search box and two boxes of their own, Search Email and Search Phone."'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/6]{meta='preview="Customers’ emails and phones under the list’s search box and two boxes of their own, Search Email and Search Phone."'}
 
 The URL carries individual terms under keys such as `search_columns[email]`. The user must receive the column and it must accept individual searches. For a computed column, use `searchable_by` to identify the stored values to query.
 
@@ -63,7 +63,7 @@ The URL carries individual terms under keys such as `search_columns[email]`. The
 
 Pass a relation and a column of its target as a pair in `Table::searchable`. This orders table shows only the order number. It also searches the ID and customer email.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/7]
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/7]
 
 Write `Order::customer` directly in the resource's `table` method. The macro uses the path to name the target **Customer email**. Without that name the builder panics with `a table can't search a related record's column without its relation's name`. Rust rejects a column on the wrong model.
 
@@ -77,11 +77,11 @@ A foreign-key lookup reads up to 1,000 related keys before switching to a subque
 
 Select `SearchMode::Trigram` for indexed substring searches on PostgreSQL. This customer table searches email.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/8]
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/8]
 
 After installing `unaccent`, enable `pg_trgm` and index the expression the search uses. The migration defines `immutable_unaccent` and builds a GIN index on the folded email with `gin_trgm_ops`.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/9]{meta='title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/9]{meta='title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"'}
 
 A column that opts out of folding can't use that folded index. Other databases use ordinary substring matching.
 
@@ -89,11 +89,11 @@ A column that opts out of folding can't use that folded index. Other databases u
 
 For words and phrases in product names and descriptions, choose `SearchMode::FullText`. Results follow relevance unless the user chooses a sort. Individual column boxes keep substring matching. Boot rejects relevance ordering with cursor or infinite pagination.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/10]
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/10]
 
 Index the same columns in the same order. The migration selects the index by driver.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
 PostgreSQL uses `websearch_to_tsquery` with the index language, `english` by default. MySQL and MariaDB use `MATCH ... AGAINST` in boolean mode with the index's stop words and minimum word length. SQLite uses `products_fts`. Its triggers maintain the index and the rebuild includes existing products.
 
@@ -115,7 +115,7 @@ The engine supplies up to 1,000 keys. The server then applies the resource scope
 
 Pair `Table::search_by` with a `#[search]` method of the same name. In this resource, `number_or_notes` takes a `Builder<Order>`, a user and the complete `&str`. It returns orders whose number equals the input or whose notes match the `LIKE` pattern.
 
-::include[../../../rust/examples/shop/src/docs/tables/search.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/search.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 
 The method supplies the global search conditions. An unmatched method or declaration fails boot. Set `search_placeholder` to tell users what to enter since the default can't infer the method's targets.
 
@@ -123,7 +123,7 @@ The method supplies the global search conditions. An unmatched method or declara
 
 Use [the table test helpers](../testing/tables.md) to request the list as staff. The test imports `app::admin::resources::OrderResource` and searches for `40263`. It checks that the matching number appears and `40481` stays out.
 
-::include[../../../rust/examples/shop/tests/docs/tables/search.rs#tables/search/14]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/tests/samples/search.rs#tables/search/14]{meta='title="tests/orders.rs"'}
 
 Order numbers are unique, and the seed numbers its orders `10001` through `10320`, so the test's numbers stay clear of them.
 

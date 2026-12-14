@@ -17,7 +17,7 @@ Give a client a personal access token that can read orders and products. Its own
 
 Run `laravel halogen:install --ai` and apply the migrations. In `panel`, register `AccessToken` and the two resources. Import `laravel::time::ToSpan` to set the lifetime with `30.days()`.
 
-::include[../../../rust/examples/shop/src/docs/integrations/access.rs#integrations/access/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/1]{meta='title="src/admin/mod.rs"'}
 
 `Mcp::token_prefix` changes the default `halogen_` prefix to `shop_`. `Mcp::max_token_lifetime` lowers the maximum from 90 to 30 days. Every token expires, even when the user leaves the maximum in place.
 
@@ -38,7 +38,7 @@ The row holds a ULID, owner, name, SHA-256 hash and `Json<Grant>`. The model ski
 
 The `read_orders` helper returns a `Grant` with one scope. `only` limits it to two resource slugs.
 
-::include[../../../rust/examples/shop/src/docs/integrations/access.rs#integrations/access/3]{meta='title="src/admin/ai_access.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/3]{meta='title="src/admin/ai_access.rs"'}
 
 The grant contains `read:orders` and `read:products`. A bare `read` covers all resources. There is no wildcard syntax.
 
@@ -54,7 +54,7 @@ Users manage their own grants. Managing another user's access requires `revoke_a
 
 The profile generator includes `AiAccess`. On your [profile page](../users-and-access/profile.md), put it after the name and email inputs. The `components` function takes and returns `Form<Profile>`.
 
-::include[../../../rust/examples/shop/src/docs/integrations/access.rs#integrations/access/4]{meta='title="src/admin/pages/profile.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/4]{meta='title="src/admin/pages/profile.rs"'}
 
 The token store supplies the list of personal tokens. Each row shows creation, last use, expiry and **Revoke**. The OAuth store supplies connected clients.
 
@@ -84,7 +84,7 @@ Insufficient scope returns 403 with `insufficient_scope`. Issue a separate token
 
 **Revoke** takes effect on the next request. To let an admin revoke a colleague's token, require access to the member's record and implement `UserPolicy::revoke_ai_access`. This policy checks the acting user's role.
 
-::include[../../../rust/examples/shop/src/docs/integrations/access.rs#integrations/access/7]{meta='title="src/policies/user.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/access.rs#integrations/access/7]{meta='title="src/policies/user.rs"'}
 
 The member's record page offers revocation only. Reserve the slugs `access-tokens` and `ai-clients` for these operations. `halogen:prune` removes credentials more than a day after expiry or revocation.
 

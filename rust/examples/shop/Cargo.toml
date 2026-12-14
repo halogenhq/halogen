@@ -6,8 +6,8 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-# Keep `app` as the library name: `main.rs`, the tests and the docs' samples import it. The
-# tests are the integration targets, so the library, which holds every sample, builds once.
+# Keep `app` as the library name: `main.rs`, the tests and the docs crates in `docs/` import
+# it. The tests are the integration targets, so the library builds once.
 [lib]
 name = "app"
 test = false

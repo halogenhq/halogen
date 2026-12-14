@@ -34,7 +34,7 @@ The command creates the manager file and adds it to the owner. It supports has-m
 
 The two declarations below show both sides of registration. `OrdersRelationManager` builds an order form and a table with status badges. `CustomerResource::relation_managers` adds that manager to the customer.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/3]{meta='title="src/admin/relation_managers/orders.rs"'}
 
 If you keep the generated files separate, import the manager in the resource module. Registration checks the owner type. Boot requires a resource for the related model.
 
@@ -54,11 +54,11 @@ Use the header to create, attach or associate records. Row actions operate on on
 
 For a supplier that delivers many products, store delivery details on the link. `Supplier::products` names `Supply` as the second type of `BelongsToMany`. Its `#[join_row]` names the table and declares the preference and lead time.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/4]{meta='title="src/models/supplier.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/4]{meta='title="src/models/supplier.rs"'}
 
 Bring `Supplier`, `Supply` and `SupplierPolicy` into the manager module. The manager preloads **Attach** choices and searches by SKU or name. The supplier resource registers it.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/5]{meta='title="src/admin/relation_managers/products.rs"'}
 
 Attach and detach require a belongs-to-many relation and update access to the related record. Detach removes the link and leaves the product intact. Bulk detach checks each product.
 
@@ -93,7 +93,7 @@ For a foreign key such as `Order::customer_id`, declare `foreign_key` and use `A
 
 Import `MarkAsShipped` from `crate::admin::actions` and implement `Action<OrdersRelationManager>` for it. This manager puts it beside **Edit** and **Delete**. The handler sets the status and shipment time.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/7]{meta='title="src/admin/relation_managers/orders.rs"'}
 
 The order must belong to the customer. Both `OrderPolicy::ship` and related update access must allow the write. The table refreshes after the run.
 
@@ -111,7 +111,7 @@ One manager appears as a section. Several become tabs selected by the `relation`
 
 The async `badge` method counts a customer's orders and omits zero.
 
-::include[../../../rust/examples/shop/src/docs/resources/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/8]{meta='title="src/admin/relation_managers/orders.rs"'}
 
 Apply any additional scope to the count yourself. Use the separate synchronous `is_visible` hook to hide a tab. Hidden managers return `404`.
 

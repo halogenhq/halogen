@@ -29,7 +29,7 @@ The `paid` query includes every status except **Cancelled**. Revenue, order coun
 
 In `src/admin/widgets/mod.rs`, declare `mod shop_overview;` and `pub use shop_overview::ShopOverview;`. Load the overview with the dashboard by calling `eager`.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/dashboard.rs#tutorial/dashboard/2]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/dashboard.rs#tutorial/dashboard/2]{meta='title="src/admin/dashboard.rs"'}
 
 Visit `/admin`. Each figure compares the last 30 days with the 30 days before them. The `daily` helper turns each day's aggregate into one point on the chart below the figure.
 
@@ -41,7 +41,7 @@ Use `Trend::sum` with `Interval::Week` in `RevenuePerWeek`. Group by placement t
 
 Declare `mod revenue_per_week;` and re-export `RevenuePerWeek` in the widgets module. Register it after the overview in `ShopDashboard::widgets`.
 
-::include[../../../rust/examples/shop/src/docs/tutorial/dashboard.rs#tutorial/dashboard/4]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/tutorial/src/dashboard.rs#tutorial/dashboard/4]{meta='title="src/admin/dashboard.rs"'}
 
 Scroll to **Revenue per week**. The [area chart](../widgets/charts.md) loads when it comes into view. It covers 16 weeks and labels the vertical axis in whole US dollars.
 

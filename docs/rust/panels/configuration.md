@@ -18,7 +18,7 @@ A [panel](index.md) registers a Laravel for Rust service provider. In `Panel<U, 
 
 Shop's minimum `panel()` returns a `Panel<User>`. It takes the admission rule from `crate::policies::AdminPolicy` and the renderer from `halogen_react`.
 
-::include[../../../rust/examples/shop/src/docs/panels/configuration.rs#panels/configuration/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/1]{meta='title="src/admin/mod.rs"'}
 
 Call `providers.add(admin::panel())` in `src/app.rs`. The tables give the defaults before your builder changes them. See the [Panel API](https://docs.rs/halogen/latest/halogen/struct.Panel.html) for signatures and bounds.
 
@@ -63,7 +63,7 @@ Choose one owner for the panel root. A home dashboard conflicts with a home URL.
 
 This `panel()` enables transactions and unsaved-change alerts. It imports `RedirectPage` to send users to the list after both creation and editing.
 
-::include[../../../rust/examples/shop/src/docs/panels/configuration.rs#panels/configuration/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/2]{meta='title="src/admin/mod.rs"'}
 
 A resource can override the redirects. Versioned updates use a transaction to hold their row lock. Custom pages supply their own `transaction` implementation. Rolling back a write leaves external side effects in place.
 
@@ -78,7 +78,7 @@ A resource can override the redirects. Versioned updates use a transaction to ho
 
 Shop caps pending uploads at 64 MiB per user and selects the local disk. Import `laravel::time::ToSpan` to express the retention as `2.days()`.
 
-::include[../../../rust/examples/shop/src/docs/panels/configuration.rs#panels/configuration/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/configuration.rs#panels/configuration/3]{meta='title="src/admin/mod.rs"'}
 
 Field size limits still apply. Use a fixed duration of at least one second and schedule pruning. [Files and retention](../deployment/files.md) covers disk visibility and expired downloads.
 

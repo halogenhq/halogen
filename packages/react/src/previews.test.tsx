@@ -9,7 +9,7 @@ import { previewClient, type DocsPreview } from '../preview/client';
 import { atRest } from '../preview/rest';
 import { scenePage, SceneView, type ScenePage } from '../preview/scene';
 
-// The scenes of the docs' live previews, which `rust/examples/shop/tests/docs_previews.rs` writes from the pages' samples.
+// The scenes of the docs' live previews, which `rust/examples/shop/docs/previews` writes from the pages' samples.
 const scenes = import.meta.glob<DocsPreview>('../../../rust/examples/shop/previews/**/*.json', {
     eager: true,
     import: 'default',

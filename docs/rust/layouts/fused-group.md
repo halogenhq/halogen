@@ -18,7 +18,7 @@ Use `FusedGroup` for inputs that share a label and border but keep separate valu
 
 In `CustomerResource::form`, each [repeater](../forms/repeater.md) item gets its own **Postal code and city** control. The resource uses `CustomerPolicy` and lists customers by name. Inside the repeater, build the control on `Form<Address>`.
 
-::include[../../../rust/examples/shop/src/docs/layouts/fused_group.rs#layouts/fused-group/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with two addresses, Home and Office, each with its postal code and city fused into one control under one label."'}
+::include[../../../rust/examples/shop/docs/layouts/src/fused_group.rs#layouts/fused-group/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with two addresses, Home and Office, each with its postal code and city fused into one control under one label."'}
 
 **Binds to:** `Address::postal_code` and `Address::city` in each item of `Customer::addresses`. The group stores nothing of its own.
 
@@ -86,7 +86,7 @@ Use `hidden_on` for an operation, `visible_when` or `hidden_when` for a form exp
 
 Keep the seeded customer's required values with `edit_of`. As staff, submit one **Home** address with a postal code and an empty city.
 
-::include[../../../rust/examples/shop/tests/docs/layouts/fused_group.rs#layouts/fused-group/2]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/layouts/tests/samples/fused_group.rs#layouts/fused-group/2]{meta='title="tests/customers.rs"'}
 
 The update returns 422. `assert_invalid` checks `addresses.0.city`, the path of the missing value in the first item.
 

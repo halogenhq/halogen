@@ -43,7 +43,7 @@ The browser reuses the commands with the sidebar through an Inertia `once` prop.
 
 Keep the primary K binding and add `/` as a second shortcut. This `panel()` uses `Duration::from_millis(300)` to reduce the wait after typing from 500 to 300 milliseconds. Add both calls to your panel alongside its renderer and searchable resources.
 
-::include[../../../rust/examples/shop/src/docs/panels/command_palette.rs#panels/command-palette/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/command_palette.rs#panels/command-palette/1]{meta='title="src/admin/mod.rs"'}
 
 `KeyBinding::primary` uses Cmd on macOS and Ctrl elsewhere. A bare binding takes a key alone. Add modifiers with `alt()` or `shift()`. An empty list or a delay over five seconds fails boot.
 

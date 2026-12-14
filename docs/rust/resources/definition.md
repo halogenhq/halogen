@@ -20,7 +20,7 @@ roadmap: [P55, P59]
 
 The attribute goes on `impl OrderResource`. This declaration finds orders by number or customer name, versions each edit with `Order::lock_version` and puts orders first in Sales. Its form edits the number and the customer, and its list sorts and searches by number.
 
-::include[../../../rust/examples/shop/src/docs/resources/definition.rs#resources/definition/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list that spans the whole width of the page, with a New order button, a search field and a sortable Number column."'}
+::include[../../../rust/examples/shop/docs/resources/src/definition.rs#resources/definition/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list that spans the whole width of the page, with a New order button, a search field and a sortable Number column."'}
 
 The macro declares the struct too. `Panel::resource::<OrderResource>()` registers it, and the panel builds its schemas and collects its configuration errors at boot.
 

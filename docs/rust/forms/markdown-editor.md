@@ -18,7 +18,7 @@ Use `MarkdownEditor` for a text column whose contents include Markdown. Users ca
 
 `OrderResource::form` imports the `MarkdownEditorTool` variants and puts notes below the order details. One group formats text and links. The other inserts lists. Notes span the row and accept up to 5,000 characters.
 
-::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/markdown_editor.rs#forms/markdown-editor/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction."'}
 
 **Binds to:** `String`, `Option<String>` and supported text input members.
 
@@ -72,7 +72,7 @@ Commands insert syntax at the current line or around a selection. The default to
 
 To keep the rest of the default toolbar, remove only the tools you don't want. This order field omits tables and code blocks.
 
-::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/3]{meta='preview="A Notes Markdown editor on its Write tab, its default toolbar without the table and code block buttons, over the front-desk delivery note."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/markdown_editor.rs#forms/markdown-editor/3]{meta='preview="A Notes Markdown editor on its Write tab, its default toolbar without the table and code block buttons, over the front-desk delivery note."'}
 
 [`without_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.without_toolbar_buttons)
 
@@ -90,7 +90,7 @@ Use CSS lengths to fit the notes field into the order form.
 
 At `max_height`, longer notes scroll inside the field. This variant grows between `8rem` and `24rem`.
 
-::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/markdown_editor.rs#forms/markdown-editor/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.max_height)
 
@@ -98,7 +98,7 @@ At `max_height`, longer notes scroll inside the field. This variant grows betwee
 
 Add `MarkdownEditorTool::AttachFiles` to enable [uploads](file-upload.md). This order field keeps **Bold** and **Link** alongside an attachment group. It accepts JPEG and PNG images up to 8,192 KB.
 
-::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/5]{meta='preview="A Notes Markdown editor whose toolbar holds Bold, Link and an attach image button, over the front-desk delivery note."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/markdown_editor.rs#forms/markdown-editor/5]{meta='preview="A Notes Markdown editor whose toolbar holds Bold, Link and an attach image button, over the front-desk delivery note."'}
 
 Pending images use temporary previews. Saving exchanges tokens for public URLs. An image on the attachment disk must belong to the record or carry a valid upload token. Foreign paths and tokens from other sessions return `422`. Halogen removes discarded attachments after commit.
 
@@ -136,7 +136,7 @@ Defaults fill an empty Create form and supply missing writable input on Create. 
 
 Seed the order notes with a bold gift-wrap prompt and an initial answer of **no**.
 
-::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/markdown_editor.rs#forms/markdown-editor/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default)
 
@@ -144,7 +144,7 @@ Seed the order notes with a bold gift-wrap prompt and an initial answer of **no*
 
 Import `User` from `crate::models`. The callback uses the team member's name to start a sentence recording who took the order.
 
-::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/markdown_editor.rs#forms/markdown-editor/7]{meta='title="src/admin/resources/products.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default_with)
 
@@ -152,7 +152,7 @@ Import `User` from `crate::models`. The callback uses the team member's name to 
 
 Register the 5,000-character rule on the order form. The [test](../testing/forms.md) submits 5,001 characters as staff and expects `422` with a `notes` error.
 
-::include[../../../rust/examples/shop/tests/docs/forms/markdown_editor.rs#forms/markdown-editor/8]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/markdown_editor.rs#forms/markdown-editor/8]{meta='title="tests/orders.rs"'}
 
 ## See also
 

@@ -18,7 +18,7 @@ Give stock counts their own page under each product. The page shares the [resour
 
 In `record_sub_navigation`, add `StockPage` after View and Edit. This file also defines the `StockLevel` input and `StockPolicy::restock`. The page reads the current count and writes the submitted number of units.
 
-::include[../../../rust/examples/shop/src/docs/resources/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/1]{meta='title="src/admin/resources/products.rs"'}
 
 The page policy allows the team to count stock. The resource above still uses `update` for View. To admit staff who can't edit products, enable [separate View access](view-page.md#separate-reading-from-editing) on the resource too.
 
@@ -52,7 +52,7 @@ Set the policy, slug, title, navigation label, icon and content width on the pag
 
 For a second product task, register `ShelfPage` with `page::<ShelfPage>()`. Its `Shelf` input holds the SKU, category key and optional PDF path. The page loads all three from the product and updates them together.
 
-::include[../../../rust/examples/shop/src/docs/resources/record_pages.rs#resources/record-pages/2]{meta='title="src/admin/pages/shelf.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/2]{meta='title="src/admin/pages/shelf.rs"'}
 
 The [relationship select](../forms/relationship-select.md) requests `GET /admin/products/{product}/shelf/fields/category_id/options`. Search uses `?search=` and [dependent options](../forms/dependent-options.md) use `?parent=`. The category resource supplies the scope and checks `view_any`. Users can choose an offered category or keep the existing one.
 
@@ -74,7 +74,7 @@ Use `unique_in` for an input with no table. Create or edit options on the relate
 
 Bring `OrdersRelationManager` into the customer resource module. Use `relation::<OrdersRelationManager>()` to put its table and actions at the `orders` segment.
 
-::include[../../../rust/examples/shop/src/docs/resources/record_pages.rs#resources/record-pages/4]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/4]{meta='title="src/admin/resources/customers.rs"'}
 
 On a relation page, writes require View access to the customer and the related operation's ability. On an Edit tab, they require customer update access. Choose one placement per manager. Only tabs use `is_visible`.
 
@@ -82,7 +82,7 @@ On a relation page, writes require View access to the customer and the related o
 
 With `User` and `AdminPolicy` in scope, set the panel's sub-navigation above the content.
 
-::include[../../../rust/examples/shop/src/docs/resources/record_pages.rs#resources/record-pages/5]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/5]{meta='title="src/admin/mod.rs"'}
 
 Start, end and top positions apply to clusters too. Breadcrumbs retain the resource and record.
 

@@ -19,7 +19,7 @@ Download the products that match a [list](list-page.md) or let users pick rows f
 
 Return the supplied `ExportAction<Product>` unchanged to offer the product table's columns. This list includes category names, USD prices and stock counts.
 
-::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/1]{meta='title="src/admin/resources/products.rs"'}
 
 **Export** opens a dialog with the matching count and visible columns checked. Search, filters, tab and sort determine the rows. Table formatting carries through. Icons and display truncation stay on screen.
 
@@ -29,7 +29,7 @@ Generate the method with `make:halogen-exporter Product`. Add `--generate` for o
 
 Define `ExportAction::columns` to give the file its own layout. This list displays only product names. Its export includes SKU, category, price, uppercase status, units sold and a description limited to 200 characters.
 
-::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/2]{meta='title="src/admin/resources/products.rs"'}
 
 | Method | Cell or header |
 |---|---|
@@ -49,7 +49,7 @@ Formula-like text gets a leading quote. Only use `without_formula_injection_prot
 
 CSV is the default. Put `Xlsx` first in `formats` to preselect a workbook and keep CSV available.
 
-::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/3]{meta='title="src/admin/resources/products.rs"'}
 
 Pass one format, an array of one type or a tuple of different types. Duplicates appear once. An empty choice list panics at boot.
 
@@ -67,7 +67,7 @@ Return a stream of bytes. A direct download sends each part as it arrives. A que
 
 Use a kebab-case ID or boot fails. Supply a label for formats other than CSV and XLSX. Export `JsonLines` from `crate::admin::exports` and offer it after CSV in the product resource.
 
-::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/5]{meta='title="src/admin/resources/products.rs"'}
 
 Plugins can supply a format type in the same tuple. Queued downloads use the format's content type. If the format has left the list, Halogen infers it from the extension.
 
@@ -83,7 +83,7 @@ The queue saves ordered keys in files of 10,000. Each job restores the panel and
 
 Keep `export` on the resource and register `ExportBulkAction` beside `DeleteBulkAction` in the toolbar.
 
-::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/6]{meta='title="src/admin/resources/products.rs"'}
 
 The toolbar replaces the default header placement. A custom header can include `add_export()`. Boot rejects an unconfigured action, an unsupported placement or an export users can't reach.
 
@@ -93,7 +93,7 @@ Selections stay inside the list query. Selecting every match and unchecking a fe
 
 Add `export` to the existing policy alongside `view_any`. Keep the other resource abilities. Here everyone can list customers and only admins can export them.
 
-::include[../../../rust/examples/shop/src/docs/resources/exports.rs#resources/exports/7]{meta='title="src/models/customer.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/exports.rs#resources/exports/7]{meta='title="src/models/customer.rs"'}
 
 Without `export`, list access suffices. A denial hides the control. Starting the export, running each job and downloading the file all repeat authorization.
 

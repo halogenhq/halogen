@@ -19,11 +19,11 @@ filament: Repeater
 
 In `CustomerResource`, each address has a two-column `Form<Address>`. The team can add up to five addresses and fold each one under its label. `distinct` on the primary toggle allows at most one primary address.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with two addresses, Home and Office, each a card of its label, Primary toggle, street, postal code, city and country, and an Add address button."'}
 
 Derive `halogen::Input`, `Serialize` and `Deserialize` on `Address`. Give members the form can omit a serde default. Here `postal_code` can be absent and `primary` defaults to false.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/2]{meta='title="src/models/customer.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/2]{meta='title="src/models/customer.rs"'}
 
 **Binds to:** `Json<Vec<T>>` or its nullable form for typed input items. Use [has_many](#repeaterhas_many) for related records.
 
@@ -134,7 +134,7 @@ the `addresses` repeater's table has 3 columns for the 6 components of its items
 
 The four fields below have matching headers in the same order.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/7]{meta='preview="An Addresses table with Home and Office rows under Label, Street, City and Country headers."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/7]{meta='preview="An Addresses table with Home and Office rows under Label, Street, City and Country headers."'}
 
 [`table` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.table)
 
@@ -142,7 +142,7 @@ The four fields below have matching headers in the same order.
 
 `grid(2)` places two address cards side by side where each has at least 14 rem. Use `Responsive` for explicit container thresholds.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/8]{meta='preview="Home and Office address cards side by side, each with its Label, Street, City and Country inputs."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/8]{meta='preview="Home and Office address cards side by side, each with its Label, Street, City and Country inputs."'}
 
 [`grid` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.grid)
 
@@ -150,7 +150,7 @@ The four fields below have matching headers in the same order.
 
 `simple` displays one control without a card or heading. Each item still decodes as an object. This street-only layout needs defaults for `label`, `city` and `country` before it can save an `Address`.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/9]{meta='preview="An Addresses list of two plain street inputs, 1480 Valencia Street and 600 Montgomery Street, above an Add to Addresses button."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/9]{meta='preview="An Addresses list of two plain street inputs, 1480 Valencia Street and 600 Montgomery Street, above an Add to Addresses button."'}
 
 [`simple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.simple)
 
@@ -158,7 +158,7 @@ The four fields below have matching headers in the same order.
 
 `compact` reduces padding within address cards. It also works on table cells.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/10]{meta='preview="Home and Office address cards with compact spacing around their Label, Street, City and Country inputs."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/10]{meta='preview="Home and Office address cards with compact spacing around their Label, Street, City and Country inputs."'}
 
 [`compact` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.compact)
 
@@ -166,7 +166,7 @@ The four fields below have matching headers in the same order.
 
 `item_label` uses the current `Address::label` so the heading changes as the user edits it.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/11]{meta='preview="Address cards headed Home and Office, each with its Label, Street, City and Country inputs."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/11]{meta='preview="Address cards headed Home and Office, each with its Label, Street, City and Country inputs."'}
 
 [`item_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_label)
 
@@ -174,7 +174,7 @@ The four fields below have matching headers in the same order.
 
 Add `item_numbers` to prefix each address label with its position, starting at one.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/12]{meta='preview="Address cards headed 1. Home and 2. Office."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/12]{meta='preview="Address cards headed 1. Home and 2. Office."'}
 
 [`item_numbers` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.item_numbers)
 
@@ -182,7 +182,7 @@ Add `item_numbers` to prefix each address label with its position, starting at o
 
 Use the street as the heading and `without_item_label_truncation` to show long street names on several lines.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/13]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/13]{meta='title="src/admin/resources/products.rs"'}
 
 [`without_item_label_truncation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_item_label_truncation)
 
@@ -194,7 +194,7 @@ Adding, copying and removing items changes the unsaved list. The server checks c
 
 `add_action_label` tells the user exactly what **Add address** inserts.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/14]{meta='preview="Home and Office address cards above an Add address button."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/14]{meta='preview="Home and Office address cards above an Add address button."'}
 
 [`add_action_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_label)
 
@@ -202,7 +202,7 @@ Adding, copying and removing items changes the unsaved list. The server checks c
 
 Import `Alignment` from `halogen::schema`. This variant moves the button from `Start` to `End`. Use `Center` to center it.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/15]{meta='preview="Home and Office address cards with the Add to Addresses button aligned to the end."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/15]{meta='preview="Home and Office address cards with the Add to Addresses button aligned to the end."'}
 
 [`add_action_alignment` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_action_alignment)
 
@@ -210,7 +210,7 @@ Import `Alignment` from `halogen::schema`. This variant moves the button from `S
 
 `add_between` lets users insert an address between cards. Grids and tables keep the add button at the end.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/16]{meta='preview="Home and Office address cards with an insertion button between them."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/16]{meta='preview="Home and Office address cards with an insertion button between them."'}
 
 [`add_between` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.add_between)
 
@@ -224,7 +224,7 @@ Import `Alignment` from `halogen::schema`. This variant moves the button from `S
 
 This form allows two addresses. At two, the control stops offering additions. The server rejects longer lists.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/17]{meta='preview="Home and Office address cards at the two-item limit, with no add button."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/17]{meta='preview="Home and Office address cards at the two-item limit, with no add button."'}
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.max_items)
 
@@ -242,7 +242,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 `cloneable` inserts a copy after the selected address so the user can edit only the parts that differ.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/19]{meta='preview="Home and Office address cards with copy controls beside their headings."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/19]{meta='preview="Home and Office address cards with copy controls beside their headings."'}
 
 [`cloneable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.cloneable)
 
@@ -250,7 +250,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 `collapsible` starts addresses open and lets the team fold each one to its label.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/20]{meta='preview="Expanded Home and Office address cards with collapse controls."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/20]{meta='preview="Expanded Home and Office address cards with collapse controls."'}
 
 [`collapsible` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsible)
 
@@ -258,7 +258,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 `collapsed` shows the labels first. An error opens the address containing the invalid field.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/21]{meta='preview="Home and Office address headings with their fields folded away."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/21]{meta='preview="Home and Office address headings with their fields folded away."'}
 
 [`collapsed` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.collapsed)
 
@@ -266,7 +266,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 `without_adding` hides the controls for adding addresses. Use `max_items` to limit submitted counts.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/22]{meta='preview="Home and Office address cards with no add button below them."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/22]{meta='preview="Home and Office address cards with no add button below them."'}
 
 [`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_adding)
 
@@ -274,7 +274,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 `without_deleting` hides the removal buttons. For a has-many list it also preserves omitted records, their files and their nested records on save.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/23]{meta='preview="Home and Office address cards with drag handles and no delete controls."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/23]{meta='preview="Home and Office address cards with drag handles and no delete controls."'}
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_deleting)
 
@@ -282,7 +282,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 `requires_delete_confirmation` asks the team to confirm before the form removes an address.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/24]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/24]{meta='title="src/admin/resources/products.rs"'}
 
 [`requires_delete_confirmation` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.requires_delete_confirmation)
 
@@ -290,7 +290,7 @@ the `addresses` repeater starts with 6 items, but holds at most 5
 
 Import `ClientAction` from `halogen::action`. **Copy street** reads the street of the selected address. An action targeting a field outside the item form stops boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/25]{meta='preview="Home and Office address cards with a Copy street action on each."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/25]{meta='preview="Home and Office address cards with a Copy street action on each."'}
 
 [`extra_item_actions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.extra_item_actions)
 
@@ -302,7 +302,7 @@ Drag a handle or press `Space` or `Enter` to pick up an item. Move with the arro
 
 `without_reordering` removes movement controls so addresses stay in insertion order.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/26]{meta='preview="Home and Office address cards without drag handles."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/26]{meta='preview="Home and Office address cards without drag handles."'}
 
 [`without_reordering` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.without_reordering)
 
@@ -310,7 +310,7 @@ Drag a handle or press `Space` or `Enter` to pick up an item. Move with the arro
 
 `reorderable_with_buttons` adds up and down buttons next to the drag handles.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/27]{meta='preview="Home and Office address cards with up and down movement buttons beside their drag handles."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/27]{meta='preview="Home and Office address cards with up and down movement buttons beside their drag handles."'}
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Repeater.html#method.reorderable_with_buttons)
 
@@ -334,7 +334,7 @@ Each list has its own processing cap, including lists inside another item. It ap
 
 Use `Repeater::has_many` on `Order::items` to edit related `OrderItem` records. Each row pairs a required product with a quantity of at least one and a nonnegative unit price. The table headers mark all three required.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/28]{meta='preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/28]{meta='preview="An Items table of two rows, Aria Wireless Headphones at $249.00 and Pulse Sport Earbuds at $129.00, one of each, with an Add item button."'}
 
 Register the related resource or boot fails. The parent save writes its record first, then its items in the same transaction. The version includes the items. Halogen locks the related records and checks for [concurrent edits](../resources/stale-saves.md) before matching them.
 
@@ -356,7 +356,7 @@ Use a [relation manager](../resources/relation-managers.md) for large collection
 
 The customer form below repeats `Customer::orders`. Each `Form<Order>` includes a full-width repeater for `Order::items`. Halogen writes an order and its items before moving to the next order.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/29]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/29]{meta='title="src/admin/resources/customers.rs"'}
 
 Each inner list has its own cap and parent. A key from a different parent creates a record without moving the original. An error on the first line of the second order can appear at `orders.1.items.0.quantity`.
 
@@ -366,7 +366,7 @@ Deletion works inside out under each policy and hook. When `without_deleting` ke
 
 In the category form, **Manuals** edits existing products without offering insertion or removal. Each product has a name and a PDF upload.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/30]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/30]{meta='title="src/admin/resources/categories.rs"'}
 
 The file field accepts a token for `products.manual` or a path already held by that field on a related record. Other paths give `422` on the item field. The product stores the file path.
 
@@ -376,7 +376,7 @@ After commit, Halogen removes replaced files and those of deleted records. A fai
 
 Pass async callbacks over `&OrderItem` and `&User`. Here `after_create` subtracts the inserted quantity and `after_delete` adds it back. `restock` finds the product and updates its stock. These two hooks don't adjust stock when a user edits an existing quantity.
 
-::include[../../../rust/examples/shop/src/docs/forms/repeater.rs#forms/repeater/31]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/repeater.rs#forms/repeater/31]{meta='title="src/admin/resources/orders.rs"'}
 
 `after_create` runs before nested lists. `after_save` runs after a changed update. `before_delete` follows policy approval and `after_delete` receives the original record. Errors roll back the transaction and return the hook's status.
 
@@ -392,7 +392,7 @@ A many-to-many relation doesn't expose its join rows as repeater items. If the j
 
 With the address form registered, this [test](../testing/forms.md) builds **Home** and **Office** with both primary flags set. The second flag violates `distinct`, so the staff update expects `422` and `addresses.1.primary`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/repeater.rs#forms/repeater/32]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/repeater.rs#forms/repeater/32]{meta='title="tests/customers.rs"'}
 
 ## See also
 

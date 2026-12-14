@@ -18,11 +18,11 @@ Place an action beside a field or group actions in a row with `FormActions`. Use
 
 Implement `halogen::action::FormAction<Order>` for `UseCustomerCountry`. Its map-pin button looks up the selected customer. The handler sets the shipping country or returns `422` with **Choose the customer first.**
 
-::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/1]{meta='title="src/admin/actions/use_customer_country.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/form_actions.rs#forms/form-actions/1]{meta='title="src/admin/actions/use_customer_country.rs"'}
 
 Import `UseCustomerCountry` from `crate::admin::actions`. Add this shipping input alongside the customer select in your order form. `suffix_action` places the button inside the input and uses the action label as its tooltip.
 
-::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/form_actions.rs#forms/form-actions/2]{meta='title="src/admin/resources/orders.rs"'}
 
 **Binds to:** the model or input type of the form. The user saves the resulting changes with the rest of the form.
 
@@ -76,7 +76,7 @@ Place a button by any field's hint or at either end of a text input. Sections ta
 
 Place `FormActions::new()` in the order form beside the fields for the number, customer and shipping country. The row spans the form. Give `add` a server action type and `add_client` a browser action to copy the order number.
 
-::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/3]
+::include[../../../rust/examples/shop/docs/forms/src/form_actions.rs#forms/form-actions/3]
 
 Use a fixed or responsive column span, start or order to place the row.
 
@@ -90,13 +90,13 @@ Client actions run without a request. Saving their changes still checks access, 
 
 Place this slug input beside `Product::name`. **Generate from name** runs `Derive::Slug` on demand. The button is disabled when the destination can't change and absent on View.
 
-::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/4]{meta='preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."'}
+::include[../../../rust/examples/shop/docs/forms/src/form_actions.rs#forms/form-actions/4]{meta='preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."'}
 
 ### Copying a value [#clientactioncopy]
 
 The SKU input supplies its own source. `ClientAction::copy` puts the current value on the clipboard and confirms success with a toast.
 
-::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/5]{meta='preview="A SKU input holding AUD-1001 with a copy button inside the end of its box."'}
+::include[../../../rust/examples/shop/docs/forms/src/form_actions.rs#forms/form-actions/5]{meta='preview="A SKU input holding AUD-1001 with a copy button inside the end of its box."'}
 
 ### Trigger presentation [#the-trigger]
 
@@ -108,7 +108,7 @@ The label determines the kebab-case name. Set `label`, `icon`, `color` or `toolt
 
 This [action test](../testing/actions.md) creates a customer in Portugal. It calls `UseCustomerCountry` as staff and checks the returned country. A second call without a customer must fail with `422`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/form_actions.rs#forms/form-actions/6]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/tests/samples/form_actions.rs#forms/form-actions/6]{meta='title="tests/orders.rs"'}
 
 Use `record(key)` to test Edit. The assertion checks the response before any save.
 

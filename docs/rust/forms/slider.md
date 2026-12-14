@@ -18,7 +18,7 @@ filament: Slider
 
 In `CustomerResource`, the discount applies to every order. The track ends at 30 percent and moves five percentage points at a time.
 
-::include[../../../rust/examples/shop/src/docs/forms/slider.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Discount slider set to 10 on a track from 0 to 30."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Discount slider set to 10 on a track from 0 to 30."'}
 
 **Binds to:** integers, `f32`, `f64`, `Decimal`, numeric `Json<[T; 2]>` pairs and their nullable forms.
 
@@ -64,7 +64,7 @@ The default track runs from 0 to 100. The server checks both ends and accepts th
 
 Set `max_value` to 30 to permit discounts through 30 percent. This customer field spells out both ends.
 
-::include[../../../rust/examples/shop/src/docs/forms/slider.rs#forms/slider/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.max_value)
 
@@ -78,7 +78,7 @@ Set `max_value` to 30 to permit discounts through 30 percent. This customer fiel
 
 In the product form, `Product::stock_levels` holds a JSON pair. The lower thumb sets the reorder threshold and the upper thumb sets the target stock. Both move in tens up to 200.
 
-::include[../../../rust/examples/shop/src/docs/forms/slider.rs#forms/slider/4]{meta='preview="A Stock levels range slider with two thumbs at 10 and 60 on a track from 0 to 200."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/slider.rs#forms/slider/4]{meta='preview="A Stock levels range slider with two thumbs at 10 and 60 on a track from 0 to 200."'}
 
 An empty nullable range displays thumbs at the bounds until the user moves one. The server rejects reversed ends and values outside the track.
 
@@ -86,7 +86,7 @@ An empty nullable range displays thumbs at the bounds until the user moves one. 
 
 With the discount slider on the registered customer resource, this [test](../testing/forms.md) submits 50 as staff. It expects a `discount` error and checks that the stored discount remains zero.
 
-::include[../../../rust/examples/shop/tests/docs/forms/slider.rs#forms/slider/5]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/slider.rs#forms/slider/5]{meta='title="tests/customers.rs"'}
 
 ## See also
 

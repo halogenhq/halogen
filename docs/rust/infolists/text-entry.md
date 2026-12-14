@@ -19,7 +19,7 @@ filament: TextEntry
 
 Use this `Infolist<Order>` builder in the order resource. It gives the order number a full row, shows the status as a badge and reads the customer name through `Order::customer`. The placement time has an absolute tooltip and the notes take up to four lines.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s number as a heading over its status badge, customer, total in dollars, how long ago it was placed and its notes."'}
 
 **Binds to:** Scalar and list columns, related columns, aggregates and serializable results of `TextEntry::computed`.
 
@@ -91,7 +91,7 @@ Place individual entries in the tuple you pass to `infolist.components`. Each fo
 
 `TextEntry::prefix` puts a number sign before an order number. The stored number remains the route key without that sign.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/4]{meta='title="src/admin/resources/orders.rs" preview="A Number entry showing the first order as #10263, with the # prefix before the stored number."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/4]{meta='title="src/admin/resources/orders.rs" preview="A Number entry showing the first order as #10263, with the # prefix before the stored number."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.prefix)
 
@@ -99,7 +99,7 @@ Place individual entries in the tuple you pass to `infolist.components`. Each fo
 
 Include the leading space in `suffix(" units")` to separate the unit from the whole-number stock count in the product infolist.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/5]{meta='title="src/admin/resources/products.rs" preview="A Stock entry showing 25 units for the headphones, the unit suffix after the count."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/5]{meta='title="src/admin/resources/products.rs" preview="A Stock entry showing 25 units for the headphones, the unit suffix after the count."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.suffix)
 
@@ -107,7 +107,7 @@ Include the leading space in `suffix(" units")` to separate the unit from the wh
 
 This product infolist uses `limit(10)` to cut a name after ten characters. Hover over the shortened name to read the full text.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/6]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wirel followed by an ellipsis."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/6]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wirel followed by an ellipsis."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.limit)
 
@@ -115,7 +115,7 @@ This product infolist uses `limit(10)` to cut a name after ten characters. Hover
 
 Use `words` when a character limit would cut through a word. This version shows the first two words and keeps the full product name in the tooltip.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/7]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless followed by an ellipsis."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/7]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless followed by an ellipsis."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.words)
 
@@ -123,7 +123,7 @@ Use `words` when a character limit would cut through a word. This version shows 
 
 `line_clamp` lets text wrap up to a line count. This order infolist gives the notes one column and one visible line. The browser still receives the complete notes.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A Notes entry shows the first line of the delivery instructions and clips the rest."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/8]{meta='title="src/admin/resources/orders.rs" preview="A Notes entry shows the first line of the delivery instructions and clips the rest."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.line_clamp)
 
@@ -137,7 +137,7 @@ Entries wrap by default. `without_wrap()` keeps the value on a single line and c
 
 Import `TextSize` and `FontWeight` from `halogen::table`. The default size is small. Use `TextSize::Large` for a product name that serves as a heading.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/9]{meta='title="src/admin/resources/products.rs" preview="A Name entry showing Aria Wireless Headphones in large, semibold type."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/9]{meta='title="src/admin/resources/products.rs" preview="A Name entry showing Aria Wireless Headphones in large, semibold type."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.size)
 
@@ -151,7 +151,7 @@ Import `TextSize` and `FontWeight` from `halogen::table`. The default size is sm
 
 Import `halogen::table::FontFamily`. A monospaced SKU makes individual characters easier to compare. The theme supplies the font and `copyable` adds a clipboard button.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/10]{meta='title="src/admin/resources/products.rs" preview="An SKU entry showing AUD-1001 in a monospace font, with a copy button beside it."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/10]{meta='title="src/admin/resources/products.rs" preview="An SKU entry showing AUD-1001 in a monospace font, with a copy button beside it."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.font_family)
 
@@ -159,7 +159,7 @@ Import `halogen::table::FontFamily`. A monospaced SKU makes individual character
 
 Import `halogen::Icon` and add a map pin to the shipping country in the order infolist. For an icon provided by your asset module, use `Icon::custom`.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/11]{meta='title="src/admin/resources/orders.rs" preview="A Ships to entry with a map pin icon before United States, the first order’s destination."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/11]{meta='title="src/admin/resources/orders.rs" preview="A Ships to entry with a map pin icon before United States, the first order’s destination."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.icon)
 
@@ -167,7 +167,7 @@ Import `halogen::Icon` and add a map pin to the shipping country in the order in
 
 With `halogen::Color` in scope, use `icon_color` to set the pin to `Color::Success` independently of the text. The default icon uses the muted text colour.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/12]{meta='title="src/admin/resources/orders.rs" preview="A green map pin precedes United States in Shipping country."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/12]{meta='title="src/admin/resources/orders.rs" preview="A green map pin precedes United States in Shipping country."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.icon_color)
 
@@ -175,7 +175,7 @@ With `halogen::Color` in scope, use `icon_color` to set the pin to `Color::Succe
 
 The pin comes before the value by default. Import `halogen::schema::IconPosition` in the orders module. Use `IconPosition::After` to move the pin after the country.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/13]{meta='title="src/admin/resources/orders.rs" preview="A map pin follows United States in Shipping country."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/13]{meta='title="src/admin/resources/orders.rs" preview="A map pin follows United States in Shipping country."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.icon_position)
 
@@ -191,7 +191,7 @@ The pin comes before the value by default. Import `halogen::schema::IconPosition
 
 Use `badge()` to distinguish a status from the surrounding text. Badges start gray. In the order infolist, `HasOptions` and `HasColor` supply the status labels and palette.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/14]{meta='title="src/admin/resources/orders.rs" preview="A Status entry showing the first order’s status as a Shipped badge in its status colour."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/14]{meta='title="src/admin/resources/orders.rs" preview="A Status entry showing the first order’s status as a Shipped badge in its status colour."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.badge)
 
@@ -199,7 +199,7 @@ Use `badge()` to distinguish a status from the surrounding text. Badges start gr
 
 Set `color` to cover values without a matching colour in the map. This `Infolist<Product>` uses `halogen::Color::Success` for every product name.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless Headphones in green."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/15]{meta='title="src/admin/resources/products.rs" preview="A Name entry shows Aria Wireless Headphones in green."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.color)
 
@@ -223,7 +223,7 @@ The request's locale controls formatting. For timestamps, the viewer's [time zon
 
 This order infolist uses `date()` to show the day the customer placed the order and omit the clock.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/16]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows Nov 14, 2026 without a clock time."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/16]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows Nov 14, 2026 without a clock time."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.date)
 
@@ -231,7 +231,7 @@ This order infolist uses `date()` to show the day the customer placed the order 
 
 Use `date_time()` when the exact shipment time matters. In the order components, give an absent `shipped_at` a placeholder.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/17]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at entry showing the first order’s shipment as Nov 15, 2026, 4:05 PM."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/17]{meta='title="src/admin/resources/orders.rs" preview="A Shipped at entry showing the first order’s shipment as Nov 15, 2026, 4:05 PM."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.date_time)
 
@@ -239,7 +239,7 @@ Use `date_time()` when the exact shipment time matters. In the order components,
 
 `time()` keeps only the clock portion of `Order::placed_at`. The locale determines how to write the hour.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30 AM without a calendar date."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/18]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30 AM without a calendar date."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time)
 
@@ -253,7 +253,7 @@ Use `date_time()` when the exact shipment time matters. In the order components,
 
 Import `DateStyle` from `halogen::table`. Choose `Short`, `Medium`, `Long` or `Full`. The default date style is `Medium`. This order infolist requests a long date with the month spelled out.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/19]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows November 14, 2026 with the month spelled out."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/19]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows November 14, 2026 with the month spelled out."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.date_style)
 
@@ -261,7 +261,7 @@ Import `DateStyle` from `halogen::table`. Choose `Short`, `Medium`, `Long` or `F
 
 `time_style` controls the clock in `time()` and `date_time()`. The default `Short` omits seconds. This version requests `DateStyle::Medium` to include them.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/20]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30:00 AM, including seconds."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/20]{meta='title="src/admin/resources/orders.rs" preview="Placed at shows 9:30:00 AM, including seconds."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.time_style)
 
@@ -275,7 +275,7 @@ Use `date_tooltip()` to show the calendar date on hover or focus without changin
 
 Pair `date_time_tooltip()` with a relative placement time so the user can check the exact date and time.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/21]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/21]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.date_time_tooltip)
 
@@ -295,7 +295,7 @@ Pair `since_tooltip()` with an absolute timestamp to show elapsed time on hover 
 
 Use an IANA zone to show a shipment in warehouse time. This order entry uses `America/Chicago` regardless of the viewer's zone.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="A Shipped, warehouse time entry showing Nov 15, 2026, 10:05 AM, the shipment in Chicago time."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/22]{meta='title="src/admin/resources/orders.rs" preview="A Shipped, warehouse time entry showing Nov 15, 2026, 10:05 AM, the shipment in Chicago time."'}
 
 An unknown zone fails when you build the entry. Calendar dates and wall times describe no instant to shift, so the builder rejects a zone on those columns.
 
@@ -311,7 +311,7 @@ the `<entry>` entry holds a date or a wall time, which no time zone shifts, so i
 
 Use `numeric` for a fixed number of decimal places. This product infolist shows two fractional digits for the price and uses the formatting locale's separators.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="Price shows 249.00 without a currency symbol."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/24]{meta='title="src/admin/resources/products.rs" preview="Price shows 249.00 without a currency symbol."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.numeric)
 
@@ -319,7 +319,7 @@ Use `numeric` for a fixed number of decimal places. This product infolist shows 
 
 Pass `money` an ISO 4217 code. The builder uppercases the code and rejects anything other than three ASCII letters. Currency conventions set the precision unless you specify `numeric` too.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/25]{meta='title="src/admin/resources/orders.rs" preview="A Total entry showing the first order’s total as $378.00."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/25]{meta='title="src/admin/resources/orders.rs" preview="A Total entry showing the first order’s total as $378.00."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.money)
 
@@ -327,7 +327,7 @@ Pass `money` an ISO 4217 code. The builder uppercases the code and rejects anyth
 
 This order infolist fixes the total's formatting to US English. `locale` takes a BCP 47 tag and fails at build time for malformed tags. The entry's label still follows the panel language.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.locale)
 
@@ -339,7 +339,7 @@ A stored or computed list can use lines or bullets. A relationship to several re
 
 Customer tags normally appear separated by commas. This `Infolist<Customer>` uses `list()` to give each tag its own line.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/27]{meta='title="src/admin/resources/customers.rs" preview="Tags lists wholesale and vip on separate lines."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/27]{meta='title="src/admin/resources/customers.rs" preview="Tags lists wholesale and vip on separate lines."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.list)
 
@@ -347,7 +347,7 @@ Customer tags normally appear separated by commas. This `Infolist<Customer>` use
 
 Use `bulleted()` on the same column for a marker at the start of each line.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/28]{meta='title="src/admin/resources/customers.rs" preview="Tags shows wholesale and vip as two bullet points."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/28]{meta='title="src/admin/resources/customers.rs" preview="Tags shows wholesale and vip as two bullet points."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.bulleted)
 
@@ -355,7 +355,7 @@ Use `bulleted()` on the same column for a marker at the start of each line.
 
 In the customer resource's `infolist`, show the first five order numbers as badges. `limit_list` counts the remaining items. The response still includes every number.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/29]{meta='title="src/admin/resources/customers.rs" preview="An Orders entry with five order-number badges from #10263 to #10087 and a Show 2 more button."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/29]{meta='title="src/admin/resources/customers.rs" preview="An Orders entry with five order-number badges from #10263 to #10087 and a Show 2 more button."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.limit_list)
 
@@ -367,7 +367,7 @@ Add `expandable_limited_list()` alongside `limit_list` to let users reveal and c
 
 ### Text separator [#separator]
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="A Keywords entry showing the headphones’ keywords as four badges: over-ear, noise cancelling, bluetooth and travel."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/30]{meta='title="src/admin/resources/products.rs" preview="A Keywords entry showing the headphones’ keywords as four badges: over-ear, noise cancelling, bluetooth and travel."'}
 
 Use `separator` when the product stores keywords in one string. The renderer splits at commas, trims each item and drops empty items. The component below shows the keywords as badges.
 
@@ -381,7 +381,7 @@ The server sanitizes rich text before sending the entry state. The rich editor's
 
 This order infolist gives notes the full grid width. `markdown()` converts their text to HTML before sanitization.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/31]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/31]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.markdown)
 
@@ -389,7 +389,7 @@ This order infolist gives notes the full grid width. `markdown()` converts their
 
 For a product description stored as HTML, use `html()` directly. This full-width entry shows **Not written yet** when there's no description.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/32]{meta='title="src/admin/resources/products.rs" preview="A Description entry showing the headphones’ formatted text: a paragraph with bold active noise cancelling and a two-item bullet list."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/32]{meta='title="src/admin/resources/products.rs" preview="A Description entry showing the headphones’ formatted text: a paragraph with bold active noise cancelling and a two-item bullet list."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.html)
 
@@ -411,7 +411,7 @@ Pass `FileVisibility::Public` or `FileVisibility::Private` to `file_attachments_
 
 In the product resource's `infolist`, write both the relation and column as paths. The resource macro uses them to name this entry `category__name`.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A Category entry showing Headphones, the name of the headphones’ category."'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/33]{meta='title="src/admin/resources/products.rs" preview="A Category entry showing Headphones, the name of the headphones’ category."'}
 
 Each relation loads in a batch. A registered related resource supplies its scope and `view_any` check. A denial shows the placeholder. A relation to many records supplies a list.
 
@@ -427,7 +427,7 @@ an infolist can't name the relationship entry of `name`: write its relation as a
 
 Give `TextEntry::computed` a name distinct from form fields and a typed callback over the record. The return type determines the formatters. This product entry subtracts cost from price when a cost exists. It protects the margin with the same ability as the cost.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/35]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/35]{meta='title="src/admin/resources/products.rs"'}
 
 Use stored attributes in the callback. For information held by other records, use a relationship or an aggregate.
 
@@ -437,7 +437,7 @@ Use stored attributes in the callback. For information held by other records, us
 
 In `OrderResource::infolist`, use `Order::items` to count lines, sum quantities, average unit prices and check for any items. A line with three units contributes one to the line count and three to the unit count.
 
-::include[../../../rust/examples/shop/src/docs/infolists/text_entry.rs#infolists/text-entry/36]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/36]{meta='title="src/admin/resources/orders.rs"'}
 
 | Method | Result |
 |---|---|
@@ -460,7 +460,7 @@ an infolist can't name an aggregate entry of a relation: write its relation as a
 
 The [View test](../testing/resources.md) creates a product, opens its slug as an admin and checks the name before formatting. Use the entry name for related, aggregate and computed state too. Compare decimals as strings and timestamps in RFC 3339 form.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/text_entry.rs#infolists/text-entry/38]{meta='title="tests/product_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/text_entry.rs#infolists/text-entry/38]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

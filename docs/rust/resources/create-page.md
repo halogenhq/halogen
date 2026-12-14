@@ -18,7 +18,7 @@ After a customer save, send the user back to the list or let them enter another 
 
 Return `ResourcePage::Index` from `CustomerResource::create_page_redirect`. The hook receives the saved `&Customer`. This destination needs no key, so the function leaves the argument unused.
 
-::include[../../../rust/examples/shop/src/docs/resources/create_page.rs#resources/create-page/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/create_page.rs#resources/create-page/1]{meta='title="src/admin/resources/customers.rs"'}
 
 The example focuses on the redirect. If you use Shop's customers table, include its required country field in the form too.
 

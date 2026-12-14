@@ -18,7 +18,7 @@ filament: ColorEntry
 
 In a product infolist, bind the entry to `Product::colors`. This function lets users copy the list and wraps it across lines. An empty list shows **One color only**.
 
-::include[../../../rust/examples/shop/src/docs/infolists/color_entry.rs#infolists/color-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s colors as three swatches."'}
+::include[../../../rust/examples/shop/docs/infolists/src/color_entry.rs#infolists/color-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s colors as three swatches."'}
 
 **Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>` and their optional forms.
 
@@ -62,7 +62,7 @@ Use `ColorEntry::wrap()` on a list to move swatches onto another line when space
 
 Create a product with one colour in its JSON list. The [View test](../testing/resources.md) opens the product as an admin and compares the `colors` state with an array containing `#1f2937`. It checks the data independently of browser rendering.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/color_entry.rs#infolists/color-entry/4]{meta='title="tests/product_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/color_entry.rs#infolists/color-entry/4]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

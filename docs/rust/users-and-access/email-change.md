@@ -18,11 +18,11 @@ Keep the original email on the account until the user verifies its replacement. 
 
 Register `ProfilePage` and call `Panel::email_change_verification` alongside your renderer.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/email_change.rs#users-and-access/email-change/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/email_change.rs#users-and-access/email-change/1]{meta='title="src/admin/mod.rs"'}
 
 Keep the [mail address conversion](email-verification.md#enable-the-verified-address-gate) on `User`. The model also needs `MustVerifyEmail` and `halogen::auth::HasEmailChangeVerification`. The latter supplies two async methods.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/email_change.rs#users-and-access/email-change/2]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/email_change.rs#users-and-access/email-change/2]{meta='title="src/models/user.rs"'}
 
 `change_email` updates the email and verification timestamp together. `find_for_email_change` looks up the account by ID for a reversal link that works without a session. Keep a unique database index on email to cover concurrent changes.
 
@@ -30,7 +30,7 @@ Keep the [mail address conversion](email-verification.md#enable-the-verified-add
 
 Use the following `submit` method in `ProfilePage`. It takes the authenticated `&User` and a validated `Profile`. The example imports the input from `crate::admin::pages`. If you define it in this module, use that local type directly.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/email_change.rs#users-and-access/email-change/3]{meta='title="src/admin/pages/profile.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/email_change.rs#users-and-access/email-change/3]{meta='title="src/admin/pages/profile.rs"'}
 
 The form's `current_password()` rule checks the supplied password. When the email differs, `submit` requires a value and checks uniqueness, excluding the user's row. It calls `halogen::auth::request_email_change` and saves the name without waiting for verification.
 
@@ -53,7 +53,7 @@ Listen for `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted` to t
 
 Fake mail and events. Submit `ProfilePage` as Olivia with the current password, then read the account before opening the link from `email_change_verification_url`.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/email_change.rs#users-and-access/email-change/4]{meta='title="tests/profile.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/email_change.rs#users-and-access/email-change/4]{meta='title="tests/profile.rs"'}
 
 The test checks that the address changes only after Olivia follows the link. It also verifies the redirect to `/admin` and the actor on `EmailChanged`. Test reversal before and after verification separately. Include expired links and a different signed-in user.
 

@@ -19,7 +19,7 @@ Let members switch stores and give admins separate forms to open a store and edi
 
 To add **Storefront** to the tenant menu, import `Icon` and `MenuItem`. The panel registers `Store` and gives the link a store icon. The fixed URL opens in another tab without a tenant segment.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/tenant_pages.rs#tenancy/tenant-pages/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/tenant_pages.rs#tenancy/tenant-pages/1]{meta='title="src/admin/mod.rs"'}
 
 The menu shows the selected store's name, label and logo or initials. Opening it loads the user's stores. With ten or more, users can search the list. Switching stores targets the equivalent page where possible. From a record page it opens the resource list.
 
@@ -61,7 +61,7 @@ The helper reads the identified key with `halogen::tenancy::key::<Store>()?` and
 
 Import both page types from `crate::admin::pages`. Register them with `tenant_registration` and `tenant_profile` after `tenant::<Store>()`.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/tenant_pages.rs#tenancy/tenant-pages/6]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/tenant_pages.rs#tenancy/tenant-pages/6]{meta='title="src/admin/mod.rs"'}
 
 The menu shows links the user's policies allow. Direct requests face the same checks. For the slug `audio`, the store profile opens at `/admin/audio/store`. The user's own profile uses `profile`. Keep the slugs distinct to avoid a boot error.
 

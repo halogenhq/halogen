@@ -18,13 +18,13 @@ Show a carrier's shipping rates on a [schema page](../pages/schema-pages.md). Th
 
 Give each service a unique key. On `ShippingRate`, `#[row(key)]` marks the service name. Deriving `halogen::Row` supplies typed fields for the table. `Serialize` lets Halogen send the service, decimal price and delivery time to the browser.
 
-::include[../../../rust/examples/shop/src/docs/tables/custom_data.rs#tables/custom-data/1]{meta='title="src/admin/pages/shipping_rates.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/1]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 ## Implement the source and page
 
 The following page module includes `ShippingRate`. Supply `carrier::rates()` in your application to fetch the carrier's full list. `CarrierRates` implements `TableSource<User>` for that row type. Its async `records` method takes `&SourceQuery` and `&User` and returns `laravel::Result<SourcePage<ShippingRate>>`.
 
-::include[../../../rust/examples/shop/src/docs/tables/custom_data.rs#tables/custom-data/2]{meta='title="src/admin/pages/shipping_rates.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/custom_data.rs#tables/custom-data/2]{meta='title="src/admin/pages/shipping_rates.rs"'}
 
 `AdminPolicy::view_panel` controls access to `ShippingRatesPage`. If rates vary by user, use the user argument in `records` to restrict them before counting. Propagate a failed carrier request with `?` so users can distinguish an error from an empty list.
 

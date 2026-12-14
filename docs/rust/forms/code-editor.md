@@ -18,7 +18,7 @@ filament: CodeEditor
 
 In `ProductResource::form`, use `Language::Json` for the JSON-LD that accompanies a product. `column_span_full` gives the structured data editor its own row below the category select.
 
-::include[../../../rust/examples/shop/src/docs/forms/code_editor.rs#forms/code-editor/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/code_editor.rs#forms/code-editor/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."'}
 
 **Binds to:** text and `serde_json::Value` columns, including nullable variants.
 
@@ -64,7 +64,7 @@ Choose the language for what the user types. The column type determines what you
 
 This `Form<Product>` starts the editor with an object containing `@context`. A missing writable Create value uses that text too. Edit loads the saved data.
 
-::include[../../../rust/examples/shop/src/docs/forms/code_editor.rs#forms/code-editor/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/code_editor.rs#forms/code-editor/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.default)
 
@@ -72,7 +72,7 @@ This `Form<Product>` starts the editor with an object containing `@context`. A m
 
 Register the editor with JSON highlighting. The [test](../testing/forms.md) sends an unclosed object to the product update route and expects `422` with an error on `structured_data`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/code_editor.rs#forms/code-editor/4]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/code_editor.rs#forms/code-editor/4]{meta='title="tests/products.rs"'}
 
 ## See also
 

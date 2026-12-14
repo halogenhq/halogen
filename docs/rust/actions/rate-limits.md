@@ -18,7 +18,7 @@ Let each user resend an order confirmation three times an hour. Put the limit on
 
 Import `laravel::rate_limit::Limit`. In `ResendConfirmation`, set `ActionDefinition::rate_limit` before building the warning notification.
 
-::include[../../../rust/examples/shop/src/docs/actions/rate_limits.rs#actions/rate-limits/1]{meta='title="src/admin/actions/resend_confirmation.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/rate_limits.rs#actions/rate-limits/1]{meta='title="src/admin/actions/resend_confirmation.rs"'}
 
 A fourth attempt before the allowance replenishes returns `429` without looking up the customer. An allowed run queues mail or returns a danger toast if the customer is missing. Replace the unconditional `Access::allow()` with your order policy.
 

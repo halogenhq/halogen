@@ -129,7 +129,9 @@ jobs:
           tool: cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # Two units at a time: Shop's docs crates and the previews' targets expand up to about 20 resources each, and four
+      # of them at once could outgrow a hosted runner's memory.
+      - run: cargo clippy --workspace --all-targets --locked --jobs 2 -- -D warnings
       - run: cargo clippy -p halogen --no-default-features --lib --tests --locked -- -D warnings
       - run: cargo machete
       - run: cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros --features laravel-rust/database-postgres --locked
@@ -142,7 +144,8 @@ jobs:
 
   # The workspace's test binaries, built once into a nextest archive that `rust-test` runs, with the tests that need
   # the build directory itself: trybuild's cases, on the pinned toolchain, and the doctests.
-  # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner.
+  # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner, and
+  # the Shop leg builds its docs crates one at a time.
   rust-test:
     name: rust-test (${{ matrix.name }})
     needs: [changes, frontend]
@@ -162,6 +165,7 @@ jobs:
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: Shop and its docs samples
             packages: -p halogen-shop
+            docs: true
             postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: The Forge on PostgreSQL
@@ -201,6 +205,19 @@ jobs:
       - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
       - if: matrix.doc
         run: cargo test $PACKAGES --doc --profile ci --locked
+      # Shop's docs crates expand up to about 20 resources each, which together outgrow a hosted runner, so each builds
+      # in a run of its own. The previews' crate reads the others and runs last, two of its targets at a time.
+      - if: matrix.docs
+        run: |
+          status=0
+          for manifest in examples/shop/docs/*/Cargo.toml; do
+            [ "$manifest" = examples/shop/docs/previews/Cargo.toml ] && continue
+            cargo nextest run --manifest-path "$manifest" --cargo-profile ci --locked --no-fail-fast --no-tests pass \
+              || status=1
+          done
+          exit "$status"
+      - if: matrix.docs
+        run: cargo nextest run -p halogen-shop-docs-previews --cargo-profile ci --locked --no-fail-fast --build-jobs 2
 
   go-lint:
     needs: changes

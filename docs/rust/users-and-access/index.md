@@ -20,7 +20,7 @@ Decide who belongs in the panel before offering sign-up. A correct password prov
 
 Shop lets staff recover a forgotten password and manage their account after signing in. Import `ProfilePage` from `crate::admin::pages` and register it alongside `password_reset()` on the panel.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/index.rs#users-and-access/index/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/index.rs#users-and-access/index/1]{meta='title="src/admin/mod.rs"'}
 
 The profile can hold account details and password changes. Add second factors, verified address changes or [client access](../integrations/access.md) as your team needs them.
 

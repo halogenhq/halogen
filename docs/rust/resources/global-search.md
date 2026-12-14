@@ -18,7 +18,7 @@ Let the team find a customer by email or an order by customer name from any page
 
 On the registered customer resource, list both columns in `globally_searchable_attributes`. The table itself searches only the name.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/1]{meta='title="src/admin/resources/customers.rs"'}
 
 Results use the navigation label as their group and the record title as their link text. With `view = true`, an allowed View page takes precedence. Otherwise the link opens Edit. Search skips resources without declared search attributes.
 
@@ -26,7 +26,7 @@ Results use the navigation label as their group and the record title as their li
 
 Pair `Order::customer` with `Customer::name` alongside the order number. A match on either returns the order.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Use a belongs-to relation on the resource model. A different relation kind or owner gives this diagnostic.
 
@@ -38,7 +38,7 @@ a related column is `(Order::relation, Related::column)`, through a `#[belongs_t
 
 Show the customer and dollar total under the order number. In `modify_global_search_query`, load the customer so `global_search_result_details` can read the name.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/4]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/4]{meta='title="src/admin/resources/orders.rs"'}
 
 The query hook receives the scoped builder after search conditions. Each detail pairs a `Label` with a formatted string. Halogen translates catalog keys in the request locale. Format amounts and dates before returning them.
 
@@ -46,13 +46,13 @@ The query hook receives the scoped builder after search conditions. Each detail 
 
 Add these methods to `OrderResource` to prefix each number with **Order #** and open the list searched by number.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/5]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/5]{meta='title="src/admin/resources/orders.rs"'}
 
 Return `None` for the default destination. A custom link still requires record access. Use a relative URL or the `http`, `https`, `mailto` or `tel` scheme. Halogen drops and reports a result with an unsafe URL.
 
 For a second destination beside a customer, return a `Vec<UrlAction<Customer>>`. **Email** uses the matched customer's address.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/6]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/6]{meta='title="src/admin/resources/customers.rs"'}
 
 These actions navigate. Run server actions on the record's pages under their own checks.
 
@@ -60,7 +60,7 @@ These actions navigate. Run server actions on the record's pages under their own
 
 Set `global_search_results_limit` to five for orders and give the group sort position one.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/7]{meta='title="src/admin/resources/orders.rs"'}
 
 The limit must be positive and defaults to ten. Positions default to zero. Ties follow registration order. Groups have neither a total count nor pagination. Search options require attributes.
 
@@ -80,7 +80,7 @@ Implement `GlobalSearchProvider<User>` to search outside resource tables. `Handb
 
 Export `Handbook` from `crate::admin::search` and register the value with `Panel::global_search_provider`.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/10]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/10]{meta='title="src/admin/mod.rs"'}
 
 `results` receives the user and a trimmed, nonempty search. Check access yourself for private articles. Each result can include details and URL actions under the same link rules as resource results.
 
@@ -90,7 +90,7 @@ Provider groups follow resource groups in registration order. Empty groups disap
 
 This panel waits 300 milliseconds after typing and accepts the primary modifier with either K or slash.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/11]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/11]{meta='title="src/admin/mod.rs"'}
 
 The default delay is 500 milliseconds. Boot rejects delays above five seconds and empty shortcut lists. A trimmed search holds up to 1,000 characters. Blank searches run no query. After 60 requests per user per minute, the server returns `429`.
 
@@ -100,7 +100,7 @@ Resources run four at a time, followed by providers. They share two seconds. Hal
 
 Search [order items](nested-resources.md) by product name. The query loads the product for the title. Halogen loads the parent order, so the detail can read its number.
 
-::include[../../../rust/examples/shop/src/docs/resources/global_search.rs#resources/global-search/12]{meta='title="src/admin/resources/order_items.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/global_search.rs#resources/global-search/12]{meta='title="src/admin/resources/order_items.rs"'}
 
 The order must be in the parent's tenant and query scope. Its policy must allow View, or Update if the parent has no View page. The item's own check follows. The link includes both keys, as in `/admin/orders/10263/order-items/4/edit`.
 
@@ -108,7 +108,7 @@ The order must be in the parent's tenant and query scope. Its policy must allow 
 
 Register the customer and order declarations above with their search attributes and default links. This test creates a customer and order, searches as staff and checks both the customer ID and the order's Edit URL.
 
-::include[../../../rust/examples/shop/tests/docs/resources/global_search.rs#resources/global-search/13]{meta='title="tests/global_search.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/tests/samples/global_search.rs#resources/global-search/13]{meta='title="tests/global_search.rs"'}
 
 For denied access, assert that the result or group is missing. Check visibility and timeout logs before changing a policy. The URL assertion compares the suffix starting at the resource slug. Inspect the group's results to check a nested parent path too.
 

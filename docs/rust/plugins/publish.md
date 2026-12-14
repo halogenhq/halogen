@@ -105,7 +105,7 @@ Rebuilding Rust alone leaves prebuilt JavaScript unchanged. Rebuild and verify t
 
 The banner needs a serializable user that implements `Authenticatable` and a panel ID that implements `PanelId`. Implement `Plugin<U, P>` with those bounds. Define `BUNDLE` in the crate as a `laravel::embed::Embedded` constant using `laravel::embed!("dist")`.
 
-::include[../../../rust/examples/shop/src/docs/plugins/publish.rs#plugins/publish/6]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/6]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
 
 `MaintenanceBannerConfig` reads `MAINTENANCE_BANNER` as an optional string. When it has a value, `register` adds `Banner` at `ContentBefore` and loads the custom element module and CSS. Leave the variable unset to skip both registrations.
 
@@ -115,7 +115,7 @@ The manifest name comes from `Banner::COMPONENT`, which is `MaintenanceBannerNot
 
 A plugin that owns a resource may need an ability specific to its application. Put that requirement on a trait. The Announcements crate defines `AnnouncementsUser`, its own `Announcement` model and a policy with generic methods.
 
-::include[../../../rust/examples/shop/src/docs/plugins/publish.rs#plugins/publish/7]{meta='title="packages/halogen-announcements/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/7]{meta='title="packages/halogen-announcements/src/lib.rs"'}
 
 `AnnouncementPolicy::view_any` lets the team list announcements. Creation, updates and deletion depend on `can_publish_announcements`. The resource requires a title and makes it searchable. `Announcements::services` adds the migrations, and `register` adds `AnnouncementResource<U>` to the panel.
 
@@ -131,17 +131,17 @@ Use `--migration` for the registration in `services` described in [Laravel for R
 
 For `Announcement`, create the table with an ID, title and timestamps. The migration receives a mutable transaction and returns `laravel::Result<()>`.
 
-::include[../../../rust/examples/shop/src/docs/plugins/publish.rs#plugins/publish/8]{meta='title="packages/halogen-announcements/database/migrations/2026_12_01_090000_create_announcements_table.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/8]{meta='title="packages/halogen-announcements/database/migrations/2026_12_01_090000_create_announcements_table.rs"'}
 
 `laravel::db::migrations!` reads `database/migrations` at compile time. Put this build script at the crate root so Cargo detects additions and renames.
 
-::include[../../../rust/examples/shop/src/docs/plugins/publish.rs#plugins/publish/9]{meta='title="packages/halogen-announcements/build.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/9]{meta='title="packages/halogen-announcements/build.rs"'}
 
 Include `/database` and `/build.rs` in the published archive. Let the application select its driver. Use the schema builder for portable definitions and branch on `tx.driver()` for engine differences. For example, Redirects uses `utf8mb4_bin` on MySQL and MariaDB to distinguish `/Rust` and `/rust`.
 
 The plugin can store an application key without knowing its table. An application that wants a foreign key adds a later migration. This one links `redirects.post_id` to `posts.id` and deletes the matching redirects when a post is deleted.
 
-::include[../../../rust/examples/shop/src/docs/plugins/publish.rs#plugins/publish/10]{meta='title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/publish.rs#plugins/publish/10]{meta='title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.rs"'}
 
 Document the optional constraint for consumers. Test it against a fixture table in the plugin crate. On SQLite the schema builder handles the table rebuild.
 

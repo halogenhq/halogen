@@ -18,7 +18,7 @@ Let admins recover deleted customers and decide separately who can remove a row 
 
 Call `soft_deletes()` while altering the customers table.
 
-::include[../../../rust/examples/shop/src/docs/resources/soft_deletes.rs#resources/soft-deletes/1]{meta='title="database/migrations/2026_12_10_004000_add_deleted_at_to_customers_table.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/1]{meta='title="database/migrations/2026_12_10_004000_add_deleted_at_to_customers_table.rs"'}
 
 Declare `deleted_at: Option<Timestamp>` on `Customer`. Use the [resource's scoped query](scoping.md) in application code that must exclude trash. A raw model query needs its own condition.
 
@@ -26,7 +26,7 @@ Declare `deleted_at: Option<Timestamp>` on `Customer`. Use the [resource's scope
 
 Add `restore` and `force_delete` alongside `delete`. This policy lets staff work with customers but reserves all three operations for admins. The shared helper returns a different denial message for each.
 
-::include[../../../rust/examples/shop/src/docs/resources/soft_deletes.rs#resources/soft-deletes/2]{meta='title="src/models/customer.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/2]{meta='title="src/models/customer.rs"'}
 
 Both extra methods are required at compile time. They accept the same [authorization results](../concepts/authorization.md) as `delete`.
 
@@ -34,7 +34,7 @@ Both extra methods are required at compile time. They accept the same [authoriza
 
 Set `soft_deletes = Customer::deleted_at`. Add a **Deleted customers** filter, group the row actions and give the toolbar matching bulk actions.
 
-::include[../../../rust/examples/shop/src/docs/resources/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a Filters button and each customer’s name over their email."'}
+::include[../../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/soft-deletes/3]{meta='title="src/admin/resources/customers.rs" preview="A Customers list with a Filters button and each customer’s name over their email."'}
 
 **Delete** sets the timestamp. **Restore** clears it. **Force delete** asks for confirmation before removing the row. Bulk actions check each record and skip rows in the wrong state. Permanent deletion from a record page returns to List.
 

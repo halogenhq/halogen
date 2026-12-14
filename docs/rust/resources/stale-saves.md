@@ -17,11 +17,11 @@ When two people edit one order, let the second editor compare changes before ove
 
 For orders that can change twice within one timestamp tick, add an integer counter. This migration gives `orders.lock_version` a default of zero.
 
-::include[../../../rust/examples/shop/src/docs/resources/stale_saves.rs#resources/stale-saves/1]{meta='title="database/migrations/2026_12_10_004001_add_lock_version_to_orders_table.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/stale_saves.rs#resources/stale-saves/1]{meta='title="database/migrations/2026_12_10_004001_add_lock_version_to_orders_table.rs"'}
 
 Add `#[default]` and `pub lock_version: i64` to the order model. Point the resource's `version` argument at that column. Leave it out of the form.
 
-::include[../../../rust/examples/shop/src/docs/resources/stale_saves.rs#resources/stale-saves/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/stale_saves.rs#resources/stale-saves/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Resource saves increment the counter, including [replacement saves](replacing-writes.md). Increment it in other code that writes orders too.
 
@@ -51,7 +51,7 @@ Use `without_version_check` only when users can afford to lose competing edits. 
 
 Test the registered `app::admin::resources::OrderResource` with its full form data. Sam opens Edit. Olivia saves **Gift wrap**. Sam submits **Leave at the door** with the version both editors saw.
 
-::include[../../../rust/examples/shop/tests/docs/resources/stale_saves.rs#resources/stale-saves/4]{meta='title="tests/conflicts.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/tests/samples/stale_saves.rs#resources/stale-saves/4]{meta='title="tests/conflicts.rs"'}
 
 The test checks `conflict.theirs.notes` after the redirect. It also reloads the order to prove that Olivia's note survived.
 

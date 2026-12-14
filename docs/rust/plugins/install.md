@@ -30,7 +30,7 @@ Some plugins require a trait on the application's user type. Implement the docum
 
 Shop keeps its own `StockAlerts` under `crate::admin::plugins`. In `panel`, pass a configured value to `Panel::plugin_with`. `RenderHook::SidebarNavStart` puts the notice above the resource links.
 
-::include[../../../rust/examples/shop/src/docs/plugins/install.rs#plugins/install/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/install.rs#plugins/install/2]{meta='title="src/admin/mod.rs"'}
 
 For the default placement at the end, use `.plugin::<StockAlerts>()`. A second panel can use a different value. Pages, handlers and hooks read the value for the panel serving the request. Set any custom panel ID immediately after `Panel::new` so plugins bind to that ID.
 
@@ -50,7 +50,7 @@ STOCK_ALERTS_THRESHOLD=10
 
 To override that value in application code, import `StockAlertsConfig` and call `section_mut` in `with_config`. This `configure` function returns an `ApplicationBuilder` with the threshold set to five.
 
-::include[../../../rust/examples/shop/src/docs/plugins/install.rs#plugins/install/5]{meta='title="src/app.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/install.rs#plugins/install/5]{meta='title="src/app.rs"'}
 
 The application applies this override after reading the environment. An unset required section fails the boot check with both the plugin and section names.
 

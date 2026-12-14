@@ -18,7 +18,7 @@ filament: TrashedFilter
 
 Set `soft_deletes = Product::deleted_at` on `ProductResource`. Add **Deleted products** to the table filters and group the delete, restore and permanent delete actions on each row.
 
-::include[../../../rust/examples/shop/src/docs/tables/trashed_filter.rs#tables/trashed-filter/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/trashed_filter.rs#tables/trashed-filter/1]{meta='title="src/admin/resources/products.rs"'}
 
 **Binds to:** the resource's nullable deletion timestamp. The filter takes no column argument.
 
@@ -42,13 +42,13 @@ Use the [shared filter options](filter-basics.md) to name and place the control.
 
 A deleted row loses **Delete**. `RestoreAction` checks `restore` and `ForceDeleteAction` checks `force_delete`. Add those abilities alongside the other methods of `ProductPolicy`. Each takes the user and product and allows only admins.
 
-::include[../../../rust/examples/shop/src/docs/tables/trashed_filter.rs#tables/trashed-filter/3]{meta='title="src/models/product.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/trashed_filter.rs#tables/trashed-filter/3]{meta='title="src/models/product.rs"'}
 
 ## Testing
 
 On the registered soft-deleting resource, request `filter[trashed]=0` as an admin. The test creates one product with a deletion timestamp and one without. It checks their slugs against the result.
 
-::include[../../../rust/examples/shop/tests/docs/tables/trashed_filter.rs#tables/trashed-filter/4]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/trashed_filter.rs#tables/trashed-filter/4]{meta='title="tests/products.rs"'}
 
 Test the two writes separately under their respective policies. [Test resource pages and writes](../testing/resources.md) explains how to send each request.
 

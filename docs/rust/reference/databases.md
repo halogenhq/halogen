@@ -29,7 +29,7 @@ Halogen enables Laravel for Rust's database support. The application enables a d
 
 Folded substring search needs `unaccent`. Import `Driver` and `Transaction` from `laravel::db`. The migration checks the transaction's driver so it can run on all four engines.
 
-::include[../../../rust/examples/shop/src/docs/reference/databases.rs#reference/databases/1]{meta='title="database/migrations/000002_create_unaccent_extension.rs"'}
+::include[../../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/1]{meta='title="database/migrations/000002_create_unaccent_extension.rs"'}
 
 For trigram search, install `pg_trgm`, supply the immutable wrapper `immutable_unaccent(text)` and create a GIN index on the same expression the query uses. For full text, match the index's text search configuration to the table's language.
 
@@ -71,7 +71,7 @@ Text ordering has its own collation. Nulls sort last in both directions by defau
 
 This `OrderResource` requires the number on its form. Its table imports `Collation` and `Nulls` to set two independent ordering rules.
 
-::include[../../../rust/examples/shop/src/docs/reference/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Sorting by number uses binary order. Searching the number also preserves case because the column disables folding. Sorting by shipment time puts unshipped orders first.
 

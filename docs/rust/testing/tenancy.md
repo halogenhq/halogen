@@ -22,7 +22,7 @@ Check `404` for an unknown store and for a store the user hasn't joined. Login a
 
 For a tenant-owned orders resource, put this helper in your test support module. It accepts any `T: Tenant`. Pass the application, member, member's store and an order from the other store.
 
-::include[../../../rust/examples/shop/tests/docs/testing/tenancy.rs#testing/tenancy/1]{meta='title="tests/support/tenancy.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/tenancy.rs#testing/tenancy/1]{meta='title="tests/support/tenancy.rs"'}
 
 Call the helper from a test with both stores populated. `assert_tenant_isolation` probes the list, individual pages, writes, Precognition, bulk deletion, relationship options, uploads, exports and global search. It reads storage outside the scope to check that the foreign order and table count stayed intact. Repeat for each tenant-owned model resource.
 

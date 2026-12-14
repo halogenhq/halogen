@@ -20,7 +20,7 @@ A column tells the [resource list](index.md) which value to show and how users c
 
 In `CustomerResource`, staff can search names, order customers by purchase count and show phone numbers on demand. The resource uses `CustomerPolicy` for access to customers. A separate ability, `ReportPolicy::view_revenue`, reserves the **Spent** total for admins.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/1]{meta='title="src/admin/resources/customers.rs" preview="Customers under a search box and a View button, with sortable Name, Country, Orders and Customer since columns: Ethan Carter with 7 orders and Poppy Turner with 1."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/1]{meta='title="src/admin/resources/customers.rs" preview="Customers under a search box and a View button, with sortable Name, Country, Orders and Customer since columns: Ethan Carter with 7 orders and Poppy Turner with 1."'}
 
 **Binds to:** the model value, relation or computed result named by the column constructor.
 
@@ -60,7 +60,7 @@ Check the individual column reference for the search, sorting and linking option
 
 `label` accepts text or a catalog key. The default comes from the column name in sentence case. On a customer row, shorten the heading for the [order count](relationship-columns.md#textcolumncount) to **Orders**.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/2]{meta='preview="An Orders column holding the two customers’ order counts, 7 and 1."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/2]{meta='preview="An Orders column holding the two customers’ order counts, 7 and 1."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.label)
 
@@ -68,7 +68,7 @@ Check the individual column reference for the search, sorting and linking option
 
 Set `header_tooltip` to add a help control next to the heading. Hovering over, focusing or activating the control beside **Total** explains that shipping is included.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/3]{meta='preview="A Total column of order totals in dollars, $378.00, $129.00 and $64.50, with a help icon beside its header."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/3]{meta='preview="A Total column of order totals in dollars, $378.00, $129.00 and $64.50, with a help icon beside its header."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.header_tooltip)
 
@@ -76,7 +76,7 @@ Set `header_tooltip` to add a help control next to the heading. Hovering over, f
 
 This `table` function gives the count a narrow `1%` width. `wrap_header()` splits **Orders placed this year** across lines, leaving room for the customer's name.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/4]{meta='preview="Customer names beside counts 7 and 1 under an Orders placed this year header wrapped across lines."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/4]{meta='preview="Customer names beside counts 7 and 1 under an Orders placed this year header wrapped across lines."'}
 
 The example illustrates the header layout. `Customer::orders` counts all the customer's orders. For an annual count, scope the relation to that year.
 
@@ -88,7 +88,7 @@ The example illustrates the header layout. `Customer::orders` counts all the cus
 
 Enable sorting on the placement timestamp with `sortable()`. Users can choose it in the header or under **Sort by**. The server accepts only declared user sorts. See [Sort a table](sort.md) for default and multi-column ordering.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a View button above the list."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/5]{meta='preview="A Placed at column of order dates and times under a sortable header, with a View button above the list."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
 
@@ -96,7 +96,7 @@ Enable sorting on the placement timestamp with `sortable()`. Users can choose it
 
 To find customers by email, call `searchable()` on the email column. Column search takes `String` or `Option<String>`. See [Search a table](search.md) for other targets.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/6]{meta='preview="An Email column with ethan.carter@example.com and poppy.turner@example.com under a Search Email box."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
 
@@ -106,7 +106,7 @@ To find customers by email, call `searchable()` on the email column. Column sear
 
 Add the signup date to **View** under **Columns** with `toggleable()`. The date starts visible. The browser remembers which of the available columns a user chooses to show.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/7]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/7]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable)
 
@@ -114,7 +114,7 @@ Add the signup date to **View** under **Columns** with `toggleable()`. The date 
 
 Use `toggleable_hidden_by_default()` on the phone column to leave numbers out of the initial layout. Users can reveal them in the column manager.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/8]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/8]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.toggleable_hidden_by_default)
 
@@ -122,7 +122,7 @@ Use `toggleable_hidden_by_default()` on the phone column to leave numbers out of
 
 Pass a record-free policy ability to `visible_for`. Halogen checks `ReportPolicy::view_revenue` on each request before including the sum of order totals.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/9]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/9]
 
 Denial removes the column's schema, values and query operations. Its record callbacks don't run. Check whether any other visible declaration exposes the same attribute.
 
@@ -132,7 +132,7 @@ Denial removes the column's schema, values and query operations. Its record call
 
 Use `hidden()` to withhold a declaration for everyone. This phone column supplies no schema, record values, search or sort.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/10]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/10]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.hidden)
 
@@ -140,7 +140,7 @@ Use `hidden()` to withhold a declaration for everyone. This phone column supplie
 
 `visible_from` measures the table container. The country appears from `ContainerSize::Md` (`28rem`). The browser still receives the value below that width.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/11]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/11]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.visible_from)
 
@@ -150,7 +150,7 @@ Use `hidden()` to withhold a declaration for everyone. This phone column supplie
 
 Choose `Alignment::Start`, `Center` or `End` for the header and cells. Numeric formatting defaults to end alignment. This customer column requests it explicitly for the count.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/12]{meta='preview="An Orders count column with the counts 7 and 1 set at the end of their cells."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/12]{meta='preview="An Orders count column with the counts 7 and 1 set at the end of their cells."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.alignment)
 
@@ -158,7 +158,7 @@ Choose `Alignment::Start`, `Center` or `End` for the header and cells. Numeric f
 
 Import `VerticalAlignment` from `halogen::table`. `Start` puts the placement time at the top of a tall order row. Use `End` for the bottom or keep the default `Center`.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/13]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/13]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.vertical_alignment)
 
@@ -166,7 +166,7 @@ Import `VerticalAlignment` from `halogen::table`. `Start` puts the placement tim
 
 Give order numbers a CSS width of `8rem`. A width the user sets in the column manager takes precedence.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/14]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/14]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.width)
 
@@ -174,7 +174,7 @@ Give order numbers a CSS width of `8rem`. A width the user sets in the column ma
 
 Let the notes take the leftover width with `grow()` and limit the text to two lines. Growing children in a split share the available space.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/15]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/15]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.grow)
 
@@ -182,7 +182,7 @@ Let the notes take the leftover width with `grow()` and limit the text to two li
 
 Missing shipment times sort last in either direction by default. Apply `Nulls::First` to show unshipped orders first.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/16]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/16]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sort_nulls)
 
@@ -190,7 +190,7 @@ Missing shipment times sort last in either direction by default. Apply `Nulls::F
 
 Use `card_title` for the order number. Assign `card_description`, `card_badge` and `card_meta` to other values that belong on the phone card.
 
-::include[../../../rust/examples/shop/src/docs/tables/column_basics.rs#tables/column-basics/17]
+::include[../../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/17]
 
 Any explicit role switches the card to explicit placement. A column hidden in the manager stays hidden on cards. See [Lay out a table on every screen](layout.md).
 
@@ -220,7 +220,7 @@ On the orders table, give `url_to_related()` a relationship column. The customer
 
 The test imports `app::admin::resources::CustomerResource`. It requests the list, selects the typed resource and checks for the country column with `assert_table_column_exists`.
 
-::include[../../../rust/examples/shop/tests/docs/tables/column_basics.rs#tables/column-basics/20]{meta='title="tests/tables.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/column_basics.rs#tables/column-basics/20]{meta='title="tests/tables.rs"'}
 
 For **Spent**, also request the list as staff. Check that both the schema and the records omit the restricted total. [Test tables](../testing/tables.md) covers the assertions.
 

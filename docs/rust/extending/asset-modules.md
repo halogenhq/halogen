@@ -28,7 +28,7 @@ An `AssetModule` loads a browser entry on the panel and lists the components it 
 
 This `panel` function returns a `Panel<User>` guarded by `AdminPolicy::view_panel`. The React entry supplies three stock components and the **Restock** page, and a separate custom element entry supplies `LoginHelp`.
 
-::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
 An entry's path starts with `/` and has no query string or fragment. The React entry is the output of [the module's Vite build](#building-a-module), `public/build/halogen-extensions/extensions.js`, with its chunks and the Vite `manifest.json` beside it. The custom element entry is a plain ES module with no build and no manifest.
 
@@ -38,7 +38,7 @@ The boot check looks for each entry under `public` and reads the manifest beside
 
 Package the Stock Alerts files with `laravel::embed!`. The `module` function returns an `AssetModule` that serves `StockAlertsNotice` and its CSS under `/vendor/stock-alerts/`.
 
-::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 Imports stay relative to the entry, and the embedded directory holds both `stock-alerts.js` and `stock-alerts.css`. A module that Vite builds keeps its `manifest.json` in the same directory, since `embed!` leaves out every file whose name starts with a dot and Vite's default `.vite/manifest.json` wouldn't reach the crate. The boot checks the embedded files the same way it checks public ones: the manifest's chunks must all be there.
 
@@ -89,7 +89,7 @@ Halogen chooses each plugin's modules on their own. When the plugin has a module
 
 For this variant of `StockAlerts`, build a second entry at `dist/react/stock-alerts.js` before embedding the directory. `Plugin<User>::register` adds both targets for the same notice.
 
-::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 A React panel loads only `react/stock-alerts.js`, and other renderers load `stock-alerts.js` with its stylesheet. The modules that the panel chooses must cover every component the plugin uses. Halogen doesn't fill a missing name from the other target or from the application's modules.
 

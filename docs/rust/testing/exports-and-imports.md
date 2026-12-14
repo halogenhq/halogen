@@ -18,7 +18,7 @@ With [exports](../resources/exports.md) and [imports](../resources/imports.md) r
 
 Compare the **Pending** tab with an explicit selection. For an exact two-row assertion, use unused order numbers and narrow the query to the test orders so seeded pending orders stay out.
 
-::include[../../../rust/examples/shop/tests/docs/testing/exports_and_imports.rs#testing/exports-and-imports/1]{meta='title="tests/exports.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/1]{meta='title="tests/exports.rs"'}
 
 The first call includes the heading row in its count. The second uses `ExportChoice` to select the number column and one shipped order. Select by the stored number. Expect the column's `#` prefix in the returned cell.
 
@@ -28,7 +28,7 @@ The first call includes the heading row in its count. The second uses `ExportCho
 
 Give `import_row` header and value pairs. Map **Full name** to `Customer::name` with `ImportMapping`. The importer matches the remaining headers against names, labels and guesses without regard to case.
 
-::include[../../../rust/examples/shop/tests/docs/testing/exports_and_imports.rs#testing/exports-and-imports/2]{meta='title="tests/imports.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/2]{meta='title="tests/imports.rs"'}
 
 Mai's row returns `ImportOutcome::Imported`. Sam's returns `Failed` with the email validation message. A policy can also reject a row. A server error fails the test.
 
@@ -46,7 +46,7 @@ Check the denial event on a `403`. Without database notifications an over-cap re
 
 Pass CSV text or file bytes and a mapping to `import::<R>`. This test sends the signup sheet as staff. The synchronous queue finishes during the request, so the test can find Mai by email and check her country after the redirect.
 
-::include[../../../rust/examples/shop/tests/docs/testing/exports_and_imports.rs#testing/exports-and-imports/3]{meta='title="tests/imports.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/exports_and_imports.rs#testing/exports-and-imports/3]{meta='title="tests/imports.rs"'}
 
 Expect `422` on `file` for an empty, unreadable or oversized upload. Check limits on bytes, rows, columns, cells and unpacked workbooks. Missing required mappings report errors on `mapping.<column>`. A missing import gives `404` and denied access gives `403`.
 

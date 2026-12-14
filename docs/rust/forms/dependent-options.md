@@ -18,7 +18,7 @@ A customer who picks Canada can choose a province or territory. If they switch c
 
 Add both selects to `CustomerResource::form`. `COUNTRIES` supplies five fixed choices. Pass `Customer::country` and the async function `regions` to `Select::options_with` on `Customer::region`.
 
-::include[../../../rust/examples/shop/src/docs/forms/dependent_options.rs#forms/dependent-options/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/dependent_options.rs#forms/dependent-options/1]{meta='title="src/admin/resources/customers.rs"'}
 
 `regions` takes a `String` and returns value and label pairs in a `laravel::Result`. Each code serves as both. Germany and Japan return an empty list, which leaves the optional region blank. An empty parent skips the callback. For a nullable parent, the callback receives the inner value.
 
@@ -26,7 +26,7 @@ Add both selects to `CustomerResource::form`. `COUNTRIES` supplies five fixed ch
 
 A callback can load records. `subcategories` takes a parent ID, filters `Category::parent_id`, sorts by name and returns each child's ID and name.
 
-::include[../../../rust/examples/shop/src/docs/forms/dependent_options.rs#forms/dependent-options/2]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/dependent_options.rs#forms/dependent-options/2]{meta='title="src/admin/resources/categories.rs"'}
 
 Apply your access restrictions in that query. Halogen doesn't add a resource scope to a callback you write. Use a [relationship select](relationship-select.md) when the choices should follow a related resource.
 
@@ -36,7 +36,7 @@ Pass up to four parent keys as a tuple. The async callback takes one tuple in th
 
 `ShippingInput` declares three members. The `form` function adds the carrier select. Add controls for `country` and `region` to the same form so the user can supply both parents.
 
-::include[../../../rust/examples/shop/src/docs/forms/dependent_options.rs#forms/dependent-options/3]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/dependent_options.rs#forms/dependent-options/3]{meta='title="src/admin/resources/customers.rs"'}
 
 `carriers` offers **Express** alongside **Standard** for Ontario and Quebec in Canada. Other combinations get **Standard** alone.
 
