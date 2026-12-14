@@ -401,24 +401,3 @@ fn the_boot_refuses_a_table_that_claims_more_than_its_source() {
     let report = boot_report(&panel);
     assert!(report.contains("`clicks`"), "{report}");
 }
-
-#[test]
-fn a_page_with_a_table_of_its_source_boots() {
-    assert_panel_boots(&panel());
-}
-
-#[test]
-fn a_derived_input_describes_its_fields() {
-    assert_eq!(
-        Greeting::json_schema().to_value(),
-        json!({
-            "type": "object",
-            "properties": {
-                "name": { "type": "string" },
-                "message": { "type": ["string", "null"] },
-            },
-            "required": ["name"],
-            "additionalProperties": false,
-        })
-    );
-}

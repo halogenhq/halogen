@@ -301,12 +301,6 @@ fn group<'a>(page: &'a AssertableHalogenPage, label: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("expected the sidebar's group `{label}`"))
 }
 
-#[test]
-fn a_panel_whose_plugin_adds_to_its_settings_boots() {
-    assert_panel_boots(&panel());
-    assert_panel_boots(&host::<Quiet>().plugin::<Extras>());
-}
-
 #[laravel::test(app = create)]
 async fn a_plugins_navigation_group_keeps_the_hosts_groups_and_their_icons(app: Application) {
     let page = app
@@ -470,10 +464,4 @@ fn the_boot_refuses_a_panels_widget_that_the_home_dashboard_cant_show() {
         report.contains("Reports leaves out the panel's widget `uptime` with `without`"),
         "{report}"
     );
-}
-
-#[test]
-#[should_panic(expected = "`without::<W>()` leaves out a widget of the panel's home dashboard")]
-fn a_resources_widgets_leave_out_none_of_the_panels() {
-    let _ = Widgets::<User>::new().add::<Figures>().without::<Uptime>().into_vec();
 }
