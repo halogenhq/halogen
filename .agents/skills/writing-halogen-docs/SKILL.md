@@ -79,9 +79,9 @@ Every existing `<page>/<n>` ID stays. Its number records the sample's original p
 Each Fumadocs directive is one line, in a paragraph of its own between blank lines.
 
 ```md
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s form shows his name, email, phone and country."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/1]{meta='title="src/admin/resources/customers.rs" preview="Ethan Carter’s form shows his name, email, phone and country."'}
 
-::include[../../../rust/examples/shop/src/docs/forms/text_input.rs#forms/text-input/3]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/text_input.rs#forms/text-input/3]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../../go/examples/shop/docs/forms/text-input/admin/customers.go#forms/text-input/3]{meta='title="admin/customers.go"'}
 ```
@@ -94,23 +94,40 @@ No page holds a `rust` or `go` fence. Every other fence names its language. Comm
 
 The paths below start at `rust/examples/shop/`. Rust module names are snake_case, such as `users_and_access` and `text_input`, while IDs and frozen paths keep their slugs.
 
+The samples of the reader's app compile in the docs crates under `docs/`, since one crate of every sample outgrows a hosted runner. Each docs section has a crate, and forms, tables and resources have three, split along their sidebar groups. A crate expands at most about 20 `#[halogen::resource]` invocations, and a section that outgrows it splits along its groups the same way. A crate is the workspace member `halogen-shop-docs-<group>`, whose library takes the group's name, such as `forms_fields`, and which depends on Shop's library as `app`.
+
+| Docs crate | Its section's pages |
+|---|---|
+| `docs/forms` | The index, form state, the guides and the reference pages |
+| `docs/forms-fields` | The fields from text input to hidden |
+| `docs/forms-rich-fields` | The fields from file upload to builder |
+| `docs/tables` | The index and the guides but filter layout |
+| `docs/tables-columns` | The columns |
+| `docs/tables-filters` | Filter layout and the filters |
+| `docs/resources` | The index, creating a resource, the definition, the list, create, edit and view pages, authorization and scoping |
+| `docs/resources-structure` | Labels and URLs, simple and nested resources, relation managers, record pages, linking and widgets |
+| `docs/resources-data` | Global search, lifecycle hooks, replacing writes, stale saves, soft deletes, exports, imports, record stores and the activity log |
+| `docs/<section>` | All of another section's pages, as `docs/users-and-access` holds `docs/rust/users-and-access`'s |
+
 | Sample | File | How it runs |
 |---|---|---|
 | Shop's own code or a definition another page imports | Its real model, migration, resource, widget, module, `src/testing.rs` or a test target of its own, such as `tests/panel_boots.rs` or `tests/mark_as_shipped.rs` | The app or its test owns the declaration. See [Shop's modules](shop.md#modules-that-pages-share). |
 | A plugin crate's test on `halogen::testing::plugin_app` | `tests/plugin_crate.rs` | The target names nothing of `app`, whose authentication pages the plugin's application would refuse. |
-| A variant of the reader's app | `src/docs/<section>/<page>.rs` | Declare the section in `src/docs.rs` and the page in `src/docs/<section>.rs`. Each variant is a `pub mod <descriptive_name>` in the library. |
-| A test or a variant with an item Laravel for Rust discovers | `tests/docs/<section>/<page>.rs` | Wire the section and page into `tests/docs/main.rs` through `tests/docs/<section>.rs`. The `docs` integration target compiles these declarations and runs the tests. |
+| A variant of the reader's app | `docs/<group>/src/<page>.rs` | Declare the page with `pub mod <page>` in the crate's `src/lib.rs`. Each variant is a `pub mod <descriptive_name>` in the library. |
+| A test or a variant with an item Laravel for Rust discovers | `docs/<group>/tests/samples/<page>.rs` | Declare the page with `mod <page>` in the crate's `tests/samples/main.rs`. The crate's `samples` target compiles these declarations and runs the tests. |
 | A compiler rejection | `tests/compile_fail/<section>/<page>/<name>.rs` and its sibling `.stderr` | `tests/compile_fail.rs` runs trybuild, which builds each file as a binary, so the rejected code sits outside `#[test]`. |
 | An API awaiting its phase | `samples/roadmap/<section>/<page>.rs` | Frozen under the page's `roadmap`. |
 | A historic upgrade | `samples/upgrade/<guide>.rs` | Frozen as the releases wrote it. |
 
-The reader's private items stay private, and the one `#[allow(dead_code)]` on `docs` in `src/lib.rs` covers examples nothing uses. A plugin crate's sample that loads its `database/migrations` loads Shop's, which `src/app.rs` loads as well, so its module takes `#[allow(clippy::duplicate_mod)]`. When a preview has to call a private builder, a helper outside the region exposes it. The library says `crate::` and integration tests say `app::`, except that a declaration in `tests/docs` which the reader writes in their own app keeps `crate::models`, `crate::admin`, `crate::events` and `crate::stores`, which `tests/docs/main.rs` imports at its root. Shop's `rustfmt.toml` sets 90 columns. Run rustfmt and clippy over the compiled samples, and look at the markers again after formatting.
+The reader's private items stay private, and the `#![allow(dead_code)]` of each docs library and `samples` target covers examples nothing uses. A library says `crate::models`, `crate::admin`, `crate::policies` and the like, which its `src/lib.rs` imports from `app` at its root, as the reader's app has them. A test says `app::` and imports its page's variant from the crate's library by the group's name, as `forms_fields::select::usage::CustomerResource`, while a declaration in a `samples` target that the reader writes in their own app keeps `crate::models`, `crate::admin`, `crate::events` and `crate::stores`, which the target's `main.rs` imports at its root. Each root imports only the modules its crate's samples name.
 
-Discovered variants stay in the test target, out of the running app: `#[listener]`, `#[singleton]`, `#[bind]`, `#[command]`, `#[job]`, `#[schedule::tasks]`, `#[seeder]`, `#[config::section]`, `#[laravel::auth::page]`, events, notifications, workflows and features. A definition that belongs to Shop itself stays in its real module.
+A path in a region is the reader's app's, and a docs crate links Shop's file at that path: `docs/extending` and `docs/plugins` embed the Stock Alerts bundle from `src/admin/plugins/stock_alerts/dist`, and `docs/testing` reads the stepper's schema from `resources/js/halogen`. Setup outside a region names Shop's files from the crate, as `../../themes/soft`. The plugin samples that load `database/migrations` load `docs/plugins`'s own, which both modules include, so each takes `#[allow(clippy::duplicate_mod)]`. When a preview has to call a private builder, a helper outside the region exposes it. Shop's `rustfmt.toml` sets 90 columns for Shop and its docs crates. Run rustfmt and clippy over the compiled samples, and look at the markers again after formatting.
 
-Application tests use `#[laravel::test]`, whose app comes from Shop's `src/testing.rs`, which calls `refresh_database()` and `seed_once(crate::seeders::database)`. Test the real resource, and start an Edit submission with all its required values, as `edit_of` does in `tests/docs/forms/key_value.rs`. When the page's declaration differs from Shop's, the test names a function that serves a panel registering it, `#[laravel::test(app = with_status_column)]`, which returns `app::testing::create_with(panel)`, the seeded shop serving that panel. The region opens on the module's imports and holds that function, with a doc comment telling the reader that a test of their own app's panel leaves out `app = ..`, so the reader sees every name the test uses. The seed fills every list, so a test that counts rows searches for the records it created. A pure assertion uses `#[test]`.
+Discovered variants stay in a `samples` target, out of the running app: `#[listener]`, `#[singleton]`, `#[bind]`, `#[command]`, `#[job]`, `#[schedule::tasks]`, `#[seeder]`, `#[config::section]`, `#[laravel::auth::page]`, events, notifications, workflows and features. A definition that belongs to Shop itself stays in its real module.
 
-Shop's library builds no tests, so a region that holds a test is a file of `tests/`. A sample that embeds files, such as a renderer crate's bundle, embeds a fixture under `tests/fixtures/`, as `tests/docs/extending/renderer_integration.rs` embeds `tests/fixtures/svelte/dist`.
+Application tests use `#[laravel::test]`, whose app comes from Shop's `src/testing.rs`, which calls `refresh_database()` and `seed_once(crate::seeders::database)`. Test the real resource, and start an Edit submission with all its required values, as `edit_of` does in `docs/forms-rich-fields/tests/samples/key_value.rs`. When the page's declaration differs from Shop's, the test names a function that serves a panel registering it, `#[laravel::test(app = with_status_column)]`, which returns `app::testing::create_with(panel)`, the seeded shop serving that panel. The region opens on the module's imports and holds that function, with a doc comment telling the reader that a test of their own app's panel leaves out `app = ..`, so the reader sees every name the test uses. The seed fills every list, so a test that counts rows searches for the records it created. A pure assertion uses `#[test]`.
+
+The libraries build no tests, so a region that holds a test is a file of a crate's `tests/`. A sample that embeds files, such as a renderer crate's bundle, embeds a fixture under its crate's `tests/fixtures/`, as `docs/extending/tests/samples/renderer_integration.rs` embeds `tests/fixtures/svelte/dist`.
 
 ### Compiler errors and upgrades
 
@@ -120,7 +137,7 @@ Shop's library builds no tests, so a region that holds a test is a file of `test
 
 The site labels such a sample “Doesn't compile”. The compiler's error follows the include right away, in a `text` block, and the docs test compares its lines that begin with `error` with the case's `.stderr`. Write the expected diagnostics with `TRYBUILD=overwrite cargo test -p halogen-shop --test compile_fail` on the toolchain that `rust/rust-toolchain.toml` pins, with the committed lock file, check that the diff shows the intended failure, and run again without the override. CI compares them on that toolchain alone.
 
-Upgrade guides are ordered by minor version, newest first after the index. For `upgrade/0-3`, the code before is in `tests/compile_fail/upgrade/v0_3/`, the code after compiles in `src/docs/upgrade/v0_3.rs`, the import's test is `tests/docs/upgrade/v0_3.rs` and the origin migration is in `database/migrations/`. When the next guide takes its place, the outgoing guide's samples freeze together. The historic `upgrade/0-2` includes only `samples/upgrade/0-2.rs` and names its releases in its opening. Nothing under `samples/` compiles. Both guides are Rust only, and a release with a Go migration gets a Go guide.
+Upgrade guides are ordered by minor version, newest first after the index. For `upgrade/0-3`, the code before is in `tests/compile_fail/upgrade/v0_3/`, the code after compiles in `docs/upgrade/src/v0_3.rs`, the import's test is `docs/upgrade/tests/samples/v0_3.rs` and the origin migration is in `database/migrations/`. When the next guide takes its place, the outgoing guide's samples freeze together. The historic `upgrade/0-2` includes only `samples/upgrade/0-2.rs` and names its releases in its opening. Nothing under `samples/` compiles. Both guides are Rust only, and a release with a Go migration gets a Go guide.
 
 ## Show a visible result
 
@@ -130,7 +147,7 @@ The alt text is one sentence that ends with a period. It describes the visible l
 
 ### Match the include to its builder
 
-`scenes()` in `tests/docs_previews.rs` has one entry per previewed region, which calls the builder the region shows: for `forms/text-input/1`, `form_scene(forms::text_input::usage::form(Form::new()))`. Only library samples under `src/`, in these sections, qualify.
+The crate `docs/previews` writes the scenes. Its test target `tests/<section>.rs` covers a section's pages, and the infolists' text entry and the tables' text column and text formatting have targets of their own, so that no target expands more than about 20 resources. A target's `scenes()` has one entry per previewed region of its pages, which calls the builder the region shows from its docs crate's library: for `forms/text-input/1`, `tests/forms.rs` calls `form_scene(forms_fields::text_input::usage::form(Form::new()))`. Only library samples, in these sections, qualify.
 
 | Section | Builder | What the reader sees |
 |---|---|---|
@@ -142,11 +159,11 @@ The alt text is one sentence that ends with a period. It describes the visible l
 | `notifications` | `notification_scene` | A toast built without sending it |
 | `resources` | `resource_page_scene` | An explicit Index, Create, Edit or View with header actions. Edit takes the last record, View the first. |
 
-A free table or infolist builder goes through `preview!` with the model, Shop's policy and the builder, whose resource resolves relationship names. Widget content is prepared without a database query.
+A free table or infolist builder goes through `preview!`, in `tests/preview/mod.rs`, with the model, Shop's policy and the builder, whose resource resolves relationship names. Each use expands a resource and counts toward its target's 20. Widget content is prepared without a database query.
 
 ### Records and list state
 
-`Sample` supplies the JSON records, the selected labels and the loaded options, and grows by the data a sample needs. Relationship labels are keyed by field path, such as `items.product_id` and `page.product.product_id`, and a tree or relationship select needs each selected label and the options it loads. `entry_states` wraps repeatable items as `{ "values": …, "urls": {} }`. The record check walks layouts down to named components and checks the first row of a populated list, so nested values are yours to check.
+`Sample`, in `tests/common/mod.rs` beside the builders, supplies the JSON records, the selected labels and the loaded options, and grows by the data a sample needs. Relationship labels are keyed by field path, such as `items.product_id` and `page.product.product_id`, and a tree or relationship select needs each selected label and the options it loads. `entry_states` wraps repeatable items as `{ "values": …, "urls": {} }`. The record check walks layouts down to named components and checks the first row of a populated list, so nested values are yours to check.
 
 `list_state` applies default filters, grouping and sort levels, breaks ties by ID and supplies the query props, date groups and tab counts. Its `keeps` and `in_tab` agree with the server's predicates. `chosen_query` shows a sort or grouping the user picked. Read the JSON before describing an order, a badge or an empty list.
 
@@ -154,7 +171,7 @@ Serialized records can't run closures over the record, an Edit form can't show a
 
 ### Check the scene
 
-Run `cargo test -p halogen-shop --test docs_previews` in `rust/`. The mapped IDs equal the IDs that pages include with `preview`. The test writes missing or changed `previews/<region>.json` files, removes obsolete ones and fails on drift or a missing record key. Review the changes, rerun, and commit the scenes with their pages.
+Run `cargo test -p halogen-shop-docs-previews` in `rust/`, or add `--test <target>` for one section. A target's mapped IDs equal the IDs that its pages include with `preview`. It writes missing or changed `previews/<region>.json` files, removes its pages' obsolete ones and fails on drift or a missing record key. Review the changes, rerun, and commit the scenes with their pages.
 
 Run `npm test --workspace @halogenhq/react -- previews` at the repository's root. `packages/react/src/previews.test.tsx` draws each scene through `scenePage` and `SceneView`, waits for its text and fails on unknown components and console errors. Check the look on its own, in both themes, at the poster widths of 286, 433 and 661 px, allowing for the frame's and the card's padding. Wait until code, fonts and animations settle, and use the height the frame reports.
 
@@ -320,7 +337,7 @@ Cargo runs in `rust/`. Start with `cargo test -p halogen-shop --test docs_pages`
 
 - Each folder lists its pages and subfolders. The outline matches Rust's bands, section order, folder titles and page sets, Shared's pages included, with unique table rows in sidebar order.
 - Each page has a body and valid front matter with only the keys above, whose related pages and prerequisites resolve. Go matches Rust's slugs, titles, types, filtered sidebars and ordered H2 and H3 anchors, and the missing list and the Rust-only marks account for every gap.
-- No set has an inline Rust or Go fence, and Shared has no includes. A Rust include names a region under its page in the Shop file it names, its page includes every Rust region, and no region under `src/` holds a test. Go includes resolve in Go Shop, and every Go region has a Rust sample's ID.
+- No set has an inline Rust or Go fence, and Shared has no includes. A Rust include names a region under its page in the Shop file it names, its page includes every Rust region, and no region under a library's `src/` holds a test. Go includes resolve in Go Shop, and every Go region has a Rust sample's ID.
 - Frozen samples fit their page's kind and phase. Rejected cases have their diagnostics, and quoted errors match. Each preview has nonempty alt text, an eligible source and a scene. The rejected words apply to every set.
 - Relative links and Markdown anchors resolve in the docs and in the repository's, the crates', the demo's and Shop's READMEs, and a crate's relative links stay inside the crate. Repository `blob/main` links resolve in the checkout, Markdown fragments included. The Forge's coverage map links each placed feature to its page.
 
@@ -328,10 +345,12 @@ Then run the targets that hold the samples you changed.
 
 | Command | Coverage |
 |---|---|
-| `cargo test -p halogen-shop --test docs` | Test samples and discovered declarations |
+| `cargo test -p halogen-shop-docs-<group>` | A docs crate's test samples and discovered declarations |
 | `cargo test -p halogen-shop --test compile_fail` | Rejected programs and diagnostics |
-| `cargo test -p halogen-shop --test docs_previews` | Named scenes, followed by the renderer check above |
+| `cargo test -p halogen-shop-docs-previews` | Named scenes, followed by the renderer check above |
 | `cargo test -p halogen-shop --doc` | The repository and `rust/halogen` README fences included by `src/lib.rs` |
+
+CI builds the docs crates one at a time, since together they outgrow a hosted runner.
 
 [Verification](shop.md#verification) lists Shop's full checks. In `go/examples/shop/`, run `go vet ./...` and `go test ./...`, which include the scene comparisons.
 
