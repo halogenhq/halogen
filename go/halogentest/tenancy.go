@@ -20,6 +20,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/testhook"
 )
 
 // AssertTenantIsolation asserts that user, under their ownTenant, reaches nothing of other, a
@@ -421,9 +422,9 @@ func (k *tenantKit[M, U, T]) writes(record otherRecord) {
 }
 
 // targets returns what reaches the resource's records besides its own pages.
-func (k *tenantKit[M, U, T]) targets() halogen.IsolationTargets {
+func (k *tenantKit[M, U, T]) targets() testhook.IsolationTargets {
 	k.t.Helper()
-	targets, err := halogen.TenantIsolationTargets[U](k.client.Context(), k.panel, k.resource)
+	targets, err := testhook.TenantIsolationTargets(k.client.Context(), k.panel, k.resource)
 	if err != nil {
 		k.t.Fatal(err)
 	}

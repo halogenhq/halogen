@@ -180,21 +180,25 @@ func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing 
 	return &web.InputError{Fields: invalid}
 }
 
-// ImportRow writes one row of the import of the resource whose slug is
-// resource, in the panel whose ID is panel and under the tenant whose route
-// key is tenant, "" in a panel without tenants, as user, as a job of the
-// import's batch writes it, with no file, queue or notification: headers
-// are the file's headers, cells the row's, and mapping the header of the
-// file's column that each of the import's columns reads, by column, the
-// import guessing those that it leaves out. It reports whether it wrote the
-// row, and else why not, as the file of failed rows says it. It fails as
-// the import's request does: with a 404 for a resource without an import, a
-// 403 for a user whom the panel or the policy refuses, a 422 for a row
-// without a column that the import requires, and on a server's error of
-// the write. halogentest.ImportRow runs it in a test.
-func ImportRow[U auth.Authenticatable](ctx context.Context, panel, tenant, resource string, user *U, headers, cells []string, mapping map[string]string) (bool, string, error) {
-	at := origin{Panel: panel, Tenant: tenant, Resource: resource}
-	p, moves, ctx, err := resume(ctx, at, user)
+// writeImportRow writes one row of the import of the resource whose slug is
+// resource, under the tenant whose route key is tenant, "" in a panel
+// without tenants, as user, as a job of the import's batch writes it, with
+// no file, queue or notification: headers are the file's headers, cells the
+// row's, and mapping the header of the file's column that each of the
+// import's columns reads, by column, the import guessing those that it
+// leaves out. It reports whether it wrote the row, and else why not, as the
+// file of failed rows says it. It fails as the import's request does: with
+// a 404 for a resource without an import, a 403 for a user whom the panel
+// or the policy refuses, a 422 for a row without a column that the import
+// requires, and on a server's error of the write. halogentest.ImportRow runs
+// it in a test.
+func (p *Panel[U]) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
+	importer, ok := user.(*U)
+	if !ok {
+		return false, "", fmt.Errorf("halogen: the %s panel's users are %s, not %T", p.id, reflect.TypeFor[U](), user)
+	}
+	at := origin{Panel: p.id, Tenant: tenant, Resource: resource}
+	p, moves, ctx, err := resume(ctx, at, importer)
 	if err != nil {
 		return false, "", err
 	}
