@@ -13,55 +13,55 @@ filament: Import action
 roadmap: [P17]
 ---
 
-Import a CSV file or workbook through the resource's [form](../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a panel submission.
+Import a CSV file or a workbook through the resource's [form](../forms/index.md). Each row goes through the same [write checks](../concepts/writes.md) as a submission in the panel.
 
 ## Declare mapped columns
 
-Match customers by email with `resolve_record(Customer::email)`. Require mappings for name, email and country. Keep existing phone numbers when a cell is blank and omit phone values from failure reports.
+Match customers by email with `resolve_record(Customer::email)`. Require mappings for name, email and country. Keep existing phone numbers when a cell is blank, and leave phone values out of failure reports.
 
 ::include[../../../rust/examples/shop/src/admin/resources/customers.rs#resources/imports/1]{meta='title="src/admin/resources/customers.rs"'}
 
-The dialog shows column labels, required mappings and examples before upload. Users can download an example CSV or choose one file. The browser reads CSV headers. The server reads workbook headers.
+Before the upload, the dialog shows the column labels, the required mappings and examples. Users can download an example CSV or choose one file. The browser reads a CSV file's headers, and the server reads a workbook's.
 
-Matching ignores case and checks names, labels and guesses such as **E-mail**. Users can correct each match. The row limit uses the panel locale.
+Matching ignores case and checks names, labels and guesses such as **E-mail**. Users can correct each match. The row limit is shown in the panel's locale.
 
 | Request | Purpose |
 |---|---|
-| `POST /admin/customers/imports` | Start the import |
-| `GET /admin/customers/imports/example` | Download the example |
-| `GET /admin/customers/imports/{import}/failures` | Download failed rows from the completion notification |
+| `POST /admin/customers/imports` | Starts the import |
+| `GET /admin/customers/imports/example` | Downloads the example |
+| `GET /admin/customers/imports/{import}/failures` | Downloads the failed rows from the completion notification |
 
-Generate a starting method with `make:halogen-importer Customer`. It reads writable fields and skips entries, hidden fields and passwords.
+`make:halogen-importer Customer` generates a starting method. It reads the writable fields and skips entries, hidden fields and passwords.
 
 ## Decode cells
 
 | Option | Effect |
 |---|---|
-| `relationship(key, title)` | Find an accessible related record by title |
-| `fallback` | Try a substitute related title |
-| `cast_with` | Convert text or return `None` for a blank |
-| `separator` | Change the comma that splits list values |
-| `ignore_blank_state()` | Preserve the stored value for a blank |
-| `guess` | Recognize alternative headers |
-| `required_mapping()` | Require a header match |
-| `sensitive()` | Exclude the cell from failure output |
+| `relationship(key, title)` | Finds an accessible related record by its title |
+| `fallback` | Tries a substitute related title |
+| `cast_with` | Converts the text, or returns `None` for a blank |
+| `separator` | Changes the comma that splits list values |
+| `ignore_blank_state()` | Keeps the stored value for a blank |
+| `guess` | Recognizes other headers |
+| `required_mapping()` | Requires a header to match |
+| `sensitive()` | Leaves the cell out of the failure output |
 | `example`, `label` | Supply sample text and a display name |
 
-A mapped header can still contain blank cells. Require values through field rules. Use numeric text for numbers and `true` or `1` for a true value. An unresolved relationship without a usable fallback fails the row.
+A mapped header can still have blank cells, so require values through field rules. Numbers are numeric text, and a true value is `true` or `1`. A relationship that doesn't resolve and has no usable fallback fails the row.
 
 ## Update matching records only
 
-A supplier price list should only change existing products. Match SKUs, convert `1.299,50` to `1299.50` and accept **Available** or **Qty** for stock.
+A supplier's price list changes existing products and adds none. This import matches SKUs, converts `1.299,50` to `1299.50` and accepts **Available** or **Qty** for stock.
 
 ::include[../../../rust/examples/shop/docs/resources-data/src/imports.rs#resources/imports/2]{meta='title="src/admin/resources/products.rs"'}
 
-`header_offset(2)` skips two nonblank rows before the headers. Halogen looks up the converted, dehydrated key inside the resource scope. With `update_only()`, an unmatched row fails. Otherwise it creates a record. Supply trusted creation values with `fill_on_create`.
+`header_offset(2)` skips two nonblank rows before the headers. Halogen looks up the converted, dehydrated key inside the resource's scope. With `update_only()`, a row that matches nothing fails, and without it the row creates a record. Supply trusted values for created records with `fill_on_create`.
 
 ## Bound file parsing
 
-Halogen detects the format from the bytes. CSV supports commas, semicolons, tabs and vertical bars. It recognizes UTF-8 and UTF-16 byte order marks and falls back to Windows-1252 for invalid UTF-8.
+Halogen detects the format from the bytes. CSV takes commas, semicolons, tabs and vertical bars as separators. It recognizes UTF-8 and UTF-16 byte order marks, and reads invalid UTF-8 as Windows-1252.
 
-The `xlsx` feature reads the first sheet, using cached formula results and ISO dates.
+The `xlsx` feature reads the first sheet, with cached formula results and ISO dates.
 
 | Limit | Default |
 |---|---|
@@ -71,43 +71,45 @@ The `xlsx` feature reads the first sheet, using cached formula results and ISO d
 | Cell | 32 KiB |
 | Unpacked workbook | Ten times the file limit |
 
-An unreadable file, exceeded limit, missing required mapping or header with no data returns `422` before any write.
+An unreadable file, an exceeded limit, a missing required mapping or headers with no data return `422` before any write.
 
 ## Process rows durably
 
-Run [queue workers](../deployment/workers.md) and install the batch tables from `laravel::queue::tables!()`. Use `halogen:install --notifications` for database notifications and `halogen:install --imports` for workflow and receipt migrations.
+Run [queue workers](../deployment/workers.md) and install the batch tables from `laravel::queue::tables!()`. `halogen:install --notifications` installs the database notifications, and `halogen:install --imports` the workflow and receipt migrations.
 
-By default, the workflow groups 100 rows per chunk and ten chunks per batch. Each success commits its `imported_rows` receipt with the write. Retries skip committed rows. A failed row keeps its reason while other rows continue.
+The workflow groups 100 rows per chunk and ten chunks per batch by default. Each row that succeeds commits its `imported_rows` receipt with its write, so a retry skips the rows already committed. A failed row keeps its reason while the other rows continue.
 
-Users can follow or cancel one active run per resource. Cancellation stops before the next chunk and retains completed writes. Use `workflow:retry` for failed runs. `halogen:doctor` checks receipt tables on importing connections and workflow tables for the database workflow store.
+Users can follow or cancel one active run per resource. Cancelling stops before the next chunk and keeps the writes already made. Run `workflow:retry` for a failed run. `halogen:doctor` checks the receipt tables on importing connections, and the workflow tables for the database workflow store.
+
+Laravel for Rust registers the import's workflow under the path of the `CustomerResourceImport` type that `#[halogen::resource]` generates beside `CustomerResource`, such as `app::admin::resources::customers::CustomerResourceImport`. A run in flight finds its workflow by that name, as the framework's [workflow names](https://laravel.com/rust/docs/0.x/workflows#defining-workflows) describe, so moving or renaming an importing resource orphans its imports in flight. Before you deploy such a move, let them finish, or list them with `workflow:list --name=<path>` and cancel them with `workflow:cancel --name=<path>`.
 
 ## Authorize and validate configuration
 
-The optional `import(user)` ability controls access. Otherwise Halogen checks `create`, or `view_any` for update-only imports. Jobs and downloads repeat the check.
+The optional `import(user)` ability controls access. Without it, Halogen checks `create`, or `view_any` for an update-only import. Jobs and downloads check again.
 
-Each row checks Create or Update and validates field and resource rules. Updates respect scope, tenant and form locks. Creates receive tenant ownership. Mutations, resource replacements, hooks and events apply. Action-specific replacements don't. Extra input uses serde defaults.
+Each row checks Create or Update and validates the field and resource rules. Updates respect the scope, the tenant and form locks, and creates receive the tenant's ownership. Mutations, the resource's replacements, hooks and events apply, while an action's own replacements don't. Extra input takes serde's defaults.
 
-Boot requires database notifications and distinct writable columns. It rejects invalid creation values, a fallback on a plain column, an unmapped resolution key or update-only mode without one.
+The boot requires database notifications and distinct writable columns. It refuses invalid values for created records, a fallback on a plain column, a resolution key without a mapping, and update-only mode without a key.
 
 ## Import related rows
 
-Import `ImportAction` and `ImportColumn` from `halogen::import` in the customer's orders manager. Add number, total and placement time to its mapping. Keep a mapping or trusted value for the required shipping country too.
+Import `ImportAction` and `ImportColumn` from `halogen::import` in the customer's orders manager. Add the number, the total and the placement time to its mapping, and keep a mapping or a trusted value for the required shipping country.
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/imports.rs#resources/imports/3]{meta='title="src/admin/relation_managers/orders.rs"'}
 
-The related policy controls the header action. The manager supplies the customer key and limits lookups to that customer's orders. Each job resolves the customer again before writing.
+The related policy controls the header action. The manager supplies the customer's key and limits lookups to that customer's orders. Each job resolves the customer again before it writes.
 
-Submit to `POST /admin/customers/{key}/relations/orders/imports`. The example and failure routes share that prefix.
+The import posts to `POST /admin/customers/{key}/relations/orders/imports`, and the example and failure routes share that prefix.
 
 ## Collect import options
 
-Use a typed `CustomerImportOptions` input for validated dialog settings. This method shows the email mapping alone. Keep the other required mappings when creating customers.
+A typed `CustomerImportOptions` input takes the dialog's validated settings. This method shows the email mapping alone, so keep the other required mappings when the import creates customers.
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/imports.rs#resources/imports/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ## Verify outcomes
 
-Send `import::<R>(file, mapping)` for a resource or `import(file, mapping)` on a manager. Check successful rows, field errors, denied updates and the failure file. Confirm that sensitive cells stay out of the download.
+Send `import::<R>(file, mapping)` for a resource, or `import(file, mapping)` on a manager. Check the rows that succeed, field errors, refused updates and the failure file, and confirm that sensitive cells stay out of the download.
 
 ## See also
 

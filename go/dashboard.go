@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
@@ -139,7 +140,7 @@ func (d *Dashboard[U, F]) FiltersInModal() *Dashboard[U, F] {
 // three from 2xl, four from 4xl, five from 6xl, and every one from 7xl.
 func (d *Dashboard[U, F]) Columns(columns int) *Dashboard[U, F] {
 	d.columns = grid.Columns(columns)
-	if columns < 1 {
+	if columns < 1 || columns > 255 {
 		d.columns = schema.NewResponsive(columns)
 	}
 
@@ -261,12 +262,12 @@ func (d *Dashboard[U, F]) boot() error {
 	if d.slug != "" && !names.IsKebab(d.slug) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, names.Kebab(d.slug)))
 	}
-	if d.columns.Default != nil && *d.columns.Default < 1 {
-		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", *d.columns.Default))
+	if n := d.columns.Default; n != nil && (*n < 1 || *n > 255) {
+		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns 1 to 255", *n))
 	}
 	for _, size := range slices.Sorted(maps.Keys(d.columns.At)) {
-		if columns := d.columns.At[size]; columns < 1 {
-			problems = append(problems, fmt.Errorf("its grid has %d columns from %s: give ResponsiveColumns one or more at each size", columns, size))
+		if columns := d.columns.At[size]; columns < 1 || columns > 255 {
+			problems = append(problems, fmt.Errorf("its grid has %d columns from %s: give ResponsiveColumns 1 to 255 at each size", columns, size))
 		}
 	}
 	if d.filters != nil {
@@ -425,7 +426,7 @@ func (p *Panel[U]) dashboard(r *web.Request) *web.Response {
 		return web.Redirect(url)
 	}
 
-	return inertia.Render(pageDashboard, inertia.Props{})
+	return inertia.RenderPage(pages.Dashboard{})
 }
 
 // show answers the dashboard's page, under its ability: its widgets that
@@ -440,13 +441,13 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 		return web.Fail(err)
 	}
 	widgets := d.boundWidgets
-	lazy := inertia.Props{}
-	shown, err := panel.widgetProps(r, widgets, bind.WidgetRun{Filters: filters}, lazy)
+	data := inertia.Props{}
+	shown, err := panel.widgetProps(r, widgets, bind.WidgetRun{Filters: filters}, data)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if d.isHome() {
-		extra, err := panel.widgetProps(r, panel.homeWidgets(widgets, d.without), bind.WidgetRun{}, lazy)
+		extra, err := panel.widgetProps(r, panel.homeWidgets(widgets, d.without), bind.WidgetRun{}, data)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -472,7 +473,7 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 			states[action.Schema.Name] = *state
 		}
 	}
-	page := schema.DashboardProps{
+	page := pages.Dashboard{
 		Dashboard:    schema.NewNullable(declared),
 		ActionStates: states,
 		Filters:      schema.NewNullable(values),
@@ -488,7 +489,7 @@ func (d *Dashboard[U, F]) show(r *web.Request, panel *Panel[U]) *web.Response {
 		page.OptionLabels = schema.NewNullable(labels)
 	}
 
-	return d.renderDashboard(r, panel, page, lazy)
+	return d.renderDashboard(r, panel, page, data)
 }
 
 // homeWidgets returns the panel's widgets that its home dashboard shows

@@ -51,7 +51,7 @@ const openOriginal: Action = {
     name: 'open-original',
     label: 'Open original',
     requiresConfirmation: false,
-    shouldOpenUrlInNewTab: true,
+    openUrlInNewTab: true,
 };
 
 function renderActions(
@@ -625,7 +625,7 @@ describe('RecordActions', () => {
                 {
                     ...changeAuthor,
                     slideOver: false,
-                    hasRecordModal: true,
+                    recordModal: true,
                     extraFooterActions: [schedule, feature, preview],
                 },
             ],
@@ -1263,7 +1263,7 @@ describe("A table widget's runs", () => {
         });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         try {
-            renderActions([{ ...publish, hasRecordModal: true }], { publish: {} }, widget, defaults);
+            renderActions([{ ...publish, recordModal: true }], { publish: {} }, widget, defaults);
             await act(async () => {
                 fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
             });

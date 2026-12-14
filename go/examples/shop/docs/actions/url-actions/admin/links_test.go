@@ -38,7 +38,7 @@ func TestTheLinksOpenWhatEachUserMayReach(t *testing.T) {
 	}
 	key := strconv.FormatInt(customer.ID, 10)
 	list := client.ActingAs(&staff).Get("/admin/customers").AssertOK()
-	halogentest.AssertRecordActionURL(t, list, key, "email", "mailto:"+customer.Email)
+	halogentest.AssertRecordActionHasURL(t, list, key, "email", "mailto:"+customer.Email)
 	order := halogentest.AssertRecordActionVisible(t, list, key, "new-order")
 	if order.URL == nil || !strings.Contains(*order.URL, "/admin/orders/create?fill%5Bcustomer_id%5D="+key+"&fill%5Bshipping_country%5D=") {
 		t.Fatalf("the new order opens %v", order.URL)

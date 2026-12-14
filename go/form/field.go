@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -351,7 +352,7 @@ func (f *field[F]) ResponsiveColumnSpan(span schema.Responsive[schema.ColumnSpan
 //
 //	field.ColumnStart(schema.NewResponsive(1).From(schema.ContainerSizeXL, 2))
 func (f *field[F]) ColumnStart(start schema.Responsive[int]) F {
-	f.columnStart = &start
+	f.columnStart = new(grid.Counts(start))
 
 	return f.self
 }

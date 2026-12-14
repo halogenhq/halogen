@@ -42,8 +42,8 @@ pub mod lay_records_out_cards {
     //#region tables/layout/2
     use halogen::form::{Form, TextInput};
     use halogen::table::{
-        ContainerSize, FontWeight, ImageColumn, Panel, Responsive, Split, Stack, Table,
-        TextColumn,
+        CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split,
+        Stack, Table, TextColumn,
     };
 
     use crate::models::{Category, Product, ProductPolicy};
@@ -78,12 +78,13 @@ pub mod lay_records_out_cards {
                         TextColumn::new(Product::price).money("USD").sortable(),
                     ))
                     .from(ContainerSize::Xs),
-                    Panel::new((TextColumn::new(Product::sku).label("SKU"),)).collapsed(),
+                    CollapsiblePanel::new((TextColumn::new(Product::sku).label("SKU"),))
+                        .collapsed(),
                 ))
                 .content_grid(
                     Responsive::new(1)
-                        .at(ContainerSize::Xl3, 2)
-                        .at(ContainerSize::Xl5, 3),
+                        .from(ContainerSize::Xl3, 2)
+                        .from(ContainerSize::Xl5, 3),
                 )
         }
     }

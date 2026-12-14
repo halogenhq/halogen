@@ -38,7 +38,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
             "Approve",
         )
         .equals("resource.table.recordActions.0.group.0.modalIconColor", "success")
-        .equals("resource.table.recordActions.0.group.0.hasRecordModal", true)
+        .equals("resource.table.recordActions.0.group.0.recordModal", true)
         .equals(
             "resource.table.recordActions.0.group.0.modalContent.components.0.name",
             "body",
@@ -279,7 +279,7 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
         url,
         format!("http://localhost/admin/forge/comments/{}/actions/approve", comment.id)
     );
-    assert!(toast.actions[0].should_close);
+    assert!(toast.actions[0].close);
 
     // The button posts to the action's own endpoint, which refuses whom its policy refuses.
     let author = staff(Role::Author).await?;

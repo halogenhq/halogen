@@ -107,7 +107,7 @@ mod tests {
                 tooltip: Some("When it was saved first".into()),
                 alignment: Some(Alignment::End),
                 inline_label: true,
-                should_open_url_in_new_tab: true,
+                open_url_in_new_tab: true,
                 ..entry("created_at")
             },
             format: Some(DateFormat::Since),
@@ -124,7 +124,7 @@ mod tests {
                 "placeholder": "Not saved yet",
                 "tooltip": "When it was saved first",
                 "alignment": "end",
-                "shouldOpenUrlInNewTab": true,
+                "openUrlInNewTab": true,
                 "format": "since",
             })
         );

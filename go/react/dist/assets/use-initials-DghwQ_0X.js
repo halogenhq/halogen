@@ -1,1 +1,0 @@
-function e(){return e=>e.split(/\s+/).filter(Boolean).slice(0,2).map(e=>e[0]?.toUpperCase()).join(``)}export{e as t};

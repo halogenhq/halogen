@@ -442,32 +442,32 @@
     "exporter": {
       "columns": [
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Order",
           "name": "number"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Customer",
           "name": "customer__name"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Status",
           "name": "status"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Items",
           "name": "items_count"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Total (USD)",
           "name": "total"
         },
         {
-          "isSelected": true,
+          "selected": true,
           "label": "Placed",
           "name": "placed_at"
         }

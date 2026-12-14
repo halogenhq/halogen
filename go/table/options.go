@@ -48,7 +48,7 @@ func (t *Table) ContentGrid(columns int) *Table {
 // ResponsiveContentGrid sets the cards of the ColumnsLayout side by side,
 // columns of them by the list's container size.
 func (t *Table) ResponsiveContentGrid(columns schema.Responsive[int]) *Table {
-	t.contentGrid = &columns
+	t.contentGrid = new(grid.Counts(columns))
 
 	return t
 }

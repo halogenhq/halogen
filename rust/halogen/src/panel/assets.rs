@@ -42,9 +42,9 @@ impl<U> Clone for Assets<U> {
 }
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
-    /// Loads the host's ES module, such as `AssetModule::new::<R>("/build/halogen-extensions.js")` for the renderer `R`,
-    /// before the first page of the panel's layout. The module registers the components of the host's
-    /// [`custom`](crate::custom) fields, columns, entries and pages:
+    /// Loads the host's ES module, such as `AssetModule::new::<R>("/build/halogen-extensions/extensions.js")` for the
+    /// renderer `R`, before the first page of the panel's layout. The module registers the components of the
+    /// host's [`custom`](crate::custom) fields, columns, entries and pages:
     ///
     /// ```js
     /// import { registerHalogenPage } from '@halogenhq/core/registry';
@@ -58,14 +58,16 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// those left external, and its components share the panel's framework, Inertia router and
     /// registry.
     ///
-    /// The module's file is in the application's `public` directory, whose content hash the page
-    /// loads it with, as `?id=`, and which a deploy that changes it reloads the open pages for. A
+    /// The module's file is in the application's `public` directory, with the Vite manifest of its
+    /// build beside it, whose hash the page loads it with, as `?id=`, and which a deploy that changes
+    /// it or a chunk reloads the open pages for. A
     /// [`Plugin`] embeds its bundle with [`AssetModule::embedded`] instead, and lists what its module
     /// registers, which its boot checks:
     /// `AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js").components(["RedirectsNotice"])`.
     ///
-    /// The panel fails to boot when the module's file isn't in the public directory or the bundle,
-    /// when the host's module is written for another renderer than the panel's, and when two modules
+    /// The panel fails to boot when the module's file isn't in the public directory or the bundle, or
+    /// the manifest beside it has no entry of it, when the host's module is written for another
+    /// renderer than the panel's, and when two modules
     /// that it loads list one name. A plugin's module for another renderer is left out, and so is its
     /// custom-element module when it has a module of the panel's renderer.
     ///

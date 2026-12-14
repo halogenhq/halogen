@@ -15,7 +15,16 @@ A renderer reaches a panel as a Rust crate: the crate embeds the built frontend,
 
 ## Prepare the bundle
 
-Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, the shared runtime entries, one chunk per page and every file those import. Run `cargo package --list` and check that the whole directory is in the package.
+Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json` and `version.json`, the shared runtime entries, one chunk per page and every file those import. Run `cargo package --list` and check that the whole directory is in the package.
+
+`version.json` declares the schema version that the bundle renders, such as `{"schema": 1}`. The frontend's build writes it from the `VERSION` of the `@halogenhq/core` it runs, so the crate states no version of its own. The panel reads the file from the embedded bundle when it boots, and refuses a bundle built for another version:
+
+```text
+the panel at `/admin` can't boot:
+- the renderer `svelte` (Svelte) was built for schema version 2, but this Halogen's is version 1: update it to a release built for version 1
+```
+
+A bundle whose file isn't `{"schema": N}` fails the same way, naming `version.json`, and a bundle without it lists the file among those it lacks.
 
 ## Declare the renderer
 
@@ -31,7 +40,6 @@ Each constant tells the server where the frontend keeps one of its parts.
 | `PATH` | The Rust path that the generators write |
 | `PACKAGE` | The frontend package that a theme installs |
 | `STYLESHEET` | The stylesheet inside that package |
-| `SCHEMA` | The schema version that the crate draws |
 | `ASSETS`, `DIST` | The embedded files and the development directory |
 | `SHARED_MODULES` | The import map's specifiers, each with its runtime entry |
 | `EXTENSION` | The file extension of its pages and generated components |
@@ -58,7 +66,7 @@ An application's extensions keep those imports external, and the import map poin
 
 `TEMPLATES` holds six source templates, named `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Generated component files take the suffix of `EXTENSION`.
 
-Write the templates against the frontend package's public imports and build options. An application can [override any of them](generators.md).
+Write the templates against the frontend package's public imports and build options, and keep them in that package, where its tests fill and compile them. The crate carries a copy in its `stubs/` directory, which `include_str!` reads, and a test that compares the copy with the source, as `halogen-react` does with `packages/react/stubs`. The `extensions.vite.config` template builds an application's asset module into a directory of its own with the Vite manifest beside it, which the [asset module contract](../../shared/asset-module-contract.md#vite-builds) describes. An application can [override any of them](generators.md).
 
 ## Register the renderer on a panel
 
@@ -70,7 +78,7 @@ Give the crate an integration test that calls `assert_renderer_conforms` with it
 
 ::include[../../../rust/examples/shop/docs/extending/tests/samples/renderer_integration.rs#extending/renderer-integration/2]{meta='title="crate/tests/conforms.rs"'}
 
-The assertion checks the ID, the schema version, the stylesheet's place in its package and the six template names. It checks the required assets and shared entries too, and that every built-in page has its manifest key and chunk. A missing entry names its page:
+The assertion runs the panel's own boot check of the renderer: the ID, the schema version in `version.json`, the required assets and the shared entries. Beyond the boot, it checks that the manifest lists every shared entry, that every built-in page has its manifest key and chunk, the stylesheet's place in its package and the six template names. A missing entry names its page:
 
 ```text
 the renderer `svelte` doesn't conform:

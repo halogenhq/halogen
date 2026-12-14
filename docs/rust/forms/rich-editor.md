@@ -1,6 +1,6 @@
 ---
 title: RichEditor
-description: RichEditor edits formatted content stored as HTML text or a TipTap JSON document.
+description: Edit HTML or TipTap JSON with a configurable toolbar.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: RichEditor
 ---
 
-`RichEditor` lets the team format product descriptions and save them as HTML or a TipTap JSON document.
+Use `RichEditor` for a product description that includes headings, lists and images. Decide whether the column should hold HTML or a TipTap JSON document before you choose the field’s storage settings.
 
 ## Usage
 
@@ -59,7 +59,7 @@ The server keeps supported formatting and safe links. It removes scripts, event 
 | [Attachment directory](#file_attachments_directory) | `file_attachments_directory` | `&str` | Group images under a directory. |
 | [Attachment URLs](#file_attachments_visibility) | `file_attachments_visibility` | `FileVisibility` | Choose public or signed links. |
 | [Attachment types](#file_attachments_accepted_file_types) | `file_attachments_accepted_file_types` | MIME types | Restrict image formats. |
-| [Attachment size](#file_attachments_max_size_kb) | `file_attachments_max_size_kb` | `u32` | Limit each attachment. |
+| [Attachment size](#file_attachments_max_size) | `file_attachments_max_size` | `u32` | Limit each attachment. |
 | [Image resizing](#resizable_images) | `resizable_images` | None | Keep image dimensions. |
 | [Custom content blocks](#custom_block) | `custom_block` | a `CustomBlock` type | Insert typed content. |
 | [Record mentions](#mentions) | `mentions` | `Mentions<R>` | Mention a record. |
@@ -181,11 +181,11 @@ For a public product page, store description images on the public disk. This fie
 
 [`file_attachments_accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_accepted_file_types)
 
-### Attachment size [#file_attachments_max_size_kb]
+### Attachment size [#file_attachments_max_size]
 
-`file_attachments_max_size_kb` defaults to 12,288 units of 1,024 bytes per image. The request limit also applies.
+Set `file_attachments_max_size` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server’s request limit.
 
-[`file_attachments_max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_max_size_kb)
+[`file_attachments_max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.file_attachments_max_size)
 
 ### Image resizing [#resizable_images]
 

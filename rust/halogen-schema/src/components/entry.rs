@@ -35,7 +35,7 @@ pub struct EntryBase {
     pub alignment: Option<Alignment>,
     /// Whether the entry's URL, when the record gives it one, opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
-    pub should_open_url_in_new_tab: bool,
+    pub open_url_in_new_tab: bool,
     /// How many of its grid's columns the component spans, which defaults to what its grid sets.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_span: Responsive<ColumnSpan>,

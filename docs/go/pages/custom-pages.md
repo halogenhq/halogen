@@ -1,6 +1,6 @@
 ---
 title: "Integrate a custom page"
-description: Return typed props and authorized handlers for a custom component inside the panel shell.
+description: Serve typed props and handlers to a custom page in the panel.
 type: how-to
 related:
   - pages/schema-pages
@@ -13,11 +13,11 @@ prerequisites:
 filament: Custom pages
 ---
 
-Build a packing station with your own component while keeping its page, props and request handlers typed on the server. Set up an [asset module](../extending/asset-modules.md) and read [schema and renderer boundaries](../concepts/schema-and-renderers.md) first.
+Build a packing station with a registered component. The [asset module](../extending/asset-modules.md) provides the interface. The server supplies its props, checks access and runs the handlers.
 
 ## Declare the page and handlers
 
-Implement `halogen.CustomPage` with props that encode as JSON, and add typed handlers to its registration:
+Implement `halogen.CustomPageDefinition` to supply the component name, access check and JSON props. `halogen.NewCustomPage` returns a `*halogen.CustomPage` for one panel. Register the typed handlers on that value.
 
 ::include[../../../go/examples/shop/docs/pages/custom-pages/admin/scan_to_ship.go#pages/custom-pages/1]{meta='title="admin/scan_to_ship.go"'}
 

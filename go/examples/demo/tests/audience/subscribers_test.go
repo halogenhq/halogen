@@ -100,7 +100,7 @@ func TestTheMailingListPaintsBeforeItsReadersArrive(t *testing.T) {
 	// The list's first response holds its frame and widgets, and defers its
 	// readers and what goes with them, which the page asks for at once.
 	list := moderator.Get("/admin/forge/subscribers").AssertOK().
-		AssertProp("resource.table.isLazyLoaded", true).
+		AssertProp("resource.table.lazyLoaded", true).
 		AssertPropMissing("records").
 		AssertPropMissing("query").
 		AssertDeferredIn("default", "records", "can", "recordActions", "bulkActions", "recordVersions", "filterIndicators", "query")

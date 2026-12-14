@@ -15,9 +15,11 @@ use crate::renderer::PanelRenderer;
 pub(super) const EXTENSIONS: &str = "resources/js/halogen-extensions.ts";
 
 /// The Vite configuration that builds [`EXTENSIONS`], from the renderer's `extensions.vite.config`
-/// template, and the URL of what it builds, in the public directory.
+/// template, into a build directory of its own in the public directory, with its manifest, and the
+/// URL of what it builds.
 const VITE_CONFIG: &str = "vite.halogen.config.ts";
-const BUILT: &str = "/build/halogen-extensions.js";
+const BUILD_DIRECTORY: &str = "public/build/halogen-extensions";
+const BUILT: &str = "/build/halogen-extensions/extensions.js";
 
 /// The host's custom-element module, which registers its components and pages written as custom
 /// elements, a plain ES module that needs no build, and which the panel loads on every renderer.
@@ -168,9 +170,8 @@ impl Module<'_> {
                     renderer,
                     &ModuleBuild {
                         entry: EXTENSIONS,
-                        out_dir: "public/build",
-                        file_name: "halogen-extensions.js",
-                        chunks: "halogen/[name].js",
+                        out_dir: BUILD_DIRECTORY,
+                        file_name: "extensions.js",
                         build_script: "build:halogen",
                         watch_script: "watch:halogen",
                     },
@@ -425,8 +426,6 @@ pub(super) struct ModuleBuild<'a> {
     pub(super) entry: &'a str,
     pub(super) out_dir: &'a str,
     pub(super) file_name: &'a str,
-    /// The names of the chunks, from `out_dir`, such as `halogen/[name].js`.
-    pub(super) chunks: &'a str,
     pub(super) build_script: &'a str,
     pub(super) watch_script: &'a str,
 }
@@ -446,7 +445,6 @@ pub(super) fn vite_config(project: &Project, renderer: &PanelRenderer, build: &M
             ("entry", build.entry),
             ("out_dir", build.out_dir),
             ("file_name", build.file_name),
-            ("chunks", build.chunks),
             ("build_script", build.build_script),
             ("watch_script", build.watch_script),
         ],
@@ -697,7 +695,7 @@ mod tests {
         // With no panel to add the call to, a note gives it, with the component in the module's manifest.
         assert!(notes.contains(&Note::Snippet(
             format!("Load the module in the panel in {PANEL}, with `CustomField` in scope"),
-            ".asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\")\
+            ".asset_module(halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions/extensions.js\")\
              .components([components::MapPicker::COMPONENT]))"
                 .into()
         )));
@@ -763,7 +761,7 @@ mod tests {
         assert!(
             without_layout(&panel).contains(
                 ".resource::<resources::PostResource>().asset_module(halogen::AssetModule::new::<support::renderer::\
-                 Fixture>(\"/build/halogen-extensions.js\").components([components::MapPicker::COMPONENT]))}"
+                 Fixture>(\"/build/halogen-extensions/extensions.js\").components([components::MapPicker::COMPONENT]))}"
             ),
             "{panel}"
         );
@@ -812,7 +810,7 @@ mod tests {
             "pub mod components;\n\nuse halogen::custom::{CustomField, CustomPage};\nuse halogen::{AssetModule, Panel};\n\n\
              use self::components::MapPicker;\n\npub fn panel() -> Panel<User> {\n    Panel::new(AdminPolicy::view_panel)\n        \
              .custom_page::<pages::CalendarPage>()\n        .asset_module(\n            \
-             AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\")\n                \
+             AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions/extensions.js\")\n                \
              .components([\n                    MapPicker::COMPONENT,\n                    \"LocationColumn\",\n                \
              ])\n                .pages([CalendarPage::COMPONENT]),\n        )\n}\n",
         );

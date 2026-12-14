@@ -588,7 +588,7 @@ where
     let actions = serde_json::to_value(actions.to_schema()).unwrap();
     let action = &actions[0];
     let mut scene = json!({ "actions": actions, "open": action["name"], "resource": R::default().schema().declared() });
-    if action["isResourceAction"] != true {
+    if action["resourceAction"] != true {
         scene["record"] = last_record::<R::Model>();
     }
     scene

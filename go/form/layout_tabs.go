@@ -191,7 +191,7 @@ func (t *Tab) Columns(columns int) *Tab {
 // ResponsiveColumns lays the tab's components out in columns that follow the
 // container's size.
 func (t *Tab) ResponsiveColumns(columns schema.Responsive[int]) *Tab {
-	t.columns = &columns
+	t.columns = new(grid.Counts(columns))
 
 	return t
 }

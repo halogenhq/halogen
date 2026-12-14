@@ -525,13 +525,13 @@
                     {
                         "name": "name",
                         "label": "Name",
-                        "isMappingRequired": true,
+                        "requiredMapping": true,
                         "example": "Olivia Martin"
                     },
                     {
                         "name": "email",
                         "label": "Email",
-                        "isMappingRequired": true,
+                        "requiredMapping": true,
                         "guesses": [
                             "E-mail",
                             "Email address"
@@ -545,7 +545,7 @@
                     {
                         "name": "country",
                         "label": "Country",
-                        "isMappingRequired": true,
+                        "requiredMapping": true,
                         "example": "Canada"
                     }
                 ],

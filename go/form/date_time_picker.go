@@ -152,6 +152,9 @@ func (d *DateTimePicker) MaxDate(day date.Date) *DateTimePicker {
 // FirstDayOfWeek starts the calendar's weeks on day rather than on the day
 // that the user's locale starts them.
 func (d *DateTimePicker) FirstDayOfWeek(day time.Weekday) *DateTimePicker {
+	if day < time.Sunday || day > time.Saturday {
+		d.problems = append(d.problems, fmt.Errorf("the first day of the week must be from 0 to 6, got %d", day))
+	}
 	d.firstDay = &day
 
 	return d
@@ -379,7 +382,7 @@ func (d *DateTimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input
 		picker.DefaultFocusedDate = new(d.focusedDate.String())
 	}
 	if d.keepOpen {
-		picker.CloseOnDateSelection = new(false)
+		picker.WithoutClosingOnDateSelection = new(true)
 	}
 	if d.native {
 		picker.Native = new(true)

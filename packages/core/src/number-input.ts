@@ -1,31 +1,24 @@
-/**
- * `@halogenhq/core/number-input`: how a number input reads what is typed in the page's formatting locale, and what it
- * shows, apart from the main entry, since only the forms' inputs run it.
- */
+// Keep the locale parser with the inputs so that reading a stored form value doesn't load it.
 import { parseNumber } from '@ui-sdk/core/number';
+import { plainNumber, readDigits } from './format';
+import { trim } from './whitespace';
 
 /** The number format that a number input reads and shows its value in: an amount of `currency`, or a plain number. */
 function inputFormat(currency?: string | null): Intl.NumberFormatOptions | undefined {
     return currency ? { style: 'currency', currency } : undefined;
 }
 
-/**
- * What a number input writes for `text` as typed in `locale`, the page's formatting locale, with its decimal and
- * grouping separators, and for an amount of `currency` its symbol too, as "2.500.000 ₫" or "2,500,000" for Vietnamese
- * đồng: the number that it reads, `null` for an empty input, or the text as typed when the locale can't read it, which
- * the server then refuses as a field error, never a zero. A whole number that a double can't hold exactly, as an
- * `i64` beyond 2^53, is written as its digits in plain text, such as "9007199254740993", so the server decodes the
- * number that was typed rather than its nearest double.
- */
-export function readNumber(text: string, locale: string, currency?: string | null): number | string | null {
-    const typed = text.trim();
-    if (typed === '') return null;
+// Stored values and unmasked digits are plain decimals. Only the input needs the locale parser.
+export function readNumber(text: string, locale?: string, currency?: string | null): number | string | null {
+    if (locale === undefined) return readDigits(text);
+    const typed = trim(text);
+    if (!typed) return null;
+    if (typed.includes('\ufeff')) return text;
     const format = inputFormat(currency);
     const number = parseNumber(typed, locale, format);
     if (number === null) return text;
-    return Number.isInteger(number) && !Number.isSafeInteger(number)
-        ? exactDigits(typed, number, locale, format)
-        : number;
+    // Up to 15 decimal digits round-trip without rebuilding the locale's digit map.
+    return typed.length < 16 ? number : readDigits(exactDigits(typed, number, locale, format));
 }
 
 /**
@@ -35,14 +28,13 @@ export function readNumber(text: string, locale: string, currency?: string | nul
 function exactDigits(typed: string, number: number, locale: string, format?: Intl.NumberFormatOptions): string {
     const formatter = new Intl.NumberFormat(locale, { ...format, useGrouping: false, minimumFractionDigits: 1 });
     const decimal = formatter.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
-    const digits = new Map(
-        Array.from({ length: 10 }, (_, digit) => [new Intl.NumberFormat(locale).format(digit), String(digit)]),
-    );
+    const plain = new Intl.NumberFormat(locale);
+    const digits = new Map(Array.from({ length: 10 }, (_, digit) => [plain.format(digit), String(digit)]));
     const read = (part: string) =>
         Array.from(part, (char) => digits.get(char) ?? (/\d/.test(char) ? char : '')).join('');
     const at = typed.lastIndexOf(decimal);
-    const whole = read(at === -1 ? typed : typed.slice(0, at)).replace(/^0+(?=\d)/, '');
-    const fraction = at === -1 ? '' : read(typed.slice(at + decimal.length)).replace(/0+$/, '');
+    const whole = read(at === -1 ? typed : typed.slice(0, at));
+    const fraction = at === -1 ? '' : read(typed.slice(at + decimal.length));
     return `${number < 0 ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
 }
 
@@ -54,16 +46,16 @@ function exactDigits(typed: string, number: number, locale: string, format?: Int
  */
 export function numberInputText(value: unknown, locale: string, currency?: string | null): string {
     if (value == null || value === '') return '';
-    const number = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(number)) return String(value);
+    const amount = typeof value === 'string' ? trim(value) : Number(value);
+    if (amount === '') return '';
+    if (!Number.isFinite(typeof amount === 'string' ? plainNumber(amount) : amount)) return String(value);
     const options: Intl.NumberFormatOptions = currency
         ? {
               maximumFractionDigits: currencyDigits(locale, currency),
               minimumFractionDigits: currencyDigits(locale, currency),
           }
         : { useGrouping: false, maximumFractionDigits: 20 };
-    const amount = typeof value === 'string' ? (value.trim() as Intl.StringNumericLiteral) : number;
-    return new Intl.NumberFormat(locale, options).format(amount);
+    return new Intl.NumberFormat(locale, options).format(amount as number | Intl.StringNumericLiteral);
 }
 
 /** The decimal places of an amount of `currency`, such as 0 for đồng and 2 for euros. */

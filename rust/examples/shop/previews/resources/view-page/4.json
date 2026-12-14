@@ -95,7 +95,7 @@
             "label": "Packing slip",
             "icon": "printer",
             "requiresConfirmation": false,
-            "shouldOpenUrlInNewTab": true
+            "openUrlInNewTab": true
         },
         {
             "name": "edit",

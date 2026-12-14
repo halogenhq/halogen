@@ -17,6 +17,7 @@ runs:
         name: ${{ inputs.name }}
         path: |
           rust/halogen-react/dist
+          rust/halogen-react/stubs
           rust/halogen/resources/lang/en.json
           rust/examples/demo/public/build
           go/react/dist

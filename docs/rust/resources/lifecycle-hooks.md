@@ -1,6 +1,6 @@
 ---
 title: Run code around a write
-description: Validate write conditions, mutate form data, and run lifecycle hooks with the resource’s transaction and event handling.
+description: Check a write and change validated form data in resource hooks.
 type: how-to
 related:
   - concepts/writes
@@ -12,7 +12,7 @@ prerequisites:
 filament: Lifecycle hooks
 ---
 
-Use resource hooks to refuse a deletion, compute a field value or clean up after a save. They run within [the resource write](../concepts/writes.md). Use a [policy](authorization.md) when the user shouldn't see the operation at all.
+Use a [policy](authorization.md) to decide who may write. During [the resource write](../concepts/writes.md), hooks can check the record, supply trusted values and run follow-up work.
 
 ## Refuse a validated write
 
@@ -44,7 +44,7 @@ Use `mutate_before_create` and `mutate_before_save` to pass the same `&mut FormD
 
 The helper sets a shipment time only for a shipped order with an explicitly empty time. `Some(None)` means the user supplied an empty optional value. An outer `None` means the field was absent.
 
-`FormData::set` takes the column's type. Use trusted values because Halogen doesn't repeat validation after mutation. Only writable form columns reach model setters. The panel supplies tenant ownership.
+Use `FormData::insert` to change a value through a mutable reference. The column determines its input type. Supply trusted values because validation has already run. Only writable form columns reach model setters, and the panel supplies tenant ownership.
 
 ## Change initial form values [#change-what-the-form-shows]
 

@@ -1,6 +1,6 @@
 ---
 title: Manage related records
-description: Define owner-scoped related tables, modal forms, relationship actions, join-row columns and manager tabs on resource pages.
+description: Manage related records from their owner’s page.
 type: how-to
 related:
   - resources/record-pages
@@ -13,7 +13,7 @@ filament: RelationManager
 roadmap: [P9]
 ---
 
-Let the team manage orders on a customer's Edit page. Register [resources](index.md) for both models so the orders resource supplies its policy and scope.
+To manage orders on a customer’s Edit page, register [resources](index.md) for customers and orders. The order resource supplies the policy and scope. The manager defines what the team can do from the customer’s page.
 
 ## Generate a related table
 
@@ -117,7 +117,11 @@ Apply any additional scope to the count yourself. Use the separate synchronous `
 
 ## Choose declarations and placement
 
-The attribute accepts the relationship, labels, icon, title attribute, foreign key, user, input, version, projection and transaction settings. Managers support rules, mutations, hooks, locks, notifications and replacement writes.
+Use `title` in `#[halogen::relation_manager]` for the tab text. The title defaults to the relationship name in title case. Use `record_title_attribute` for the column that identifies an individual related record.
+
+Set `Table::model_label` and `Table::plural_model_label` in the manager’s `table` method to change the words used for one record and several records. Supply both when the singular comes from the catalog.
+
+The attribute also takes the relationship, icon, foreign key, user, input, version, projection and transaction settings. The manager can define its own rules, mutations, hooks, locks, notifications and replacement writes.
 
 Keep infolists, scopes, navigation and global search on the related resource. A manager has no redirect hooks. Choose a [relation page](record-pages.md) for a dedicated list or a [nested resource](nested-resources.md) for full child pages.
 

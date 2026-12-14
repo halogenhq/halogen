@@ -129,8 +129,8 @@ type MenuItem struct {
 	Icon Icon `json:"icon,omitzero"`
 	// Label is the item's text.
 	Label string `json:"label"`
-	// ShouldOpenURLInNewTab is whether the link opens in a new tab.
-	ShouldOpenURLInNewTab *bool `json:"shouldOpenUrlInNewTab,omitzero"`
+	// OpenURLInNewTab is whether the link opens in a new tab.
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// URL is where the link leads, for a link.
 	URL *string `json:"url,omitzero"`
 }
@@ -168,8 +168,8 @@ type NavigationItem struct {
 	Label string `json:"label"`
 	// Live refreshes the badge as records change.
 	Live *Live `json:"live,omitzero"`
-	// ShouldOpenURLInNewTab is whether the link opens in a new tab.
-	ShouldOpenURLInNewTab *bool `json:"shouldOpenUrlInNewTab,omitzero"`
+	// OpenURLInNewTab is whether the link opens in a new tab.
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// Sort is the item's place in its group, lowest first. Items without one follow, in the panel's
 	// order.
 	Sort *int64 `json:"sort,omitzero"`

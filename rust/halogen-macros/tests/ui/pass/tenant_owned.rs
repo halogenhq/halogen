@@ -3,7 +3,7 @@ mod support;
 
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
-use halogen::tenancy::{OwnedBy, TenantOwnership};
+use halogen::tenancy::{Ownership, TenantOwnership};
 use halogen::{ResourceIdentity, ResourceTenancy, Tenant};
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, BelongsToMany, model};
@@ -169,15 +169,15 @@ fn main() {
     assert_eq!(ResourceTenancy::requires_tenant_subscription(&issues), Some(true));
     assert!(matches!(
         ResourceTenancy::tenant_ownership(&issues),
-        TenantOwnership::Owned { by: OwnedBy::Column("publication_id"), .. }
+        TenantOwnership::Owned { by: Ownership::Column("publication_id"), .. }
     ));
     assert!(matches!(
         ResourceTenancy::tenant_ownership(&LetterResource::new()),
-        TenantOwnership::Owned { by: OwnedBy::Parent { relation: "issue", .. }, .. }
+        TenantOwnership::Owned { by: Ownership::Parent { relation: "issue", .. }, .. }
     ));
     assert!(matches!(
         ResourceTenancy::tenant_ownership(&VenueResource::new()),
-        TenantOwnership::Owned { by: OwnedBy::Pivot("publications"), .. }
+        TenantOwnership::Owned { by: Ownership::Pivot("publications"), .. }
     ));
     let sponsors = SponsorResource::new();
     assert_eq!(ResourceTenancy::tenant_ownership(&sponsors), TenantOwnership::Shared);

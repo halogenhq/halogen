@@ -191,7 +191,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
             {
                 "label": "Style guide",
                 "url": "https://theforge.example/style-guide",
-                "shouldOpenUrlInNewTab": true,
+                "openUrlInNewTab": true,
                 "icon": "book-open",
             },
             { "label": "Contributor portal", "url": "/write", "icon": "pen-line" },

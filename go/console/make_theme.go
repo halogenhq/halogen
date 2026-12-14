@@ -71,7 +71,7 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 	}
 	base := config.From(ctx).App.BasePath
 	if m.module {
-		return m.makeModule(c, base, c.Args[0], renderer.Stylesheet())
+		return m.makeModule(c, base, c.Args[0], renderer.Bundle().Stylesheet)
 	}
 	if err := missing(base, themeEntry); err != nil {
 		return err
@@ -81,12 +81,12 @@ func (m *MakeTheme) Run(ctx context.Context, c *console.Console) error {
 		return err
 	}
 	build := "npx @tailwindcss/cli -i " + themeEntry + " -o " + themeOutput + " --minify"
-	theme := renderStub(stub, map[string]string{"stylesheet": renderer.Stylesheet(), "build": build})
+	theme := renderStub(stub, map[string]string{"stylesheet": renderer.Bundle().Stylesheet, "build": build})
 	if err := create(filepath.Join(base, themeEntry), []byte(theme)); err != nil {
 		return err
 	}
 	c.Successf("Theme created at `%s`.", themeEntry)
-	c.Infof("Install Tailwind beside the renderer's package, then compile the theme into the public directory: `npm install --save-dev tailwindcss @tailwindcss/cli %s && %s`.", renderer.Package(), build)
+	c.Infof("Install Tailwind beside the renderer's package, then compile the theme into the public directory: `npm install --save-dev tailwindcss @tailwindcss/cli %s && %s`.", renderer.Bundle().Package, build)
 	c.Infof("Load it with `.Theme(%q)` on the panel.", themeURL)
 
 	return nil

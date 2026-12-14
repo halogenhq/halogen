@@ -854,9 +854,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         }
         let values = self.input(values, &schema.create)?;
         let related = self.panel.related_resources(self.resource);
-        self.writes()?
-            .store(self.user, values, &related, self.panel.writes.database_transactions)
-            .await
+        self.writes()?.store(self.user, values, &related).await
     }
 
     /// Updates the fields of `values` alone on the record whose route key is `key`, through the
@@ -876,16 +874,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         save_alone(values.keys().cloned().collect());
         values.insert("version".to_owned(), version);
         let related = self.panel.related_resources(self.resource);
-        let updated = self
-            .writes()?
-            .update(
-                self.user,
-                key,
-                values,
-                &related,
-                self.panel.writes.database_transactions,
-            )
-            .await?;
+        let updated = self.writes()?.update(self.user, key, values, &related).await?;
         match updated {
             Update::Saved(saved) => {
                 crate::collaboration::sync::settle_attachments(self.panel, self.resource, &saved).await;
@@ -919,15 +908,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let related = self.panel.related_resources(self.resource);
         self.resource
             .actions()
-            .run_action(
-                self.user,
-                key,
-                DeleteAction::NAME,
-                Map::new(),
-                version,
-                &related,
-                self.panel.writes.database_transactions,
-            )
+            .run_action(self.user, key, DeleteAction::NAME, Map::new(), version, &related)
             .await?;
         Ok(())
     }
@@ -1056,19 +1037,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.refuse_read_only(action).await?;
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
-        let transactions = self.panel.writes.database_transactions;
         precognition::check(async {
             match run {
                 RunOn::Record { key, version } => actions
-                    .run_action(
-                        self.user,
-                        key,
-                        &action.name,
-                        input,
-                        version.as_deref(),
-                        &related,
-                        transactions,
-                    )
+                    .run_action(self.user, key, &action.name, input, version.as_deref(), &related)
                     .await
                     .map(drop),
                 RunOn::Resource => actions
@@ -1078,15 +1050,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 RunOn::Records { versions, .. } => {
                     self.stale_versions(keys, versions).await?;
                     actions
-                        .run_bulk_action(
-                            self.user,
-                            &action.name,
-                            &[],
-                            BTreeMap::new(),
-                            input,
-                            &related,
-                            transactions,
-                        )
+                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input, &related)
                         .await
                         .map(drop)
                 }
@@ -1118,19 +1082,10 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let slug = self.resource.identity().slug().to_owned();
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
-        let transactions = self.panel.writes.database_transactions;
         match run {
             RunOn::Record { key, version } => {
                 let mut result = actions
-                    .run_action(
-                        self.user,
-                        &key,
-                        &action.name,
-                        input,
-                        version.as_deref(),
-                        &related,
-                        transactions,
-                    )
+                    .run_action(self.user, &key, &action.name, input, version.as_deref(), &related)
                     .await?;
                 if let Some((input, label)) = result.take_pending_queue() {
                     let run = QueuedRun::record(self.user, (&slug, &action.name, &label), key, version, input);
@@ -1158,15 +1113,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     // A run on no record checks the input and counts the run against the rate limit;
                     // the queue's jobs then run it on the selected records.
                     actions
-                        .run_bulk_action(
-                            self.user,
-                            &action.name,
-                            &[],
-                            BTreeMap::new(),
-                            input.clone(),
-                            &related,
-                            transactions,
-                        )
+                        .run_bulk_action(self.user, &action.name, &[], BTreeMap::new(), input.clone(), &related)
                         .await?;
                     let records = keys.len();
                     let run = QueuedRun::bulk(self.user, (&slug, &action.name, &action.label), keys, versions, input);
@@ -1178,7 +1125,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                     });
                 }
                 let outcome = actions
-                    .run_bulk_action(self.user, &action.name, &keys, versions, input, &related, transactions)
+                    .run_bulk_action(self.user, &action.name, &keys, versions, input, &related)
                     .await?;
                 Ok(Ran::Outcome(outcome))
             }

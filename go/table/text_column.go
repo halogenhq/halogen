@@ -222,6 +222,9 @@ func (c *TextColumn) Wrap() *TextColumn {
 
 // LineClamp wraps long text, and cuts it after lines lines.
 func (c *TextColumn) LineClamp(lines int) *TextColumn {
+	if lines < 1 || lines > 255 {
+		c.problems = append(c.problems, fmt.Errorf("LineClamp needs 1 to 255 lines, got %d", lines))
+	}
 	c.wrap, c.lineClamp = true, lines
 
 	return c

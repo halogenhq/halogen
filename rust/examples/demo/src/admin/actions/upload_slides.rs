@@ -33,7 +33,7 @@ impl Action<MeetupResource> for UploadSlides {
                 .disk("public")
                 .directory("slides")
                 .accepted_file_types(["application/pdf"])
-                .max_size_kb(20_480)
+                .max_size(20_480)
                 .required()
                 .max_files(8)
                 .store_file_names_in(UploadSlidesInput::slide_names),

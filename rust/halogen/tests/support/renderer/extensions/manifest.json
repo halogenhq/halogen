@@ -1,0 +1,5 @@
+{
+  "resources/js/extensions.ts": { "file": "extensions.js", "name": "extensions", "src": "resources/js/extensions.ts", "isEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["resources/js/reports.ts"] },
+  "_shared-B1x2.js": { "file": "shared-B1x2.js", "name": "shared" },
+  "resources/js/reports.ts": { "file": "reports-C3y4.js", "name": "reports", "src": "resources/js/reports.ts", "isDynamicEntry": true, "imports": ["_shared-B1x2.js"] }
+}

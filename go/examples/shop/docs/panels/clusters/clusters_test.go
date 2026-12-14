@@ -47,7 +47,7 @@ func TestTheCatalogServesItsMembersUnderItsPath(t *testing.T) {
 
 func TestTheStockCountJoinsTheCatalog(t *testing.T) {
 	halogentest.AssertPanelBoots(t, catalog().CustomPages(admin.StockCountPage()).
-		AssetModules(halogen.NewAssetModule(react.New(), "/build/halogen-extensions.js").Pages("StockCount")))
+		AssetModules(halogen.NewAssetModule(react.New(), "/build/halogen-extensions/extensions.js").Pages("StockCount")))
 }
 
 func TestTheOtherPanelsBoot(t *testing.T) {

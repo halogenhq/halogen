@@ -1,6 +1,6 @@
 ---
 title: "@halogenhq/core"
-description: Core's entries, the wire types it generates from the contract, the props of custom components, the registry, and the browser logic a renderer starts.
+description: Find the shared JavaScript types and functions for custom components, asset modules, browser storage and renderer startup.
 type: reference
 related:
   - shared/javascript-react
@@ -9,34 +9,43 @@ related:
   - shared/element-contract
 ---
 
-`@halogenhq/core` holds the contract's types and the browser rules that every renderer shares, with no UI framework. Each entry lists its exports by name, and importing one registers no listener: the renderer starts the two that the rules read, as [Requests and the page shown](#requests-and-the-page-shown) describes. Import framework bindings from the renderer's package and registrations from the [registry entry](#registry-entry).
+Use `@halogenhq/core` for the [contract](schema.md) types and the browser rules that Halogen renderers share.
+
+| Import from | When you need |
+|---|---|
+| `@halogenhq/core` | Wire types, component props, formatting, storage and the renderer's shared functions |
+| [`@halogenhq/core/registry`](#registry-entry) | To register or look up components in an [asset module](asset-module-contract.md) |
+| [Feature entries](#feature-entries) | The logic a particular page or control uses |
+| [CSS and catalog entries](#css-and-catalog-entries) | Styles, fonts and English messages |
 
 ## Contract and component types
 
-The wire types are generated from `contract/v1/*.schema.json`, never from a server language, and the package root exports every one of them: `Resource`, `Form`, `Table`, `Expr`, `ResourceRecord`, `SharedProps`, `Flash` and each page's props among them. `Component` is any component a form holds, a built-in or one that a plugin or your asset module renders. Narrow it with `isBuiltin` before you switch on `component`, since the untyped fallback keeps the built-ins' props from narrowing. `VERSION` names the schema's version and `LUCIDE_VERSION` the release of its icons.
+The package root exports the types generated from `contract/v1/*.schema.json`. These include `Resource`, `Form`, `Table`, `Expr`, `ResourceRecord`, `SharedProps`, `Flash` and the props of each [page](pages.md). `VERSION` identifies the schema version and `LUCIDE_VERSION` identifies the icon release.
 
-| Type | Shape supplied to application code |
+A form's `Component` can come from an application or plugin. Call `isBuiltin(component)` before switching on `component.component` to narrow the type to the built-ins. Use `isBuiltinColumn(column)` for the same check on a table column.
+
+| Type | What your code receives |
 |---|---|
-| `CustomFieldProps<P, V>` | Schema as `component`, `value`, `onChange`, optional `onBlur`, `id`, optional `ariaDescribedBy` and `error`, `disabled` |
-| `CustomColumnProps<P, V>` | `column`, `value`, `record` |
-| `CustomEntryProps<P, V>` | `component`, `value` |
-| `CustomFilterProps<P>` | `filter`, `value`, `onChange`, `labelId` |
-| `CustomLayoutProps<P, S>` | `component`, `slots` |
-| `CustomWidgetProps<P>` | `widget`, `data` |
-| `RenderHookProps<P>` | `props` |
-| `CustomPageProps<P>` | Shared props plus `title`, `props`, `headerActions`, optional nullable `maxContentWidth` |
-| `FieldProps<C>` | The field callback and accessibility contract with schema type `C` |
-| `LayoutProps<Node>` | What a page passes its persistent layout: `title`, optional `heading`, `description`, `breadcrumbs`, `actions`, `headerFilters` and nullable `maxContentWidth` |
-| `WithOnceProps<P, K>` | Page props `P` whose once props `K`, kept from the visit that sent them, are present |
+| `FieldProps<C>` | Schema as `component`, `value`, `onChange`, `id`, `disabled` and optional `onBlur`, `ariaDescribedBy` and `error` |
+| `CustomFieldProps<P, V>` | Field props with a typed schema, value and change callback |
+| `CustomColumnProps<P, V>` | `column`, `value` and `record` |
+| `CustomEntryProps<P, V>` | `component` and `value` |
+| `CustomFilterProps<P>` | `filter`, `value`, `onChange` and `labelId`. Pass `undefined` to clear the filter. |
+| `CustomLayoutProps<P, S>` | `component` and an ordered list of child `slots` of type `S` |
+| `CustomWidgetProps<P>` | `widget` and its `data` |
+| `RenderHookProps<P>` | `props` and an optional `recordKey` for a row hook |
+| `CustomPageProps<P>` | Shared props, `title`, `props`, `headerActions` and optional nullable `maxContentWidth` |
+| `LayoutProps<Node>` | `title` and optional `heading`, `description`, `breadcrumbs`, `actions`, `headerFilters` and nullable `maxContentWidth` |
 | `BreadcrumbItem` | `title` and optional `href` |
+| `WithOnceProps<P, K>` | Page props `P` with the once props named by `K` present and non-null |
 
-The generic `P` replaces the open custom props with the props' type that json-schema-to-typescript generates from your component's `.schema.json`. It doesn't change the enclosing wire object.
+For a [custom component](custom-components.md), supply the props type generated from its `.schema.json` as `P`. The enclosing schema keeps its wire type. Generate `V` from the value definition under `$defs` with json-schema-to-typescript's `--unreachableDefinitions`.
 
-The generic `V` is the type of the value that a field writes and a column or an entry shows, the server's value that the same `.schema.json` describes under `$defs`, generated with `--unreachableDefinitions`. `value` is `V | null`, `null` for a record that holds none, and a field's `onChange` takes `V | null`. Without `V`, a field's value is any value a form submits and a column's or an entry's is `unknown`.
+A field, column or entry receives `V | null` as its value. A field's `onChange` accepts the same type. If you omit `V`, a field accepts any form value and a column or entry receives `unknown`.
 
 ## Inertia's page types
 
-Core declares nothing on Inertia's types. Code of yours that reads Inertia's page, such as a custom page that calls the adapter's `usePage`, types its shared props, flash data and layout props by declaring Inertia's `InertiaConfig` once in a declaration file of your application:
+If your application reads the page through an adapter's `usePage`, declare Inertia's configuration once in your application. The renderer's own declaration applies only to its sources.
 
 ```ts {title="resources/js/global.d.ts"}
 import type { Flash, LayoutProps, SharedProps } from '@halogenhq/core';
@@ -51,11 +60,11 @@ declare module '@inertiajs/core' {
 }
 ```
 
-`SharedProps` joins `PageProps` because a generated interface has no index signature, and Inertia types every page's props as the shared ones. The renderer keeps a declaration of its own for its sources, which its package doesn't ship.
+The intersection with `PageProps` supplies the index signature that the generated `SharedProps` interface lacks.
 
 ## Requests and the page shown
 
-Two functions of the package root start the listeners that core's rules read. A renderer calls both before its adapter's `createInertiaApp`, since the first page fires Inertia's `navigate` event as the app starts, and calls them again in its test setup:
+Importing core registers no listeners. In a renderer, call both functions before `createInertiaApp` so the first `navigate` event reaches core. Call them in your test setup too.
 
 ```ts {title="vitest.setup.ts"}
 import { followPage, trackRequests } from '@halogenhq/core';
@@ -64,102 +73,108 @@ trackRequests();
 followPage();
 ```
 
-| Function | What it follows | What reads it |
-|---|---|---|
-| `trackRequests()` | Inertia's visits through the router's `start` and `finish` events, and every request of its `http` client | `isWriting`, `isRequesting`, `subscribeToRequests`, `afterWrites` and `afterRequests`, so a background request waits for a save and a save for every other request of the session |
-| `followPage()` | The shared props of each page that Inertia's `navigate` event shows | `toastTranslator`, `toastPanelPath` and `toastPlacement`, since the toaster renders beside the page rather than inside it |
+| Function | Events and consumers |
+|---|---|
+| `trackRequests()` | Tracks router visits from `start` to `finish` and requests through Inertia's `http` client. Supplies `isWriting`, `isRequesting`, `subscribeToRequests`, `afterWrites` and `afterRequests`. |
+| `followPage()` | Reads the shared props on `navigate` for `toastTranslator`, `toastPanelPath` and `toastPlacement`. |
 
-Each returns the function that stops its listeners. A second call before that returns the first call's stop and registers nothing, so the app and the test setup may both call it. Without `trackRequests`, nothing is ever in flight and every write goes at once; without `followPage`, a toast is worded in the catalog's keys and its actions don't know the panel's path.
+Each function returns a callback that stops its listeners. Calling it again while the listeners are active returns the same callback. Without tracking, writes have no pending requests to wait for. Without page props, the toaster lacks the panel path and displays catalog keys.
 
 ## Registry entry
 
-Import these from `@halogenhq/core/registry`:
+Import registration functions from `@halogenhq/core/registry`. A `Loader<C>` returns a promise for a module whose default export is `C`.
 
-| Export | Signature or purpose |
-|---|---|
-| `registerHalogenComponent` | `(name, load)` for a field, column, entry, filter, layout, widget or hook |
-| `registerHalogenPage` | `(name, load)` for an application page outside `Halogen/` |
-| `registerHalogenElement` | `(name, tag, load)` for any custom-element kind |
-| `registerHalogenIcon` | `(name, iconNode)` for a custom SVG icon |
-| `registerHalogenEditorExtensions` | `(name, load)` for a rich-editor extension list |
-| `Loader<C>` | `() => Promise<{ default: C }>` |
-| `IconNode` | Array of SVG tag names paired with string or numeric attributes |
-| `loadAssetModules` | Imports each entry URL once, reporting failed entries |
-| `registeredComponent`, `registeredPage`, `registeredElement` | Look up registered loaders or element information |
-| `defineHalogenElement` | Resolves a loaded element's tag, or undefined after failure |
-| `registeredIcon`, `registeredEditorExtensions` | Look up icon nodes or editor loaders |
-| `describeMissing` | Translated explanation for unregistered or failed components |
+| Register | Look up | Purpose |
+|---|---|---|
+| `registerHalogenComponent(name, load)` | `registeredComponent` | Field, column, entry, filter, layout, widget or render hook |
+| `registerHalogenPage(name, load)` | `registeredPage` | Application page |
+| `registerHalogenElement(name, tag, load)` | `registeredElement` | [Custom element](element-contract.md) with a module that defines its tag |
+| `registerHalogenIcon(name, iconNode)` | `registeredIcon` | An `IconNode` array of SVG tags paired with their attributes |
+| `registerHalogenEditorExtensions(name, load)` | `registeredEditorExtensions` | A rich editor plugin's extension list |
 
-Component, page and element names share a namespace. Icons and editor extensions each have separate duplicate checks.
+Components, pages and elements share one namespace. Registration throws an error naming the conflict. Choose a name outside the built-in components, columns and filters. Use your own prefix in place of `Halogen/`. If another module registered the name, remove the duplicate or rename the component in both its declaration and registration. Icons and editor extensions each have a separate namespace.
+
+`loadAssetModules(urls)` imports each URL once and records failures. `defineHalogenElement(name)` resolves to the tag after its module defines it, or to `undefined` on failure. Use `describeMissing` for the translated message a user sees when a component can't load.
 
 ## Functions for your components
 
-The package root groups what your components and a plugin's read:
-
-| Exports | Purpose |
+| Root exports | Purpose |
 |---|---|
-| `translator`, `Translator`, `MessageKey`, `localeName` | The page's catalog with plurals and substitution, and a locale's name in its own language, such as "Tiếng Việt" for `vi` |
-| `formatNumber` | A number or an amount of money in the panel's formatting locale, or `null` for a value that isn't a number |
-| `formatDate` | A timestamp, a calendar date or a wall time in the locale and time zone you pass, the page's `panel.formattingLocale` and `panel.timezone` as the columns show it, as text, machine value and full text, or `null` |
-| `limitWords`, `splitList` | The first words of a text as the locale segments them, and a text's items between separators |
-| `colorClass`, `isColor`, `chartColor` | A schema colour's classes in one of its roles, whether a value is a schema colour, and a chart mark's colour |
-| `userStorageKey`, `storageOwnerKey`, `readStorage`, `writeStorage`, `removeStorage`, `forgetUserStorage` | What the browser keeps per user and tenant under `halogen:`, which the user's logout forgets |
-| `cspNonce` | The request's nonce for the scripts and styles that the browser creates |
-| `isSafeUrl` | Whether a URL opens with `http:`, `https:`, `mailto:` or `tel:` |
-| `openDatabaseNotifications` | Opens the drawer of the user's notifications as the bell does; a panel without database notifications has no drawer |
-| `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS` | Typed realtime event names |
-| `HALOGEN_CHANGE`, `HALOGEN_LAYOUT`, `layoutSlot` | Custom-element event names, and the slot of a layout element's child |
+| `translator`, `Translator`, `MessageKey`, `localeName` | Translate with the [catalog](catalog.md), substitute values, select plurals and display a locale's own name |
+| `formatNumber` | Format a number or amount in the panel's formatting locale, returning `null` for invalid input |
+| `formatDate` | Format a timestamp, calendar date or wall time as text, machine value and full text, or return `null` for invalid input |
+| `limitWords`, `splitList` | Limit text at a word boundary or split it into trimmed items |
+| `colorClass`, `isColor`, `chartColor` | Select classes by colour role, check a schema colour or colour a chart mark |
+| `cspNonce` | Read the request nonce for scripts and styles created in the browser |
+| `isSafeUrl` | Check that a URL resolves to `http:`, `https:`, `mailto:` or `tel:` |
+| `openDatabaseNotifications` | Open the notification drawer on panels that provide it |
+| `RECORDS_CHANGED`, `NOTIFICATION`, `COLLABORATION_UPDATED`, `FIELD_FOCUS` | Identify realtime events |
+| `HALOGEN_CHANGE`, `HALOGEN_LAYOUT`, `layoutSlot` | Identify custom element events and name a child slot |
+
+Pass `panel.formattingLocale` and `panel.timezone` to the date formatter to match the panel's columns.
+
+## Browser storage and drafts
+
+Use `userStorageKey(name, owner, path)` to scope a preference to a user, tenant and path. Pass the page's shared props as `owner`. Use `storageOwnerKey(owner)` when the stored object carries its own owner.
+
+| Root export | Behaviour |
+|---|---|
+| `writeJson(key, value)` | Stores the JSON representation of the value, including quotes around a string |
+| `readJson<T>(key)` | Parses the stored JSON. Missing, inaccessible or malformed data returns `null`. The type argument doesn't validate the shape. |
+| `writeJson(key, text, 'text')`, `readJson(key, 'text')` | Keep a query string, identifier or flag as plain text, including leading zeros |
+| `removeStorage(key)` | Removes one value |
+| `forgetUserStorage()` | Clears the `halogen:` keys on logout except `SINGLE_KEYS`, the browser's single-key shortcut preference |
+
+Storage can refuse a write. Keep the current value in your component so it lasts through the visit.
+
+Drafts use Inertia's remembered history state. Use `formDraftKey(slug, key?)` with `rememberDraft` and `restoreDraft`. Restoration checks the record version. Import `discussionDraftKey(url)` from `@halogenhq/core/discussions` for a discussion's draft.
 
 ## The renderer's kit
 
-The rest of the package root is what a renderer runs, each a rule that every renderer shares: the component guards (`isBuiltin`, `isLayout`, `isEntry`, `isContent`, `isCustomField`, `isCustomEntry`, `isCustomLayout`, `isPresented`), a built-in's place in its parent's grid (`placement`) and the exhaustive `unreachable` at the end of a switch, the field states (`fieldState`), the form store and its decoding, the writes in flight and the session lock's retry (`retryingLockedSession`), the optimistic record patches, the toasts' queue and their undo, drafts, the navigation's place and active items, records' keys, titles and URLs, the table's column layout, cache tags, and the errors' toasts. Use the installed declarations for their exact signatures.
+Use `isObject` to narrow a JSON value to an object, excluding lists and `null`. `sameJson` compares serialized values, so property order matters. `isBlankText`, `trim` and `trimEnd` follow Unicode's `White_Space` property.
 
-`watchSlowVisits(onSlow, delay?)` listens to Inertia's `start` and `finish` events, calls `onSlow(true)` once a visit to another page has run for `delay` milliseconds, 300 unless you pass one, and `onSlow(false)` as it finishes, and follows the visit that supersedes another. A prefetch, a partial reload, an async visit, an instant visit and a write never count. It returns the function that stops listening, which an effect's cleanup calls.
+`formatPattern` applies a text mask. `parseMoney` reads a mask's fixed separators and `formatMoney` groups the digits at its precision. Keep exact digit strings intact when passing values between them. Converting `9007199254740993` to a JavaScript number loses the last digit.
+
+The root also exports component guards, `placement`, `unreachable`, `fieldState`, form and record helpers, navigation, cache tags and table layouts. Use `readLayout` to check a saved layout against its columns and `writeJson` to store it. `retryingLockedSession` handles session lock retries.
+
+`watchSlowVisits(onSlow, delay?)` calls `onSlow(true)` after a visit to another path takes 300 milliseconds or the delay you supply. It calls `onSlow(false)` when the visit finishes and follows a superseding visit. It skips prefetches, partial reloads, async visits, instant visits and writes. Call the returned function to stop listening.
 
 ## Feature entries
 
-Feature code lives in separate entries, so the shell loads a control's logic with the control:
+Import these subpaths from `@halogenhq/core` with the feature that needs them.
 
-| Entry | Holds |
+| Entry | Purpose |
 |---|---|
-| `./upload` | A file field's uploads and their queue |
-| `./image` | What the browser does to an image before a file field uploads it |
-| `./rich-content` | The editors' mentions, custom blocks and Markdown images |
-| `./discussions` | A page's discussion, its threads, mentions and unread messages |
-| `./collaboration` | How a collaborative field's document syncs |
-| `./chart` | A chart widget's buckets and comparisons |
-| `./filters` | A table's filters and their form |
-| `./date-filter` | A date filter's presets and the ends of its range, `dateRange` among them |
-| `./query-builder` | The rules of a table's query builder |
-| `./import` | How an import's dialog reads a file's header row |
-| `./table` | A list's sort, groups, search, pages, selection, query string, saved views, summaries and lazy columns |
-| `./sortable` | How a list field's items are reordered |
-| `./stepper` | A wizard's row of steps |
-| `./rows` | How the keyboard moves along a table's rows |
-| `./heading` | A resource page's heading as its resource sets it |
-| `./record-modal` | The URLs that open a simple resource's modal on its list |
-| `./page-cards` | The cards of a page's form or infolist |
-| `./tenant-menu` | The search of the tenant menu |
-| `./number-input` | How a number input reads and shows a number in the page's locale |
+| `./upload`, `./image` | Queue [uploads](uploads.md) and prepare images |
+| `./rich-content`, `./collaboration` | Handle mentions, custom blocks, Markdown images and shared documents |
+| `./discussions` | Read threads, mentions, unread state and draft keys |
+| `./chart` | Calculate buckets and comparisons |
+| `./filters`, `./date-filter`, `./query-builder` | Render filter forms, resolve date ranges with `dateRange` and build rules |
+| `./import` | Read a file's header for column mapping |
+| `./table` | Manage sorting, grouping, searches, pages, selection, queries, saved views, summaries and lazy columns |
+| `./sortable`, `./stepper`, `./rows` | Reorder items, navigate wizard steps and move focus between rows |
+| `./heading`, `./record-modal`, `./page-cards` | Resolve a resource heading, build modal URLs and group page cards |
+| `./tenant-menu` | Search tenants |
+| `./number-input` | Read plain digits with `readNumber(text)` or localized input with `readNumber(text, locale, currency?)`. Display values with `numberInputText` and `currencyAffix`. |
 
-For example, `uploadFile` from `./upload` takes the panel's path, the upload's target, the field's path, the file, an abort signal and an optional progress callback. It sends the file through Inertia's `http` client once no save is in flight and returns the opaque token. Follow [Upload requests](uploads.md) rather than building storage paths.
+For example, `uploadFile` takes an object with `panelPath`, `target`, `field`, `file` and optional `signal` and `onProgress`. It waits for writes to finish and returns the token to submit with the form.
 
 ## CSS and catalog entries
 
-| Entry | Provides |
+| Entry | Contents |
 |---|---|
 | `@halogenhq/core/tokens.css` | Light, dark, density and motion variables |
 | `@halogenhq/core/preset.css` | Tailwind mappings, variants and pattern CSS |
 | `@halogenhq/core/fonts.css` | Font stylesheets |
-| `@halogenhq/core/plugin.css` | Halogen's utilities, variants and patterns for a plugin's stylesheet, without preflight or token values |
-| `@halogenhq/core/lang/en.json` | English message catalog |
+| `@halogenhq/core/plugin.css` | Plugin utilities and patterns without preflight or token values |
+| `@halogenhq/core/lang/en.json` | English messages |
 
-The package's `sideEffects` lists its CSS files alone, so a bundler drops every script export that nothing imports. An asset-module build externalizes the runtime entries listed by the panel's import map. A package export existing on disk doesn't put its subpath in that map; follow the renderer's generated build configuration.
+The package marks only CSS files as side effects. Bundlers can drop unused script exports. The panel's import map covers selected runtime entries. Follow the generated build configuration to externalize those entries in an asset module.
 
 ## See also
 
-- How-to: [Draw custom components](custom-components.md)
-- How-to: [Implement a renderer](write-a-renderer.md)
-- Reference: [React exports](javascript-react.md)
-- Reference: [Element contract](element-contract.md)
-- Testing: [Frontend conformance](frontend-conformance.md)
+- How-to · [Draw custom components](custom-components.md)
+- How-to · [Implement a renderer](write-a-renderer.md)
+- Reference · [React exports](javascript-react.md)
+- Reference · [Element contract](element-contract.md)
+- Testing · [Frontend conformance](frontend-conformance.md)

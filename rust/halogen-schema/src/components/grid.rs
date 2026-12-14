@@ -46,7 +46,7 @@ mod tests {
     #[test]
     fn round_trips_with_nested_children() {
         let grid = BuiltinComponent::Grid(Grid {
-            columns: Responsive::new(1).at(ContainerSize::Md, 3),
+            columns: Responsive::new(1).from(ContainerSize::Md, 3),
             column_span: ColumnSpan::Full.into(),
             column_start: Responsive::default(),
             column_order: Responsive::default(),
@@ -56,7 +56,7 @@ mod tests {
                 TextInput {
                     field: FieldBase {
                         column_span: 2.into(),
-                        column_start: Responsive::default().at(ContainerSize::Lg, 2),
+                        column_start: Responsive::default().from(ContainerSize::Lg, 2),
                         ..field("title")
                     },
                     ..TextInput::default()

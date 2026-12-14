@@ -1026,7 +1026,7 @@
           }
         ],
         "modalWidth": "2xl",
-        "hasRecordModal": true,
+        "recordModal": true,
         "extraFooterActions": [
           {
             "name": "schedule-post",
@@ -1046,7 +1046,7 @@
             "modalSubmitActionLabel": "Schedule",
             "modalIcon": "calendar-clock",
             "modalWidth": "2xl",
-            "hasRecordModal": true
+            "recordModal": true
           }
         ],
         "keyBindings": "alt+shift+p",
@@ -1058,7 +1058,7 @@
         "color": "warning",
         "requiresConfirmation": true,
         "modalWidth": "md",
-        "hasRecordModal": true
+        "recordModal": true
       },
       {
         "group": [
@@ -1090,7 +1090,7 @@
                 "modalSubmitActionLabel": "Change author",
                 "modalIcon": "user-pen",
                 "modalWidth": "md",
-                "hasRecordModal": true
+                "recordModal": true
               },
               {
                 "name": "copy-category-to-selected",
@@ -1110,7 +1110,7 @@
             "label": "Open original",
             "icon": "external-link",
             "requiresConfirmation": false,
-            "shouldOpenUrlInNewTab": true
+            "openUrlInNewTab": true
           },
           {
             "name": "edit",
@@ -1134,7 +1134,7 @@
         "name": "export",
         "label": "Export",
         "requiresConfirmation": false,
-        "isResourceAction": true
+        "resourceAction": true
       },
       {
         "name": "publish-selected",
@@ -1193,13 +1193,13 @@
         {
           "name": "title",
           "label": "Title",
-          "isMappingRequired": true,
+          "requiredMapping": true,
           "example": "Async traits land"
         },
         {
           "name": "canonical_url",
           "label": "Original URL",
-          "isMappingRequired": true,
+          "requiredMapping": true,
           "example": "https://partner.example/async-traits"
         },
         {
@@ -1225,47 +1225,47 @@
         {
           "name": "id",
           "label": "ID",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "title",
           "label": "Title",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "slug",
           "label": "Slug",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "stage",
           "label": "Stage",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "user__name",
           "label": "Author",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "category_id",
           "label": "Category",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "published",
           "label": "Published",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "published_at",
           "label": "Published at",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "expires_on",
           "label": "Expires on",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "reading_time",
@@ -1274,27 +1274,27 @@
         {
           "name": "comments_count",
           "label": "Comments",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "comments_enabled",
           "label": "Comments open",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "created_at",
           "label": "Created",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "canonical_url",
           "label": "Original URL",
-          "isSelected": true
+          "selected": true
         },
         {
           "name": "tags__name",
           "label": "Tags",
-          "isSelected": true
+          "selected": true
         }
       ],
       "formats": [

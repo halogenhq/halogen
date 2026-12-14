@@ -14,7 +14,7 @@ use crate::models::{Post, User};
     relationship = User::reviewed_posts,
     foreign_key = Post::reviewer_id,
     record_title_attribute = Post::title,
-    label = "Reviews",
+    title = "Reviews",
     icon = Icon::ClipboardCheck
 )]
 impl ReviewsRelationManager {

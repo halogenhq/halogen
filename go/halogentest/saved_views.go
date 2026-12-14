@@ -1,7 +1,6 @@
 package halogentest
 
 import (
-	"encoding/json/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -64,13 +63,12 @@ func (r Resource) DeleteView(t testing.TB, browser *webtest.Client, id string) *
 // user may share theirs. It fails t for a list without a Views menu.
 func SavedViews(t testing.TB, response *webtest.Response) schema.SavedViews {
 	t.Helper()
-	p := listPage(t, response)
-	var views *schema.SavedViews
-	if err := json.Unmarshal(p.Props["savedViews"], &views); err != nil || views == nil {
-		t.Fatalf("expected the list to have a Views menu, but its savedViews is %s", p.Props["savedViews"])
+	views, ok := ReadPage[schema.ResourcesIndexProps](t, response).SavedViews.Value()
+	if !ok {
+		t.Fatal("expected the list to have a Views menu, but it has none")
 	}
 
-	return *views
+	return views
 }
 
 // SavedView returns the view of the list's Views menu named name, which

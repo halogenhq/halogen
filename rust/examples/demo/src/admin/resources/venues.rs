@@ -2,12 +2,14 @@ use halogen::action::{self, EditAction};
 use halogen::custom::{CustomColumn, CustomEntry, CustomField};
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{
-    Actions, Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FusedGroup, KeyValue,
+    Autocapitalize, Autocomplete, Fieldset, FileUpload, FileVisibility, Form, FormActions, FusedGroup, KeyValue,
     PanelLayout, TextInput, ToggleButtons,
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
-use halogen::table::{ContainerSize, FontWeight, ImageColumn, Panel, Responsive, Split, Stack, Table, TextColumn};
+use halogen::table::{
+    CollapsiblePanel, ContainerSize, FontWeight, ImageColumn, Responsive, Split, Stack, Table, TextColumn,
+};
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon};
 
@@ -68,7 +70,7 @@ impl VenueResource {
                     .one_of(["VN", "SG", "TH"])
                     .helper_text("VN, SG or TH."),
                 // Fills the map's pin below from the address, which organisers then adjust by hand.
-                Actions::new().add::<LocateOnMap>(),
+                FormActions::new().add::<LocateOnMap>(),
             )),
             // Organisers paste the venue's number into their phones on the night.
             TextInput::new(Venue::phone).tel().max_length(30).copyable(),
@@ -191,10 +193,16 @@ impl VenueResource {
                     TextColumn::new(Venue::capacity).numeric(0).suffix(" seats").sortable(),
                 ))
                 .from(ContainerSize::Xs),
-                Panel::new((LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),))
-                    .collapsed(),
+                CollapsiblePanel::new((
+                    LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),
+                ))
+                .collapsed(),
             ))
-            .content_grid(Responsive::new(1).at(ContainerSize::Xl3, 2).at(ContainerSize::Xl5, 3))
+            .content_grid(
+                Responsive::new(1)
+                    .from(ContainerSize::Xl3, 2)
+                    .from(ContainerSize::Xl5, 3),
+            )
             // The meetups' venues stay a few dozen, which an organiser sorts and searches in the
             // browser while planning.
             .client_side()

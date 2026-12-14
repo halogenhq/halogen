@@ -185,7 +185,7 @@ impl<U: Send + Sync + 'static> AddedAction<U> {
         let definition = A::definition(ActionDefinition::new());
         assert_not_bulk(A::NAME, &definition);
         let (mut action, form) = defined::<A, U, A::Input>(A::NAME, definition);
-        action.schema.is_resource_action = true;
+        action.schema.resource_action = true;
         Self {
             action,
             placement: Placement::Header(A::ABILITY),

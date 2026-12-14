@@ -9,12 +9,11 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{Field, FieldAccess, Form, FormValue, Operation, item_form_fields};
+use super::{Field, FieldAccess, Form, FormValue, IntoInput, Operation, item_form_fields};
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::{FieldPatch, FormStatePatch, SelectOption};
 use crate::table::option_text;
-use crate::testing::IntoInput;
 
 /// The state of a form of the model `M` as the browser holds it when one of its live fields
 /// changes, which the field's [`after_state_updated`](crate::form::TextInput::after_state_updated)

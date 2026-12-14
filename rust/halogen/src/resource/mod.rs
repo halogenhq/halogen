@@ -9,7 +9,10 @@ pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
 pub(crate) mod list;
+pub(crate) mod query;
 mod record;
+pub(crate) mod trash;
+pub(crate) mod writes;
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
@@ -210,13 +213,20 @@ impl RecordOptions {
     }
 
     /// `query`, a query of the related model, as the relationship's `modify_query` narrows it for
-    /// `user`. A query or a user of another type than `modify_query` takes is a `500`.
+    /// `user`. A query or a user of another type than `modify_query` takes is a `500` that names
+    /// both types.
     pub fn modify_query<Q: Send + 'static, U: Send + Sync + 'static>(&self, query: Q, user: &U) -> laravel::Result<Q> {
         let Some(modify) = &self.modify_query else {
             return Ok(query);
         };
         let modified = modify(Box::new(query), user)?;
-        modified.downcast().map(|query| *query).map_err(|_| laravel::abort(500))
+        modified.downcast().map(|query| *query).map_err(|_| {
+            laravel::Error::msg(format!(
+                "the `modify_query` of the relationship titled by `{}` returned another query than a `{}`",
+                self.title,
+                type_name::<Q>()
+            ))
+        })
     }
 
     /// Whether a `modify_query` narrows the records.
@@ -818,6 +828,26 @@ pub fn version_token(column: Option<Value>, projected: &Value) -> Value {
     })
 }
 
+/// The attributes of `record`, a record as its model serializes it, that a page receives: each of
+/// `keys`, the attributes that the resource declares, in their order, that `names`, those that the
+/// built table or form shows, names (D11). A column that the resource doesn't declare can't reach
+/// the page, and the model's `#[serde(skip)]` and custom serializers still keep secrets out. A
+/// record that isn't an object has none.
+pub fn project<'k>(record: Value, keys: impl IntoIterator<Item = &'k str>, names: &[String]) -> Map<String, Value> {
+    let Value::Object(mut record) = record else {
+        return Map::new();
+    };
+    let mut projected = Map::new();
+    for key in keys {
+        if names.iter().any(|name| name == key)
+            && let Some(value) = record.remove(key)
+        {
+            projected.insert(key.to_owned(), value);
+        }
+    }
+    projected
+}
+
 /// The attributes that the list page receives of each record: its route key, its title, and the
 /// table's columns with the columns of their descriptions.
 pub fn index_attributes(schema: &schema::Resource) -> Vec<String> {
@@ -1235,6 +1265,29 @@ impl<U> Clone for BoxAbility<U> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_receives_the_declared_attributes_that_it_shows_in_their_order() {
+        let record = serde_json::json!({ "title": "Hello", "id": 1, "secret": "s3cr3t", "body": "Text" });
+        let names = ["id", "secret", "body", "title"].map(String::from);
+        let projected = project(record, ["id", "title", "body", "missing", "id"], &names);
+        assert_eq!(
+            projected.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["id", "title", "body"]
+        );
+        assert_eq!(projected["body"], "Text");
+
+        let shown = ["id".to_owned()];
+        assert_eq!(
+            Value::Object(project(
+                serde_json::json!({ "id": 1, "title": "Hello" }),
+                ["id", "title"],
+                &shown
+            )),
+            serde_json::json!({ "id": 1 })
+        );
+        assert!(project(serde_json::json!("a record"), ["id"], &shown).is_empty());
+    }
 
     #[test]
     fn a_route_key_is_one_path_segment() {

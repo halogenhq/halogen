@@ -96,7 +96,7 @@ async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) 
         .assert_halogen()
         .component("Halogen/Pages/Show")
         .equals("page.title", "SEO preview")
-        .missing("page.hasSubmit")
+        .missing("page.submit")
         .equals("record.title", "Ownership in practice")
         .equals("record.slug", post.slug.as_str())
         .equals("breadcrumbs.2", serde_json::json!({ "title": "SEO preview" }));

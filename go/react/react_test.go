@@ -20,7 +20,9 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/react"
+	"halogenhq.dev/halogen/schema"
 )
 
 // member is a user of the panel that the renderer draws, of whom these tests need none.
@@ -34,20 +36,28 @@ func TestTheRendererConforms(t *testing.T) {
 	halogentest.AssertRendererConforms(t, react.New())
 }
 
-// The stubs are the Rust crate's, which the generators of both editions
-// write from.
-func TestTheStubsAreTheRustCrates(t *testing.T) {
-	stubs := react.New().Stubs()
+// The stubs are CI's copies of packages/react/stubs, which the generators of
+// both editions write from.
+func TestTheStubsArePackagesReacts(t *testing.T) {
+	stubs := react.New().Bundle().Stubs
+	source := filepath.Join("..", "..", "packages", "react", "stubs")
+	files, err := os.ReadDir(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != len(halogen.StubNames) || len(stubs) != len(halogen.StubNames) {
+		t.Errorf("packages/react has %d stubs and the renderer %d, not one of each of %v", len(files), len(stubs), halogen.StubNames)
+	}
 	for _, name := range halogen.StubNames {
-		matches, err := filepath.Glob(filepath.Join("..", "..", "rust", "halogen-react", "stubs", name+".*stub"))
+		matches, err := filepath.Glob(filepath.Join(source, name+".*stub"))
 		if err != nil || len(matches) != 1 {
-			t.Fatalf("the Rust crate has no %s stub: %v", name, err)
+			t.Fatalf("packages/react has no %s stub: %v", name, err)
 		}
-		rust, err := os.ReadFile(matches[0])
+		want, err := os.ReadFile(matches[0])
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stubs[name] != string(rust) {
+		if stubs[name] != string(want) {
 			t.Errorf("the %s stub differs from %s", name, matches[0])
 		}
 	}
@@ -55,7 +65,7 @@ func TestTheStubsAreTheRustCrates(t *testing.T) {
 
 func TestTheBundleIsServedWithNoNode(t *testing.T) {
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{react.New()}})
-	for _, file := range []string{"app.js", "app.css", "fonts.css", "manifest.json"} {
+	for _, file := range []string{"app.js", "app.css", "fonts.css", "manifest.json", "version.json"} {
 		response := client.Get("/vendor/" + react.Namespace + "/" + file)
 		if response.Status != http.StatusOK {
 			t.Fatalf("%s is %d", file, response.Status)
@@ -77,11 +87,32 @@ func TestTheBundleIsServedWithNoNode(t *testing.T) {
 	}
 }
 
+// The bundle declares the schema version that core built it for, which the
+// boot reads.
+func TestTheBundleDeclaresItsSchemaVersion(t *testing.T) {
+	content, err := fs.ReadFile(react.New().Bundle().Assets, "version.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var version struct {
+		Schema int `json:"schema"`
+	}
+	if err := json.Unmarshal(content, &version); err != nil || version.Schema != schema.VersionNumber {
+		t.Errorf("version.json is %s, not schema version %d", content, schema.VersionNumber)
+	}
+}
+
+func TestTheRendererIsItsModulesTarget(t *testing.T) {
+	if renderer := react.New(); renderer.ID() != renderer.Bundle().ID || react.Namespace != "halogen-"+react.ID {
+		t.Errorf("the renderer's ID %s, its bundle's %s and its namespace %s disagree", renderer.ID(), renderer.Bundle().ID, react.Namespace)
+	}
+}
+
 // Each file arrives gzipped to a browser that accepts it, the icons' small chunks included, as the
 // browser suite's asset-delivery scenario checks.
 func TestTheBundleArrivesCompressed(t *testing.T) {
 	renderer := react.New()
-	icons, err := fs.Glob(renderer.Assets(), "assets/icons/*.js")
+	icons, err := fs.Glob(renderer.Bundle().Assets, "assets/icons/*.js")
 	if err != nil || len(icons) == 0 {
 		t.Fatalf("the bundle has no icons' chunks: %v", err)
 	}
@@ -105,7 +136,7 @@ func TestTheBundleArrivesCompressed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want, _ := fs.ReadFile(renderer.Assets(), file); !bytes.Equal(body, want) {
+		if want, _ := fs.ReadFile(renderer.Bundle().Assets, file); !bytes.Equal(body, want) {
 			t.Errorf("%s decompresses to %d bytes, not the bundle's %d", file, len(body), len(want))
 		}
 	}
@@ -116,14 +147,11 @@ func TestTheBundleArrivesCompressed(t *testing.T) {
 
 func TestEveryModuleOfTheImportMapIsAnEntryOfTheBundle(t *testing.T) {
 	renderer := react.New()
-	manifest, err := fs.ReadFile(renderer.Assets(), "manifest.json")
+	manifest, err := fs.ReadFile(renderer.Bundle().Assets, "manifest.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var chunks map[string]struct {
-		File    string `json:"file"`
-		IsEntry bool   `json:"isEntry"`
-	}
+	var chunks bundle.Manifest
 	if err := json.Unmarshal(manifest, &chunks); err != nil {
 		t.Fatalf("manifest.json isn't a Vite manifest: %v", err)
 	}
@@ -134,7 +162,7 @@ func TestEveryModuleOfTheImportMapIsAnEntryOfTheBundle(t *testing.T) {
 		}
 	}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{renderer}})
-	for _, module := range slices.Concat(halogen.HalogenModules, renderer.SharedModules()) {
+	for _, module := range slices.Concat(halogen.HalogenModules, renderer.Bundle().SharedModules) {
 		if !slices.Contains(entries, module.Entry) {
 			t.Errorf("the manifest has no entry %s, of %s", module.Entry, module.Specifier)
 		}
@@ -146,7 +174,7 @@ func TestEveryModuleOfTheImportMapIsAnEntryOfTheBundle(t *testing.T) {
 
 func TestTheHashedChunksAreCachedForGoodWithNoID(t *testing.T) {
 	renderer := react.New()
-	chunks, err := fs.ReadDir(renderer.Assets(), "assets")
+	chunks, err := fs.ReadDir(renderer.Bundle().Assets, "assets")
 	if err != nil || len(chunks) == 0 {
 		t.Fatalf("the bundle has no chunks: %v", err)
 	}
@@ -165,22 +193,18 @@ func TestTheHashedChunksAreCachedForGoodWithNoID(t *testing.T) {
 
 func TestTheStylesheetIsAFileOfThePackage(t *testing.T) {
 	renderer := react.New()
-	if file, ok := strings.CutPrefix(renderer.Stylesheet(), renderer.Package()+"/"); !ok || file == "" {
-		t.Errorf("the stylesheet %s isn't a file of %s", renderer.Stylesheet(), renderer.Package())
+	if file, ok := strings.CutPrefix(renderer.Bundle().Stylesheet, renderer.Bundle().Package+"/"); !ok || file == "" {
+		t.Errorf("the stylesheet %s isn't a file of %s", renderer.Bundle().Stylesheet, renderer.Bundle().Package)
 	}
 }
 
 func TestThePanelPreloadsTheChunksThatTheEntryAndThePageImport(t *testing.T) {
 	renderer := react.New()
-	manifest, err := fs.ReadFile(renderer.Assets(), "manifest.json")
+	manifest, err := fs.ReadFile(renderer.Bundle().Assets, "manifest.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var chunks map[string]struct {
-		File    string   `json:"file"`
-		IsEntry bool     `json:"isEntry"`
-		Imports []string `json:"imports"`
-	}
+	var chunks bundle.Manifest
 	if err := json.Unmarshal(manifest, &chunks); err != nil {
 		t.Fatal(err)
 	}

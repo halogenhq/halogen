@@ -5,6 +5,7 @@ mod defaults;
 mod expr;
 pub(crate) mod field;
 pub(crate) mod fields;
+mod form_data;
 pub(crate) mod input;
 pub(crate) mod json_schema;
 mod layouts;
@@ -13,7 +14,7 @@ mod rules;
 pub(crate) mod state;
 mod text;
 
-pub use actions::Actions;
+pub use actions::FormActions;
 pub use defaults::FormDefaults;
 pub(crate) use expr::FieldStates;
 pub use expr::{Expression, FieldRef, IntoOperand, Ordered, TextOperand, field};
@@ -59,8 +60,9 @@ pub use fields::time_picker::TimePicker;
 pub use fields::toggle::Toggle;
 pub use fields::toggle_buttons::{Tipped, ToggleButtons, Untipped};
 pub use fields::tree_select::TreeSelect;
-pub use input::{FormData, FormValue, List};
+pub use form_data::{FormData, IntoInput};
 pub(crate) use input::{FormInput, save_alone, to_wire};
+pub use input::{FormValue, List};
 pub use layouts::ai_access::AiAccess;
 pub(crate) use layouts::ai_access::places_ai_access;
 pub use layouts::callout::Callout;
@@ -129,7 +131,7 @@ pub trait FormComponent<M>: Send + Sync + 'static {
         Vec::new()
     }
 
-    /// The form actions the component shows: a field's, a row's of [`Actions`], or a layout's.
+    /// The form actions the component shows: a field's, a row's of [`FormActions`], or a layout's.
     fn form_actions(&self) -> Vec<&FormActionEntry> {
         Vec::new()
     }
@@ -272,7 +274,7 @@ impl<M: 'static> Form<M> {
     /// set. Each component spans all of them unless it sets its `column_span`.
     ///
     /// ```ignore
-    /// form.columns(Responsive::default().at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3))
+    /// form.columns(Responsive::default().from(ContainerSize::Md, 2).from(ContainerSize::Xl, 3))
     /// ```
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.columns = columns.into().into_responsive();
@@ -284,7 +286,7 @@ impl<M: 'static> Form<M> {
         self.components.iter().flat_map(|component| component.fields())
     }
 
-    /// Every form action of the form, in order, on its fields and in its rows of [`Actions`].
+    /// Every form action of the form, in order, on its fields and in its rows of [`FormActions`].
     pub fn actions(&self) -> impl Iterator<Item = &FormActionEntry> {
         self.components.iter().flat_map(|component| component.form_actions())
     }
@@ -1130,7 +1132,7 @@ mod tests {
     fn a_form_has_as_many_of_two_columns_as_fit_unless_set() {
         let columns = |form: Form<Post>| serde_json::to_value(form.to_schema()).unwrap()["columns"].clone();
         assert_eq!(columns(Form::new()), json!({ "default": 1, "md": 2 }));
-        let responsive = Form::new().columns(Responsive::new(0).at(ContainerSize::Lg, 3));
+        let responsive = Form::new().columns(Responsive::new(0).from(ContainerSize::Lg, 3));
         assert_eq!(columns(responsive), json!({ "default": 1, "lg": 3 }));
     }
 }

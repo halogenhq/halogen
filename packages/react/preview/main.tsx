@@ -3,7 +3,7 @@ import '@/css/app.css';
 import { followPage, trackRequests } from '@halogenhq/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
-import { previewClient, type PreviewScene } from './client';
+import { previewClient, type DocsPreview } from './client';
 import { atRest } from './rest';
 import { scenePage, SceneView } from './scene';
 
@@ -23,7 +23,7 @@ import { scenePage, SceneView } from './scene';
  * history of the frame's document, so the frame runs in an `<iframe>`, apart from the page's own router and styles.
  */
 
-const scenes = import.meta.glob<PreviewScene>('../../../rust/examples/shop/previews/**/*.json', { import: 'default' });
+const scenes = import.meta.glob<DocsPreview>('../../../rust/examples/shop/previews/**/*.json', { import: 'default' });
 
 type Message = { halogenPreview?: { appearance?: 'light' | 'dark' } };
 

@@ -366,7 +366,7 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
                         name: entry.action.name,
                         label: entry.action.label,
                         url: entry.state?.url?,
-                        should_open_url_in_new_tab: entry.action.should_open_url_in_new_tab,
+                        open_url_in_new_tab: entry.action.open_url_in_new_tab,
                     })
                 })
                 .collect(),
@@ -543,7 +543,7 @@ mod tests {
                 name: "view-on-blog".into(),
                 label: "View on blog".into(),
                 url: "https://forge.example/hello".into(),
-                should_open_url_in_new_tab: true,
+                open_url_in_new_tab: true,
             }]
         );
     }

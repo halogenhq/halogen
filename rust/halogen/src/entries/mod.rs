@@ -487,7 +487,7 @@ impl<M> EntryBase<M> {
             helper_text: self.helper_text.clone(),
             tooltip: self.tooltip.clone(),
             alignment: self.alignment,
-            should_open_url_in_new_tab: self.open_url_in_new_tab,
+            open_url_in_new_tab: self.open_url_in_new_tab,
             column_span: self.column_span,
             column_start: self.column_start,
             column_order: self.column_order,
@@ -678,13 +678,13 @@ macro_rules! entry {
             /// Starts the entry at a grid column: a number at every container size, or
             /// [`Responsive`](crate::schema::Responsive) of them.
             pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
-                self.entry.set_column_start(start.into());
+                self.entry.set_column_start(start.into().map(|n| n.max(1)));
                 self
             }
 
             /// Places it in its grid's order at every size, before the components without one below zero and
             /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
-            /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+            /// `column_order(Responsive::new(-1).from(ContainerSize::Xl2, 0))`.
             pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
                 self.entry.set_column_order(order.into());
                 self

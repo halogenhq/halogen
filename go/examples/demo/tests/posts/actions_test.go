@@ -58,7 +58,7 @@ func TestPublishsModalNamesTheHeadlineThatReadersWillSee(t *testing.T) {
 
 	page := editor.Get("/admin/forge/posts/5/edit").AssertOK()
 	publish := headerAction(t, page, "publish")
-	if publish["hasRecordModal"] != true || publish["keyBindings"] != "alt+shift+p" {
+	if publish["recordModal"] != true || publish["keyBindings"] != "alt+shift+p" {
 		t.Errorf("Publish shows as %v", publish)
 	}
 	for _, at := range []string{"/admin/forge/posts", "/admin/forge/posts/5/edit"} {

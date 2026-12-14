@@ -26,21 +26,25 @@ func (r *Resource[M, U]) parentBadgeFunc() func(context.Context, any) (*schema.N
 	return r.parentBadge
 }
 
-func (pg *resourcePages[U]) recordNavigation(r *web.Request, record any, key, active string, lazy inertia.Props) ([]schema.SubNavigationItem, error) {
+// recordNavigation returns record's sub-navigation at active, and the prop
+// of its badges, or nil.
+func (pg *resourcePages[U]) recordNavigation(r *web.Request, record any, key, active string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	items, err := pg.recordSubNavigation(r, record, key, active)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return items, pg.deferParentBadges(r, record, key, items, lazy)
+	badges, err := pg.deferParentBadges(r, record, key, items)
+
+	return items, badges, err
 }
 
-// deferParentBadges adds the badges of record's sub-navigation that its
+// deferParentBadges returns the badges of record's sub-navigation that its
 // nested resources count, by the items' URLs, as the deferred
-// subNavigationBadges, which the page loads after it shows. In a panel that
-// broadcasts, a write of the nested records under record, which arrives on
-// the channel of the nested resource at its path under the record, reloads
-// them for a user who may list them.
-func (pg *resourcePages[U]) deferParentBadges(r *web.Request, record any, key string, items []schema.SubNavigationItem, lazy inertia.Props) error {
+// subNavigationBadges, which the page loads after it shows, or nil when no
+// item counts. In a panel that broadcasts, a write of the nested records
+// under record, which arrives on the channel of the nested resource at its
+// path under the record, reloads them for a user who may list them.
+func (pg *resourcePages[U]) deferParentBadges(r *web.Request, record any, key string, items []schema.SubNavigationItem) (*inertia.Prop, error) {
 	path := pg.resource.Labels().Slug + "/" + url.PathEscape(key) + "/"
 	base := pg.panel.base(r) + "/" + path
 	var badges []subNavigationItem
@@ -62,22 +66,22 @@ func (pg *resourcePages[U]) deferParentBadges(r *web.Request, record any, key st
 		if pg.panel.broadcasting.isConnected() {
 			allowed, err := isAllowed(child.AuthorizeViewAny(r))
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if allowed {
 				listeners = append(listeners, pg.panel.listenersAt(r, child, path+child.Labels().Slug)...)
 			}
 		}
 	}
-	if len(badges) > 0 {
-		prop := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
-			return subNavigationBadges(ctx, badges)
-		})
-		if len(listeners) > 0 {
-			prop = live(prop, listeners)
-		}
-		lazy["subNavigationBadges"] = prop
+	if len(badges) == 0 {
+		return nil, nil
+	}
+	prop := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		return subNavigationBadges(ctx, badges)
+	})
+	if len(listeners) > 0 {
+		prop = live(prop, listeners)
 	}
 
-	return nil
+	return prop, nil
 }

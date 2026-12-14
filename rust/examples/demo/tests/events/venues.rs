@@ -108,7 +108,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
         .equals("resource.form.components.2.children.1.component", "FusedGroup")
         .equals("resource.form.components.2.children.1.children.0.name", "postal_code")
         .equals("resource.form.components.2.children.1.children.1.name", "city")
-        .equals("resource.form.components.2.children.3.component", "Actions")
+        .equals("resource.form.components.2.children.3.component", "FormActions")
         .equals("resource.form.components.2.children.3.actions.0.name", "locate-on-map")
         .equals("formActions.locate-on-map", json!({}));
 

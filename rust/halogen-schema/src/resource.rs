@@ -92,7 +92,7 @@ pub struct Page {
     pub form: Form,
     /// Whether the page submits its form. A page that doesn't shows its form read-only.
     #[serde(default, skip_serializing_if = "components::is_false")]
-    pub has_submit: bool,
+    pub submit: bool,
     /// The label of the form's submit button, which says what submitting does: "Save changes" when
     /// the page sets none.
     pub submit_label: Option<String>,

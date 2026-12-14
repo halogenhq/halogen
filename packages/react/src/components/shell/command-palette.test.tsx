@@ -177,7 +177,7 @@ describe('CommandPalette', () => {
                                 name: 'view-on-blog',
                                 label: 'View on blog',
                                 url: 'https://theforge.example/zig',
-                                shouldOpenUrlInNewTab: true,
+                                openUrlInNewTab: true,
                             },
                         ],
                     },

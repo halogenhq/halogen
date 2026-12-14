@@ -8,12 +8,6 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Pages/Show",
-                "rust": {
-                    "note": "Rust omits hasSubmit on a read-only page. The denial explains why the viewer cannot submit, and the write must return 403.",
-                    "replace": {
-                        "/props/page": { "title": "Settings", "submitDenial": "Only editors change the settings.", "$etc": true }
-                    }
-                },
                 "props": {
                     "page": {
                         "title": "Settings",
@@ -64,7 +58,7 @@
                 "component": "Halogen/Pages/Show",
                 "flash": { "toasts": [{ "status": "success", "title": "Đã lưu.", "$etc": true }] },
                 "props": {
-                    "page": { "hasSubmit": true, "$etc": true },
+                    "page": { "submit": true, "$etc": true },
                     "record": { "site_name": "The Forge Weekly", "$etc": true },
                     "$etc": true
                 }

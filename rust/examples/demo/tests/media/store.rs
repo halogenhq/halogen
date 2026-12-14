@@ -35,7 +35,7 @@ pub async fn fill_the_folder() -> laravel::Result<storage::FakeDisk> {
 /// The form's data that renames an image to `name`.
 pub fn renamed(name: &str) -> FormData<MediaFile> {
     let mut data = FormData::new();
-    data.set(MediaFile::name, name);
+    data.insert(MediaFile::name, name);
     data
 }
 

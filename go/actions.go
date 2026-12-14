@@ -325,7 +325,7 @@ func placeProblem(place actionPlace, action *bind.Action) string {
 			return "which runs on no record: show it in a page's header actions or in ToolbarActions"
 		}
 	case bind.ActionURL:
-		resourceURL := action.Schema.IsResourceAction != nil && *action.Schema.IsResourceAction
+		resourceURL := action.Schema.ResourceAction != nil && *action.Schema.ResourceAction
 		switch {
 		case resourceURL && !recordLess:
 			return "which opens a URL for the user on no record: show it in IndexHeaderActions or CreateHeaderActions"

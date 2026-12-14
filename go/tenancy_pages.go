@@ -98,7 +98,7 @@ func (pg *Page[D, U]) RedirectFunc(redirect func(ctx context.Context, user *U, d
 // RequiresTenantSubscription requires the tenant's subscription before the
 // page, in a panel with a billing provider, whatever the panel's
 // RequiresTenantSubscription.
-func (c *RegisteredPage[U]) RequiresTenantSubscription() *RegisteredPage[U] {
+func (c *CustomPage[U]) RequiresTenantSubscription() *CustomPage[U] {
 	c.subscription = new(true)
 
 	return c
@@ -106,13 +106,13 @@ func (c *RegisteredPage[U]) RequiresTenantSubscription() *RegisteredPage[U] {
 
 // WithoutTenantSubscription keeps the page open to a tenant that isn't
 // subscribed, in a panel that RequiresTenantSubscription.
-func (c *RegisteredPage[U]) WithoutTenantSubscription() *RegisteredPage[U] {
+func (c *CustomPage[U]) WithoutTenantSubscription() *CustomPage[U] {
 	c.subscription = new(false)
 
 	return c
 }
 
-func (c *RegisteredPage[U]) tenantSubscription() *bool { return c.subscription }
+func (c *CustomPage[U]) tenantSubscription() *bool { return c.subscription }
 
 // tenancyProblems returns what keeps the panel's tenancy from working as
 // set: its tenants' own problems, a setter of tenancy in a panel without
@@ -188,7 +188,7 @@ func (p *Panel[U]) tenancyProblems() []error {
 		slug := p.billingSlug()
 		taken := slices.ContainsFunc(p.resources, func(resource AnyResource) bool { return resource.Labels().Slug == slug }) ||
 			slices.ContainsFunc(p.pages, func(page PanelPage[U]) bool { return page.pageSlug() == slug }) ||
-			slices.ContainsFunc(p.customPages, func(page *RegisteredPage[U]) bool { return page.slug == slug })
+			slices.ContainsFunc(p.customPages, func(page *CustomPage[U]) bool { return page.slug == slug })
 		if taken {
 			fail("its tenants' billing route slug %s is a resource's or a page's: give it another with TenantBillingRouteSlug", slug)
 		}

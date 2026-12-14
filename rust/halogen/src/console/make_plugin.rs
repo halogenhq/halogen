@@ -468,7 +468,6 @@ fn make_crate(
                     entry: &entry,
                     out_dir: "dist",
                     file_name: &module_file,
-                    chunks: "[name].js",
                     build_script: "build",
                     watch_script: "watch",
                 },
@@ -923,7 +922,7 @@ mod tests {
             "outDir: 'dist',",
             "entry: 'resources/js/link-checker.ts',",
             "fileName: () => 'link-checker.js'",
-            "chunkFileNames: '[name].js'",
+            "manifest: 'manifest.json'",
         ] {
             assert!(vite.contains(line), "{line}\n{vite}");
         }

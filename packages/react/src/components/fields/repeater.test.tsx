@@ -256,7 +256,7 @@ describe('RepeaterField', () => {
                             { value: 'photo', label: 'Photography' },
                             { value: 'edit', label: 'Editing' },
                         ],
-                        disableOptionsWhenSelectedInSiblingRepeaterItems: true,
+                        distinctSiblingOptions: true,
                     },
                 ],
             },

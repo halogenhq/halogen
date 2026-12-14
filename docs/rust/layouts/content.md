@@ -1,6 +1,6 @@
 ---
 title: "Content components"
-description: Display notices, empty states, text, icons, images and lists alongside form inputs without writing values.
+description: Add notices, actions and read-only content to a form.
 type: reference
 related:
   - forms/form-actions
@@ -12,7 +12,7 @@ prerequisites:
 filament: Callout
 ---
 
-Place a notice or a reminder among a form's fields without adding a value to the submission.
+Place a callout, reminder or image among the fields when users need context while editing. The content adds nothing to the submitted values.
 
 ## Usage
 
@@ -33,8 +33,8 @@ In `OrderResource::form`, show a warning when the user sets **Shipping country**
 | [Status](#status) | `status` | `Status` | Supply status color and icon. |
 | [Icon](#icon) | `icon` | `Icon` | Override the icon. |
 | [Color](#color) | `color` | `Color` | Override the color. |
-| [Footer controls](#footer_actions) | `footer_actions` | `Actions<M>` | Place controls below. |
-| [Heading controls](#control_actions) | `control_actions` | `Actions<M>` | Place controls beside the heading. |
+| [Footer controls](#footer_actions) | `footer_actions` | `FormActions<M>` | Place controls below. |
+| [Heading controls](#control_actions) | `control_actions` | `FormActions<M>` | Place controls beside the heading. |
 | [Empty content](#empty-state) | `EmptyState::new / description / icon` | Text and icon | Explain absent content. |
 | [Text content](#primetext) | `prime::Text::new / color` | Text and color | Display fixed text. |
 | [Icon content](#primeicon) | `prime::Icon::new / label / color` | Icon, label, color | Display a shape. |
@@ -98,7 +98,7 @@ Pass `halogen::Icon::Gift` to `Callout::icon` to put a gift beside the heading. 
 
 ### Heading controls [#control_actions]
 
-Pass the same `Actions<Order>` to `Callout::control_actions` to put **Copy number** at the end of the heading row.
+Pass the same `FormActions<Order>` to `Callout::control_actions` to put **Copy number** at the end of the heading row.
 
 ::include[../../../rust/examples/shop/docs/layouts/src/content.rs#layouts/content/8]{meta='preview="A Gift order callout with a Copy number button at the end of the heading row."'}
 

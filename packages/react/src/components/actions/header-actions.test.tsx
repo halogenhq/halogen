@@ -19,15 +19,15 @@ const sync: Action = {
     name: 'sync-partner-feed',
     label: 'Sync partner feed',
     requiresConfirmation: false,
-    isResourceAction: true,
+    resourceAction: true,
 };
-const exporting: Action = { name: 'export', label: 'Export', requiresConfirmation: false, isResourceAction: true };
+const exporting: Action = { name: 'export', label: 'Export', requiresConfirmation: false, resourceAction: true };
 const publishSelected: Action = { name: 'publish-selected', label: 'Publish selected', requiresConfirmation: false };
 const exportSelected: Action = { name: 'export', label: 'Export', requiresConfirmation: false };
 const exporter = {
     columns: [
-        { name: 'title', label: 'Title', isSelected: true },
-        { name: 'user__name', label: 'Author', isSelected: true },
+        { name: 'title', label: 'Title', selected: true },
+        { name: 'user__name', label: 'Author', selected: true },
         { name: 'reading_time', label: 'Reading time' },
     ],
     formats: ['csv', 'xlsx'],

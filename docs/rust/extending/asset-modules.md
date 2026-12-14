@@ -1,6 +1,6 @@
 ---
 title: Register and serve asset modules
-description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, content versions, stylesheets on Halogen's utilities and boot checks.
+description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, Vite builds and versions, stylesheets on Halogen's utilities and boot checks.
 type: reference
 related:
   - extending/custom-components
@@ -11,26 +11,28 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Register an `AssetModule` on the panel to load a browser entry and check the names it supplies. The [asset module contract](../../shared/asset-module-contract.md) describes how the browser runs the entry and resolves each loader.
+An `AssetModule` loads a browser entry on the panel and lists the components it registers, which the boot check compares with what the panel renders. The [asset module contract](../../shared/asset-module-contract.md) describes how the browser runs the entry and resolves each loader.
 
 ## Constructors and options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`AssetModule::new::<T>`](#new) | Path under `public` | Load an application entry for target `T`. |
-| [`AssetModule::embedded::<T>`](#embedded) | Namespace, `Embedded` files and entry path | Serve files packaged with a crate. |
-| [`components`](#components) | Component names | Declare the module's non-page registrations. |
-| [`pages`](#pages) | Page names | Declare custom page registrations. |
-| [`schema`](#schema) | `u32` | Identify the schema the module implements. |
-| [`stylesheets`](#stylesheets) | Paths or URLs | Link CSS when the module loads. |
+| [`AssetModule::new::<T>`](#new) | Path under `public` | Loads an application entry for target `T`. |
+| [`AssetModule::embedded::<T>`](#embedded) | Namespace, `Embedded` files and entry path | Serves files packaged with a crate. |
+| [`components`](#components) | Component names | Lists the module's registrations other than pages. |
+| [`pages`](#pages) | Page names | Lists the custom pages it registers. |
+| [`schema`](#schema) | `u32` | States the schema version that the module was built for. |
+| [`stylesheets`](#stylesheets) | Paths or URLs | Links CSS when the module loads. |
 
 ## Public files [#new]
 
-This `panel` function returns a `Panel<User>` guarded by `AdminPolicy::view_panel`. The React entry supplies three stock components and the **Restock** page. A separate custom element entry supplies `LoginHelp`.
+This `panel` function returns a `Panel<User>` guarded by `AdminPolicy::view_panel`. The React entry supplies three stock components and the **Restock** page, and a separate custom element entry supplies `LoginHelp`.
 
 ::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
-Start each entry path with `/` and omit query strings and fragments. The boot check looks for the entry under `public`. Deploy its imported chunks alongside it. An unreadable import contributes nothing to the version and fails when the browser requests it.
+An entry's path starts with `/` and has no query string or fragment. The React entry is the output of [the module's Vite build](#building-a-module), `public/build/halogen-extensions/extensions.js`, with its chunks and the Vite `manifest.json` beside it. The custom element entry is a plain ES module with no build and no manifest.
+
+The boot check looks for each entry under `public` and reads the manifest beside a built one. Every chunk that the entry loads, statically or with `import()`, must have a key in that manifest and a file beside the entry. A build copied in part fails the boot, naming the missing key or file, rather than failing in the browser when a page first loads the chunk. Deploy the whole build directory.
 
 ## Embedded files [#embedded]
 
@@ -38,94 +40,113 @@ Package the Stock Alerts files with `laravel::embed!`. The `module` function ret
 
 ::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-Keep imports relative to the entry. Include both `stock-alerts.js` and `stock-alerts.css` in the embedded directory. Choose a plain namespace. Halogen reserves `halogen` and names beginning with `halogen-`.
+Imports stay relative to the entry, and the embedded directory holds both `stock-alerts.js` and `stock-alerts.css`. A module that Vite builds keeps its `manifest.json` in the same directory, since `embed!` leaves out every file whose name starts with a dot and Vite's default `.vite/manifest.json` wouldn't reach the crate. The boot checks the embedded files the same way it checks public ones: the manifest's chunks must all be there.
+
+The namespace is a plain name of its own. Halogen reserves `halogen` and names beginning with `halogen-`, which its renderers' bundles take.
 
 ## Component manifest [#components]
 
-List fields, columns, entries, filters, layouts, widgets and render hooks under `components`. Match each Rust declaration's `COMPONENT` to the name the JavaScript entry registers. The boot check compares names without executing the entry.
+List fields, columns, entries, filters, layouts, widgets and render hooks under `components`. Each name matches a Rust declaration's `COMPONENT` and the name that the JavaScript entry registers. The boot check compares the names without running the entry.
 
 ## Page manifest [#pages]
 
-Put each `CustomPage::COMPONENT` in `pages`, even if the same entry also registers fields. In the public example, `Restock` belongs here and `StockStepper` belongs in `components`.
+Put each `CustomPage::COMPONENT` under `pages`, even when the same entry registers fields too. In the public example, `Restock` belongs here and `StockStepper` under `components`.
 
 ## Schema version [#schema]
 
-`schema` identifies the wire format independently of the package release. An application can omit it. If present, it must match `halogen::schema::VERSION`. Every plugin module must declare the version and match both Halogen and `Plugin::SCHEMA`.
+`schema` states the wire format that the module was built for, apart from any package release. An application's module may leave it out, and when it states one, it equals `halogen::schema::VERSION`. A plugin's module states it, equal to this Halogen's version and to `Plugin::SCHEMA`.
 
 ## Stylesheets
 
-Use paths within the embedded directory for an embedded module. A public module accepts public paths or external URLs. Halogen checks local files and versions them by content. External URLs stay intact and need an origin allowed by `style-src`.
+An embedded module lists paths inside its embedded directory. A public module lists paths of `public` or URLs on another origin. Halogen checks each local file at boot and versions it by its content. An external URL stays as written, and its origin needs a place in the policy's `style-src`.
 
-The page links the panel's base stylesheet first, then the loaded modules' CSS, then files from `Panel::stylesheet`. Each URL appears once. Cascade layers and specificity still apply.
+The page links the panel's base stylesheet first, then the CSS of the modules it loads, then the files of `Panel::stylesheet`, each URL once. Cascade layers and specificity decide between their rules.
 
 ## Styling a plugin
 
-Use `@halogenhq/core/plugin.css` to compile the utilities your plugin uses. It supplies variants and patterns such as `section-card` without duplicating preflight or setting theme variables. Classes such as `bg-inset` and `p-section` read the panel's colors and spacing.
+Compile the utilities that your plugin's markup uses with `@halogenhq/core/plugin.css`. It supplies Halogen's variants and patterns, such as `section-card`, without preflight or theme variables, so classes such as `bg-inset` and `p-section` read the panel's colors and spacing.
 
-Point `@source` at the JavaScript files that contain the notice's class names.
+Point `@source` at the JavaScript files that hold the notice's class names:
 
 ```css {title="src/admin/plugins/stock_alerts/css/stock-alerts.css"}
 @import '@halogenhq/core/plugin.css';
 @source '../dist/*.js';
 ```
 
-Add `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` as development dependencies. Compile into the directory that `module` embeds.
+Add `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` as development dependencies, and compile into the directory that `module` embeds:
 
 ```shell
 npx @tailwindcss/cli -i src/admin/plugins/stock_alerts/css/stock-alerts.css -o src/admin/plugins/stock_alerts/dist/stock-alerts.css --minify
 ```
 
-List the output in `stylesheets` and ship it with the crate. The application can load it without a CSS build. Plugin utilities live in the `components` layer, below the panel and theme's `utilities` layer.
+List the output under `stylesheets` and ship it with the crate, so the application loads it without a CSS build of its own. A plugin's utilities sit in the `components` layer, below the `utilities` layer of the panel and the theme. When Vite builds the plugin's module into the same directory, compile the stylesheet after it: the build empties its directory, and the stylesheet's `@source` reads the files that the build writes.
 
 ## Targets
 
 An application can register modules for its renderer and for `CustomElements` together. A module for another renderer fails the boot check.
 
-Halogen selects modules separately for each plugin. If the plugin supports the panel's renderer, the panel loads that target's modules. Otherwise it uses the plugin's custom elements.
+Halogen chooses each plugin's modules on their own. When the plugin has a module for the panel's renderer, the panel loads that target's modules. Otherwise it loads the plugin's custom elements.
 
 For this variant of `StockAlerts`, build a second entry at `dist/react/stock-alerts.js` before embedding the directory. `Plugin<User>::register` adds both targets for the same notice.
 
 ::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
-A React panel loads only `react/stock-alerts.js`. Other renderers load `stock-alerts.js` with its stylesheet. The selected modules must cover every component the plugin uses. Halogen won't fill a missing name from the other target or from the application's modules.
+A React panel loads only `react/stock-alerts.js`, and other renderers load `stock-alerts.js` with its stylesheet. The modules that the panel chooses must cover every component the plugin uses. Halogen doesn't fill a missing name from the other target or from the application's modules.
 
 ## Manifests
 
-If a resource uses an unlisted component, the boot error identifies the resource and the missing name.
+A resource that renders a component no loaded module lists fails the boot, and the error names the resource and the component:
 
 ```text
 the panel at `/admin` can't boot:
 - ProductResource renders the component `StockStepper`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockStepper"])`
 ```
 
-If two loaded modules claim one name, the error identifies both entries.
+Two loaded modules that list one name fail the boot too, and the error names both entries:
 
 ```text
 the panel at `/admin` can't boot:
-- the asset module `/build/halogen-extensions.js` and the asset module `/halogen/elements.js` both list `LoginHelp`, which the page loads and would register twice: list it in one of them
+- the asset module `/build/halogen-extensions/extensions.js` and the asset module `/halogen/elements.js` both list `LoginHelp`, which the page loads and would register twice: list it in one of them
 ```
 
-Keep a single registration for each name the page loads. When renaming a component, change the declaration, manifest and browser registration together.
+Keep one registration for each name the page loads. To rename a component, change its declaration, the manifest and the browser's registration together.
+
+A Vite manifest beside an entry must hold that entry. A manifest of another build in the same directory, such as an application's own, fails the boot check:
+
+```text
+the panel at `/admin` can't boot:
+- the asset module `/build/halogen-extensions/extensions.js` has a `manifest.json` beside it with no entry whose file is `extensions.js`: build it with the renderer's `extensions.vite.config`, which writes the module's own manifest beside it
+```
+
+The entry's manifest must also hold every chunk key that the entry reaches, and the build directory every file those keys name. A missing key or file fails the boot with the same advice, naming the key or the file's path.
 
 ## Loading and versions
 
-The public entry's version covers its readable relative imports. An embedded entry uses its own content hash. Its import graph also contributes to the Inertia asset version. The import map versions shared files individually.
+A module with a Vite manifest beside it loads at a version that hashes its entry and that manifest. Vite names each chunk by its content's hash, and a change to a chunk renames it and every chunk that imports it, so the manifest and the version change with any of them. The page preloads the chunks that the entry imports statically, and the chunks that it loads with `import()` load on first use.
 
-Only selected modules affect the page and its version. Production reads the files once. With `APP_DEBUG`, Halogen rereads public files on each request. A version change causes a full reload on the next Inertia visit. The renderer registers modules before resolving the page.
+| Module | Entry | Chunks |
+|---|---|---|
+| Public, built | `/build/halogen-extensions/extensions.js?id=<version>` | Their plain URLs, `/build/halogen-extensions/<name>-<hash>.js` |
+| Embedded, built | Its vendor URL at the version | The import map maps each to its vendor URL at its own hash, which Halogen serves as immutable |
+| Without a manifest | Its URL at its own content hash | Their plain URLs, unversioned |
+
+A module without a manifest is one file to the panel. The hand-written Stock Alerts entry loads `stock-alerts-notice.js` with `import()`, at the notice's plain URL, which the vendor route revalidates by its ETag. A change to the notice alone leaves the module's version, and the pages that browsers have open, as they were, while the next load fetches the new file. Build a module with Vite to version every file it loads.
+
+Only the modules that the panel loads join the page and its version, which joins the Inertia asset version. In production Halogen reads the files once. With `APP_DEBUG`, it rereads public files on each request. A changed version makes the next Inertia visit reload the whole page. The renderer registers the modules before it resolves the page.
 
 ## Building a module
 
-Use the generated library build for renderer components.
+Build renderer components with the generated library build. `make:halogen-component` writes `vite.halogen.config.ts` from the renderer's `extensions.vite.config` template, with `build:halogen` and `watch:halogen` scripts:
 
 ```shell
 npm run build:halogen
 ```
 
-Keep shared import map specifiers external and deploy the entire output. Plain JavaScript custom elements can run directly from `public`.
+The build empties `public/build/halogen-extensions/`, a directory of its own, and writes `extensions.js`, the hashed chunks and `manifest.json` there. That directory keeps the module's manifest apart from the one an application's own Vite build writes at the root of `public/build`. Keep the import map's shared specifiers external, and deploy the whole output. Plain JavaScript custom elements run from `public` as they are.
 
 ## Testing
 
-Boot your panel to check targets, manifests, versions and local files. Run `assert_plugin_conforms::<User, P, R>()` for each renderer a plugin supports. Check props against their JSON Schema and exercise the loaders with [frontend conformance](../../shared/frontend-conformance.md).
+Boot your panel to check targets, manifests, Vite manifests, chunks and local files. Run `assert_plugin_conforms::<User, P, R>()` for each renderer a plugin supports. Check props against their JSON Schema and run the loaders with [frontend conformance](../../shared/frontend-conformance.md).
 
 ## See also
 

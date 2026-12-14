@@ -228,7 +228,7 @@ pub enum ColumnSpan {
 impl Serialize for ColumnSpan {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
-            Self::Columns(columns) => serializer.serialize_u8(*columns),
+            Self::Columns(columns) => serializer.serialize_u8((*columns).max(1)),
             Self::Full => serializer.serialize_str("full"),
         }
     }
@@ -240,7 +240,7 @@ impl<'de> Deserialize<'de> for ColumnSpan {
         match &span {
             Value::String(full) if full == "full" => return Ok(Self::Full),
             Value::Number(columns) => {
-                if let Some(columns) = columns.as_u64().and_then(|n| u8::try_from(n).ok()) {
+                if let Some(columns) = columns.as_u64().and_then(|n| u8::try_from(n).ok()).filter(|n| *n > 0) {
                     return Ok(Self::Columns(columns));
                 }
             }
@@ -442,6 +442,7 @@ mod tests {
     #[test]
     fn rejects_invalid_column_spans() {
         assert!(serde_json::from_value::<ColumnSpan>(json!("half")).is_err());
+        assert!(serde_json::from_value::<ColumnSpan>(json!(0)).is_err());
         assert!(serde_json::from_value::<ColumnSpan>(json!(300)).is_err());
     }
 }

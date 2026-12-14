@@ -24,12 +24,11 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
-
-const pageShow = "Halogen/Pages/Show"
 
 // Page is a schema page of the panel, such as its settings or the user's
 // profile: a form over the data D, which MountFunc fills and SubmitFunc
@@ -437,8 +436,10 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		Slug:         pg.path(),
 		Title:        pg.pageTitle(r),
 		Form:         form,
-		HasSubmit:    new(pg.submit != nil && denial == nil),
 		SubmitDenial: denial,
+	}
+	if pg.submit != nil && denial == nil {
+		page.Submit = new(true)
 	}
 	if pg.subheading != "" {
 		page.Subheading = &pg.subheading
@@ -447,7 +448,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		page.SubmitLabel = &pg.submitLabel
 	}
 	page.MaxContentWidth = pg.maxContentWidth
-	props := schema.PagesShowProps{
+	props := pages.PagesShow{
 		Page:      page,
 		EntryURLs: map[string]string{},
 		FileURLs:  schema.FileURLs{},
@@ -467,7 +468,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
-		if pg.versions != nil && *page.HasSubmit {
+		if pg.versions != nil && page.Submit != nil {
 			version, err := pg.versions.version(r)
 			if err != nil {
 				return web.Fail(err)
@@ -483,42 +484,23 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if frame, ok := r.Context().Value(recordFrameKey{}).(recordFrame); ok {
-		props.Page.Slug, props.Breadcrumbs, props.SubNavigation = frame.path, frame.breadcrumbs, frame.items
-		if widgets == nil {
-			widgets = inertia.Props{}
-		}
-		maps.Copy(widgets, frame.badges)
+		props.Page.Slug, props.Breadcrumbs, props.SubNavigation, props.SubNavigationBadges = frame.path, frame.breadcrumbs, frame.items, frame.badges
 	}
 	if pg.in != nil {
 		items, badges, err := p.clusterProps(r, pg.in, pg.path())
 		if err != nil {
 			return web.Fail(err)
 		}
-		props.SubNavigation = items
+		props.SubNavigation, props.SubNavigationBadges = items, cmp.Or(badges, props.SubNavigationBadges)
 		props.Breadcrumbs = []schema.Breadcrumb{pg.in.crumb(r, p.base(r)), {Title: props.Page.Title}}
-		if widgets == nil {
-			widgets = inertia.Props{}
-		}
-		maps.Copy(widgets, badges)
 	}
-
 	if pg.table != nil {
-		if widgets == nil {
-			widgets = inertia.Props{}
-		}
-		widgets["table"] = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
+		props.Table = inertia.Lazy(func(context.Context) (schema.TableWidgetData, error) { return pg.table(r) })
 	}
-	discussion, err := p.pageDiscussionProp(r, pg)
-	if err != nil {
+	if props.Discussion, err = p.pageDiscussionProp(r, pg); err != nil {
 		return web.Fail(err)
 	}
-	if discussion != nil {
-		if widgets == nil {
-			widgets = inertia.Props{}
-		}
-		widgets["discussion"] = discussion
-	}
-	return render(pageShow, props, widgets)
+	return pages.Render(props, widgets)
 }
 
 // record returns what the form shows of data: its fields other than

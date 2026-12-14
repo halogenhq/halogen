@@ -1,4 +1,4 @@
-import { colorClass, type DiscussionUser } from '@halogenhq/core';
+import { isBlankText, trim, colorClass, type DiscussionUser } from '@halogenhq/core';
 import { mentionedKeys, searchMentionUsers } from '@halogenhq/core/discussions';
 import { matchesShortcut } from '@ui-sdk/core/shortcuts';
 import {
@@ -65,7 +65,7 @@ export function DiscussionComposer({
 
     async function submit(event?: FormEvent) {
         event?.preventDefault();
-        const body = value.trim();
+        const body = trim(value);
         if (!body || sending) return;
         setSending(true);
         try {
@@ -120,7 +120,7 @@ export function DiscussionComposer({
                     type="submit"
                     size="sm"
                     className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                    disabled={sending || value.trim() === ''}
+                    disabled={sending || isBlankText(value)}
                 >
                     {submitLabel}
                 </Button>

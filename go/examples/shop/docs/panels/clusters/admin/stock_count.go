@@ -28,7 +28,7 @@ func (StockCount) Props(context.Context, *models.User, struct{}) (struct{}, erro
 }
 
 // StockCountPage registers the count in the catalog.
-func StockCountPage() *halogen.RegisteredPage[models.User] {
+func StockCountPage() *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(StockCount{}).Cluster(CatalogCluster)
 }
 

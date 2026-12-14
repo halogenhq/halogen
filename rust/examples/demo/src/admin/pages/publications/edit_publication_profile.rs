@@ -34,7 +34,7 @@ impl EditPublicationProfilePage {
                 .disk("public")
                 .directory("publications")
                 .visibility(FileVisibility::Public)
-                .max_size_kb(512),
+                .max_size(512),
             ColorPicker::new(PublicationProfile::color)
                 .label("Accent")
                 .helper_text("The title's accent on the website."),

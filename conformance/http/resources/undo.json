@@ -13,7 +13,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "$etc": true },
-                "flash": { "toasts": [{ "title": "Comment approved.", "actions": [{ "name": "undo", "label": "Hoàn tác", "runUrl": "$any", "shouldClose": true, "$etc": true }], "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Comment approved.", "actions": [{ "name": "undo", "label": "Hoàn tác", "runUrl": "$any", "close": true, "$etc": true }], "$etc": true }], "$etc": true }
             }
         },
         {
@@ -26,7 +26,7 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "$etc": true },
-                "flash": { "toasts": [{ "actions": [{ "name": "undo", "label": "Khôi phục", "runUrl": "$any", "shouldClose": true, "$etc": true }], "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "actions": [{ "name": "undo", "label": "Khôi phục", "runUrl": "$any", "close": true, "$etc": true }], "$etc": true }], "$etc": true }
             }
         },
         {

@@ -14,7 +14,7 @@ pub struct MapPickerProps {
 }
 
 /// A venue's place on the map, picked with the `MapPicker` control of the demo's asset module
-/// (`public/build/halogen-extensions.js`).
+/// (`public/build/halogen-extensions/extensions.js`).
 pub struct MapPicker;
 
 impl CustomField for MapPicker {

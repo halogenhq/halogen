@@ -151,7 +151,7 @@ func (pg *resourcePages[U]) recordLessStates(r *web.Request, places ...actionPla
 	states := map[string]schema.RecordActionState{}
 	for _, place := range places {
 		for _, action := range bind.Actions(pg.placed(place)) {
-			if action.Kind != bind.ActionPage && (action.Kind != bind.ActionURL || action.Schema.IsResourceAction == nil) {
+			if action.Kind != bind.ActionPage && (action.Kind != bind.ActionURL || action.Schema.ResourceAction == nil) {
 				continue
 			}
 			state, err := pg.actionState(r, action, nil)

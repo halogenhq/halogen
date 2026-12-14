@@ -162,7 +162,7 @@ impl<M> MarkdownEditor<M> {
 
     /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
     /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
-    pub fn file_attachments_max_size_kb(mut self, kilobytes: u32) -> Self {
+    pub fn file_attachments_max_size(mut self, kilobytes: u32) -> Self {
         self.attachments.rules.max_size = Some(kilobytes);
         self.settle_attachments();
         self
@@ -258,7 +258,7 @@ mod tests {
         let body = MarkdownEditor::new(Post::BODY)
             .toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::AttachFiles]])
             .file_attachments_directory("/comments/")
-            .file_attachments_max_size_kb(512)
+            .file_attachments_max_size(512)
             .min_height("12rem")
             .max_height("24rem");
         let upload = body.field.upload().expect("the toolbar attaches files");

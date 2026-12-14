@@ -151,7 +151,7 @@ impl<U: PanelUser> MenuItem<U> {
             MenuTarget::None => None,
             MenuTarget::Url { url, new_tab } => Some(schema::MenuItem {
                 url: Some(url.to_string()),
-                should_open_url_in_new_tab: *new_tab,
+                open_url_in_new_tab: *new_tab,
                 ..item
             }),
             MenuTarget::Action(action) => action.to_schema_for(user).await?.map(|action| schema::MenuItem {

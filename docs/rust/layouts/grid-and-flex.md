@@ -1,6 +1,6 @@
 ---
 title: "Grid, Flex and container sizes"
-description: Arrange typed components in container-responsive columns or a row with a fixed-width aside.
+description: Arrange fields in a grid or give a row a fixed-width aside.
 type: reference
 related:
   - layouts/compose
@@ -12,7 +12,7 @@ prerequisites:
 filament: Grid
 ---
 
-Use `Grid` to align fields in columns and `Flex` to share space between a main column and an aside.
+Choose `Grid` to align fields in columns. Choose `Flex` to place an aside next to content that takes the remaining width. Both respond to their container.
 
 ## Usage
 
@@ -51,7 +51,7 @@ Each size measures the layout's container. A form in a modal can reach a differe
 | `Xl` | 36rem | `Xl6` | 72rem |
 | `Xl7` | 80rem | | |
 
-`Responsive::new(1).at(ContainerSize::Md, 2)` starts with one column and uses two at 28rem and above. `Responsive::all(2)` uses two at every width. Counts below one become one.
+Use `Responsive::new(1).from(ContainerSize::Md, 2)` for one column below 28rem and two from 28rem up. To keep two columns at every width, pass `Responsive::all(2)`. The grid treats counts below one as one.
 
 A numeric count uses steps that leave at least 14rem per column until the final step. The grid starts at one, then fits two at 28rem, three at 42rem, four at 56rem and five at 72rem. At 80rem it uses the requested count. It never exceeds that count.
 

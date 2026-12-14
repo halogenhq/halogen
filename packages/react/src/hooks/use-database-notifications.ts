@@ -160,11 +160,11 @@ export function useDatabaseNotifications(open: boolean) {
          * at once in a new tab.
          */
         open: (target: DatabaseNotification, action: Action, event: MouseEvent, run?: () => void) => {
-            const read = action.shouldMarkAsRead ? true : action.shouldMarkAsUnread ? false : null;
+            const read = action.markAsRead ? true : action.markAsUnread ? false : null;
             if (read === null || read === !!target.readAt) return run?.();
             if (run) return mark(target, read, run);
             const url = action.url;
-            if (!url || action.shouldOpenUrlInNewTab) return mark(target, read);
+            if (!url || action.openUrlInNewTab) return mark(target, read);
             event.preventDefault();
             mark(target, read, () =>
                 isPanelUrl(url, props.panel.path) ? router.visit(url) : window.location.assign(url),

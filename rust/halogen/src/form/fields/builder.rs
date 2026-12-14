@@ -65,9 +65,9 @@ pub struct Builder<M, E> {
     add_action_label: Option<String>,
     add_action_alignment: Option<Alignment>,
     add_between: bool,
-    addable: bool,
-    deletable: bool,
-    reorderable: bool,
+    without_adding: bool,
+    without_deleting: bool,
+    without_reordering: bool,
     reorderable_with_buttons: bool,
     requires_delete_confirmation: bool,
     cloneable: bool,
@@ -76,8 +76,8 @@ pub struct Builder<M, E> {
     block_picker_columns: Option<Responsive<u8>>,
     block_picker_width: Option<Width>,
     searchable: bool,
-    block_numbers: bool,
-    truncate_block_label: bool,
+    without_block_numbers: bool,
+    without_block_label_truncation: bool,
     block_icons: bool,
     block_previews: bool,
     types: PhantomData<fn() -> (M, E)>,
@@ -92,17 +92,17 @@ impl<M, E> std::fmt::Debug for Builder<M, E> {
             .field("max_items", &self.max_items)
             .field("add_action_label", &self.add_action_label)
             .field("add_between", &self.add_between)
-            .field("addable", &self.addable)
-            .field("deletable", &self.deletable)
-            .field("reorderable", &self.reorderable)
+            .field("without_adding", &self.without_adding)
+            .field("without_deleting", &self.without_deleting)
+            .field("without_reordering", &self.without_reordering)
             .field("reorderable_with_buttons", &self.reorderable_with_buttons)
             .field("requires_delete_confirmation", &self.requires_delete_confirmation)
             .field("cloneable", &self.cloneable)
             .field("collapsible", &self.collapsible)
             .field("collapsed", &self.collapsed)
             .field("searchable", &self.searchable)
-            .field("block_numbers", &self.block_numbers)
-            .field("truncate_block_label", &self.truncate_block_label)
+            .field("without_block_numbers", &self.without_block_numbers)
+            .field("without_block_label_truncation", &self.without_block_label_truncation)
             .field("block_icons", &self.block_icons)
             .field("block_previews", &self.block_previews)
             .finish_non_exhaustive()
@@ -130,9 +130,9 @@ impl<M, E: Blocks> Builder<M, E> {
             add_action_label: None,
             add_action_alignment: None,
             add_between: false,
-            addable: true,
-            deletable: true,
-            reorderable: true,
+            without_adding: false,
+            without_deleting: false,
+            without_reordering: false,
             reorderable_with_buttons: false,
             requires_delete_confirmation: false,
             cloneable: false,
@@ -141,8 +141,8 @@ impl<M, E: Blocks> Builder<M, E> {
             block_picker_columns: None,
             block_picker_width: None,
             searchable: false,
-            block_numbers: true,
-            truncate_block_label: true,
+            without_block_numbers: false,
+            without_block_label_truncation: false,
             block_icons: false,
             block_previews: false,
             types: PhantomData,
@@ -251,26 +251,26 @@ impl<M, E> Builder<M, E> {
 
     /// Keeps the user from adding blocks. `max_items` still validates what a save submits.
     pub fn without_adding(mut self) -> Self {
-        self.addable = false;
+        self.without_adding = true;
         self
     }
 
     /// Keeps the user from deleting blocks. `min_items` still validates what a save submits.
     pub fn without_deleting(mut self) -> Self {
-        self.deletable = false;
+        self.without_deleting = true;
         self
     }
 
     /// Keeps the user from moving blocks, which they can by default: by dragging a block's handle,
     /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
     pub fn without_reordering(mut self) -> Self {
-        self.reorderable = false;
+        self.without_reordering = true;
         self
     }
 
     /// Adds buttons that move each block up and down, beside its handle.
     pub fn reorderable_with_buttons(mut self) -> Self {
-        self.reorderable = true;
+        self.without_reordering = false;
         self.reorderable_with_buttons = true;
         self
     }
@@ -323,13 +323,13 @@ impl<M, E> Builder<M, E> {
 
     /// Leaves each block's position out of its heading, which shows its type's label alone.
     pub fn without_block_numbers(mut self) -> Self {
-        self.block_numbers = false;
+        self.without_block_numbers = true;
         self
     }
 
     /// Wraps a long heading of a block onto more lines, rather than cutting it to one.
     pub fn without_block_label_truncation(mut self) -> Self {
-        self.truncate_block_label = false;
+        self.without_block_label_truncation = true;
         self
     }
 
@@ -364,9 +364,9 @@ impl<M, E> Builder<M, E> {
             add_action_label: self.add_action_label.clone(),
             add_action_alignment: self.add_action_alignment,
             add_between: self.add_between,
-            addable: self.addable,
-            deletable: self.deletable,
-            reorderable: self.reorderable,
+            without_adding: self.without_adding,
+            without_deleting: self.without_deleting,
+            without_reordering: self.without_reordering,
             reorderable_with_buttons: self.reorderable_with_buttons,
             requires_delete_confirmation: self.requires_delete_confirmation,
             cloneable: self.cloneable,
@@ -375,8 +375,8 @@ impl<M, E> Builder<M, E> {
             block_picker_columns: self.block_picker_columns,
             block_picker_width: self.block_picker_width,
             searchable: self.searchable,
-            block_numbers: self.block_numbers,
-            truncate_block_label: self.truncate_block_label,
+            without_block_numbers: self.without_block_numbers,
+            without_block_label_truncation: self.without_block_label_truncation,
             block_icons: self.block_icons,
             block_previews: self.block_previews,
         }
@@ -744,12 +744,12 @@ mod tests {
         );
         assert_eq!(
             (
-                &schema["deletable"],
+                &schema["withoutDeleting"],
                 &schema["cloneable"],
                 &schema["collapsible"],
                 &schema["collapsed"]
             ),
-            (&json!(false), &json!(true), &json!(true), &json!(true))
+            (&json!(true), &json!(true), &json!(true), &json!(true))
         );
         let blocks = schema["blocks"].as_array().unwrap();
         assert_eq!(
@@ -785,16 +785,16 @@ mod tests {
             (
                 &schema["reorderableWithButtons"],
                 &schema["requiresDeleteConfirmation"],
-                &schema["truncateBlockLabel"]
+                &schema["withoutBlockLabelTruncation"]
             ),
-            (&json!(true), &json!(true), &json!(false))
+            (&json!(true), &json!(true), &json!(true))
         );
         let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&content())).unwrap();
         for key in [
             "addActionAlignment",
             "addBetween",
             "reorderableWithButtons",
-            "truncateBlockLabel",
+            "withoutBlockLabelTruncation",
         ] {
             assert!(plain.get(key).is_none(), "{key}");
         }
@@ -829,7 +829,7 @@ mod tests {
                 &schema["blockPickerColumns"],
                 &schema["blockPickerWidth"],
                 &schema["searchable"],
-                &schema["blockNumbers"],
+                &schema["withoutBlockNumbers"],
                 &schema["blockIcons"],
                 &schema["blockPreviews"],
             ),
@@ -837,7 +837,7 @@ mod tests {
                 &json!({ "default": 1, "md": 2 }),
                 &json!("2xl"),
                 &json!(true),
-                &json!(false),
+                &json!(true),
                 &json!(true),
                 &json!(true)
             )

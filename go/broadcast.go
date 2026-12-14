@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -350,19 +351,18 @@ func (p *Panel[U]) listenersAt(ctx context.Context, resource AnyResource, slug s
 
 // liveList makes the props of resource's list that its records give live,
 // throttled, in a panel that the browser is connected to.
-func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, props inertia.Props, infinite bool) {
+func (p *Panel[U]) liveList(ctx context.Context, resource AnyResource, page *pages.ResourcesIndex, infinite bool) {
 	listeners := p.resourceListeners(ctx, resource)
 	if len(listeners) == 0 {
 		return
 	}
-	names := []string{"summaries", "searchCapped", "tabCounts"}
+	props := []*inertia.Prop{page.Summaries, page.SearchCapped, page.TabCounts}
 	// Inertia can't make the props that infinite scroll merges live.
 	if !infinite {
-		names = append(names, "records")
-		names = append(names, rowProps...)
+		props = append(append(props, page.Records), rowProps(page)...)
 	}
-	for _, name := range names {
-		if prop, ok := props[name].(*inertia.Prop); ok && prop != nil {
+	for _, prop := range props {
+		if prop != nil {
 			live(prop, listeners)
 		}
 	}

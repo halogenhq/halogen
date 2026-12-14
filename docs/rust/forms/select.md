@@ -1,6 +1,6 @@
 ---
 title: Select
-description: Select chooses one value or a list of values among labelled options, declared, computed from other fields or found as the user types.
+description: Show labelled choices for one or several values.
 type: reference
 related:
   - forms/relationship-select
@@ -12,7 +12,7 @@ prerequisites:
 filament: Select
 ---
 
-`Select` shows labels and writes the corresponding value or list of values.
+Use `Select` to display labels while keeping the corresponding values in a model column. A single choice writes a scalar. Multiple choices write a list.
 
 ## Usage
 
@@ -61,7 +61,7 @@ Halogen checks the option values at boot. For example, a string supplied for a n
 | [Stored order](#reorderable) | `reorderable` | | Let users order selections. |
 | [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Cap per-request work. |
 | [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | | Remove the processing limit. |
-| [Choices used by siblings](#disable_options_when_selected_in_sibling_repeater_items) | `disable_options_when_selected_in_sibling_repeater_items` | | Prevent duplicates across items. |
+| [Choices used by siblings](#distinct_sibling_options) | `distinct_sibling_options` | | Prevent duplicates across items. |
 | [Search input](#searchable) | `searchable` | | Filter by label. |
 | [Search delay](#search_debounce) | `search_debounce` | `Duration` | Delay server requests. |
 | [Option descriptions](#descriptions) | `descriptions` | `(value, text)` pairs | Explain options. |
@@ -206,11 +206,11 @@ Set `max_items_for_processing` to bound work before checking individual values. 
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_max_items_for_processing)
 
-### Choices used by siblings [#disable_options_when_selected_in_sibling_repeater_items]
+### Choices used by siblings [#distinct_sibling_options]
 
-`disable_options_when_selected_in_sibling_repeater_items` disables choices already taken in another [repeater](repeater.md) item. It also adds `distinct`, which flags the later duplicate on save.
+Call `distinct_sibling_options` inside a [repeater](repeater.md) to disable choices taken by other items. The field adds the `distinct` rule so the server reports the later duplicate on save.
 
-[`disable_options_when_selected_in_sibling_repeater_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_options_when_selected_in_sibling_repeater_items)
+[`distinct_sibling_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.distinct_sibling_options)
 
 ## Searching
 

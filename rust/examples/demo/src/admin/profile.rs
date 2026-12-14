@@ -53,7 +53,7 @@ impl ProfilePage {
                     .disk("public")
                     .directory("avatars")
                     .visibility(FileVisibility::Public)
-                    .max_size_kb(1024),
+                    .max_size(1024),
                 Textarea::new(Profile::bio)
                     .rows(3)
                     .max_length(500)

@@ -315,6 +315,74 @@ fn every_presence_case_keeps_absent_null_and_a_value_apart() {
 }
 
 #[test]
+fn schema_flags_use_setter_names() {
+    fn check(schema: &Value) {
+        match schema {
+            Value::Object(object) => {
+                if let Some(properties) = schema["properties"].as_object() {
+                    for (name, property) in properties {
+                        if property["type"] == "boolean" {
+                            for prefix in ["is", "has", "should", "disable", "no", "not"] {
+                                assert!(
+                                    !name
+                                        .strip_prefix(prefix)
+                                        .is_some_and(|rest| rest.starts_with(char::is_uppercase)),
+                                    "schema flag `{name}` starts with `{prefix}`"
+                                );
+                            }
+                        }
+                    }
+                }
+                object.values().for_each(check);
+            }
+            Value::Array(items) => items.iter().for_each(check),
+            _ => {}
+        }
+    }
+
+    check(&serde_json::from_str(file("schema.schema.json")).unwrap());
+}
+
+#[test]
+fn schema_counts_and_picker_steps_include_both_ends_of_their_ranges() {
+    let registry = registry();
+    for (definition, property, min, max) in [
+        ("DateTimePicker", "firstDayOfWeek", 0, 6),
+        ("DateTimePicker", "hoursStep", 1, 23),
+        ("DateTimePicker", "minutesStep", 1, 59),
+        ("DateTimePicker", "secondsStep", 1, 59),
+        ("TimePicker", "minutesStep", 1, 59),
+        ("OneTimeCodeInput", "length", 1, 255),
+    ] {
+        let check = validator(&registry, &format!("schema.schema.json#/$defs/{definition}"));
+        for n in [min - 1, min, max, max + 1] {
+            let mut field = json!({"name":"value", "label":"Value", "required":false, (property):n});
+            if definition == "DateTimePicker" {
+                field["inputWidth"] = json!("10rem");
+            }
+            assert_eq!(
+                check.is_valid(&field),
+                (min..=max).contains(&n),
+                "{definition}.{property} = {n}"
+            );
+        }
+    }
+    let span = validator(&registry, "schema.schema.json#/$defs/ColumnSpan");
+    assert!(!span.is_valid(&json!(0)));
+    assert!(span.is_valid(&json!(1)));
+    assert!(span.is_valid(&json!("full")));
+    for (definition, property) in [
+        ("ResponsiveCount", "default"),
+        ("ResponsiveCount", "md"),
+        ("TextFormat", "lineClamp"),
+    ] {
+        let check = validator(&registry, &format!("schema.schema.json#/$defs/{definition}"));
+        assert!(!check.is_valid(&json!({(property): 0})));
+        assert!(check.is_valid(&json!({(property): 1})));
+    }
+}
+
+#[test]
 fn the_contract_refuses_what_it_does_not_describe() {
     let registry = registry();
     let text_input = json!({ "component": "TextInput", "name": "title", "label": "Title", "required": false });

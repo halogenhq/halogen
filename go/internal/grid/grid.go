@@ -1,7 +1,11 @@
 // Package grid lays out the columns of a form's or a filter form's grid.
 package grid
 
-import "halogenhq.dev/halogen/schema"
+import (
+	"maps"
+
+	"halogenhq.dev/halogen/schema"
+)
 
 // columnFloorRem is the narrowest a grid's column gets, in rem.
 const columnFloorRem = 14
@@ -20,7 +24,7 @@ var sizes = []struct {
 // fit its container, each at least 14rem wide, and all of them in the widest:
 // 2 is one column below md and two from it.
 func Columns(columns int) schema.Responsive[int] {
-	columns = max(columns, 1)
+	columns = min(255, max(columns, 1))
 	steps := schema.Responsive[int]{Default: new(1), At: map[schema.ContainerSize]int{}}
 	shown := 1
 	for i, size := range sizes {
@@ -35,4 +39,16 @@ func Columns(columns int) schema.Responsive[int] {
 	}
 
 	return steps
+}
+
+// Counts limits each grid count to the range of a wire count.
+func Counts(counts schema.Responsive[int]) schema.Responsive[int] {
+	if counts.Default != nil {
+		counts.Default = new(min(255, max(1, *counts.Default)))
+	}
+	counts.At = maps.Clone(counts.At)
+	for size, count := range counts.At {
+		counts.At[size] = min(255, max(1, count))
+	}
+	return counts
 }

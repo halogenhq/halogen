@@ -1,19 +1,32 @@
+import { decimalParts, readDigits, shifted } from './format';
+import { trim } from './whitespace';
 import type { Mask } from './contract.gen';
 
 /** A money mask's separators and the digits of its fraction. */
-export type MoneyMask = Extract<Mask, { money: unknown }>['money'];
+type MoneyMask = Extract<Mask, { money: unknown }>['money'];
 
 /**
  * A number as a money mask shows it, with its thousands grouped and its fraction at the mask's precision, such as
  * `1,250,000` or `19.90`. An empty value shows nothing, and text that isn't a number shows as it is.
  */
 export function formatMoney(value: unknown, money: MoneyMask): string {
-    if (value == null || value === '') return '';
-    const number = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(number)) return String(value);
-    const [whole, fraction] = Math.abs(number).toFixed(money.precision).split('.');
-    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, money.thousands);
-    return `${number < 0 ? '-' : ''}${grouped}${fraction ? `${money.decimal}${fraction}` : ''}`;
+    if (value == null) return '';
+    const text = trim(String(value));
+    if (!text) return '';
+    // A small number can arrive in exponential notation even when the user typed a decimal.
+    const match = decimalParts(
+        typeof value === 'number' && text.includes('e')
+            ? value.toLocaleString('en', { useGrouping: false, maximumSignificantDigits: 21 })
+            : text,
+    );
+    if (!match) return String(value);
+    const [, sign, whole, fraction = ''] = match;
+    const { precision } = money;
+    const digits = (whole || '0') + fraction.slice(0, precision).padEnd(precision, '0');
+    const rounded = BigInt(digits) + (fraction[precision] >= '5' ? 1n : 0n);
+    const [integer, decimals] = shifted(String(rounded), precision).split('.');
+    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, money.thousands);
+    return (sign === '-' ? '-' : '') + grouped + (decimals ? money.decimal + decimals : '');
 }
 
 /**
@@ -21,11 +34,10 @@ export function formatMoney(value: unknown, money: MoneyMask): string {
  * an empty input, or the text as typed when it isn't a number, which the server then refuses.
  */
 export function parseMoney(text: string, money: MoneyMask): number | string | null {
-    const typed = text.trim();
+    const typed = trim(text);
     if (typed === '') return null;
     const plain = typed.split(money.thousands).join('').split(money.decimal).join('.');
-    const number = Number(plain);
-    return /^-?\d*\.?\d*$/.test(plain) && Number.isFinite(number) ? number : text;
+    return !plain.startsWith('+') && decimalParts(plain) ? readDigits(plain) : text;
 }
 
 /**

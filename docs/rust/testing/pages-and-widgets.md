@@ -1,6 +1,6 @@
 ---
 title: Test pages, dashboards and widgets
-description: Test a dashboard's widgets and filters, a page's header actions, a schema or record page's form, its uploads and live fields, and render hooks.
+description: Test page access, actions, submitted values and widget data.
 type: how-to
 related:
   - testing/index
@@ -11,7 +11,7 @@ prerequisites:
   - testing/set-up
 ---
 
-Use [both testing preludes](set-up.md#import-the-preludes) to visit a page as each role. Check what the page offers, then exercise the endpoints behind its actions, filters and forms.
+Import [both testing preludes](set-up.md#import-the-preludes) and open the page as each role. Verify the controls the role sees and the response to a direct request.
 
 ## Open a dashboard and read its widgets
 
@@ -37,7 +37,7 @@ Send `call_page_action::<P, A>(input)` as the same user. Both the page and actio
 
 ## Open and save a schema page
 
-Open a schema page with `page::<P>()` and check `Halogen/Pages/Show`. For a refused save, check that `page.hasSubmit` is absent, read `page.submitDenial` and expect `403` from a direct submission.
+Visit the page with `page::<P>()` and assert `Halogen/Pages/Show`. If the role can read the page but can’t save, expect `page.submit` to be absent. Check the reason in `page.submitDenial` and assert that a direct submission returns `403`.
 
 For validation, use the page's data type. Shop imports `Profile` and `ProfilePage` together. The test keeps the staff member's email and submits a blank name from the profile URL.
 

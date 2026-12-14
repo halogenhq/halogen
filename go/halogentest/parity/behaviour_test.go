@@ -74,12 +74,12 @@ func conditions(t testing.TB) []any {
 					form.NewTextInput(&p.Fee),
 					form.NewTagsInput(&p.Tags),
 					form.NewDateTimePicker(&p.PublishedAt),
-					form.NewCallout("A long read").VisibleWhen(form.Field(&p.ReadingTime).Gte(20)),
-					form.NewCallout("Free to read").VisibleWhen(form.Field(&p.Fee).LtField(form.Field(&p.ReadingTime))),
+					form.NewCallout("A long read").VisibleWhen(form.Field(&p.ReadingTime).GTE(20)),
+					form.NewCallout("Free to read").VisibleWhen(form.Field(&p.Fee).LTField(form.Field(&p.ReadingTime))),
 					form.NewTextInput(&p.Keywords).
 						VisibleWhen(form.Field(&p.Title).Contains("Rust").And(form.Field(&p.Tags).CountGt(1))),
 					form.NewTextInput(&p.Slug).
-						VisibleWhen(form.Field(&p.PublishedAt).Gt(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))),
+						VisibleWhen(form.Field(&p.PublishedAt).GT(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))),
 					form.NewTextarea(&p.Excerpt).
 						VisibleWhen(form.Field(&p.Title).StartsWith("Learning").Or(form.Field(&p.Content).Blank())),
 				)

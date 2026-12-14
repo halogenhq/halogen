@@ -164,9 +164,8 @@ type DateRangePicker struct {
 type DateTimePicker struct {
 	FieldBase
 
-	// CloseOnDateSelection is whether picking a date closes the calendar, which it does unless this is
-	// `false`.
-	CloseOnDateSelection *bool `json:"closeOnDateSelection,omitzero"`
+	// WithoutClosingOnDateSelection keeps the calendar open after the user picks a date.
+	WithoutClosingOnDateSelection *bool `json:"withoutClosingOnDateSelection,omitzero"`
 	// DefaultFocusedDate is the date the calendar opens on while the input is empty, as `YYYY-MM-DD`,
 	// rather than today.
 	DefaultFocusedDate *string `json:"defaultFocusedDate,omitzero"`
@@ -265,7 +264,7 @@ type FileUpload struct {
 	// ReorderableWithButtons is whether each file of a reorderable list has buttons that move it up
 	// and down.
 	ReorderableWithButtons *bool `json:"reorderableWithButtons,omitzero"`
-	// WithoutDeleting is whether the user may not remove a file once it is chosen.
+	// WithoutDeleting prevents removing a chosen file.
 	WithoutDeleting *bool `json:"withoutDeleting,omitzero"`
 	// WithoutPasting is whether a file pasted into the drop zone is left alone.
 	WithoutPasting *bool `json:"withoutPasting,omitzero"`
@@ -389,15 +388,14 @@ type ImageDimensions struct {
 type KeyValue struct {
 	FieldBase
 
-	// Addable is whether the user may add rows, which they may unless this is `false`.
-	Addable *bool `json:"addable,omitzero"`
-	// Deletable is whether the user may delete rows, which they may unless this is `false`.
-	Deletable *bool `json:"deletable,omitzero"`
-	// EditableKeys is whether the user may change the keys of the rows that are there, which they may
-	// unless this is `false`.
-	EditableKeys *bool `json:"editableKeys,omitzero"`
-	// EditableValues is whether the user may change the values, which they may unless this is `false`.
-	EditableValues *bool `json:"editableValues,omitzero"`
+	// WithoutAdding prevents adding to the list.
+	WithoutAdding *bool `json:"withoutAdding,omitzero"`
+	// WithoutDeleting prevents deleting from the list.
+	WithoutDeleting *bool `json:"withoutDeleting,omitzero"`
+	// WithoutEditingKeys locks the keys of existing rows.
+	WithoutEditingKeys *bool `json:"withoutEditingKeys,omitzero"`
+	// WithoutEditingValues locks row values.
+	WithoutEditingValues *bool `json:"withoutEditingValues,omitzero"`
 	// KeyLabel is the heading of the keys' column. The renderer's default is the catalog's.
 	KeyLabel *string `json:"keyLabel,omitzero"`
 	// KeyPlaceholder is text shown in an empty key input.
@@ -548,9 +546,8 @@ type Select struct {
 	// CreateOptionForm is whether the user may create a related record in a modal, through the related
 	// resource's form.
 	CreateOptionForm *bool `json:"createOptionForm,omitzero"`
-	// DisableOptionsWhenSelectedInSiblingRepeaterItems is whether, in a list's items, the options that
-	// another item of the list chose are shown but can't be chosen.
-	DisableOptionsWhenSelectedInSiblingRepeaterItems *bool `json:"disableOptionsWhenSelectedInSiblingRepeaterItems,omitzero"`
+	// DistinctSiblingOptions disables choices taken by other items in the list.
+	DistinctSiblingOptions *bool `json:"distinctSiblingOptions,omitzero"`
 	// DisabledOptions is the values of the options that are shown but can't be chosen.
 	DisabledOptions []string `json:"disabledOptions,omitzero"`
 	// EditOptionForm is whether the user may edit the chosen related record in a modal, through the
@@ -700,9 +697,9 @@ type Textarea struct {
 	Autosize *bool `json:"autosize,omitzero"`
 	// Cols is how many characters wide the input is. Without it, the input fills its column.
 	Cols *int `json:"cols,omitzero"`
-	// DisableGrammarly is whether the input asks Grammarly's extension to leave it alone, as for code
+	// WithoutGrammarly is whether the input asks Grammarly's extension to leave it alone, as for code
 	// or a log.
-	DisableGrammarly *bool `json:"disableGrammarly,omitzero"`
+	WithoutGrammarly *bool `json:"withoutGrammarly,omitzero"`
 	// MaxLength is the most characters the value may have.
 	MaxLength *int64 `json:"maxLength,omitzero"`
 	// MinLength is the fewest characters the value may have.
