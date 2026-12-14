@@ -1,4 +1,7 @@
-package samples
+// Package ownership runs the resources of the Go edition's page "Assign
+// tenant ownership to records" apart from the other samples, since the tables
+// it migrates need a test database of its own.
+package ownership
 
 import (
 	"strings"
