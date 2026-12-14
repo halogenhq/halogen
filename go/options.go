@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -386,7 +387,7 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 		}
 		return nil
 	}
-	list, ok := inputAt(inputs, column, OperationEdit)
+	list, ok := upload.InputAt(inputs, column, schema.OperationEdit)
 	if !ok || list.Items == nil {
 		return nil
 	}

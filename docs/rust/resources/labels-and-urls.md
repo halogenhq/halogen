@@ -13,444 +13,147 @@ prerequisites:
 filament: Resource navigation
 ---
 
-Choose how a resource names its records and its pages, where its routes live and where its item sits in the navigation, while its typed links keep working.
-
-Start with a [registered resource](create-a-resource.md). [The route naming rule](../reference/routes.md) defines the words from which Halogen derives IDs and labels.
+A [registered resource](create-a-resource.md) speaks in the words your team uses. The name of its records, the title of one record and its [route](../reference/routes.md) are each set on their own.
 
 ## Set the record labels
 
-Override each name that differs from the model's derived name:
+Shop lists its users as **Team** at `/admin/team`. One user is a team member, titled by their name, and `TeamPolicy` lets admins manage the team but never delete themselves.
 
-```rust,standalone_crate {title="src/admin/resources/team.rs"}
-# use app::*;
-use halogen::Icon;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/1]{meta='title="src/admin/resources/team.rs"'}
 
-use crate::models::User;
+The model labels word page headings, buttons, palette commands and messages. A literal `model_label` gives the plural unless you set `plural_model_label`, and the plural gives the navigation label unless you set that as well.
 
-#[halogen::resource(
-    model = User,
-    policy = TeamPolicy,
-    slug = "team",
-    model_label = "team member",
-    plural_model_label = "team",
-    navigation_label = "Team",
-    navigation_icon = Icon::UserCog,
-    record_title_attribute = User::name
-)]
-impl TeamResource {
-    fn form(form: Form<User>) -> Form<User> {
-        form.components((TextInput::new(User::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<User>) -> Table<User> {
-        table.columns((TextColumn::new(User::name).sortable().searchable(),))
-    }
-}
-
-/// Only an admin manages the team.
-pub struct TeamPolicy;
-
-#[policy]
-impl TeamPolicy {
-    pub fn view_any(user: &User) -> bool {
-        user.is_admin()
-    }
-
-    pub fn create(user: &User) -> bool {
-        user.is_admin()
-    }
-
-    pub fn update(user: &User, _member: &User) -> bool {
-        user.is_admin()
-    }
-
-    pub fn delete(user: &User, member: &User) -> bool {
-        user.is_admin() && user.id != member.id
-    }
-}
-# fn main() {}
-```
-
-The labels supply headings, buttons, notifications and palette commands. A `model_label` also gives the plural and the navigation label unless you set them, and a `plural_model_label` gives the navigation label.
-
-Each label is words or a key of one of your [catalogs](../panels/languages.md#label-your-own-fields-from-a-catalog), such as `model_label = ShopText::TeamMember`, which resolves in the request's locale. Halogen derives nothing from a key's message, so a model label from a catalog needs `plural_model_label`, and a plural from one needs `navigation_label`. The macro refuses to compile without them:
+A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) such as `ShopText::TeamMember` is translated on each request, so nothing can be derived from it. A translated singular needs its plural, and a translated plural needs its navigation label. Leaving out the plural fails to compile:
 
 ```text
 a model label from a catalog derives no plural: give `plural_model_label` too
 ```
 
-| Model | Slug | Model label | Navigation label |
+Without labels, the model's name gives all of them.
+
+| Model | Derived slug | Singular | Navigation |
 |---|---|---|---|
 | `Customer` | `customers` | customer | Customers |
 | `OrderItem` | `order-items` | order item | Order Items |
 | `Category` | `categories` | category | Categories |
 
-Words split where a lowercase letter meets a capital and at acronym boundaries, and digits join the word before them. English pluralization changes the last word: `Person` gives `people`, and `Media` stays `media`. `HttpLog` and `HTTPLog` both give `http-logs`, so declare the labels when an acronym should read **HTTP**. Rust spells OAuth identifiers `Oauth*`, so `OauthClient` derives `oauth-clients`.
+The name splits into words before a capital that follows a lowercase letter, and at the end of an acronym. A digit stays with the word before it. The last word takes its English plural, so `Person` gives `people` and `Media` stays `media`. `HTTPLog` and `HttpLog` both give `http-logs`; set the labels yourself to keep **HTTP** in capitals.
 
 ## Arrange navigation
 
-| Argument | Effect |
+The resource's arguments place its item in the sidebar.
+
+| Argument | Controls |
 |---|---|
-| `navigation_icon`, `navigation_active_icon` | Typed icons for the item and for the item of the open page. |
-| `navigation_group` | A value of the panel's labelled group type. |
-| `navigation_sort` | Lowest positions first, then the order of registration. |
-| `navigation_parent_item` | The resource whose item holds this one. |
-| `navigation = false` | Routes without a navigation item. |
+| `navigation_icon`, `navigation_active_icon` | The icon at rest and while active |
+| `navigation_group` | The labelled group of the panel it sits in |
+| `navigation_sort` | Its position: lower comes first, and a tie keeps registration order |
+| `navigation_parent_item` | The resource it sits under |
+| `navigation = false` | No item, with the routes kept |
 
-Categories, for example, sit beneath products:
+Shop puts categories under products in `Department::Catalog`. The parent opens while its child's page is active.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::Icon;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
 
-use crate::admin::Department;
-use crate::admin::resources::ProductResource;
-use crate::models::{Category, CategoryPolicy};
-
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    simple,
-    navigation_icon = Icon::FolderTree,
-    navigation_active_icon = Icon::FolderOpen,
-    navigation_group = Department::Catalog,
-    navigation_parent_item = ProductResource,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-#     fn form(form: Form<Category>) -> Form<Category> {
-#         form.components((TextInput::new(Category::name).required(),))
-#     }
-#
-#     fn table(table: Table<Category>) -> Table<Category> {
-#         table.columns((TextColumn::new(Category::name),))
-#     }
-    // …
-}
-# fn main() {}
-```
-
-The item shows to the users whom `view_any` lets in. Hiding the item removes neither its routes nor their authorization. [Navigation](../panels/navigation.md) covers the panel's own items and groups.
+The [navigation](../panels/navigation.md) shows the item to a user whose policy allows `view_any`. Hiding the item doesn't touch its routes, which the policy still authorizes.
 
 ## Count work on the item [#show-a-badge-on-the-item]
 
-Return an optional badge, counted with the resource's scoped query, so that the count holds only the records the user reaches:
+The orders item counts the processing orders in `navigation_badge`. It starts from `Self::scoped_query(user)?`, so the count takes in only the orders that user can reach. A count above zero shows as a warning badge, and zero returns `None`, which shows none.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{Badge, Color};
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/4]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    /// The orders paid for and waiting to be packed, when there are any.
-    async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
-        let waiting = Self::scoped_query(user)?
-            .filter(Order::status.eq(OrderStatus::Processing))
-            .count()
-            .await?;
-        Ok((waiting > 0).then(|| Badge::new(waiting).color(Color::Warning)))
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The badges load after the page, so a slow count never holds the page back. A cluster's members show their badges in the cluster's sub-navigation. A [nested resource's](nested-resources.md#count-records-on-the-parents-sub-navigation) badge takes the parent record as well as the user, and shows on its item of the parent record's sub-navigation.
+Badges load after the page does. In a cluster, they show in its sub-navigation. A [nested resource's badge](nested-resources.md#count-records-on-the-parents-sub-navigation) takes the parent record as well and shows under it.
 
 ## Name individual records
 
-`record_title_attribute` names the column that titles a record and that pickers search; without it, the route key titles the record. A `record_title` function composes the title from the record when one column doesn't tell records apart:
+`record_title_attribute` names the column that titles a record and that the column pickers search. Without it, the route key titles the record. An order stays searchable by its number while `record_title` adds the customer's name to the title it shows.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/5]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, User};
+The title function is synchronous and reads the customer that `query` loads. A save can hand back an order whose relations aren't loaded: `try_loaded()` then gives `None`, and the toast names the order by its number.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    /// Each order reads with its customer, whom its title names.
-    fn query(query: Builder<Order>, _user: &User) -> Builder<Order> {
-        query.with(Order::customer)
-    }
-
-    /// "Order #10263 for Olivia Martin".
-    fn record_title(order: &Order) -> String {
-        match order.customer.try_loaded() {
-            Some(customer) => format!("Order #{} for {}", order.number, customer.name),
-            None => format!("Order #{}", order.number),
-        }
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Each record that a page sends carries its title, so the edit and View pages' headings, breadcrumbs and browser tabs, a row action's confirmation, the saved toast and a bulk action's outcome name the order and its customer. The attribute stays the column that pickers search.
-
-`record_title` reads the record as the page loaded it, and isn't `async`: load what it names in the resource's `query`, as the sample loads the customer. A record that a save returns carries no loaded relations, so the saved toast falls back as the sample's `None` arm does. A relation manager's records take their titles from the related model's resource, so declaring `record_title` on a manager is a compile error.
+A record's title also shows in headings, browser tabs, breadcrumbs, confirmations and bulk results. A relation manager titles its records with the related resource's title, and a `record_title` on a manager fails to compile.
 
 ## Word the page headings
 
-A page's title, heading and last breadcrumb come from the catalog, such as `resources.pages.create.title`, over the resource's labels and the record's title. A `page_heading` function words them for one page, for the user, and for the record of an edit or View page:
+Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. `page_heading` words it yourself: here the list reminds the team when orders ship, and a shipped order's edit page says that it has left.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::HeadingPage;
-use halogen::form::{Form, TextInput};
-use halogen::schema::PageHeading;
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+The hook returns a `PageHeading`, and each field it sets replaces one part of the page.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    /// The list says when the team ships, and a shipped order's edit page says it has left.
-    fn page_heading(page: HeadingPage<'_, Order>, _user: &User) -> laravel::Result<PageHeading> {
-        Ok(match page {
-            HeadingPage::Index => PageHeading {
-                subheading: Some("Paid orders ship within two working days.".into()),
-                ..PageHeading::default()
-            },
-            HeadingPage::Edit(order) if order.status == OrderStatus::Shipped => PageHeading {
-                subheading: Some("This order has shipped: a change reaches the customer's receipt only.".into()),
-                ..PageHeading::default()
-            },
-            _ => PageHeading::default(),
-        })
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-| `PageHeading` field | Replaces |
+| Field of `PageHeading` | Effect |
 |---|---|
-| `title` | The browser tab's title, and the heading unless `heading` is set. |
-| `heading` | The heading above the page. |
-| `subheading` | The line under the heading, which pages have none of by default. |
-| `breadcrumb` | The page's own breadcrumb, the last of the trail. |
+| `title` | The browser title, and the heading unless `heading` is set |
+| `heading` | The visible heading |
+| `subheading` | A line below the heading |
+| `breadcrumb` | The [last breadcrumb](../panels/breadcrumbs.md) |
 
-A field left `None` keeps the page's default, and `PageHeading::default()` keeps them all. `HeadingPage` is `Index`, `Create`, `Edit(&record)` or `View(&record)`, with the record typed as the resource's model. The function may be `async` when the words come from a query, and runs on every visit to the page. A relation manager has no pages of its own, so declaring `page_heading` on a manager is a compile error. [Breadcrumbs](../panels/breadcrumbs.md) covers the rest of the trail.
+A field left `None` keeps its default. The hook takes the page as a `ResourcePage`, the type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`. A hook that takes a `RecordLessPage` instead words the list and the create page alone. It runs on every visit, takes the user and may be async. A relation manager has no page of its own, so it can't declare one.
 
 ## Register a resource twice [#register-a-configured-resource]
 
-A configuration registers one resource more than once in a panel, each registration with its own slug, labels, query scope and create page. Declare a type that implements `ResourceConfiguration` and `Default`, whose default value configures the registration that `Panel::resource` adds, and name it with the `configuration` argument:
+One orders table serves two routes. `OrderList::All` is the default, and `OrderList::Packing` lists the processing orders at `packing-queue`, with no create page. The enum implements `ResourceConfiguration`, and the resource attribute names it.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::ResourceConfiguration;
-use halogen::form::{Form, TextInput};
-use halogen::i18n::Label;
-use halogen::table::{Table, TextColumn};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/7]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+Each method of the configuration overrides one part of the resource for its registration.
 
-/// The lists of orders: every order, and the packing queue, the orders paid for and waiting to be
-/// packed, which no order starts in.
-#[derive(Default)]
-pub enum OrderList {
-    #[default]
-    All,
-    Packing,
-}
+| Configuration method | Default |
+|---|---|
+| `slug` | The resource's URL segment |
+| `model_label`, `plural_model_label` | The resource's singular and plural |
+| `navigation_label` | The resource's navigation label |
+| `has_create_page` | `true`. With `false`, the list offers no creation, and Create and Store answer `404`. |
 
-impl ResourceConfiguration for OrderList {
-    fn slug(&self) -> Option<&str> {
-        match self {
-            Self::All => None,
-            Self::Packing => Some("packing-queue"),
-        }
-    }
+`query` and `page_heading` may take the configuration as their third argument. The panel's module brings `OrderList` and `OrderResource` into scope, registers the default with `resource` and the packing queue with `configured_resource`.
 
-    fn plural_model_label(&self) -> Option<Label> {
-        match self {
-            Self::All => None,
-            Self::Packing => Some("orders to pack".into()),
-        }
-    }
+::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 
-    fn navigation_label(&self) -> Option<Label> {
-        match self {
-            Self::All => None,
-            Self::Packing => Some("Packing queue".into()),
-        }
-    }
+`packing_queue` links to that registration's list with `configured_url`, and `configured_url_in::<P>` does the same in another panel. `url` and `scoped_query` use the default configuration.
 
-    fn has_create_page(&self) -> bool {
-        matches!(self, Self::All)
-    }
-}
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    configuration = OrderList,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn query(query: Builder<Order>, _user: &User, list: &OrderList) -> Builder<Order> {
-        match list {
-            OrderList::All => query,
-            OrderList::Packing => query.filter(Order::status.eq(OrderStatus::Processing)),
-        }
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).sortable().searchable(),))
-    }
-}
-# fn main() {}
-```
-
-| `ResourceConfiguration` method | Changes | Default |
-|---|---|---|
-| `slug` | The registration's URL segment, in kebab case | The resource's slug |
-| `model_label`, `plural_model_label` | The names of one record and of many, which the navigation label follows unless set | The resource's labels |
-| `navigation_label` | The navigation item's label | The resource's |
-| `has_create_page` | Whether the registration creates records: without one, its list offers no create, and its create page and its store answer `404` | `true` |
-
-`query` and `page_heading` take the registration's configuration third, as `query` does here, to narrow its records and word its pages. Add the default registration with `resource` and each other one with `configured_resource`, over a resource that `with_configuration` builds:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use halogen::ResourceConfiguration;
-# use halogen::form::{Form, TextInput};
-# use halogen::table::{Table, TextColumn};
-# use crate::models::{Order, OrderPolicy};
-# #[derive(Default)]
-# pub enum OrderList {
-#     #[default]
-#     All,
-#     Packing,
-# }
-# impl ResourceConfiguration for OrderList {
-#     fn slug(&self) -> Option<&str> {
-#         match self {
-#             Self::All => None,
-#             Self::Packing => Some("packing-queue"),
-#         }
-#     }
-# }
-# #[halogen::resource(model = Order, policy = OrderPolicy, configuration = OrderList)]
-# impl OrderResource {
-#     fn form(form: Form<Order>) -> Form<Order> {
-#         form.components((TextInput::new(Order::number).required(),))
-#     }
-#     fn table(table: Table<Order>) -> Table<Order> {
-#         table.columns((TextColumn::new(Order::number),))
-#     }
-# }
-use halogen::{Panel, ResourcePage};
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .resource::<OrderResource>()
-        .configured_resource(OrderResource::with_configuration(OrderList::Packing))
-}
-
-/// The URL of the packing queue's list, at `packing-queue` under the panel's path.
-pub fn packing_queue() -> laravel::Result<String> {
-    OrderResource::configured_url(&OrderList::Packing, ResourcePage::Index)
-}
-# fn main() {}
-```
-
-Each registration has its own pages, navigation item and routes, and a save redirects within the registration it came through. `configured_url` links to one of them, and `configured_url_in::<P>` to its pages in the panel `P`, while the typed `url` and `scoped_query` belong to the default registration. The first registration of a type stands for it where the type names it: a `NavigationItem::resource` item, a relationship's link and the global search, which finds each record once. The form, the table and the infolist are the resource's in every registration.
-
-The panel refuses to boot when a configuration's slug isn't in kebab case or is another registration's. A nested resource lives under its parent record's pages, so it takes no `configuration`.
+Each registration has routes and a navigation item of its own, and a save stays in the registration it came from. The form, table and infolist are shared. Navigation by type and relationship links go to the first registration, and so does global search, which shows each record once.
 
 ## Choose valid route segments
 
-An explicit `slug` is lowercase ASCII letters and digits joined by single dashes. The macro checks declared and derived resource slugs as it compiles, and a name outside ASCII must declare a valid slug. The panel's boot checks the slugs again, those of resources that configuration supplies included, and refuses two routes at one path.
+A slug is lowercase ASCII letters and digits, joined by single dashes. The macro checks both derived and explicit slugs, so a name in another script needs an explicit one. The boot check covers configured slugs and refuses two registrations on one path.
 
-The model's route key is the record's segment: products use their slugs and orders their numbers. A key that doesn't parse answers `404`. A tenant or a cluster adds its own prefix to the URL, so use [typed links](linking.md) rather than writing the paths out.
+A record's segment is its model's route key: products use their slugs and orders their numbers. A key that doesn't parse answers `404`. [Typed links](linking.md) add the tenant's and the cluster's prefixes.
 
-The wire keys that come from labels are separate from slugs: relation groups and URL, client and notification actions split their labels into words and join them with dashes, so **View on blog** is `view-on-blog`. [Panel languages](../panels/languages.md) covers catalog labels and their overrides.
+Relation groups and URL, client and notification actions take keys of their own from their labels, so **View on blog** gives `view-on-blog`.
 
 ## Avoid reserved paths [#avoid-the-panels-own-paths]
 
-The panel's own routes sit at the root of its path, beside the resources, pages and clusters. A fixed segment wins over a slug whatever the method, so a resource at one of them would answer the panel's route, or a `405` for a method that route doesn't take. The panel refuses to boot instead:
+The panel's fixed routes win over a resource's, even for a method they don't accept. A resource on one of their paths would reach the wrong route or answer `405`, so the boot check refuses it:
 
 ```text
 CustomerResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 ```
 
-These first segments belong to the panel:
+These first segments are taken.
 
-| Area | Segments |
+| Area | Reserved first segments |
 |---|---|
-| Signing in and the account | `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
-| The panel's own endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
-| Integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients` |
+| Account | `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
+| Panel endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
+| Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients` |
 
-The login, registration and password reset pages take the slugs that the panel sets for them, `login`, `register`, `forgot-password` and `reset-password` unless configured otherwise. The activity log and billing take the segments of their pages once the panel turns them on, and a home dashboard's endpoints take `actions` and `fields`. A tenant's own slug sits at the same root, so a page that registers tenants checks it with [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md), which also holds `new` and `manifest.webmanifest`.
+The account pages take their configured paths, `login`, `register`, `forgot-password` and `reset-password` by default. The activity log and billing take theirs once enabled, and a home dashboard takes `actions` and `fields`. [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md) checks a tenant's slug against these, and against `new` and `manifest.webmanifest` too.
 
-Under a record, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` belong to built-in routes, so record pages and nested resources take other segments, and a nested resource's slug isn't `create` either.
+Below a record, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` are taken, and a nested resource can't use `create` either.
 
-A slug that configuration supplies at run time fails the boot when it breaks the naming rule:
+The boot check also covers names that only exist at run time, such as a store's slug, which the macro can't see:
 
 ```text
 ReportsPage's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: give it one that is
 ```
 
-Declare a segment such as `http-logs`. The same check covers the slugs of stores that the macro can't resolve.
+`http-logs` fixes that one.
 
 ## Join a cluster [#put-the-resource-in-a-cluster]
 
-`cluster = SettingsCluster` adds the cluster's path, breadcrumb and navigation. A configured registration's slug sits under the cluster's path too. A nested resource already belongs beneath its parent and can't also join a cluster. [Clusters](../panels/clusters.md) covers declaring and registering them.
+`cluster = SettingsCluster` puts the resource in the [cluster](../panels/clusters.md), whose path, breadcrumb and navigation it takes. Configured registrations take the cluster's prefix too. A nested resource lives under its parent, so it takes neither a cluster nor a configuration.
 
 ## See also
 

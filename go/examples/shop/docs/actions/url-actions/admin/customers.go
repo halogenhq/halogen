@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/form"
 
 	"shop/models"
 )
@@ -27,7 +28,7 @@ func NewOrder(orders *halogen.Resource[models.Order, models.User]) *action.URLAc
 	return action.NewURLAction[models.Customer]("New order").
 		Icon("shopping-cart").
 		URLFunc(func(ctx context.Context, customer *models.Customer) (string, error) {
-			return orders.CreateURL(ctx, func(data *halogen.FormData[models.Order]) {
+			return orders.CreateURL(ctx, func(data *form.FormData[models.Order]) {
 				data.Set(&data.Record().CustomerID, customer.ID)
 				data.Set(&data.Record().ShippingCountry, customer.Country)
 			})

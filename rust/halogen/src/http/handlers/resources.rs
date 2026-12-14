@@ -24,15 +24,15 @@ use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_b
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
 use crate::resource::{
-    FormRecord, HeadingPage, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage,
-    SavedRecord, TableQuery, Update, key_segment,
+    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, SavedRecord, TableQuery, Update,
+    key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{EMPTY_OPTION, FilterValue, LazyStates, TAB};
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
-use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource, ResourcePage};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
 /// with what the user may do to each, its header's actions with what each is for the user, its
@@ -56,7 +56,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let resource = Arc::clone(panel.find(&slug)?);
     match request.user::<U>().await? {
         Some(user) => list(&panel, user, resource, &request, Props::new()).await,
-        None if panel.guest_access => guest_list(&panel, resource, &request).await,
+        None if panel.auth.guest_access => guest_list(&panel, resource, &request).await,
         None => Err(laravel::abort(401)),
     }
 }
@@ -114,7 +114,7 @@ pub(super) async fn list<U: PanelUser>(
         true => record_modal_prop(panel, &user, &resource, query_string),
         false => inertia::null(),
     };
-    let heading = heading_prop(&user, &resource, HeadingPage::Index);
+    let heading = heading_prop(&user, &resource, ResourcePage::Index);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty()).await?;
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
@@ -559,7 +559,11 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
 
 /// What the page `page` of `resource` shows above its content in place of its defaults for `user`,
 /// as the resource's `page_heading` sets it.
-fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: HeadingPage<'static>) -> Prop {
+fn heading_prop<U: PanelUser>(
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    page: ResourcePage<'static, crate::ErasedRecord<'static>>,
+) -> Prop {
     let (user, resource) = (user.clone(), Arc::clone(resource));
     inertia::lazy(async move || resource.navigation().page_heading(&user, page).await)
 }
@@ -688,7 +692,7 @@ async fn create_page<U: PanelUser>(
     let (schema, access, schema_prop) = once_schema(panel, &*resource, with_form(&*resource, &user, form).await?)?;
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
-    let heading = heading_prop(&user, &resource, HeadingPage::Create);
+    let heading = heading_prop(&user, &resource, ResourcePage::Create);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true).await?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
@@ -755,7 +759,7 @@ async fn store_record<U: PanelUser>(
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, input, &related, panel.database_transactions)
+        .store(user, input, &related, panel.writes.database_transactions)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -769,7 +773,7 @@ async fn store_record<U: PanelUser>(
         Redirect::to(match (query.another, saved.redirect.clone()) {
             (true, _) => panel.url(&format!("/{slug}/create")),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(panel, slug, &saved, panel.create_page_redirect),
+            (false, None) => saved_url(panel, slug, &saved, panel.writes.create_page_redirect),
         })
     })
 }
@@ -785,7 +789,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let user = match request.user::<U>().await? {
         Some(user) => user,
-        None if panel.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
+        None if panel.auth.guest_access => return guest_record_page(&panel, panel.find(&slug)?, &key, &request).await,
         None => return Err(laravel::abort(401)),
     };
     let resource = &panel.resource_at(&user, &slug).await?;
@@ -938,8 +942,8 @@ async fn record_page<U: PanelUser>(
         }
     }
     let (component, page) = match operation {
-        Operation::View => (PageComponent::ResourcesView, RecordPage::View),
-        _ => (PageComponent::ResourcesEdit, RecordPage::Edit),
+        Operation::View => (PageComponent::ResourcesView, Operation::View),
+        _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
     if operation == Operation::Edit {
         props = props.with(
@@ -950,22 +954,25 @@ async fn record_page<U: PanelUser>(
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
     let location = match page {
-        RecordPage::View => Location::Record(WidgetPage::View, key.to_owned()),
-        RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
+        Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
+        _ => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
     let widgets = resource_props(panel, user, resource, location, query_string).await?;
     if !resource.navigation().sub_navigation().is_empty() {
         let active = match page {
-            RecordPage::View => ActivePage::View,
-            RecordPage::Edit => ActivePage::Edit,
+            Operation::View => ActivePage::View,
+            _ => ActivePage::Edit,
         };
         if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
             props = props.with("subNavigationBadges", badges);
         }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
         let items = inertia::lazy(async move || {
-            let owner = resource.authorization().owner(&user, &key, page).await?;
-            sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
+            let owner = resource
+                .authorization()
+                .owner(&user, ResourcePage::of_record(page, &key))
+                .await?;
+            sub_navigation(&panel, &user, &*resource, &owner, &key, active).await
         });
         props = props.with("subNavigation", items);
     } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
@@ -974,12 +981,14 @@ async fn record_page<U: PanelUser>(
     if resource.navigation().has_record_headings() {
         let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
         let heading = inertia::lazy(async move || {
-            let owner = resource.authorization().owner(&user, &key, page).await?;
-            let page = match page {
-                RecordPage::View => HeadingPage::View(owner.record()),
-                RecordPage::Edit => HeadingPage::Edit(owner.record()),
-            };
-            resource.navigation().page_heading(&user, page).await
+            let owner = resource
+                .authorization()
+                .owner(&user, ResourcePage::of_record(page, &key))
+                .await?;
+            resource
+                .navigation()
+                .page_heading(&user, ResourcePage::of_record(page, &owner))
+                .await
         });
         props = props.with("heading", heading);
     }
@@ -1151,7 +1160,7 @@ fn once_schema<U: PanelUser>(
     if let Some(cluster) = resource.identity().cluster() {
         schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
     }
-    schema.table.live = match panel.broadcasting {
+    schema.table.live = match panel.http.broadcasting {
         true => Some(schema.table.live.unwrap_or_default()),
         false => None,
     };
@@ -1362,14 +1371,14 @@ async fn update_record<U: PanelUser>(
         let updated = resource
             .writes()
             .ok_or_else(|| laravel::abort(404))?
-            .update(user, key, input, &related, panel.database_transactions)
+            .update(user, key, input, &related, panel.writes.database_transactions)
             .await;
         return precognition::respond(updated);
     }
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, input, &related, panel.database_transactions)
+        .update(user, key, input, &related, panel.writes.database_transactions)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.
@@ -1396,7 +1405,7 @@ async fn update_record<U: PanelUser>(
         Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
             (true, _) => saved_url(panel, slug, &saved, RedirectPage::Edit),
             (false, Some(redirect)) => redirect,
-            (false, None) => saved_url(panel, slug, &saved, panel.edit_page_redirect),
+            (false, None) => saved_url(panel, slug, &saved, panel.writes.edit_page_redirect),
         })
     })
 }
@@ -1502,7 +1511,7 @@ pub(super) fn respond_with<U: PanelUser, T>(
         Err(error) => error,
     };
     let status = error.status();
-    let notifications = &panel.error_notifications;
+    let notifications = &panel.notifications.errors;
     let toast = match status {
         StatusCode::NOT_FOUND => notifications.toast(status, || panel.trans("resources.missing", &[])),
         status if status.is_server_error() => notifications

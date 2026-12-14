@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/notification"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -22,7 +23,7 @@ func TellSoldOut(ctx context.Context, product *models.Product) error {
 	for i := range admins {
 		recipients[i] = &admins[i]
 	}
-	soldOut := halogen.NewNotification(product.Name + " sold out").Status(halogen.StatusDanger)
+	soldOut := halogen.NewNotification(product.Name + " sold out").Status(schema.StatusDanger)
 
 	return notification.Queue(ctx, soldOut, recipients...)
 }
@@ -34,7 +35,7 @@ func TellSoldOut(ctx context.Context, product *models.Product) error {
 // SoldOutNotification is the earbuds' sold-out notice, as the bell stores
 // it.
 func SoldOutNotification() *halogen.Notification {
-	return halogen.NewNotification("Pulse Sport Earbuds sold out").Status(halogen.StatusDanger)
+	return halogen.NewNotification("Pulse Sport Earbuds sold out").Status(schema.StatusDanger)
 }
 
 //#endregion notifications/database/7

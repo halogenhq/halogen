@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { http, HttpResponseError } from '@inertiajs/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     BlockInvalid,
     editorUrl,
@@ -10,6 +10,11 @@ import {
     storedBlockPreview,
     withImageSources,
 } from './rich-content';
+import { trackRequests } from './writes';
+
+beforeAll(() => {
+    trackRequests();
+});
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));

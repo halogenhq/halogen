@@ -13,192 +13,57 @@ prerequisites:
 filament: Action
 ---
 
-Add a **Cancel order** action that checks the order policy, changes the status and reports success. Start with a registered resource and its [authorization rules](../concepts/authorization.md).
+Put **Cancel order** on open orders. Ask the user to confirm, check the [order policy](../concepts/authorization.md) and show the order number after the write. Start with a registered `OrderResource`.
 
 ## Generate the action
+
+Generate a record action for the orders resource.
 
 ```shell
 laravel make:halogen-action CancelOrder --resource OrderResource
 ```
 
-The command writes an action module and test, then prints the registration to add. `--bulk` generates a bulk action; `--page PageType` targets a page instead. Add `--input` for a typed modal input. [Console commands](../reference/commands.md) lists the generator flags.
+The [generator](../reference/commands.md) writes a module and a test and prints the registration. Use `--input` for a modal with fields, `--bulk` for a selection or `--page PageType` for a page action.
 
 ## Write what it does
 
-Use `Action<OrderResource>` to bind cancellation to the orders resource:
+Derive `Action` on `CancelOrder` to get the ID `cancel-order` and the label **Cancel order**. Implement `Action<OrderResource>` to tie the handler to this resource's user and model.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/write_an_action.rs#actions/write-an-action/2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+`Input = ()` leaves the confirmation free of fields. `definition` explains what cancellation means and limits the trigger to open orders. `authorize` converts the Boolean result of `OrderPolicy::update` to `Access`. A policy that returns `Access` directly can supply a denial reason.
 
-/// Calls off an order that hasn't left the warehouse.
-#[derive(Action)]
-pub struct CancelOrder;
-
-impl Action<OrderResource> for CancelOrder {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition
-            .icon(Icon::CircleX)
-            .color(Color::Danger)
-            .requires_confirmation()
-            .modal_description(
-                "The customer gets no parcel, and the order leaves the open tabs.",
-            )
-            .visible_with(|order: &Order| order.status.is_open())
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::update(user, order).into())
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order.update().status(OrderStatus::Cancelled).await?;
-        Ok(ActionResult::success(format!(
-            "Order #{} cancelled.",
-            order.number
-        )))
-    }
-}
-# fn main() {}
-```
-
-The derive supplies the ID `cancel-order` and label **Cancel order**. `Input = ()` needs no fields. `definition` configures the trigger and confirmation, `authorize` checks the user and record, and `handle` performs the write.
-
-Keep access decisions in `authorize`, even when `visible_with` also hides closed orders. A direct request reaches the same checks. A policy returning `bool` converts to `Access`; an `Access` denial can carry a message.
+`handle` receives a mutable order. It propagates a failed update with `?` and returns a success toast only after the update succeeds.
 
 ## List it on the resource
 
-Return the resource's row action list with cancellation registered:
+Export `CancelOrder` from `crate::admin::actions` and bring it into scope beside `MarkAsShipped`. This function spells out `Actions<OrderResource>` on both sides so you can see which resource owns the menu.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::{Action, ActionDefinition, ActionResult};
-# use laravel::auth::Access;
-# use crate::models::{Order, User};
-# #[derive(Action)]
-# pub struct CancelOrder;
-# impl Action<OrderResource> for CancelOrder {
-#     type Input = ();
-#     fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-#         definition
-#     }
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
+::include[../../../rust/examples/shop/src/docs/actions/write_an_action.rs#actions/write-an-action/3]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::admin::actions::MarkAsShipped;
-use crate::admin::resources::OrderResource;
-
-fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
-    actions.add::<MarkAsShipped>().group(
-        ActionGroup::new()
-            .add::<CancelOrder>() // [!code ++]
-            .add::<EditAction>()
-            .add::<DeleteAction>(),
-    )
-}
-# fn main() {}
-```
-
-Inside the resource impl, the signature uses `Actions<Self>`. Declaring `record_actions` replaces its defaults, so include Edit and Delete when the team needs them. The compiler checks each action's resource type. Other placements use the lists in [Place actions on pages](placing-actions.md).
+Put the function in the resource implementation, where you can use `Actions<Self>` and omit the import of `OrderResource` itself. Declaring `record_actions` replaces the defaults. The group keeps **Edit** and **Delete** alongside cancellation. Shipping stays outside the menu.
 
 ## Check what a run accepts [#what-a-run-checks]
 
-The endpoint resolves the record within scope, checks authorization, visibility and disabled state, then requires any password confirmation and applies the action's rate limit. Invalid modal input returns `422`; an inaccessible key returns `404`; a refused operation returns `403`.
+A run outside the resource scope returns `404`. The server checks authorization, visibility and disabled state even on a direct request. A refusal returns `403`. Password confirmation and rate limiting precede input validation. Invalid fields return `422`.
 
-With panel write transactions enabled, the record is reloaded and locked before authorization repeats and the handler runs. Propagate application failures with `?` so the transaction can roll back. Successful record actions dispatch `ActionRan` for changes to the resource's form columns.
+With write transactions enabled, Halogen reloads and locks the order, then checks access again before calling the handler. Propagate failures so the transaction can roll back. Changes to resource form columns on a successful record action produce `ActionRan`.
 
 ## Serve several resources of one model
 
-A generic implementation can serve several order resources with the same user type:
+To share the implementation, bind `R` to `ModelResource<Model = Order, User = User>`. This variant keeps the open-order check and returns a fixed message. Add `requires_confirmation` to its definition if you want the same review step.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, ModelResource};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/actions/write_an_action.rs#actions/write-an-action/4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
-
-#[derive(Action)]
-pub struct CancelOrder;
-
-impl<R: ModelResource<Model = Order, User = User>> Action<R> for CancelOrder {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition.visible_with(|order: &Order| order.status.is_open())
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::update(user, order).into())
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order.update().status(OrderStatus::Cancelled).await?;
-        Ok(ActionResult::success("Order cancelled."))
-    }
-}
-# fn main() {}
-```
-
-Each resource still registers the action. Tests select the resource implementation explicitly.
+Register the action on each resource where it belongs. The resource type in a test picks the endpoint to exercise.
 
 ## Test it
 
-This endpoint test exercises Shop's shipping action with the order's route key:
+Shop's test calls `MarkAsShipped` as staff. It passes the order number as the route key, follows the redirect to the list and checks the exact success title.
 
-```rust,no_run,test_harness {title="tests/mark_as_shipped_action.rs"}
-use app::admin::actions::MarkAsShipped;
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::Status;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/actions/write_an_action.rs#actions/write-an-action/5]{meta='title="tests/mark_as_shipped_action.rs"'}
 
-#[laravel::test]
-async fn staff_ship_an_open_order(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = Order::factory().create().await?;
-
-    app.halogen()
-        .call_action::<OrderResource, MarkAsShipped>(&order.number, ())
-        .acting_as(&staff)
-        .from(&app.halogen().index_url::<OrderResource>())
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(
-            Status::Success,
-            &format!("Order #{} shipped.", order.number),
-        );
-    Ok(())
-}
-```
-
-Test refusals and invalid input as well as successful work. [Test actions](../testing/actions.md) gives assertions for modals, downloads, queues and Undo.
+For cancellation, use `call_action::<OrderResource, CancelOrder>` and expect the cancellation title. Also try a closed order and verify the status stays unchanged. [Test actions](../testing/actions.md) covers refusal and modal errors.
 
 ## See also
 

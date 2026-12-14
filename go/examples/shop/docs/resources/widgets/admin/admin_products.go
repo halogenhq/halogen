@@ -17,7 +17,7 @@ import (
 func AdminProducts() *halogen.Resource[models.Product, models.User] {
 	return Products().HeaderWidgets(
 		widgets.New(StockLevels{}).
-			On(halogen.WidgetPageIndex).
+			On(widgets.PageIndex).
 			VisibleFor(policies.CreateProduct).
 			Poll(time.Minute),
 	)

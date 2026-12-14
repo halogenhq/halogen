@@ -10,76 +10,70 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Track slow requests and security decisions without placing record values in the panel’s trace attributes. Configure application logging before exporting telemetry.
+Use request spans to locate slow panel operations and typed events to follow access decisions. Configure application logging and restrict who can read the resulting traces and logs.
 
 ## Export traces
 
-Enable the framework’s OpenTelemetry feature and configure the OTLP exporter. Halogen places authorization, validation, write and query spans beneath request traces. Each identifies resource and action, which distinguishes work sharing a route. Resource spans omit record values; framework query traces replace SQL literals.
+Enable OpenTelemetry alongside your database feature. Keep your application's driver when adapting this PostgreSQL example.
 
 ```toml {title="Cargo.toml"}
 [dependencies]
 laravel-rust = { version = "0.3", features = ["database-postgres", "opentelemetry"] }
 ```
 
+Give the service a recognizable name and point the OTLP exporter at your collector's base URL. Laravel for Rust appends `/v1/traces`.
+
 ```ini {title=".env"}
 OTEL_SERVICE_NAME=shop
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com
 ```
 
-| Span | Work measured |
+Look beneath the request trace for the resource and action. Those attributes distinguish operations that share a route. Halogen omits record values and the framework replaces SQL literals in query traces.
+
+| Span | Work to inspect |
 |---|---|
-| `halogen.authorize` | Policy and action authorization, including bulk records that are skipped. |
-| `halogen.validate` | Save validation and imported-row validation. |
-| `halogen.write` | Record writes, action execution and deletion. |
-| `halogen.query` | List pages and counts, record reads and export batches. |
+| `halogen.authorize` | Policy and action checks, including rejected bulk records. |
+| `halogen.validate` | Save rules and checks on individual import rows. |
+| `halogen.write` | Record changes, action handlers and deletes. |
+| `halogen.query` | List reads, counts, individual records and export batches. |
 
 ## Read the security events in the logs
 
-The panel logs and dispatches typed security events, identifying panel, actor or login, and relevant request details. They exclude passwords and record values. Restrict retained log access: identifiers and paths may still be sensitive. Correct proxy trust is required for useful client addresses.
+Use the panel and the actor or login to connect events. Configure [proxy trust](deployment.md#trust-the-load-balancer-and-the-hosts) before relying on client addresses. Identifiers and paths can be sensitive even when passwords and record values are absent.
 
-AI credential events omit token secrets and assertions. Match the event catalogue to the access flows your application enables.
-
-| Event | Trigger | Identifying fields | Level |
+| Event | When to expect it | Identifiers | Level |
 |---|---|---|---|
-| `LoginFailed` | Invalid credentials, denied panel access or refusal by custom authentication | Login and IP | `warn` |
-| `Lockout` | Login or IP throttle exceeded | Login and IP | `warn` |
-| `LoggedIn` | Successful login | Actor and IP | `info` |
-| `LoggedOut` | Logout | Actor | `info` |
-| `PasswordResetRequested` | Reset-link request, regardless of account existence | Login and IP | `info` |
-| `PasswordReset` | Password reset through a link | Actor and IP | `info` |
-| `PasswordConfirmed` | Successful identity confirmation | Actor and IP | `info` |
-| `PasswordConfirmationFailed` | Failed password, code or passkey confirmation | Actor and IP | `warn` |
-| `Registered` | Registration | Actor and IP | `info` |
-| `EmailChangeRequested` | Email-change request | Actor | `info` |
-| `EmailChanged` | Verification of the requested address | Actor and IP | `info` |
-| `EmailChangeReverted` | Reversion or blocking through the old address's link | Actor and IP | `warn` |
-| `ImpersonationStarted` | Impersonation begins | Both users and IP | `warn` |
-| `ImpersonationStopped` | Impersonation ends | Both users | `info` |
-| `AuthorizationDenied` | Authenticated `403` or denied save returned with a toast | Actor, HTTP method and path without query | `warn` |
-| `ExportDownloaded` | Streamed or queued export download | Actor, resource and queued filename when present | `info` |
-| `ImportStarted` | Import queued | Actor, resource and row count | `info` |
+| `LoginFailed` | Credentials, admission or custom authentication refused | Login, IP | `warn` |
+| `Lockout` | Login or address throttle reached | Login, IP | `warn` |
+| `LoggedIn` | Sign-in succeeded | Actor, IP | `info` |
+| `LoggedOut` | User signed out | Actor | `info` |
+| `PasswordResetRequested` | Reset link requested, even for an unknown account | Login, IP | `info` |
+| `PasswordReset` | Reset link used | Actor, IP | `info` |
+| `PasswordConfirmed` | Identity confirmed | Actor, IP | `info` |
+| `PasswordConfirmationFailed` | Password, code or passkey refused | Actor, IP | `warn` |
+| `Registered` | Account created | Actor, IP | `info` |
+| `EmailChangeRequested` | Change requested | Actor | `info` |
+| `EmailChanged` | Replacement address verified | Actor, IP | `info` |
+| `EmailChangeReverted` | Original address blocked or reversed the change | Actor, IP | `warn` |
+| `ImpersonationStarted` | User began acting as another | Both users, IP | `warn` |
+| `ImpersonationStopped` | User returned to their account | Both users | `info` |
+| `AuthorizationDenied` | Authenticated `403` or save denial with toast | Actor, method, path without query | `warn` |
+| `ExportDownloaded` | Streamed or queued file downloaded | Actor, resource, queued filename if present | `info` |
+| `ImportStarted` | Import dispatched | Actor, resource, row count | `info` |
+
+For [AI access](../integrations/access.md), token creation and revocation events identify tokens without their plain text. Client authorization, revocation and scope changes identify the client. `AiGrantRefused` records the reason without retaining the assertion.
 
 ## Act on an event
 
-Register framework listeners for retention or alerting. The panel logs before dispatch; listener failures are reported without failing the request. The activity log can retain supported actor-associated events according to its filters; use listeners for other security history.
+Import `Lockout` from `halogen::events` and receive it as `Event<Lockout>` in a Laravel for Rust listener. `report_lockout` sends the login, panel and IP to the application's error reporter.
 
-```rust,standalone_crate {title="src/listeners/lockouts.rs"}
-use halogen::events::Lockout;
-use laravel::event::{Event, listener};
+::include[../../../rust/examples/shop/tests/docs/deployment/observability.rs#deployment/observability/3]{meta='title="src/listeners/lockouts.rs"'}
 
-#[listener]
-pub async fn report_lockout(event: Event<Lockout>) {
-    laravel::report(laravel::Error::msg(format!(
-        "The login {} was locked out of {} from {}",
-        event.login, event.panel, event.ip
-    )));
-}
-# fn main() {}
-```
+The panel logs before dispatch. It reports a listener failure and lets the request continue. Use the [activity log](../resources/activity-log.md) for supported actor events that pass its filters and listeners for other retention or alerting needs.
 
 ## Test the trail
 
-Use the event fake with `assert_security_event` and match the fields relevant to the incident trail. For example, a failed-login test should match the submitted login identifier. Test delivery separately from dispatch.
+Use an event fake and `assert_security_event` to check the fields you rely on. For a failed login, match the submitted identifier. Test the listener's reporting separately from dispatch.
 
 ## See also
 

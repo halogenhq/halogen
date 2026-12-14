@@ -12,48 +12,17 @@ prerequisites:
 filament: Toggle
 ---
 
-`Toggle` writes a boolean through an on/off switch.
+`Toggle` lets the user switch a boolean value on or off.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text."}
-# use app::*;
-use halogen::form::{Derive, Form, Select, TextInput, Toggle};
-use halogen::table::{Table, TextColumn};
+`ProductResource` places the switch after the category tree. Its helper text tells users that featured products appear on the store's home page.
 
-use crate::models::{Category, Product, ProductPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text."'}
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug)
-                .derive_from(Product::name, Derive::Slug)
-                .required()
-                .unique(),
-            TextInput::new(Product::sku).label("SKU").required().max_length(32).unique(),
-            TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-            Select::tree(Product::category_id, Category::name, Category::parent_id)
-                .required(),
-            Toggle::new(Product::featured).helper_text("Shown on the store's home page."),
-        ))
-    }
+**Binds to:** a `bool` value.
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `bool`.
-
-**Compiles only on:** `Boolean` columns. Create starts off and writes `false` when omitted unless a default overrides it. Nullable third states belong in a select or radio group.
+**Compiles only on:** columns implementing `Boolean`. For a choice that also allows an empty value, consider a [select](select.md).
 
 <details>
 <summary>Compiler rejection</summary>
@@ -77,172 +46,99 @@ error[E0277]: a boolean component can't show a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Initial value](#default) | `default` | `bool` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
-| [Active icon](#on_icon) | `on_icon` | `Icon` | Draw the supplied `Icon` inside the switch when its value is `true`. |
-| [Inactive icon](#off_icon) | `off_icon` | `Icon` | Draw the supplied `Icon` inside the switch when its value is `false`. |
-| [Active color](#on_color) | `on_color` | `Color` | Color the active switch with a semantic `Color`; the default is `Color::Primary`. |
-| [Inactive color](#off_color) | `off_color` | `Color` | Color the inactive switch with a semantic `Color`; the default is `Color::Gray`. |
-| [Label above the switch](#without_inline) | `without_inline` | — | Move the label above the switch. |
-| [Required agreement](#accepted) | `accepted` | — | Require the boolean value `true` and mark the control required. |
-| [Required refusal](#declined) | `declined` | — | Require the boolean value `false` on the server. |
+| [Initial value](#default) | `default` | `bool` | Set the starting position. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Choose a position for this user. |
+| [Active icon](#on_icon) | `on_icon` | `Icon` | Draw the on icon. |
+| [Inactive icon](#off_icon) | `off_icon` | `Icon` | Draw the off icon. |
+| [Active color](#on_color) | `on_color` | `Color` | Colour the on state. |
+| [Inactive color](#off_color) | `off_color` | `Color` | Colour the off state. |
+| [Label above the switch](#without_inline) | `without_inline` | None | Stack the label and switch. |
+| [Required agreement](#accepted) | `accepted` | None | Require on. |
+| [Required refusal](#declined) | `declined` | None | Require off. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+[Field basics](field-basics.md) covers shared options. [Validation rules](validation-rules.md) lists the errors.
 
 ## Values
 
-Create uses defaults; Edit loads the stored value. A default supplies an omitted create value only when the field is writable.
+Create starts off and writes `false` for an omitted writable switch unless you supply a default. Edit reads the stored flag.
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+Replace the featured toggle with this declaration to start every product on the home page.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Form, Toggle};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-Toggle::new(Product::featured).default(true)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
+Import `User` from `crate::models`. This callback starts the switch on for admins only.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::{Form, Toggle};
-# use crate::models::{Product, User};
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-// An admin's new product goes on the home page unless they say otherwise.
-Toggle::new(Product::featured).default_with(|user: &User| user.is_admin())
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with)
 
 ## Look
 
-These options change the control’s presentation. They do not change the value stored by the model.
+Set the two appearances independently. The form still submits a boolean.
 
 ### Active icon [#on_icon]
 
-Draw the supplied `Icon` inside the switch when its value is `true`.
+`Toggle::on_icon` draws an icon inside the active switch. Import `Icon` from `halogen`.
 
 [`on_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_icon)
 
 ### Inactive icon [#off_icon]
 
-Draw the supplied `Icon` inside the switch when its value is `false`.
+Pair `Icon::Star` with `Icon::StarOff` so the symbol changes when the user turns **Featured** off.
 
-```rust,standalone_crate {preview="A Featured toggle switched on with a star icon in its thumb, for the Aria Wireless Headphones."}
-# use app::*;
-# use halogen::Icon;
-# use halogen::form::{Form, Toggle};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-Toggle::new(Product::featured)
-    .on_icon(Icon::Star)
-    .off_icon(Icon::StarOff)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/5]{meta='preview="A Featured toggle switched on with a star icon in its thumb, for the Aria Wireless Headphones."'}
 
 [`off_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_icon)
 
 ### Active color [#on_color]
 
-Color the active switch with a semantic `Color`; the default is `Color::Primary`.
+`on_color` replaces the active switch's `Color::Primary`. Import `halogen::Color` for the colour choices.
 
 [`on_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_color)
 
 ### Inactive color [#off_color]
 
-Color the inactive switch with a semantic `Color`; the default is `Color::Gray`.
+The inactive colour defaults to `Color::Gray`. This pair uses success for on and danger for off.
 
-```rust,standalone_crate {preview="A Featured toggle switched on in green, for the Aria Wireless Headphones."}
-# use app::*;
-# use halogen::Color;
-# use halogen::form::{Form, Toggle};
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> {
-#     form.components((
-Toggle::new(Product::featured).on_color(Color::Success).off_color(Color::Danger)
-#     ,))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/6]{meta='preview="A Featured toggle switched on in green, for the Aria Wireless Headphones."'}
 
 [`off_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_color)
 
 ### Label above the switch [#without_inline]
 
-Move the label above the switch. The default places it beside the switch.
+By default the label sits beside the switch. This `Form<Product>` puts it above **Featured**.
 
-```rust,standalone_crate {preview="A Featured label above a switch that is on."}
-# use app::*;
-use crate::models::Product;
-use halogen::form::*;
-fn form(form: Form<Product>) -> Form<Product> {
-    form.components((Toggle::new(Product::featured).without_inline(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/7]{meta='preview="A Featured label above a switch that is on."'}
 
 [`without_inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.without_inline)
 
 ## Rules
 
-Rules apply during a write, including a direct submission that bypasses the control.
+Choose one rule. Applying both stops boot.
 
 ### Required agreement [#accepted]
 
-Require the boolean value `true` and mark the control required. Combining this with `declined` stops boot.
+`accepted` marks the field required and accepts only `true` on save.
 
 [`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.accepted)
 
 ### Required refusal [#declined]
 
-Require the boolean value `false` on the server. Combining this with `accepted` stops boot.
+`declined` requires `false`, including on a direct submission.
 
 [`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.declined)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+The [test](../testing/forms.md) updates a product by slug as an admin. After the redirect, it reloads by ID and checks that `featured` is true.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn admins_feature_a_product(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-    let featured = FormData::new().set(Product::featured, true);
-
-    app.halogen()
-        .update::<ProductResource>(&product.slug, featured)
-        .acting_as(&admin)
-        .await
-        .assert_redirect();
-    assert!(Product::find_or_fail(product.id).await?.featured);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/toggle.rs#forms/toggle/8]{meta='title="tests/products.rs"'}
 
 ## See also
 

@@ -1,12 +1,19 @@
 pub mod actions;
+pub mod clusters;
+pub mod components;
 pub mod dashboard;
+pub mod exports;
 pub mod pages;
 pub mod plugins;
 pub mod relation_managers;
 pub mod resources;
+pub mod search;
 pub mod widgets;
 
-use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
+use halogen::auth::{
+    AppAuthentication, EmailAuthentication, MultiFactorAuthentication,
+    PasskeyAuthentication,
+};
 use halogen::form::FormDefaults;
 use halogen::{Colors, Icon, NavigationGroup, Panel};
 use halogen_react::React;
@@ -37,8 +44,8 @@ pub fn panel() -> Panel<User> {
             NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
             NavigationGroup::new(Department::Catalog).icon(Icon::Store),
         ])
-        // The team resets a forgotten password, and a new address on the profile changes once its link is
-        // opened, since the address is where resets and codes go.
+        // The team resets a forgotten password, and a new address on the profile changes
+        // once its link is opened, since the address is where resets and codes go.
         .password_reset()
         .email_change_verification()
         .profile::<pages::ProfilePage>()
@@ -51,7 +58,8 @@ pub fn panel() -> Panel<User> {
         )
         // Orders are placed and shipped to the minute.
         .form_defaults(FormDefaults::new().without_seconds())
-        // The bell keeps what waits for each member of the team, such as a product that runs low.
+        // The bell keeps what waits for each member of the team, such as a product that
+        // runs low.
         .database_notifications::<DatabaseNotification>()
         .dashboard::<dashboard::ShopDashboard>()
         .resource::<resources::OrderResource>()

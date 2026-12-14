@@ -36,7 +36,10 @@ impl HasTenants<Store> for User {
         if self.is_admin() {
             return query.get().await;
         }
-        query.has_where(Store::users, User::id.eq(self.id)).get().await
+        query
+            .has_where(Store::users, User::id.eq(self.id))
+            .get()
+            .await
     }
 
     async fn can_access_tenant(&self, store: &Store) -> laravel::Result<bool> {

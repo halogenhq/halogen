@@ -13,151 +13,48 @@ prerequisites:
 filament: Billing
 ---
 
-Require a store subscription before selected panel work while keeping its billing route reachable. Set up [tenants](set-up.md) and the application's subscription storage first.
+Require a store subscription for protected work while leaving a route to the billing portal. Start with a [tenant panel](set-up.md) and subscription records maintained by your payment integration.
 
 ## Implement the billing adapter
 
-```rust,standalone_crate {title="src/billing.rs"}
-# use app::*;
-use halogen::BillingProvider;
-use laravel::http::{Redirect, Request, Response};
-use laravel::prelude::IntoResponse;
-use laravel::time::Timestamp;
+Implement `BillingProvider<Store>` on `Subscriptions`. The async `billing` method receives the store and request and returns a redirect response. The portal URL uses the store slug.
 
-use crate::models::{Store, Subscription};
+::include[../../../rust/examples/shop/src/billing.rs#tenancy/billing/1]{meta='title="src/billing.rs"'}
 
-/// The stores' billing: their subscriptions, and the payment service's portal.
-pub struct Subscriptions;
+`is_subscribed` checks for a `Subscription` with the store's ID and an end time later than the current timestamp. Your integration keeps these rows up to date.
 
-impl BillingProvider<Store> for Subscriptions {
-    async fn billing(
-        &self,
-        store: &Store,
-        _request: &Request,
-    ) -> laravel::Result<Response> {
-        let portal = format!("https://billing.example.com/portal/{}", store.slug);
-        Ok(Redirect::to(portal).into_response())
-    }
+Import `crate::billing::Subscriptions` in the panel module. Register the provider after `tenant::<Store>()` and call `requires_tenant_subscription()` to apply the check by default.
 
-    async fn is_subscribed(&self, store: &Store) -> laravel::Result<bool> {
-        Subscription::query()
-            .filter(Subscription::store_id.eq(store.id))
-            .filter(Subscription::ends_at.gt(Timestamp::now()))
-            .exists()
-            .await
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tenancy/billing.rs#tenancy/billing/2]{meta='title="src/admin/mod.rs"'}
 
-`BillingProvider<Store>::billing` returns a response, such as a portal redirect. `is_subscribed` answers from your application data. Your payment integration maintains that data; Halogen supplies the route and request gate.
-
-Register the adapter and enable the default requirement:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# pub mod billing {
-#     use app::*;
-#     use halogen::BillingProvider;
-#     use laravel::http::{Redirect, Request, Response};
-#     use laravel::prelude::IntoResponse;
-#     use laravel::time::Timestamp;
-#
-#     use crate::models::{Store, Subscription};
-#
-#     /// The stores' billing: their subscriptions, and the payment service's portal.
-#     pub struct Subscriptions;
-#
-#     impl BillingProvider<Store> for Subscriptions {
-#         async fn billing(
-#             &self,
-#             store: &Store,
-#             _request: &Request,
-#         ) -> laravel::Result<Response> {
-#             let portal = format!("https://billing.example.com/portal/{}", store.slug);
-#             Ok(Redirect::to(portal).into_response())
-#         }
-#
-#         async fn is_subscribed(&self, store: &Store) -> laravel::Result<bool> {
-#             Subscription::query()
-#                 .filter(Subscription::store_id.eq(store.id))
-#                 .filter(Subscription::ends_at.gt(Timestamp::now()))
-#                 .exists()
-#                 .await
-#         }
-#     }
-# }
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::billing::Subscriptions;
-use crate::models::{Store, User};
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .tenant::<Store>()
-        .tenant_billing_provider(Subscriptions)
-        .requires_tenant_subscription()
-}
-# fn main() {}
-```
-
-The route is `{panel}/{tenant}/billing` and the tenant menu gets a **Billing** item. Inertia follows an external portal redirect through a full-page location response. `tenant_billing_route_slug` changes the endpoint segment.
+The [tenant menu](tenant-pages.md#switch-tenants-from-the-tenant-menu) links **Billing** to `{panel}/{tenant}/billing`. Change the last segment with `tenant_billing_route_slug`. Inertia follows the portal redirect with a full document visit.
 
 ## Refuse unsubscribed operations
 
-`RequireTenantSubscription` follows tenant identification and application tenant middleware. An unsubscribed browser request receives `303` to billing with a warning toast. A JSON request receives `402`. The page or write handler doesn't run.
+`RequireTenantSubscription` runs after tenant identification and your tenant middleware. For an unsubscribed store, a browser request gets a `303` redirect to billing with a warning toast. JSON requests get `402`. The protected handler never runs.
 
-Billing, logout, account and profile routes, tenant profile and tenant-menu actions remain reachable under their own policies. A subscription doesn't replace membership or resource authorization.
+Billing, logout, account routes, the user and store profiles and tenant menu actions remain available under their own policies. Subscribed stores still require membership and resource authorization.
 
 ## Override a resource or page
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+Keep Categories open to unsubscribed stores with `requires_tenant_subscription = false`. The simple resource also declares `without_tenant_scope` to share category records across stores. Its form and table both use `Category::name`.
 
-use crate::models::{Category, CategoryPolicy};
+::include[../../../rust/examples/shop/src/docs/tenancy/billing.rs#tenancy/billing/3]{meta='title="src/admin/resources/categories.rs"'}
 
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    without_tenant_scope,
-    requires_tenant_subscription = false, // [!code ++]
-    simple,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required(),))
-    }
+Set the argument to `true` to require a subscription when the panel default leaves access open. Schema pages take the same argument. Custom pages set `REQUIRES_TENANT_SUBSCRIPTION`. Record pages follow their resource.
 
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((TextColumn::new(Category::name),))
-    }
-}
-# fn main() {}
-```
-
-`requires_tenant_subscription = false` exempts the resource; `true` requires a subscription even when the panel default doesn't. Schema pages take the same argument. Custom pages set `REQUIRES_TENANT_SUBSCRIPTION`; record pages follow their resource.
-
-Each related resource also checks its requirement, including relation managers, nested resources and relationship options. Exempting the containing page doesn't open a subscribed related resource.
+Related resources apply their own requirements to relation managers, nested resources and relationship options. Opening the containing page doesn't grant access to a restricted related resource.
 
 ## Check provider registration
 
-Boot requires the provider's model to match the panel's tenant model. Its route must not collide with resources or pages. Any declared subscription requirement needs a provider, including an explicit exemption.
-
-A provider mismatch names both models. A missing provider reports that no billing provider confirms the tenant's subscription. Fix the registration rather than duplicating subscription checks inside every handler.
+At boot, Halogen compares the provider's tenant model with the panel's and names both on mismatch. Give the billing route a segment distinct from resource and page slugs. Every explicit subscription setting needs a provider, including a resource exemption.
 
 ## Test the boundary
 
-Use subscribed and unsubscribed stores. Assert the browser redirect and JSON `402`, verify denied writes leave records unchanged, and confirm billing remains reachable. Test related options independently when their resource's requirement differs from the containing resource.
-
+Exercise the same operation for a subscribed store and an unsubscribed one. Check the browser redirect and the JSON status. Confirm that a denied write leaves the record unchanged and that billing stays reachable. Test related options separately when their subscription rule differs.
 
 ## See also
 
-- Explanation: [Tenant boundaries](index.md)
-- Reference: [Resource definition](../resources/definition.md)
-- Testing: [Test tenant isolation](../testing/tenancy.md)
+- **Explanation** [Tenant boundaries](index.md)
+- **Reference** [Resource definition](../resources/definition.md)
+- **Testing** [Test tenant isolation](../testing/tenancy.md)

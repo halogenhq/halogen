@@ -13,14 +13,10 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
-
-// InfolistSchema is a resource's infolist, which entries.New builds.
-type InfolistSchema interface {
-	BindInfolist(probe *bind.Probe) (bind.Infolist, error)
-}
 
 // Infolist sets what the resource's View page shows of a record, which
 // build declares over the model's probe, in place of its form read-only:
@@ -28,7 +24,7 @@ type InfolistSchema interface {
 //	resource.Infolist(func(p *models.Post) *entries.Infolist {
 //		return entries.New(entries.NewTextEntry(&p.Title), form.NewSection("Activity").Lazy().Schema(…))
 //	})
-func (r *Resource[M, U]) Infolist[I InfolistSchema](build func(p *M) I) *Resource[M, U] {
+func (r *Resource[M, U]) Infolist(build func(p *M) *entries.Infolist) *Resource[M, U] {
 	r.infolist = func(probe *bind.Probe, p *M) (bind.Infolist, error) { return build(p).BindInfolist(probe) }
 
 	return r

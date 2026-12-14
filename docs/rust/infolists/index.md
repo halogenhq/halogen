@@ -13,7 +13,7 @@ prerequisites:
 filament: Infolist
 ---
 
-An infolist shows record facts through typed read-only entries. Use it for a resource’s View page, for details above an action modal’s fields, or for supported display entries beside editable inputs.
+Use an infolist to show the facts a user needs before making a decision. For a product, that might be a stack of photos, the category and the price. Choose a View page for the full record, an action modal for a review step or a single entry beside an editable field.
 
 ```mermaid
 flowchart LR
@@ -26,81 +26,43 @@ flowchart LR
 
 ## An infolist in a resource
 
-Enable View and declare the entries in the resource’s `infolist` method. The policy’s `view` ability controls access to this product page.
+This `ProductResource` gives each page a different job. The form edits the name and the table searches it. The `infolist` method takes and returns `Infolist<Product>` and supplies the read-only details. With `view = true`, `ProductPolicy::view` controls access.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::entries::{ImageEntry, Infolist, TextEntry};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasColor, HasOptions};
+::include[../../../rust/examples/shop/src/docs/infolists/index.rs#infolists/index/2]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, Product, ProductPolicy, ProductStatus};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    view = true,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required(),))
-    }
-
-    fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
-            ImageEntry::new(Product::images)
-                .alt("Photo of the product")
-                .disk("public")
-                .stacked()
-                .column_span_full(),
-            TextEntry::new(Product::status)
-                .badge()
-                .labels(ProductStatus::options())
-                .colors(ProductStatus::colors()),
-            TextEntry::relationship(Product::category, Category::name).label("Category"),
-            TextEntry::new(Product::price).money("USD"),
-            TextEntry::new(Product::stock).numeric(0).suffix(" units"),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+The photos span the grid. The status badge takes labels and colours from `ProductStatus`. The category entry follows `Product::category` to read the name. Price and stock use different number formats.
 
 ## Values and layouts
 
-Entries take typed columns. Money formatting requires numbers, date formatting requires temporal values, and rich text requires text. Unsupported combinations fail to compile. Infolists share Section, Fieldset, Group, Grid, Flex and Tabs with forms; their outer grid defaults to two columns.
+Choose an entry for the type of its column. Numeric columns support money, temporal columns support dates and text supports rich formatting. The compiler rejects incompatible options.
 
-The initial record contains route and title values together with the non-lazy entry state. Other model attributes remain on the server. Entry and layout policy abilities remove denied values before serialization. Lazy sections request their values separately when they enter view.
+The outer grid starts with two columns. Organize entries with the same Section, Fieldset, Group, Grid, Flex and Tabs components you use in forms.
 
 ## Delivery choices
 
-On View, an infolist replaces the read-only form display. An action can declare `content(Infolist::new().components(..))` above its input fields. Supported entries in forms display facts without validation or saving. Relationship entries and image entries need View loading; the entry references explain their restrictions.
+On View, the infolist takes the place of a read-only form. The first response includes the route key, title and permitted entry values. Lazy sections request their state as they enter view. Entry and layout policies can withhold values before serialization.
+
+Use `ActionDefinition::content` to show an infolist above modal fields. In a form, supported entries display values without joining validation or the save. Relationships and images need the View loading path.
 
 ## Why it works this way
 
-Halogen uses Filament’s entry vocabulary while making the declared value type determine the available options. Separating entry state from editable input keeps facts out of write payloads. Sending only declared state also lets the server withhold data before the renderer receives it.
+Halogen uses Filament's entry names and ties each builder to a Rust value type. That lets you discover compatible formatters while writing the resource. Keeping display state separate also lets the server send a fact for review without making it writable.
 
 ## Guides
 
-- [Add a View page](../resources/view-page.md)
-- [Ask for input in a modal](../actions/modals.md)
+- [Add a View page](../resources/view-page.md) for a record summary.
+- [Ask for input in a modal](../actions/modals.md) when the user must also submit a decision.
 
 ## Reference
 
-- [Entry basics](entry-basics.md): labels, placement, access and form entries.
-- [TextEntry](text-entry.md): text, badges, dates, numbers and lists.
-- [IconEntry](icon-entry.md): mapped and boolean icons.
-- [ImageEntry](image-entry.md): described images and disk URLs.
-- [ColorEntry](color-entry.md): swatches with color text.
-- [CodeEntry](code-entry.md): code and JSON.
-- [KeyValueEntry](key-value-entry.md): maps with labelled columns.
-- [RepeatableEntry](repeatable-entry.md): schemas over related or JSON items.
+- [Entry basics](entry-basics.md) covers labels, access, placement and form support.
+- [TextEntry](text-entry.md) formats text, dates, amounts and related values.
+- [IconEntry](icon-entry.md) pairs symbols with readable labels.
+- [ImageEntry](image-entry.md) resolves photos and supplies text alternatives.
+- [ColorEntry](color-entry.md) shows swatches and their CSS values.
+- [CodeEntry](code-entry.md) displays code or JSON.
+- [KeyValueEntry](key-value-entry.md) presents a map in two columns.
+- [RepeatableEntry](repeatable-entry.md) repeats entries for each related record or JSON item.
 
 ## See also
 

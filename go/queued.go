@@ -26,6 +26,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -147,7 +148,7 @@ func isQueued(action *bind.Action) bool {
 // queuedProblem returns why action can't run on the queue in place, or "".
 // A job has no session, which the uploads of a modal belong to.
 func queuedProblem(action *bind.Action) string {
-	if isQueued(action) && slices.ContainsFunc(action.Inputs, takesUploads) {
+	if isQueued(action) && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 		return "which runs on the queue, whose jobs have no session for the files that its modal uploads: drop its Queued or its file fields"
 	}
 
@@ -221,7 +222,7 @@ func (pg *resourcePages[U]) queue(r *web.Request, action *bind.Action, kind queu
 	}
 	NewNotification(pg.panel.trans(r, "actions.queued.started", map[string]string{"label": run.Label})).
 		Body(pg.panel.trans(r, "actions.queued.started_body", nil)).
-		Status(StatusInfo).
+		Status(schema.StatusInfo).
 		send(r)
 
 	return web.Back()
@@ -451,7 +452,7 @@ func (pg *resourcePages[U]) runQueuedRecord(r *web.Request, run *queuedRun) (que
 			}
 		}
 		outcome.Outcome, outcome.Reason = schema.OutcomeFailed, &reason
-		toast = &NewNotification(reason).Status(StatusDanger).toast
+		toast = &NewNotification(reason).Status(schema.StatusDanger).toast
 	default:
 		return queuedOutcomes{}, err
 	}
@@ -583,7 +584,7 @@ func (p *Panel[U]) finishRun(ctx context.Context, run *queuedRun, cancelled bool
 	case run.Kind == queuedRecord && unprocessed > 0:
 		return NewNotification(p.trans(ctx, "actions.queued.not_finished", map[string]string{"label": run.Label})).
 			Body(notRun).
-			Status(StatusDanger), nil
+			Status(schema.StatusDanger), nil
 	}
 
 	return p.bulkSummary(ctx, run.Label, false, outcome, run.SuccessTitle, run.FailureTitle), nil

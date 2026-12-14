@@ -12,188 +12,64 @@ prerequisites:
 filament: Action
 ---
 
-Report what an action accomplished, send the user to the next task or return a file. A handler returns `ActionResult`; start with [Write an action](write-an-action.md) for the handler and access checks.
+Return an `ActionResult` from the [handler](write-an-action.md) to tell the user what happened and offer the next step. Propagate a failed write with `?` when the transaction must roll back.
 
 ## Pick the kind of result
 
-| Result | User sees |
+| Constructor | Use it for |
 |---|---|
-| `success(title_or_notification)` | Success toast |
-| `danger(title_or_notification)` | Danger toast |
-| `notify(notification)` | Toast preserving its status |
-| `none()` | No action toast |
-| `download(download)` | A file |
-| `partial(completed, incomplete)` | A warning describing partial work |
+| `success(title_or_notification)` | A success toast after the work completes. |
+| `danger(title_or_notification)` | A danger toast explaining a problem. |
+| `notify(notification)` | A toast that keeps the notification's status. |
+| `none()` | A run that needs no toast. |
+| `download(download)` | A file response. |
+| `partial(completed, incomplete)` | A warning listing completed and unfinished steps. |
 
-Choose a result after the work completes. A success constructor doesn't perform or commit a write. Return an application error with `?` when the transaction must roll back.
+A result describes the outcome. Returning a danger toast alone doesn't roll back a write.
 
 ## Write a toast with buttons
 
-Pass a `Notification` when a title alone doesn't explain the outcome:
+`CancelOrder` saves the cancelled status and builds a URL to the customer's edit page. Pass a persistent `Notification` to `ActionResult::success` so **Open customer** remains available while the user reads the message.
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
-# use app::*;
-# use halogen::{Action, ActionDefinition};
-# use laravel::auth::Access;
-# use crate::admin::resources::OrderResource;
-# use crate::models::User;
-use halogen::{ActionResult, Notification, NotificationAction, ResourcePage};
+::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-use crate::admin::resources::CustomerResource;
-use crate::models::{Order, OrderStatus};
-
-# #[derive(Action)]
-# pub struct CancelOrder;
-# impl Action<OrderResource> for CancelOrder {
-#     type Input = ();
-#     fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-#         definition
-#     }
-#     async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-async fn handle(
-    order: &mut Order,
-    _user: &User,
-    _input: (),
-) -> laravel::Result<ActionResult> {
-    order.update().status(OrderStatus::Cancelled).await?;
-    let customer = CustomerResource::url(ResourcePage::Edit(&order.customer_id))?;
-    Ok(ActionResult::success(
-        Notification::new(format!("Order #{} cancelled.", order.number))
-            .body("Let the customer know why.")
-            .persistent()
-            .actions([NotificationAction::new("Open customer").url(customer)]),
-    ))
-}
-# }
-# fn main() {}
-```
-
-Notification styling, duration, body formatting and button options belong to [Notification options](../notifications/reference.md). An action result uses the same notification builder as other deliveries.
+The example allows the action. Use your cancellation policy in `authorize`. The same [notification options](../notifications/reference.md) control the body, duration and buttons across delivery methods.
 
 ## Run an action from a toast
 
-Use a typed notification button to offer the next operation:
+A button can also start another action. The `payment_cleared` function sends a toast directly and offers **Mark as shipped** for the paid order.
 
-```rust,standalone_crate {title="src/payments.rs"}
-# use app::*;
-use halogen::{Notification, NotificationAction, Status};
+::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/2]{meta='title="src/payments.rs"'}
 
-use crate::admin::actions::MarkAsShipped;
-use crate::admin::resources::OrderResource;
-use crate::models::Order;
-
-fn payment_cleared(order: &Order) -> laravel::Result<()> {
-    Notification::new(format!("Order #{} is paid", order.number))
-        .status(Status::Success)
-        .actions([NotificationAction::new("Mark as shipped")
-            .button()
-            .run::<OrderResource, MarkAsShipped>(&order.number)?
-            .close()])
-        .send()
-}
-# fn main() {}
-```
-
-`NotificationAction::run::<R, A>` builds the record action URL. Following it repeats the action's authorization. It doesn't reuse the authority of the action that created the toast.
+`NotificationAction::run::<OrderResource, MarkAsShipped>` uses the order number to build the action URL. The server checks shipping access when the user presses the button. `close` dismisses the notification.
 
 ## Choose a destination
 
-Add `redirect(url)` to the result for an Inertia visit. Use `redirect_external(url)` for a full page load and `open_in_new_tab()` to retain the current page. Unsafe redirect schemes are refused. Prefer the resource's typed URL helpers to assembling panel paths.
+Chain `redirect(url)` for an Inertia visit or `redirect_external(url)` for a full page load. Add `open_in_new_tab()` to keep the original page open. Halogen refuses unsafe schemes.
 
-A list redirect can retain the originating list query. This keeps the team's search and filters while returning them to their work.
+Build panel destinations with the resource URL helpers. When returning to a list, preserve the originating query so the user keeps their search and filters.
 
 ## Hand the user a file
 
-Declare `downloads()` on a record action and return the framework's download:
+Declare `downloads()` on a record action. `DownloadPackingSlip` loads the order's lines, looks up a SKU for each and returns a `laravel::http::Download` named for the order.
 
-```rust,standalone_crate {title="src/admin/actions/download_packing_slip.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
-use laravel::http::Download;
+::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/3]{meta='title="src/admin/actions/download_packing_slip.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderItem, Product, User};
+This example builds the text in memory and allows the run. Apply your order policy and use a CSV writer for values that may contain separators, quotes or line breaks.
 
-#[derive(Action)]
-pub struct DownloadPackingSlip;
-
-impl Action<OrderResource> for DownloadPackingSlip {
-    type Input = ();
-
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition
-            .label("Packing slip")
-            .icon(Icon::Download)
-            .downloads()
-    }
-
-    async fn authorize(_user: &User, _order: &Order) -> laravel::Result<Access> {
-        Ok(Access::allow())
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        let items = OrderItem::query()
-            .filter(OrderItem::order_id.eq(order.id))
-            .get()
-            .await?;
-        let mut slip = format!(
-            "Order,{}\nShip to,{}\n\nQuantity,SKU\n",
-            order.number, order.shipping_country
-        );
-        for item in items {
-            let product = Product::query()
-                .filter(Product::id.eq(item.product_id))
-                .first()
-                .await?;
-            let sku = product
-                .map(|product: Product| product.sku)
-                .unwrap_or_default();
-            slip.push_str(&format!("{},{sku}\n", item.quantity));
-        }
-        let name = format!("packing-slip-{}.csv", order.number);
-        Ok(ActionResult::download(Download::new(name, slip)))
-    }
-}
-# fn main() {}
-```
-
-The initial action request obtains a short-lived download link. Following it runs the handler and repeats access checks, password confirmation and throttling. The link belongs to the user and resource. Queued actions cannot use this result.
-
-Keep generated files on an appropriate disk and apply the retention described in [generated-file storage](../deployment/files.md).
+The first request gets a short-lived link tied to the user and resource. Following it checks access, password confirmation and throttling before the handler runs. Queued actions can't return downloads. For files you retain, choose [storage and expiry](../deployment/files.md).
 
 ## Report partial work
 
-Represent completed and incomplete external steps explicitly:
+When a charge succeeds but the carrier can't print a label, report each step separately. `label_refused` returns a warning and attaches the carrier's reason to the unfinished step.
 
-```rust,standalone_crate {title="src/admin/actions/ship_with_carrier.rs"}
-# use app::*;
-use halogen::ActionResult;
-use halogen::action::ActionStep;
+::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
 
-fn label_refused() -> ActionResult {
-    ActionResult::partial(
-        ["Charged the card"],
-        [ActionStep::new("Printed the shipping label")
-            .reason("The carrier's service is down")],
-    )
-}
-# fn main() {}
-```
-
-`ActionStep::reason` explains an unfinished step. This is useful when an external carrier accepted a shipment but a later operation failed. A warning cannot undo an external request; arrange retries and idempotency in application code.
+A retry should resume with the label. Keep enough state in your application to avoid charging the card twice.
 
 ## Return application data
 
-`data(value)` adds serializable data beside the result. `data_value()` reads it as JSON or returns its serialization error. Returning data doesn't change the resource's projection or permit otherwise hidden fields.
+Use `data(value)` to attach serializable data to the outcome. `data_value()` returns JSON or the serialization error. Choose the values you expose explicitly. Attaching data doesn't change which fields the resource projects.
 
 ## See also
 

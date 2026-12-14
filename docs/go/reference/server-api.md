@@ -11,70 +11,73 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Start with the declaration you want to change. A resource's access rule belongs to the root package, a price input to `form` and a sortable price column to `table`. The [schema and renderer](../concepts/schema-and-renderers.md) explain how the declarations reach the browser.
+Find the package by the declaration you want to change: a resource's access rule is in the root package, a price input in `form` and a sortable price column in `table`. [The schema and the renderer](../concepts/schema-and-renderers.md) explain how a declaration reaches the browser.
 
 ## The Go module [#the-crates]
 
-The module path is `halogenhq.dev/halogen`. Its root package is `halogen`. Import subpackages by appending their names to that path. The application selects one module version for the builders, schema types and renderer package.
+The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each other package's import path is the module path followed by its name. One module version gives the application its builders, schema types and renderer package together.
 
 | Package | Responsibility |
 |---|---|
 | `halogen` | Panel registration, resource operations, pages and integration with Laravel |
 | `react` | The renderer package and its embedded assets. List `react.New()` with the application packages and choose it with `Renderer` on the panel. |
-| `schema` | The versioned document types, shared props, page props, enums and `Nullable[T]` for values that distinguish absence from null |
+| `schema` | The versioned document types, shared props, page props, enums such as `Operation`, `Status` and `IconAlias`, and `Nullable[T]` for values that distinguish absence from null |
 | `console` | Application commands grouped by `console.Commands` |
 
 ## Server modules [#modules-of-halogen]
 
-The paths below start at the module root. Use the public packages for application code.
+Each path below is relative to the module. Application code imports these public packages, and never the module's `internal` ones.
 
 | Package | What to look up |
 |---|---|
-| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins and results |
+| `action` | [Record, bulk, page and form actions](../actions/index.md), definitions, built-ins, results and the resource abilities that a panel-wide action checks |
 | `activitylog` | The database log and its entries |
 | `auth` | [Account flows](../users-and-access/index.md), registration, address verification, social login, impersonation and second factors |
-| `collaboration` | `New` creates the draft store used by collaborative rich editors |
-| `databasenotifications` | Storage for the [notification drawer](../notifications/index.md) |
-| `discussions` | Message storage and recipient lookup for record and page discussions |
+| `collaboration` | `New` creates the draft store used by collaborative rich editors, over its `Document` and `Draft` types |
+| `databasenotifications` | `New` creates the storage for the [notification drawer](../notifications/index.md) |
+| `discussions` | `New` creates the message storage and recipient lookup for record and page discussions, with `ContextRef`, `NewMessage` and `StoredMessage`, and `NewChannel` returns the notification channel that delivers their mentions and replies |
 | `doctor` | The report returned by a panel checkup |
 | `entries` | [Infolists](../infolists/index.md) and their read-only entries |
 | `export`, `export/xlsx` | Export columns, CSV and workbook output |
-| `form` | [Fields](../forms/index.md), layouts, expressions and validation rules |
+| `form` | [Fields](../forms/index.md), layouts, expressions, validation rules, `FileVisibility` and `FormData`, the record and input that the write hooks receive |
 | `halogentest` | [Feature test helpers](../testing/index.md), contract checks, event assertions and `AssertStoreConforms` |
 | `i18n` | Catalogs, labels, the request's locale and [time zone](../panels/time-zones.md) |
 | `imports` | Column mapping and validation for imported records |
 | `navigation` | Groups, links, the navigation builder and [menu items](../panels/user-menu.md) |
 | `richcontent` | Rich-text blocks, mentions, merge tags and rendering |
-| `savedviews` | Saved list settings and changes to them |
+| `savedviews` | `New` creates the storage of saved list settings and the changes to them |
 | `table` | [Columns, filters and list controls](../tables/index.md) |
 | `tenancy` | [Store membership](../tenancy/set-up.md), `Key`, `URL` and `BillingProvider[T]` |
-| `widgets` | [Stats and charts](../widgets/index.md) and the widget context |
+| `widgets` | [Stats and charts](../widgets/index.md), the widget context and the resource pages a widget shows on |
 
 ## The root package [#the-crate-root]
 
-Use `halogen.NewPanel` to build a Laravel package. It registers its own routes and checks its resources and pages together. The following groups are all in `halogenhq.dev/halogen`.
+`halogen.NewPanel` builds a Laravel package, which registers the panel's own routes and checks its resources and pages together as it registers. Every entry point below is in `halogenhq.dev/halogen`.
 
 | Area | Entry points |
 |---|---|
 | Panel and appearance | `Panel`, `Renderer`, `NewColors`, `NewFormDefaults`, `CurrentPanel` |
-| Models and policies | `NewResource`, `Policy`, `FormData`, `NewRelationManager`, `NewHasOneRelationManager` |
+| Models and policies | `NewResource`, `Policy`, `NewRelationManager`, `NewHasOneRelationManager` |
 | Resource capabilities | `AnyResource`, `ResourceIdentity`, `ResourceSchema`, `ResourceNavigation`, `ResourceReads`, `ResourceWrites`, `ResourceAuthorization`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceDiscussions` |
 | Pages | `NewPage`, `NewRecordPage`, `NewCustomPage`, `PageHandler`, `PanelPage`, `Dashboard`, `NewCluster` |
 | External records | `TableSource`, `NewStoreResource`, `StoreFinder`, `StoreCreator`, `StoreUpdater`, `StoreDeleter`, `StoreVersioner`, `Stored` |
-| Messages and live updates | `NewNotification`, `NewNotificationAction`, `DiscussionStore`, `CollaborationDraftStore`, [write and broadcast events](events.md) |
+| Messages and live updates | `NewNotification`, `NewNotificationAction`, [write and broadcast events](events.md) |
+| Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
 | Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule`, `ContentSecurityPolicy` |
 
-A table source lists rows. A record store implements the interfaces for the operations it offers. For example, `StoreUpdater` receives the key, version, validated form data and user. It returns a `Stored` result so the caller can distinguish a save from a stale edit.
+A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit.
+
+The store of each optional feature is an interface of the root package, which the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
 
 ## Declarations and builders [#the-macros]
 
-Pass a model and user type to `halogen.NewResource[models.Product, models.User]()`. In the form callback, `form.NewTextInput(&p.Name)` takes a pointer into the product supplied by the builder. The compiler checks the field type. Registration resolves the pointer to a column and reports invalid declarations together.
+`halogen.NewResource[models.Product, models.User]()` takes the model's type and the user's. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
 
-A page uses a data struct, an action implements the methods its constructor requires, and a catalog declares its keys with `i18n.NewCatalog`. Register storage implementations on the panel that uses them. See [optional capabilities](optional-features.md) for the application registrations.
+A page declares its data as a struct, an action implements the methods its constructor asks for, and a catalog declares its keys with `i18n.NewCatalog`. A storage implementation is registered on the panel that uses it; [optional capabilities](optional-features.md) lists what the application registers.
 
 ## Reading the installed API [#reading-docsrs]
 
-Run `go doc` in your application module to see the signatures selected by its dependencies. Start with a package, then name a type or a method.
+`go doc`, run in your application's module, shows the signatures of the versions its dependencies select. Name a package first, then a type or a method in it.
 
 ```shell
 go doc halogenhq.dev/halogen

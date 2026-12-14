@@ -30,8 +30,8 @@ func (tally) Content(context.Context, *widgets.Context[user, struct{}]) (*widget
 func TestAPanelRefusesAWidgetThatAPageShowsInItsHeaderAndItsFooter(t *testing.T) {
 	posts := halogen.NewResource[post, user]().Policy(open[post]()).
 		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }).
-		HeaderWidgets(widgets.New(tally{}).On(halogen.WidgetPageIndex, halogen.WidgetPageView)).
-		FooterWidgets(widgets.New(tally{}).On(halogen.WidgetPageView))
+		HeaderWidgets(widgets.New(tally{}).On(widgets.PageIndex, widgets.PageView)).
+		FooterWidgets(widgets.New(tally{}).On(widgets.PageView))
 
 	message := boot(t, halogen.NewPanel("admin", everyone()).Resources(posts))
 	if !strings.Contains(message, "shows the tally widget in both its header and its footer on its View page") {
@@ -40,7 +40,7 @@ func TestAPanelRefusesAWidgetThatAPageShowsInItsHeaderAndItsFooter(t *testing.T)
 }
 
 func TestAPanelRefusesADashboardWithoutATitleAndAWidgetPlacedOnAResourcesPage(t *testing.T) {
-	desk := halogen.NewDashboard[user, struct{}]("desk").Widgets(widgets.New(tally{}).On(halogen.WidgetPageIndex))
+	desk := halogen.NewDashboard[user, struct{}]("desk").Widgets(widgets.New(tally{}).On(widgets.PageIndex))
 
 	message := boot(t, halogen.NewPanel("admin", everyone()).Dashboards(desk))
 	for _, problem := range []string{

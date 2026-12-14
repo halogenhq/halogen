@@ -813,7 +813,12 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         },
         title_option.clone(),
         resource::bulk::RunReport {
-            version: quote!(scope.related.reads().record_version(record)),
+            version: quote!(
+                scope
+                    .related
+                    .reads()
+                    .record_version(&::halogen::ErasedRecord::new(scope.related.identity().slug(), record))
+            ),
             changes: quote!(related_changes(scope, before, record)?),
         },
     );
@@ -853,7 +858,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 record: &ResourceModel,
                 ability: ::halogen::RecordAbility,
             ) -> ::laravel::Result<::laravel::auth::Access> {
-                #related_resource.authorization().access(user, record, ability).await
+                let related = #related_resource;
+                let record = ::halogen::ErasedRecord::new(related.identity().slug(), record);
+                related.authorization().access(user, &record, ability).await
             }
 
             async fn check_create(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
@@ -861,14 +868,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
 
             /// A manager's records open in its modals rather than on pages of their own.
-            fn index_url() -> ::laravel::Result<::std::string::String> {
-                ::core::result::Result::Err(::laravel::abort(404))
-            }
-
-            fn record_url(
-                _record: &ResourceModel,
-                _page: ::halogen::macro_support::RecordPage,
-            ) -> ::laravel::Result<::std::string::String> {
+            fn page_url(_page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
                 ::core::result::Result::Err(::laravel::abort(404))
             }
 
@@ -953,7 +953,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
 
             fn bind<'a>(
                 &'a self,
-                owner: ::halogen::relation_manager::Owner,
+                owner: ::halogen::ErasedRecord<'static>,
                 related: &'a dyn ::halogen::Resource<#user>,
             ) -> ::laravel::Result<::std::boxed::Box<dyn ::halogen::relation_manager::BoundRelation<#user> + 'a>> {
                 ::core::result::Result::Ok(::std::boxed::Box::new(Bound {
@@ -1136,7 +1136,10 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             ability: ::halogen::RecordAbility,
         ) -> ::laravel::Result<::laravel::auth::Access> {
             match user.into() {
-                ::core::option::Option::Some(user) => scope.related.authorization().access(user, record, ability).await,
+                ::core::option::Option::Some(user) => {
+                    let record = ::halogen::ErasedRecord::new(scope.related.identity().slug(), record);
+                    scope.related.authorization().access(user, &record, ability).await
+                }
                 ::core::option::Option::None => ::core::result::Result::Ok(::laravel::auth::Access::from(false)),
             }
         }
@@ -1155,7 +1158,10 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             record: &ResourceModel,
         ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
             match scope.related.writes() {
-                ::core::option::Option::Some(writes) => writes.changes(before, record),
+                ::core::option::Option::Some(writes) => {
+                    let slug = scope.related.identity().slug();
+                    writes.changes(&::halogen::ErasedRecord::new(slug, before), &::halogen::ErasedRecord::new(slug, record))
+                }
                 ::core::option::Option::None => changes(::core::option::Option::Some(before), ::core::option::Option::Some(record)),
             }
         }
@@ -1174,7 +1180,9 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             let (panel, actor, origin) = ::halogen::macro_support::written_by(user)?;
             let slug = scope.related.identity().slug();
             let key = key_value(record)?;
-            ::halogen::macro_support::keep_undo_version(slug, &key, || scope.related.reads().record_version(record))?;
+            ::halogen::macro_support::keep_undo_version(slug, &key, || {
+                scope.related.reads().record_version(&::halogen::ErasedRecord::new(slug, record))
+            })?;
             ::laravel::event::dispatch(::halogen::events::ActionRan {
                 panel,
                 resource: ::std::string::String::from(slug),
@@ -1455,7 +1463,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         },
         relation_managers: quote!(&[]),
         owner: quote! {
-            let _ = (scope, user, key, page);
+            let _ = (scope, user, page);
             ::core::result::Result::Err(::laravel::abort(404))
         },
         record: quote! {

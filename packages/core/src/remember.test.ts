@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { draftKey, isSecret, rememberDraft, restoreDraft } from './remember';
-import type { AnyComponent, FieldComponent } from './components';
-import type { FieldBase } from './contract.gen';
+import type { FieldComponent } from './components';
+import type { Component, FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 
@@ -37,7 +37,7 @@ describe('isSecret', () => {
         ['a file', field('cover', 'FileUpload'), true],
         [
             'a repeater with a file',
-            field('gallery', 'Repeater', { children: [field('image', 'FileUpload')] as AnyComponent[] }),
+            field('gallery', 'Repeater', { children: [field('image', 'FileUpload')] as Component[] }),
             true,
         ],
         [
@@ -53,7 +53,7 @@ describe('isSecret', () => {
         ['an email', field('email', 'TextInput', { type: 'email' }), false],
         [
             'a repeater of texts',
-            field('links', 'Repeater', { children: [field('url', 'TextInput')] as AnyComponent[] }),
+            field('links', 'Repeater', { children: [field('url', 'TextInput')] as Component[] }),
             false,
         ],
     ])('%s: %s', (_, component, secret) => {

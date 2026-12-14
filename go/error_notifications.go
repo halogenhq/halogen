@@ -101,7 +101,7 @@ func (p *Panel[U]) failure(r *web.Request, err error) *web.Response {
 	default:
 		toast = NewNotification(web.PublicMessage(r, err))
 	}
-	toast.Status(StatusDanger).send(r)
+	toast.Status(schema.StatusDanger).send(r)
 
 	return web.Back()
 }

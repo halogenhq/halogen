@@ -10,60 +10,27 @@ prerequisites:
   - testing/set-up
 ---
 
-Send requests through the registered resource and verify their effects in storage. Complete [test setup](set-up.md) first.
+Use the [panel test kit](set-up.md) to visit a resource as a particular user. Check the response they receive. After a write, read the record again to verify the stored values.
 
 ## Open a page
 
-Use `index`, `create`, `edit` and `show` for List, Create, Edit and View. Record helpers take route keys: order numbers, product slugs or customer IDs in Shop. Keep a panel value for repeated requests and clone it before consuming query builders. URL helpers provide `from` and redirect targets.
+Call `index` for the list, `create` for Create, `edit` for Edit and `show` for View. A single record takes its route key. Shop uses the order number, product slug or customer ID.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, OrderStatus, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+The first test searches for `87301`, a number that no seeded order has, and finds that order alone, without `20417`. Then it opens the order's Edit page.
 
-#[laravel::test]
-async fn the_team_finds_an_order_by_its_number(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = create!(Order::factory() { number: "10263" }).await?;
-    let other = create!(Order::factory() { number: "20417" }).await?;
-    let panel = app.halogen();
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/1]{meta='title="tests/orders.rs"'}
 
-    panel
-        .clone()
-        .search("10263")
-        .index::<OrderResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .resource::<OrderResource>()
-        .assert_table_column_exists(Order::number)
-        .assert_count_table_records(1)
-        .assert_can_see_table_records([&order.number])
-        .assert_can_not_see_table_records([&other.number]);
-
-    panel
-        .edit::<OrderResource>(&order.number)
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Edit")
-        .assert_form_field_exists("number")
-        .equals("record.status", OrderStatus::Pending);
-    Ok(())
-}
-```
+Cloning the panel before setting the search keeps that query off the Edit request. The list assertion checks the number column, count and both keys. The Edit assertion checks the component, field and pending status.
 
 ## Assert on a page
 
-`assert_halogen()` understands bundled page components and returns `AssertableHalogenPage`. With `contract-checks`, props are validated against the neutral JSON Schema contract. Core’s TypeScript types are generated from that contract; Rust’s types are checked against it.
+`assert_halogen()` gives you an `AssertableHalogenPage`. With [contract checks](set-up.md#check-every-page-against-the-contract) enabled, it validates the props too.
 
-Select `resource::<R>()` before typed column assertions. Use names for fields, filters and related entries. Combine Halogen assertions with `equals`, `has`, `has_count` and `missing`; fetch deferred props with `reload_only`.
+Use `resource::<OrderResource>()` to check a typed column such as `Order::number`. Check form fields by name and values by path. Inspect other props with `has`, `has_count`, `equals` and `missing`. Use `reload_only` for deferred values.
 
 ## Read a failure
 
-Failure reports include status, error or toast, component, URL and the expectation. Large shared translation, panel and head props are omitted. Missing-component assertions list available names. Follow redirects before asserting on a destination page.
+Read the status and message first. In this failure a policy refused Edit, so the response contains the error component.
 
 ```text
 403 Forbidden: Only an admin changes the catalog.
@@ -79,280 +46,78 @@ props, without translations, panel, head:
 }
 ```
 
+The report skips large shared props. Follow a redirect before checking the destination. For a missing component, compare the expected name with the names the assertion found.
+
 ## Create, save and delete a record
 
-`store` and `update` take model-typed `FormData`; deletion runs through `DeleteAction`. Read storage after each write. Updates preserve omitted values; creates use form defaults and reject missing required input. Use raw helpers for malformed JSON.
+Build `FormData` with the model's columns. Create Mai as an admin, find her by email and use her ID for the remaining requests. The delete runs `halogen::action::DeleteAction` with empty input.
 
-Ordinary saves redirect to Edit, with configured redirects or policy access choosing another destination. `_another` requests another create; `_section` saves a section. `autosave` suppresses the success toast.
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/3]{meta='title="tests/customers.rs"'}
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, User};
-use halogen::action::DeleteAction;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+`edit_of` fills the form as the Edit page opens it, with the name, email and country that a save requires, and the rename changes the name on it. Use `_section` for a section save, `autosave` for a background save without a success toast and `_another` for another create.
 
-#[laravel::test]
-async fn an_admin_adds_renames_and_deletes_a_customer(
-    app: Application,
-) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let panel = app.halogen();
-
-    panel
-        .store::<CustomerResource>(
-            FormData::new()
-                .set(Customer::name, "Mai Pham")
-                .set(Customer::email, "mai@example.com")
-                .set(Customer::country, "Vietnam"),
-        )
-        .acting_as(&admin)
-        .await
-        .assert_redirect_contains("/edit");
-    let mai = Customer::query()
-        .filter(Customer::email.eq("mai@example.com"))
-        .first()
-        .await?
-        .expect("Mai is a customer");
-
-    panel
-        .update::<CustomerResource>(
-            mai.id,
-            FormData::new().set(Customer::name, "Mai Pham Thi"),
-        )
-        .acting_as(&admin)
-        .await
-        .assert_redirect_to(&panel.edit_url::<CustomerResource>(mai.id));
-
-    panel
-        .call_action::<CustomerResource, DeleteAction>(mai.id, ())
-        .acting_as(&admin)
-        .await
-        .assert_redirect_to(&panel.index_url::<CustomerResource>());
-    Ok(())
-}
-```
+Check the redirects against the user's access and the resource's settings. This test expects Edit after the rename and the list after deletion. Query the customer after each step to check persistence too.
 
 ## Save from a simple resource's modal
 
-The same create and edit helpers open the simple resource’s List page with `create=1` or `edit=<key>`. Inspect `modal` after opening it, save through the ordinary helper and follow the list redirect. Check validation while the modal remains open.
+Categories open in a modal on the list. Expect `?edit=<key>` for Edit or `?create=1` for Create. The example creates **Turntables**, a category that the seed doesn't hold, and renames it **Record players**.
 
-```rust,no_run,test_harness {title="tests/categories.rs"}
-use app::admin::resources::CategoryResource;
-use app::models::{Category, User};
-use halogen::Status;
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/4]{meta='title="tests/categories.rs"'}
 
-#[laravel::test]
-async fn an_admin_renames_a_category_in_the_lists_modal(
-    app: Application,
-) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let audio = create!(Category::factory() { name: "Audio", slug: "audio" }).await?;
-    let panel = app.halogen();
-    assert_eq!(
-        panel.edit_url::<CategoryResource>(audio.id),
-        format!("/admin/categories?edit={}", audio.id)
-    );
-
-    panel
-        .edit::<CategoryResource>(audio.id)
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .equals("recordModal.record.name", "Audio");
-
-    panel
-        .update::<CategoryResource>(
-            audio.id,
-            FormData::new()
-                .set(Category::name, "Sound")
-                .set(Category::slug, "sound"),
-        )
-        .acting_as(&admin)
-        .from(&panel.index_url::<CategoryResource>())
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .assert_notified(Status::Success, "Category saved");
-    Ok(())
-}
-```
+Check the modal's name at `recordModal.record.name` on Index. Submit both the name and slug, set the list as the referring page and follow the redirect back to it.
 
 ## Check validation errors
 
-For JSON writes, use `assert_halogen_invalid(&["field"])` to validate the error response against the contract. For redirected form writes, carry cookies into the destination visit and check its error bag. Send valid values for unrelated required fields so the test isolates its intended rule.
+Send a blank email twice. The first request expects a JSON response with status `422` and an error on `email`. The second uses `submitted_from` to check the redirect back to Create.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/5]{meta='title="tests/customers.rs"'}
 
-#[laravel::test]
-async fn a_customer_needs_an_email_address(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let panel = app.halogen();
-    let nameless = || {
-        FormData::new()
-            .set(Customer::name, "Mai Pham")
-            .set(Customer::email, "")
-    };
-
-    panel
-        .store::<CustomerResource>(nameless())
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["email"]);
-
-    let rejected = panel
-        .store::<CustomerResource>(nameless())
-        .acting_as(&staff)
-        .submitted_from(&panel.create_url::<CustomerResource>())
-        .await;
-    rejected.assert_redirect_back_with_errors(&["email"]);
-
-    panel
-        .create::<CustomerResource>()
-        .acting_as(&staff)
-        .with_cookies_from(&rejected)
-        .await
-        .assert_halogen()
-        .resource::<CustomerResource>()
-        .assert_has_form_errors([Customer::email])
-        .assert_not_notified();
-    Ok(())
-}
-```
+Carry the redirect cookies into the next visit. Check the error on `Customer::email`. Supply a valid country if email should be the only error. To check the JSON error contract as well, use `assert_halogen_invalid(&["email"])`.
 
 ## Assert on the save's toast
 
-Follow the save’s redirect or carry its cookies into a visit, then call `assert_notified(Status::Success, title)`. Notifications are flashed as the `toasts` array. Check the stored record alongside the message.
+The category test calls `assert_notified` to find **Category saved** with `Status::Success` in the flashed `toasts` array. The invalid customer submission uses `assert_not_notified()`. The field errors should appear on their own.
 
 ## Catch a stale save
 
-Read the Edit page’s `record.version`, change the record through another write, then submit the earlier version. Assert the conflict and verify that the stale request overwrote nothing. Version checks also apply to autosaves and versioned actions.
+Keep the version you read from Edit. Change the shipping country from Vietnam to Japan in another write. Submit Thailand with the original version.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/6]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn a_save_over_a_newer_order_writes_nothing(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = create!(Order::factory() { shipping_country: "Vietnam" }).await?;
-    let panel = app.halogen();
-
-    let opened = panel
-        .edit::<OrderResource>(&order.number)
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .prop("record.version")
-        .cloned()
-        .expect("the order's version");
-    order.clone().update().shipping_country("Japan").await?;
-
-    let mine = FormData::new()
-        .set(Order::shipping_country, "Thailand")
-        .version(opened);
-    panel
-        .update::<OrderResource>(&order.number, mine)
-        .acting_as(&staff)
-        .from(&panel.edit_url::<OrderResource>(&order.number))
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .flash("conflict.theirs.shipping_country", "Japan");
-    Ok(())
-}
-```
+The second write must change the [record version](../resources/stale-saves.md). Follow the redirect and check for Japan at `conflict.theirs.shipping_country`. Fetch the order again to verify that the stale request left the stored country intact.
 
 ## Test the View page
 
-Use `show::<R>(key)`, inspect `Halogen/Resources/View` and assert infolist entries or the read-only form. `assert_infolist_entry_hidden` passes for an entry that the page hides on View and for one that it leaves out of the schema, as it leaves out an entry, or a layout's entries, that `visible_for` hides from the user; when the page shows the entry, the failure lists the entries it shows. Check related values and lazy entries separately, including denied access and records outside the scope.
+Pass the order number to `show::<OrderResource>`. When choosing a fixture outside the seed, use that number in the entry assertion too.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::action::EditAction;
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/7]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn the_view_page_reads_the_order(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = create!(Order::factory() { number: "10263", notes: None }).await?;
-
-    app.halogen()
-        .show::<OrderResource>(&order.number)
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/View")
-        .assert_infolist_entry_state("number", "10263")
-        .assert_infolist_entry_exists("shipped_at")
-        .assert_header_action_visible::<EditAction>();
-    Ok(())
-}
-```
+Check the number's state, the shipment time entry and the visible `EditAction`. For a hidden entry, `assert_infolist_entry_hidden` also accepts an entry absent from the user's schema. Check access to the record in a separate request.
 
 ## Test the trash
 
-Soft-deleted records disappear from ordinary lists. Apply the trash filter and exercise `RestoreAction` and `ForceDeleteAction` under permitted and denied roles. Verify storage as well as the resulting page.
+Soft-delete a record. Verify that it leaves the ordinary list and appears with the trash filter. Run `RestoreAction` and `ForceDeleteAction` as both an allowed and a denied user. Check the deletion timestamp after recovery and the row's absence after permanent deletion.
 
 ## Test a relation manager
 
-Select the owner record with `relation_manager::<R, M>(key)` and send the manager’s list, form or action requests. Its related resource’s scope and policy apply. Exercise forged keys from another owner and check that writes cannot cross the relationship.
+Start with `relation_manager::<R, M>(key)` on the owner. Test the list, form and actions under the related resource's policy and scope. Submit a change to an item from another order and check that its stored values survive.
 
 ## Test a nested resource
 
-Use `under::<OrderResource>(&order.number)` before the helpers of a [nested resource](../resources/nested-resources.md). Every request then goes under the order: the pages and writes, the record and bulk actions, `update_column`, the exports and `export_rows`, the saved views and the uploads, and `resource::<R>()` on a page accepts the bound slug, as `orders/10263/order-items`. Test a child under another parent's key, which answers `404`, as well as a valid child. A page's `subNavigationBadges` loads after it, so read the parent's sub-navigation badge with `reload_only(&["subNavigationBadges"])`.
+Call `under::<OrderResource>(&order.number)` before building a [nested request](../resources/nested-resources.md). The parent applies to pages, writes, actions, inline edits, exports, saved views and uploads. The assertion accepts a bound slug such as `orders/10263/order-items`.
+
+Visit an item through the wrong order and check for `404`. To verify the parent's item count, call `reload_only(&["subNavigationBadges"])` on the parent page.
 
 ## Open a create page with values
 
-Build typed create URLs inside the panel’s `scope` so panel and tenant context resolve. Visit the resulting URL and inspect the initial form values. URL input is still subject to normal authorization and save validation.
+Build the Create URL inside the panel's `scope`. Halogen uses that scope to resolve the panel and tenant. Pass the customer to `OrderResource::create_url_with` through `Order::customer_id` and open the link as staff.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Customer, Order, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/8]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn an_order_taken_from_a_customer_starts_with_them(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-
-    let url = app
-        .halogen::<User>()
-        .scope(async || {
-            OrderResource::create_url_with(|data| {
-                data.set(Order::customer_id, customer.id)
-            })
-        })
-        .await?;
-    let page = app.get(&url).acting_as(&staff).await.assert_halogen();
-    assert_eq!(page.form_field("customer_id")["default"], customer.id);
-    Ok(())
-}
-```
+Check the initial customer selection on Create. The server still checks the customer's key when the user submits the form.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

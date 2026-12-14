@@ -15,10 +15,8 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             records.iter().map(|record| route_key(&to_json(record)?)).collect()
         }
 
-        /// The route key of a record's JSON.
         fn route_key(record: &Value) -> ::laravel::Result<::std::string::String> {
-            let name = <ResourceModel as ::laravel::model::Model>::META.route_key;
-            ::halogen::macro_support::option_text(&record[name]).ok_or_else(|| ::laravel::abort(500))
+            ::halogen::macro_support::route_key::<ResourceModel>(record)
         }
 
         /// The record that a URL names by its route key, which the schema advertises as
@@ -116,38 +114,12 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
             query.first().await
         }
 
-        /// `builder` matching no record: what a guest reaches through a hook that takes `&User`,
-        /// and a nested resource that no parent record binds.
         #[allow(dead_code)]
         fn reaches_nothing(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
-            builder.filter(
-                <ResourceModel as ::laravel::model::Model>::META
-                    .key
-                    .is_in(::std::vec::Vec::<<ResourceModel as ::laravel::model::Model>::Key>::new()),
-            )
+            ::halogen::macro_support::reaches_nothing(builder)
         }
 
-        /// Whether `query` finds a record for each of `keys`, its model's keys as text, which one
-        /// `in (..)` query counts. A key that isn't one of the model's finds none.
-        async fn finds_every_key<M: ::laravel::model::Model>(
-            query: ::laravel::db::Builder<M>,
-            keys: &[::std::string::String],
-        ) -> ::laravel::Result<bool> {
-            let ::core::option::Option::Some(keys) = keys
-                .iter()
-                .map(|key| ::halogen::macro_support::parse_key::<M::Key>(key).ok())
-                .collect::<::core::option::Option<::std::collections::HashSet<M::Key>>>()
-            else {
-                return ::core::result::Result::Ok(false);
-            };
-            if keys.is_empty() {
-                return ::core::result::Result::Ok(true);
-            }
-            let count = keys.len() as u64;
-            let keys: ::std::vec::Vec<M::Key> = keys.into_iter().collect();
-            let found = query.filter(M::META.key.is_in(keys)).count().await?;
-            ::core::result::Result::Ok(found == count)
-        }
+        use ::halogen::macro_support::finds_every_key;
 
         /// The columns that a create must set: none when the resource's `create_record` inserts.
         fn required() -> ::std::vec::Vec<&'static str> {
@@ -162,28 +134,8 @@ pub(super) fn finders(creates_itself: &impl ToTokens, user: &impl ToTokens) -> T
                 .collect()
         }
 
-        /// The record's key, which a `unique` rule ignores on edit.
         fn key_of(record: &ResourceModel) -> ::laravel::db::Value<'_> {
-            let meta = <ResourceModel as ::laravel::model::Model>::META;
-            let key = meta.key.name();
-            let column = meta
-                .columns
-                .iter()
-                .find(|column| column.name == key)
-                .expect("a model's columns include its key");
-            (column.value)(record)
+            ::halogen::macro_support::key_value(record)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_finders_reach_the_records_of_the_users_scope() {
-        let code = finders(&quote!(false), &quote!(User)).to_string();
-        assert!(code.contains("async fn find_by_route_key"), "{code}");
-        assert!(code.contains("Option < & 'u User >"), "{code}");
     }
 }

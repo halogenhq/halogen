@@ -9,8 +9,10 @@ use serde::Serialize;
 use super::{AnyPanel, LOGIN_PAGE, Panel, root};
 use crate::auth::PanelLogin;
 use crate::boot::short_name;
+use crate::http::PanelUser;
 use crate::http::handlers::auth as login;
 use crate::panel_id::{PanelId, PanelKey};
+use crate::plugin::Target;
 use crate::renderer::{PanelRenderer, Renderer};
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
@@ -55,8 +57,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         panel.id = PanelKey::of::<W>();
         panel.root = root::<U, W>;
-        if panel.login.is_some() && !bound.iter().any(|what| what == LOGIN_PAGE) {
-            panel.login = Some(login::routes::<PanelLogin<U>, W>);
+        if panel.auth.login.is_some() && !bound.iter().any(|what| what == LOGIN_PAGE) {
+            panel.auth.login = Some(login::routes::<PanelLogin<U>, W>);
         }
         Panel {
             any,
@@ -114,4 +116,125 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self.renderer = Some(PanelRenderer::of::<R>());
         self
     }
+
+    /// Serves the panel without pages: no login, no renderer, no assets, no root view and no
+    /// Inertia, only its [HTTP API](Self::api), its [MCP server](Self::mcp) or both, for a panel
+    /// that scripts and AI clients call alone. Its resources keep their policies and scopes, and
+    /// declare what they answer and take with
+    /// [`ApiAccess::representation`](crate::api::ApiAccess::representation) and
+    /// [`ApiAccess::input`](crate::api::ApiAccess::input).
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .without_ui()
+    ///     .resource::<OrderResource>()
+    ///     .access_tokens::<AccessToken>()
+    ///     .api(Api::new())
+    /// ```
+    ///
+    /// The panel fails to boot when it serves neither, and with a renderer, a page, a dashboard, a
+    /// widget, a navigation item or group, or a login page or another of the pages that a browser
+    /// opens.
+    pub fn without_ui(mut self) -> Self {
+        self.checks.sets("ui");
+        self.has_ui = false;
+        self.auth.login = None;
+        self
+    }
+}
+
+/// What keeps the panel's pages from drawing: no renderer, or one in a panel without UI, a host's
+/// module for another renderer than the panel's, and what a panel without UI has that only a browser
+/// opens.
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    match &panel.renderer {
+        Some(_) if !panel.has_ui => problems
+            .push("it has no UI, so no renderer draws it: drop `.renderer::<R>()`, or drop `without_ui()`".to_owned()),
+        None if !panel.has_ui => {}
+        Some(renderer) => {
+            problems.extend(renderer.problems());
+            for module in panel.assets.modules.iter().filter(|module| module.plugin.is_none()) {
+                if let Target::Renderer { id, name } = module.target
+                    && id != renderer.id()
+                {
+                    problems.push(format!(
+                        "the asset module `{}` is written for the renderer `{id}` ({name}), but the panel's \
+                         renderer is `{}` ({}): build it for the panel's renderer, as \
+                         `AssetModule::new::<{}>(url)`, or as custom elements",
+                        module.name(),
+                        renderer.id(),
+                        renderer.name(),
+                        renderer.name(),
+                    ));
+                }
+            }
+        }
+        None => problems.push(
+            "no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is the type that a \
+             renderer crate exports"
+                .to_owned(),
+        ),
+    }
+    problems.extend(ui_problems(panel));
+    problems
+}
+
+/// What a panel [without UI](crate::Panel::without_ui) has that only a browser opens, and whether it
+/// serves anything at all.
+fn ui_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    if panel.has_ui {
+        return Vec::new();
+    }
+    let mut problems = Vec::new();
+    if panel.ai.api.is_none() && panel.ai.mcp.is_none() {
+        problems.push(
+            "it has no UI and serves neither an API nor an MCP server: add `.api(Api::new())` or \
+             `.mcp(Mcp::new())`, or drop `without_ui()`"
+                .to_owned(),
+        );
+    }
+    let pages: Vec<String> = panel
+        .pages
+        .iter()
+        .filter(|page| page.as_cluster().is_none())
+        .map(|page| format!("`{}`", page.slug()))
+        .collect();
+    if !pages.is_empty() {
+        problems.push(format!(
+            "it has no UI, where its pages {} would show: drop them, or drop `without_ui()`",
+            pages.join(", ")
+        ));
+    }
+    let browser_parts = [
+        (!panel.widgets.is_empty(), "widgets"),
+        (
+            !panel.navigation.items.is_empty()
+                || !panel.navigation.groups.is_empty()
+                || panel.navigation.builder.is_some(),
+            "a navigation",
+        ),
+        (!panel.navigation.user_menu_groups.is_empty(), "user menu items"),
+        (panel.auth.login.is_some(), "a login page"),
+        (panel.auth.password_reset.is_some(), "a password reset"),
+        (panel.auth.registration.is_some(), "a sign-up page"),
+        (panel.auth.social_login.is_some(), "a social login"),
+        (panel.auth.verification.is_some(), "an email verification"),
+        (panel.auth.email_change.is_some(), "an email change verification"),
+        (panel.auth.impersonation.is_some(), "an impersonation"),
+        (
+            panel.auth.multi_factor_authentication.is_some(),
+            "a multi-factor authentication",
+        ),
+        (panel.auth.guest_access, "guest access"),
+        (panel.http.broadcasting, "broadcasting to the browser"),
+    ];
+    for (has, part) in browser_parts {
+        if has {
+            problems.push(format!(
+                "it has no UI, but has {part}, which only a browser opens: drop it, or drop `without_ui()`"
+            ));
+        }
+    }
+    problems
 }

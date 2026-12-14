@@ -44,7 +44,6 @@ use serde_json::Value;
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
-use crate::resource::RecordPage;
 use crate::schema::props::PresenceMember;
 use crate::tenancy::Segments;
 use crate::{Panel, PanelId, Resource, schema};
@@ -456,8 +455,11 @@ async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, k
     let Some(route_key) = resource.identity().route_key_of(user, key).await? else {
         return Ok(false);
     };
-    for page in [RecordPage::View, RecordPage::Edit] {
-        if resource.authorization().owner(user, &route_key, page).await.is_ok() {
+    for page in [
+        crate::ResourcePage::View(route_key.as_str()),
+        crate::ResourcePage::Edit(&route_key),
+    ] {
+        if resource.authorization().owner(user, page).await.is_ok() {
             return Ok(true);
         }
     }
@@ -516,7 +518,7 @@ pub(crate) fn connection(config: &Config, path: &str) -> Option<schema::props::B
 /// Whether `panel` broadcasts its writes to browsers that a Reverb connection reaches, whose lists
 /// then refresh on its broadcasts rather than poll.
 pub(crate) fn is_connected<U>(panel: &AnyPanel<U>) -> bool {
-    panel.broadcasting && connection(&laravel::config(), &panel.path).is_some()
+    panel.http.broadcasting && connection(&laravel::config(), &panel.path).is_some()
 }
 
 /// The websocket origin of the panel's Reverb server, which its Content Security Policy allows the

@@ -1,15 +1,11 @@
-import type { Alignment, AnyComponent, EntryStates, RepeatableEntry } from '@halogenhq/core';
+import type { Alignment, Component, EntryStates, RepeatableEntry } from '@halogenhq/core';
 import type { ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
-export type RenderSchema = (
-    components: AnyComponent[],
-    columns: grid.PerSize<number>,
-    states: EntryStates,
-) => ReactNode;
+export type RenderSchema = (components: Component[], columns: grid.PerSize<number>, states: EntryStates) => ReactNode;
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
@@ -76,7 +72,7 @@ export function RepeatableEntryContent({
                                                             alignment:
                                                                 ('alignment' in child ? child.alignment : undefined) ??
                                                                 column.alignment,
-                                                        } as AnyComponent,
+                                                        } as Component,
                                                     ],
                                                     grid.gridColumns({}),
                                                     item,

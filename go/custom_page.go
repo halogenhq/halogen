@@ -14,9 +14,12 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -105,7 +108,7 @@ type RegisteredPage[U auth.Authenticatable] struct {
 	badge           func(ctx context.Context, user *U) (*schema.NavigationBadge, error)
 	width           schema.Width
 	in              *Cluster
-	actions         []ActionItem
+	actions         []action.Item
 	bound           []bind.ActionItem
 	handlers        []pageHandler[U]
 	problems        []error
@@ -246,7 +249,7 @@ func (c *RegisteredPage[U]) MaxContentWidth(width schema.Width) *RegisteredPage[
 // header, whatever draws the page's content, and runs them at
 // {panel}/{slug}/actions/{action} under the page's Authorize and the
 // action's own.
-func (c *RegisteredPage[U]) HeaderActions(items ...ActionItem) *RegisteredPage[U] {
+func (c *RegisteredPage[U]) HeaderActions(items ...action.Item) *RegisteredPage[U] {
 	c.actions = items
 
 	return c
@@ -262,7 +265,7 @@ func (c *RegisteredPage[U]) HeaderActions(items ...ActionItem) *RegisteredPage[U
 func (c *RegisteredPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *RegisteredPage[U] {
 	name := handler.Name()
 	switch {
-	case !IsKebab(name):
+	case !names.IsKebab(name):
 		c.problems = append(c.problems, fmt.Errorf("its handler name %q isn't one kebab-case path segment", name))
 		return c
 	case name == "actions":
@@ -323,7 +326,7 @@ func (p *Panel[U]) CustomPages(pages ...*RegisteredPage[U]) *Panel[U] {
 // every problem of the page.
 func (c *RegisteredPage[U]) boot() []error {
 	problems := slices.Clone(c.problems)
-	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !IsKebab(segment) }) {
+	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: use lowercase letters and digits between single dashes, such as reports", c.slug))
 	}
 	switch {
@@ -342,7 +345,7 @@ func (c *RegisteredPage[U]) boot() []error {
 // schema page or a dashboard, for the user type user, and refuses an action
 // that isn't a page's or that the header holds twice, and key bindings that
 // clash.
-func bindHeaderActions(items []ActionItem, user reflect.Type) ([]bind.ActionItem, []error) {
+func bindHeaderActions(items []action.Item, user reflect.Type) ([]bind.ActionItem, []error) {
 	var bound []bind.ActionItem
 	var problems []error
 	target := bind.ActionTarget{User: user}
@@ -540,11 +543,11 @@ func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound 
 	var result *bind.Result
 	err = inPanelTransaction(p, r, func(r *web.Request) error {
 		// The action may write the stored files before it fails.
-		stored.hold(r)
+		stored.Hold(r)
 		result, err = action.Handle(r, nil, input)
 		return err
 	})
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return pages.actionFailed(r, err)
 	}
 
@@ -584,5 +587,5 @@ func inPanelTransaction[U auth.Authenticatable](p *Panel[U], r *web.Request, run
 		return run(r)
 	}
 
-	return inWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return upload.InWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }

@@ -12,45 +12,22 @@ prerequisites:
 filament: KeyValueEntry
 ---
 
-`KeyValueEntry` presents a JSON map of strings as a two-column read-only table.
+`KeyValueEntry` turns a JSON map of strings into a read-only table with one row per pair.
 
 ## Usage
 
-Show product specifications with headings that describe the keys and values.
+In `Infolist<Product>`, bind the entry to `Product::specifications`. Give the first column the heading **Specification** and span the full grid. An empty map displays **No specifications**.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's specifications as a table of keys and values for its weight, battery and Bluetooth version."}
-# use app::*;
-use halogen::entries::{Infolist, KeyValueEntry};
+::include[../../../rust/examples/shop/src/docs/infolists/key_value_entry.rs#infolists/key-value-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s specifications as a table of keys and values for its weight, battery and Bluetooth version."'}
 
-use crate::models::Product;
+**Binds to:** `Json<BTreeMap<String, String>>` or its `Option` form.
 
-fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-    infolist.components((KeyValueEntry::new(Product::specifications)
-        .key_label("Specification")
-        .placeholder("No specifications")
-        .column_span_full(),))
-}
-# fn main() {}
-```
-
-**Binds to:** `Json<BTreeMap<String, String>>` and its nullable equivalent. A scalar text column does not satisfy the map bound.
-
-**Compiles only on:** the key-value map bound; scalar text does not satisfy it.
+**Compiles only on:** Columns whose values implement `TextMap`. A product description holds optional text, so it can't supply the rows.
 
 <details>
-<summary><code>KeyValueEntry</code> on a text column</summary>
+<summary>Why a description fails the map bound</summary>
 
-```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::entries::{Infolist, KeyValueEntry};
-
-use crate::models::Product;
-
-fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-    infolist.components((KeyValueEntry::new(Product::description),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/tests/compile_fail/infolists/key_value_entry/usage_2.rs#infolists/key-value-entry/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 ```text
 error[E0277]: a key-value field can't edit a column of type `Option<String>`
@@ -62,72 +39,34 @@ error[E0277]: a key-value field can't edit a column of type `Option<String>`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Key heading](#key_label) | `key_label` | `impl Into<String>` | Labels the key column. |
-| [Value heading](#value_label) | `value_label` | `impl Into<String>` | Labels the value column. |
+| [Key heading](#key_label) | `key_label` | `impl Into<String>` | Name the left column. |
+| [Value heading](#value_label) | `value_label` | `impl Into<String>` | Name the right column. |
 
-Also use the shared [entry options](entry-basics.md).
+Set the table's label, span and empty state through [entry options](entry-basics.md).
 
 ## Headers
 
-An empty map displays its placeholder or a dash. Each nonempty map entry becomes one row. Name the headings for the kind of information the map contains.
+Headings describe the map's contents. They leave the keys and values intact. Without a placeholder an empty map displays a dash.
 
 ### Key heading [#key_label]
 
-Set the heading for the map’s keys with `key_label`. Its translated default is **Key**.
+`KeyValueEntry::key_label` replaces the translated **Key** heading. In the product example, a key such as **Weight** appears under **Specification**.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.key_label)
 
 ### Value heading [#value_label]
 
-Set the heading for the map’s values with `value_label`. Its translated default is **Value**. Empty value cells display a dash.
+`KeyValueEntry::value_label` replaces **Value**. Put this entry in the product infolist's component tuple to pair **Specification** with **Detail**. An empty value cell displays a dash.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Specifications table with Specification and Detail headings, listing the headphones’ battery of 40 hours, Bluetooth 5.3 and weight of 250 g."}
-# use app::*;
-# use halogen::entries::*;
-# use crate::models::*;
-# fn infolist(infolist: Infolist<Product>) -> Infolist<Product> { infolist.components((
-KeyValueEntry::new(Product::specifications)
-    .key_label("Specification")
-    .value_label("Detail")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/infolists/key_value_entry.rs#infolists/key-value-entry/4]{meta='title="src/admin/resources/products.rs" preview="A Specifications table with Specification and Detail headings, listing the headphones’ battery of 40 hours, Bluetooth 5.3 and weight of 250 g."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.value_label)
 
 ## Testing
 
-Compare the JSON map with `assert_infolist_entry_state`. This checks stored facts before the browser draws key and value rows. [Test resource pages and writes](../testing/resources.md) covers View helpers.
+The [View test](../testing/resources.md) saves a `BTreeMap` with one pair and requests the product by slug. `assert_infolist_entry_state` checks that `Weight` maps to `250 g` before the browser adds the headings.
 
-```rust,no_run,test_harness {title="tests/product_view.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use std::collections::BTreeMap;
-use laravel::db::Json;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn a_product_shows_its_specifications(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = create!(Product::factory() {
-        specifications: Some(Json(BTreeMap::from([("Weight".into(), "250 g".into())]))),
-    })
-    .await?;
-
-    app.halogen()
-        .show::<ProductResource>(&product.slug)
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .assert_infolist_entry_state(
-            "specifications",
-            BTreeMap::from([("Weight", "250 g")]),
-        );
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/infolists/key_value_entry.rs#infolists/key-value-entry/5]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

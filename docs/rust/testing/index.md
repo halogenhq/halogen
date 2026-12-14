@@ -10,9 +10,11 @@ prerequisites:
   - concepts/request-lifecycle
 ---
 
-Panel tests prove what each user can see and change. Start with [the request lifecycle](../concepts/request-lifecycle.md), then choose a test boundary: HTTP for server decisions, fakes for side effects, or a browser for interaction.
+Start with the decision you want to check. Use an HTTP request to find out which orders a staff member sees. Use a Laravel for Rust fake to check what shipping an order dispatches. Open a browser to check where focus lands after the shipping dialog closes.
 
 ## A first request
+
+Follow the [request](../concepts/request-lifecycle.md) through the panel. A read gives you page props to inspect. For a write, check the response and read the saved record.
 
 ```mermaid
 flowchart LR
@@ -24,69 +26,34 @@ flowchart LR
     Write --> Response
 ```
 
-The request reaches policy checks before it reads page props or validates a write. Writes reach response assertions after their transaction. Fakes inspect resulting side effects.
+Shop's **Pending** tab should exclude shipped orders even when their numbers match the search. Import both testing preludes and use `create!` to give two orders the same number prefix. The factory supplies the pending status for the first order.
 
-Import both testing preludes. `app.halogen()` selects the registered panel, a resource helper builds its request and `acting_as` selects the user. Record assertions use route keys.
+::include[../../../rust/examples/shop/tests/docs/testing/index.rs#testing/index/2]{meta='title="tests/orders.rs"'}
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, OrderStatus, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn staff_see_the_pending_orders(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let pending = Order::factory().create().await?;
-    let shipped = create!(Order::factory() { status: OrderStatus::Shipped }).await?;
-
-    app.halogen()
-        .query([("tab", "pending")])
-        .index::<OrderResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .resource::<OrderResource>()
-        .assert_table_column_exists(Order::number)
-        .assert_can_see_table_records([&pending.number])
-        .assert_can_not_see_table_records([&shipped.number]);
-    Ok(())
-}
-```
+`acting_as` sends the request as a staff member. The test checks the number column on `OrderResource`, then counts the rows and checks both route keys. A count of one alone would pass if the tab returned the shipped order instead.
 
 ## Why it works this way
 
-Halogen tests your declarations through the same HTTP and policy path as the panel. Typed helpers tie columns, resources and action inputs together. This serves the same purpose as Filament’s component tests while exercising Halogen’s server and Inertia boundary.
+Filament's component tests let you exercise a resource from the server. Halogen exposes the same decisions through HTTP. Your test uses the registered routes, policies and queries. It can inspect the Inertia response without depending on the markup a renderer chooses for a row.
 
-Begin with boot checks, resource smoke tests and role snapshots. Add domain-specific refusals, writes and queries beside the feature they belong to. Shared machinery belongs to Halogen’s conformance suites. Browser tests cover focus, keyboard behavior, optimistic rollback and rendering.
+Start with a boot check, a smoke test and a schema snapshot for each role. Add focused tests for the decisions your application makes. Install a fake before the request when you want to inspect dispatched work. Run the real listener when you want to check its effect.
 
 ## Guides
 
-- [Set up tests](set-up.md)
-- [Smoke-test every resource](smoke-tests.md)
-- [Test resource pages and writes](resources.md)
-- [Test forms](forms.md)
-- [Test tables](tables.md)
-- [Test actions](actions.md)
-- [Test authorization](authorization.md)
-- [Test pages, dashboards and widgets](pages-and-widgets.md)
-- [Test events, notifications and collaboration](events-and-notifications.md)
-- [Test account flows](accounts.md)
-- [Test exports and imports](exports-and-imports.md)
-- [Test server extensions and stores](extensions.md)
-- [Test tenant isolation](tenancy.md)
-- [Test the MCP server](mcp.md)
-- [Test the HTTP API](http-api.md)
-- [Test the assistant](assistant.md)
-- [Test in a browser](browser-tests.md)
+- [Set up isolated tests](set-up.md) and [smoke-test each resource](smoke-tests.md).
+- Check [resource pages and writes](resources.md), [forms](forms.md), [tables](tables.md) and [actions](actions.md).
+- Test [role permissions](authorization.md) and [pages, dashboards and widgets](pages-and-widgets.md).
+- Inspect [events and notifications](events-and-notifications.md), [account flows](accounts.md) and [exports and imports](exports-and-imports.md).
+- Check [extensions and stores](extensions.md) and [tenant isolation](tenancy.md).
+- Exercise the [MCP server](mcp.md), [HTTP API](http-api.md) and [assistant](assistant.md).
+- Test keyboard input, focus and rollback [in a browser](browser-tests.md).
 
 ## Reference
 
-- [Testing helpers and assertions](reference.md): requests, schema assertions, fakes and HTTP cases.
+Look up the request builders, page assertions and fake helpers in the [test kit reference](reference.md).
 
 ## See also
 
-- Explanation: [The life of a write](../concepts/writes.md)
-- How-to: [Test frontend contracts and accessibility](../../shared/frontend-conformance.md)
-- Reference: [Server events](../reference/events.md)
+- **Explanation** [The life of a write](../concepts/writes.md)
+- **How-to** [Test frontend contracts and accessibility](../../shared/frontend-conformance.md)
+- **Reference** [Server events](../reference/events.md)

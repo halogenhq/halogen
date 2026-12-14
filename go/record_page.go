@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -208,7 +209,7 @@ func (rp *RecordPage[D, M, U]) navigationLabel(ctx context.Context) string {
 
 func (rp *RecordPage[D, M, U]) bootFor() error {
 	var problems []error
-	if slices.Contains(nestedSlugs, rp.page.slug) {
+	if names.IsRecordSegment(rp.page.slug) {
 		problems = append(problems, fmt.Errorf("its record page %q has the slug %s, which a record's own path takes: give it another with Slug", rp.page.title, rp.page.slug))
 	}
 	if err := rp.page.boot(); err != nil {

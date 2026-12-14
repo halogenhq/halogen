@@ -7,7 +7,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
@@ -23,7 +22,7 @@ func hasSecondFactor(u *models.User) bool {
 
 func staffForm(beats *models.User, profile ...form.Component) *form.Form {
 	security := form.NewSection("Multi-factor authentication").Description("Set up on their own profile.").Icon("shield-check").
-		HiddenOn(halogen.OperationCreate).Schema(
+		HiddenOn(schema.OperationCreate).Schema(
 		entries.NewComputedTextEntry("multi_factor_authentication", func(u *models.User) any { return hasSecondFactor(u) }).
 			Label("Second factor").Badge().Labels(table.ValueLabel(true, "Set up"), table.ValueLabel(false, "Not set up")),
 	)
@@ -33,7 +32,7 @@ func staffForm(beats *models.User, profile ...form.Component) *form.Form {
 	return form.New(form.NewTabs().
 		Vertical().
 		Tab(form.NewTab("Profile").Icon("user").Schema(profile...)).
-		Tab(form.NewTab("Security").Icon("key-round").HiddenOn(halogen.OperationCreate).Schema(security)).
+		Tab(form.NewTab("Security").Icon("key-round").HiddenOn(schema.OperationCreate).Schema(security)).
 		Tab(form.NewTab("Beats").Icon("folder").BadgeCount(&beats.Categories).Schema(
 			form.NewBelongsToManyCheckboxList(&beats.Categories, "name").
 				Label("Beats").

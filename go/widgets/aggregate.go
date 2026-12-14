@@ -17,9 +17,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/dialect"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -85,7 +85,7 @@ type comparison struct {
 // model's name in the plural, as its resource's navigation item is: "Blog
 // Posts" for BlogPost.
 func Count[M any](query *model.Builder[M]) *Aggregate[M] {
-	label := halogen.NewLabels(reflect.TypeFor[M]().Name()).NavigationLabel
+	label := names.LabelsOf(reflect.TypeFor[M]().Name()).Navigation
 
 	return &Aggregate[M]{query: query, function: functionCount, label: label, kind: kindInteger}
 }

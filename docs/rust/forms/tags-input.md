@@ -12,46 +12,17 @@ prerequisites:
 filament: TagsInput
 ---
 
-`TagsInput` edits short text values as chips in a list or separated text column.
+`TagsInput` turns short pieces of text into chips and saves them as a list or separated text.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a Tags input holding wholesale and vip."}
-# use app::*;
-use halogen::form::{Form, TagsInput, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::validation::Rule;
+`CustomerResource` suggests three tags. It lets staff enter up to five, each matching `Rule::alpha_dash` and limited to 20 characters. Import `Rule` from `laravel::validation`.
 
-use crate::models::{Customer, CustomerPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a Tags input holding wholesale and vip."'}
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            TextInput::new(Customer::country).required().max_length(100),
-            TagsInput::new(Customer::tags)
-                .suggestions(["wholesale", "vip", "press"])
-                .tag_rules([Rule::alpha_dash(), Rule::max_length(20)])
-                .max_items(5),
-        ))
-    }
+**Binds to:** `Vec<String>`, `Json<Vec<String>>` and their nullable forms. Use `separated` for text storage.
 
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `Vec<String>`, `Json<Vec<String>>` and nullable variants; the separated constructor binds to text.
-
-**Compiles only on:** string lists for `new` or text for `separated`. Enter commits a tag; Backspace in empty input removes the last chip. Blur commits pending text and Escape discards it. Browser additions trim text and drop blanks and duplicates.
+**Compiles only on:** string lists for `TagsInput::new` and text for `TagsInput::separated`.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -74,264 +45,163 @@ error[E0277]: a tags input can't write a column of type `String`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Suggested tags](#suggestions) | `suggestions` | texts | Offer matching tag text without restricting the user to those suggestions. |
-| [Tag commit keys](#split_keys) | `split_keys` | `SplitKey`s | Commit pending text with the supplied `SplitKey` values as well as Enter. |
-| [Text before a tag](#tag_prefix) | `tag_prefix` | `impl Into<String>` | Display text before each chip’s value without storing that prefix. |
-| [Text after a tag](#tag_suffix) | `tag_suffix` | `impl Into<String>` | Display text after each chip’s value without storing that suffix. |
-| [Chip color](#color) | `color` | `Color` | Apply a semantic `Color` to the tag chips. |
-| [Minimum count](#min_items) | `min_items` | `u32` | Require at least the configured item count when a value is supplied. |
-| [Maximum count](#max_items) | `max_items` | `u32` | Reject a list above the configured count and stop the control offering further items once it reaches that count. |
-| [Rules for each tag](#tag_rules) | `tag_rules` | `Rule`s | Validate individual tags with `laravel::validation::Rule` values. |
-| [Stored order](#reorderable) | `reorderable` | — | Expose movement controls and save the chosen sequence in the list column. |
-| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | — | Add up and down buttons alongside the drag handles, providing another way to change list order. |
-| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Cap the number of values processed independently of the user-facing count rule. |
-| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | — | Remove the processing-count cap. |
-| [Whitespace removal](#trim) | `trim` |  | Remove surrounding whitespace before validation. |
-| [Preserved whitespace](#without_trim) | `without_trim` | — | Keep leading and trailing whitespace for this field, overriding the panel’s trimming default. |
-| [Character removal](#strip_characters) | `strip_characters` | characters | Remove every occurrence of the supplied characters before trimming and validation. |
+| [Suggested tags](#suggestions) | `suggestions` | texts | Offer matching text. |
+| [Tag commit keys](#split_keys) | `split_keys` | `SplitKey`s | Add keys that finish a tag. |
+| [Text before a tag](#tag_prefix) | `tag_prefix` | `impl Into<String>` | Prefix each chip. |
+| [Text after a tag](#tag_suffix) | `tag_suffix` | `impl Into<String>` | Append text to each chip. |
+| [Chip color](#color) | `color` | `Color` | Colour the chips. |
+| [Minimum count](#min_items) | `min_items` | `u32` | Set a minimum count. |
+| [Maximum count](#max_items) | `max_items` | `u32` | Limit additions. |
+| [Rules for each tag](#tag_rules) | `tag_rules` | `Rule`s | Check each tag. |
+| [Stored order](#reorderable) | `reorderable` | None | Limit processing work. |
+| [Movement buttons](#reorderable_with_buttons) | `reorderable_with_buttons` | None | Remove the processing cap. |
+| [Processing limit](#max_items_for_processing) | `max_items_for_processing` | `usize` | Allow dragging. |
+| [Unbounded processing](#without_max_items_for_processing) | `without_max_items_for_processing` | None | Offer movement buttons. |
+| [Whitespace removal](#trim) | `trim` |  | Trim each submitted tag. |
+| [Preserved whitespace](#without_trim) | `without_trim` | None | Keep submitted spaces. |
+| [Character removal](#strip_characters) | `strip_characters` | characters | Remove listed characters. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+[Field basics](field-basics.md) covers shared options. See [Validation rules](validation-rules.md) for list errors.
 
 ## Text storage with a separator [#tagsinputseparated]
 
-Join tags into a text column and split that text on Edit. A separator commits pending input; empty or whitespace-only separators stop boot. Clearing a nullable value writes `null`.
+In a product form, `TagsInput::separated` joins keywords with a comma and splits them again on Edit. Typing the separator finishes a tag. Empty or whitespace-only separators stop boot. Clearing a nullable field writes `null`.
 
-```rust,standalone_crate {preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-TagsInput::separated(Product::keywords, ",")
-    .helper_text("Words shoppers search for, such as \"earbuds\".")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/3]{meta='preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."'}
 
 [`TagsInput::separated` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.separated)
 
 ## Adding tags
 
-Suggestions help users reuse a label. They do not restrict accepted values; per-tag rules do that.
+Press `Enter` or leave the field to finish a tag. `Escape` discards pending text. `Backspace` in an empty input removes the last chip. The browser trims additions and skips blanks and duplicates.
 
 ### Suggested tags [#suggestions]
 
-Offer matching tag text without restricting the user to those suggestions.
+`suggestions` offers matches such as `vip` while the user types. Other text can pass the same rules.
 
 [`suggestions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.suggestions)
 
 ### Tag commit keys [#split_keys]
 
-Commit pending text with the supplied `SplitKey` values as well as Enter. Tab commits nonempty input or moves focus when input is empty.
+This customer field accepts comma and space alongside `Enter`. With `SplitKey::Tab`, a tab finishes pending text or moves focus when the input is empty.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-TagsInput::new(Customer::tags).split_keys([SplitKey::Comma, SplitKey::Space])
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`split_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.split_keys)
 
 ## Look
 
-These options change the control’s presentation. They do not change the value stored by the model.
+Change chip presentation without changing the stored text.
 
 ### Text before a tag [#tag_prefix]
 
-Display text before each chip’s value without storing that prefix.
+Prefix customer tags with `#` so `vip` appears as `#vip`.
 
-```rust,standalone_crate {preview="Tags chips displaying #wholesale and #vip."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((TagsInput::new(Customer::tags).tag_prefix("#"),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/5]{meta='preview="Tags chips displaying #wholesale and #vip."'}
 
 [`tag_prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_prefix)
 
 ### Text after a tag [#tag_suffix]
 
-Display text after each chip’s value without storing that suffix.
+Append a space and `customer` to show `vip customer` for the same tag.
 
-```rust,standalone_crate {preview="Tags chips displaying wholesale customer and vip customer."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((TagsInput::new(Customer::tags).tag_suffix(" customer"),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/6]{meta='preview="Tags chips displaying wholesale customer and vip customer."'}
 
 [`tag_suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_suffix)
 
 ### Chip color [#color]
 
-Apply a semantic `Color` to the tag chips. Chips use a neutral color without an override.
+Import `halogen::Color` to replace the neutral chip colour. This form combines `Color::Info` with the hash prefix.
 
-```rust,standalone_crate {preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."}
-# use app::*;
-# use halogen::form::*;
-use halogen::Color;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-
-TagsInput::new(Customer::tags).tag_prefix("#").color(Color::Info)
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/7]{meta='preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."'}
 
 [`color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.color)
 
 ## Validation
 
-Count rules constrain the list and tag rules constrain each member. The default processing cap of 500 returns `422` before per-tag work when exceeded.
+Check the list length separately from the spelling of each item.
 
 ### Minimum count [#min_items]
 
-Require at least the configured item count when a value is supplied. Add `required` when an empty selection must fail.
+`min_items` checks a supplied list. Add `required` to disallow an empty list.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.min_items)
 
 ### Maximum count [#max_items]
 
-Reject a list above the configured count and stop the control offering further items once it reaches that count.
+`max_items` stops additions at the limit and rejects longer submissions.
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.max_items)
 
 ### Rules for each tag [#tag_rules]
 
-Validate individual tags with `laravel::validation::Rule` values. A failed tag reports an indexed error such as `tags.2`.
+`tag_rules` applies each rule to each tag. This customer form checks characters and length. An error on the third tag uses `tags.2`.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-use laravel::validation::Rule;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-
-TagsInput::new(Customer::tags).tag_rules([Rule::alpha_dash(), Rule::max_length(20)])
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/8]{meta='title="src/admin/resources/products.rs"'}
 
 [`tag_rules` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_rules)
 
 ### Processing limit [#max_items_for_processing]
 
-Cap the number of values processed independently of the user-facing count rule. The default is 500.
+`max_items_for_processing` defaults to 500. Exceeding it returns `422` before per-tag checks.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.max_items_for_processing)
 
 ### Unbounded processing [#without_max_items_for_processing]
 
-Remove the processing-count cap. Set a finite cap when requests must bound their per-item work.
+`without_max_items_for_processing` removes the early limit. Retain a cap when per-tag work needs a bound.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.without_max_items_for_processing)
 
 ## Order
 
-Ordering controls change the sequence stored in the list.
+The order the user chooses becomes the stored sequence.
 
 ### Stored order [#reorderable]
 
-Expose movement controls and save the chosen sequence in the list column.
+`reorderable` lets the user drag customer tags into position.
 
-```rust,standalone_crate {preview="Wholesale and vip tags in stored order, each with a drag handle."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((TagsInput::new(Customer::tags).reorderable(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/9]{meta='preview="Wholesale and vip tags in stored order, each with a drag handle."'}
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable)
 
 ### Movement buttons [#reorderable_with_buttons]
 
-Add up and down buttons alongside the drag handles, providing another way to change list order.
+`reorderable_with_buttons` adds up and down buttons alongside the handles.
 
-```rust,standalone_crate {preview="Wholesale and vip tags with drag handles and backward and forward movement controls."}
-# use app::*;
-use crate::models::Customer;
-use halogen::form::*;
-fn form(form: Form<Customer>) -> Form<Customer> {
-    form.components((TagsInput::new(Customer::tags).reorderable_with_buttons(),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/10]{meta='preview="Wholesale and vip tags with drag handles and backward and forward movement controls."'}
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable_with_buttons)
 
 ## Cleaning the value
 
-Cleaning runs before validation. The [value lifecycle](form-state.md) distinguishes cleaning, decoding and persistence.
+The server cleans each tag before checking it. See the [value lifecycle](form-state.md) for the order of callbacks.
 
 ### Whitespace removal [#trim]
 
-`TagsInput::trim` enables server-side trimming for each tag. The browser trims additions independently, even when server trimming is disabled.
+`trim` removes surrounding whitespace on the server even if the panel disables trimming by default.
 
 [`trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.trim)
 
 ### Preserved whitespace [#without_trim]
 
-`TagsInput::without_trim` preserves submitted whitespace on the server. Tags created through the browser remain trimmed there.
+`without_trim` preserves spaces in submitted values. The browser still trims tags as the user adds them.
 
 [`without_trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.without_trim)
 
 ### Character removal [#strip_characters]
 
-Remove every occurrence of the supplied characters before trimming and validation. Repeated calls add characters to remove.
+Remove every `#` before trimming and validation. Repeated calls add to the set of characters to remove.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Customer;
-# fn form(form: Form<Customer>) -> Form<Customer> { form.components((
-TagsInput::new(Customer::tags).strip_characters(["#"])
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/tags_input.rs#forms/tags-input/11]{meta='title="src/admin/resources/products.rs"'}
 
 [`strip_characters` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.strip_characters)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+Register the customer tag rules before running this [test](../testing/forms.md). Staff submit `vip` and `two words`. The space breaks `alpha_dash` on the second tag, so the test expects `422` and `tags.1`.
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn a_tag_is_one_word(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
-    let tags = vec!["vip".to_owned(), "two words".to_owned()];
-
-    app.halogen()
-        .update::<CustomerResource>(
-            customer.id,
-            FormData::new().set(Customer::tags, Some(Json(tags))),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["tags.1"]);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/tags_input.rs#forms/tags-input/12]{meta='title="tests/customers.rs"'}
 
 ## See also
 

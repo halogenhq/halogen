@@ -18,7 +18,30 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// SavedViews keeps each user's views of the resources' lists in views, and
+// SavedViewStore keeps each user's views of the resources' lists, which
+// package savedviews implements over a table of the application's database:
+// the views of one list, by the panel's scope and the resource's slug, and
+// the default view of each user. A user is their key as text.
+type SavedViewStore interface {
+	// HasTable reports whether the database has the store's table.
+	HasTable(ctx context.Context) (bool, error)
+	// List returns the views of the list that user sees: their own, and
+	// those that the team shares.
+	List(ctx context.Context, user, scope, resource string) ([]schema.SavedView, error)
+	// Default returns user's default view of the list, or false without one.
+	Default(ctx context.Context, user, scope, resource string) (schema.SavedView, bool, error)
+	// Create stores view as one of user's views of the list and returns its
+	// ID.
+	Create(ctx context.Context, user, scope, resource string, view savedviews.View) (string, error)
+	// Update applies changes to user's view id of the list, and reports
+	// whether they own it.
+	Update(ctx context.Context, user, scope, resource, id string, changes savedviews.Changes) (bool, error)
+	// Delete deletes user's view id of the list, and reports whether they
+	// owned it.
+	Delete(ctx context.Context, user, scope, resource, id string) (bool, error)
+}
+
+// SavedViews keeps each user's views of the resources' lists in store, and
 // gives every list a Views menu in its toolbar, unless its table is
 // WithoutSavedViews:
 //
@@ -31,9 +54,9 @@ import (
 // which the resource's policy allows with ShareViews, and denies without
 // it. Others apply a shared view or save a copy of their own, and only its
 // owner changes it. Each tenant keeps its own views.
-func (p *Panel[U]) SavedViews(views *savedviews.Views) *Panel[U] {
+func (p *Panel[U]) SavedViews(store SavedViewStore) *Panel[U] {
 	p.checks.sets("SavedViews")
-	p.savedViews = views
+	p.savedViews = optional(store)
 
 	return p
 }
@@ -230,7 +253,7 @@ func (pg *resourcePages[U]) mayShareViews(r *web.Request, list viewedList) error
 
 // viewDone goes back with the toast of key once a view is written.
 func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
-	if err := NewNotification(pg.panel.trans(r, key, nil)).Status(StatusSuccess).Send(r); err != nil {
+	if err := NewNotification(pg.panel.trans(r, key, nil)).Status(schema.StatusSuccess).Send(r); err != nil {
 		return web.Fail(err)
 	}
 

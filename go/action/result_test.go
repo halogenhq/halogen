@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // statement downloads a note's statement.
@@ -97,5 +98,22 @@ func TestAResultCarriesItsDataAsJSON(t *testing.T) {
 	}
 	if value, err := broken.DataValue(); value != nil || err == nil {
 		t.Errorf("a function's data reads %s, %v", value, err)
+	}
+}
+
+// toast is a run's toast that a nil pointer leaves unset.
+type toast struct{ title string }
+
+func (t *toast) Toast() schema.Notification { return schema.Notification{Title: t.title} }
+
+func TestANilNotificationShowsNoToast(t *testing.T) {
+	var unset *toast
+	for name, result := range map[string]*Result{"nil": Notify(nil), "a nil pointer": Notify(unset), "None": None()} {
+		if bound := result.bound(); bound.Notification != nil {
+			t.Errorf("%s shows the toast %+v", name, bound.Notification)
+		}
+	}
+	if bound := Notify(&toast{title: "Published."}).bound(); bound.Notification == nil || bound.Notification.Title != "Published." {
+		t.Errorf("a notification shows %+v", bound.Notification)
 	}
 }

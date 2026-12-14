@@ -121,7 +121,7 @@ func (p *Panel[U]) doctorFindings(ctx context.Context) ([]string, error) {
 	findings = append(findings, p.activityFindings(ctx)...)
 	findings = append(findings, p.discussionFindings(ctx)...)
 	if p.savedViews != nil {
-		findings = append(findings, doctor.SavedViews(ctx, p.savedViews)...)
+		findings = append(findings, tableFinding(ctx, p.savedViews.HasTable, "saved views", "the lists' Views menus read")...)
 	}
 	findings = append(findings, p.importFindings(ctx)...)
 	if err := probeFilesDisk(ctx, p.files()); err != nil {

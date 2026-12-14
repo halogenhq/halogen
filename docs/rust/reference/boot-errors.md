@@ -10,9 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-A failed boot reports declaration problems together, before the panel serves requests. Start with the named owner and message, then use the area catalogue to repair its configuration.
+Use the panel path and the owner named in the boot report to find the declaration that stopped startup.
 
 ## Read the report
+
+A single report can cover several independent problems. Here the admin panel has a route collision and a missing value on Create.
 
 ```text
 the panel at `/admin` can't boot:
@@ -20,38 +22,35 @@ the panel at `/admin` can't boot:
 - OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no expression that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
-The report starts with the panel path. Each bullet identifies a declaration and its rejected combination. Fix all listed problems and boot again; one declaration can expose another check after its first problem is resolved.
+Give `CustomerResource` its own slug, such as `customers`. Then check how `OrderResource` supplies `customer_id`. If the user chooses the customer, require the select and keep it available on Create. If the application chooses, supply the value on the server.
+
+Fix each reported problem and boot again. Resolving a collision can let Halogen check declarations it couldn't reach on the first pass.
 
 ## Run the check in a test
 
-```rust,no_run,test_harness {title="tests/panel_boots.rs"}
-use laravel::testing::prelude::*;
+The installer writes a test for the admin panel. It imports the Laravel for Rust testing prelude and passes the value returned by `app::admin::panel()` to `halogen::testing::assert_panel_boots`.
 
-#[laravel::test]
-fn panel_boots(_app: Application) {
-    halogen::testing::assert_panel_boots(&app::admin::panel());
-}
-```
+::include[../../../rust/examples/shop/tests/panel_boots.rs#reference/boot-errors/2]{meta='title="tests/panel_boots.rs"'}
 
-`assert_panel_boots` panics with the combined report. In an application test it checks configured assets, plugin sections and disks as well as declarations. Run it for every panel. It does not inspect database tables: use the doctor after migrations.
+The assertion panics with the combined report. Inside an application test it also reads the configured plugin sections, disks and public assets. Call it once for each panel.
 
 ## Diagnostic areas
 
-| Area | Catalogue |
+| If the report names | Look under |
 |---|---|
-| Panel and integration boot errors | [Panel and integration boot errors](boot-configuration.md) |
-| Resource, relationship and tenancy boot errors | [Resource, relationship and tenancy boot errors](boot-resources.md) |
-| Form boot errors | [Form boot errors](boot-forms.md) |
-| Table and data-source boot errors | [Table and data-source boot errors](boot-tables.md) |
-| Action and key-binding boot errors | [Action and key-binding boot errors](boot-actions.md) |
-| Compiler diagnostics | [Compiler diagnostics](compile-errors.md) |
+| Renderer, asset, plugin, navigation item or locale | [Panel configuration](boot-configuration.md) |
+| Slug, relation, nested record or tenant | [Resources and ownership](boot-resources.md) |
+| Field, Create value or validation rule | [Forms](boot-forms.md) |
+| Column, filter or data source | [Tables](boot-tables.md) |
+| Action or shortcut | [Actions and key bindings](boot-actions.md) |
+| A Rust trait bound or macro error before startup | [Compiler diagnostics](compile-errors.md) |
 
 ## Checks after boot
 
-Use [resource smoke tests](../testing/smoke-tests.md) for ordinary page and write paths. Run [the doctor](../deployment/doctor.md) for database schema, selected indexes and storage access. Test user-specific policy and query boundaries through requests; declarations alone cannot establish those outcomes.
+Run [the doctor](../deployment/doctor.md) after migrations to check database tables, selected indexes and storage access. Exercise list and write requests with [smoke tests](../testing/smoke-tests.md). Use [role-specific requests](../testing/authorization.md) for policy decisions and record scopes.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

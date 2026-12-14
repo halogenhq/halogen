@@ -11,118 +11,49 @@ prerequisites:
   - tutorial/products
 ---
 
-Restrict catalog maintenance to admins. Sam can still browse products and categories, while Olivia can create, change and delete them.
+Keep the catalog readable for Sam while reserving changes for Olivia. Both team members can search the same list. Only an admin can open the product editor.
 
-![Shop's product form, which the catalog policy reserves for admins.](../../../art/product-light.webp)
+![The product editor available to Olivia.](../../../art/product-light.webp)
 
 ## Before you start
 
-Finish [Manage products and categories](products.md) and keep both seeded accounts. This chapter changes policy implementations, not the resource's column declarations.
+Finish [Manage products and categories](products.md). Keep the two team logins and the existing resource declarations. You'll change the [policies](../concepts/authorization.md) those resources name.
 
 ## Category writes require an admin
 
-Replace `CategoryPolicy` with this complete policy implementation in `src/models/category.rs`, retaining the model and factory:
+In `src/models/category.rs`, keep the model and factory. Replace the policy and add `keeps_catalog`. Merge the imports with yours and omit the import of `Category` when it's defined in the same module.
 
-```rust,standalone_crate {title="src/models/category.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/tutorial/roles.rs#tutorial/roles/1]{meta='title="src/models/category.rs"'}
 
-# use crate::models::Category;
-use crate::models::User;
-
-/// The catalog is the admins'; the rest of the team reads it.
-pub struct CategoryPolicy;
-
-#[policy]
-impl CategoryPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(user: &User) -> Access {
-        keeps_catalog(user)
-    }
-
-    pub fn update(user: &User, _category: &Category) -> Access {
-        keeps_catalog(user)
-    }
-
-    pub fn delete(user: &User, _category: &Category) -> Access {
-        keeps_catalog(user)
-    }
-}
-
-/// Whether the user may change the catalog, which only admins do.
-pub fn keeps_catalog(user: &User) -> Access {
-    match user.is_admin() {
-        true => Access::allow(),
-        false => Access::deny("Only an admin changes the catalog."),
-    }
-}
-# fn main() {}
-```
-
-
-The policy keeps the category list readable. Writes use the team's role instead of relying on which controls the browser shows. [Policies and record scopes](../concepts/authorization.md) explains that server boundary.
+`view_any` lets either role browse. The three write methods return `Access` so staff get a reason for the denial. Re-export the shared function with `pub use category::keeps_catalog;` in `src/models/mod.rs`.
 
 ## Product writes require an admin
 
-Replace `ProductPolicy` in the product model file:
+Apply the same rule to `ProductPolicy`. Keep the product enum, model and factory. Import `Access` and `keeps_catalog` alongside your existing imports. The local model already supplies `Product`.
 
-```rust,standalone_crate {title="src/models/product.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/tutorial/roles.rs#tutorial/roles/2]{meta='title="src/models/product.rs"'}
 
-# use crate::models::Product;
-use crate::models::{User, keeps_catalog};
-
-/// The catalog is the admins'; the rest of the team reads it.
-pub struct ProductPolicy;
-
-#[policy]
-impl ProductPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(user: &User) -> Access {
-        keeps_catalog(user)
-    }
-
-    pub fn update(user: &User, _product: &Product) -> Access {
-        keeps_catalog(user)
-    }
-
-    pub fn delete(user: &User, _product: &Product) -> Access {
-        keeps_catalog(user)
-    }
-}
-# fn main() {}
-```
-
-
-Export `keeps_catalog` from `src/models/mod.rs` with `pub use category::keeps_catalog;`, alongside the existing model exports. Keep the enum, model and factory in the product file. Run `cargo check` to catch missing policy methods before revisiting the panel. Both resource declarations continue naming their existing policy types.
+Run `cargo check`. Both policies use `User::is_admin` through the same function, so a staff write gets the same message in either resource.
 
 ## Staff can read the catalog but cannot change it
 
-Sign in as Sam at `staff@example.com`. Open **Products** and **Categories**. Search, sort and inspect the listed values; create and edit operations are unavailable under the policy answers.
+Sign in as Sam with `staff@example.com`. Open **Categories** and **Products**. Search and sort each list, then check that you can't create or edit records.
 
-Request `/admin/products/create` directly. The denied create returns `403` even when its URL is entered by hand. For category modals, a direct write is refused by the same policy even if a stale browser still offers the earlier control.
+Visit `/admin/products/create` directly. The server returns `403`. It also checks category writes when the modal submits, even if the user opened it while they had access.
 
-Sign in as Olivia and repeat the tasks. The admin can create and edit catalog records. These observations check the presentation; the [testing chapter](tests.md) checks requests and role denials.
+Sign in as Olivia with `admin@example.com`. Open a product for editing and try the category modal. Both operations are available. The [testing chapter](tests.md) checks access through requests.
 
 ## The rule has a defined scope
 
-These policies govern catalog resources. They don't prevent staff from working with customers and orders, which receive their own policies. Panel entry remains open to both team roles.
+`AdminPolicy::view_panel` still admits the whole team. The catalog rule applies only where a policy calls it. You'll give staff separate rights to manage customers and orders.
 
-Keep business operations such as shipping in a named policy ability rather than assuming `update` means every action is allowed. The [shipping chapter](actions.md) uses the order's current status to decide whether it can ship.
+An order can also have rules that depend on its status. The [shipping action](actions.md) calls a dedicated ability to check that the order can still ship.
 
 ## What you built
 
-- Admin-only category maintenance.
-- Admin-only product maintenance.
-- Staff read access and direct-request denial checks.
-- Separate panel-entry and resource-operation rules.
+- One admin check shared by both catalog policies.
+- Read access for staff and a reason for refused writes.
+- A browser check that covers direct navigation as well as list controls.
 
 ## Next
 

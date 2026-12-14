@@ -11,168 +11,59 @@ prerequisites:
   - concepts/writes
 ---
 
-Perform the model write with application code while the resource retains checks, relationship synchronization, events and hooks.
-
-Read [The life of a write](../concepts/writes.md). [Lifecycle hooks](lifecycle-hooks.md) surround a write; a replacement performs it.
+Implement the write itself when an order needs a store-assigned number or deletion must retain a customer row. Halogen still runs the surrounding [write checks](../concepts/writes.md). For work before or after the operation, use [hooks](lifecycle-hooks.md).
 
 ## Replace creation
 
-Return the created model from validated `FormData`:
+`OrderResource::create_record` consumes validated `FormData<Order>` and returns the order saved by `create!`. The form collects the customer, total, destination and placement time. The helper supplies the number.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{DateTimePicker, Form, FormData, Select, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::model::create;
-use laravel::time::Timestamp;
+::include[../../../rust/examples/shop/src/docs/resources/replacing_writes.rs#resources/replacing-writes/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Customer, Order, OrderPolicy, User};
+Your function must supply every required column. The boot check leaves that responsibility to `create_record`.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    /// An order entered by the team takes the next number, as the store's own orders do.
-    async fn create_record(data: FormData<Order>, _user: &User) -> laravel::Result<Order> {
-        create!(Order {
-            customer_id: data.get(Order::customer_id).unwrap_or_default(),
-            number: next_number().await?,
-            total: data.get(Order::total).unwrap_or_default(),
-            shipping_country: data.get(Order::shipping_country).unwrap_or_default(),
-            placed_at: data.get(Order::placed_at).unwrap_or_else(Timestamp::now),
-        })
-        .await
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            Select::relationship(Order::customer_id, Customer::name).required(),
-            TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-            TextInput::new(Order::shipping_country).required().max_length(100),
-            DateTimePicker::new(Order::placed_at).required(),
-        ))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-
-/// The number after the last order's.
-async fn next_number() -> laravel::Result<String> {
-    let last = Order::query().order_by(Order::id.desc()).first().await?;
-    let last = last.and_then(|order| order.number.parse::<u64>().ok()).unwrap_or(10_000);
-    Ok((last + 1).to_string())
-}
-# fn main() {}
-```
-
-The replacement supplies all required model columns. Boot therefore doesn't require the form to supply every required column when your create function handles construction.
+The helper adds one to the last order's number. Two concurrent requests can read the same number. Use a database sequence or another atomic allocator for concurrent orders.
 
 ## Replace saving or deletion
 
-| Function | Inputs | Result |
+Implement only the operations you need. Each function can be async.
+
+| Function | Arguments in order | Return type for a model `M` |
 |---|---|---|
-| `create_record` | Validated data, user | Created model. |
-| `save_record` | Stored record, validated data, user | Saved model. |
-| `delete_record` | Record, user | Unit. |
+| `create_record` | Form data, user | `laravel::Result<M>` |
+| `save_record` | Stored record, form data, user | `laravel::Result<M>` |
+| `delete_record` | Record, user | `laravel::Result<()>` |
 
-Return each result through `laravel::Result`; these functions may be async. A deletion replacement can retain a customer's order references while erasing contact data:
+This `delete_record` uses `update!` to replace the name and email and clear the phone. The row remains available to orders that reference it.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::model::update;
+::include[../../../rust/examples/shop/src/docs/resources/replacing_writes.rs#resources/replacing-writes/2]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy, User};
+Other columns, including addresses, remain intact. Review every stored field before using this pattern for personal data removal.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    /// Erases the customer's personal data and keeps the row that their orders point to.
-    async fn delete_record(mut customer: Customer, _user: &User) -> laravel::Result<()> {
-        let email = format!("erased-{}@shop.invalid", customer.id);
-        update!(customer { name: "Erased customer".to_owned(), email, phone: None }).await
-    }
-
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
-    }
-}
-# fn main() {}
-```
-
-The resource replacement applies to pages, modals and built-in actions. Create/save replacements also apply to import rows. A delete replacement replaces the actual deletion or trash move.
+Resource replacements apply to pages, modals and built-in actions. Imports use the create and save replacements. With `delete_record`, you decide whether to remove the row or move it to trash.
 
 ## Retain the surrounding guarantees
 
-Authorization, form locks, version comparison, validation, data mutations and before hooks precede your function. Stale updates stop before invoking it. After it returns, the resource synchronizes relationships, advances an explicit version counter, dispatches events and runs after hooks.
+Halogen checks access, locks and versions before calling your function. Validation, mutations and before hooks still run where applicable. A stale save never reaches your function.
 
-Column-owned tenant data includes the current tenant key. A returned record belonging to another tenant is refused with `403`. Required transaction boundaries still cover the replacement, while external side effects need their own commit strategy.
+After success, Halogen synchronizes relationships, advances an explicit version counter, dispatches events and runs after hooks. Required transactions cover your code too. Defer external effects until commit if they depend on success.
+
+For column-owned records, the data includes the current tenant key. Returning another tenant's record produces `403`.
 
 ## Replace one action's write
 
-Use a built-in action's replacement option for a single placement:
+To change only the row menu's **Delete** operation, pass `Self::erase` to `DeleteAction::delete_with`. This version keeps the standard **Edit** action.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::model::update;
+::include[../../../rust/examples/shop/src/docs/resources/replacing_writes.rs#resources/replacing-writes/3]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy, User};
+The callbacks take the same arguments as their resource counterparts. Other placements and import rows keep their resource behavior.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.group(
-            ActionGroup::new()
-                .add::<EditAction>()
-                .add_with::<DeleteAction>(DeleteAction::delete_with(Self::erase)),
-        )
-    }
-
-    async fn erase(mut customer: Customer, _user: &User) -> laravel::Result<()> {
-        let email = format!("erased-{}@shop.invalid", customer.id);
-        update!(customer { name: "Erased customer".to_owned(), email, phone: None }).await
-    }
-
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((TextInput::new(Customer::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).sortable().searchable(),))
-    }
-}
-# fn main() {}
-```
-
-`create_with` belongs to manager creation, which must attach the returned record to its owner. `save_with` belongs to manager or simple edit modals; an Edit action that opens a page rejects it at boot. `delete_with` changes that deletion action.
-
-Signatures match the corresponding resource replacement. Import rows use resource replacements rather than action-specific callbacks. Managers can declare resource-style replacements too.
+Use `create_with` for manager creation and attach the returned record to its owner. Use `save_with` for manager or simple edit modals. An Edit action that opens a page rejects it at boot. Managers can also define replacements for the whole manager.
 
 ## Respect other resource kinds
 
-Nested creation supplies the parent key itself and rejects `create_record`. Store-backed resources delegate to their store and reject replacement-write hooks. Use a store when the record source itself differs from a model.
+[Nested resources](nested-resources.md) supply the parent key and reject `create_record`. A [record store](record-stores.md) handles writes itself and rejects model write replacements.
 
-Test the ordinary write and replacement failure paths. Returning an error should preserve the expected resource checks and transaction outcome rather than reporting a completed operation.
-
+Test a successful replacement and one that returns an error. Check the stored data after rollback.
 
 ## See also
 

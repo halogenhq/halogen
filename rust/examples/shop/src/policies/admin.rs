@@ -1,3 +1,4 @@
+//#region tutorial/set-up/8
 use laravel::auth::policy;
 
 use crate::models::User;
@@ -12,3 +13,4 @@ impl AdminPolicy {
         true
     }
 }
+//#endregion tutorial/set-up/8

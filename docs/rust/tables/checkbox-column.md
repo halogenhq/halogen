@@ -12,90 +12,51 @@ prerequisites:
 filament: CheckboxColumn
 ---
 
-`CheckboxColumn` edits a non-null boolean through a checkbox in the record's row.
+`CheckboxColumn` lets users change a boolean in a row by checking or clearing a box.
 
 ## Usage
 
-Expose the featured flag with a checkbox and retain its writable form field.
+In `ProductResource`, bind both `halogen::form::Checkbox` and `halogen::table::CheckboxColumn` to `Product::featured`. The table shows **Featured** beside the searchable product name. Changing the box saves through the form field.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with a Featured column of checkboxes, the first one checked."}
-# use app::*;
-use halogen::form::{Checkbox, Form, TextInput};
-use halogen::table::{CheckboxColumn, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/checkbox_column.rs#tables/checkbox-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a Featured column of checkboxes, the first one checked."'}
 
-use crate::models::{Product, ProductPolicy};
+**Binds to:** a non-null `bool`.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            Checkbox::new(Product::featured),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            TextColumn::new(Product::name).searchable(),
-            CheckboxColumn::new(Product::featured).label("Featured"),
-        ))
-    }
-}
-# fn main() {}
-```
+**Compiles only on:** columns that satisfy `Boolean`. At boot, Halogen also checks that the Edit form can write the matching field. Removing the field produces this error.
 
 ```text
 ProductResource's CheckboxColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
 
-**Binds to:** `bool`. Other value types fail the boolean bound. A same-named form field must participate in edit writes.
-
-**Compiles only on:** the `Boolean` value bound, satisfied by non-null `bool`.
-
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Save before display](#without_optimistic) | `without_optimistic` | — | Changes the box only once the server saved. |
-| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Disables the checkbox of the records it holds for, and refuses their writes. |
-| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
+| [Save before display](#without_optimistic) | `without_optimistic` | None | Waits for confirmation before changing the check mark. |
+| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Locks selected rows against edits. |
+| [Sorting](#sortable) | `sortable` | None | Enables sorting by the stored flag. |
 
-Also use the shared [column options](column-basics.md).
+Use [Column basics](column-basics.md) for the header and layout options.
 
 ## Writing
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
+The box normally reflects the pending edit. A failed request restores the saved check mark. To keep the saved state visible throughout the request, replace the featured column in `table.columns` with this one.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::CheckboxColumn;
-# fn main() {
-CheckboxColumn::new(Product::featured).without_optimistic();
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/checkbox_column.rs#tables/checkbox-column/3]
+
+`without_optimistic()` keeps the same field validation and record update policy.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.without_optimistic)
 
 ### Disabled cells [#disabled_with]
 
-Call `disabled_with` to disable the checkbox of each record that the closure holds for. The cell shows the record's value in a disabled checkbox, and the server refuses a write of that cell with `403`, as it checks the closure again on the record the write reaches. Here a draft, which the store doesn't show, can't be featured:
+Import `ProductStatus` alongside `Product`. This `disabled_with` closure receives a `&Product` and locks the checkbox on drafts. It leaves the stored value visible.
 
-```rust,standalone_crate
-# use app::models::{Product, ProductStatus};
-# use halogen::table::CheckboxColumn;
-# fn main() {
-CheckboxColumn::new(Product::featured)
-    .disabled_with(|product: &Product| product.status == ProductStatus::Draft);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/checkbox_column.rs#tables/checkbox-column/4]
 
-[Edit records in the table](editable-cells.md#where-cells-stay-read-only) lists the other places where a cell stays read-only.
+Halogen repeats the check on the record inside the transaction. Attempting to change a disabled cell returns `403`. See [read-only cells](editable-cells.md#where-cells-stay-read-only) for other restrictions.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.disabled_with)
 
@@ -103,34 +64,17 @@ CheckboxColumn::new(Product::featured)
 
 ### Sorting [#sortable]
 
-Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
+Call `CheckboxColumn::sortable` to order by the stored flag through the header or **Sort by**. [Sort a table](sort.md) explains how to break ties with another column.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.CheckboxColumn.html#method.sortable)
 
 ## Testing
 
-Send `update_column` through the matching form field and check its saved value. Include denied, invalid and stale requests to verify that failures write nothing. [Test tables](../testing/tables.md) covers row versions and cell requests.
+With the checkbox on the registered `ProductResource`, send `update_column` as staff using the product slug. The test expects `403` and then reads the product by ID to check that it remains unfeatured.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/checkbox_column.rs#tables/checkbox-column/5]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn the_staff_cant_feature_a_product(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let product = Product::factory().create().await?;
-
-    app.halogen()
-        .update_column::<ProductResource, _>(&product.slug, Product::featured, true)
-        .acting_as(&staff)
-        .await
-        .assert_forbidden();
-    assert!(!Product::find_or_fail(product.id).await?.featured);
-    Ok(())
-}
-```
+Also [test an allowed write](../testing/tables.md) and a stale row version.
 
 ## See also
 

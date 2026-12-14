@@ -121,6 +121,19 @@
                                                 "image/gif",
                                                 "image/webp"
                                             ]
+                                        },
+                                        {
+                                            "component": "KeyValue",
+                                            "valuePlaceholder": "250 g",
+                                            "name": "specifications",
+                                            "label": "Specifications",
+                                            "required": false,
+                                            "columnSpan": {
+                                                "default": "full"
+                                            },
+                                            "default": {},
+                                            "keyLabel": "Specification",
+                                            "keyPlaceholder": "Weight"
                                         }
                                     ],
                                     "heading": "Details",
@@ -189,9 +202,87 @@
                                             "multiple": true,
                                             "reorderable": true,
                                             "image": true
+                                        },
+                                        {
+                                            "component": "FileUpload",
+                                            "fileNamesField": "manual_name",
+                                            "name": "manual",
+                                            "label": "Manual",
+                                            "required": false,
+                                            "acceptedFileTypes": [
+                                                "application/pdf"
+                                            ],
+                                            "maxSize": 20480,
+                                            "downloadable": true
+                                        },
+                                        {
+                                            "component": "Hidden",
+                                            "required": false,
+                                            "name": "manual_name",
+                                            "label": "Manual name"
                                         }
                                     ],
                                     "heading": "Media"
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "TextInput",
+                                            "prefix": "$",
+                                            "name": "sale_price",
+                                            "label": "Sale price",
+                                            "required": false,
+                                            "nullable": true,
+                                            "inputMode": "decimal",
+                                            "minValue": 0.0
+                                        },
+                                        {
+                                            "component": "DateRangePicker",
+                                            "children": [
+                                                {
+                                                    "component": "DateTimePicker",
+                                                    "minutesStep": 15,
+                                                    "name": "sale_starts_at",
+                                                    "label": "Sale starts at",
+                                                    "required": false,
+                                                    "withoutSeconds": true,
+                                                    "inputWidth": "10rem"
+                                                },
+                                                {
+                                                    "component": "DateTimePicker",
+                                                    "minutesStep": 15,
+                                                    "name": "sale_ends_at",
+                                                    "label": "Sale ends at",
+                                                    "required": false,
+                                                    "withoutSeconds": true,
+                                                    "inputWidth": "10rem"
+                                                }
+                                            ],
+                                            "label": "Runs"
+                                        }
+                                    ],
+                                    "heading": "Sale",
+                                    "columns": {
+                                        "default": 1,
+                                        "md": 2
+                                    }
+                                },
+                                {
+                                    "component": "Section",
+                                    "children": [
+                                        {
+                                            "component": "CodeEditor",
+                                            "nullable": true,
+                                            "name": "structured_data",
+                                            "label": "Structured data",
+                                            "required": false,
+                                            "helperText": "JSON-LD that the product page adds to its own.",
+                                            "language": "json"
+                                        }
+                                    ],
+                                    "heading": "Search engines",
+                                    "collapsible": true
                                 }
                             ]
                         },
@@ -461,6 +552,18 @@
         "table": {
             "columns": [
                 {
+                    "component": "ImageColumn",
+                    "name": "images",
+                    "label": "Photos",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "alt": "Product photo",
+                    "stacked": true,
+                    "limit": 3,
+                    "square": true
+                },
+                {
                     "component": "TextColumn",
                     "name": "name",
                     "label": "Name",
@@ -469,15 +572,6 @@
                     "toggleable": false,
                     "card": "title",
                     "description": "sku"
-                },
-                {
-                    "component": "TextColumn",
-                    "name": "category__name",
-                    "label": "Category",
-                    "sortable": false,
-                    "searchable": false,
-                    "toggleable": false,
-                    "card": "meta"
                 },
                 {
                     "component": "TextColumn",
@@ -493,41 +587,35 @@
                     }
                 },
                 {
-                    "component": "TextColumn",
+                    "component": "TextInputColumn",
                     "name": "stock",
                     "label": "Stock",
                     "sortable": true,
                     "searchable": false,
                     "toggleable": false,
-                    "alignment": "end",
-                    "numeric": {
-                        "decimalPlaces": 0
-                    }
+                    "width": "8rem",
+                    "card": "meta",
+                    "type": "number",
+                    "suffix": "units"
                 },
                 {
-                    "component": "TextColumn",
+                    "component": "ColorColumn",
+                    "name": "colors",
+                    "label": "Comes in",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "copyable": true,
+                    "wrap": true
+                },
+                {
+                    "component": "SelectColumn",
                     "name": "status",
                     "label": "Status",
                     "sortable": true,
                     "searchable": false,
                     "toggleable": false,
-                    "card": "badge",
-                    "badge": true,
-                    "colors": [
-                        {
-                            "value": "draft",
-                            "color": "gray"
-                        },
-                        {
-                            "value": "active",
-                            "color": "success"
-                        },
-                        {
-                            "value": "archived",
-                            "color": "warning"
-                        }
-                    ],
-                    "labels": [
+                    "options": [
                         {
                             "value": "draft",
                             "label": "Draft"
@@ -541,6 +629,16 @@
                             "label": "Archived"
                         }
                     ]
+                },
+                {
+                    "component": "ToggleColumn",
+                    "name": "featured",
+                    "label": "Featured",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "onIcon": "star",
+                    "onColor": "warning"
                 }
             ],
             "filters": [
@@ -562,6 +660,12 @@
                         "name": "category",
                         "titleAttribute": "name"
                     }
+                },
+                {
+                    "component": "QueryFilter",
+                    "name": "low_stock",
+                    "label": "Low stock",
+                    "toggle": true
                 }
             ],
             "recordActions": [
@@ -598,6 +702,13 @@
             "headerActions": [],
             "createAnother": true,
             "searchable": true,
+            "groups": [
+                {
+                    "name": "category__name",
+                    "label": "Category",
+                    "collapsible": true
+                }
+            ],
             "paginationPageOptions": [
                 10,
                 25,

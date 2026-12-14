@@ -8,13 +8,14 @@ related:
   - concepts/writes
 prerequisites:
   - concepts/schema-and-renderers
+roadmap: [P56]
 ---
 
-Use the [published API documentation](https://docs.rs/halogen/latest/halogen/) for exact signatures, bounds and feature gates; the package map below locates each area.
+This page maps the server's crates and modules to the parts of a panel they build. The [published API documentation](https://docs.rs/halogen/latest/halogen/) has each item's exact signature, bounds and feature gates.
 
 ## The crates
 
-Keep `halogen` and its renderer on matching product releases. The schema crate defines Rust wire types and the macro crate generates declarations; each is part of the Cargo workspace under `rust/`.
+Four crates make up the server, all in the Cargo workspace under `rust/`. An application depends on `halogen` and on its renderer, at the same product release.
 
 | Crate | You use it for | docs.rs |
 |---|---|---|
@@ -25,7 +26,7 @@ Keep `halogen` and its renderer on matching product releases. The schema crate d
 
 ## Server modules [#modules-of-halogen]
 
-Modules follow the panel's areas. The tables identify public entry points, with links to the guides that apply them. `macro_support` belongs to generated code and is not an application extension point.
+`halogen`'s modules follow the panel's areas. Each row names what the module holds and links the guide that uses it. `macro_support` serves the code that the macros generate, and an application never extends or names it.
 
 | Module | What it holds |
 |---|---|
@@ -64,15 +65,15 @@ Modules follow the panel's areas. The tables identify public entry points, with 
 
 ## The crate root
 
-The root exports commonly used builders, traits and shared enums. `Resource<U>` exposes capability objects; direct method calls need the corresponding capability trait in scope, such as `ResourceImports`.
+The root exports the builders, traits and shared enums that most code uses. `Resource<U>` hands out one object per capability, and calling a capability's method needs its trait in scope, such as `ResourceImports`. A capability method that reads one record takes it as an `ErasedRecord`. That gives back the resource's model, or answers a `500` whose message names the resource and both types.
 
-Model-column and relation traits cover every framework model without an extra declaration. Column-kind bounds reject incompatible components at compilation.
+The model-column and relation traits cover every model of the framework, with nothing more to declare. A component that a column's kind can't hold fails to compile through its bounds.
 
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
-| Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions` |
+| Resources | `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
+| Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`, `ErasedRecord` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |
@@ -85,11 +86,11 @@ Model-column and relation traits cover every framework model without an extra de
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`ResourceConfiguration` configures one registration of a resource that a panel registers more than once, and `HeadingPage` names the page that a resource's `page_heading` words. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both.
+`ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `ResourcePage` names one page of a resource, with the record of an Edit or View page: a typed link leads to one, and a resource's `page_heading` words one. A `page_heading` that takes a `RecordLessPage` words the List and Create pages alone. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both.
 
 ## The macros
 
-Invoke macros through `halogen`. Resource and page macros generate their capability implementations. Widget and action derives supply stable names; storage macros implement the corresponding store contract.
+An application invokes every macro through `halogen`. The resource and page macros generate the capability implementations, the widget and action derives give their types stable wire names, and each storage macro implements its store's contract.
 
 | Macro | Goes on |
 |---|---|
@@ -108,7 +109,7 @@ Invoke macros through `halogen`. Resource and page macros generate their capabil
 
 ## Reading docs.rs
 
-Select the release matching your lock file, then open the type's methods and bounded implementations. Capability traits document generated resource methods. Generate local documentation for additional feature gates. The guide supplies workflows, while the API documentation supplies complete bounds and error contracts.
+Pick the release that your lock file resolves, then read the type's methods and the implementations with their bounds. The capability traits document the methods that a resource's macro generates. For items behind other feature gates, build the documentation locally. The guides teach the workflows, and the API documentation states each bound and error.
 
 ```shell
 cargo doc --open -p halogen

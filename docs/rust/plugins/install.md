@@ -12,45 +12,29 @@ prerequisites:
   - extending
 ---
 
-Add a plugin to the panels that need it, configure it in code for each, and set what the deployment decides in the environment. Start from an [installed panel](../getting-started/installation.md), and check in the plugin's README which Halogen releases, schema version and renderers it supports.
+Install a plugin on the panels that need it. Choose its placement in each [panel](../getting-started/installation.md) and keep deployment settings in the environment. Check the plugin's README for supported Halogen releases, schema versions and renderers.
 
 ## Add the crate
 
-Follow the plugin's instructions. A published plugin is a crate, which `cargo add` adds by its name and a compatible version. A local crate, such as the maintenance banner that [Package and publish a plugin](publish.md) generates, is added by path:
+For a published plugin, use `cargo add` with the compatible release named in its README. For a local crate such as the [maintenance banner](publish.md), use its path.
 
 ```shell
 cargo add --path packages/halogen-maintenance-banner
 ```
 
-A plugin embeds its asset modules and stylesheets in its crate, so it needs no copy in your public directory and no npm package. A module of custom elements works on every renderer; a module of framework components needs the panel's renderer.
+The crate embeds its modules and stylesheets. You can use those files without copying them into `public` or installing an npm package. Custom elements run on every renderer. For renderer-specific components, check that your panel has a matching target.
 
-A plugin with resources or pages of its own names what it needs of your user through a trait of its own, and its README gives the trait. Implement it for your `User`, as you implement a policy's abilities, before you add the plugin to a panel; the compiler refuses the panel until you do.
+Some plugins require a trait on the application's user type. Implement the documented trait for `User` before registration. Rust checks the bound when you add the plugin.
 
 ## Add it to the panel
 
-Add the plugin to each panel that offers it. `plugin_with` takes the plugin's value, built with its own setters, and `.plugin::<StockAlerts>()` adds its defaults:
+Shop keeps its own `StockAlerts` under `crate::admin::plugins`. In `panel`, pass a configured value to `Panel::plugin_with`. `RenderHook::SidebarNavStart` puts the notice above the resource links.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Panel, RenderHook};
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/plugins/install.rs#plugins/install/2]{meta='title="src/admin/mod.rs"'}
 
-use crate::admin::plugins::StockAlerts;
-use crate::models::User;
-use crate::policies::AdminPolicy;
+For the default placement at the end, use `.plugin::<StockAlerts>()`. A second panel can use a different value. Pages, handlers and hooks read the value for the panel serving the request. Set any custom panel ID immediately after `Panel::new` so plugins bind to that ID.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        // The admins read the low-stock count before the catalog's resources.
-        .plugin_with(StockAlerts::default().render_hook(RenderHook::SidebarNavStart))
-}
-# fn main() {}
-```
-
-The value is the panel's own: a second panel can add the same plugin with another value, and the plugin's pages, handlers and hooks read the value of the panel that serves the request. Choose a custom panel ID right after `Panel::new`, before you add plugins, so that each plugin binds to that ID.
-
-A plugin needs no service provider in `src/app.rs`. The panel installs what it brings to your application as the application starts: it discovers the plugin's config section, and adds its migrations, listeners and commands, once for the plugin, however many panels add it. Run your migrations after adding a plugin that ships some:
+The panel provider discovers plugin configuration and registers migrations, listeners and commands once per plugin ID. You don't need a separate provider in `src/app.rs`. If the plugin ships migrations, apply them after registration.
 
 ```shell
 laravel migrate
@@ -58,40 +42,27 @@ laravel migrate
 
 ## Configure the deployment
 
-What the deployment decides is the plugin's config section, which reads the environment. Stock alerts reads its threshold from `StockAlertsConfig`:
+The `StockAlertsConfig` section gives every panel the same low-stock threshold. Use the environment to set it to ten units.
 
 ```ini {title=".env"}
 STOCK_ALERTS_THRESHOLD=10
 ```
 
-Change a section's value in code, after its environment, from your application's configuration, as with any package's section:
+To override that value in application code, import `StockAlertsConfig` and call `section_mut` in `with_config`. This `configure` function returns an `ApplicationBuilder` with the threshold set to five.
 
-```rust,standalone_crate {title="src/app.rs"}
-# use app::*;
-use laravel::Application;
-use laravel::foundation::ApplicationBuilder;
+::include[../../../rust/examples/shop/src/docs/plugins/install.rs#plugins/install/5]{meta='title="src/app.rs"'}
 
-use crate::admin::plugins::StockAlertsConfig;
-
-pub fn configure() -> ApplicationBuilder {
-    Application::configure().with_config(|config, _env| {
-        config.section_mut::<StockAlertsConfig>().threshold = 5;
-    })
-}
-# fn main() {}
-```
-
-A plugin's config section is set once for the application; what differs between panels belongs in its value. A section that the plugin requires and the application doesn't set fails the boot, naming the plugin and the section.
+The application applies this override after reading the environment. An unset required section fails the boot check with both the plugin and section names.
 
 ## Check that it boots
 
-Start the application, or run its boot test and `laravel halogen:doctor` against its configured database. The boot check reports a duplicate ID or slug, a schema version that the plugin's assets weren't built for and an asset module that misses a component, all at once. The plugin's own boot then refuses settings that it can't run with; Stock alerts refuses a threshold below one unit.
+Start the application or run its boot test. The panel reports duplicate IDs, shared slugs, incompatible schema versions and missing component registrations together. The plugin's `boot` then checks its own requirements. Stock Alerts rejects thresholds below one.
 
-The doctor lists each panel's plugins with their crate versions, schema versions, asset modules and whether their config sections are set, which a plugin's bug report starts from.
+Run `laravel halogen:doctor` against the configured database. Its report lists each panel's plugin IDs, crate and schema versions, asset modules and configuration status.
 
-Test as each role that uses the plugin. A navigation item or notice that a role doesn't see protects nothing by itself: Shop's staff don't see the reorder notice, and the download's handler checks the product policy again for any request that reaches it.
+Test each relevant role. Shop staff shouldn't see the reorder notice. A direct download must also fail because the handler checks the product policy.
 
-A panel with tenants needs every resource that a plugin adds to say whose its records are, as yours do. A plugin's route outside the tenant group identifies no tenant.
+For tenant panels, verify the ownership of each resource the plugin registers. A plugin route outside the tenant group has no tenant context.
 
 ## See also
 

@@ -133,7 +133,7 @@ async fn start<U: PanelUser>(
             laravel::Error::from(errors)
         })?;
     let count = rows.len();
-    let files_disk = panel.files_disk.as_deref();
+    let files_disk = panel.files.disk.as_deref();
     let resource_place = place(slug, manager.as_ref());
     let import = QueuedImport::new(slug, user, importer, files_disk, headers, mapping, count as u64)
         .within(manager, imports.imported_rows_connection())
@@ -284,7 +284,7 @@ pub(crate) mod failures {
             place,
             &failures_name(import),
         );
-        let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
+        let files_disk = importer.file_disk().or(panel.files.disk.as_deref());
         if let Some(expired) = expired(panel, &path) {
             return Ok(expired);
         }

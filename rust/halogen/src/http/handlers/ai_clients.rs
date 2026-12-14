@@ -65,7 +65,7 @@ pub(crate) mod records {
 
 /// The panel's authorization server, or a `404` when the panel has none.
 fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<&Oauth<U>> {
-    panel.oauth.as_ref().ok_or_else(|| laravel::abort(404))
+    panel.ai.oauth.as_ref().ok_or_else(|| laravel::abort(404))
 }
 
 /// Goes back to the page that revoked a client, with a toast that says so.

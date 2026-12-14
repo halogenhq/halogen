@@ -13,78 +13,23 @@ prerequisites:
 filament: Wizard
 ---
 
-`Wizard` splits a form into ordered steps. The server validates each step before the next one opens, and the last step submits the whole form.
+Use `Wizard` to check an order one step at a time. **Next** validates the open step on the server. **Place order** submits the entire form.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country."}
-# use app::*;
-use halogen::Icon;
-use halogen::form::{
-    DateTimePicker, Form, Operation, Repeater, Select, Step, TableColumn, TextInput,
-    Textarea, Wizard,
-};
-use halogen::table::{Table, TextColumn};
+Build the item table first in `OrderResource::form`. Its [repeater](../forms/repeater.md) requires at least one item, with a product, a positive quantity and a unit price. Put it between **Customer** and **Review**.
 
-use crate::models::{Customer, Order, OrderItem, OrderPolicy, Product};
+::include[../../../rust/examples/shop/src/docs/layouts/wizard.rs#layouts/wizard/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form as a wizard of three steps, Customer, Items and Review, on its first step with the customer and the shipping country."'}
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        let items = Repeater::has_many(Order::items)
-            .schema(|item: Form<OrderItem>| {
-                item.components((
-                    Select::relationship(OrderItem::product_id, Product::name).required(),
-                    TextInput::new(OrderItem::quantity).required().min_value(1),
-                    TextInput::new(OrderItem::unit_price).prefix("$").required(),
-                ))
-            })
-            .table([
-                TableColumn::new("Product"),
-                TableColumn::new("Quantity").width("8rem"),
-                TableColumn::new("Unit price").width("10rem"),
-            ])
-            .min_items(1);
+**Binds to:** The fields of `Order`. Each row of `Order::items` has a separate `Form<OrderItem>`.
 
-        form.components((Wizard::new()
-            .skippable_on(Operation::Edit)
-            .submit_label("Place order")
-            .step(
-                Step::new("Customer")
-                    .description("Who the order is for, and where it ships.")
-                    .icon(Icon::User)
-                    .schema((
-                        Select::relationship(Order::customer_id, Customer::name)
-                            .searchable()
-                            .required(),
-                        TextInput::new(Order::shipping_country).required().max_length(100),
-                    )),
-            )
-            .step(Step::new("Items").icon(Icon::Package).schema((items,)))
-            .step(Step::new("Review").icon(Icon::Receipt).columns(2).schema((
-                TextInput::new(Order::number).prefix("#").required().unique(),
-                TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-                DateTimePicker::new(Order::placed_at).required(),
-                Textarea::new(Order::notes).rows(3).column_span_full(),
-            ))),))
-    }
+**Compiles only on:** Steps whose children implement the form component trait for the enclosing model.
 
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
+**Next** sends a Precognition request for the visible fields of the open step. It uses the form's usual destination, such as `store`, `update`, an action run or a page submit. Halogen checks authorization and field restrictions without saving the record or running the action. These requests share the [live field](../forms/live-fields.md) limit of 60 per minute.
 
-**Binds to:** fields of the containing form's model. **Compiles only on:** form components of that model in every step.
+A 204 response advances the wizard. A 422 keeps the current step open, marks the errors and focuses the first one. On a resource page the URL tracks the step, for example `?step=items`.
 
-**Next** sends a Precognition request for the open step's fields to where the form saves: a resource's `store` or `update` route, an action's run or a page's submit. The authorization and the fields' restrictions run, and nothing is written or run. A `204` opens the next step; a `422` keeps the step open, marks its errors and moves the focus to the first one. These requests share the live fields' budget of 60 a minute.
-
-On a resource's page, the open step is kept in `?step=`, under the key that the contract derives from its label. The final submit validates the whole form and opens the first earlier step that has an error. The View page shows every step under one another, since nothing there is filled in.
+Final submission validates the full form. If an earlier step has an error, the first such step opens. View shows all steps in order.
 
 ## Options
 
@@ -105,59 +50,45 @@ On a resource's page, the open step is kept in `?step=`, under the key that the 
 | [Placement](#placement) | `column_span / column_span_full / column_start / column_order` | Responsive values | Place the wizard. |
 | [Visibility](#visibility) | `hidden_on / visible_when / hidden_when / visible_for` | Operation, expression or ability | Skip hidden steps and restrict their fields. |
 
-[Field basics](../forms/field-basics.md) covers the options of the fields inside, and [section visibility](section-and-fieldset.md#visibility) the restrictions they take on.
+Each step follows the [section visibility rules](section-and-fieldset.md#visibility). Its fields keep their [individual options](../forms/field-basics.md).
 
 ## Navigation
 
 ### Steps [#step]
 
-Append the steps in the order users complete the task.
+`Wizard::step` appends a step. The order resource asks for the customer before items so the shipping destination is available during review.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.step).
 
 ### Free navigation [#skippable]
 
-Let users open any step on Create and Edit. The final submit still validates every field.
+`Wizard::skippable` lets users jump to any visible step on Create and Edit. Skipping ahead leaves the final validation intact.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.skippable).
 
 ### Operation-specific navigation [#skippable_on]
 
-Let users open any step on one operation's page, such as Edit for an order that was completed once.
+`Wizard::skippable_on(Operation::Edit)` lets staff go straight to an existing order's items. Create still follows the sequence.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.skippable_on).
 
 ### Initial step [#start_on_step]
 
-Open a one-based position when the URL names no step. A position that is missing or hidden falls back to the first step shown.
+`Wizard::start_on_step` takes a position starting at one. A step in the URL takes priority. If the chosen position is hidden or missing, the wizard opens the first visible step.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.start_on_step).
 
 ### Submit wording [#submit_label]
 
-Name the final button after what submitting does.
+`Wizard::submit_label` sets the last button's text. The order resource uses **Place order**.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.submit_label).
 
 ### Completed marker [#completed_icon]
 
-Show an icon in place of a completed step's check.
+`Wizard::completed_icon` replaces the default check. This two-step `Form<Order>` starts on **Review**, so **Customer** shows `Icon::CircleCheck` beside the active step.
 
-```rust,standalone_crate {preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."}
-# use app::*;
-# use halogen::form::*;
-use halogen::Icon;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-
-Wizard::new()
-    .start_on_step(2)
-    .completed_icon(Icon::CircleCheck)
-    .step(Step::new("Customer").schema((TextInput::new(Order::shipping_country).required(),)))
-    .step(Step::new("Review").schema((TextInput::new(Order::total).required(),)))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/layouts/wizard.rs#layouts/wizard/2]{meta='preview="A two-step wizard open on Review with a Total of 378.00, its Customer step marked done with a circled check."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.completed_icon).
 
@@ -165,70 +96,49 @@ Wizard::new()
 
 ### Step label [#stepnew]
 
-The label names the step and derives its key in the query string. Keep the labels of one wizard distinct.
+`Step::new` takes a label. Give steps distinct labels so each has its own kebab-case key in `?step=`.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.new).
 
 ### Step content [#stepschema]
 
-Append the step's typed fields and layouts. Their rules run when the step is validated and again on the final submit.
+`Step::schema` appends fields and layouts. The rules on the item repeater run both on **Next** and on submission.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.schema).
 
 ### Step description [#stepdescription]
 
-Show supporting text below the step's label.
+Use `Step::description` for a line below the label. **Customer** explains that the step also collects the shipping destination.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.description).
 
 ### Step icon [#stepicon]
 
-Replace the step's number with an icon, beside its label.
+`Step::icon` replaces the step number. The order form uses `Icon::Package` to identify **Items**.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.icon).
 
 ### Step columns [#stepcolumns]
 
-Set the step's grid. Without it, the step lays out in the form's columns.
+`Step::columns` overrides the form's grid for one step. **Review** uses two columns and gives the notes field a full row.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.columns).
 
 ### After validation [#stepafter_validation]
 
-Run a typed hook on the server once **Next** finds the step's fields valid, before the next step opens. The hook takes `&mut FormState<Order>` with the step's values as they validated and the panel's user, returns `laravel::Result<()>`, and may await queries. Here the order ships to its customer's country unless the user changes it on the next step:
+Use `Step::after_validation` to supply a default for a later step. This version separates the customer selector and shipping country. After **Customer** passes validation, `ship_to_customer` looks up the customer and sets the country for **Shipping**.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, FormState, Select, Step, TextInput, Wizard};
+::include[../../../rust/examples/shop/src/docs/layouts/wizard.rs#layouts/wizard/3]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Customer, Order, User};
+The async function receives `&mut FormState<Order>` with the validated values and `&User` for the panel user. It returns `laravel::Result<()>`. A missing customer leaves the country alone. The user can edit the suggested country before saving.
 
-async fn ship_to_customer(state: &mut FormState<Order>, _user: &User) -> laravel::Result<()> {
-    if let Some(id) = state.get(Order::customer_id)
-        && let Some(customer) = Customer::find(id).await?
-    {
-        state.set(Order::shipping_country, customer.country);
-    }
-    Ok(())
-}
+The browser applies permitted state changes before opening the next step. As with `after_state_updated`, it preserves edits made while the request was in flight. To stop the step, return `InvalidInput` with an error on a field such as `customer_id`.
 
-fn form(form: Form<Order>) -> Form<Order> {
-    form.components((Wizard::new()
-        .step(
-            Step::new("Customer")
-                .schema((Select::relationship(Order::customer_id, Customer::name).required(),))
-                .after_validation(ship_to_customer),
-        )
-        .step(Step::new("Shipping").schema((TextInput::new(Order::shipping_country).required(),))),))
-}
-# fn main() {}
-```
+The hook runs when Precognition validates exactly the step's visible fields. For a single field, validation on blur can also trigger it. Keep writes for the final submit.
 
-The hook's values and changes reach the page as a live field's `after_state_updated` does (see [Live fields](../forms/live-fields.md)): the values of the fields the user may change, and how the page shows the fields they see. The page takes them before it opens the next step, and keeps a value the user typed after pressing **Next**. Nothing is written: the final submit validates every field again.
+Use the hook on resource Create and Edit forms, relation managers, action modals or schema page forms with a submit. An action uses its own input type. A mismatched panel user type causes a server error.
 
-To fail the step, the hook returns an `InvalidInput` on the step's fields, such as `Err(InvalidInput::new().with("customer_id", "…").into())`, and the step shows it as it shows their rules' errors.
-
-The hook runs on the Precognition request that validates exactly the step's fields that the user sees, which is what **Next** sends. A step of one field whose live validation runs as the user leaves it runs the hook then as well. The forms that run it are a resource's create and edit forms, a relation manager's, an action's modal, typed by the action's input, and a schema page's form with a submit. The panel refuses to boot with one in a page's read-only form, a record page's form, an attach modal's join row form or the form of a repeater's or a builder's items, since none of them sends that request. A hook that takes another user type than the panel's is a server error.
+The boot check rejects hooks in read-only page forms, record page forms, attach modal join rows and repeater or builder item forms. Those forms don't send the step request.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.after_validation).
 
@@ -236,49 +146,30 @@ The hook runs on the Precognition request that validates exactly the step's fiel
 
 ### Placement [#placement]
 
-Place the wizard in the parent's grid with span, start and order setters, fixed or responsive.
+Set the wizard's span, start and visual order in the parent grid. Each setting accepts a fixed or responsive value.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Wizard.html#method.column_span).
 
 ### Visibility [#visibility]
 
-A step that is empty or that its expressions hide is skipped. A step that a policy denies is left out with its values. The final submit validates the fields the user may submit.
+The wizard skips empty steps and steps hidden by expressions. A denied step and its values stay off the page. Submission validates the fields the user can submit.
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Step.html#method.visible_for).
 
 ## Testing
 
-Send the Precognition headers that **Next** sends, naming the step's fields, then assert the field errors and that nothing was written. A step whose `after_validation` ran answers its changes in the `halogen-form-state` header, as percent-encoded JSON. An action's modal takes the same headers on `call_action` or `call_page_action`, and a schema page's form on its submit.
+Send the headers for **Customer** to `store::<OrderResource>`. As staff, supply a shipping country and omit the customer. The test expects 422 and an error on `customer_id`.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/layouts/wizard.rs#layouts/wizard/4]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn the_customer_step_needs_a_customer(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
+The last assertion checks that the request wrote no order: the seed ships nothing to Iceland.
 
-    app.halogen()
-        .store::<OrderResource>(FormData::new().set(Order::shipping_country, "France"))
-        .header("precognition", "true")
-        .header("precognition-validate-only", "customer_id,shipping_country")
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["customer_id"]);
-    app.assert_database_missing("orders", json!({ "shipping_country": "France" }))
-        .await;
-    Ok(())
-}
-```
+A successful hook sends changes as percent-encoded JSON in `halogen-form-state`. For an action modal, send the same request headers with `call_action` or `call_page_action`. For a schema page, send them with the form submit.
 
 ## See also
 
 - How-to: [Compose sections, columns and tabs](compose.md)
 - Reference: [Action modals](../actions/modals.md)
 - Reference: [Live fields](../forms/live-fields.md)
-- Reference: [Field basics](../forms/field-basics.md)
 - Explanation: [Layout components](index.md)
 - Testing: [Test forms](../testing/forms.md)

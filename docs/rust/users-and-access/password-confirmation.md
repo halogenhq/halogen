@@ -11,122 +11,44 @@ prerequisites:
   - actions/write-an-action
 ---
 
-Ask the user to prove identity again before a sensitive action runs. Define a [typed action](../actions/write-an-action.md) before adding the requirement.
+Require an admin to confirm their identity before cancelling an open order. Start with a [record action](../actions/write-an-action.md) that checks both the user and the order.
 
 ## Protect the action
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
-# use app::*;
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
-use laravel::auth::Access;
+`CancelOrder` implements `Action<OrderResource>` with no input. Its definition asks for consent on each run with `requires_confirmation()`. It also calls `requires_password_confirmation()` to check how recently the user proved their identity.
 
-use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderStatus, User};
+::include[../../../rust/examples/shop/src/docs/users_and_access/password_confirmation.rs#users-and-access/password-confirmation/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
-/// Marks an open order as cancelled.
-#[derive(Action)]
-pub struct CancelOrder;
+Register the action in the resource's record actions. Only an admin can cancel a pending or processing order. The handler saves `OrderStatus::Cancelled` and returns the order number in a success message.
 
-impl Action<OrderResource> for CancelOrder {
-    type Input = ();
+Without recent confirmation, the handler does no work. JSON requests get `423`. Browser requests go to `{panel}/confirm-password`, even from a tenant page. Users answer with an enabled [second factor](mfa.md) when they have one, or with their password.
 
-    fn definition(
-        definition: ActionDefinition<Order, ()>,
-    ) -> ActionDefinition<Order, ()> {
-        definition
-            .icon(Icon::CircleX)
-            .color(Color::Danger)
-            .requires_confirmation()
-            .modal_description("The order will be marked as cancelled.")
-            .requires_password_confirmation()
-    }
-
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(match user.is_admin() && order.status.is_open() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin cancels an open order."),
-        })
-    }
-
-    async fn handle(
-        order: &mut Order,
-        _user: &User,
-        _input: (),
-    ) -> laravel::Result<ActionResult> {
-        order.update().status(OrderStatus::Cancelled).await?;
-        Ok(ActionResult::success(format!(
-            "Order #{} cancelled.",
-            order.number
-        )))
-    }
-}
-# fn main() {}
-```
-
-Register the action in the resource's record actions. `requires_confirmation()` asks for consent on each run; `requires_password_confirmation()` checks recent identity confirmation. They can be combined.
-
-Without recent confirmation, the handler performs no work. Browser requests lead to `{panel}/confirm-password`; JSON requests receive `423`. The page asks for the password, or an enabled second factor when the user has one.
-
-After success the browser returns to its originating page. A record action opened from a list has its modal reopened for another submit; confirmation doesn't silently execute the action. The confirmation route remains at the panel root even when the original page belongs to a tenant.
+Success returns users to the originating page. A record action opened from a list reopens its modal. The user submits again to run it.
 
 ## Choose a timeout
 
-The default is three hours. Override it with a positive, fixed duration:
+The default window is three hours. To shorten it to 15 minutes, import `laravel::time::ToSpan` and add `Panel::password_confirmation` to the builder with your renderer.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use laravel::time::ToSpan;
+::include[../../../rust/examples/shop/src/docs/users_and_access/password_confirmation.rs#users-and-access/password-confirmation/2]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).password_confirmation(15.minutes())
-}
-# fn main() {}
-```
-
-Months, years and non-positive durations panic during construction. Confirmation stores the user key and time in the session, so an impersonator's confirmation doesn't transfer to the impersonated user.
+Use a positive fixed span. Months, years and nonpositive durations panic during construction. The session stores the user key and confirmation time, so [impersonation](impersonation.md) doesn't transfer the actor's confirmation.
 
 ## Handle failed answers
 
-The page permits five wrong answers per minute for a user/IP pair and applies the shared IP login budget. Success clears the pair's count. Over the budget, the answer field reports the wait.
+Each user and IP pair gets five wrong answers per minute. The shared [IP login limit](login.md#limit-failed-logins) also applies. Success clears the pair's count. Over either limit, the answer field shows the wait.
 
-`PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Creating a personal token uses the same requirement. Confirmation establishes identity; action authorization still decides whether the operation is allowed.
+`PasswordConfirmed` and `PasswordConfirmationFailed` record the user and client IP. Personal token creation also requires recent confirmation. Each operation still checks its own authorization.
 
 ## Test the requirement
 
-```rust,no_run,test_harness {title="tests/accounts.rs"}
-use app::models::User;
-use halogen::events::PasswordConfirmed;
-use halogen::testing::prelude::*;
-use laravel::event;
-use laravel::testing::prelude::*;
+Fake events and post Olivia's password as the signed-in user. The test checks the redirect to `/admin` and matches the actor on `PasswordConfirmed`.
 
-#[laravel::test]
-async fn a_password_confirms_the_logged_in_user(app: Application) -> laravel::Result<()> {
-    let events = event::fake();
-    let olivia = User::factory().create().await?;
+::include[../../../rust/examples/shop/tests/docs/users_and_access/password_confirmation.rs#users-and-access/password-confirmation/3]{meta='title="tests/accounts.rs"'}
 
-    app.post("/admin/confirm-password")
-        .acting_as(&olivia)
-        .json(json!({ "password": "password" }))
-        .await
-        .assert_redirect_to("/admin");
-
-    assert_security_event::<PasswordConfirmed>(&events, |event| {
-        event.actor == json!(olivia.id)
-    });
-    Ok(())
-}
-```
-
-Use `with_password_confirmed(&user)` when testing an action after confirmation. Travel the clock to verify expiry, and assert a refused run leaves its records unchanged.
-
+For a separate test of `CancelOrder`, supply `with_password_confirmed(&user)`. Advance the clock past the timeout and check that a refused run leaves the order unchanged.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- How-to: [Confirm an action](../actions/confirmation.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **How-to** [Confirm an action](../actions/confirmation.md)
+- **Testing** [Test account flows](../testing/accounts.md)

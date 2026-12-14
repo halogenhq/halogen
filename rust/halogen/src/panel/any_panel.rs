@@ -1,7 +1,6 @@
 //! [`AnyPanel`]: what the handlers, middleware and jobs read of a booted panel, its ID type erased.
 
 use std::any::TypeId;
-use std::borrow::Cow;
 use std::fmt::Display;
 use std::sync::Arc;
 
@@ -12,7 +11,6 @@ use serde::Serialize;
 use super::mounted::current_name;
 use super::{AnyPanel, HomeUrl};
 use crate::action::PageActions;
-use crate::ai::Mcp;
 use crate::form::item_form_fields;
 use crate::http::middleware::request_user;
 use crate::page::{AnyPage, Page, PanelPage, Registered};
@@ -43,10 +41,11 @@ impl<U> AnyPanel<U> {
     /// fails the boot.
     pub(crate) fn loaded_modules(&self) -> impl Iterator<Item = &AssetModule> {
         let renderer = self.renderer.map(|renderer| renderer.id());
-        self.asset_modules.iter().filter(move |module| {
+        self.assets.modules.iter().filter(move |module| {
             renderer.is_some_and(|renderer| {
                 let has_renderer_module = module.plugin.is_some_and(|plugin| {
-                    self.asset_modules
+                    self.assets
+                        .modules
                         .iter()
                         .any(|other| other.plugin == Some(plugin) && other.target.is_of(renderer))
                 });
@@ -57,13 +56,13 @@ impl<U> AnyPanel<U> {
 
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
-        i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
+        i18n::replace(self.localization.translator.message(&i18n::locale(), key), replacements)
     }
 
     /// The form of the plural message `key` for `count` in the request's locale, with `count` for its
     /// `:count`.
     pub(crate) fn trans_choice(&self, key: &str, count: usize) -> String {
-        let message = self.translator.plural_message(&i18n::locale(), key, count);
+        let message = self.localization.translator.plural_message(&i18n::locale(), key, count);
         i18n::replace(message, &[("count", &count)])
     }
 
@@ -90,13 +89,6 @@ impl<U> AnyPanel<U> {
     /// Whether the panel serves the current request, or served the request that dispatched the job.
     pub(crate) fn is_current(&self) -> bool {
         current_name().is_some_and(|current| current == self.name())
-    }
-
-    /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
-    pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
-        self.mcp
-            .as_ref()
-            .map_or_else(|| Cow::Owned(Mcp::default()), Cow::Borrowed)
     }
 }
 
@@ -127,12 +119,12 @@ impl<U> AnyPanel<U> {
 
     /// The locale that the panel speaks unless a request's resolver picks another, such as `en`.
     pub fn locale(&self) -> &str {
-        &self.locale
+        &self.localization.locale
     }
 
     /// The tags of the locales that the panel has messages for, `en` among them.
     pub fn locales(&self) -> Vec<&str> {
-        self.translator.locales()
+        self.localization.translator.locales()
     }
 
     /// Whether the panel's users work inside tenants ([`tenant`](crate::Panel::tenant)).
@@ -174,7 +166,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// the one that the user chose in the user menu, when it has messages, or else the panel's. While
     /// maintenance holds the request, the resolvers here see no user.
     pub(crate) async fn resolve_locale(&self, request: &Request) -> laravel::Result<&str> {
-        let user = match self.locale_resolver {
+        let user = match self.localization.locale_resolver {
             Some(_) => request_user::<U>(request).await?,
             None => None,
         };
@@ -183,20 +175,24 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
 
     /// The locale of `request` by `user`, as [`resolve_locale`](Self::resolve_locale) picks it.
     fn locale_of(&self, request: &Request, user: Option<&U>) -> &str {
-        let chosen = match &self.locale_resolver {
+        let chosen = match &self.localization.locale_resolver {
             Some(resolve) => resolve(request, user),
-            None => i18n::chosen_locale(request).filter(|locale| self.translator.offered_locale(locale).is_some()),
+            None => i18n::chosen_locale(request)
+                .filter(|locale| self.localization.translator.offered_locale(locale).is_some()),
         };
-        if let Some(locale) = chosen.and_then(|locale| self.translator.negotiate(&locale)) {
+        if let Some(locale) = chosen.and_then(|locale| self.localization.translator.negotiate(&locale)) {
             return locale;
         }
-        self.translator.negotiate(&self.locale).unwrap_or(i18n::FALLBACK)
+        self.localization
+            .translator
+            .negotiate(&self.localization.locale)
+            .unwrap_or(i18n::FALLBACK)
     }
 
     /// The time zone of `request`: the one that [`timezone_with`](Self::timezone_with) picks for
     /// its user, when it is a zone, or else the panel's.
     pub(crate) async fn resolve_timezone(&self, request: &Request) -> laravel::Result<String> {
-        let user = match self.timezone_resolver {
+        let user = match self.localization.timezone_resolver {
             Some(_) => request_user::<U>(request).await?,
             None => None,
         };
@@ -205,20 +201,20 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
 
     /// The time zone of `user`'s requests, as [`resolve_timezone`](Self::resolve_timezone) picks it.
     fn timezone_of(&self, user: Option<&U>) -> String {
-        if let Some(resolve) = &self.timezone_resolver
+        if let Some(resolve) = &self.localization.timezone_resolver
             && let Some(user) = user
             && let Some(zone) = resolve(user).filter(|zone| i18n::zone_problem(zone).is_none())
         {
             return zone;
         }
-        self.timezone.to_string()
+        self.localization.timezone.to_string()
     }
 
     /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
     /// [`formatting_locale_with`](Self::formatting_locale_with) picks, when it is a language tag,
     /// or else the panel's, or else `locale`.
     pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
-        let user = match self.formatting_locale_resolver {
+        let user = match self.localization.formatting_locale_resolver {
             Some(_) => request_user::<U>(request).await?,
             None => None,
         };
@@ -228,12 +224,16 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// The formatting locale of `request` by `user`, as
     /// [`resolve_formatting_locale`](Self::resolve_formatting_locale) picks it.
     fn formatting_locale_of(&self, request: &Request, user: Option<&U>, locale: &str) -> String {
-        if let Some(resolve) = &self.formatting_locale_resolver
+        if let Some(resolve) = &self.localization.formatting_locale_resolver
             && let Some(tag) = resolve(request, user).filter(|tag| i18n::tag_problem(tag).is_none())
         {
             return tag;
         }
-        self.formatting_locale.as_deref().unwrap_or(locale).to_owned()
+        self.localization
+            .formatting_locale
+            .as_deref()
+            .unwrap_or(locale)
+            .to_owned()
     }
 
     /// Keeps the panel's name and URL in the context of a request that a credential authenticated as
@@ -255,7 +255,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
         self.loaded_modules()
             .flat_map(AssetModule::stylesheet_files)
-            .chain(self.stylesheets.iter().cloned())
+            .chain(self.assets.stylesheets.iter().cloned())
             .collect()
     }
 
@@ -263,7 +263,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// resources is searchable and it has no global search provider, so that the endpoint has no route
     /// and the palette searches no records.
     pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
-        let search = self.global_search.as_ref()?;
+        let search = self.features.global_search.as_ref()?;
         (!search.providers.is_empty() || self.resources.iter().any(|resource| resource.global_search().is_some())).then(
             || schema::GlobalSearch {
                 debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
@@ -273,7 +273,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     pub(crate) fn brand(&self) -> &str {
-        self.brand_name.as_deref().unwrap_or_default()
+        self.branding.name.as_deref().unwrap_or_default()
     }
 
     /// The absolute URL of `path` under the request's tenant in a panel with
@@ -338,8 +338,8 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// login page, marked `#[laravel::auth::page(login)]`, takes a guest and returns them once they log
     /// in.
     pub(crate) fn login_url(&self) -> String {
-        match self.login {
-            Some(_) => self.root_url(&format!("/{}", self.auth_slugs.login)),
+        match self.auth.login {
+            Some(_) => self.root_url(&format!("/{}", self.auth.slugs.login)),
             None => self.root_url(""),
         }
     }
@@ -364,36 +364,9 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
-    /// What keeps the panel's multi-factor authentication from working: a panel without a
-    /// [`profile`](Self::profile) has nowhere to turn a provider on, and the challenge can't tell two
-    /// providers of one ID apart, the host's and a plugin's among them.
-    pub(crate) fn multi_factor_authentication_problems(&self) -> Vec<String> {
-        let Some(multi_factor_authentication) = &self.multi_factor_authentication else {
-            return Vec::new();
-        };
-        let mut problems: Vec<String> = multi_factor_authentication
-            .duplicate_ids()
-            .into_iter()
-            .map(|id| {
-                format!(
-                    "its multi-factor authentication has two providers with the ID `{id}`, which the challenge \
-                     can't tell apart: give each its own"
-                )
-            })
-            .collect();
-        if self.profile.is_none() {
-            problems.push(
-                "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
-                 `.profile::<EditProfile>()`"
-                    .to_owned(),
-            );
-        }
-        problems
-    }
-
     /// Whether `page` is the user's [`profile`](Self::profile).
     pub(crate) fn is_profile(&self, page: TypeId) -> bool {
-        self.profile.is_some_and(|profile| profile.page == page)
+        self.auth.profile.is_some_and(|profile| profile.page == page)
     }
 
     /// The registered page `P`, which only its own routes reach.
@@ -470,7 +443,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         let nested = self.find_nested(&**parent, slug).ok_or_else(|| laravel::abort(404))?;
         let owner = parent
             .authorization()
-            .owner(user, &key, crate::resource::RecordPage::View)
+            .owner(user, crate::ResourcePage::View(&key))
             .await?;
         self.nest(&**parent, &key, nested, owner)
     }
@@ -482,7 +455,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         parent: &dyn Resource<U>,
         key: &str,
         nested: &Arc<dyn Resource<U>>,
-        owner: crate::relation_manager::Owner,
+        owner: crate::ErasedRecord<'static>,
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
         let path = format!("{}/{}", parent.identity().slug(), crate::resource::key_segment(key));
         crate::resource::bind_parent(
@@ -497,7 +470,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
                 url: Some(self.url(&format!("/{}", parent.identity().slug()))),
             },
             schema::Breadcrumb {
-                title: parent.identity().record_title(owner.record())?,
+                title: parent.identity().record_title(&owner)?,
                 url: Some(self.url(&format!("/{path}"))),
             },
         ]);
@@ -594,94 +567,31 @@ impl<U> Clone for AnyPanel<U> {
             bound: self.bound.clone(),
             domain: self.domain.clone(),
             path: self.path.clone(),
-            brand_name: self.brand_name.clone(),
-            branding: self.branding.clone(),
             renderer: self.renderer,
-            login: self.login,
-            password_reset: self.password_reset,
-            registration: self.registration,
-            guest_access: self.guest_access,
-            email_change: self.email_change,
-            social_login: self.social_login.clone(),
-            impersonation: self.impersonation,
-            password_confirmation_timeout: self.password_confirmation_timeout,
-            timebox: self.timebox,
-            auth_slugs: self.auth_slugs.clone(),
-            revealable_passwords: self.revealable_passwords,
-            verification: self.verification,
-            profile: self.profile,
-            multi_factor_authentication: self.multi_factor_authentication.clone(),
-            encrypt_history: self.encrypt_history,
-            database_transactions: self.database_transactions,
-            create_page_redirect: self.create_page_redirect,
-            edit_page_redirect: self.edit_page_redirect,
-            access: self.access.clone(),
-            admits_any_user: self.admits_any_user,
-            authorize_with: self.authorize_with.clone(),
+            has_ui: self.has_ui,
             resources: self.resources.clone(),
             resources_with: self.resources_with.clone(),
             resource_slugs: self.resource_slugs.clone(),
             pages: self.pages.clone(),
+            page_actions: self.page_actions.clone(),
             dashboard: self.dashboard.clone(),
             widgets: self.widgets.clone(),
             home_url: self.home_url.clone(),
-            asset_modules: self.asset_modules.clone(),
-            render_hooks: self.render_hooks.clone(),
-            stylesheets: self.stylesheets.clone(),
             installed_plugins: self.installed_plugins.clone(),
-            broadcasting: self.broadcasting,
-            routes: self.routes.clone(),
-            authenticated_routes: self.authenticated_routes.clone(),
-            icons: self.icons.clone(),
-            navigation_groups: self.navigation_groups.clone(),
-            navigation_items: self.navigation_items.clone(),
-            navigation_with: self.navigation_with.clone(),
-            user_menu_groups: self.user_menu_groups.clone(),
-            user_name: self.user_name.clone(),
-            user_avatar: self.user_avatar.clone(),
-            unsaved_changes_alerts: self.unsaved_changes_alerts,
-            density: self.density,
-            form_defaults: self.form_defaults,
-            shell: self.shell.clone(),
-            max_content_width: self.max_content_width,
-            simple_page_max_content_width: self.simple_page_max_content_width,
-            error_notifications: self.error_notifications.clone(),
-            database_notifications: self.database_notifications.clone(),
-            database_notifications_polling_interval: self.database_notifications_polling_interval,
-            database_notifications_position: self.database_notifications_position,
-            activity_log: self.activity_log.clone(),
-            discussions: self.discussions.clone(),
-            global_search: self.global_search.clone(),
-            notifications_position: self.notifications_position,
-            saved_views: self.saved_views.clone(),
-            collaboration_drafts: self.collaboration_drafts.clone(),
-            access_tokens: self.access_tokens.clone(),
-            mcp: self.mcp.clone(),
-            oauth: self.oauth.clone(),
-            api: self.api.clone(),
-            openapi: Arc::clone(&self.openapi),
-            has_ui: self.has_ui,
-            page_actions: self.page_actions.clone(),
-            middleware: self.middleware.clone(),
-            auth_middleware: self.auth_middleware.clone(),
-            content_security_policy: Arc::clone(&self.content_security_policy),
-            locale: self.locale.clone(),
-            locale_resolver: self.locale_resolver.clone(),
-            locale_changed: self.locale_changed.clone(),
-            translator: Arc::clone(&self.translator),
-            catalogs: self.catalogs.clone(),
-            timezone: self.timezone.clone(),
-            timezone_resolver: self.timezone_resolver.clone(),
-            formatting_locale: self.formatting_locale.clone(),
-            formatting_locale_resolver: self.formatting_locale_resolver.clone(),
             checks: self.checks.clone(),
-            login_rate_limit: self.login_rate_limit,
-            max_pending_upload_bytes: self.max_pending_upload_bytes,
-            files_disk: self.files_disk.clone(),
-            exports_retention: self.exports_retention,
-            allows_public_files_disk: self.allows_public_files_disk,
-            has_readiness_route: self.has_readiness_route,
-            session_lock: self.session_lock,
+            access: self.access.clone(),
+            auth: self.auth.clone(),
+            branding: self.branding.clone(),
+            layout: self.layout,
+            navigation: self.navigation.clone(),
+            localization: self.localization.clone(),
+            notifications: self.notifications.clone(),
+            features: self.features.clone(),
+            ai: self.ai.clone(),
+            assets: self.assets.clone(),
+            http: self.http.clone(),
+            files: self.files.clone(),
+            writes: self.writes,
             tenancy: self.tenancy.clone(),
         }
     }

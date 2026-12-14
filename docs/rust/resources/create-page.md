@@ -12,76 +12,41 @@ prerequisites:
 filament: CreateRecord
 ---
 
-Configure what users see while creating a record and where they go after it succeeds.
-
-Start with a [registered resource](create-a-resource.md) and its [form](../forms/index.md). [The life of a write](../concepts/writes.md) explains validation, creation and hooks.
+After a customer save, send the user back to the list or let them enter another customer. Start with a [registered resource](create-a-resource.md) and its [form](../forms/index.md).
 
 ## Choose the destination
 
-Return a typed destination from `create_page_redirect`:
+Return `ResourcePage::Index` from `CustomerResource::create_page_redirect`. The hook receives the saved `&Customer`. This destination needs no key, so the function leaves the argument unused.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::ResourcePage;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/create_page.rs#resources/create-page/1]{meta='title="src/admin/resources/customers.rs"'}
 
-use crate::models::{Customer, CustomerPolicy};
+The example focuses on the redirect. If you use Shop's customers table, include its required country field in the form too.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn create_page_redirect(_customer: &Customer) -> ResourcePage<'_, i64> {
-        ResourcePage::Index
-    }
-
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-This customer form returns to List after creation. Without an override, creation opens Edit. A panel-wide `resource_create_page_redirect(RedirectPage::Index)` sets the default for resources that omit the hook. `Edit` and `View` are other panel defaults.
-
-A resource hook wins over the panel setting. If the user can't open the requested destination, Halogen tries Edit, View, then Index. The destination doesn't grant an ability.
+By default, Create opens Edit. Set `Panel::resource_create_page_redirect` to `RedirectPage::Index`, `Edit` or `View` for resources without a hook. The resource takes precedence. If the user can't open the chosen record page, Halogen tries Edit, then View, then the list.
 
 ## Keep repeated entry on Create
 
-**Create & create another** starts an empty creation form after a successful write. It remains on Create rather than following the normal redirect. Invalid input stays in the form with field errors, and a save in progress prevents duplicate submission.
+**Create & create another** clears the form after a successful save and keeps the user on Create. Validation errors leave the input in place. The submit button stays disabled during the request.
 
-`Table::without_create_another()` removes the repeated-entry control from creation pages and list modals. [Simple resources](simple-resources.md) explains that workflow; modal saves retain the list rather than using page redirects.
+Call `Table::without_create_another()` to remove that choice from both pages and [list modals](simple-resources.md). A modal save keeps the user on the list.
 
 ## Arrange the form and header
 
-Create lives at `/admin/customers/create` and uses the resource's `form`. Sections become cards; fields between sections share a card. `Form::max_width` limits card width, and the resource's `max_content_width` overrides the panel's page width.
+At `/admin/customers/create`, Halogen draws the fields from `CustomerResource::form`. Each section gets a card. Fields between sections share one. Set `Form::max_width` for the cards or `max_content_width` on the resource for the page.
 
-`create_header_actions` takes and returns `Actions<Self>`. Create has no header actions by default. A custom action in that header must be recordless because the record doesn't exist yet. Use [page action placement](../actions/placing-actions.md) for supported action kinds.
+The header starts empty. Implement `create_header_actions(actions: Actions<Self>) -> Actions<Self>` to add [actions that run without a record](../actions/placing-actions.md).
 
-The bottom action bar offers **Create** and **Cancel** and stays visible while the form extends below it. `without_sticky_form_actions` puts it below the form. `Cmd+S` or `Ctrl+S` submits the form.
+**Create** and **Cancel** stay in view as the user scrolls. Use `without_sticky_form_actions` to put them after the last field. Users can submit with `Cmd+S` or `Ctrl+S`.
 
 ## Word the confirmation
 
-`created_notification(record) -> Option<Notification>` returns the toast for the saved record. Return `None` to suppress it. The hook is synchronous and receives the created record; the default confirmation is **Created.**
-
-Use [notification options](../notifications/reference.md) for bodies and follow-up links. Additional messages sent from hooks accumulate beside the creation confirmation.
+The default toast says **Created.** Use `created_notification` to build a [notification](../notifications/reference.md) from the saved customer. This synchronous hook returns `Option<Notification>`. Return `None` to omit the confirmation. Messages from other hooks still appear.
 
 ## Check creation access
 
-The resource's `create` policy protects both the form and its submission. A direct denied page returns `403`; hidden buttons don't replace this server check. Tenant ownership is supplied by the panel, and the resource validates writable fields before writing.
+The server checks the policy's `create` ability on both the page request and submission. A denied page returns `403`. During [the write](../concepts/writes.md), Halogen validates writable fields and supplies the tenant for tenant-owned records.
 
-Test invalid input, an unauthorized user and the resulting redirect with [resource assertions](../testing/resources.md). A redirect test should check a destination that the test user can actually open.
-
+Test a denied request, invalid input and a successful redirect. Pick a destination the test user can open.
 
 ## See also
 

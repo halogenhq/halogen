@@ -6,6 +6,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -30,7 +31,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 			if product.Status == models.ProductStatusActive {
 				body = product.Name + " is live: the store shows this version."
 			}
-			return halogen.NewNotification("Product saved").Status(halogen.StatusSuccess).Body(body), nil
+			return halogen.NewNotification("Product saved").Status(schema.StatusSuccess).Body(body), nil
 		}).
 		Form(func(p *models.Product) *form.Form {
 			return form.New(form.NewTextInput(&p.Name).Required().MaxLength(255))

@@ -130,7 +130,7 @@ pub(crate) struct PanelDiscussions {
 impl PanelDiscussions {
     /// What delivers `panel`'s discussions' notifications, when it has discussions.
     pub(crate) fn of<U: PanelUser>(panel: &Arc<AnyPanel<U>>) -> Option<Self> {
-        let discussions = panel.discussions.as_ref()?;
+        let discussions = panel.features.discussions.as_ref()?;
         Some(Self {
             name: panel.name(),
             deliver: Arc::new(PanelDelivery {
@@ -199,6 +199,7 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
 /// How the panel mails the notifications of `reason`, when it does.
 fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
     panel
+        .features
         .discussions
         .as_ref()
         .and_then(|discussions| discussions.mail.as_ref())
@@ -281,7 +282,7 @@ async fn reachable<U: PanelUser>(
     key: &str,
     tenant: Option<&str>,
 ) -> laravel::Result<Option<(context::Context, Option<String>)>> {
-    if !panel.access.check(user).await?.allowed() {
+    if !panel.access.rule.check(user).await?.allowed() {
         return Ok(None);
     }
     let tenant = match panel.tenancy.members() {

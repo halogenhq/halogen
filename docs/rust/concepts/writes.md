@@ -11,132 +11,72 @@ prerequisites:
   - concepts/authorization
 ---
 
-A resource write coordinates the submitted fields, the record's current state and the work that follows a change. Its hooks and events provide shared boundaries for forms, relation managers and imports. Transactions determine what rolls back; version tokens detect stale edits.
+When a staff member saves an order, Halogen checks the submitted values against the order they can reach. A hook can refuse the operation. A listener can react to the change. Where you put each step determines what happens if it fails.
 
 ## From input to stored record
 
-A create checks `create`; an update resolves the scoped record and checks `update`. Field authorization and expressions determine which submitted values may participate. The server decodes values as column types and applies validation, including related-record choices.
+Create starts with the resource's `create` ability. Update finds the record within the [resource scope](authorization.md#reachable-records) and checks `update`. The server evaluates field access and form expressions before deciding which submitted values participate.
 
-The resource can mutate typed form data, run a before hook and then apply model setters or its write replacement. Related writes follow the record write. Events and after hooks observe the saved record, and the handler returns a redirect with feedback.
+Halogen decodes those values using the model column types. It applies validation rules and checks related keys against the available records. Invalid input returns field errors before persistence.
 
-| Stage | Extension or result |
+| Stage | What runs |
 |---|---|
-| Prepare data | `mutate_before_create`, `mutate_before_save` |
-| Check before persistence | `before_create`, `before_save` |
-| Persist | Model setters, `create_record` or `save_record` |
-| Related values | Many-to-many synchronization and has-many writes |
-| Notify application code | `RecordCreated`, changed `RecordUpdated` |
-| Complete | `after_create`, `after_save`, redirect and toasts |
+| Prepare typed data | `mutate_before_create` or `mutate_before_save` |
+| Check the operation | `before_create` or `before_save` |
+| Write the record | Model setters or your `create_record` or `save_record` replacement |
+| Write related data | Many-to-many synchronization and has-many writes |
+| Dispatch the change | `RecordCreated` or, for a change, `RecordUpdated` |
+| Finish the request | `after_create` or `after_save`, then a redirect and feedback |
 
-A failure stops later stages. Validation errors don't become model writes. A hook returning an error refuses the operation rather than continuing with a partially accepted form.
+An error stops the remaining stages. Whether an earlier database change survives depends on the transaction around the write.
 
 ## Transaction boundaries
 
-Panel write defaults can wrap operations in database transactions, and resources can choose their own setting. Versioned saves, relationship writes that must remain atomic and lock-dependent checks impose transactions where needed.
+The panel can wrap writes in database transactions. A resource can choose its own setting. Some operations require a transaction regardless of the default. For example, a has-many repeater needs its parent and child changes to succeed together.
 
-A version comparison needs a locked row inside its transaction. Without that boundary, two saves could compare the same version and both succeed. A has-many repeater similarly needs the parent and child changes to succeed together.
+A versioned save compares the submitted version with a locked row. Without the lock, two requests could read the same version, both pass the comparison and overwrite each other. Checks that depend on a form lock also need a consistent record.
 
-Transactions protect database changes on their connection. They cannot roll back a remote API call or a delivered email. Put external effects after commit or in queued work with an appropriate retry design.
+A rollback covers database work on that connection. It can't recall an email or reverse a remote API call. Schedule those effects after commit and decide how a job should handle a retry.
 
-A bulk operation has per-record outcomes. It isn't one promise that every selected row succeeds or that all rows roll back together.
+Check bulk outcomes per record. A successful change to one order can coexist with a refusal on another order in the same selection.
 
 ## Version tokens and stale edits
 
-An Edit response can carry the record version loaded with its values. The next save compares that version with the stored record. A mismatch returns conflict data so the browser can show current values and help the user resolve the edit.
+Edit can send `record.version` alongside the values the user sees. Suppose two staff members open the same order. One changes its shipping country. When the other submits the earlier version, Halogen leaves the stored country intact.
 
-The response uses a redirect and flash data rather than appropriating Inertia's `409` version protocol. A stale save writes nothing through that attempt. Autosave has to respect the same comparison.
+The panel redirects with conflict data in flash. The form can show the stored values so the user can resolve the edit. Inertia reserves its own `409` exchange for asset version changes. Autosave checks the submitted record version too.
 
-Version checks prevent accidental overwrites when the client supplies a version. They don't authorize a user and don't replace database constraints. See [Handle concurrent edits](../resources/stale-saves.md) for token choices and conflict behaviour.
+A version protects against an accidental overwrite when the client supplies it. The request still needs authorization and the database still needs its constraints. See [concurrent edits](../resources/stale-saves.md) for version choices.
 
 ## Hooks and write events
 
-This resource illustrates a typed hook around an order write:
+This `OrderResource` uses `OrderPolicy` and identifies orders by number. The form requires that number and the list makes it searchable. The async `before_delete` hook takes the order and user and checks the order's status before deletion.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/concepts/writes.rs#concepts/writes/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, User};
+Only pending and processing orders pass `is_open()`. For other states the hook returns an error with status `409`. Keep the rest of the required Create fields in your full resource.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    /// An order that left the warehouse stays on the books: cancel it instead.
-    async fn before_delete(order: &Order, _user: &User) -> laravel::Result<()> {
-        if !order.status.is_open() {
-            return Err(laravel::abort_with(
-                409,
-                format!("Order #{} has shipped. Cancel it instead.", order.number),
-            ));
-        }
-        Ok(())
-    }
+[Write events](../reference/events.md#write-events) let other application code observe a change. A listener can inspect the actor, resource, primary key and changed fields. This listener imports `RecordUpdated`, Laravel for Rust's `Event` and `listener`, and the two models it needs to restore stock.
 
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
+::include[../../../rust/examples/shop/tests/docs/concepts/writes.rs#concepts/writes/2]{meta='title="src/listeners.rs"'}
 
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
+`restock_cancelled_order` checks the resource and the change to cancelled. It uses the numeric event key to find the order's items. For each product it can still find, it increments stock by the item's quantity.
 
+`#[listener(at_dispatch)]` runs this work during dispatch. If the save uses a transaction, the stock changes share it. Other listeners wait for commit. Jobs carry the actor and panel context. A configured activity log uses the events to build record history and needs its own store.
 
-Write events include the actor, resource, key and changed fields. `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan` let listeners observe resource operations. A listener marked `#[listener(at_dispatch)]` participates during dispatch and, when transactional, in the write's transaction.
-
-```rust,standalone_crate {title="src/listeners.rs"}
-# use app::*;
-use halogen::events::RecordUpdated;
-use laravel::event::{Event, listener};
-
-use crate::models::{OrderItem, Product};
-
-/// Puts a cancelled order's items back on the shelf, with the save that cancels it.
-#[listener(at_dispatch)]
-pub async fn restock_cancelled_order(event: Event<RecordUpdated>) -> laravel::Result<()> {
-    let cancelled = event
-        .change("status")
-        .is_some_and(|status| status.new == "cancelled");
-    let Some(order_id) = event.key.as_i64().filter(|_| event.resource == "orders" && cancelled)
-    else {
-        return Ok(());
-    };
-    let items = OrderItem::query()
-        .filter(OrderItem::order_id.eq(order_id))
-        .get()
-        .await?;
-    for item in items {
-        if let Some(mut product) = Product::find(item.product_id).await? {
-            product.increment(Product::stock, item.quantity).await?;
-        }
-    }
-    Ok(())
-}
-# fn main() {}
-```
-
-
-Other listeners run after commit when the write has a transaction. Jobs inherit the hidden actor and panel context. A configured activity log consumes write events to show record history; emitting an event alone doesn't create an activity storage table.
-
-The restocking illustration observes a status transition. A production stock workflow must also define its own repeat-operation and inventory rules. Event tests should assert the actual transition and the stored stock change.
+Test the transition and the resulting stock with the listener running. Decide what should happen if an order reopens and gets cancelled again.
 
 ## Why it works this way
 
-Shared resource persistence avoids separate validation rules for each page shape. Replacing one write preserves the surrounding checks instead of forcing the application to reproduce them.
+Forms, relation managers and imports can use the same resource rules. Replacing a persistence step leaves the checks around it in place. Like Filament, Halogen offers lifecycle hooks. Here the hooks receive typed data and records.
 
-Per-record events and policies cost more than an unqualified bulk SQL statement, but they preserve the application's operation boundaries. Filament's lifecycle hooks provide a familiar extension point; Halogen couples its hooks to typed form data and model operations.
+Checking policies and dispatching events per record costs more than one bulk SQL statement. It also lets the application decide which records may change and account for each result.
 
-An after hook is not automatically a durable job. Choose the queue and after-commit boundary according to whether failure should refuse the database change or retry work separately.
+Choose where failures belong. If a stock change must succeed with the order, keep both in the same transaction. If delivery can retry independently, use a queued job after commit.
 
 ## See also
 
-- How-to: [Run code around a write](../resources/lifecycle-hooks.md)
-- How-to: [Replace a write](../resources/replacing-writes.md)
-- Reference: [Events](../reference/events.md)
-- Testing: [Test events and notifications](../testing/events-and-notifications.md)
+- **How-to** [Run code around a write](../resources/lifecycle-hooks.md)
+- **How-to** [Replace a write](../resources/replacing-writes.md)
+- **Reference** [Events](../reference/events.md)
+- **Testing** [Test events and notifications](../testing/events-and-notifications.md)

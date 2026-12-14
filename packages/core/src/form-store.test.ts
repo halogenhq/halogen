@@ -22,8 +22,8 @@ import {
     textValue,
     withStateValue,
 } from './form-store';
-import type { AnyComponent, FieldComponent } from './components';
-import type { FieldBase } from './contract.gen';
+import type { FieldComponent } from './components';
+import type { Component, FieldBase } from './contract.gen';
 
 const base: FieldBase = { name: 'field', label: 'Field', required: false };
 
@@ -251,7 +251,7 @@ describe('numberValue', () => {
 
 describe('shownFields', () => {
     it("finds the page's fields inside layouts", () => {
-        const components: AnyComponent[] = [
+        const components: Component[] = [
             field('TextInput', { name: 'title' }),
             field('TextInput', { name: 'password', type: 'password', hiddenOn: ['edit'] }),
             {
@@ -261,7 +261,7 @@ describe('shownFields', () => {
                     { component: 'Grid', columns: 2, children: [field('Toggle', { name: 'published' })] },
                     { component: 'TextEntry', name: 'created_at', label: 'Created at' },
                 ],
-            } as AnyComponent,
+            } as Component,
             {
                 component: 'Group',
                 children: [
@@ -273,14 +273,14 @@ describe('shownFields', () => {
                         children: [field('TextInput', { name: 'views' })],
                     },
                 ],
-            } as AnyComponent,
-            { component: 'acme::Rating', name: 'rating' } as AnyComponent,
+            } as Component,
+            { component: 'acme::Rating', name: 'rating' } as Component,
             {
                 component: 'Postcard',
                 custom: 'layout',
                 props: { stamp: 'Hà Nội' },
                 children: [{ component: 'MapPicker', custom: 'field', name: 'location', label: 'Where', props: {} }],
-            } as AnyComponent,
+            } as Component,
         ];
         expect(shownFields(components, 'create').map(({ name }) => name)).toEqual([
             'title',

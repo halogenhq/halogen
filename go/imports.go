@@ -29,6 +29,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -162,7 +163,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	dispatch(req, ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
 	NewNotification(p.trans(req, "imports.queued.title", nil)).
 		Body(p.transChoice(req, "imports.queued.body", run.Rows)).
-		Status(StatusInfo).
+		Status(schema.StatusInfo).
 		send(req)
 
 	return web.Back()
@@ -179,21 +180,25 @@ func unmapped[U auth.Authenticatable](ctx context.Context, p *Panel[U], missing 
 	return &web.InputError{Fields: invalid}
 }
 
-// ImportRow writes one row of the import of the resource whose slug is
-// resource, in the panel whose ID is panel and under the tenant whose route
-// key is tenant, "" in a panel without tenants, as user, as a job of the
-// import's batch writes it, with no file, queue or notification: headers
-// are the file's headers, cells the row's, and mapping the header of the
-// file's column that each of the import's columns reads, by column, the
-// import guessing those that it leaves out. It reports whether it wrote the
-// row, and else why not, as the file of failed rows says it. It fails as
-// the import's request does: with a 404 for a resource without an import, a
-// 403 for a user whom the panel or the policy refuses, a 422 for a row
-// without a column that the import requires, and on a server's error of
-// the write. halogentest.ImportRow runs it in a test.
-func ImportRow[U auth.Authenticatable](ctx context.Context, panel, tenant, resource string, user *U, headers, cells []string, mapping map[string]string) (bool, string, error) {
-	at := origin{Panel: panel, Tenant: tenant, Resource: resource}
-	p, moves, ctx, err := resume(ctx, at, user)
+// writeImportRow writes one row of the import of the resource whose slug is
+// resource, under the tenant whose route key is tenant, "" in a panel
+// without tenants, as user, as a job of the import's batch writes it, with
+// no file, queue or notification: headers are the file's headers, cells the
+// row's, and mapping the header of the file's column that each of the
+// import's columns reads, by column, the import guessing those that it
+// leaves out. It reports whether it wrote the row, and else why not, as the
+// file of failed rows says it. It fails as the import's request does: with
+// a 404 for a resource without an import, a 403 for a user whom the panel
+// or the policy refuses, a 422 for a row without a column that the import
+// requires, and on a server's error of the write. halogentest.ImportRow runs
+// it in a test.
+func (p *Panel[U]) writeImportRow(ctx context.Context, tenant, resource string, user any, headers, cells []string, mapping map[string]string) (bool, string, error) {
+	importer, ok := user.(*U)
+	if !ok {
+		return false, "", fmt.Errorf("halogen: the %s panel's users are %s, not %T", p.id, reflect.TypeFor[U](), user)
+	}
+	at := origin{Panel: p.id, Tenant: tenant, Resource: resource}
+	p, moves, ctx, err := resume(ctx, at, importer)
 	if err != nil {
 		return false, "", err
 	}
@@ -458,14 +463,14 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 	}
 	switch {
 	case row != nil:
-		err = inWriteTransaction(ctx, func(ctx context.Context) error {
+		err = upload.InWriteTransaction(ctx, func(ctx context.Context) error {
 			if err := write(ctx); err != nil {
 				return err
 			}
 			return db.Table(importedRowsTable).Insert(ctx, db.Values{"import_id": row.importID, "line": row.line})
 		})
 	case r.databaseTransactions(p.databaseTransactions):
-		err = inWriteTransaction(ctx, write)
+		err = upload.InWriteTransaction(ctx, write)
 	default:
 		err = write(ctx)
 	}
@@ -483,7 +488,7 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 // of value, as its record holds it, such as an address lowercased, which
 // the import finds its record by.
 func (r *Resource[M, U]) writtenValue(ctx context.Context, column string, value jsontext.Value) (any, error) {
-	field, ok := r.input(column, OperationCreate)
+	field, ok := r.input(column, schema.OperationCreate)
 	var state any
 	if err := json.Unmarshal(value, &state); err != nil || !ok {
 		return state, err
@@ -634,7 +639,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		failures = append(failures, failed...)
 	}
 	written := run.Rows - len(failures)
-	notification := NewNotification(p.trans(ctx, "imports.completed.title", nil)).Status(StatusSuccess)
+	notification := NewNotification(p.trans(ctx, "imports.completed.title", nil)).Status(schema.StatusSuccess)
 	body := p.transChoice(ctx, "imports.completed.body", written)
 	if failed := len(failures); failed > 0 {
 		if err := disk.Put(ctx, importFailuresFile(run.Origin, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
@@ -645,7 +650,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 			return err
 		}
 		body += " " + p.transChoice(ctx, "imports.completed.failed", failed)
-		notification.Status(StatusWarning).Actions(NewNotificationAction(p.trans(ctx, "imports.completed.download_failures", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
+		notification.Status(schema.StatusWarning).Actions(NewNotificationAction(p.trans(ctx, "imports.completed.download_failures", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
 	}
 	if err := p.notifyQueued(ctx, notification.Body(body)); err != nil {
 		return err

@@ -113,7 +113,7 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
         panel
             .scope(async || {
                 let registered = panel.registered().await?;
-                let tokens = registered.access_tokens.as_ref().ok_or_else(|| {
+                let tokens = registered.ai.access_tokens.as_ref().ok_or_else(|| {
                     laravel::Error::msg(
                         "the panel keeps no personal access tokens: add `.access_tokens::<AccessToken>()`",
                     )

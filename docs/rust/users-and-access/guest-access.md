@@ -11,142 +11,53 @@ prerequisites:
   - concepts/authorization
 ---
 
-Publish a read-only catalog through a resource's policies, and keep every write behind a login. A guest opens the lists and View pages that the policies allow them, and finds a **Log in** link where the user menu sits. Start from the resource's [policy methods](policies.md).
+Let visitors browse active products without signing in. Give the catalog a public list and a read-only View page. Keep every write behind login and check the [resource policies](policies.md) on direct requests.
 
 ## Declare guest-readable policies
 
-Add `guest_access()` to the panel, and take `Option<&User>` in the policy methods that a guest may pass:
+Use `Option<&User>` in `CatalogPolicy::view_any` and `view`. The first allows everyone to list products. The second lets admins open any product and limits everyone else to active products.
 
-```rust,standalone_crate {title="src/admin/resources/catalog.rs"}
-# use app::*;
-use halogen::entries::{Infolist, TextEntry};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::auth::policy;
-use laravel::db::Builder;
+`CatalogResource::query` applies the same restriction to the list. The resource declares a form for editors, an infolist for View and a table for the list. The final `panel()` registers the resource with `guest_access()` enabled.
 
-use crate::models::{Category, Product, ProductStatus, User};
+::include[../../../rust/examples/shop/src/docs/users_and_access/guest_access.rs#users-and-access/guest-access/1]{meta='title="src/admin/resources/catalog.rs"'}
 
-/// What anyone may read of the catalog: the active products, logged in or not.
-pub struct CatalogPolicy;
-
-#[policy]
-impl CatalogPolicy {
-    pub fn view_any(_user: Option<&User>) -> bool {
-        true
-    }
-
-    pub fn view(user: Option<&User>, product: &Product) -> bool {
-        user.is_some_and(User::is_admin) || product.status == ProductStatus::Active
-    }
-
-    pub fn create(user: &User) -> bool {
-        user.is_admin()
-    }
-
-    pub fn update(user: &User, _product: &Product) -> bool {
-        user.is_admin()
-    }
-
-    pub fn delete(user: &User, _product: &Product) -> bool {
-        user.is_admin()
-    }
-}
-
-#[halogen::resource(
-    model = Product,
-    policy = CatalogPolicy,
-    slug = "catalog",
-    view = true,
-    record_title_attribute = Product::name
-)]
-impl CatalogResource {
-    /// Guests and the staff read the active products; admins see every product.
-    fn query(query: Builder<Product>, user: Option<&User>) -> Builder<Product> {
-        query.when(!user.is_some_and(User::is_admin), |query| {
-            query.filter(Product::status.eq(ProductStatus::Active))
-        })
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-        infolist.components((
-            TextEntry::new(Product::name),
-            TextEntry::relationship(Product::category, Category::name).label("Category"),
-            TextEntry::new(Product::price).money("USD"),
-            TextEntry::new(Product::description).html(),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            TextColumn::new(Product::name).searchable().sortable(),
-            TextColumn::relationship(Product::category, Category::name).label("Category"),
-            TextColumn::new(Product::price).money("USD").sortable(),
-        ))
-    }
-}
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .guest_access()
-        .resource::<CatalogResource>()
-}
-# fn main() {}
-```
-
-A method that takes `&User` denies a guest without running. A method that takes `Option<&User>` runs with `None`, so decide there which records and fields a guest reads. The resource's query, search, filter and tab hooks follow the same rule: scope the catalog to its active products in the query as well as allowing the list.
+For a guest, a policy accepting `Option<&User>` runs with `None`. One requiring `&User` denies access without running. That's why the write methods can call `user.is_admin()` directly. Query, filter, search and tab hooks that require a user yield no records for guests.
 
 ## Keep public reads limited
 
-A guest opens the lists and View pages that the policies allow, with no action, selection, saved view, widget or relationship filter, whose choices would be records. Any other page, the dashboard included, sends them to log in, and a request that asks for JSON is refused instead. A resource backed by a store reads for a user only, so it shows a guest nothing.
+Guests get no actions, selection, saved views, widgets or relationship filters. They can visit the lists and View pages their policies allow. Other protected pages, including the dashboard, redirect to login. JSON requests receive a refusal. [Record stores](../resources/record-stores.md) require a user.
 
-The View page shows a guest the resource's infolist, or else its form, read-only. Each field and entry shows when its `visible_for` admits `None`. A relationship select shows the labels of the records that the related resource's policy lets a guest list, and no label from a resource that a guest may not list. Read the page's props as a guest: a value that the browser receives is public, whatever the page draws.
+A guest View page requires an infolist. Without one, Halogen refuses the record request. Here the infolist shows the product name, category, USD price and HTML description. Use guest-aware `visible_for` abilities to restrict columns and entries.
+
+Read the response props as a guest. Every value the browser receives is public, including related values.
 
 ## A way in for guests
 
-Where the user menu sits for a user, a guest finds a **Log in** link to the panel's login page: at the end of the bar above the page, or at the sidebar's foot in a panel without that bar. The link goes to the panel's own login page, or, for a panel without one, to the panel's path, from which your application's login page, marked `#[laravel::auth::page(login)]`, takes the guest and returns them once they log in.
+Guests see **Log in** in the user menu's usual position. It sits at the end of the top bar or, without that bar, at the sidebar's foot.
+
+The link opens the panel login page. If you delegate login, it points to the panel root. Your application handler marked `#[laravel::auth::page(login)]` can then sign the visitor in and return them to the panel.
 
 ## Keep tenant panels authenticated
 
-A guest belongs to no tenant, so a panel with tenants and guest access fails the boot:
+A guest has no tenant membership. Combining the two features fails boot.
 
 ```text
 it has tenants and guest access, but a guest belongs to no tenant, under which the panel's pages answer: drop `guest_access()`
 ```
 
-Serve a public catalog from a panel of its own without tenants when that's the boundary your application wants. Never choose a tenant for a visitor who hasn't logged in.
+Serve the public catalog from a separate panel without tenants. Require a signed-in member to select a tenant.
 
 ## Test public and protected endpoints
 
-```rust,no_run,test_harness {title="tests/catalog.rs"}
-use app::admin::resources::OrderResource;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+Check a protected list first. The test calls `index::<OrderResource>()` without `acting_as` and asserts a redirect to `/admin/login`.
 
-#[laravel::test]
-async fn guests_never_see_the_orders(app: Application) -> laravel::Result<()> {
-    app.halogen()
-        .index::<OrderResource>()
-        .await
-        .assert_redirect_to("/admin/login");
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/users_and_access/guest_access.rs#users-and-access/guest-access/3]{meta='title="tests/catalog.rs"'}
 
-Test the public resource as a guest, then a protected resource's redirect to the login page. Check that a record outside the query's scope is a `404`, that a field a guest may not see is missing from the props, and that every write still needs a login. A public list is a read surface you chose, so keep its query and the values it shows narrow.
+On a panel with guest access enabled, also request `index::<CatalogResource>()` and assert success. Check that inactive products return `404`, restricted values stay out of the props and writes require login.
 
 ## See also
 
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
-- How-to: [Scope resource records](../resources/scoping.md)
-- Reference: [View page](../resources/view-page.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- **Explanation** [Policies and record scopes](../concepts/authorization.md)
+- **How-to** [Scope resource records](../resources/scoping.md)
+- **Reference** [View page](../resources/view-page.md)
+- **Testing** [Test authorization](../testing/authorization.md)

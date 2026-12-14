@@ -10,12 +10,46 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use laravel::auth::Authenticatable;
+use laravel::auth::{Ability, Authenticatable};
 use serde::Serialize;
 
 use super::{AnyPanel, Panel};
+use crate::console::doctor::is_any_user;
 use crate::panel_id::PanelId;
-use crate::resource::{BoxFuture, ResourceAbility};
+use crate::resource::{BoxAbility, BoxFuture, ResourceAbility};
+
+/// Who may use the panel: its access rule, and the hooks that answer before its policies.
+pub(crate) struct Access<U> {
+    pub(crate) rule: BoxAbility<U>,
+    /// Whether `rule` is [`any_user`](super::any_user), which `halogen:doctor` flags outside local
+    /// development.
+    pub(crate) admits_any_user: bool,
+    pub(crate) authorize_with: Vec<BoxAuthorizeWith<U>>,
+}
+
+impl<U: Authenticatable + Serialize> Access<U> {
+    pub(crate) fn new<F, M>(rule: F) -> Self
+    where
+        F: Ability<U, (), M> + 'static,
+        M: 'static,
+    {
+        Self {
+            rule: BoxAbility::new(rule),
+            admits_any_user: is_any_user::<U, F>(),
+            authorize_with: Vec::new(),
+        }
+    }
+}
+
+impl<U> Clone for Access<U> {
+    fn clone(&self) -> Self {
+        Self {
+            rule: self.rule.clone(),
+            admits_any_user: self.admits_any_user,
+            authorize_with: self.authorize_with.clone(),
+        }
+    }
+}
 
 /// One method of a policy, as Halogen checks it: the policy's type, by its name as the resource or
 /// the page names it, such as `PostPolicy`, and the method's, such as `update`.
@@ -145,7 +179,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         F: for<'a> AuthorizeWith<'a, U> + Send + Sync + 'static,
     {
-        self.authorize_with
+        self.access
+            .authorize_with
             .push(Arc::new(move |user, ability| Box::pin(hook(user, ability))));
         self
     }
@@ -220,7 +255,7 @@ impl<U: Send + Sync + 'static> AnyPanel<U> {
     /// What the hooks of [`authorize_with`](Panel::authorize_with) answer for `user`'s `ability`:
     /// the first answer, or `None` when every hook lets the policy decide.
     pub(crate) async fn before(&self, user: &U, ability: PolicyAbility) -> laravel::Result<Option<bool>> {
-        for hook in &self.authorize_with {
+        for hook in &self.access.authorize_with {
             if let Some(allowed) = hook(user, ability).await? {
                 return Ok(Some(allowed));
             }

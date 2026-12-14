@@ -8,7 +8,7 @@ import {
     isPresented,
     siblingChoices,
     unreachable,
-    type AnyComponent,
+    type Component,
     type BuiltinComponent,
     type CustomField,
     type CustomFieldProps,
@@ -74,7 +74,7 @@ export type FormContext = {
     /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
     fused?: boolean;
     /** The components of a repeater's item or a builder's block, in a grid of their own `columns`, one column each. */
-    renderItems: (components: AnyComponent[], columns: grid.PerSize<number>, context: FormContext) => ReactNode;
+    renderItems: (components: Component[], columns: grid.PerSize<number>, context: FormContext) => ReactNode;
 };
 
 export const settled: FieldState = { hidden: false, required: false, disabled: false };

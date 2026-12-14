@@ -10,8 +10,7 @@ use crate::Panel;
 use crate::PanelId;
 use crate::action::form_action::FormActions;
 use crate::http::PanelUser;
-use crate::relation_manager::Owner;
-use crate::resource::{RecordPage, Resource};
+use crate::resource::Resource;
 use crate::schema::{FormActionResult, Operation, RecordActionState};
 use crate::tenancy::Segments;
 
@@ -50,7 +49,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
         None => slug.clone(),
     };
     let result = FormActions::new(resource.schema().form_actions(), &fields, &access, operation)
-        .run(&user, owner.as_ref().map(Owner::record), &action, &scope, run.state)
+        .run(&user, owner.as_ref(), &action, &scope, run.state)
         .await?;
     Ok(Json(result))
 }
@@ -69,13 +68,18 @@ pub(super) async fn states<U: PanelUser>(
         return Ok(BTreeMap::new());
     }
     let owner = match key {
-        Some(key) => Some(resource.authorization().owner(user, key, RecordPage::Edit).await?),
+        Some(key) => Some(
+            resource
+                .authorization()
+                .owner(user, crate::ResourcePage::Edit(key))
+                .await?,
+        ),
         None => None,
     };
     let (_, access) = resource.schema().form_for(user).await?;
     let fields = resource.schema().form_fields();
     FormActions::new(actions, &fields, &access, operation)
-        .states(user, owner.as_ref().map(Owner::record))
+        .states(user, owner.as_ref())
         .await
 }
 

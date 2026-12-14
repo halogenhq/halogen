@@ -10,6 +10,8 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
+	"halogenhq.dev/halogen/schema"
 )
 
 // headerActionUploads is a page whose header actions' modals take uploads:
@@ -70,7 +72,7 @@ func headerActionUploadField[U auth.Authenticatable](r *web.Request, p *Panel[U]
 		return bind.Input{}, err
 	}
 
-	return uploadFieldAt(r, action.Inputs, path, OperationCreate)
+	return upload.FieldAt(r, action.Inputs, path, schema.OperationCreate)
 }
 
 // modalInputs returns the fields of the modals of the actions of items.
@@ -109,14 +111,16 @@ func (p *Panel[U]) headerActionPage(path string) headerActionUploads[U] {
 // input, the run's validated input, for target, and returns the input with
 // the stored paths in place of their tokens, and the files, which the run
 // settles: committed once it succeeds, and deleted when it fails.
-func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, input any) (any, *storedFiles, error) {
-	if !slices.ContainsFunc(action.Inputs, takesUploads) {
+func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, input any) (any, *upload.Stored, error) {
+	if !slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 		return input, nil, nil
 	}
 	value := reflect.New(reflect.TypeOf(input))
 	value.Elem().Set(reflect.ValueOf(input))
-	names := func(column string) (bind.Input, bool) { return inputAt(action.Inputs, column, OperationCreate) }
-	settled, _, err := storeForm(r, target, action.Inputs, names, value, nil)
+	names := func(column string) (bind.Input, bool) {
+		return upload.InputAt(action.Inputs, column, schema.OperationCreate)
+	}
+	settled, _, err := upload.StoreForm(r, target, action.Inputs, names, value, nil)
 	if err != nil {
 		return nil, nil, err
 	}

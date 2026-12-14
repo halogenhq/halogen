@@ -5,8 +5,8 @@ use halogen::table::{Table, TextColumn};
 use crate::admin::Department;
 use crate::models::{Tag, TagPolicy};
 
-/// The labels that products are tagged with. A tag is a name and its slug, so the list creates and
-/// edits them in its modal, with no page of their own.
+/// The labels that products are tagged with. A tag is a name and its slug, so the list
+/// creates and edits them in its modal, with no page of their own.
 #[halogen::resource(
     model = Tag,
     policy = TagPolicy,
@@ -19,7 +19,10 @@ use crate::models::{Tag, TagPolicy};
 impl TagResource {
     fn form(form: Form<Tag>) -> Form<Tag> {
         form.components((
-            TextInput::new(Tag::name).required().max_length(255).unique(),
+            TextInput::new(Tag::name)
+                .required()
+                .max_length(255)
+                .unique(),
             TextInput::new(Tag::slug)
                 .derive_from(Tag::name, Derive::Slug)
                 .required()
@@ -31,7 +34,9 @@ impl TagResource {
     fn table(table: Table<Tag>) -> Table<Tag> {
         table.columns((
             TextColumn::new(Tag::name).sortable().searchable(),
-            TextColumn::count(Tag::products).label("Products").sortable(),
+            TextColumn::count(Tag::products)
+                .label("Products")
+                .sortable(),
         ))
     }
 }

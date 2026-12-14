@@ -4,6 +4,7 @@ use std::any::TypeId;
 
 use super::build::{Entry, group};
 use super::*;
+use crate::Panel;
 use crate::schema::Color;
 
 #[derive(Clone, Copy)]

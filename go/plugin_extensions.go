@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"go.laravel.com/routing"
+
+	"halogenhq.dev/halogen/internal/bundle"
 )
 
 // PluginBooter is a plugin with work to do once the panel passes its
@@ -99,7 +101,7 @@ func (p *Panel[U]) extensionProblems() []error {
 			if strings.HasPrefix(path, "/") && fs.ValidPath(path[1:]) && !strings.ContainsAny(path, "?#") {
 				continue
 			}
-			if (link.Scheme == "https" || link.Scheme == "http") && link.Host != "" && slices.Contains(p.csp.sources[DirectiveStyleSrc], link.Scheme+"://"+link.Host) {
+			if (link.Scheme == "https" || link.Scheme == "http") && link.Host != "" && slices.Contains(p.csp.sources[string(DirectiveStyleSrc)], link.Scheme+"://"+link.Host) {
 				continue
 			}
 		}
@@ -117,7 +119,7 @@ func (p *Panel[U]) loadStylesheets(public string) error {
 			if err != nil {
 				return fmt.Errorf("halogen: the %s panel's stylesheet %s: %w", p.id, path, err)
 			}
-			link += "?id=" + contentHash(content)
+			link += "?id=" + bundle.ContentHash(content)
 		}
 		p.extensions.links = append(p.extensions.links, link)
 	}

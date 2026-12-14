@@ -6,11 +6,11 @@ use laravel::inertia::{self, Config, IntoProps, LiveListener, Props, RootPage, p
 use laravel::view::Html;
 use serde_json::Value;
 
-use crate::branding::attribute;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, is_held, panel_access, request_user};
 use crate::panel::AnyPanel;
+use crate::panel::attribute;
 use crate::plugin::Versioned;
 use crate::theme::Preset;
 use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
@@ -80,8 +80,11 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let attributes = user.as_ref().map(serde_json::to_value).transpose()?;
         let locale = i18n::locale();
         // The browser keeps the catalog until the locale or a message changes.
-        let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
-        let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
+        let catalog_key = format!(
+            "halogen.translations.{locale}.{:016x}",
+            self.0.localization.translator.version()
+        );
+        let (translator, catalog_locale) = (Arc::clone(&self.0.localization.translator), locale.clone());
         // The tenant that the route names, which `IdentifyTenant` identifies after this runs: the lazy
         // props below read the identified one.
         let route = request.current_route();
@@ -110,7 +113,14 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             brand_logo_collapsed: self.0.branding.logo_collapsed.as_deref().map(Into::into),
             login_field: U::LOGIN_FIELD.into(),
             locale: locale.clone(),
-            locales: self.0.translator.offered().into_iter().map(Into::into).collect(),
+            locales: self
+                .0
+                .localization
+                .translator
+                .offered()
+                .into_iter()
+                .map(Into::into)
+                .collect(),
             timezone: i18n::timezone_name(),
             formatting_locale: i18n::formatting_locale(),
             navigation: Vec::new(),
@@ -118,37 +128,45 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             // The browser writes the cookie, `false` once the user collapses the sidebar.
             sidebar: self
                 .0
+                .navigation
                 .shell
                 .sidebar
                 .to_schema(request.cookie(navigation::SIDEBAR_COOKIE).as_deref() == Some("false")),
             user_menu: None,
-            top_navigation: self.0.shell.top_navigation,
-            without_navigation: self.0.shell.without_navigation,
-            without_topbar: self.0.shell.without_topbar,
-            sub_navigation_position: self.0.shell.sub_navigation_position,
+            top_navigation: self.0.navigation.shell.top_navigation,
+            without_navigation: self.0.navigation.shell.without_navigation,
+            without_topbar: self.0.navigation.shell.without_topbar,
+            sub_navigation_position: self.0.navigation.shell.sub_navigation_position,
             default_theme_mode: self.0.branding.theme.default_mode,
             density: self.0.applied_density(),
             without_theme_switcher: !self.0.branding.theme.has_switcher,
-            unsaved_changes_alerts: self.0.unsaved_changes_alerts,
+            unsaved_changes_alerts: self.0.layout.unsaved_changes_alerts,
             has_navigation_badges: has_badges,
-            icons: self.0.icons.clone(),
+            icons: self.0.branding.icons.clone(),
             asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
-            render_hooks: render_hook::visible(&self.0.render_hooks, &self.0.resource_slugs, member.as_ref()).await?,
+            render_hooks: render_hook::visible(&self.0.assets.render_hooks, &self.0.resource_slugs, member.as_ref())
+                .await?,
             // The browser connects for a user the panel lets in.
             broadcasting: member
                 .as_ref()
-                .filter(|_| self.0.broadcasting)
+                .filter(|_| self.0.http.broadcasting)
                 .and_then(|_| crate::broadcast::connection(&laravel::config(), &channels_path)),
             database_notifications: self
                 .0
-                .database_notifications
+                .notifications
+                .database
                 .as_ref()
                 .map(|_| schema::DatabaseNotifications {
                     polling_interval: self
                         .0
-                        .database_notifications_polling_interval
+                        .notifications
+                        .database_polling_interval
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
-                    position: self.0.shell.bell_position(self.0.database_notifications_position),
+                    position: self
+                        .0
+                        .navigation
+                        .shell
+                        .bell_position(self.0.notifications.database_position),
                 }),
             // The palette searches the records of a user the panel lets in, under a tenant in a panel
             // with tenants.
@@ -158,13 +176,13 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 .and_then(|_| self.0.global_search_schema()),
             login_url: (user.is_none() && !held).then(|| self.0.login_url()),
             home_url: None,
-            without_breadcrumbs: self.0.shell.without_breadcrumbs,
-            max_content_width: self.0.max_content_width,
-            simple_page_max_content_width: self.0.simple_page_max_content_width,
-            error_notifications: self.0.error_notifications.statuses().clone(),
-            without_error_notifications: !self.0.error_notifications.is_enabled(),
-            notifications_position: self.0.notifications_position,
-            without_revealable_passwords: !self.0.revealable_passwords,
+            without_breadcrumbs: self.0.navigation.shell.without_breadcrumbs,
+            max_content_width: self.0.layout.max_content_width,
+            simple_page_max_content_width: self.0.layout.simple_page_max_content_width,
+            error_notifications: self.0.notifications.errors.statuses().clone(),
+            without_error_notifications: !self.0.notifications.errors.is_enabled(),
+            notifications_position: self.0.notifications.position,
+            without_revealable_passwords: !self.0.auth.revealable_passwords,
             tenant: None,
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
@@ -176,7 +194,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         let mut panel = panel.into_props()?;
         if let (Some(user), Some(attributes)) = (&member, &attributes) {
             panel = self.with_navigation(panel, user, attributes, tenant_segment, &locale);
-        } else if user.is_none() && self.0.guest_access && !held {
+        } else if user.is_none() && self.0.auth.guest_access && !held {
             panel = self.with_guest_navigation(panel, &locale);
         }
         if self.0.home_url.is_some() && !held {
@@ -217,9 +235,9 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         // once the page's handler has named its resource and record.
         let hook_props = member
             .clone()
-            .filter(|_| render_hook::has_lazy_props(&self.0.render_hooks))
+            .filter(|_| render_hook::has_lazy_props(&self.0.assets.render_hooks))
             .map(|user| {
-                let (hooks, slugs) = (self.0.render_hooks.clone(), self.0.resource_slugs.clone());
+                let (hooks, slugs) = (self.0.assets.render_hooks.clone(), self.0.resource_slugs.clone());
                 inertia::optional(async move || render_hook::props(&hooks, &slugs, &user).await)
             });
         // A notification broadcast to the user reloads their unread count, and shows as a toast.
@@ -243,13 +261,13 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             }
         });
         // The banner that stops another user's acting as this one.
-        let impersonation = (self.0.impersonation.is_some()
+        let impersonation = (self.0.auth.impersonation.is_some()
             && member.is_some()
             && crate::auth::impersonation::is_impersonating(request.session()?))
         .then(|| schema::props::Impersonation {
             stop_url: self.0.root_url("/impersonation"),
         });
-        let notifications = self.0.database_notifications.clone().zip(member);
+        let notifications = self.0.notifications.database.clone().zip(member);
         let mut props = props! {
             panel => panel,
             translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
@@ -274,7 +292,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
     }
 
     fn configure(&self, config: Config) -> Config {
-        config.encrypt_history(self.0.encrypt_history)
+        config.encrypt_history(self.0.auth.encrypt_history)
     }
 
     fn error_page(&self) -> Option<&str> {
@@ -303,6 +321,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
     async fn may_use_panel(&self, user: &U) -> laravel::Result<bool> {
         if self
             .0
+            .auth
             .verification
             .is_some_and(|verification| !(verification.is_verified)(user))
         {
@@ -356,7 +375,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
             inertia::lazy(async move || navigation::creatable_resources(&shell, &member).await)
                 .once_as(format!("halogen.creatableResources.{key}")),
         );
-        if self.0.shell.without_user_menu {
+        if self.0.navigation.shell.without_user_menu {
             return panel;
         }
         let (shell, member) = (self.0.clone(), user.clone());
@@ -378,13 +397,13 @@ pub(crate) fn panel_user<U: PanelUser>(
 ) -> laravel::Result<schema::PanelUser> {
     let text = |key: &str| attributes.get(key).and_then(Value::as_str).map(str::to_owned);
     let id = serde_json::to_value(user.auth_id())?;
-    let name = match &panel.user_name {
+    let name = match &panel.navigation.user_name {
         Some(name) => name(user),
         None => text("name")
             .or_else(|| text(U::LOGIN_FIELD))
             .unwrap_or_else(|| id.to_string()),
     };
-    let avatar_url = match &panel.user_avatar {
+    let avatar_url = match &panel.navigation.user_avatar {
         Some(avatar) => avatar(user),
         None => text("avatar_url"),
     };

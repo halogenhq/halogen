@@ -12,136 +12,57 @@ prerequisites:
 filament: Unsaved changes alerts
 ---
 
-Recover unsaved resource-form values and save Edit changes automatically with validation and stale-write protection.
-
-Before you start, read [concurrent edits](../resources/stale-saves.md). Draft retention and the sticky save bar need no resource option.
+Create and Edit remember unsaved changes in browser history. Enable autosave on a resource when an editing pause should also write the record. Both features respect the version the user opened.
 
 ## Recover a draft
 
-Create and Edit remember unsaved values in their browser-history entry. Back or Forward restores them with **Restored unsaved changes**; reload does not. **Discard** restores Edit’s loaded values or Create defaults. A successful save clears the draft, and a mismatched record version prevents restoring an outdated draft. Passwords, uploads and lists containing them are excluded. History encryption protects remembered data and makes it unreadable after logout; disabling it leaves plain history data. Collaborative editors store their shared draft separately on the server.
+Use **Back** or **Forward** to return to the history entry. **Restored unsaved changes** tells the user a draft matched. Reloading doesn't restore a draft. **Discard** returns Edit to the loaded values and Create to its defaults.
+
+A successful save clears the draft. A different record version prevents restoration. Passwords, uploads and lists containing either stay out of history. Keep history encryption on so logout makes remembered data unreadable. Collaborative editors keep a separate shared draft on the server.
 
 ## Save from anywhere in a long form
 
-A sticky bar keeps the submit and Cancel controls at the window’s bottom. Editing marks **Unsaved changes**, and `Cmd+S` / `Ctrl+S` submits. A running save shows progress and blocks duplicate submission. Opt out with `without_sticky_form_actions` to place actions below the form. Wizards instead submit in their last step; independently saved sections have their own control and locked forms have none. Create and Edit header actions cannot claim the reserved save shortcut.
+The sticky bar keeps submit and **Cancel** in reach. An edit shows **Unsaved changes**. Press `Cmd+S` or `Ctrl+S` to submit. During a save the bar shows progress and blocks duplicate submissions. Create and Edit header actions can't reuse that shortcut.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+To place the buttons below the last field, set `without_sticky_form_actions` on the resource. Here the buttons follow the category name and slug.
 
-use crate::models::{Category, CategoryPolicy};
+::include[../../../rust/examples/shop/src/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/1]{meta='title="src/admin/resources/categories.rs"'}
 
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    record_title_attribute = Category::name,
-    without_sticky_form_actions
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((
-            TextInput::new(Category::name).required().max_length(255),
-            TextInput::new(Category::slug).required().max_length(255).unique(),
-        ))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((TextColumn::new(Category::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+Wizards submit on the last step. Independently saved sections have their own button. Locked forms offer no save control.
 
 ## Ask before leaving unsaved changes
 
-Enable `Panel::unsaved_changes_alerts()` to confirm departure. In-app navigation asks “Leave this page? Your changes aren’t saved.” Closing or reloading uses the browser’s own confirmation. Remembering drafts does not require this option.
+Add `Panel::unsaved_changes_alerts` to your panel declaration. The example returns a `Panel<User>` with `AdminPolicy::view_panel` as its access check.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
+::include[../../../rust/examples/shop/src/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/2]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).unsaved_changes_alerts()
-}
-# fn main() {}
-```
+In-app navigation asks “Leave this page? Your changes aren’t saved.” Closing or reloading uses the browser's prompt. Draft recovery works with either setting.
 
 ## Save while offline
 
-An offline banner announces that saving must wait for a connection. A failed form save keeps the input and offers Retry; reconnecting retries once. The retry still runs version checks. Failed page visits offer a retry toast, while other writes report failure without automatic repetition because another attempt could repeat an operation.
+An offline banner tells the user when saving must wait. If a form save fails, the form keeps the edits and offers **Retry**. Reconnecting retries once with the version check intact. A failed visit offers a retry toast. Other writes report failure without repeating the operation.
 
 ## Autosave the edit page
 
-Declare `autosave` on the resource to submit the whole Edit form after an editing pause. It uses the normal update policy, rules, hooks and version check. Create still needs an explicit submit. Autosave keeps scroll and omits success toasts; the bar reports **Saving…**, **Saved** or **Not saved**. Errors stay on fields, another edit schedules another attempt, and edits made during a save remain pending for the following save. Changed records dispatch one `RecordUpdated` event; unchanged saves dispatch none.
+Import `std::time::Duration` and set `autosave` on `ProductResource`. Five seconds after editing stops, Edit submits the whole form, including the product name and rich description. Create still needs an explicit submit.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use std::time::Duration;
+::include[../../../rust/examples/shop/src/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/3]{meta='title="src/admin/resources/products.rs"'}
 
-use halogen::form::{Form, RichEditor, TextInput};
-use halogen::table::{Table, TextColumn};
+The update runs the usual policy, rules, hooks and version check. Scroll stays in place. The bar reports **Saving…**, **Saved** or **Not saved** without a success toast. Field errors stay visible. Editing schedules another attempt, including edits made while the request runs.
 
-use crate::models::{Product, ProductPolicy};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name,
-    autosave = Duration::from_secs(5)
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            RichEditor::new(Product::description),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+A changed record dispatches one `RecordUpdated` event. An unchanged save dispatches none.
 
 ## Handle a conflict
 
-A save includes the version loaded with the form. A mismatch refuses that write and returns current values for conflict resolution. Fields changed on both sides require a user decision. Follow [Handle concurrent edits](../resources/stale-saves.md) for token and merge choices rather than treating autosave as an unconditional overwrite.
+If another user saves first, the submitted version can differ from the stored version. Halogen refuses the write and returns the current values. The user chooses how to resolve fields changed on both sides. See [Handle concurrent edits](../resources/stale-saves.md).
 
 ## Test an autosave
 
-The `autosave` helper makes an Edit submission that returns to Edit without a toast. Assert persistence and the response, then use browser coverage for history restoration, sticky controls and reconnect timing.
+The test imports `ProductResource` from `app::admin::resources`. It creates an admin and a product, submits the name and description by slug, then checks the Edit redirect. Reloading by ID verifies the stored HTML.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/forms/drafts_and_autosave.rs#forms/drafts-and-autosave/4]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn an_autosave_keeps_the_description(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-    let description = "<p>Closed-back, 40 hours a charge.</p>";
-
-    app.halogen()
-        .autosave::<ProductResource>(
-            &product.slug,
-            FormData::new()
-                .set(Product::name, product.name.clone())
-                .set(Product::description, Some(description.to_owned())),
-        )
-        .acting_as(&admin)
-        .await
-        .assert_redirect_contains("/edit");
-    let product = Product::find(product.id).await?.expect("the product");
-    assert_eq!(product.description.as_deref(), Some(description));
-    Ok(())
-}
-```
+The `autosave` helper sends the request directly. Use a browser test for the delay, draft restoration and retry on reconnect.
 
 ## See also
 

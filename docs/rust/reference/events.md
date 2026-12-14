@@ -10,112 +10,89 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Panel events expose writes and access decisions to your application's listeners. [The write lifecycle](../concepts/writes.md) explains their transaction boundaries. The events of personal access tokens and AI clients are on [Give clients scoped access](../integrations/access.md#follow-token-and-client-events).
+Use `halogen::events` to observe [panel writes](../concepts/writes.md) and access decisions. Direct model writes use Laravel for Rust's model events. For token and client events, see [scoped access](../integrations/access.md#follow-token-and-client-events).
 
 ## Write events
 
-The panel's writes dispatch events that carry primary keys, even where routes use slugs. Writes of your own code to a model dispatch the framework's model events instead. Changed form attributes appear as `FieldChange { field, old, new }`: a create has null old values and a delete null new ones. Secret values read `[redacted]`, and many-to-many values are string keys.
-
-`change(field)` returns the change of one field. Listeners registered with `#[listener(at_dispatch)]` run inside the write's transaction; other listeners run after the commit. A job that a write dispatches inherits the request's actor, panel and origin, and reads the tenant through `halogen::tenancy::key`.
-
-| Event | When |
+| Event | What the changes describe |
 |---|---|
-| `RecordCreated` | The panel created a record. Its changes hold the value of each of the form's fields. |
-| `RecordUpdated` | The panel updated a record. Its changes hold the fields whose columns the update changed. An update that changes nothing dispatches nothing. |
-| `RecordDeleted` | The panel deleted a record, or moved it to the trash. Its changes hold the value each of the form's fields had. |
-| `ActionRan` | The panel ran an action on a record. Its changes hold the form's fields whose columns the action changed. |
-| `BulkActionRan` | The panel ran a bulk action on one of the selected records, inside that record's transaction. None for a record it skipped or that rolled back. |
+| `RecordCreated` | The initial form values. Each prior value is null. |
+| `RecordUpdated` | Fields changed by a save. An unchanged save emits no update. |
+| `RecordDeleted` | Values before deletion or trashing. Each resulting value is null. |
+| `ActionRan` | Form columns changed by a record action. |
+| `BulkActionRan` | One record in a bulk run. Skipped records and rolled-back writes leave no committed event. |
 
-| Field | Type | Holds |
+| Field | Type | Meaning |
 |---|---|---|
-| `panel` | `String` | The panel's path, such as `/admin` |
-| `resource` | `String` | The resource's slug, such as `orders` |
-| `key` | `Value` | The record's primary key, such as `42`, even when its URL uses a slug |
-| `actor` | `Value` | The key of the user who wrote |
-| `origin` | `Origin` | Where the write comes from: `Origin::Panel` for the panel's pages, or the client that acted as the user, with its name and its token's ID |
-| `action` | `String` | `ActionRan` and `BulkActionRan` only: the action's wire name, such as `mark-as-shipped` |
-| `changes` | `Vec<FieldChange>` | The form's fields whose columns the write changed |
+| `panel` | `String` | Panel path, for example `/admin` |
+| `resource` | `String` | Resource slug, for example `orders` |
+| `key` | `Value` | Primary key, even when the URL uses a slug or number |
+| `actor` | `Value` | User's key |
+| `origin` | `Origin` | Interface through which the user acted |
+| `action` | `String` | Wire name such as `mark-as-shipped`, on the two action events only |
+| `changes` | `Vec<FieldChange>` | Changed fields with their values before and after the write |
 
-`Origin` is `Panel`, `Mcp { client, token }` for an AI client of the [MCP server](../integrations/mcp-server.md), `Api { client, token }` for a client of the [HTTP API](../integrations/http-api.md), or `Assistant` for the panel's [assistant](../integrations/assistant.md). `Origin::current()` reads the origin of the request or job that runs, `Origin::Panel` outside one. A token's ID names the credential, never its secret.
+Use `change(field)` to find one `FieldChange { field, old, new }`. Secret values appear as `[redacted]` unless null. Many-to-many changes use related keys as strings.
 
-```rust,standalone_crate {title="src/listeners/products.rs"}
-# use app::*;
-use halogen::events::RecordUpdated;
-use laravel::event::{Event, listener};
+`Origin::current()` reads the request or job context and defaults to `Origin::Panel`. [MCP](../integrations/mcp-server.md) and [HTTP API](../integrations/http-api.md) calls carry `Mcp { client, token }` and `Api { client, token }`. The token field contains the credential ID. The [assistant](../integrations/assistant.md) uses `Assistant`. Queued work inherits the actor, panel and origin. Read the tenant with `halogen::tenancy::key`.
 
-use crate::models::Product;
+This listener takes an `Event<RecordUpdated>`. It checks for a stock change to zero on products, reads the integer primary key and removes the product from the home page if it's featured.
 
-/// Takes a product off the home page once a save in the panel sells its stock out.
-#[listener(at_dispatch)]
-pub async fn unfeature_sold_out(event: Event<RecordUpdated>) -> laravel::Result<()> {
-    let sold_out = event.change("stock").is_some_and(|stock| stock.new == 0);
-    let Some(key) = event
-        .key
-        .as_i64()
-        .filter(|_| event.resource == "products" && sold_out)
-    else {
-        return Ok(());
-    };
-    let mut product = Product::find_or_fail(key).await?;
-    if product.featured {
-        product.update().featured(false).await?;
-    }
-    Ok(())
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/tests/docs/reference/events.rs#reference/events/1]{meta='title="src/listeners/products.rs"'}
+
+`#[listener(at_dispatch)]` puts the listener in the write's transaction when one is active. Other listeners wait for commit.
 
 ## Security events
 
-Security events log through `tracing` before their listeners run. A listener's error is reported without failing the request. Paths leave out query strings; actor keys are JSON values, file names optional strings and row counts unsigned integers. Restrict who reads the logs that keep these identifiers.
+Halogen logs each security event through `tracing` before calling listeners. It reports listener errors without failing the request. All events below carry `panel`. Restrict access to logs containing account identifiers and IP addresses.
 
-| Event | When | Fields | Logged at |
+| Event | Trigger | Other fields | Level |
 |---|---|---|---|
-| `LoginFailed` | A wrong password, a login no account has, a user the panel's access rule denies, or a login page's `authenticate` that refuses | `panel`, `login`, `ip` | `warn` |
-| `Lockout` | A login over the throttle of its login or of its address | `panel`, `login`, `ip` | `warn` |
-| `LoggedIn` | A login | `panel`, `actor`, `ip` | `info` |
-| `LoggedOut` | A logout | `panel`, `actor` | `info` |
-| `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | `panel`, `login`, `ip` | `info` |
-| `PasswordReset` | A replacement password set through a reset link, which logs the user's other sessions out | `panel`, `actor`, `ip` | `info` |
-| `AuthorizationDenied` | A `403` to a logged-in user, or a save the policy denies, which returns to its form with a toast | `panel`, `actor`, `origin`, `method`, `path` | `warn` |
-| `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | `panel`, `resource`, `actor`, `file` | `info` |
-| `ImportStarted` | An import the panel queued | `panel`, `resource`, `actor`, `rows` | `info` |
+| `LoginFailed` | Unknown login, wrong password, refused admission or custom authentication refusal | `login`, `ip` | `warn` |
+| `Lockout` | Login or address limit reached | `login`, `ip` | `warn` |
+| `LoggedIn` | Successful login | `actor`, `ip` | `info` |
+| `LoggedOut` | Logout | `actor` | `info` |
+| `PasswordResetRequested` | Reset link requested, including for an unknown account | `login`, `ip` | `info` |
+| `PasswordReset` | Password replaced through a reset link and other sessions signed out | `actor`, `ip` | `info` |
+| `AuthorizationDenied` | Signed-in user receives a `403` or a policy refuses a save with a toast | `actor`, `origin`, `method`, `path` | `warn` |
+| `ExportDownloaded` | Stream or queued file downloaded | `resource`, `actor`, `file` | `info` |
+| `ImportStarted` | Import queued | `resource`, `actor`, `rows` | `info` |
 
-The log line of `AuthorizationDenied` names its origin's kind and its client's name, never the token's ID.
+The denial path omits the query string. The log includes the origin kind and client name and omits the token ID. A stream has no filename. The import row count is a `u64`.
 
 ## Account events
 
-Account events follow the same dispatch and logging rules. Actor and impersonated keys are JSON values; panel and IP fields are strings. No event carries a password.
+Account events follow the same logging and dispatch rules. Each carries `panel` and `actor`. The panel and IP are strings. Actor and impersonated keys are JSON values. Passwords stay out of the payload.
 
-| Event | When | Fields | Logged at |
+| Event | Trigger | Other fields | Level |
 |---|---|---|---|
-| `Registered` | A guest signed up through the panel's [registration](../users-and-access/registration.md) | `panel`, `actor`, `ip` | `info` |
-| `EmailChangeRequested` | A user asked to [change their email address](../users-and-access/email-change.md), which waits for the requested address's link | `panel`, `actor` | `info` |
-| `EmailChanged` | The requested address was verified through its link | `panel`, `actor`, `ip` | `info` |
-| `EmailChangeReverted` | The old address's link undid a change, or blocked one that waited | `panel`, `actor`, `ip` | `warn` |
-| `ImpersonationStarted` | A user began to [act as another](../users-and-access/impersonation.md) | `panel`, `actor`, `impersonated`, `ip` | `warn` |
-| `ImpersonationStopped` | A user stopped acting as another | `panel`, `actor`, `impersonated` | `info` |
-| `PasswordConfirmed` | A user [confirmed it's them](../users-and-access/password-confirmation.md), with their password or second factor | `panel`, `actor`, `ip` | `info` |
-| `PasswordConfirmationFailed` | A confirmation with a wrong password, code or passkey | `panel`, `actor`, `ip` | `warn` |
+| `Registered` | Guest completes [registration](../users-and-access/registration.md) | `ip` | `info` |
+| `EmailChangeRequested` | Member requests an [email change](../users-and-access/email-change.md) | None | `info` |
+| `EmailChanged` | Requested address verified | `ip` | `info` |
+| `EmailChangeReverted` | Link at the original address blocks or reverses a change | `ip` | `warn` |
+| `ImpersonationStarted` | User starts [impersonation](../users-and-access/impersonation.md) | `impersonated`, `ip` | `warn` |
+| `ImpersonationStopped` | User returns to their account | `impersonated` | `info` |
+| `PasswordConfirmed` | Successful [confirmation](../users-and-access/password-confirmation.md) by password or second factor | `ip` | `info` |
+| `PasswordConfirmationFailed` | Wrong password, code or passkey | `ip` | `warn` |
 
 ## Realtime events
 
-Broadcast messages identify a change, and each browser reloads what changed through its own user's policy and scope. `RecordsChanged` carries the panel, the tenant when there is one, the resource, the key, the actor and whether the record was deleted. A discussion's change carries the message's ID.
+A broadcast identifies what changed. Each browser reloads under its own user's policy and scope.
 
-A channel's name drops the panel path's outer slashes and turns its inner slashes into semicolons. A tenant's segment comes before the resource. A record key that can't name a channel falls back to the resource's channel. Notifications broadcast on their recipient's channel.
+| Type | Destination | Fields |
+|---|---|---|
+| `halogen::broadcast::RecordsChanged` | Resource channel and, when possible, record channel | `panel`, `tenant`, `resource`, `key`, `actor`, `deleted` |
+| `halogen::discussions::DiscussionChanged` | Private channel for the record or page discussion | `message` holds the message ID |
 
-| Event | Module | Channels | Fields |
-|---|---|---|---|
-| `RecordsChanged` | `halogen::broadcast` | `halogen.{panel}.{resource}`, and the record's own `halogen.{panel}.{resource}.{key}`, each under the write's tenant | `panel`, `tenant`, `resource`, `key`, `actor`, `deleted` |
-| `DiscussionChanged` | `halogen::discussions` | The discussed record's or page's private channel | `message`, the message's ID |
+Start with `halogen.{panel}.{resource}`. Strip outer slashes from the panel path and replace internal slashes with semicolons. Insert the tenant segment before the resource when applicable. Append `.{key}` for a record channel. A key that can't appear in a channel leaves only the resource channel. Notifications go to the recipient's channel.
 
 ## Testing events
 
-Fake events and broadcasts, then assert with `assert_write_event`, `assert_security_event` and `assert_record_broadcast`. A fake holds back listeners, so test database and notification delivery in tests of their own. [Test events, notifications and collaboration](../testing/events-and-notifications.md) shows each.
+Install an event fake before the request and match the expected payload with `assert_write_event` or `assert_security_event`. Use the broadcast fake with `assert_record_broadcast` for delivery. Run a separate test with listeners active to verify that a sold-out product loses its featured flag.
 
 ## See also
 
-- Testing: [Test events, notifications and collaboration](../testing/events-and-notifications.md)
-- How-to: [Keep an activity log](../resources/activity-log.md)
-- Explanation: [The life of a write](../concepts/writes.md)
-- Explanation: [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)
+- **Testing** [Test events, notifications and collaboration](../testing/events-and-notifications.md)
+- **How-to** [Keep an activity log](../resources/activity-log.md)
+- **Explanation** [The life of a write](../concepts/writes.md)
+- **Explanation** [Declarations, the schema and the renderer](../concepts/schema-and-renderers.md)

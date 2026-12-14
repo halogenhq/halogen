@@ -86,13 +86,13 @@ func PagesForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewTextInput(&o.Number).
 			Required().
-			DisabledOn(halogen.OperationEdit),
+			DisabledOn(schema.OperationEdit),
 		form.NewSelect(&o.CustomerID).
 			Relationship(&o.Customer, "name").
-			DisabledOn(halogen.OperationEdit),
+			DisabledOn(schema.OperationEdit),
 		form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...),
 		form.NewDateTimePicker(&o.ShippedAt).
-			HiddenOn(halogen.OperationCreate).
+			HiddenOn(schema.OperationCreate).
 			VisibleWhen(form.Field(&o.Status).Eq(models.OrderStatusShipped)),
 	)
 }
@@ -107,7 +107,7 @@ func ShippedPagesForm(o *models.Order) *form.Form {
 	return form.New(
 		form.NewSelect(&o.Status).EnumOptions(models.OrderStatuses...),
 		form.NewDateTimePicker(&o.ShippedAt).
-			VisibleOn(halogen.OperationEdit, halogen.OperationView).
+			VisibleOn(schema.OperationEdit, schema.OperationView).
 			VisibleWhen(form.Field(&o.Status).Eq(models.OrderStatusShipped)),
 	)
 }

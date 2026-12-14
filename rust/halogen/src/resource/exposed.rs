@@ -14,7 +14,7 @@ use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Exposure, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
+use super::{Exposure, Narrowing, SavedRecord, TableQuery, Update};
 use crate::action::{
     ActionName, ActionResult, Actions, BulkActions, BulkOutcome, DeleteAction, MAX_QUEUED_RECORDS, QueuedRun,
     Selection, version_text,
@@ -27,7 +27,7 @@ use crate::http::precognition;
 use crate::panel::AnyPanel;
 use crate::schema::RECORD_TITLE;
 use crate::table::{FilterValue, PaginationMode, TAB, Table};
-use crate::{ModelResource, Resource};
+use crate::{ModelResource, Resource, ResourcePage};
 
 /// The most records that one page of a client's list holds, whatever the table's page sizes.
 pub const MAX_PER_PAGE: u64 = 50;
@@ -669,14 +669,14 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let owner = match self
             .resource
             .authorization()
-            .owner(self.user, key, RecordPage::View)
+            .owner(self.user, ResourcePage::View(key))
             .await
         {
             Ok(owner) => owner,
             Err(error) if [403, 404].contains(&error.status().as_u16()) => return Ok(None),
             Err(error) => return Err(error),
         };
-        self.exposure().represent(owner.record()).transpose()
+        self.exposure().represent(&owner).transpose()
     }
 
     /// What the interface's representation leaves out for the user: the attributes of the form's
@@ -754,9 +754,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let owner = self
             .resource
             .authorization()
-            .owner(self.user, key, RecordPage::View)
+            .owner(self.user, ResourcePage::View(key))
             .await?;
-        let version = self.resource.reads().record_version(owner.record())?;
+        let version = self.resource.reads().record_version(&owner)?;
         let entries = self.panel.entry_resources(self.resource);
         let record = self
             .resource
@@ -769,7 +769,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             (true, Some(infolist)) => entry_labels(infolist)?,
             (true, None) => field_labels(&self.schema().await?.fields),
         };
-        let projected = match self.exposure().represent(owner.record()).transpose()? {
+        let projected = match self.exposure().represent(&owner).transpose()? {
             Some(represented) => Value::Object(without(represented, &self.withheld().await?)),
             None => record.record,
         };
@@ -783,13 +783,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         if version.is_some() {
             attributes.remove("version");
         }
-        let title = self.resource.identity().record_title(owner.record()).ok();
+        let title = self.resource.identity().record_title(&owner).ok();
         let key = attributes
             .get(&declared.record_route_key_name)
             .and_then(text)
             .unwrap_or_else(|| key.to_owned());
         let attributes = shaped(attributes, self.exposure().excluded_fields(), &labels);
-        let related = self.related(owner.record()).await?;
+        let related = self.related(&owner).await?;
         Ok(ExposedRecord {
             key,
             title,
@@ -802,7 +802,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
     /// The records that `record` relates through its form's relationship selects, which the user
     /// may read through the interface: of a resource that opens its reads to it and whose policy
     /// lets the user list them, within that resource's scope.
-    async fn related(&self, record: &(dyn std::any::Any + Send + Sync)) -> laravel::Result<Vec<RelatedRecord>> {
+    async fn related(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Vec<RelatedRecord>> {
         let excluded = self.exposure().excluded_fields();
         let resources = self.panel.related_resources(self.resource);
         let columns: Vec<&str> = resources.iter().map(|(column, _)| *column).collect();
@@ -855,7 +855,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let values = self.input(values, &schema.create)?;
         let related = self.panel.related_resources(self.resource);
         self.writes()?
-            .store(self.user, values, &related, self.panel.database_transactions)
+            .store(self.user, values, &related, self.panel.writes.database_transactions)
             .await
     }
 
@@ -878,7 +878,13 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let related = self.panel.related_resources(self.resource);
         let updated = self
             .writes()?
-            .update(self.user, key, values, &related, self.panel.database_transactions)
+            .update(
+                self.user,
+                key,
+                values,
+                &related,
+                self.panel.writes.database_transactions,
+            )
             .await?;
         match updated {
             Update::Saved(saved) => {
@@ -920,7 +926,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
                 Map::new(),
                 version,
                 &related,
-                self.panel.database_transactions,
+                self.panel.writes.database_transactions,
             )
             .await?;
         Ok(())
@@ -1026,9 +1032,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             let owner = self
                 .resource
                 .authorization()
-                .owner(self.user, key, RecordPage::View)
+                .owner(self.user, ResourcePage::View(key))
                 .await?;
-            titles.push(self.resource.identity().record_title(owner.record())?);
+            titles.push(self.resource.identity().record_title(&owner)?);
         }
         Ok(titles)
     }
@@ -1050,7 +1056,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         self.refuse_read_only(action).await?;
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
-        let transactions = self.panel.database_transactions;
+        let transactions = self.panel.writes.database_transactions;
         precognition::check(async {
             match run {
                 RunOn::Record { key, version } => actions
@@ -1112,7 +1118,7 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
         let slug = self.resource.identity().slug().to_owned();
         let related = self.panel.related_resources(self.resource);
         let actions = self.resource.actions();
-        let transactions = self.panel.database_transactions;
+        let transactions = self.panel.writes.database_transactions;
         match run {
             RunOn::Record { key, version } => {
                 let mut result = actions
@@ -1208,9 +1214,9 @@ impl<'a, U: PanelUser> Exposed<'a, U> {
             let owner = self
                 .resource
                 .authorization()
-                .owner(self.user, key, RecordPage::View)
+                .owner(self.user, ResourcePage::View(key))
                 .await?;
-            let current = self.resource.reads().record_version(owner.record())?;
+            let current = self.resource.reads().record_version(&owner)?;
             if current.as_ref().is_some_and(|current| version_text(current) != *sent) {
                 return Err(laravel::abort_with(
                     409,

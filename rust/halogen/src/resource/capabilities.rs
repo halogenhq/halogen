@@ -18,12 +18,13 @@ use laravel::workflow::RunId;
 use serde_json::{Map, Value};
 
 use super::{
-    BoxFuture, ExposedSchema, Exposure, FormRecord, FoundRecord, HeadingPage, IndexRecords, Labels, Narrowing,
-    PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, RecordPage, Reordering,
-    ResourceAbility, SavedRecord, TableActions, TableQuery, Update,
+    BoxFuture, ErasedRecord, ExposedSchema, Exposure, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
+    PageHeader, PageHeaders, ParentRecord, RecordAbility, RecordLessPage, RecordOptions, Reordering, ResourceAbility,
+    SavedRecord, TableActions, TableQuery, Update,
 };
 use crate::NotificationAction;
 use crate::PolicyAbility;
+use crate::ResourcePage;
 use crate::action::{ActionResult, BulkOutcome, QueuedRun};
 use crate::activity_log::ActivityReach;
 use crate::broadcast::LiveEvent;
@@ -37,7 +38,7 @@ use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::macro_support::FormActionEntry;
 use crate::navigation::{Badge, NavigationParent};
 use crate::page::SubNavigationPage;
-use crate::relation_manager::{ModelQuery, Owner, RelationManager};
+use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::schema::{self, Icon};
 use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
@@ -64,10 +65,9 @@ use crate::widgets::WidgetConfiguration;
 /// The writes take whether the panel wraps them in a database transaction, as
 /// [`Panel::database_transactions`](crate::Panel::database_transactions) sets it.
 ///
-/// The pages receive a projection of each record rather than the whole model: a row struct that
-/// `#[halogen::resource]` generates, of the attributes that
-/// [`index_attributes`](crate::macro_support::index_attributes) and
-/// [`edit_attributes`](crate::macro_support::edit_attributes) name.
+/// The pages receive a projection of each record rather than the whole model: the list its route
+/// key, its title and its columns, and the edit and View pages its route key, its title and the
+/// form's fields, or the infolist's entries.
 ///
 /// A relation manager bound to its owner record is a resource of the related records too (see
 /// [`BoundRelation`](crate::relation_manager::BoundRelation)): its reads keep to the owner's related
@@ -174,16 +174,20 @@ pub trait ResourceIdentity<U>: Send + Sync {
     /// hook gives it, which the pages' records carry under
     /// [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else the value of its
     /// `record_title_attribute`, or its route key. A record of another model is a `500`.
-    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
-        let _ = record;
-        Err(laravel::abort(500))
+    fn record_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
+        Err(laravel::Error::msg(format!(
+            "the resource gives no title of the records of `{}`",
+            record.resource()
+        )))
     }
 
     /// The key of `record`, a record of the resource's model, as the write events carry it, such as
     /// `42`. A record of another model is a `500`.
-    fn record_key(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Value> {
-        let _ = record;
-        Err(laravel::abort(500))
+    fn record_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        Err(laravel::Error::msg(format!(
+            "the resource gives no key of the records of `{}`",
+            record.resource()
+        )))
     }
 
     /// Runs `write` in one database transaction on the model's connection, whose own transactions
@@ -262,7 +266,11 @@ pub trait ResourceNavigation<U>: Send + Sync {
 
     /// What the page `page` of the resource shows above its content for `user` in place of its
     /// defaults: its title, heading, subheading and last breadcrumb. None by default.
-    fn page_heading<'a>(&'a self, user: &'a U, page: HeadingPage<'a>) -> BoxFuture<'a, schema::PageHeading> {
+    fn page_heading<'a>(
+        &'a self,
+        user: &'a U,
+        page: ResourcePage<'a, ErasedRecord<'a>>,
+    ) -> BoxFuture<'a, schema::PageHeading> {
         let _ = (user, page);
         Box::pin(async { Ok(schema::PageHeading::default()) })
     }
@@ -476,7 +484,7 @@ pub trait ResourceReads<U>: Send + Sync {
     /// The version token (D24) of `record`, a record of the resource's model, which a record page
     /// sends with its form and compares as it saves: none for a resource that checks no versions, or
     /// isn't a resource of its own, as a relation manager isn't. A record of another model is a `500`.
-    fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+    fn record_version(&self, record: &ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
         let _ = record;
         Ok(None)
     }
@@ -484,11 +492,7 @@ pub trait ResourceReads<U>: Send + Sync {
     /// The attributes `names` of `record`, a record of the resource's model, as the model serializes
     /// them, such as the foreign keys through which a client outside the panel's pages follows a
     /// record to its related ones. None by default. A record of another model is a `500`.
-    fn record_attributes(
-        &self,
-        record: &(dyn Any + Send + Sync),
-        names: &[&str],
-    ) -> laravel::Result<Map<String, Value>> {
+    fn record_attributes(&self, record: &ErasedRecord<'_>, names: &[&str]) -> laravel::Result<Map<String, Value>> {
         let _ = (record, names);
         Ok(Map::new())
     }
@@ -640,9 +644,14 @@ pub trait ResourceWrites<U>: Send + Sync {
     /// records: through its `delete_record`, the model, or into the trash when it
     /// [soft-deletes](super::SoftDeletes) them, as a relation manager of the model deletes its rows.
     /// The caller runs the hooks and dispatches the events. A record of another model is a `500`.
-    fn delete_model<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
-        let _ = (user, record);
-        Box::pin(async { Err(laravel::abort(500)) })
+    fn delete_model<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
+        let _ = user;
+        Box::pin(async move {
+            Err(laravel::Error::msg(format!(
+                "the resource deletes none of the records of `{}`",
+                record.resource()
+            )))
+        })
     }
 
     /// Whether the resource [soft-deletes](super::SoftDeletes) its records.
@@ -661,11 +670,7 @@ pub trait ResourceWrites<U>: Send + Sync {
     /// records of the resource's model, as its write events carry it (D25), for a relation manager's
     /// run on the related records. None for a resource that reports no changes. A record of another
     /// model is a `500`.
-    fn changes(
-        &self,
-        before: &(dyn Any + Send + Sync),
-        after: &(dyn Any + Send + Sync),
-    ) -> laravel::Result<Vec<FieldChange>> {
+    fn changes(&self, before: &ErasedRecord<'_>, after: &ErasedRecord<'_>) -> laravel::Result<Vec<FieldChange>> {
         let _ = (before, after);
         Ok(Vec::new())
     }
@@ -764,24 +769,24 @@ pub trait ResourceAuthorization<U>: Send + Sync {
         Box::pin(async { Ok(false) })
     }
 
-    /// The record whose route key is `key`, as the owner of the relation managers of `page`: one of
-    /// the user's query scope, which the policy lets them `update` on the edit page and `view` on the
-    /// View page, as the page itself requires. A key outside the scope is a `404`, and a denial a
-    /// `403`.
-    fn owner<'a>(&'a self, user: &'a U, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner>;
+    /// The record of `page`, its edit or View page by its route key, as the owner of the page's
+    /// relation managers: one of the user's query scope, which the policy lets them `update` on the
+    /// edit page and `view` on the View page, as the page itself requires. A key outside the scope,
+    /// the list and the create page are a `404`, and a denial a `403`.
+    fn owner<'a>(&'a self, user: &'a U, page: ResourcePage<'a, str>) -> BoxFuture<'a, ErasedRecord<'static>>;
 
     /// The record whose route key is `key`, read again inside the transaction of a write, locked until
     /// it ends, and authorized as [`owner`](Self::owner) authorizes the View page's: as another write
     /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.
-    fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
-        self.owner(user, key, RecordPage::View)
+    fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
+        self.owner(user, ResourcePage::View(key))
     }
 
     /// The record whose route key is `key`, within the user's query scope, of which the policy is
     /// asked nothing, for a caller that asks it the ability that it needs, as an action that
     /// [`Panel::resources_with`](crate::Panel::resources_with) adds asks the one it names. A key
     /// outside the scope is a `404`, as is every key by default, as for a relation manager.
-    fn record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+    fn record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
         let _ = (user, key);
         Box::pin(async { Err(laravel::abort(404)) })
     }
@@ -789,7 +794,7 @@ pub trait ResourceAuthorization<U>: Send + Sync {
     /// The record of [`record`](Self::record), read again inside the transaction of a write and
     /// locked until it ends. By default it is read as [`record`](Self::record) reads it, for records
     /// that no transaction holds, as a store's.
-    fn locked_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+    fn locked_record<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
         self.record(user, key)
     }
 
@@ -799,18 +804,14 @@ pub trait ResourceAuthorization<U>: Send + Sync {
 
     /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
     /// manager of the model checks its records. A record of another model is a `500`.
-    fn access<'a>(
-        &'a self,
-        user: &'a U,
-        record: &'a (dyn Any + Send + Sync),
-        ability: RecordAbility,
-    ) -> BoxFuture<'a, Access>;
+    fn access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, ability: RecordAbility)
+    -> BoxFuture<'a, Access>;
 
     /// What the policy's optional `revoke_ai_access` says of `user` seeing and revoking the AI access
     /// of `record`, a user of the panel, as an admin does from that user's View page: their personal
     /// access tokens and connected AI clients. Denied without the method, and for a record of
     /// another model than the resource's, which is a `500`.
-    fn revoke_ai_access<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Access> {
+    fn revoke_ai_access<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Access> {
         let _ = (user, record);
         Box::pin(async { Ok(Access::from(false)) })
     }
@@ -902,9 +903,9 @@ pub trait ResourceActions<U>: Send + Sync {
     }
 
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
-    /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
-    /// gets its own transaction, in which it is read again, locked, and checked again against the
-    /// action, as [`run_action`](Self::run_action) does, and its own
+    /// modal's `input`, loading them a hundred at a time. Each record gets its own transaction, in
+    /// which it is read again, locked, and checked again against the action, as
+    /// [`run_action`](Self::run_action) does, and its own
     /// [`BulkActionRan`](crate::events::BulkActionRan), so that a record whose run fails leaves the
     /// others written. An unknown action is a `404`, a run over the action's rate limit a `429`, and
     /// invalid input a `422`, as for `run_action`. The outcome holds each of `keys` once: invalid keys,

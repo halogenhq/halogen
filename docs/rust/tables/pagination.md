@@ -12,158 +12,71 @@ prerequisites:
 filament: paginated
 ---
 
-Choose navigation and count behavior that fits how staff work through the list.
-
-Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
+Choose numbered pages when staff need a total or want to jump to a page. Use simple pages to skip counting, or a cursor to work through a long [resource list](index.md) in order.
 
 ## Pick the page sizes
 
-Call `paginated` with the allowed sizes. Defaults are 10, 25, 50 and 100. The first size is initial unless `default_pagination_page_option` selects another offered size; unsupported URL sizes fall back to it.
+In `OrderResource::table`, `Table::paginated` offers 25, 50 and 100 orders per page. `default_pagination_page_option` opens the list at 50. `extreme_pagination_links` adds first and last page buttons. Narrow footers keep **Previous** and **Next**.
 
-Every page is bounded by `max_selectable_records`, whose default is 1,000. Oversized declarations fail boot. `all_pagination_page_option()` offers **All** within that bound, with further batches reachable. `extreme_pagination_links()` adds end controls; narrow footers retain previous and next navigation.
+::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."'}
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263 to 10265 with their totals in dollars, over a pager with a page-size select on 50 and first, previous, next and last buttons."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+The standard sizes are 10, 25, 50 and 100. The first size is the default unless you choose another offered size. An unsupported `per_page` falls back to that default.
 
-use crate::models::{Order, OrderPolicy};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required(),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((
-                TextColumn::new(Order::number),
-                TextColumn::new(Order::total).money("USD"),
-            ))
-            .paginated([25, 50, 100])
-            .default_pagination_page_option(50)
-            .extreme_pagination_links()
-    }
-}
-# fn main() {}
-```
+`max_selectable_records` caps a page at 1,000 records by default. Larger declared sizes fail boot. `all_pagination_page_option()` adds **All** within the cap and keeps later batches reachable.
 
 ## Choose how the list counts
 
-Numbered pagination uses an exact count by default. The count runs concurrently with the records query. Links can carry `total` for reuse; the server recounts near the end or when returned rows contradict it. Remembered queries omit the carried total. Late exact pages can be read backward to reduce their offset.
+A numbered list runs an exact count alongside the records query. Links can carry `total` to reuse it. Halogen recounts near the end or when the returned rows contradict that total. Remembered queries omit it. For late pages Halogen can read backward to shorten the offset.
 
-Choose `count_limit` for bounded totals, `simple_paginate()` for offset pages without counts, or cursor pagination for deep traversal in stored-column order.
+To bound that work, cap the count. To skip it, choose simple or cursor pages.
 
 ## Count up to a limit
 
-Set a positive `count_limit` to read at most one match beyond the limit. Above 10,000, for example, the footer reports **10000+** and offers previous and next navigation without exact page links or selection of all matches. Refining below the bound restores exact totals. Zero and combinations with simple, cursor, infinite or unpaginated modes fail boot.
+This customer table sets `Table::count_limit` to 10,000. It reads up to 10,001 matches. Above the limit the footer shows **10000+** and offers **Previous** and **Next**. Narrowing the query to 10,000 or fewer restores exact totals and page links.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{Table, TextColumn};
-use crate::models::*;
+::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/2]
 
-fn table(table: Table<Customer>) -> Table<Customer> {
-    table
-        .columns((TextColumn::new(Customer::name),))
-        .count_limit(10_000)
-        .extreme_pagination_links()
-}
-# fn main() {}
-```
+The limit must be positive. Boot rejects a limit on simple, cursor, infinite or unpaginated tables.
 
 ## Page without a count
 
-Call `simple_paginate()` to avoid a total query. One extra record detects whether another page exists. End links can offer the first page but cannot identify an unknown last page.
+This `table` function calls `Table::simple_paginate` on the order numbers list. It uses an offset and asks for one extra record to decide whether to offer **Next**. End controls can reach the first page. The last page is unknown.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{Table, TextColumn};
-use crate::models::*;
-
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((TextColumn::new(Order::number),))
-        .simple_paginate()
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/3]
 
 ## Page by cursor
 
-Call `cursor_paginate()` to read after stored sort values. It has no total query and avoids skipping all preceding rows. Sort and group columns must be non-null, including default levels. Counts, named sort methods and full-text relevance are rejected at boot.
+For a long order history, `Table::cursor_paginate` reads after the stored sort values. This table starts at the most recent placement time. It skips the count and avoids an offset over earlier pages.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{SortDirection, Table, TextColumn};
-use crate::models::*;
+::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/4]
 
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((
-            TextColumn::new(Order::number),
-            TextColumn::new(Order::placed_at).date_time(),
-        ))
-        .cursor_paginate()
-        .default_sort(Order::placed_at, SortDirection::Desc)
-}
-# fn main() {}
-```
+Check every sort and group, including defaults. Cursor paging needs non-null values. Boot rejects counts as sort keys, named sort methods and full-text relevance.
 
 ## Scroll without a pager
 
-Call `infinite_scroll()` to append cursor pages as the end enters view. Changing a search, filter, sort, group or tab restarts the loaded set. Selection covers loaded pages. The URL retains the initial cursor, so a reload begins there.
+Keep the same placement order and call `Table::infinite_scroll` to append cursor pages as the user reaches the end.
 
-Polling refreshes only the first loaded page. Relation-manager and widget tables use previous and next controls instead of an infinite feed.
+::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/5]
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{SortDirection, Table, TextColumn};
-use crate::models::*;
-
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((
-            TextColumn::new(Order::number),
-            TextColumn::new(Order::placed_at).date_time(),
-        ))
-        .infinite_scroll()
-        .default_sort(Order::placed_at, SortDirection::Desc)
-}
-# fn main() {}
-```
+Selection spans loaded pages. Changing a tab, search, filter, group or sort restarts the list. The URL keeps the starting cursor, so reloading begins there. Polling refreshes only the first loaded page. Relation managers and widgets offer **Previous** and **Next**.
 
 ## Show every record on one page
 
-Call `without_pagination()` for a collection small enough to load together. The selection limit still bounds each batch and further batches remain reachable. Cursor and infinite modes cannot combine with this declaration. For local querying, see [Search and sort loaded records in the browser](client-side.md).
+For a short category list, `Table::without_pagination` removes the page-size selector. The selection cap still bounds each batch and users can reach further batches. Cursor and infinite modes conflict with this setting.
 
-```rust,standalone_crate {preview="The Headphones category on a list with no page-size selector."}
-# use app::*;
-use halogen::table::{Table, TextColumn};
-use crate::models::*;
+::include[../../../rust/examples/shop/src/docs/tables/pagination.rs#tables/pagination/6]{meta='preview="The Headphones category on a list with no page-size selector."'}
 
-fn table(table: Table<Category>) -> Table<Category> {
-    table
-        .columns((TextColumn::new(Category::name),))
-        .without_pagination()
-}
-# fn main() {}
-```
+To search and sort that batch locally, use a [browser table](client-side.md).
 
 ## Troubleshooting
 
 ### Cursor declaration rejected [#the-panel-refuses-to-boot-after-cursor_paginate]
 
-Read the sort or group named in the error. Replace nullable columns, counts, named methods or relevance ordering, or choose simple pagination.
+Find the sort or group in the boot message. Replace nullable keys or unsupported sorts with non-null stored columns. Choose simple pages if the list needs the original ordering.
 
 ### The list doesn't offer to select every matching record
 
-Selecting all matches requires an exact total. Uncounted pagination and results above a count limit cannot offer this operation.
+Selecting all matches needs an exact total. Check the pagination mode and narrow the search if the count exceeds the cap.
 
 ## See also
 

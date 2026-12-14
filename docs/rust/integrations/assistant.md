@@ -12,31 +12,15 @@ prerequisites:
 roadmap: [P56]
 ---
 
-Add a chat that reads permitted records and proposes work for the signed-in user to approve. Configure [resource MCP exposure](mcp-server.md) before enabling assistant tools.
+Let staff ask about pending orders in the panel and review a proposed change before it runs. Start by choosing which operations each resource [exposes to MCP](mcp-server.md).
 
 ## Configure your provider
 
-Register the assistant on the panel:
+Import `Assistant` from `halogen::assistant`. This `panel` function registers orders and products and enables chat for the React panel.
 
-```rust,ignore {title="src/admin/mod.rs"}
-use halogen::Panel;
-use halogen::assistant::Assistant;
-use halogen_react::React;
+::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::admin::resources::{OrderResource, ProductResource};
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .resource::<OrderResource>()
-        .resource::<ProductResource>()
-        .assistant(Assistant::new())
-}
-```
-
-Supply your provider account and model:
+Set your provider, model and key in the application's environment.
 
 ```ini {title=".env"}
 HALOGEN_ASSISTANT_PROVIDER=anthropic
@@ -44,64 +28,47 @@ HALOGEN_ASSISTANT_MODEL=<model-id>
 HALOGEN_ASSISTANT_KEY=sk-ant-...
 ```
 
-The provider choices include Anthropic, OpenAI, Gemini, Mistral, Ollama and OpenAI-compatible endpoints. Use `HALOGEN_ASSISTANT_URL` for a compatible endpoint. Without the required provider configuration there is no assistant route or button.
+Use Anthropic, OpenAI, Gemini, Mistral, Ollama or an OpenAI-compatible endpoint. For a compatible endpoint set `HALOGEN_ASSISTANT_URL`. Without a provider and key the panel has no assistant route or button.
 
-The application controls where data goes and pays for usage. `Assistant::provider_with` can select the provider for a tenant.
+Your application chooses the destination and pays for usage. `Assistant::provider_with` can choose a provider per tenant.
 
 ## Store conversations
 
-`laravel halogen:install --assistant` generates the conversation model, macro and migration. It stores the owner, title, JSON messages and timestamps under a ULID. Only the owner can read a conversation. Configure retention and run `halogen:prune` for expired conversations.
+Run `laravel halogen:install --assistant` and apply its migration. The model uses `#[halogen::conversation(user = User)]`. Each row in `halogen_conversations` holds a ULID, owner, title, JSON messages and timestamps. Only the owner can read it. Run `halogen:prune` to remove conversations past the retention period.
 
 ## Open the chat and approve writes
 
-The top-bar button and command palette open chat. Resource tools use the signed-in user's exposure and policies. Every proposed write requires approval. Approval identifies the operation and target; a denied or cancelled proposal writes nothing.
+Open the topbar button or choose **Ask the assistant** in the command palette. Expand a tool call to inspect the arguments and result. The assistant can take up to ten steps per message.
+
+Tools run as the signed-in user under the resource's exposure and policy. Every write asks for approval and identifies the target and operation. Declining or cancelling leaves the record alone.
 
 ## Choose what reaches the provider
 
-Page, record, selection and unsaved-input context starts unshared. The user enables individual context chips or chooses **Ask about this**. References are reloaded on the server under the user's access; inaccessible references are dropped with a notice. Unsaved values are sent only when explicitly shared.
+The page, record, selection and unsaved input start unshared. The user chooses context chips or **Ask about this**. Halogen reloads references under the user's access and reports any it omits. Unsaved values require explicit sharing.
 
-Records and user text remain untrusted data. Hidden fields, secrets and account-security content are excluded. A model response cannot grant access or execute supplied code.
+Hidden fields, secrets and account security data stay out of context. The assistant treats user text and records as data. Its response can't grant access or execute supplied code.
 
 ## Set usage limits
 
-Bound requests and provider-reported token usage:
+In the panel builder, configure the `Assistant` passed to `assistant`. This example allows ten requests per minute and 200,000 provider-reported tokens per day for each user. It keeps conversations for 90 days.
 
-```rust,ignore {title="src/admin/mod.rs"}
-use std::time::Duration;
+::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/3]{meta='title="src/admin/mod.rs"'}
 
-use halogen::assistant::Assistant;
-use laravel::rate_limit::Limit;
-
-Panel::new(AdminPolicy::view_panel).assistant(
-    Assistant::new()
-        .rate_limit(Limit::per_minute(10))
-        .daily_token_budget(200_000)
-        .retention(Duration::from_secs(90 * 24 * 60 * 60)),
-)
-```
-
-Limits apply per user. Reaching either ends the stream with an explanation. Tool calls also consume MCP limits and log assistant origin. Budgeting provider usage doesn't replace limits on expensive application queries.
+Reaching either limit ends the stream with an explanation. Each tool call also counts against MCP limits and records `Assistant` as its origin. Limit expensive queries separately.
 
 ## Show application views
 
-The assistant can return permitted tables and widgets through application controls. Widget registrations restrict which widgets it may render, and their typed filter inputs are validated. Paging a rendered table uses application requests without asking the provider to recreate it.
+The chat can display permitted tables and registered widgets. Halogen validates typed widget filters. Paging a table sends a request to your application without another model call.
 
-The shared [page contract](../../shared/pages.md) and [MCP tools](../../shared/mcp-tools.md) describe browser and protocol data. Server declarations remain the authority for exposed resources and writes.
+See the [page contract](../../shared/pages.md) and [MCP tools](../../shared/mcp-tools.md) for the data those views use.
 
 ## Test provider interactions
 
-Script tool calls and text with the provider fake:
+In a test, script `fake_assistant` to request the `pending` tab of `orders` with `list-records` and then return a fixed sentence.
 
-```rust,ignore {title="tests/assistant.rs"}
-let assistant = fake_assistant()
-    .reply_with_tool_call(
-        "list-records",
-        json!({ "resource": "orders", "read": "pending" }),
-    )
-    .then_text("There are 12 pending orders.");
-```
+::include[../../../rust/examples/shop/samples/roadmap/integrations/assistant.rs#integrations/assistant/4]{meta='title="tests/assistant.rs"'}
 
-Assert shared context, requested approvals and permitted rendering without a provider network call. [Test the assistant](../testing/assistant.md) covers the fake and budget assertions.
+The count in the reply comes from the script. Check the tool arguments, shared context and approvals separately. [Test the assistant](../testing/assistant.md) covers view and budget assertions without a provider request.
 
 ## See also
 

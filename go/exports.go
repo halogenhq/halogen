@@ -164,7 +164,7 @@ func (r *Resource[M, U]) storeExport(p *Panel[U], req *web.Request) *web.Respons
 	}
 	NewNotification(p.trans(req, "exports.queued.title", nil)).
 		Body(p.trans(req, "exports.queued.body", nil)).
-		Status(StatusInfo).
+		Status(schema.StatusInfo).
 		send(req)
 	if at.Relation != "" {
 		return web.Back()
@@ -744,7 +744,7 @@ func (r *Resource[M, U]) finishExport(ctx context.Context, p *Panel[U], export *
 	}
 	notification := NewNotification(p.trans(ctx, "exports.completed.title", nil)).
 		Body(p.transChoice(ctx, "exports.completed.body", export.Rows)).
-		Status(StatusSuccess).
+		Status(schema.StatusSuccess).
 		Actions(NewNotificationAction(p.trans(ctx, "exports.completed.download", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
 	if err := p.notifyQueued(ctx, notification); err != nil {
 		return err
@@ -771,7 +771,7 @@ func failExport[U auth.Authenticatable](ctx context.Context, p *Panel[U], resour
 	}
 	notification := NewNotification(p.trans(ctx, "exports.failed.title", nil)).
 		Body(p.trans(ctx, "exports.failed.body", nil)).
-		Status(StatusDanger)
+		Status(schema.StatusDanger)
 
 	return p.notifyQueued(ctx, notification)
 }

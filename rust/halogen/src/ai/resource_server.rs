@@ -141,7 +141,7 @@ pub(crate) async fn caller<U: PanelUser>(
     bearer: &str,
     audience: Option<&str>,
 ) -> laravel::Result<Option<AiCaller<U>>> {
-    if let Some(tokens) = &panel.access_tokens
+    if let Some(tokens) = &panel.ai.access_tokens
         && let Some((user, token)) = tokens.authenticate(bearer).await?
     {
         return Ok(Some(AiCaller {
@@ -154,7 +154,7 @@ pub(crate) async fn caller<U: PanelUser>(
         }));
     }
     if let Some(audience) = audience
-        && let Some(oauth) = &panel.oauth
+        && let Some(oauth) = &panel.ai.oauth
         && let Some((user, token)) = oauth.authenticate(bearer).await?
         && token.resource == audience
     {

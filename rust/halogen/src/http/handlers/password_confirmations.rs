@@ -153,7 +153,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             format!("halogen.password_confirmation:{}|{actor}|{ip}", panel.path),
             CONFIRMATION_LIMIT,
         ),
-        (format!("halogen.password_confirmation.ip:{ip}"), panel.login_rate_limit),
+        (
+            format!("halogen.password_confirmation.ip:{ip}"),
+            panel.auth.login_rate_limit,
+        ),
     ];
     for (key, limit) in &buckets {
         if let Err(too_many) = rate_limit::check(key, *limit).await? {
@@ -250,6 +253,7 @@ fn second_factors<'a, U: PanelUser>(
     user: &U,
 ) -> Vec<&'a dyn MultiFactorAuthenticationProvider<U>> {
     panel
+        .auth
         .multi_factor_authentication
         .as_deref()
         .map(|mfa| mfa.enabled(user))

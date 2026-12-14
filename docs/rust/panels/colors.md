@@ -12,27 +12,15 @@ prerequisites:
 filament: Colors
 ---
 
-`Colors` sets the panel's palette: the six semantic roles and any color the panel registers beside them. A component picks one of them through `Color`.
+`Colors` defines the palette for a [panel](index.md). Use `Color` on a component to select a semantic role or a color you've registered.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Colors, Panel};
+Pass a palette to `Panel::colors`. This `panel()` sets the primary accent in hex and the success color in OKLCH. Apply the palette to your panel alongside its renderer and resource registrations.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/1]{meta='title="src/admin/mod.rs"'}
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .colors(Colors::new().primary("#3654d5").success("oklch(0.58 0.15 150)"))
-}
-# fn main() {}
-```
-
-**Binds to:** the panel's appearance, rather than a record column. A role you don't set keeps the theme's palette.
-
-**Takes:** opaque CSS colors, including hex, named colors, RGB, HSL, OKLCH and display-P3 forms. An invalid or translucent value panics when the panel is built:
+Roles you leave out keep the theme's colors. Each value must be an opaque CSS color. You can use hex, named colors, RGB, HSL, OKLCH or display P3. Invalid and translucent colors panic during construction.
 
 ```text
 `cobalt` isn't a brand color: give an opaque CSS color, such as `#1447e6`, `royalblue`, `rgb(20 71 230)` or `oklch(0.505 0.2 268)`
@@ -40,132 +28,95 @@ pub fn panel() -> Panel<User> {
 
 ## Options
 
-| Option | Method | Takes | Does |
+| Option | Method | Takes | Effect |
 |---|---|---|---|
-| [Primary accent](#primary) | `primary` | `&str` | Brand actions and active states |
-| [Success status](#success) | `success` | `&str` | Successful outcomes |
-| [Warning status](#warning) | `warning` | `&str` | Conditions needing attention |
-| [Information status](#info) | `info` | `&str` | Informational content |
-| [Danger status](#danger) | `danger` | `&str` | Failures and destructive actions |
-| [Neutral color](#gray) | `gray` | `&str` | Neutral badges and controls |
-| [Registered colors](#register) | `register` | `&'static str` name and `&str` color | A color beside the six, which components select with `Color::custom` |
+| [Primary accent](#primary) | `primary` | `&str` | Marks the main action and active items |
+| [Success status](#success) | `success` | `&str` | Marks successful outcomes |
+| [Warning status](#warning) | `warning` | `&str` | Draws attention to a condition |
+| [Information status](#info) | `info` | `&str` | Highlights information |
+| [Danger status](#danger) | `danger` | `&str` | Marks failures and destructive actions |
+| [Neutral color](#gray) | `gray` | `&str` | Colors neutral controls and badges |
+| [Registered colors](#register) | `register` | `&'static str`, `&str` | Associates a name with a color |
 
-Setting the same role or registered name twice keeps the last value. [Custom themes](../extending/themes.md) configure the surfaces beyond the palette, and a theme's own `Colors` sets and registers colors the same way.
+If you set a role or name twice, the last value wins. A [custom theme](../extending/themes.md) can supply its own palette and change the surfaces behind it.
 
 ## Semantic roles
 
+Choose the role that describes the component. Users can then recognize the same outcome across a badge, a button and a notification.
+
 ### Primary accent [#primary]
 
-The primary color marks the main action, links, selection, focus rings, active navigation and the first chart series:
+For Shop's blue accent alone, chain this call on the panel builder.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use halogen::{Colors, Panel};
-# use crate::models::User;
-# use crate::policies::AdminPolicy;
-# pub fn panel() -> Panel<User> {
-#     Panel::new(AdminPolicy::view_panel)
-.colors(Colors::new().primary("#3654d5"))
-# }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/3]{meta='title="src/admin/mod.rs"'}
 
-[Primary API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.primary).
+The accent also colors links, selections, focus rings, active navigation and the first chart series. [`Colors::primary`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.primary)
 
 ### Success status [#success]
 
-Use `Color::Success` for a successful outcome, such as a delivered order. [Success API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.success).
+Mark a delivered order with `Color::Success`. [`Colors::success`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.success)
 
 ### Warning status [#warning]
 
-Use `Color::Warning` when the user needs to inspect a condition. Its foreground can be dark on a light amber fill. [Warning API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.warning).
+Use `Color::Warning` for low stock. A light amber fill can have dark foreground text to keep the label readable. [`Colors::warning`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.warning)
 
 ### Information status [#info]
 
-Use `Color::Info` for informational badges, callouts and notices. [Information API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.info).
+Choose `Color::Info` for a notice or an informational badge. [`Colors::info`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.info)
 
 ### Danger status [#danger]
 
-Use `Color::Danger` for destructive controls and failures, and keep the operation's label explicit as well. [Danger API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.danger).
+Pair `Color::Danger` with a label that names the destructive operation or explains the failure. [`Colors::danger`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.danger)
 
 ### Neutral color [#gray]
 
-`Color::Gray` gives a neutral treatment. It doesn't replace the theme's body text or graphite surfaces. [Gray API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray).
+Choose `Color::Gray` for a neutral badge. The theme still controls body text and page backgrounds. [`Colors::gray`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.gray)
 
 ### Registered colors [#register]
 
-Register a color when a domain category needs one of its own, such as a section of a store or a team. Give it a kebab-case name and a CSS color:
+Give featured products a distinct color without changing the meaning of success. In `panel()`, keep Shop's primary accent and register `teal` alongside it.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Colors, Panel};
+::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/4]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+In the products resource, import `halogen::Color` and declare `TEAL` once. The `table` function takes and returns a `Table<Product>`. Its icon column uses `TEAL` when `Product::featured` is true.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .colors(Colors::new().primary("#3654d5").register("teal", "#0d9488"))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/panels/colors.rs#panels/colors/5]{meta='title="src/admin/resources/products.rs"'}
 
-A component selects it with `Color::custom` wherever it takes a `Color`: a column's or an entry's color, a badge's value colors, an action or a notification. Declare it once as a constant:
+`Color::custom` accepts kebab-case names. An invalid name fails constant evaluation in a constant and panics at runtime elsewhere. The schema carries `custom:teal`. You can use the same constant for entries, badges, actions and notifications.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::models::Product;
-use halogen::Color;
-use halogen::table::IconColumn;
-
-const TEAL: Color = Color::custom("teal");
-
-# fn main() {
-IconColumn::new(Product::featured).true_color(TEAL);
-# }
-```
-
-`Color::custom` is a `const fn`, so a constant whose name isn't kebab-case fails to compile, and a call outside a constant panics. The schema carries the color as `custom:teal`, and the renderer draws it from the shades that the panel derives for it.
-
-`register` panics for one of the six names, which their own methods set:
+Registering a semantic role by name panics.
 
 ```text
 `primary` is one of the panel's own colors: replace it with `Colors::primary(..)`
 ```
 
-The panel doesn't boot when a resource, a page or a dashboard selects a color that neither its colors nor its theme's register:
+If a resource, page or dashboard uses a color, either the panel or its theme must register it. Otherwise the panel fails to boot.
 
 ```text
 ProductResource names the color `amber`, which the panel doesn't register: add it to the panel's colors, as `Colors::new().register("amber", "#0d9488")`
 ```
 
-Use a semantic role when it already says what the color means; a registered color adds a meaning the six don't have. [Register API](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.register).
+See [`Colors::register`](https://docs.rs/halogen/latest/halogen/struct.Colors.html#method.register) for the naming rules.
 
 ## Derived shades
 
-Each role and each registered color produces solid, foreground, hover, subtle and text tokens in both modes. A registered color's tokens are `--custom-{name}`, `--custom-{name}-foreground`, `--custom-{name}-hover`, `--custom-{name}-subtle` and `--custom-{name}-text`, so a name never replaces one of the theme's tokens.
+Each color produces five tokens in each mode. For teal they are `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text`.
 
-The foreground on the solid and on its hover meets 4.5:1, and colored text meets 4.5:1 against the theme's surfaces and the subtle background. The primary color's focus ring and chart shade meet 3:1 against the surfaces. A registered color has no ring or chart shade of its own: a chart series in that color draws its solid shade.
+Foreground text meets 4.5:1 contrast on the solid and hover fills. Colored text meets 4.5:1 on the default surfaces and the subtle fill. The primary focus ring and chart shade meet 3:1 on the surfaces. A chart uses a registered color's solid shade.
 
-Every shade keeps the color's hue in OKLCH. Each starts at the lightness of the default theme's own shade and moves lighter or darker until its contrast holds. The solid and its hover keep the color's whole chroma in light mode and 85 % of it in dark mode, so a large fill doesn't glare on the dark surfaces: `#3654d5` stays `#3654d5` in light mode and becomes `#4c6cd9` in dark mode. The subtle background, the text, the ring and the chart shade each cap the chroma at their own limit, and a color outside sRGB loses chroma until it fits.
-
-The shades are measured against the default theme's surfaces, so a custom theme that changes the surfaces needs its own contrast verification. Color alone doesn't communicate status: pair it with text or an icon.
+Halogen keeps the OKLCH hue and adjusts lightness for contrast. Solid and hover fills use the full chroma in light mode and 85% in dark mode. Shop's `#3654d5` becomes `#4c6cd9` in dark mode. Other shades limit chroma individually. Halogen reduces chroma further to fit sRGB when necessary.
 
 ## Testing
 
-Boot the panel to catch invalid configuration, including a color that a resource selects and the panel doesn't register, and inspect both appearances in browser tests:
+Run `halogen::testing::assert_panel_boots` against your application's panel to catch missing registrations. Shop's `panel_boots` test passes the result of `app::admin::panel()`.
 
-```rust,no_run,test_harness {title="tests/panel_boots.rs"}
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/panel_boots.rs#panels/colors/8]{meta='title="tests/panel_boots.rs"'}
 
-#[laravel::test]
-fn panel_boots(_app: Application) {
-    halogen::testing::assert_panel_boots(&app::admin::panel());
-}
-```
+Check light and dark mode in the browser, especially if a theme changes the surfaces used for contrast. Pair status colors with text or an icon.
 
 ## See also
 
-- How-to: [Brand a panel](branding.md)
-- Reference: [Design tokens](../../shared/design-tokens.md)
-- Explanation: [Accessibility responsibilities](../../shared/accessibility.md)
-- Testing: [Browser tests](../testing/browser-tests.md)
+- **How-to** [Brand a panel](branding.md)
+- **Reference** [Design tokens](../../shared/design-tokens.md)
+- **Explanation** [Accessibility responsibilities](../../shared/accessibility.md)
+- **Testing** [Browser tests](../testing/browser-tests.md)

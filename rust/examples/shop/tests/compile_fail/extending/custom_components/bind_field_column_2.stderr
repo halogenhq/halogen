@@ -1,0 +1,24 @@
+error[E0277]: a component whose `Value` is `i32` can't bind to a column of type `String`
+  --> tests/compile_fail/extending/custom_components/bind_field_column_2.rs:10:40
+   |
+10 |     form.components((StockStepper::new(Product::sku, StockStepperProps { step: 10 }),))
+   |                      ----------------- ^^^^^^^^^^^^ this column doesn't hold the component's `Value`
+   |                      |
+   |                      required by a bound introduced by this call
+   |
+   = help: the trait `HoldsValue<i32>` is not implemented for `String`
+   = note: a custom field, column or entry binds to a column of its `Value` or an `Option` of it: bind it to another column, or change its `type Value`
+help: the trait `HoldsValue<V>` is implemented for `Option<V>`
+  --> $WORKSPACE/halogen/src/model_column.rs
+   |
+   | impl<V> HoldsValue<V> for Option<V> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `halogen::custom::CustomField::new`
+  --> $WORKSPACE/halogen/src/custom.rs
+   |
+   | pub trait CustomField: 'static {
+...
+   |     fn new<M, C>(column: C, props: Self::Props) -> HostField<M, C::Value>
+...
+   |         C::Value: FormValue + HoldsValue<Self::Value>,
+   |                               ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `CustomField::new`

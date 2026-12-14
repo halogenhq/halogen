@@ -13,86 +13,64 @@ prerequisites:
 filament: login
 ---
 
-Give staff a password login that returns them to the page they asked for. Configure [panel admission](panel-access.md) and the application's session guard first.
+Return staff to the page they asked for after they sign in. Configure the session guard and [panel admission](panel-access.md) first. Apply the login settings below to your existing panel with its renderer.
 
 ## Use the built-in login
 
-The panel serves `/admin/login` by default. A guest who opens a protected page is sent there, and a successful login returns them to that page. A user who is already logged in and opens the login page goes to the panel's home.
+A guest visiting a protected page goes to `/admin/login` by default. After login, the panel redirects to the intended page. A signed-in user visiting the login page goes home.
 
-The form asks for the user model's login column, the password and **Remember me**. Shop logs in by email. The login is trimmed, and the inputs carry the `username` and `current-password` autocomplete tokens, so password managers fill them. **Remember me** keeps the user logged in after the browser closes. An unknown account, a wrong password and a user whom the panel's rule refuses all see **These credentials do not match our records.**
+The form asks for the model's login field, a password and **Remember me**. Shop uses email. The form trims the login and supplies `username` and `current-password` autocomplete hints. **Remember me** keeps the user signed in after the browser closes.
 
-The page works from its first paint. The server draws the form in the page's HTML, with its CSRF token, and the browser can fill it and submit it as a plain form post before the panel's JavaScript has loaded, or without it. That post goes to the same route: a success redirects to the intended page, and a failure comes back to the login page with its error and the login that was typed, never the password. Once the panel's script runs, it replaces the form with its own and keeps what the user typed and where the focus was.
+The server includes the form and CSRF token in the initial HTML. Users can submit before JavaScript loads or with scripts disabled. A failed post returns the login and error to the form and discards the password. When the renderer takes over, it preserves typed input and focus.
 
-**Log out** in the user menu posts to `{panel}/logout`, ends the session and returns to the login page. With second factors configured, correct credentials start a challenge instead of completing the login.
+Unknown accounts, incorrect passwords and denied admission all produce **These credentials do not match our records.** Users with an active second factor must pass its challenge before login completes. **Log out** posts to `{panel}/logout`, ends the session and returns to login.
 
 ## Limit failed logins
 
-Change the shared budget per address with `login_rate_limit`:
+The default allows five failures per minute per IP address. To allow ten, import `laravel::rate_limit::Limit` and pass `Limit::per_minute(10)` to `Panel::login_rate_limit`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use laravel::rate_limit::Limit;
+::include[../../../rust/examples/shop/src/docs/users_and_access/login.rs#users-and-access/login/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+A separate limit allows five failures per minute for each login and IP pair. A refusal by a custom authentication check counts against both limits. Success clears the pair's failures and leaves the address count intact.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).login_rate_limit(Limit::per_minute(10))
-}
-# fn main() {}
-```
-
-The default allows five failures a minute per IP address. A second, fixed budget allows five failures a minute for each pair of login and address. A refusal by a custom authentication check counts as a failure. A success clears the pair's failures, but not the address's.
-
-Over either budget, the attempt is refused before the password is checked. The form keeps its input and shows the wait under the login field. Configure trusted proxies, so that `request.ip()` is the client's address rather than the proxy's, which would give every visitor one shared budget.
+Over either limit, the panel skips the password check and shows the wait under the login field. The form keeps its input. Configure trusted proxies so `request.ip()` identifies the client. Otherwise everyone behind a proxy can share one limit.
 
 ## Make every attempt take as long
 
-The time a login takes can tell an attacker whether an account exists: an unknown login answers before any password is hashed. The panel holds the password step of every login attempt, and every request for a [reset link](password-reset.md), until its timebox has passed since the request started, whether it found an account, checked a password or failed. The timebox is 500 ms unless `timebox` sets it:
+A lookup that finds no account can finish before a password check would. To reduce that timing difference, the panel waits until 500 milliseconds have elapsed for the password step and for [reset link requests](password-reset.md).
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use laravel::time::ToSpan;
+To set an 800 millisecond budget, import `laravel::time::ToSpan` and pass the span to `Panel::timebox`.
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/users_and_access/login.rs#users-and-access/login/2]{meta='title="src/admin/mod.rs"'}
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).timebox(800.milliseconds())
-}
-# fn main() {}
-```
+Measure a full password check and its queries on your servers. Choose a budget above the slowest attempt. Success and failure both wait out the budget. An overrun returns when the work finishes and logs `Panel request overran its timebox` with the budget and elapsed time.
 
-Set it above the slowest attempt on your servers: one password check at the application's hashing cost, with the user's queries. An attempt that takes longer answers as soon as it is done and logs the warning `Panel request overran its timebox`, with the budget and the time it took, so raise the timebox when you see it. Nothing answers early: a success waits as a failure does. An attempt over a rate limit answers at once, since the limits count by address and login whether or not the account exists.
-
-A timebox that isn't positive, or that counts months or years, whose length varies, fails the panel's build.
+Rate-limited attempts return immediately. A nonpositive span or one containing months or years panics during construction.
 
 ## Move the login page
 
-`login_route_slug("sign-in")` serves the page at `{panel}/sign-in`. Each account page's slug is one path segment, distinct from the panel's resources, pages and clusters. A slash fails the boot:
+Set `login_route_slug("sign-in")` to serve `{panel}/sign-in`. Give each account page a distinct segment that doesn't collide with a resource, page or cluster. A slash fails boot.
 
 ```text
 the login page's slug `sign/in` isn't one path segment of letters, digits, `-` and `_`
 ```
 
-`without_revealable_passwords()` hides the button that reveals a password on every built-in account form. A resource's password fields set their own.
+Use `without_revealable_passwords()` to hide password reveal buttons on all built-in account forms. Resource fields control their own buttons.
 
 ## Share an application login
 
-`without_login()` sends guests of protected pages to the application's `#[laravel::auth::page(login)]` handler. Redirect to the intended page after it authenticates them. The panel's own links to its login go to the panel's root, which sends guests on to that handler.
+Call `without_login()` to send guests to the application handler marked `#[laravel::auth::page(login)]`. Redirect to the intended page after authentication. Panel login links then point to the panel root, which sends guests to that handler.
 
-To keep the panel's handling of credentials while changing the fields or the checks, [customize the account forms](customize-auth-pages.md). [Password recovery](password-reset.md) and [verified addresses](email-verification.md) are separate flows that a panel turns on.
+To keep panel authentication and change the fields, [customize the account forms](customize-auth-pages.md). Enable [email verification](email-verification.md) separately.
 
 ## Observe failures and success
 
-`LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` describe the account's events, without passwords. Test a wrong password and a user whom the panel refuses with event and session assertions; [account tests](../testing/accounts.md) has the helpers.
+Listen for `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut`. These events omit passwords. In [account tests](../testing/accounts.md), check both events and session state for a wrong password and for a user denied admission.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- How-to: [Let users reset a password](password-reset.md)
-- How-to: [Configure second factors](mfa.md)
-- Reference: [Account events](../reference/events.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **How-to** [Let users reset a password](password-reset.md)
+- **How-to** [Configure second factors](mfa.md)
+- **Reference** [Account events](../reference/events.md)
+- **Testing** [Test account flows](../testing/accounts.md)

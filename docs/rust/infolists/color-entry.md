@@ -12,45 +12,22 @@ prerequisites:
 filament: ColorEntry
 ---
 
-`ColorEntry` displays stored CSS colors as swatches with text values.
+`ColorEntry` shows a CSS colour alongside its swatch so the value remains readable even when the browser can't draw it.
 
 ## Usage
 
-Present the product’s color options as read-only facts. Invalid CSS values keep their text even when the swatch cannot be drawn.
+In a product infolist, bind the entry to `Product::colors`. This function lets users copy the list and wraps it across lines. An empty list shows **One color only**.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's colors as three swatches."}
-# use app::*;
-use halogen::entries::{ColorEntry, Infolist};
+::include[../../../rust/examples/shop/src/docs/infolists/color_entry.rs#infolists/color-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s colors as three swatches."'}
 
-use crate::models::Product;
+**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>` and their optional forms.
 
-fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-    infolist.components((ColorEntry::new(Product::colors)
-        .placeholder("One color only")
-        .copyable()
-        .wrap(),))
-}
-# fn main() {}
-```
-
-**Binds to:** Text or text lists, including `Json<Vec<String>>` and nullable equivalents. Wrapping requires a list.
-
-**Compiles only on:** the `Colors` value bound. List wrapping requires a list value.
+**Compiles only on:** Values that implement `Colors`. Wrapping also requires a list. The integer in `Product::stock` fails the colour bound.
 
 <details>
-<summary><code>ColorEntry</code> on a number column</summary>
+<summary>Why stock can't supply a colour</summary>
 
-```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::entries::{ColorEntry, Infolist};
-
-use crate::models::Product;
-
-fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-    infolist.components((ColorEntry::new(Product::stock),))
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/tests/compile_fail/infolists/color_entry/usage_2.rs#infolists/color-entry/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 ```text
 error[E0277]: a color column or entry can't show a column of type `i32`
@@ -62,54 +39,30 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Clipboard copying](#copyable) | `copyable` | — | Adds a copy button. |
-| [Wrapping](#wrap) | `wrap` | — | Wraps a list of swatches. |
+| [Clipboard copying](#copyable) | `copyable` | None | Copy the stored colour text. |
+| [Wrapping](#wrap) | `wrap` | None | Allow a swatch list to use more lines. |
 
-Also use the shared [entry options](entry-basics.md).
+See [entry options](entry-basics.md) for empty values and placement.
 
 ## Swatches
 
 ### Clipboard copying [#copyable]
 
-Call `copyable()` to add a clipboard button. A color list copies as comma-separated text; its swatches retain readable values beside them.
+`ColorEntry::copyable()` adds one copy button. A list goes to the clipboard as comma-separated text. Users can also read the value beside each swatch.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.copyable)
 
 ### Wrapping [#wrap]
 
-Call `wrap()` to let the list continue on additional lines when the available width is narrow. The original values remain complete.
+Use `ColorEntry::wrap()` on a list to move swatches onto another line when space runs out. The entry keeps each colour value intact.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.wrap)
 
 ## Testing
 
-Compare the stored color list with `assert_infolist_entry_state`. This checks text independently of swatch drawing. [Test resource pages and writes](../testing/resources.md) covers View helpers.
+Create a product with one colour in its JSON list. The [View test](../testing/resources.md) opens the product as an admin and compares the `colors` state with an array containing `#1f2937`. It checks the data independently of browser rendering.
 
-```rust,no_run,test_harness {title="tests/product_view.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn a_product_shows_its_colors(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = create!(Product::factory() {
-        colors: Some(Json(vec!["#1f2937".into()])),
-    })
-    .await?;
-
-    app.halogen()
-        .show::<ProductResource>(&product.slug)
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .assert_infolist_entry_state("colors", ["#1f2937"]);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/infolists/color_entry.rs#infolists/color-entry/4]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

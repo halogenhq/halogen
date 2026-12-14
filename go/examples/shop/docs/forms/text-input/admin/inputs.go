@@ -3,8 +3,8 @@ package admin
 import (
 	"go.laravel.com/numeric"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 )
 
 //#region forms/text-input/5
@@ -35,7 +35,7 @@ func TeamMemberFields(in *TeamMember) []form.Component {
 		form.NewTextInput(&in.Password).
 			Password().
 			Revealable().
-			RequiredOn(halogen.OperationCreate).
+			RequiredOn(schema.OperationCreate).
 			MinLength(12),
 	}
 }

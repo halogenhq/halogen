@@ -26,8 +26,8 @@ func TestARunThatDidPartOfItsWorkShowsAWarningThatListsItsSteps(t *testing.T) {
 	}
 
 	body := "Issue 12."
-	toast := panel.toastOf(ctx, &bind.Result{Notification: &schema.Notification{Title: "Issue sent.", Body: &body, Status: StatusSuccess}, Partial: partial}).Toast()
-	if toast.Title != "Issue sent." || toast.Status != StatusWarning || toast.Body == nil ||
+	toast := panel.toastOf(ctx, &bind.Result{Notification: &schema.Notification{Title: "Issue sent.", Body: &body, Status: schema.StatusSuccess}, Partial: partial}).Toast()
+	if toast.Title != "Issue sent." || toast.Status != schema.StatusWarning || toast.Body == nil ||
 		*toast.Body != "Issue 12. Done: Emailed the readers. Not done: Posted to the partner feed (The feed is down)." {
 		t.Errorf("the toast is %+v, %v", toast, toast.Body)
 	}

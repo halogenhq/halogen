@@ -1,79 +1,100 @@
-//! The panel's features that each panel turns on or tunes: database notifications, the activity log,
-//! global search, saved views, collaboration drafts, access tokens, AI access, the HTTP API, a panel
-//! without pages and toasts' position.
+//! The features that each panel turns on or tunes: the activity log, the discussions, global search,
+//! saved views and collaboration drafts.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::{Ability, Authenticatable};
+use laravel::mail::Address;
+use laravel::notification::Receives;
 use laravel::time::Span;
 use serde::Serialize;
 
-use super::Panel;
+use super::{AnyPanel, Panel};
 use crate::activity_log::{ActivityLog, ActivityLogStore};
-use crate::ai::oauth::OauthStore;
-use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
-use crate::ai::{AccessTokenStore, AccessTokens, Mcp, Oauth};
-use crate::api::Api;
 use crate::collaboration::CollaborationDraftStore;
 use crate::collaboration::drafts::Drafts;
-use crate::database_notifications::{DatabaseNotificationStore, store};
+use crate::discussions::{
+    DiscussionChannel, DiscussionMail, DiscussionNotification, DiscussionReason, DiscussionStore, Discussions,
+};
 use crate::global_search::GlobalSearchProvider;
+use crate::http::PanelUser;
 use crate::panel_id::PanelId;
 use crate::resource::BoxAbility;
 use crate::saved_views::SavedViewStore;
-use crate::saved_views::store as saved_view_store;
-use crate::schema::{DatabaseNotificationsPosition, KeyBinding, NotificationsPosition};
+use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
+use crate::schema::{Key, KeyBinding};
+
+/// How long the palette waits for the user to stop typing before it searches the records, as
+/// Filament's `globalSearchDebounce` default.
+const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
+
+pub(crate) struct Features<U> {
+    pub(crate) activity_log: Option<ActivityLog<U>>,
+    /// The discussions of the resources and pages that have one.
+    pub(crate) discussions: Option<Discussions<U>>,
+    /// The palette's search of the resources' records, unless
+    /// [`without_global_search`](Panel::without_global_search) turned it off.
+    pub(crate) global_search: Option<GlobalSearchOptions<U>>,
+    /// The store of the users' saved views of the lists.
+    pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
+    pub(crate) collaboration_drafts: Option<Drafts>,
+}
+
+impl<U> Default for Features<U> {
+    fn default() -> Self {
+        Self {
+            activity_log: None,
+            discussions: None,
+            global_search: Some(GlobalSearchOptions::default()),
+            saved_views: None,
+            collaboration_drafts: None,
+        }
+    }
+}
+
+impl<U> Clone for Features<U> {
+    fn clone(&self) -> Self {
+        Self {
+            activity_log: self.activity_log.clone(),
+            discussions: self.discussions.clone(),
+            global_search: self.global_search.clone(),
+            saved_views: self.saved_views.clone(),
+            collaboration_drafts: self.collaboration_drafts.clone(),
+        }
+    }
+}
+
+/// How the command palette searches the panel's records, which the panel's `global_search_*`
+/// methods set.
+pub(crate) struct GlobalSearchOptions<U> {
+    pub(crate) debounce: Duration,
+    pub(crate) key_bindings: Vec<KeyBinding>,
+    /// The searches of the host and the plugins that run beside the resources'.
+    pub(crate) providers: Vec<Arc<dyn GlobalSearchProvider<U>>>,
+}
+
+impl<U> Clone for GlobalSearchOptions<U> {
+    fn clone(&self) -> Self {
+        Self {
+            debounce: self.debounce,
+            key_bindings: self.key_bindings.clone(),
+            providers: self.providers.clone(),
+        }
+    }
+}
+
+impl<U> Default for GlobalSearchOptions<U> {
+    fn default() -> Self {
+        Self {
+            debounce: GLOBAL_SEARCH_DEBOUNCE,
+            key_bindings: vec![KeyBinding::primary(Key::K)],
+            providers: Vec::new(),
+        }
+    }
+}
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
-    /// Keeps each user's notifications in the table of the model `S`, which
-    /// `#[halogen::database_notification]` declares and `halogen:install --notifications` writes,
-    /// and shows them in a drawer that a bell in the header opens, with the unread count:
-    ///
-    /// ```ignore
-    /// Panel::new(AdminPolicy::view_panel).database_notifications::<DatabaseNotification>()
-    /// ```
-    ///
-    /// `Notification::new("Export ready").send_to_database(&user)` then stores a notification, and
-    /// the user marks it as read or unread, removes it, or marks all as read and clears them from the
-    /// drawer. The bell reloads the count every 30 seconds unless
-    /// [`database_notifications_polling_interval`](Self::database_notifications_polling_interval)
-    /// sets another interval.
-    pub fn database_notifications<S: DatabaseNotificationStore<U>>(mut self) -> Self {
-        self.checks.sets("database_notifications");
-        self.database_notifications = Some(store::of::<S, U>());
-        self
-    }
-
-    /// How often the bell reloads the unread count of the users'
-    /// [`database_notifications`](Self::database_notifications). It defaults to 30 seconds. The panel
-    /// fails to boot when `interval` is shorter than a millisecond.
-    pub fn database_notifications_polling_interval(mut self, interval: Duration) -> Self {
-        self.checks.sets("database_notifications_polling_interval");
-        if interval.as_millis() == 0 {
-            self.checks
-                .problem("the database notifications can't poll more often than every millisecond".to_owned());
-        }
-        self.database_notifications_polling_interval = Some(interval);
-        self
-    }
-
-    /// Reloads the unread count of the users' [`database_notifications`](Self::database_notifications)
-    /// only with each page, never on a timer.
-    pub fn without_database_notifications_polling(mut self) -> Self {
-        self.checks.sets("database_notifications_polling_interval");
-        self.database_notifications_polling_interval = None;
-        self
-    }
-
-    /// Where the bell of the users' [`database_notifications`](Self::database_notifications) sits:
-    /// in the header above the page, its place unless set, or in the sidebar, above the user menu.
-    pub fn database_notifications_position(mut self, position: DatabaseNotificationsPosition) -> Self {
-        self.checks.sets("database_notifications_position");
-        self.database_notifications_position = position;
-        self
-    }
-
     /// Keeps the panel's activity log in the table of the model `S`, which
     /// `#[halogen::activity_log]` declares and `halogen:install --activity-log` writes: who created,
     /// updated or deleted which record, or ran which action on it, with the fields that changed, and
@@ -91,10 +112,11 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
         self.checks.sets("activity_log");
         let (page, retention) = self
+            .features
             .activity_log
             .take()
             .map_or((None, None), |log| (log.page, log.retention));
-        self.activity_log = Some(ActivityLog {
+        self.features.activity_log = Some(ActivityLog {
             store: crate::activity_log::store::of::<S, U>(),
             page,
             retention,
@@ -115,7 +137,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         M: 'static,
     {
         self.checks.sets("activity_log_page");
-        match &mut self.activity_log {
+        match &mut self.features.activity_log {
             Some(log) => log.page = Some(BoxAbility::new(ability)),
             None => self.checks.problem(
                 "the Activity page lists the panel's activity log: call `activity_log::<S>()` first".to_owned(),
@@ -139,7 +161,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             retention.is_positive(),
             "the activity log's retention `{retention}` isn't positive"
         );
-        match &mut self.activity_log {
+        match &mut self.features.activity_log {
             Some(log) => log.retention = Some(retention),
             None => self
                 .checks
@@ -152,7 +174,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// has no global search, whichever resources list `globally_searchable_attributes`, as Filament's
     /// `globalSearch(false)`.
     pub fn without_global_search(mut self) -> Self {
-        self.global_search = None;
+        self.features.global_search = None;
         self
     }
 
@@ -165,7 +187,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             self.checks
                 .problem("the global search can't wait more than 5 seconds for the typing to stop".to_owned());
         }
-        if let Some(search) = &mut self.global_search {
+        if let Some(search) = &mut self.features.global_search {
             search.debounce = debounce;
         }
         self
@@ -186,7 +208,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
                 "the global search provider ID `{id}` isn't kebab case, as `help-center`"
             ));
         }
-        let Some(search) = &mut self.global_search else {
+        let Some(search) = &mut self.features.global_search else {
             self.checks.problem(format!(
                 "the global search provider `{id}` searches in a panel without a global search: drop \
                  `without_global_search`"
@@ -214,7 +236,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             self.checks
                 .problem("the global search needs a key binding that opens the palette".to_owned());
         }
-        if let Some(search) = &mut self.global_search {
+        if let Some(search) = &mut self.features.global_search {
             search.key_bindings = bindings;
         }
         self
@@ -244,7 +266,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Others apply a shared view or save a copy of their own, and only its owner changes it.
     pub fn saved_views<S: SavedViewStore<U>>(mut self) -> Self {
         self.checks.sets("saved_views");
-        self.saved_views = Some(saved_view_store::of::<S, U>());
+        self.features.saved_views = Some(saved_view_store::of::<S, U>());
         self
     }
 
@@ -254,10 +276,10 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// and no drafts.
     pub fn collaboration_drafts<S: CollaborationDraftStore>(mut self) -> Self {
         self.checks.sets("collaboration_drafts");
-        let retention = self.collaboration_drafts.take().map(|drafts| drafts.retention);
+        let retention = self.features.collaboration_drafts.take().map(|drafts| drafts.retention);
         let mut drafts = Drafts::of::<S>();
         drafts.retention = retention.unwrap_or(drafts.retention);
-        self.collaboration_drafts = Some(drafts);
+        self.features.collaboration_drafts = Some(drafts);
         self
     }
 
@@ -276,7 +298,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             retention.is_positive(),
             "the collaborative drafts' retention `{retention}` isn't positive"
         );
-        match &mut self.collaboration_drafts {
+        match &mut self.features.collaboration_drafts {
             Some(drafts) => drafts.retention = retention,
             None => self.checks.problem(
                 "the retention prunes the collaborative fields' drafts: call `collaboration_drafts::<S>()` first"
@@ -285,87 +307,129 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         }
         self
     }
+}
 
-    /// Keeps the users' personal access tokens, with which AI clients act as them, in the table of the
-    /// model `S`, which `#[halogen::access_token]` declares and `halogen:install --ai` writes.
-    /// `halogen:prune` deletes the tokens that expired or were revoked more than a day ago.
-    pub fn access_tokens<S: AccessTokenStore<U>>(mut self) -> Self {
-        self.checks.sets("access_tokens");
-        self.access_tokens = Some(AccessTokens::of::<S>());
-        self
-    }
-
-    /// Serves the panel's MCP server at `{panel}/mcp`, with `mcp`'s settings, such as
-    /// `Mcp::new().token_prefix("forge_").max_token_lifetime(30.days())`, through which AI clients
-    /// act as the panel's users with a [personal access token](Panel::access_tokens) or, with
-    /// [`Mcp::oauth`], an OAuth access token, each within its grant. The route has no session and no
-    /// CSRF token: the resource server authenticates each request, and answers a client without a
-    /// credential with MCP's `401` challenge rather than the login page. The protected resource's
-    /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`. Each resource opens
-    /// what its [`McpAccess`](crate::mcp::McpAccess) declares, its reads by default.
-    pub fn mcp(mut self, mcp: Mcp) -> Self {
-        self.checks.sets("mcp");
-        self.mcp = Some(mcp);
-        self
-    }
-
-    /// Serves the panel's HTTP API at `{panel}/api`, or in a panel with tenants under each tenant at
-    /// `{panel}/{tenant}/api`, with `api`'s settings, such as `Api::new().search()`, through which
-    /// scripts act as the panel's users with a [personal access token](Panel::access_tokens), within
-    /// its scopes and the user's policies. Its routes have no session, no CSRF token and no Inertia:
-    /// a request without a credential gets a `401` challenge as a problem, never the login page. Each
-    /// resource opens what its [`ApiAccess`](crate::api::ApiAccess) declares, nothing by default, and
-    /// `GET {panel}/api/openapi.json` describes it.
-    ///
-    /// The panel fails to boot when it keeps no personal access tokens, which the API takes.
-    pub fn api(mut self, api: Api) -> Self {
-        self.checks.sets("api");
-        self.api = Some(api);
-        self
-    }
-
-    /// Serves the panel without pages: no login, no renderer, no assets, no root view and no
-    /// Inertia, only its [HTTP API](Self::api), its [MCP server](Self::mcp) or both, for a panel
-    /// that scripts and AI clients call alone. Its resources keep their policies and scopes, and
-    /// declare what they answer and take with
-    /// [`ApiAccess::representation`](crate::api::ApiAccess::representation) and
-    /// [`ApiAccess::input`](crate::api::ApiAccess::input).
+impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
+    /// Keeps the discussions of the resources and pages that ask for one, `#[halogen::resource(..,
+    /// discussions)]` and `#[halogen::page(.., discussions)]`, in the table of the model `S`, which
+    /// `#[halogen::discussion]` declares and `halogen:install --discussions` writes:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
-    ///     .without_ui()
-    ///     .resource::<OrderResource>()
-    ///     .access_tokens::<AccessToken>()
-    ///     .api(Api::new())
+    ///     .database_notifications::<DatabaseNotification>()
+    ///     .discussions::<DiscussionMessage>()
     /// ```
     ///
-    /// The panel fails to boot when it serves neither, and with a renderer, a page, a dashboard, a
-    /// widget, a navigation item or group, or a login page or another of the pages that a browser
-    /// opens.
-    pub fn without_ui(mut self) -> Self {
-        self.checks.sets("ui");
-        self.has_ui = false;
-        self.login = None;
+    /// A message notifies the users it mentions, and a reply its thread's participants, through the
+    /// panel's [`database_notifications`](Self::database_notifications), which come first.
+    pub fn discussions<S: DiscussionStore<U>>(mut self) -> Self {
+        if self.notifications.database.is_none() {
+            self.checks.problem(
+                "discussions notify through the panel's database notifications: call `database_notifications::<S>()` \
+                 first"
+                    .to_owned(),
+            );
+        }
+        self.features.discussions = Some(Discussions {
+            store: crate::discussions::store::of::<S, U>(),
+            notify: Arc::new(|users: Vec<U>, delivery| {
+                Box::pin(async move {
+                    laravel::notification::to::<U>(&users)
+                        .queue(DiscussionNotification(delivery))
+                        .await
+                })
+            }),
+            mail: self
+                .features
+                .discussions
+                .take()
+                .and_then(|discussions| discussions.mail),
+        });
         self
     }
 
-    /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
-    /// on, in the host type `S`, which `#[halogen::oauth_store]` declares over the models that
-    /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes,
-    /// the tokens, and the links between an organization's identity provider's users and the panel's,
-    /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
-    /// or were revoked more than a day ago.
-    pub fn oauth_store<S: OauthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
-        self.checks.sets("oauth_store");
-        self.oauth = Some(Oauth::of::<S>());
+    /// Mails the users whom a message notifies for one of `reasons` too, once each notification is
+    /// delivered, with the same link to the page they reach the discussion through. The email goes
+    /// out from its own queued job,
+    /// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail), which checks again, as it
+    /// sends, that the user may still read the discussion:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .database_notifications::<DatabaseNotification>()
+    ///     .discussions::<DiscussionMessage>()
+    ///     .discussion_mail([DiscussionReason::Mention])
+    /// ```
+    ///
+    /// The email is a [`DiscussionEmail`](crate::mail::DiscussionEmail), sent to the address that the
+    /// user type gives, through the application's mailer, as `config/mail` configures it.
+    pub fn discussion_mail(mut self, reasons: impl IntoIterator<Item = DiscussionReason>) -> Self
+    where
+        for<'a> &'a U: Into<Address>,
+    {
+        let Some(discussions) = &mut self.features.discussions else {
+            self.checks
+                .problem("the discussions' mail sends their notifications: call `discussions::<S>()` first".to_owned());
+            return self;
+        };
+        discussions.mail = Some(DiscussionMail {
+            reasons: reasons.into_iter().collect(),
+            address: Arc::new(|user: &U| user.into()),
+        });
         self
     }
+}
 
-    /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
-    /// follow the writing direction. They show at the bottom end unless set.
-    pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
-        self.checks.sets("notifications_position");
-        self.notifications_position = position;
-        self
+/// The collaborative fields of a panel that keeps no drafts.
+pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = Vec::new();
+    for resource in &panel.resources {
+        if panel.features.collaboration_drafts.is_none()
+            && let Some(field) = resource.schema().form_fields().into_iter().find(|field| {
+                field
+                    .upload()
+                    .and_then(|upload| upload.content())
+                    .is_some_and(|content| content.is_collaborative())
+            })
+        {
+            problems.push(format!(
+                "the `{}` resource's `{}` is collaborative, whose drafts the panel keeps: add \
+                     `collaboration_drafts::<S>()` to the panel, with the model that `halogen:install --collaboration` \
+                     writes",
+                resource.identity().slug(),
+                field.name(),
+            ));
+        }
+    }
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::panel::tests::User;
+
+    #[test]
+    fn the_global_search_waits_at_most_five_seconds_and_keeps_a_key_binding() {
+        use std::time::Duration;
+
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert!(
+            panel()
+                .global_search_debounce(Duration::from_secs(5))
+                .checks
+                .problems
+                .is_empty()
+        );
+        assert_eq!(
+            panel().global_search_debounce(Duration::from_secs(6)).checks.problems,
+            ["the global search can't wait more than 5 seconds for the typing to stop"]
+        );
+        assert_eq!(
+            panel().global_search_key_bindings([]).checks.problems,
+            ["the global search needs a key binding that opens the palette"]
+        );
+        // A panel without a searchable resource shares no search, so that the palette searches nothing.
+        assert!(panel().global_search_schema().is_none());
     }
 }

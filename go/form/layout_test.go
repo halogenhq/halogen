@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -45,13 +44,13 @@ func TestALayoutHidesItsFieldsWhereItHides(t *testing.T) {
 		return form.New(
 			form.NewToggle(&s.Published),
 			form.NewSection("Publishing").
-				HiddenOn(halogen.OperationCreate).
+				HiddenOn(schema.OperationCreate).
 				VisibleWhen(form.Field(&s.Published).IsTrue()).
 				Schema(
 					form.NewGroup().
 						HiddenWhen(form.Field(&s.Status).Eq("archived")).
 						Schema(form.NewDateTimePicker(&s.PublishedAt).
-							HiddenOn(halogen.OperationView).
+							HiddenOn(schema.OperationView).
 							VisibleWhen(form.Field(&s.Words).Gt(0))),
 				),
 		)
@@ -77,7 +76,7 @@ func TestALayoutHidesItsFieldsWhereItHides(t *testing.T) {
 	}
 
 	picker := bound.Inputs[1]
-	if picker.Writes(halogen.OperationCreate) || !picker.Writes(halogen.OperationEdit) {
+	if picker.Writes(schema.OperationCreate) || !picker.Writes(schema.OperationEdit) {
 		t.Error("the picker is written on the create page, or not on the edit page")
 	}
 	conditions, err := json.Marshal(picker.Conditions)

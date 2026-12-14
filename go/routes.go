@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/csp"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -44,7 +45,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 	if p.csp.reports == reportsPanel {
 		// Browsers send the reports without the page's cookies or CSRF
 		// token, so the route runs outside the panel's session.
-		route.Post(p.path+cspReportsPath, storeCSPReport).Name("halogen." + p.id + ".csp-reports").
+		route.Post(p.path+cspReportsPath, csp.StoreReport).Name("halogen." + p.id + ".csp-reports").
 			Middleware(middleware.ThrottlePerMinute(60).WithBucket("halogen.csp-reports")).
 			Limits(web.Limits{Body: 64 << 10})
 	}

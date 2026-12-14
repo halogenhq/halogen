@@ -13,148 +13,111 @@ prerequisites:
 filament: Policies
 ---
 
-Halogen checks policy abilities at the operation they protect, including requests made directly to an endpoint.
+Halogen checks an ability when a user requests the operation it protects. A direct request faces the same policy as a request from a visible control.
 
 ## Policy signatures
 
-Policy methods take a user and, where needed, a record:
+Import `policy` and `Access` from `laravel::auth`. In `OrderPolicy`, listing and creation take `&User`. Updating, deleting and shipping also take the stored `&Order`.
 
-```rust,standalone_crate {title="src/models/order.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/users_and_access/policies.rs#users-and-access/policies/1]{meta='title="src/models/order.rs"'}
 
-use crate::models::{Order, User};
+This policy allows the team to list, create and update orders. Only admins can delete. The application-specific `ship` method allows pending and processing orders. Call it explicitly from an action or field rule.
 
-pub struct OrderPolicy;
-
-#[policy]
-impl OrderPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(_user: &User) -> bool {
-        true
-    }
-
-    pub fn update(_user: &User, _order: &Order) -> bool {
-        true
-    }
-
-    pub fn delete(user: &User, _order: &Order) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin deletes an order."),
-        }
-    }
-
-    pub fn ship(_user: &User, order: &Order) -> Access {
-        match order.status.is_open() {
-            true => Access::allow(),
-            false => Access::deny("Only a pending or processing order ships."),
-        }
-    }
-}
-# fn main() {}
-```
-
-A method may be synchronous or asynchronous and return `bool`, `Access` or a framework result of either. Required resource methods are checked at compilation. `Access` can include a denial message. Decisions are reused within their request rather than across users or later requests.
-
-[Policies and record scopes](../concepts/authorization.md) explains how query restrictions run before record abilities. Application abilities such as `ship` are invoked explicitly by your action or field rule.
+Methods can be synchronous or async and return `bool`, `Access` or a `laravel::Result` of either. Use `Access` to explain a denial. Rust checks required methods at compilation. Decisions can be reused within one request. [Policies and record scopes](../concepts/authorization.md) explains how lookup limits the records a policy sees.
 
 ## Panel and presentation abilities
 
-| Registration | Arguments | Check and denial |
+| Registration | Arguments | Effect |
 |---|---|---|
-| `Panel::new` | User | Login and protected requests; credential refusal or `403` |
-| MFA `required_for` | User | An allowed result requires enrollment |
-| `activity_log_page` | User | Omit item; refuse page |
-| Navigation or menu `visible_for` | User | Omit item |
-| Render-hook visibility | User | Omit content |
-| Widget `visible_for` | User | Omit widget and skip its content |
+| `Panel::new` | User | Refuse credentials at login or return `403` on a protected request |
+| MFA `required_for` | User | Require enrollment on approval |
+| `activity_log_page` | User | Hide the item and refuse the page on denial |
+| Navigation or menu `visible_for` | User | Hide the link on denial |
+| Render hook `visible_for` | User | Omit the content on denial |
+| Widget `visible_for` | User | Skip the widget and its content on denial |
 
-Presentation abilities don't authorize a destination. Its page, resource or handler still checks access.
+The destination still checks access when its link is hidden. `Panel::authorize_with` receives a user and `PolicyAbility` before the resource and page checks listed by `AnyPanel::abilities`. The first hook returning `Some(true)` or `Some(false)` decides. Return `None` to continue. Guests skip these hooks. An action's own `authorize` and abilities passed to `_for` setters run independently.
 
 ## Resource abilities
 
-For an Order resource, record arguments are `&Order`:
+For Orders, user means `&User` and record means `&Order`. Tenant and resource scopes constrain record lookup first.
 
-| Ability | Arguments | Required or default | Operations |
+| Ability | Arguments | Requirement or default | Where it runs |
 |---|---|---|---|
-| `view_any` | User | Required | List, search, filters, tabs and related lookups |
-| `create` | User | Required | Create form, store and related option creation |
-| `update` | User, record | Required | Edit, update, editable cells and relationship mutations |
+| `view_any` | User | Required | Lists, searches, filters, tabs and related lookups |
+| `create` | User | Required | Create, store and related option creation |
+| `update` | User, record | Required | Edit, update, editable cells and association changes |
 | `delete` | User, record | Required | Single and bulk deletion |
-| `view` | User, record | Required with `view = true`; otherwise read uses update | View and related pages |
-| `restore` | User, record | Required with soft deletes | Restore and delete undo |
-| `force_delete` | User, record | Required with soft deletes | Permanent deletion |
-| `reorder` | User | Required for reorderable tables | Drag controls and reorder writes |
-| `export` | User | Allowed after list access | Export request, execution and download |
-| `import` | User | Create, or list access for update-only imports | Import workflow |
-| `share_views` | User | Denied | Shared saved views |
-| `view_activity` | User, record | Resource read access | Record activity |
-| `discuss` | User, record | Resource read access | Posts and replies |
-| `moderate_discussion` | User, record | Denied | Other authors' messages |
-| `revoke_ai_access` | User, record | Denied | Another user's clients and tokens |
+| `view` | User, record | Required with `view = true`, otherwise reads use `update` | View and related pages |
+| `restore` | User, record | Required for soft deletes | Restore and undo deletion |
+| `force_delete` | User, record | Required for soft deletes | Permanent deletion |
+| `reorder` | User | Required for reorderable tables | Drag controls and writes |
+| `export` | User | Allowed after list access | Export requests, jobs and downloads |
+| `import` | User | Create access, or list access for update-only imports | Import workflow |
+| `share_views` | User | Denied | Share saved views |
+| `view_activity` | User, record | Record read access | Activity history |
+| `discuss` | User, record | Record read access | Posts and replies |
+| `moderate_discussion` | User, record | Denied | Manage other authors' messages |
+| `revoke_ai_access` | User, record | Denied | Revoke another user's clients or tokens |
 
-Resource and tenant scopes resolve records before these checks. Write policies receive the stored record; validated input restrictions belong in rules and field authorization. Export and import authorization repeats when queued work and downloads run. How a client's grant meets these abilities, and what `revoke_ai_access` lets an admin end, is on [Give clients scoped access](../integrations/access.md#how-a-grant-meets-the-policies).
+Write policies see stored values. Apply restrictions on submitted values through validation and field authorization. Import and export checks repeat for queued work and downloads. [Client grants](../integrations/access.md#how-a-grant-meets-the-policies) further limit delegated access.
 
 ### Related records
 
-A relation manager requires the owner's update access on Edit or read access on View. Its rows also pass the related resource's list scope and policy. Creating, updating, associating and deleting related records use the corresponding related abilities. An authorized parent doesn't grant unrestricted related access.
+A relation manager needs owner update access on Edit and read access on View. The related resource applies its own scope and `view_any` to the rows. Its policy checks `create` for additions, `update` for edits and association changes, and `delete` for removals.
 
 ## Fields, columns and entries
 
-| Setter | Arguments | Denial |
+| Setter | Arguments | On denial |
 |---|---|---|
-| Field or layout `visible_for` | User | Omit component and values; reject their writes |
-| Field `editable_for` | User | Read-only; skip validation and writing |
-| Column `visible_for` | User | Omit values and remove search/sort/filter access |
-| Entry `visible_for` | User | Omit entry and value |
+| Field or layout `visible_for` | User | Omit components and values and reject submitted values |
+| Field `editable_for` | User | Show a read-only field and skip validation and writing |
+| Column `visible_for` | User | Omit values and disable searching, sorting and filtering by the column |
+| Entry `visible_for` | User | Omit the entry and its value |
 
-These abilities take no record. Record-dependent display callbacks aren't policy substitutes. [Field authorization](../forms/field-authorization.md) details forged-input behavior.
+These abilities take no record. Use [field authorization](../forms/field-authorization.md) for write protection even when a display callback hides the field.
 
 ## Pages and dashboards
 
-| Check | Arguments | Default and denial |
+| Check | Arguments | Requirement or default |
 |---|---|---|
-| Schema-page `policy` | User | Required; omitted item and `403` |
-| Record-page `policy` | User, record | Resource read ability |
-| Schema-page `authorize_submit` | User | Allowed after page access; read-only on denial |
-| Record-page `authorize_submit` | User, record | Resource update ability |
-| Custom-page `authorize` | User | Required; protects props, handlers and header actions |
-| Dashboard `authorize` | User | Allowed; protects page and deferred content |
+| Schema page `policy` | User | Required. Denial hides the item and returns `403` |
+| Record page `policy` | User, record | Resource read access |
+| Schema page `authorize_submit` | User | Allowed after page access |
+| Record page `authorize_submit` | User, record | Resource update access |
+| Custom page `authorize` | User | Required for props, handlers and header actions |
+| Dashboard `authorize` | User | Allowed for the page and deferred content |
 
-A denied submit never reaches its handler. Read-only pages can still expose sensitive input, so choose page admission separately from write admission.
+A denied submit leaves the page read-only and skips its handler. Restrict page access separately when the displayed values are sensitive.
 
 ## Actions
 
-| Trait | Authorization arguments |
+| Trait | Arguments to `authorize` |
 |---|---|
-| `Action<R>` | User, record |
-| `BulkAction<R>`, `BulkCollectionAction<R>` | User, each selected record |
-| `ResourceAction<R>` | User |
-| `PageAction<P>` | User |
-| `UserMenuAction<U>` | User |
-| `FormAction<M>` | User, optional record; absent on Create |
+| `Action<R>` | User and record |
+| `BulkAction<R>`, `BulkCollectionAction<R>` | User and each selected record |
+| `ResourceAction<R>`, `PageAction<P>`, `UserMenuAction<U>` | User |
+| `FormAction<M>` | User and optional record, absent on Create |
 
-Each trait requires authorization. Actions resolve scoped records and repeat checks on execution. Bulk workflows skip denied records according to their action contract. Defining an action's appearance doesn't authorize it.
+Each trait above requires authorization. Execution checks scoped records again. Bulk actions handle denied records according to their contract.
+
+For actions added through `Panel::resources_with`, `PanelRecordAction` and `PanelBulkAction` default to the resource's `update` ability. `PanelResourceAction` defaults to `view_any` and can also check the user and resource identity.
 
 ## Discussions
 
-Context read access controls discussion reads and mention candidates. Resource `discuss` defaults to read access; moderation defaults to denied. Authors can edit or delete their own messages, while moderation permits work on other authors' messages. Schema-page admission permits reading and posting; its moderation method defaults to false.
+Context read access governs discussion reads and mention candidates. On records, `discuss` defaults to read access. On schema pages, admission allows reading and posting. Authors can edit or delete their own messages. Changing someone else's message requires moderation, denied by default.
 
 ## Impersonation
 
-`HasImpersonation::can_impersonate` controls the actor and `can_be_impersonated` the target. Starting also checks target panel admission. Both are user-model methods rather than resource policy methods.
+The user model supplies `HasImpersonation::can_impersonate` for the actor and `can_be_impersonated` for the target. Starting a session also checks the target's panel admission.
 
 ## Guests
 
-Nullable user arguments run with `None` under guest access. Methods requiring `&User` deny guests without running. Resource read policies and query, filter, search, tab, column, entry and navigation rules follow that distinction.
+With [guest access](guest-access.md), methods taking `Option<&User>` receive `None`. Methods requiring `&User` deny guests without running. This applies to read policies, query, filter, search, tab and ternary hooks, and visibility rules on columns, entries and links.
 
 ## See also
 
-- How-to: [Authorize resources](../resources/authorization.md)
-- How-to: [Control field access](../forms/field-authorization.md)
-- How-to: [Open pages to guests](guest-access.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- **How-to** [Authorize resources](../resources/authorization.md)
+- **How-to** [Control field access](../forms/field-authorization.md)
+- **How-to** [Open pages to guests](guest-access.md)
+- **Testing** [Test authorization](../testing/authorization.md)

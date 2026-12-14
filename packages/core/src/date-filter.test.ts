@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinEnd, presetRange, splitEnd, todayIn, toDateRange } from './date-filter';
-import { dateRange } from './filters';
+import { dateRange, joinEnd, presetRange, splitEnd, todayIn, toDateRange } from './date-filter';
 
 describe('a date filter', () => {
     it('read and write a date range with open ends and times', () => {

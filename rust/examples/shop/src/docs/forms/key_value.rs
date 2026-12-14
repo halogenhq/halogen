@@ -1,0 +1,61 @@
+//! The samples of docs/rust/forms/key-value.md.
+
+pub mod usage {
+    //#region forms/key-value/1
+    use halogen::form::{Form, KeyValue, Select, TextInput};
+    use halogen::table::{Table, TextColumn};
+
+    use crate::models::{Category, Product, ProductPolicy};
+
+    #[halogen::resource(
+        model = Product,
+        policy = ProductPolicy,
+        record_title_attribute = Product::name
+    )]
+    impl ProductResource {
+        fn form(form: Form<Product>) -> Form<Product> {
+            form.components((
+                TextInput::new(Product::name).required().max_length(255),
+                TextInput::new(Product::slug).required().unique(),
+                TextInput::new(Product::sku)
+                    .required()
+                    .max_length(32)
+                    .unique(),
+                TextInput::new(Product::price)
+                    .prefix("$")
+                    .required()
+                    .min_value(0.0),
+                Select::relationship(Product::category_id, Category::name).required(),
+                KeyValue::new(Product::specifications)
+                    .key_label("Specification")
+                    .key_placeholder("Weight")
+                    .value_placeholder("250 g")
+                    .column_span_full(),
+            ))
+        }
+
+        fn table(table: Table<Product>) -> Table<Product> {
+            table.columns((TextColumn::new(Product::name).searchable(),))
+        }
+    }
+    //#endregion forms/key-value/1
+
+    pub fn form(form: halogen::form::Form<Product>) -> halogen::form::Form<Product> {
+        ProductResource::form(form)
+    }
+}
+
+pub mod without_editing_values {
+    use crate::models::Product;
+    use halogen::form::*;
+    pub fn form(form: Form<Product>) -> Form<Product> {
+        form.components((
+            //#region forms/key-value/3
+            KeyValue::new(Product::specifications)
+                .without_adding()
+                .without_deleting()
+                .without_editing_keys(),
+            //#endregion forms/key-value/3
+        ))
+    }
+}

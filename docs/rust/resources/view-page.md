@@ -12,242 +12,51 @@ prerequisites:
 filament: ViewRecord
 ---
 
-Give readers a record page with an infolist or a read-only rendering of the resource form.
-
-Start with a [registered resource](create-a-resource.md). [Authorization](../concepts/authorization.md) explains the distinction between seeing a record and changing it.
+Give users an order summary at `/admin/orders/10263`. A [registered resource](create-a-resource.md) can reuse its form for View or show a separate [infolist](../infolists/index.md).
 
 ## Build a read-only summary
 
-Declare an infolist when the read page needs a different structure from Edit:
+Here Edit asks only for the order number. View uses `Infolist<Order>` to show the customer, status and shipping details in two columns. Each item shows its quantity and unit price. The items and notes span the full width.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263 with an Edit button, showing its customer, Shipped status, total, dates, destination, two items and delivery notes."}
-# use app::*;
-use halogen::entries::{Infolist, RepeatableEntry, TextEntry};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasColor, HasOptions};
+::include[../../../rust/examples/shop/src/docs/resources/view_page.rs#resources/view-page/1]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263 with an Edit button, showing its customer, Shipped status, total, dates, destination, two items and delivery notes."'}
 
-use crate::models::{Customer, Order, OrderItem, OrderPolicy, OrderStatus};
+`HasOptions` and `HasColor` supply the status badge's labels and colors. The page receives the values its visible entries need. A hidden entry's value stays on the server.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
-        infolist.columns(2).components((
-            TextEntry::relationship(Order::customer, Customer::name).label("Customer"),
-            TextEntry::new(Order::status)
-                .badge()
-                .labels(OrderStatus::options())
-                .colors(OrderStatus::colors()),
-            TextEntry::new(Order::total).money("USD"),
-            TextEntry::new(Order::placed_at).label("Placed").date_time(),
-            TextEntry::new(Order::shipping_country).label("Ships to"),
-            TextEntry::new(Order::shipped_at)
-                .date_time()
-                .placeholder("Not shipped yet"),
-            RepeatableEntry::relationship(Order::items)
-                .label("Items")
-                .grid(2)
-                .schema((
-                    TextEntry::new(OrderItem::quantity),
-                    TextEntry::new(OrderItem::unit_price).label("Each").money("USD"),
-                ))
-                .column_span_full(),
-            TextEntry::new(Order::notes)
-                .placeholder("No notes")
-                .column_span_full(),
-        ))
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Only attributes needed by the entries reach the page. Visibility checks withhold both inaccessible entries and their values. Layout components arrange the summary into sections and columns.
-
-The View route is `/admin/orders/10263`. Without an infolist, the form displays values under labels: choices use labels, empty values use a dash and rich content renders as content. Hints, placeholders and editing toolbars are omitted. Complex fields can retain read-only controls.
+Omit `infolist` to show the form read-only. Choices show their labels, empty values show a dash and rich content keeps its formatting. The renderer omits hints, placeholders and editing toolbars. Some complex fields keep read-only controls.
 
 ## Separate reading from editing
 
-Provide a policy view ability:
+By default, View checks `update`. Give `OrderPolicy` a separate `view` ability so staff can read shipped orders. In this policy, staff can edit only open orders. Admins can edit any order.
 
-```rust,standalone_crate {title="src/models/order.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/resources/view_page.rs#resources/view-page/2]{meta='title="src/models/order.rs"'}
 
-use crate::models::{Order, User};
+Bring `OrderPolicy` into scope in the resource module and set `view = true`. This version omits the infolist, so View shows the order number from the form.
 
-pub struct OrderPolicy;
+::include[../../../rust/examples/shop/src/docs/resources/view_page.rs#resources/view-page/3]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263, showing its number, with an Edit button in its header."'}
 
-#[policy]
-impl OrderPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn view(_user: &User, _order: &Order) -> bool {
-        true
-    }
-
-    pub fn create(_user: &User) -> bool {
-        true
-    }
-
-    pub fn update(user: &User, order: &Order) -> bool {
-        user.is_admin() || order.status.is_open()
-    }
-
-    pub fn delete(user: &User, _order: &Order) -> Access {
-        match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin deletes an order."),
-        }
-    }
-}
-# fn main() {}
-```
-
-Then opt into it on the resource:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263, showing its number, with an Edit button in its header."}
-# use app::*;
-# use laravel::auth::policy;
-# use crate::models::User;
-# pub struct OrderPolicy;
-# #[policy]
-# impl OrderPolicy {
-#     pub fn view_any(_user: &User) -> bool { true }
-#     pub fn view(_user: &User, _order: &Order) -> bool { true }
-#     pub fn create(_user: &User) -> bool { true }
-#     pub fn update(_user: &User, _order: &Order) -> bool { true }
-#     pub fn delete(_user: &User, _order: &Order) -> bool { true }
-# }
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-
-use crate::models::Order;
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    view = true,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Without `view = true`, View follows `update`. With it, a missing policy method fails compilation. The generator's `--view` flag adds the method when generating a policy. A list row opens Edit when permitted, otherwise View when permitted.
+With that flag, a missing `view` fails compilation. Pass `--view` when generating a policy to include it. A list row opens Edit if allowed, then falls back to View if the user has [read access](../concepts/authorization.md).
 
 ## Place record operations in the header
 
-View defaults to **Edit**, subject to authorization. A custom header replaces that default:
+View offers **Edit** to users who can update the order. Defining `view_header_actions` replaces the default. Add `EditAction` explicitly to keep it beside **Packing slip**.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The View page of order 10263 with Packing slip and Edit buttons in its header."}
-# use app::*;
-use halogen::Icon;
-use halogen::action::{Actions, EditAction, UrlAction};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/view_page.rs#resources/view-page/4]{meta='title="src/admin/resources/orders.rs" preview="The View page of order 10263 with Packing slip and Edit buttons in its header."'}
 
-use crate::models::{Order, OrderPolicy};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add_url(packing_slip()).add::<EditAction>()
-    }
-
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-
-/// The order's packing slip, which the store's site renders for printing.
-fn packing_slip() -> UrlAction<Order> {
-    UrlAction::new("Packing slip")
-        .icon(Icon::Printer)
-        .url_with(|order: &Order| format!("/orders/{}/packing-slip", order.number))
-        .open_url_in_new_tab()
-}
-# fn main() {}
-```
-
-Each action checks its own authorization. Navigation actions can link elsewhere; server actions perform their normal record checks. The [action placement guide](../actions/placing-actions.md) covers header presentation.
+The `packing_slip` helper builds a `UrlAction<Order>` from the order number. Your application serves and authorizes the print route. Halogen checks each [header action](../actions/placing-actions.md) that runs on the record.
 
 ## Read without leaving the list
 
-Configure `ViewAction::in_modal()`:
+For a category list, group **View**, **Edit** and **Delete** in the row menu. Configure `ViewAction` with `in_modal()` inside `add_with`.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/resources/view_page.rs#resources/view-page/5]{meta='title="src/admin/resources/categories.rs"'}
 
-use crate::models::{Category, CategoryPolicy};
-
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    simple,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((TextColumn::new(Category::name).searchable(),))
-    }
-
-    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.group(
-            ActionGroup::new()
-                .add_with::<ViewAction>(|definition| definition.in_modal())
-                .add::<EditAction>()
-                .add::<DeleteAction>(),
-        )
-    }
-}
-# fn main() {}
-```
-
-The modal retains the same policy and infolist or read-only form. It changes presentation rather than access.
+The modal uses the same policy and displays the category name read-only. If the resource declares an infolist, the modal uses it too.
 
 ## Add related information
 
-View relation managers are read-only, keeping row **View** actions and omitting write-oriented headers and toolbars. Add widgets with `WidgetPage::View` for summaries. Use [record pages](record-pages.md) for substantial related tasks sharing sub-navigation.
+[Relation managers](relation-managers.md) on View keep row **View** actions and omit controls that write. Place a [widget](widgets.md) on `WidgetPage::View` for a summary. Give a larger task a [record page](record-pages.md) in the same sub-navigation.
 
-Test a reader who can't update the record as well as an editor. Assert that hidden entry values don't appear in page props.
-
+Test both a reader and an editor. Check the page props for values the reader shouldn't receive.
 
 ## See also
 

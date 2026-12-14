@@ -12,74 +12,43 @@ prerequisites:
 filament: Client-side tables
 ---
 
-Search and sort a small set of model records without sending a request for each local query change.
-
-Before you start, declare a model-backed resource table. Choose this mode when the collection is bounded and staff benefit from querying the loaded values immediately.
+Use `Table::client_side` when a whole catalog fits in one batch. Staff can search categories by name and sort by product count without waiting for a request on each change.
 
 ## Load records for local queries
 
-Call `Table::client_side()` in the resource’s `table` method. This category table loads its records together, including their product counts.
+In `CategoryResource`, mark the name searchable and both columns sortable. `TextColumn::count` gives the browser a number for each category. Call `client_side()` on the resulting `Table<Category>`.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/client_side.rs#tables/client-side/1]{meta='title="src/admin/resources/categories.rs"'}
 
-use crate::models::{Category, CategoryPolicy};
+The server checks [access and record scope](../concepts/authorization.md) and applies the tab and filters before sending records. Changing a tab or filter fetches records again. The browser handles global search, column search and sorting within those records. The URL keeps the query.
 
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((TextInput::new(Category::name).required(),))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table
-            .columns((
-                TextColumn::new(Category::name).sortable().searchable(),
-                TextColumn::count(Category::products).label("Products").sortable(),
-            ))
-            .client_side()
-    }
-}
-# fn main() {}
-```
-
-The server applies authorization, resource scope, filters and the active tab before sending rows. Changing a filter or tab requests another server result. Global search, column search and header sorts then operate on loaded values without a request, retaining their state in the URL.
-
-The code that searches and sorts in the browser loads in a chunk of its own. The list shows its loading placeholder until that chunk arrives, then draws the table once, already searched and sorted by the URL’s query. A link to `?search=ha` therefore never shows the unsearched records, and a row selected on the first paint stays selected.
+While the browser loads the code for local queries, the list shows a placeholder. Open `?search=ha` and the first rows you see already match the search. The table mounts once, so a selection made on first display survives.
 
 ## Match the displayed values
 
-Browser text comparisons ignore case and accents, as the server’s search folds them with `unaccent`: an input of `ha noi` matches **Hà Nội**, `zoe` matches **Zoë**, and `da nang` matches **Đà Nẵng**. Other values compare directly, including ISO 8601 dates. Search treats the complete input as one substring; it does not split terms, so `noi ha` matches nothing in **Hà Nội**.
+Search compares the complete input as one substring. It ignores case and accents, so `ha noi` matches **Hà Nội**. Reversing the words to `noi ha` misses it. Other values, including ISO 8601 dates, compare directly.
 
-Show every model column that the browser needs to search. It cannot query a server attribute absent from its returned columns. [Search a table](search.md) describes server matching when you need database text rules or indexed search.
+Include each search target in the returned columns. To search other attributes or use database indexes, choose [server search](search.md).
 
 ## Keep the collection bounded
 
-The mode uses `without_pagination()` and sends at most `MAX_CLIENT_SIDE_RECORDS`, 1,000 records per batch. `max_selectable_records` may lower that bound. If more records match, previous and next controls fetch further batches; local search and sort cover the active batch.
+`client_side()` uses `without_pagination()`. Each batch holds at most `MAX_CLIENT_SIDE_RECORDS` (1,000). You can lower the cap with `max_selectable_records`.
 
-A bounded batch does not make the complete database searchable in the browser. Choose server search when staff need to find records across a larger collection.
+If the result exceeds the cap, **Next** and **Previous** load other batches. A search in the first batch can't find a category in the second. Keep queries on the server when users need results across batches.
 
 ## Resolve rejected declarations
 
-Boot rejects groups, custom search methods, custom or mapped sort targets, searches over unshown columns and a selection cap above 1,000. Non-Contains search modes also fail boot. Cursor and infinite pagination cannot combine with the unpaginated mode.
-
-For example, a browser grouping declaration reports:
+Boot rejects grouping on a browser table. For example, adding `groups` to the category list gives this error.
 
 ```text
 CategoryResource can't group its records in the browser: remove `groups(..)` or `client_side()`
 ```
 
-Remove the incompatible declaration or use a server table. A TableSource solves a different task: presenting rows from another data service.
+Keep the search mode at `Contains`. Boot also rejects custom searches, custom or mapped sorts, absent search columns and selection limits above 1,000. Cursor and infinite pagination require a paginated table.
 
 ## Verify access and queries
 
-Use the resource’s ordinary list tests to check the loaded records and policy scope. Browser checks should cover local query changes and transitions between server batches. [Test tables](../testing/tables.md) describes list assertions.
+Use [list assertions](../testing/tables.md) to check which categories the server sends each user. In a browser, open a search URL, sort by **Products** and check that both operations stay local. Then change a filter and check which records the server returns.
 
 ## See also
 

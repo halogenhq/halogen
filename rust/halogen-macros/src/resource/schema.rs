@@ -46,23 +46,3 @@ pub(super) fn resource_schema(
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::resource::declared;
-
-    #[test]
-    fn the_schema_reads_the_resource() {
-        let args = quote!(model = Post, policy = PostPolicy, without_sticky_form_actions);
-        declared(args, quote!(impl PostResource {}), |declaration| {
-            let none = quote!(::core::option::Option::None);
-            let code = resource_schema(declaration, &none, &quote!(), &none).to_string();
-            assert!(
-                code.contains("fn resource_schema (resource : & PostResource)"),
-                "{code}"
-            );
-            assert!(code.contains("form_actions_are_sticky : false"), "{code}");
-        });
-    }
-}

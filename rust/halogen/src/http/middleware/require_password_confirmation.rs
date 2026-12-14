@@ -18,7 +18,7 @@ impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> 
             return Ok(next.run(request).await);
         };
         let session = request.session()?.clone();
-        let recent = confirmation::is_recent(&session, &user, self.0.password_confirmation_timeout)?;
+        let recent = confirmation::is_recent(&session, &user, self.0.auth.password_confirmation_timeout)?;
         confirmation::note_recent(recent);
         let visit = request.header("x-inertia").is_some() || !request.expects_json();
         let referer = request.header("referer").map(str::to_owned);

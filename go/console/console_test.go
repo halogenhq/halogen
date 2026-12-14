@@ -128,6 +128,27 @@ func TestTheResourceStubRendersGo(t *testing.T) {
 	}
 }
 
+func TestAUsersPasswordIsRequiredOnlyAsTheUserIsCreated(t *testing.T) {
+	source, err := render(t.TempDir(), "resource.go.stub", map[string]any{
+		"Package":  "admin",
+		"Module":   "app",
+		"Model":    "User",
+		"Function": "Users",
+		"Label":    "user",
+		"Fields":   []string{"form.NewTextInput(&p.Password).Password().Revealable().RequiredOn(schema.OperationCreate)"},
+		"Columns":  []string{"table.NewTextColumn(&p.Email).Searchable().Sortable()"},
+		"Schema":   true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"halogenhq.dev/halogen/schema"`, "form.NewTextInput(&p.Password).Password().Revealable().RequiredOn(schema.OperationCreate),"} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("the resource doesn't hold %s:\n%s", want, source)
+		}
+	}
+}
+
 func TestTheActionStubRendersGo(t *testing.T) {
 	for _, data := range []map[string]any{
 		{"Bulk": false, "Input": true, "InputType": "PublishInput"},

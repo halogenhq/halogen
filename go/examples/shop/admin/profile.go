@@ -8,6 +8,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -39,6 +40,6 @@ func ProfilePage() *halogen.Page[Profile, models.User] {
 				return nil, err
 			}
 
-			return halogen.NewNotification("Profile saved.").Status(halogen.StatusSuccess), nil
+			return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 		})
 }

@@ -12,235 +12,63 @@ prerequisites:
 filament: FiltersLayout
 ---
 
-Place filter controls where they support the list and choose whether changes apply immediately or as a draft.
-
-Before you start, declare a resource and its typed table as described in [Tables, queries and filters](index.md).
+Keep occasional filters behind a button and put daily filters beside the records. Choose when edits to the [filters](filter-basics.md) should refresh the list.
 
 ## Keep the filters behind the Filters button
 
-The default Dropdown layout keeps controls in a popover behind **Filters**. Its badge counts active filters. Controls sit outside the toolbar’s search and action row; phones use a bottom sheet. Set the layout explicitly in the resource’s `table` if the declaration should show this choice.
+`Table::filters_layout` defaults to `FiltersLayout::Dropdown`. This products resource spells it out for a status select and a category relationship filter. The button's badge counts active filters.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::HasOptions;
-use halogen::form::{Form, TextInput};
-use halogen::table::{FiltersLayout, SelectFilter, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, Product, ProductPolicy, ProductStatus};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((TextColumn::new(Product::name).searchable(),))
-            .filters((
-                SelectFilter::new(Product::status).options(ProductStatus::options()),
-                SelectFilter::relationship(Product::category, Category::name)
-                    .label("Category"),
-            ))
-            .filters_layout(FiltersLayout::Dropdown)
-    }
-}
-# fn main() {}
-```
+The popover keeps controls out of the search and action row. Phones open a bottom sheet.
 
 ## Put the filters beside the list
 
-Set `filters_layout` to Dropdown or Modal for a popup, AboveContent or BelowContent for inline controls, or BeforeContent or AfterContent for an aside. AboveContent, BeforeContent and AfterContent also have Collapsible variants. Collapsible layouts start open and offer **Hide filters** and **Show filters**. An aside has a Filters landmark.
+In `OrderResource`, `BeforeContentCollapsible` opens an aside before the orders. Users can select several statuses, search customers, set placement dates and check shipment status.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::HasOptions;
-use halogen::form::{Form, TextInput};
-use halogen::table::{
-    DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn,
-};
+::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/2]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((TextColumn::new(Order::number).searchable(),))
-            .filters((
-                SelectFilter::new(Order::status)
-                    .options(OrderStatus::options())
-                    .multiple(),
-                SelectFilter::relationship(Order::customer, Customer::name).searchable(),
-                DateFilter::new(Order::placed_at).label("Placed"),
-                TernaryFilter::new(Order::shipped_at).label("Shipped"),
-            ))
-            .filters_layout(FiltersLayout::BeforeContentCollapsible)
-    }
-}
-# fn main() {}
-```
+Use `AfterContent` for an aside on the other side. Both asides have a **Filters** landmark. `AboveContent` and `BelowContent` put controls inline. The two asides and the upper layout have collapsible variants. They start open and offer **Hide filters** and **Show filters**. Choose `Modal` for a dialog.
 
 ## Let the list's width decide
 
-Inline above/below layouts appear from a 48rem table container; asides appear from 56rem and occupy 20rem. Narrower containers fall back to popups and chips below the toolbar. Below 28rem, **View** includes filters before its sort, group and column controls. The active-filter count opens a sheet.
+Inline layouts need a table container at least `48rem` wide. Asides need `56rem` and take `20rem`. Below those widths the list uses popups with indicators under the toolbar.
+
+Below `28rem`, **View** places filters ahead of sorting, grouping and columns. The active count opens a sheet.
 
 ## Choose when the filters apply
 
-Inline controls normally apply changes immediately. Typed query-builder and custom-form input waits for a 500ms pause. Popovers, modals, sheets and narrow View controls collect a draft; **Apply** announces its change count and submits one visit.
+Inline choices apply immediately. Typed input in a query builder or custom form waits for a 500 ms pause. Popovers, dialogs, sheets and narrow **View** controls hold a draft. **Apply** announces how many changes it will send in one visit.
 
-Call `defer_filters()` for an Apply step on inline controls. Its opt-out, `without_deferred_filters()`, also makes popup changes apply immediately.
+In this `table` function, `Table::defer_filters` gives the inline order filters the same **Apply** step. Use `without_deferred_filters()` to apply even popup changes immediately.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{
-    DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn,
-};
-use crate::models::*;
-use halogen::HasOptions;
-
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((TextColumn::new(Order::number),))
-        .filters((
-            SelectFilter::new(Order::status).options(OrderStatus::options()),
-            DateFilter::new(Order::placed_at).label("Placed"),
-            TernaryFilter::new(Order::shipped_at).label("Shipped"),
-        ))
-        .filters_layout(FiltersLayout::AboveContent)
-        .defer_filters()
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/3]
 
 ## Arrange the filters in columns
 
-Set `filters_form_columns` to a maximum numeric count or responsive declaration. The automatic grid fits up to four 14rem columns. Popovers, sheets and asides use one; modals use two. Query builders span the grid. Labels sit above inputs except adjacent switch and checkbox labels.
+`Table::filters_form_columns` accepts a numeric maximum or responsive settings. This orders table starts with one column, switches to two at `Sm` and allows four at `Lg`.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{
-    ContainerSize, DateFilter, FiltersLayout, Responsive, SelectFilter, Table,
-    TernaryFilter, TextColumn,
-};
-use crate::models::*;
-use halogen::HasOptions;
+::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/4]
 
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((TextColumn::new(Order::number),))
-        .filters((
-            SelectFilter::new(Order::status).options(OrderStatus::options()),
-            DateFilter::new(Order::placed_at).label("Placed"),
-            TernaryFilter::new(Order::shipped_at).label("Shipped"),
-        ))
-        .filters_layout(FiltersLayout::AboveContent)
-        .filters_form_columns(
-            Responsive::new(1)
-                .at(ContainerSize::Sm, 2)
-                .at(ContainerSize::Lg, 4),
-        )
-}
-# fn main() {}
-```
+The automatic grid fits up to four `14rem` columns. Popovers, sheets and asides use one column and modals use two. Query builders span the grid. Labels sit above controls except on switches and checkboxes.
 
 ## Size the popover or the modal
 
-Use `filters_form_width` for popup width and `filters_form_max_height` for its scrollable height. Popovers default to `Width::Small` and modals to `Width::Large`, constrained by the window. Height accepts positive CSS lengths in px, rem, em, vh, dvh or svh. Invalid lengths panic while building the declaration.
+`Table::filters_form_width` defaults to `Width::Small` for a popover and `Width::Large` for a modal, within the window. The orders table uses `Width::ThreeExtraLarge` and limits the scrolling area to `70vh`.
 
-```rust,standalone_crate
-# use app::*;
-use halogen::table::{
-    DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn, Width,
-};
-use crate::models::*;
-use halogen::HasOptions;
+::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/5]
 
-fn table(table: Table<Order>) -> Table<Order> {
-    table
-        .columns((TextColumn::new(Order::number),))
-        .filters((
-            SelectFilter::new(Order::status).options(OrderStatus::options()),
-            DateFilter::new(Order::placed_at).label("Placed"),
-            TernaryFilter::new(Order::shipped_at).label("Shipped"),
-        ))
-        .filters_layout(FiltersLayout::Modal)
-        .filters_form_width(Width::ThreeExtraLarge)
-        .filters_form_max_height("70vh")
-}
-# fn main() {}
-```
+`filters_form_max_height` requires a positive length in `px`, `rem`, `em`, `vh`, `dvh` or `svh`. Invalid lengths panic during construction.
 
 ## Group the filters into grids and sections
 
-Pass named filter placements to `filters_form_schema`. `FiltersGrid` sets a column count; `FiltersSection` adds a heading, description, columns and optional collapsibility. Tuples mix up to eight parts; arrays or vectors hold one kind. Unplaced filters follow the parts; empty parts disappear. Unknown and duplicate placements fail boot.
+In `ProductResource`, `filters_form_schema` puts status, category and featured in a three-column `FiltersGrid`. A collapsible **Inventory** section holds `low_stock`. The matching `#[filter("low_stock")]` method keeps products with fewer than ten units.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::HasOptions;
-use halogen::form::{Form, TextInput};
-use halogen::table::{
-    FilterValue, FiltersGrid, FiltersLayout, FiltersSection, QueryFilter,
-    SelectFilter, Table, TernaryFilter, TextColumn, Width,
-};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/6]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, Product, ProductPolicy, ProductStatus, User};
+A tuple can mix up to eight parts. Use arrays or vectors for a single kind. `FiltersSection` accepts a heading, description and column count. Unplaced filters follow the layout. Empty parts disappear.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((TextColumn::new(Product::name).searchable(),))
-            .filters((
-                SelectFilter::new(Product::status).options(ProductStatus::options()),
-                SelectFilter::relationship(Product::category, Category::name)
-                    .label("Category"),
-                TernaryFilter::new(Product::featured),
-                QueryFilter::new("low_stock").label("Low stock").toggle(),
-            ))
-            .filters_layout(FiltersLayout::Modal)
-            .filters_form_width(Width::TwoExtraLarge)
-            .filters_form_schema((
-                FiltersGrid::new(3).filters(["status", "category", "featured"]),
-                FiltersSection::new("Inventory")
-                    .description("Reordered below 10 units.")
-                    .collapsible()
-                    .filters(["low_stock"]),
-            ))
-    }
-
-    #[filter("low_stock")]
-    fn low_stock(
-        query: Builder<Product>,
-        _user: &User,
-        _value: &FilterValue,
-    ) -> Builder<Product> {
-        query.filter(Product::stock.lt(10))
-    }
-}
-# fn main() {}
-```
+Use each declared name at most once. An unknown name or duplicate placement fails boot.
 
 ```text
 ProductResource's filters form lays out a `stock` filter, which isn't among its table's filters
@@ -249,11 +77,11 @@ ProductResource's filters form lays the `status` filter out twice
 
 ## Keep the everyday filters in view
 
-Mark frequently used restrictions `always_visible()`. Once any filter declares that option, other controls appear only while active or after **Add filter**.
+Call `always_visible()` on the filters people use most. Once one has that setting, the others appear when active or when a user chooses **Add filter**.
 
 ## Load only the filters a list uses
 
-Controls load when drawn, reserving space with placeholders. Popup triggers remain disabled during that load. Calendars, query builders, custom forms, searchable choices and Add filter load with the first list that uses them.
+The list reserves space while controls load and disables popup triggers until they're ready. Calendars, searchable choices, query builders, custom forms and **Add filter** load with the first list that needs them.
 
 ## See also
 

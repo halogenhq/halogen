@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, Infolist, ResourceRecord } from '@halogenhq/core';
+import type { Component, Infolist, ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -31,7 +31,7 @@ const infolist: Infolist = {
             component: 'Tabs',
             children: [{ component: 'Tab', key: 'more', label: 'More', children: [entry('slug', 'Slug')] }],
         },
-    ] as AnyComponent[],
+    ] as Component[],
 };
 
 beforeEach(() => {
@@ -91,7 +91,7 @@ describe('InfolistRenderer', () => {
                     placeholder: 'No comments yet',
                     children: [entry('body', 'Body')],
                 },
-            ] as AnyComponent[],
+            ] as Component[],
         };
         const record: ResourceRecord = {
             comments: [
@@ -127,7 +127,7 @@ describe('InfolistRenderer', () => {
                         },
                     ],
                 },
-            ] as AnyComponent[],
+            ] as Component[],
         };
         const record: ResourceRecord = { comments: [{ values: { body: 'First!' }, urls: {} }] };
         render(<InfolistRenderer infolist={section} record={record} entryUrls={{}} fillsPage />);

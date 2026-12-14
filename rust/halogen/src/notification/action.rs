@@ -117,7 +117,7 @@ impl NotificationAction {
         R: ModelResource,
         A: Action<R, Input = ()>,
     {
-        let index = R::index_url()?;
+        let index = R::page_url(crate::ResourcePage::Index)?;
         self.run_url = Some(format!(
             "{index}/{}/actions/{}",
             key_segment(&key.to_route_param()),

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
@@ -24,7 +23,7 @@ import (
 // field that a save must leave out or require takes VisibleWhen,
 // DisabledWhen or RequiredWhen, and a hook sets the values that they read.
 type State struct {
-	operation halogen.Operation
+	operation schema.Operation
 	values    map[string]jsontext.Value
 	patch     schema.FormStatePatch
 	probe     *bind.Probe
@@ -33,7 +32,7 @@ type State struct {
 
 // Operation returns the page that the form is on: the create page or the
 // edit page.
-func (s *State) Operation() halogen.Operation {
+func (s *State) Operation() schema.Operation {
 	return s.operation
 }
 

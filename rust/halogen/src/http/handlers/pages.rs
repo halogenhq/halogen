@@ -114,7 +114,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         .with("isProfile", panel.is_profile(TypeId::of::<P>()))
         .with("headerWidgets", header)
         .with("footerWidgets", footer);
-    if let Some(mfa) = &panel.multi_factor_authentication
+    if let Some(mfa) = &panel.auth.multi_factor_authentication
         && panel.is_profile(TypeId::of::<P>())
     {
         props.insert("multiFactorAuthentication", mfa.state(&user).await?);
@@ -167,7 +167,7 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     P::authorize_submit(&user).await?.authorize()?;
     let mut stored = None;
     let submitted = P::transaction(
-        panel.database_transactions,
+        panel.writes.database_transactions,
         Box::pin(submit(&panel, page, &user, input, &mut stored)),
     )
     .await;
@@ -179,7 +179,7 @@ pub(crate) async fn update<P: Page, I: PanelId>(
     match submitted {
         Ok(result) => {
             let (notification, redirect) = result.into_visit(&*panel)?;
-            if panel.verification.is_some() && panel.is_profile(TypeId::of::<P>()) {
+            if panel.auth.verification.is_some() && panel.is_profile(TypeId::of::<P>()) {
                 session.put(verification::SEND_LINK, true);
             }
             notification
@@ -400,14 +400,14 @@ pub(crate) mod record {
     {
         let record: Model<P> = resource
             .authorization()
-            .owner(user, key, crate::resource::RecordPage::View)
+            .owner(user, crate::ResourcePage::View(key))
             .await?
             .downcast()?;
         authorize_submit::<P>(user, &record).await?;
         let sent = input.remove("version");
         let path = record_page_path(resource.identity().slug(), key, P::SLUG);
         // The row stays locked from the check to the write, as an edit page's does.
-        let transaction = panel.database_transactions || sent.is_some();
+        let transaction = panel.writes.database_transactions || sent.is_some();
         let mut stored = None;
         let submit = async {
             // A save that came first, such as one that changed who may edit the record, is seen here.
@@ -415,9 +415,13 @@ pub(crate) mod record {
             authorize_submit::<P>(user, &record).await?;
             let data = P::mount(user, &record).await?;
             // Validating isn't saving, so a save since the page opened is no conflict yet.
-            if let (Some(sent), Some(current), None) =
-                (sent, resource.reads().record_version(&record)?, Precognition::current())
-                && sent != current
+            if let (Some(sent), Some(current), None) = (
+                sent,
+                resource
+                    .reads()
+                    .record_version(&crate::ErasedRecord::new(resource.identity().slug(), &record))?,
+                Precognition::current(),
+            ) && sent != current
             {
                 let access = page.form().schema_for(user).await?.1;
                 let (theirs, _, _) = mounted_record(page.form(), Operation::Edit, data, &access).await?;

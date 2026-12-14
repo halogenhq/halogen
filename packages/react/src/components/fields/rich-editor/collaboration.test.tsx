@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, Resource, RichEditor } from '@halogenhq/core';
+import type { Component, Resource, RichEditor } from '@halogenhq/core';
 import { COLLABORATION_UPDATED } from '@halogenhq/core';
 import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
 import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
@@ -321,7 +321,7 @@ describe('a collaborative field in a form that autosaves', () => {
                 components: [
                     { component: 'TextInput', name: 'title', label: 'Title', required: true },
                     { component: 'RichEditor', ...field },
-                ] as AnyComponent[],
+                ] as Component[],
             },
             table: {},
         } as unknown as Resource;

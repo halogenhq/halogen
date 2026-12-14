@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/date"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/internal/bind"
@@ -39,7 +38,7 @@ func formOf[M any](t testing.TB, build func(p *M) *form.Form) schema.Form {
 
 // formCase is a case of a form's corpus file: the form on the page of
 // operation, filled with record, and what the page shows.
-func formCase(name string, operation halogen.Operation, form schema.Form, record map[string]any, expect ...any) map[string]any {
+func formCase(name string, operation schema.Operation, form schema.Form, record map[string]any, expect ...any) map[string]any {
 	return map[string]any{"name": name, "operation": operation, "form": form, "record": record, "expect": expect}
 }
 
@@ -56,7 +55,7 @@ func label(label string) map[string]any { return map[string]any{"label": label} 
 var none = map[string]any{}
 
 func textInput(t testing.TB) []any {
-	withErrors := formCase("a failed save's errors, on the edit page", halogen.OperationEdit,
+	withErrors := formCase("a failed save's errors, on the edit page", schema.OperationEdit,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextInput(&p.Title).Required().HelperText("Shown in lists and feeds."),
@@ -72,7 +71,7 @@ func textInput(t testing.TB) []any {
 	}}
 
 	return []any{
-		formCase("a required input with its helper text, hint and placeholder", halogen.OperationCreate,
+		formCase("a required input with its helper text, hint and placeholder", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewTextInput(&p.Title).
 					Required().
@@ -86,7 +85,7 @@ func textInput(t testing.TB) []any {
 			none,
 			role("textbox", "Title"), text("Shown in lists and feeds."), text("Keep it short"),
 		),
-		formCase("an email, a phone number and a URL", halogen.OperationCreate,
+		formCase("an email, a phone number and a URL", schema.OperationCreate,
 			formOf(t, func(s *staff) *form.Form {
 				return form.New(
 					form.NewTextInput(&s.Email).Email().Unique(),
@@ -97,18 +96,18 @@ func textInput(t testing.TB) []any {
 			none,
 			role("textbox", "Email"), role("textbox", "Phone"), role("textbox", "Website"),
 		),
-		formCase("a password that can be revealed, and its confirmation", halogen.OperationCreate,
+		formCase("a password that can be revealed, and its confirmation", schema.OperationCreate,
 			formOf(t, func(s *staff) *form.Form {
 				return form.New(form.NewTextInput(&s.Password).
 					Password().
 					Revealable().
-					RequiredOn(halogen.OperationCreate).
+					RequiredOn(schema.OperationCreate).
 					Confirmed())
 			}),
 			none,
 			roleNamed("button", "forms.fields.password.show"),
 		),
-		formCase("a number with bounds, a step, a prefix and a suffix", halogen.OperationCreate,
+		formCase("a number with bounds, a step, a prefix and a suffix", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Fee).Numeric().MinValue(0).MaxValue(10_000).Step(0.5).Prefix("$").Suffix("USD"),
@@ -118,26 +117,26 @@ func textInput(t testing.TB) []any {
 			none,
 			role("spinbutton", "Fee"), role("spinbutton", "Reading time"), text("$"), text("USD"),
 		),
-		formCase("icons before and after the input", halogen.OperationCreate,
+		formCase("icons before and after the input", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewTextInput(&p.Slug).PrefixIcon("link").SuffixIcon("globe"))
 			}),
 			none,
 			role("textbox", "Slug"),
 		),
-		formCase("read-only, disabled and with a hidden label, on the edit page", halogen.OperationEdit,
+		formCase("read-only, disabled and with a hidden label, on the edit page", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Slug).ReadOnly(),
-					form.NewTextInput(&p.Title).DisabledOn(halogen.OperationEdit),
+					form.NewTextInput(&p.Title).DisabledOn(schema.OperationEdit),
 					form.NewTextInput(&p.Excerpt).HiddenLabel(),
-					form.NewTextInput(&p.Keywords).HiddenOn(halogen.OperationEdit),
+					form.NewTextInput(&p.Keywords).HiddenOn(schema.OperationEdit),
 				)
 			}),
 			map[string]any{"slug": "rust-in-production", "title": "Rust in production", "excerpt": "A year of Rust."},
 			role("textbox", "Slug"), role("textbox", "Title"), role("textbox", "Excerpt"),
 		),
-		formCase("conditions on the form's values", halogen.OperationEdit,
+		formCase("conditions on the form's values", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewToggle(&p.Published),
@@ -151,7 +150,7 @@ func textInput(t testing.TB) []any {
 			map[string]any{"published": true, "status": "published", "slug": "hello", "title": ""},
 			role("switch", "Published"), role("textbox", "Slug"), role("textbox", "Keywords"), role("textbox", "Excerpt"),
 		),
-		formCase("column spans and starts in a responsive grid", halogen.OperationCreate,
+		formCase("column spans and starts in a responsive grid", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title).ColumnSpanFull(),
@@ -164,7 +163,7 @@ func textInput(t testing.TB) []any {
 			none,
 			role("textbox", "Title"), role("textbox", "Slug"),
 		),
-		formCase("on the View page, read-only", halogen.OperationView,
+		formCase("on the View page, read-only", schema.OperationView,
 			formOf(t, func(p *post) *form.Form { return form.New(form.NewTextInput(&p.Title)) }),
 			map[string]any{"title": "Rust in production"},
 			role("textbox", "Title"),
@@ -174,7 +173,7 @@ func textInput(t testing.TB) []any {
 }
 
 func textarea(t testing.TB) []any {
-	return []any{formCase("a textarea with its rows, one that grows, and a default", halogen.OperationCreate,
+	return []any{formCase("a textarea with its rows, one that grows, and a default", schema.OperationCreate,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewTextarea(&p.Excerpt).Rows(3).MaxLength(300),
@@ -187,7 +186,7 @@ func textarea(t testing.TB) []any {
 }
 
 func toggle(t testing.TB) []any {
-	return []any{formCase("a toggle with its icons and colors, and one beside its label", halogen.OperationCreate,
+	return []any{formCase("a toggle with its icons and colors, and one beside its label", schema.OperationCreate,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewToggle(&p.Published).
@@ -205,7 +204,7 @@ func toggle(t testing.TB) []any {
 }
 
 func checkbox(t testing.TB) []any {
-	return []any{formCase("a checked checkbox, and one that must be accepted", halogen.OperationCreate,
+	return []any{formCase("a checked checkbox, and one that must be accepted", schema.OperationCreate,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewCheckbox(&p.Published).Default(true),
@@ -219,7 +218,7 @@ func checkbox(t testing.TB) []any {
 }
 
 func dateTimePicker(t testing.TB) []any {
-	return []any{formCase("a date and time, a date between bounds, and one without seconds in a time zone", halogen.OperationEdit,
+	return []any{formCase("a date and time, a date between bounds, and one without seconds in a time zone", schema.OperationEdit,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(
 				form.NewDateTimePicker(&p.PublishedAt).Timezone("Europe/Paris").WithoutSeconds().PrefixIcon("calendar"),
@@ -236,7 +235,7 @@ func dateTimePicker(t testing.TB) []any {
 }
 
 func hidden(t testing.TB) []any {
-	return []any{formCase("a hidden value beside a field", halogen.OperationCreate,
+	return []any{formCase("a hidden value beside a field", schema.OperationCreate,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewHidden(&p.AuthorID).Default(3), form.NewTextInput(&p.Title))
 		}),
@@ -247,7 +246,7 @@ func hidden(t testing.TB) []any {
 
 func fieldState(t testing.TB) []any {
 	return []any{
-		formCase("fields that derive their value in uppercase, trimmed or from a template over other fields", halogen.OperationCreate,
+		formCase("fields that derive their value in uppercase, trimmed or from a template over other fields", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title),
@@ -260,7 +259,7 @@ func fieldState(t testing.TB) []any {
 			none,
 			role("textbox", "Title"), role("textbox", "Category"), role("textbox", "Slug"), role("textbox", "Excerpt"), role("textbox", "Keywords"),
 		),
-		formCase("a field that keeps its value while a condition hides it", halogen.OperationEdit,
+		formCase("a field that keeps its value while a condition hides it", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewToggle(&p.Published),

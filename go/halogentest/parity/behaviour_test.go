@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 	"halogenhq.dev/halogen/schema"
@@ -23,7 +22,7 @@ func init() {
 
 func fieldPresentation(t testing.TB) []any {
 	return []any{
-		formCase("a required field's mark, its Markdown hint in a color with a tooltip on its icon, and its Markdown helper text", halogen.OperationCreate,
+		formCase("a required field's mark, its Markdown hint in a color with a tooltip on its icon, and its Markdown helper text", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewTextInput(&p.Title).
 					Required().
@@ -37,7 +36,7 @@ func fieldPresentation(t testing.TB) []any {
 			none,
 			role("textbox", "Title"), text("*"), text("required"), text("https://"), role("link", "the style guide"),
 		),
-		formCase("a required field without its mark, a slot after a label and a character count under an input", halogen.OperationEdit,
+		formCase("a required field without its mark, a slot after a label and a character count under an input", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Slug).
@@ -50,7 +49,7 @@ func fieldPresentation(t testing.TB) []any {
 			map[string]any{"slug": "rust-in-production", "excerpt": "What a year of Rust services taught us."},
 			role("textbox", "Slug"), text("Public"), role("textbox", "Excerpt"), text("39 / 160"),
 		),
-		formCase("a section whose fields' labels sit beside their inputs, and a field whose label does", halogen.OperationCreate,
+		formCase("a section whose fields' labels sit beside their inputs, and a field whose label does", schema.OperationCreate,
 			formOf(t, func(s *staff) *form.Form {
 				return form.New(
 					form.NewSection("Contact").
@@ -67,7 +66,7 @@ func fieldPresentation(t testing.TB) []any {
 
 func conditions(t testing.TB) []any {
 	return []any{
-		formCase("fields shown by comparisons with values and other fields, by their text and by how many items a list holds", halogen.OperationEdit,
+		formCase("fields shown by comparisons with values and other fields, by their text and by how many items a list holds", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title),
@@ -99,7 +98,7 @@ func conditions(t testing.TB) []any {
 
 func liveFields(t testing.TB) []any {
 	return []any{
-		formCase("fields that send their state as it changes, once the user leaves them, and once typing stops", halogen.OperationCreate,
+		formCase("fields that send their state as it changes, once the user leaves them, and once typing stops", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				fillSlug := func(_ context.Context, state *form.State) error {
 					title, _ := state.Get(&p.Title)
@@ -123,7 +122,7 @@ func liveFields(t testing.TB) []any {
 
 func selectParents(t testing.TB) []any {
 	return []any{
-		formCase("options that follow the values of two other fields", halogen.OperationCreate,
+		formCase("options that follow the values of two other fields", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewSelect(&p.Status).Options(form.Option("draft", "Draft"), form.Option("published", "Published")),

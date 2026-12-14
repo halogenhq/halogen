@@ -13,137 +13,57 @@ prerequisites:
 filament: Field visibility and authorization
 ---
 
-Use policy abilities to decide which field values a user receives and which submitted values may change.
-
-Before you start, define the [policy abilities](../concepts/authorization.md) for the panel user and distinguish visibility from edit access.
+Give staff read access to an order's status while reserving manual changes for admins. Choose a [policy ability](../concepts/authorization.md) according to whether a denied user may see the value.
 
 ## Let only some users change a field
 
-Use `editable_for` to keep a denied field visible and read-only. The ability accepts the panel user and returns `bool` or `Access`, synchronously or asynchronously. Halogen checks it for page construction and save. Denied fields skip validation and writes, including Create defaults. Supply required create values through model defaults, hooks or server assignments.
+`sets_status` takes `&User` and returns `user.is_admin()`. `OrderResource` uses it twice. `ToggleButtons::editable_for` keeps status visible to staff, while `DateTimePicker::visible_for` omits the shipping date for them.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{DateTimePicker, Form, TextInput, ToggleButtons};
-use halogen::table::{Table, TextColumn};
-use halogen::{HasColor, HasIcon, HasOptions};
+::include[../../../rust/examples/shop/src/docs/forms/field_authorization.rs#forms/field-authorization/1]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+The status choices, colours and icons come from `OrderStatus` through `HasOptions`, `HasColor` and `HasIcon`. The ability can return `bool` or `Access` and can run asynchronously. Halogen checks it when building the page and again on save.
 
-/// Whether the user sets an order's status by hand, rather than with its actions.
-fn sets_status(user: &User) -> bool {
-    user.is_admin()
-}
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((
-            TextInput::new(Order::number).prefix("#").required().max_length(20),
-            ToggleButtons::new(Order::status)
-                .options(OrderStatus::options())
-                .colors(OrderStatus::colors())
-                .icons(OrderStatus::icons())
-                .default(OrderStatus::Pending)
-                .editable_for(sets_status),
-            DateTimePicker::new(Order::shipped_at).visible_for(sets_status),
-        ))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
+A denied field skips validation and assignment, including its Create default. If the record needs a status for every user, supply it through the model, a hook or a server assignment.
 
 ## Show a field to some users
 
-Use `visible_for` when denied users must receive neither the field nor its value. This covers Create, Edit, View, simple-resource modals, option forms and URL prefill. Direct submissions cannot restore the omitted field’s write access. A field default may satisfy boot coverage without supplying a value for a user denied access; use server assignment where the column must always be filled.
+Use `visible_for` when the value itself is private. This `Form<Order>` adds only the shipping date. Users who fail `sets_status` receive neither the picker nor its value.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::DateTimePicker;
-use crate::models::{Order, User};
-# fn sets_status(user: &User) -> bool { user.is_admin() }
-# fn main() { let _ =
-DateTimePicker::new(Order::shipped_at).visible_for(sets_status)
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/field_authorization.rs#forms/field-authorization/2]{meta='title="src/admin/resources/orders.rs"'}
+
+The restriction applies on Create, Edit and View, in simple-resource modals and option forms, and during URL prefill. Supplying the key directly doesn't grant access.
 
 ## Hide a group of fields from some users
 
-Attach `visible_for` to a layout to omit its children and their values together. Sections, grids, groups, fieldsets, fused groups, flex layouts, tabs and wizard steps support this restriction. Their child fields also stay out of validation and writes when the layout is denied.
+Put `Section::visible_for` on **Status** to restrict both the status buttons and shipping date. Halogen excludes all children of a denied layout from the page, validation and writes.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{DateTimePicker, Section, ToggleButtons};
-use halogen::HasOptions;
-use crate::models::{Order, OrderStatus, User};
-# fn sets_status(user: &User) -> bool { user.is_admin() }
-# fn main() { let _ =
-Section::new("Status").visible_for(sets_status).schema((
-    ToggleButtons::new(Order::status)
-        .options(OrderStatus::options())
-        .default(OrderStatus::Pending),
-    DateTimePicker::new(Order::shipped_at),
-))
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/field_authorization.rs#forms/field-authorization/3]{meta='title="src/admin/resources/orders.rs"'}
+
+You can also restrict a grid, group, fieldset, fused group, flex layout, tab or wizard step.
 
 ## Set a value the user never chooses
 
-`Hidden::fill_on_create` computes the column from the creating user on the server. No page exposes it and submitted input cannot override it. Edit preserves the assignment. The user closure must match the panel’s user type or create returns a server error. Display the value with a separate read-only field hidden on Create if needed; `Hidden::new` carries user-controlled input.
+`Hidden::fill_on_create` assigns `Order::placed_at` on the server. The callback accepts the panel's `&User` and uses the clock for the timestamp.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::Hidden;
-use crate::models::{Order, User};
-# fn main() { let _ =
-Hidden::fill_on_create(Order::placed_at, |_: &User| laravel::now().timestamp())
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/field_authorization.rs#forms/field-authorization/4]{meta='title="src/admin/resources/orders.rs"'}
+
+The assignment exposes no input. A submitted timestamp can't replace it, and Edit preserves it. A different user type causes a server error on Create. Use a separate read-only field outside Create to display the time. An ordinary [hidden input](hidden.md) carries client data.
 
 ## Lock a form
 
-Return a reason from `form_locked` to lock a stored record’s form. Edit and simple-resource modals show the reason and omit save controls, the save shortcut and autosave. An otherwise-authorized update returns `409` with that reason before validation or writes. The decision is rechecked while the transaction holds the record lock. The hook may be async and consult the user; deletion and record actions retain their own access checks.
+Return an `Option<String>` from `form_locked` to explain why an order can't change. This resource returns a reason for `OrderStatus::Delivered` and `None` for other statuses.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/forms/field_authorization.rs#forms/field-authorization/5]{meta='title="src/admin/resources/orders.rs"'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+Edit and simple-resource modals show the reason and remove save controls, shortcuts and autosave. An authorized update on a locked form returns `409` before validation. Halogen rechecks the decision under the record lock in the transaction.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).prefix("#").required(),))
-    }
-
-    /// A delivered order stays as the customer received it.
-    fn form_locked(order: &Order, _user: &User) -> Option<String> {
-        (order.status == OrderStatus::Delivered)
-            .then(|| "This order has been delivered, so it can't change.".to_owned())
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
+The hook can run asynchronously and inspect the user. Delete and record actions have separate access checks.
 
 ## What the server enforces
 
-A denied visibility ability removes values from page props. Denied editing, operation hiding, disabling and read-only settings exclude values from writes. Expression-hidden fields write only when `dehydrated_when_hidden` explicitly keeps them. These rules apply to direct requests and to fields inside list items. Live hooks expose only visible state and patch only editable fields; server form actions also require the page’s save authorization.
+Use an ability to keep data out of page props. [Expressions](expressions.md) react to values the browser already holds. `dehydrated_when_hidden` can retain an expression-hidden value, but can't override a denial, operation restriction or disabled or read-only field.
+
+The same checks apply to list items. Live hooks read visible state and can change only editable fields. Server form actions require the page's save authorization.
 
 ## See also
 

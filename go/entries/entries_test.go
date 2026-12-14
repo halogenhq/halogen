@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
@@ -203,14 +202,14 @@ func TestALazySectionKeysItsEntriesByItsHeading(t *testing.T) {
 
 func TestAnEntryInsideALayoutHidesOnItsPages(t *testing.T) {
 	probe, p := bind.NewProbe[post]()
-	bound, err := form.New(form.NewSection("Stats").HiddenOn(halogen.OperationCreate).Schema(
-		entries.NewTextEntry(&p.Title).HiddenOn(halogen.OperationEdit),
+	bound, err := form.New(form.NewSection("Stats").HiddenOn(schema.OperationCreate).Schema(
+		entries.NewTextEntry(&p.Title).HiddenOn(schema.OperationEdit),
 	)).BindForm(probe)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if entry := bound.Entries[0]; !entry.IsHiddenOn(halogen.OperationCreate) || !entry.IsHiddenOn(halogen.OperationEdit) || entry.IsHiddenOn(halogen.OperationView) {
+	if entry := bound.Entries[0]; !entry.IsHiddenOn(schema.OperationCreate) || !entry.IsHiddenOn(schema.OperationEdit) || entry.IsHiddenOn(schema.OperationView) {
 		t.Fatalf("the entry hides on %v", entry.HiddenOn)
 	}
 }

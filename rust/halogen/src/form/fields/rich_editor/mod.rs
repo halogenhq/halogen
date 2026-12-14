@@ -22,10 +22,10 @@ pub(crate) use self::sanitize::{
 };
 use self::sanitize::{attach, attachment_ids, sanitize};
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
-use crate::branding::css_length;
 use crate::form::{Field, field, json_schema};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, RichContent};
+use crate::panel::css_length;
 use crate::rich_content::{Block, BlockType, CustomBlock, MentionSearch, Mentions, markdown};
 use crate::schema::{self, Icon, RichEditorTool};
 use crate::url::SCHEMES;

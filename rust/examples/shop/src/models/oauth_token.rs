@@ -4,7 +4,8 @@ use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
 
-/// An OAuth access token and its refresh token, with which an AI client acts as a member of staff.
+/// An OAuth access token and its refresh token, with which an AI client acts as a member
+/// of staff.
 #[model(table = "halogen_oauth_tokens")]
 pub struct OauthToken {
     pub id: Ulid,

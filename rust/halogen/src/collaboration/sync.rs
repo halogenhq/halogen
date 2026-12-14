@@ -211,7 +211,11 @@ pub(crate) async fn join<'a, U: PanelUser>(
     record: &str,
     field: &str,
 ) -> laravel::Result<(&'a dyn PanelDrafts, Arc<dyn Resource<U>>, String)> {
-    let drafts = panel.collaboration_drafts.as_ref().ok_or_else(|| laravel::abort(404))?;
+    let drafts = panel
+        .features
+        .collaboration_drafts
+        .as_ref()
+        .ok_or_else(|| laravel::abort(404))?;
     let resource = panel.resource_at(user, slug).await?;
     let fields = resource.schema().form_fields();
     let editor = fields
@@ -295,7 +299,7 @@ pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Re
         return;
     };
     laravel::context::forget_hidden(ATTACHED);
-    let Some(drafts) = &panel.collaboration_drafts else {
+    let Some(drafts) = &panel.features.collaboration_drafts else {
         return;
     };
     let key = key_text(&saved.model_key);

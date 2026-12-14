@@ -1,0 +1,223 @@
+//! The panel's own files: the uploads that wait for a save, and the files of queued exports and
+//! imports, on a private disk.
+
+use laravel::auth::Authenticatable;
+use laravel::config::Config;
+use laravel::config::filesystems::{DiskConfig, Filesystems};
+use laravel::time::{Span, SpanTotal, Unit};
+use serde::Serialize;
+
+use super::{AnyPanel, Panel};
+use crate::import::Importer;
+use crate::panel_id::PanelId;
+
+/// How long the files of queued exports and imports stay unless the panel sets it: a week.
+const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
+
+#[derive(Clone)]
+pub(crate) struct Files {
+    /// The bytes of the uploads that one user's saves haven't taken yet, at most.
+    pub(crate) max_pending_upload_bytes: Option<u64>,
+    /// The disk of the panel's own files, or else the default disk.
+    pub(crate) disk: Option<String>,
+    /// How many seconds the files of queued exports and imports stay.
+    pub(crate) exports_retention: i64,
+    pub(crate) allows_public_disk: bool,
+}
+
+impl Default for Files {
+    fn default() -> Self {
+        Self {
+            max_pending_upload_bytes: None,
+            disk: None,
+            exports_retention: EXPORTS_RETENTION_SECONDS,
+            allows_public_disk: false,
+        }
+    }
+}
+
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+    /// Refuses an upload, with a `422` on the file, once the uploads that one user's saves haven't
+    /// taken yet would hold more than `bytes`. Without it, the per-user throttle of 60 uploads a
+    /// minute and each field's `max_size_kb` bound them.
+    pub fn max_pending_upload_bytes(mut self, bytes: u64) -> Self {
+        self.checks.sets("max_pending_upload_bytes");
+        self.files.max_pending_upload_bytes = Some(bytes);
+        self
+    }
+
+    /// Keeps the panel's own files on the disk named `disk`, as `config/filesystems` configures it,
+    /// rather than on the default disk: the uploads that wait for a save, and the files of the exports
+    /// and imports whose `file_disk` names no other. The panel serves them only through its own
+    /// authorized downloads, so the disk must be private: the panel fails to boot when it isn't
+    /// configured, or when anyone may download its files, as from the `public` disk, a local disk
+    /// marked `public()` or a public Laravel Cloud bucket, unless
+    /// [`allow_public_files_disk`](Self::allow_public_files_disk). An S3 bucket's policy, which the
+    /// panel can't read, decides whether its files are public.
+    ///
+    /// `halogen:prune`, which the application schedules, deletes the stale files.
+    pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
+        self.checks.sets("files_disk");
+        self.files.disk = Some(disk.into());
+        self
+    }
+
+    /// Keeps the files of queued exports and imports, the downloads that their notifications link to
+    /// and the rows that an import failed on, for `retention`, in days of 24 hours or shorter units,
+    /// as in `.exports_retention(30.days())`, rather than for a week. A download of an older file
+    /// answers that it expired, even before `halogen:prune` deletes it.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, or counts months or years, whose length varies, so that the
+    /// panel fails to build.
+    #[track_caller]
+    pub fn exports_retention(mut self, retention: Span) -> Self {
+        let seconds = retention
+            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
+            .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
+        assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
+        self.checks.sets("exports_retention");
+        self.files.exports_retention = seconds as i64;
+        self
+    }
+
+    /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
+    /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
+    /// the records they may list and the rows their imports failed on. Only for a disk whose public
+    /// URLs nobody can guess or list.
+    pub fn allow_public_files_disk(mut self) -> Self {
+        self.files.allows_public_disk = true;
+        self
+    }
+}
+
+/// With the application's final `config`, the disks of the panel's files that aren't configured or
+/// are public.
+pub(crate) fn problems<U>(panel: &AnyPanel<U>, config: Option<&Config>) -> Vec<String> {
+    config.map_or_else(Vec::new, |config| disk_problems(panel, &config.filesystems))
+}
+
+/// The disks of the panel's files that `filesystems` doesn't configure, and those that are public
+/// while the panel doesn't [allow it](Panel::allow_public_files_disk): its own, which defaults to
+/// the default disk, and those that its resources' exports and imports name.
+fn disk_problems<U>(panel: &AnyPanel<U>, filesystems: &Filesystems) -> Vec<String> {
+    let mut disks = vec![(
+        "the panel's files disk".to_owned(),
+        panel.files.disk.as_deref().unwrap_or(&filesystems.default),
+    )];
+    for resource in &panel.resources {
+        if let Some(disk) = resource.exports().and_then(|exports| exports.export_file_disk()) {
+            disks.push((
+                format!("the `{}` resource's export file disk", resource.identity().slug()),
+                disk,
+            ));
+        }
+        if let Some(disk) = resource
+            .imports()
+            .and_then(|imports| imports.importer())
+            .and_then(Importer::file_disk)
+        {
+            disks.push((
+                format!("the `{}` resource's import file disk", resource.identity().slug()),
+                disk,
+            ));
+        }
+    }
+    let mut problems = Vec::new();
+    for (owner, name) in disks {
+        if !filesystems.disks.contains_key(name) {
+            problems.push(format!(
+                "{owner} is `{name}`, which the `filesystems` configuration doesn't have: add the disk, or name \
+                 another"
+            ));
+        } else if !panel.files.allows_public_disk && is_public_disk(filesystems, name, 0) {
+            problems.push(format!(
+                "{owner} is `{name}`, a public disk, from which anyone with a file's URL would download the users' \
+                 uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with \
+                 `Panel::allow_public_files_disk`"
+            ));
+        }
+    }
+    problems
+}
+
+/// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked
+/// `public()`, a Laravel Cloud bucket with a public URL, or a read-through disk over one. An S3
+/// bucket's policy, which the panel can't read, decides for its files.
+fn is_public_disk(filesystems: &Filesystems, name: &str, depth: usize) -> bool {
+    // A read-through disk that reads through itself, however far, would never end.
+    if depth > filesystems.disks.len() {
+        return false;
+    }
+    match filesystems.disks.get(name) {
+        Some(DiskConfig::Local(disk)) => disk.public,
+        Some(DiskConfig::LaravelCloud(disk)) => disk.public_url.is_some(),
+        Some(DiskConfig::ReadThrough(disk)) => {
+            is_public_disk(filesystems, &disk.primary, depth + 1)
+                || is_public_disk(filesystems, &disk.fallback, depth + 1)
+        }
+        Some(DiskConfig::S3(_)) | None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Panel;
+    use crate::panel::tests::User;
+
+    #[test]
+    fn a_public_files_disk_fails_the_boot_without_its_opt_in() {
+        use laravel::config::filesystems::{LocalDisk, ReadThroughDisk};
+
+        let mut filesystems = Filesystems::default();
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert!(disk_problems(&panel(), &filesystems).is_empty(), "`local` is private");
+
+        let problems = disk_problems(&panel().files_disk("public"), &filesystems);
+        assert_eq!(problems.len(), 1);
+        assert!(
+            problems[0].starts_with("the panel's files disk is `public`, a public disk"),
+            "{problems:?}"
+        );
+        assert!(disk_problems(&panel().files_disk("public").allow_public_files_disk(), &filesystems).is_empty());
+
+        filesystems.default = "public".into();
+        assert_eq!(
+            disk_problems(&panel(), &filesystems).len(),
+            1,
+            "the default disk is public"
+        );
+
+        filesystems.add_disk("mirror", ReadThroughDisk::new("documents", "public"));
+        filesystems.add_disk("documents", LocalDisk::new("storage/app/documents"));
+        let problems = disk_problems(&panel().files_disk("mirror"), &filesystems);
+        assert_eq!(problems.len(), 1, "a read-through disk over a public one is public");
+
+        let problems = disk_problems(&panel().files_disk("archive"), &filesystems);
+        assert!(
+            problems[0].contains("which the `filesystems` configuration doesn't have"),
+            "{problems:?}"
+        );
+
+        filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
+        assert!(disk_problems(&panel().files_disk("loop"), &filesystems).is_empty());
+    }
+
+    #[test]
+    fn the_exports_retention_is_a_fixed_and_positive_length() {
+        use std::panic::{AssertUnwindSafe, catch_unwind};
+
+        use laravel::time::ToSpan;
+
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert_eq!(panel().files.exports_retention, 7 * 86_400, "a week unless set");
+        assert_eq!(panel().exports_retention(36.hours()).files.exports_retention, 36 * 3600);
+        assert_eq!(panel().exports_retention(2.days()).files.exports_retention, 2 * 86_400);
+        for retention in [1.month(), 0.days(), (-1).days()] {
+            let built = catch_unwind(AssertUnwindSafe(|| panel().exports_retention(retention)));
+            assert!(built.is_err(), "{retention}");
+        }
+    }
+}

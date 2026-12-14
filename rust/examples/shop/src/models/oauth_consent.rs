@@ -4,7 +4,8 @@ use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
 
-/// What a member of staff, or their organization's identity provider, lets an AI client do as them.
+/// What a member of staff, or their organization's identity provider, lets an AI client
+/// do as them.
 #[model(table = "halogen_oauth_consents")]
 pub struct OauthConsent {
     pub id: Ulid,

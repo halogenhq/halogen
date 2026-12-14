@@ -12,9 +12,9 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -40,7 +40,7 @@ type Definition[M, I any] struct {
 	deselect             bool
 	inModal              bool
 	rateLimit            *rate.Limit
-	rateLimited          func(wait time.Duration) *halogen.Notification
+	rateLimited          func(wait time.Duration) Notification
 	requiresVersion      bool
 	downloads            bool
 	keyBindings          []KeyBinding
@@ -163,12 +163,12 @@ func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
 // the toast that notification returns, from how long the user waits before
 // the next run, in place of the panel's "Too many attempts":
 //
-//	d.RateLimit(rate.PerDay(3)).RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
+//	d.RateLimit(rate.PerDay(3)).RateLimitedNotificationFunc(func(wait time.Duration) action.Notification {
 //		return halogen.NewNotification("Three test emails a day").
 //			Body(fmt.Sprintf("Send the next one in %d hours.", int(math.Ceil(wait.Hours())))).
-//			Status(halogen.StatusWarning)
+//			Status(schema.StatusWarning)
 //	})
-func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait time.Duration) *halogen.Notification) *Definition[M, I] {
+func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait time.Duration) Notification) *Definition[M, I] {
 	d.rateLimited = notification
 
 	return d
@@ -323,8 +323,8 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.name != "" {
 		name = d.name
 	}
-	if !halogen.IsKebab(name) {
-		return nil, fmt.Errorf("the action's name %q isn't in kebab case: set one with Name, such as %q", name, halogen.Kebab(name))
+	if !names.IsKebab(name) {
+		return nil, fmt.Errorf("the action's name %q isn't in kebab case: set one with Name, such as %q", name, names.Kebab(name))
 	}
 	action := &bind.Action{
 		Schema: schema.Action{
@@ -344,7 +344,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.rateLimit != nil {
 		action.RateLimit = &bind.RateLimit{Limit: *d.rateLimit}
 		if notification := d.rateLimited; notification != nil {
-			action.RateLimit.Notification = func(ctx context.Context, wait time.Duration) error { return notification(wait).Send(ctx) }
+			action.RateLimit.Notification = func(wait time.Duration) schema.Notification { return notification(wait).Toast() }
 		}
 	} else if d.rateLimited != nil {
 		problems = append(problems, fmt.Errorf("the %s action has a RateLimitedNotificationFunc but no rate limit to go over: set its RateLimit", name))
@@ -404,7 +404,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
-	return halogen.Kebab(bind.TypeName(TypeOf(action)))
+	return names.Kebab(bind.TypeName(TypeOf(action)))
 }
 
 // TypeOf returns the type of action, a value or a pointer to one, which an

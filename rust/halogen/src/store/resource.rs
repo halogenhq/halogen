@@ -8,7 +8,7 @@
 //! holds a client or a disk registers once, as a `#[singleton]`. A store has no transaction: each of
 //! its calls is a write of its own, and a bulk action runs on the records one at a time.
 
-use std::any::{Any, TypeId};
+use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::future::Future;
 
@@ -30,10 +30,10 @@ use crate::form::{Field, FieldAccess, FileRules, Form, FormData, ItemKeys, Opera
 use crate::http::PanelUser;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
-use crate::relation_manager::{ModelQuery, Owner, RelationManager};
+use crate::relation_manager::{ModelQuery, RelationManager};
 use crate::resource::{
-    Abilities, BoxFuture, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders, RecordOptions,
-    RecordPage, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
+    Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
+    RecordOptions, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
 };
 use crate::resource::{
     ResourceActions, ResourceActivityLog, ResourceAuthorization, ResourceIdentity, ResourceNavigation, ResourceReads,
@@ -765,12 +765,16 @@ impl<R: StoreResource> ResourceIdentity<R::User> for R {
         false
     }
 
-    fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
-        let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
+    fn record_title(&self, record: &ErasedRecord<'_>) -> laravel::Result<String> {
+        let record = record.downcast_ref::<R::Model>()?;
         match self.parts().title_of(record)? {
             Some(title) => Ok(title),
             None => record_key(record),
         }
+    }
+
+    fn record_key(&self, record: &ErasedRecord<'_>) -> laravel::Result<Value> {
+        key_value(record.downcast_ref::<R::Model>()?)
     }
 
     fn cluster(&self) -> Option<ClusterInfo> {
@@ -1261,9 +1265,9 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
         })
     }
 
-    fn delete_model<'a>(&'a self, user: &'a R::User, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
+    fn delete_model<'a>(&'a self, user: &'a R::User, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
-            let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
+            let record = record.downcast_ref::<R::Model>()?;
             let store = laravel::resolve::<R::Store>().await?;
             store.delete(&record_key(record)?, user).await
         })
@@ -1289,23 +1293,27 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
         self.parts().declaration.pages.create
     }
 
-    fn owner<'a>(&'a self, user: &'a R::User, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner> {
+    fn owner<'a>(&'a self, user: &'a R::User, page: ResourcePage<'a, str>) -> BoxFuture<'a, ErasedRecord<'static>> {
         Box::pin(async move {
+            let (key, ability) = match page {
+                ResourcePage::Edit(key) => (key, RecordAbility::Update),
+                ResourcePage::View(key) => (key, RecordAbility::View),
+                ResourcePage::Index | ResourcePage::Create => return Err(laravel::abort(404)),
+            };
             let store = laravel::resolve::<R::Store>().await?;
             let record = find::<R>(&store, user, key).await?;
-            let ability = match page {
-                RecordPage::Edit => RecordAbility::Update,
-                RecordPage::View => RecordAbility::View,
-            };
             R::check(user, &record, ability).await?.authorize()?;
-            Ok(Owner::new(record))
+            Ok(ErasedRecord::owned(&self.parts().labels.slug, record))
         })
     }
 
-    fn record<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Owner> {
+    fn record<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, ErasedRecord<'static>> {
         Box::pin(async move {
             let store = laravel::resolve::<R::Store>().await?;
-            Ok(Owner::new(find::<R>(&store, user, key).await?))
+            Ok(ErasedRecord::owned(
+                &self.parts().labels.slug,
+                find::<R>(&store, user, key).await?,
+            ))
         })
     }
 
@@ -1318,11 +1326,11 @@ impl<R: StoreResource> ResourceAuthorization<R::User> for R {
     fn access<'a>(
         &'a self,
         user: &'a R::User,
-        record: &'a (dyn Any + Send + Sync),
+        record: &'a ErasedRecord<'a>,
         ability: RecordAbility,
     ) -> BoxFuture<'a, Access> {
         Box::pin(async move {
-            let record = record.downcast_ref::<R::Model>().ok_or_else(|| laravel::abort(500))?;
+            let record = record.downcast_ref::<R::Model>()?;
             R::check(user, record, ability).await
         })
     }
@@ -1725,17 +1733,10 @@ pub fn url<R: StoreResource, P: crate::PanelId>(page: ResourcePage<'_, str>) -> 
 
 /// The URL of `page` of the store-backed resource `R` in the request's panel, or else in the panel
 /// [`Admin`](crate::Admin), which a run's redirect follows.
-pub fn current_url<R: StoreResource>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
+pub fn page_url<R: StoreResource>(page: ResourcePage<'_, R::Model>) -> laravel::Result<String> {
+    let mut key = String::new();
+    let page = page.by_route_key(&mut key, record_key)?;
     crate::resource_url::current_url::<R::User, str>(page, &R::labels().slug, false)
-}
-
-/// The URL of `page` of `record`, a record of the store-backed resource `R`, in the request's panel.
-pub fn record_url<R: StoreResource>(record: &R::Model, page: RecordPage) -> laravel::Result<String> {
-    let key = record_key(record)?;
-    current_url::<R>(match page {
-        RecordPage::Edit => ResourcePage::Edit(&key),
-        RecordPage::View => ResourcePage::View(&key),
-    })
 }
 
 /// The names that a store-backed resource derives from its record's type, `M`, by its declared

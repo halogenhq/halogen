@@ -14,14 +14,13 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/validation"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/schema"
 )
 
 // operations are the pages a form is on.
-var operations = []halogen.Operation{halogen.OperationCreate, halogen.OperationEdit, halogen.OperationView}
+var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit, schema.OperationView}
 
 // field is what every field shares: the column it writes, its label, the
 // pages it shows and requires a value on, its place in the grid, its
@@ -37,11 +36,11 @@ type field[F any] struct {
 	label               string
 	labelKey            *i18n.Label
 	required            bool
-	requiredOn          []halogen.Operation
+	requiredOn          []schema.Operation
 	disabled            bool
-	disabledOn          []halogen.Operation
-	hiddenOn            []halogen.Operation
-	visibleOn           []halogen.Operation
+	disabledOn          []schema.Operation
+	hiddenOn            []schema.Operation
+	visibleOn           []schema.Operation
 	readOnly            bool
 	placeholder         string
 	placeholderKey      *i18n.Label
@@ -121,8 +120,8 @@ func (f *field[F]) Required() F {
 // RequiredOn requires a value on the pages of operations alone, such as a
 // password that the edit page may leave as it is:
 //
-//	form.NewTextInput(&u.Password).Password().RequiredOn(halogen.OperationCreate)
-func (f *field[F]) RequiredOn(operations ...halogen.Operation) F {
+//	form.NewTextInput(&u.Password).Password().RequiredOn(schema.OperationCreate)
+func (f *field[F]) RequiredOn(operations ...schema.Operation) F {
 	f.requiredOn = appendNew(f.requiredOn, operations...)
 
 	return f.self
@@ -158,7 +157,7 @@ func (f *field[F]) Disabled() F {
 }
 
 // DisabledOn disables the field on the pages of operations alone.
-func (f *field[F]) DisabledOn(operations ...halogen.Operation) F {
+func (f *field[F]) DisabledOn(operations ...schema.Operation) F {
 	f.disabledOn = appendNew(f.disabledOn, operations...)
 
 	return f.self
@@ -174,7 +173,7 @@ func (f *field[F]) DisabledWhen(expression *Expression) F {
 
 // HiddenOn hides the field on the pages of operations, where the panel never
 // writes it.
-func (f *field[F]) HiddenOn(operations ...halogen.Operation) F {
+func (f *field[F]) HiddenOn(operations ...schema.Operation) F {
 	f.hiddenOn = appendNew(f.hiddenOn, operations...)
 
 	return f.self
@@ -182,7 +181,7 @@ func (f *field[F]) HiddenOn(operations ...halogen.Operation) F {
 
 // VisibleOn shows the field on the pages of operations alone, and hides it
 // on the others, as HiddenOn does. Each call adds to the earlier ones.
-func (f *field[F]) VisibleOn(operations ...halogen.Operation) F {
+func (f *field[F]) VisibleOn(operations ...schema.Operation) F {
 	f.visibleOn = appendNew(f.visibleOn, operations...)
 
 	return f.self
@@ -477,10 +476,10 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 			}
 		}
 	}
-	required := !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
+	required := !slices.ContainsFunc(operations, func(operation schema.Operation) bool {
 		return !slices.Contains(requiredOn, operation)
 	})
-	disabled := f.disabled || !slices.ContainsFunc(operations, func(operation halogen.Operation) bool {
+	disabled := f.disabled || !slices.ContainsFunc(operations, func(operation schema.Operation) bool {
 		return !slices.Contains(f.disabledOn, operation)
 	})
 	base := schema.FieldBase{
@@ -631,8 +630,8 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 
 // hiddenOnAll returns the operations whose pages hide the field, by its
 // HiddenOn and its VisibleOn, in the order of operations.
-func (f *field[F]) hiddenOnAll() []halogen.Operation {
-	var hidden []halogen.Operation
+func (f *field[F]) hiddenOnAll() []schema.Operation {
+	var hidden []schema.Operation
 	for _, operation := range operations {
 		if slices.Contains(f.hiddenOn, operation) || (len(f.visibleOn) > 0 && !slices.Contains(f.visibleOn, operation)) {
 			hidden = append(hidden, operation)
@@ -699,7 +698,7 @@ func valueType(t reflect.Type) reflect.Type {
 }
 
 // appendNew appends the operations that list doesn't hold yet.
-func appendNew(list []halogen.Operation, operations ...halogen.Operation) []halogen.Operation {
+func appendNew(list []schema.Operation, operations ...schema.Operation) []schema.Operation {
 	for _, operation := range operations {
 		if !slices.Contains(list, operation) {
 			list = append(list, operation)

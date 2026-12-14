@@ -1,6 +1,6 @@
 ---
 title: "Changelog"
-description: Published release history and the canonical change record shared by Halogen packages and editions.
+description: Halogen's release history, one section of the repository's changelog per release, with the upgrade guide that each release needs.
 type: reference
 related:
   - upgrade
@@ -8,26 +8,29 @@ related:
   - shared/schema
 ---
 
-The repository's [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md) is Halogen's canonical release history. It records changes across backend packages, core and renderers under the same product version.
+Halogen's release history is the repository's [CHANGELOG.md](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md). Every package and edition shares one version, so one section covers a release of the crates, the Go module, `@halogenhq/core` and the renderers together.
 
 ## Releases
 
-| Release | Release date | Migration |
-|---|---|---|
-| 0.2.0 | 2026-12-10 | [0.2 upgrade guide](../rust/upgrade/0-2.md) |
-| 0.1.0 | 2026-12-08 | First preview release |
+| Release | Date | Changes | Upgrade guide |
+|---|---|---|---|
+| Unreleased | | [Unreleased](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#unreleased) | [Upgrade to 0.3 from 0.2](../rust/upgrade/0-3.md) |
+| 0.2.0 | 2026-12-10 | [0.2.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#020---2026-12-10) | [Upgrade to 0.2 from 0.1](../rust/upgrade/0-2.md) |
+| 0.1.0 | 2026-12-08 | [0.1.0](https://github.com/halogenhq/halogen/blob/main/CHANGELOG.md#010---2026-12-08) | The first preview release |
 
-Each release's GitHub notes use its changelog section. The unreleased section records development changes and doesn't identify an installable release.
+The Unreleased section collects what `main` holds since the last release. It names no installable version: its upgrade guide becomes the next release's. A release's GitHub notes are its section.
 
-## Reading an entry
+The Go module carries pseudo-versions until its first tag, which comes with Go parity. Its [upgrade guide](../go/upgrade/index.md) compares revisions instead of releases.
 
-Entries group changes by their effect: additions, changed behavior, removals and fixes. A release's upgrade guide supplies application steps, compiler diagnostics and replacements. Read both when changing a dependency requirement.
+## Reading a section
 
-The changelog can describe a schema change alongside API changes. Check the [schema reference](schema.md#versioning) for the independent wire version; the package number alone doesn't identify it.
+A section groups its entries by effect: Added, Changed, Removed and Fixed. The upgrade guide of the release gives the steps an application takes, with the compiler's errors and each replacement. Read both before you raise a dependency.
+
+A section can record a change to the schema beside the API's. The schema has its own version, which the package's version doesn't give: the [schema reference](schema.md#versioning) says how they relate.
 
 ## Choosing a line
 
-Use the [support policy](support-policy.md) to identify which line receives fixes. Before 1.0, a minor release can require application changes. Matching backend and frontend package releases prevents an extension build from targeting another renderer's API.
+The [support policy](support-policy.md) says which line receives fixes. Before 1.0 a minor release may require changes to an application. Take the backend and the renderer from the same release, so an extension builds against the renderer that the panel serves.
 
 ## See also
 

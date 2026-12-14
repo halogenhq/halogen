@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError, HttpResponseError, type HttpRequestConfig, type HttpResponse } from '@inertiajs/core';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     afterRequests,
     afterWrites,
     isRequesting,
     isWriting,
     retryingLockedSession,
+    trackRequests,
     withRecordOrder,
     withRecordPatch,
     withRecordsPatch,
 } from './writes';
+
+beforeAll(() => {
+    trackRequests();
+});
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -64,7 +69,7 @@ describe('afterWrites', () => {
     });
 });
 
-/** Waits a task, by which the turn that `afterRequests` gave has ended unless its write started a request. */
+// By the next task, the turn that `afterRequests` gave has ended unless its write started a request.
 function nextTask() {
     return new Promise((resolve) => setTimeout(resolve));
 }
@@ -121,6 +126,63 @@ describe('afterRequests', () => {
         fire('finish', 'post');
         await nextTask();
         expect(isRequesting()).toBe(false);
+    });
+});
+
+describe('trackRequests', () => {
+    function visit(name: 'start' | 'finish', of: { method: string }) {
+        document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: of } }));
+    }
+
+    it('clears a visit that its stop cut off, and leaves the restarted count to the visits after it', async () => {
+        const saving = { method: 'patch' };
+        visit('start', saving);
+        let resolved = false;
+        const waiting = afterWrites().then(() => (resolved = true));
+        trackRequests()();
+        await waiting;
+        expect(resolved, 'the stop lets the waiting write go').toBe(true);
+        expect(isWriting()).toBe(false);
+
+        trackRequests();
+        const next = { method: 'post' };
+        visit('start', next);
+        visit('finish', saving);
+        expect(isWriting(), 'the cut-off visit finishing leaves the next one counted').toBe(true);
+        visit('finish', next);
+        expect(isWriting()).toBe(false);
+        expect(isRequesting()).toBe(false);
+    });
+
+    it('clears a request that its stop cut off, and keeps the restarted count from going below zero', async () => {
+        await http.processRequest({ method: 'get', url: '/admin/posts/options' });
+        expect(isRequesting()).toBe(true);
+        const waiting = afterRequests();
+        trackRequests()();
+        await waiting;
+        await nextTask();
+        expect(isRequesting()).toBe(false);
+
+        trackRequests();
+        await http.processResponse({ status: 200, data: '{}', headers: {} });
+        expect(isRequesting()).toBe(false);
+        await http.processRequest({ method: 'get', url: '/admin/posts/options' });
+        expect(isRequesting(), 'a request after the restart counts').toBe(true);
+        await http.processResponse({ status: 200, data: '{}', headers: {} });
+        expect(isRequesting()).toBe(false);
+    });
+
+    it('ignores an earlier stop once tracking restarted', () => {
+        const stop = trackRequests();
+        stop();
+        const restarted = trackRequests();
+        stop();
+        expect(trackRequests(), 'the restarted tracking keeps running').toBe(restarted);
+        const saving = { method: 'post' };
+        visit('start', saving);
+        expect(isWriting()).toBe(true);
+        visit('finish', saving);
+        expect(isWriting()).toBe(false);
     });
 });
 

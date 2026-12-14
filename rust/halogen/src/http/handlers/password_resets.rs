@@ -85,7 +85,7 @@ where
     Q: RequestPasswordReset,
     for<'a> &'a Q::User: Into<Address>,
 {
-    let timebox = Timebox::start(panel.timebox);
+    let timebox = Timebox::start(panel.auth.timebox);
     let field = <Q::User as Authenticatable>::LOGIN_FIELD;
     let key = format!("halogen.password_reset.request:{}", request.ip());
     if let Err(too_many) = rate_limit::attempt(&key, REQUEST_LIMIT).await? {
@@ -126,7 +126,7 @@ where
 
     let sent = passwords
         .send_reset_link_with(login, async |user, token| {
-            if !panel.access.check(&user).await?.allowed() {
+            if !panel.access.rule.check(&user).await?.allowed() {
                 return Ok(());
             }
             let url = reset_url(panel, &token, login);
@@ -155,14 +155,14 @@ pub(crate) async fn show_reset_password<R: ResetPassword, I: PanelId>(
         .map(|(_, login)| login.into_owned())
         .unwrap_or_default();
     let is_valid = match passwords.validate(&login, &token).await? {
-        Some(user) => panel.access.check(&user).await?.allowed(),
+        Some(user) => panel.access.rule.check(&user).await?.allowed(),
         None => false,
     };
     Ok(inertia::render(
         PageComponent::AuthResetPassword,
         props! {
             form => reset_form::<R>(&panel).to_schema(),
-            url => panel.url(&format!("/{}", panel.auth_slugs.reset_password)),
+            url => panel.url(&format!("/{}", panel.auth.slugs.reset_password)),
             token,
             login,
             isExpired => !is_valid,
@@ -201,7 +201,7 @@ pub(crate) async fn reset_password<R: ResetPassword, I: PanelId>(
     R::authenticate(data, &request).await?;
 
     let user = match passwords.validate(login, &form.token).await? {
-        Some(user) if panel.access.check(&user).await?.allowed() => user,
+        Some(user) if panel.access.rule.check(&user).await?.allowed() => user,
         _ => {
             return Err(InvalidInput::new()
                 .with(field, panel.trans("auth.password_reset.reset.invalid", &[]))
@@ -234,7 +234,7 @@ fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> Form<R::Data> {
 
 /// The page that asks for a link.
 fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
-    panel.url(&format!("/{}", panel.auth_slugs.request_password_reset))
+    panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))
 }
 
 /// The login field of `input`, by which `Passwords` finds the user.
@@ -252,5 +252,5 @@ fn reset_url<U: PanelUser>(panel: &AnyPanel<U>, token: &str, login: &str) -> Str
     let query = form_urlencoded::Serializer::new(String::new())
         .append_pair(U::LOGIN_FIELD, login)
         .finish();
-    panel.url(&format!("/{}/{token}?{query}", panel.auth_slugs.reset_password))
+    panel.url(&format!("/{}/{token}?{query}", panel.auth.slugs.reset_password))
 }

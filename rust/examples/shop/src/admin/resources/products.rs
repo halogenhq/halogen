@@ -1,20 +1,33 @@
-use halogen::entries::{CodeEntry, ColorEntry, IconEntry, ImageEntry, Infolist, KeyValueEntry, TextEntry};
+use halogen::entries::{
+    CodeEntry, ColorEntry, IconEntry, ImageEntry, Infolist, KeyValueEntry, TextEntry,
+};
 use halogen::form::{
-    ContainerSize, Derive, FileUpload, Flex, Form, Group, Language, Money, RichEditor, RichEditorTool, Section, Select,
+    CodeEditor, ContainerSize, DateRangePicker, Derive, FileUpload, Flex, Form, Group,
+    Hidden, KeyValue, Language, Money, RichEditor, RichEditorTool, Section, Select,
     TextInput, Toggle, ToggleButtons,
 };
-use halogen::table::{FontFamily, FontWeight, SelectFilter, Table, TextColumn, TextSize};
-use halogen::{HasColor, HasIcon, HasOptions, Icon};
+use halogen::table::{
+    ColorColumn, FilterValue, FontFamily, FontWeight, ImageColumn, QueryFilter,
+    SelectColumn, SelectFilter, Table, TextColumn, TextInputColumn, TextSize,
+    ToggleColumn,
+};
+use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
+use laravel::db::Builder;
 
 use crate::admin::Department;
-use crate::models::{Category, Product, ProductPolicy, ProductStatus, Tag};
+use crate::models::{Category, Product, ProductPolicy, ProductStatus, Tag, User};
 
-/// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between single
-/// dashes, as "Café Crème" gives `café-crème`.
-const SLUG: &str = r"^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$";
+/// What `Derive::Slug` writes: lowercase letters, marks and digits of any script, between
+/// single dashes, as "Café Crème" gives `café-crème`.
+const SLUG: &str =
+    r"^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$";
 
-/// The catalog. A product is written in a wide column beside an aside that keeps its status and its
-/// category in view, and the whole team reads it on its View page.
+/// The catalog: a list that searches the products by name, groups them by category and
+/// filters them by status, category and low stock, with each one's photos, price, stock,
+/// colors, status and place on the home page, which an admin changes in the row. A
+/// product is written in a wide column, with its photos, its manual, its sale, its
+/// specifications and what search engines read of it, beside an aside that keeps its
+/// status and its category in view, and the whole team reads it on its View page.
 #[halogen::resource(
     model = Product,
     policy = ProductPolicy,
@@ -39,7 +52,16 @@ impl ProductResource {
                         .regex(SLUG)
                         .unique(),
                     RichEditor::new(Product::description)
-                        .toolbar_buttons(&[&[Bold, Italic, Link], &[H2, H3, BulletList, OrderedList], &[Undo, Redo]])
+                        .toolbar_buttons(&[
+                            &[Bold, Italic, Link],
+                            &[H2, H3, BulletList, OrderedList],
+                            &[Undo, Redo],
+                        ])
+                        .column_span_full(),
+                    KeyValue::new(Product::specifications)
+                        .key_label("Specification")
+                        .key_placeholder("Weight")
+                        .value_placeholder("250 g")
                         .column_span_full(),
                 )),
                 Section::new("Pricing & inventory").columns(3).schema((
@@ -63,13 +85,37 @@ impl ProductResource {
                         .suffix("units")
                         .helper_text("Reordered below 10 units."),
                 )),
-                Section::new("Media").schema((FileUpload::new(Product::images)
-                    .hidden_label()
-                    .image()
-                    .disk("public")
-                    .directory("products")
-                    .reorderable()
-                    .max_files(8),)),
+                Section::new("Media").schema((
+                    FileUpload::new(Product::images)
+                        .hidden_label()
+                        .image()
+                        .disk("public")
+                        .directory("products")
+                        .reorderable()
+                        .max_files(8),
+                    FileUpload::new(Product::manual)
+                        .disk("public")
+                        .directory("manuals")
+                        .accepted_file_types(["application/pdf"])
+                        .max_size_kb(20_480)
+                        .store_file_names_in(Product::manual_name)
+                        .downloadable(),
+                    Hidden::new(Product::manual_name),
+                )),
+                Section::new("Sale").columns(2).schema((
+                    TextInput::new(Product::sale_price)
+                        .prefix("$")
+                        .min_value(0.0),
+                    DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
+                        .label("Runs")
+                        .minutes_step(15),
+                )),
+                Section::new("Search engines")
+                    .collapsible()
+                    .schema((CodeEditor::new(Product::structured_data)
+                        .label("Structured data")
+                        .language(Language::Json)
+                        .helper_text("JSON-LD that the product page adds to its own."),)),
             )),
             Group::new().without_grow().schema((
                 Section::new("Status").schema((
@@ -80,12 +126,17 @@ impl ProductResource {
                         .default(ProductStatus::Draft)
                         .grouped()
                         .hidden_label(),
-                    Toggle::new(Product::featured).helper_text("Shown on the store's home page."),
+                    Toggle::new(Product::featured)
+                        .helper_text("Shown on the store's home page."),
                 )),
                 Section::new("Organization").schema((
-                    Select::tree(Product::category_id, Category::name, Category::parent_id)
-                        .label("Category")
-                        .required(),
+                    Select::tree(
+                        Product::category_id,
+                        Category::name,
+                        Category::parent_id,
+                    )
+                    .label("Category")
+                    .required(),
                     Select::belongs_to_many(Product::tags, Tag::name)
                         .preload()
                         .create_option_form(),
@@ -94,8 +145,9 @@ impl ProductResource {
         )),))
     }
 
-    /// The product as the team reads it: what the store shows, what it costs the shop, which only the
-    /// admins receive, and what search engines read of it, which loads once its section shows.
+    /// The product as the team reads it: what the store shows, what it costs the shop,
+    /// which only the admins receive, and what search engines read of it, which loads
+    /// once its section shows.
     fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.components((
             TextEntry::new(Product::name)
@@ -129,7 +181,9 @@ impl ProductResource {
                 .placeholder("Not set")
                 .visible_for(ProductPolicy::view_cost),
             TextEntry::new(Product::stock).numeric(0).suffix(" units"),
-            ColorEntry::new(Product::colors).placeholder("One color only").wrap(),
+            ColorEntry::new(Product::colors)
+                .placeholder("One color only")
+                .wrap(),
             TextEntry::new(Product::description)
                 .html()
                 .placeholder("Not written yet")
@@ -157,22 +211,53 @@ impl ProductResource {
     fn table(table: Table<Product>) -> Table<Product> {
         table
             .columns((
+                ImageColumn::new(Product::images)
+                    .label("Photos")
+                    .alt("Product photo")
+                    .disk("public")
+                    .square()
+                    .stacked()
+                    .limit(3),
                 TextColumn::new(Product::name)
                     .description(Product::sku)
                     .sortable()
                     .searchable(),
-                TextColumn::relationship(Product::category, Category::name).label("Category"),
                 TextColumn::new(Product::price).money("USD").sortable(),
-                TextColumn::new(Product::stock).numeric(0).sortable(),
-                TextColumn::new(Product::status)
-                    .badge()
-                    .labels(ProductStatus::options())
-                    .colors(ProductStatus::colors())
+                TextInputColumn::new(Product::stock)
+                    .suffix("units")
+                    .width("8rem")
                     .sortable(),
+                ColorColumn::new(Product::colors)
+                    .label("Comes in")
+                    .copyable()
+                    .wrap(),
+                SelectColumn::new(Product::status)
+                    .options(ProductStatus::options())
+                    .sortable(),
+                ToggleColumn::new(Product::featured)
+                    .on_icon(Icon::Star)
+                    .on_color(Color::Warning),
             ))
+            .groups((halogen::table::Group::relationship(
+                Product::category,
+                Category::name,
+            )
+            .collapsible(),))
             .filters((
                 SelectFilter::new(Product::status).options(ProductStatus::options()),
-                SelectFilter::relationship(Product::category, Category::name).label("Category"),
+                SelectFilter::relationship(Product::category, Category::name)
+                    .label("Category"),
+                QueryFilter::new("low_stock").label("Low stock").toggle(),
             ))
+    }
+
+    /// The products to reorder, below 10 units.
+    #[filter("low_stock")]
+    fn low_stock(
+        query: Builder<Product>,
+        _user: &User,
+        _value: &FilterValue,
+    ) -> Builder<Product> {
+        query.filter(Product::stock.lt(10))
     }
 }

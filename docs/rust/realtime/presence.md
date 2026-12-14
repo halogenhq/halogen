@@ -11,63 +11,45 @@ prerequisites:
   - realtime
 ---
 
-Show other editors on an order and retain local input when a colleague saves. [Set up broadcasting](set-up.md) first; connected edit forms join presence automatically.
+Show staff who else has an order open and keep their unsaved work when a colleague saves. After you [set up broadcasting](set-up.md), connected Edit forms join presence automatically.
 
 ## See who has the record open
 
-Configure the panel's user display:
+Use `Panel::user_name_with` to show the editor's name and role together. The closure takes `&User`. Import `HasLabel` for `user.role.label()`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{HasLabel, Panel};
-use halogen_react::React;
+::include[../../../rust/examples/shop/src/docs/realtime/presence.rs#realtime/presence/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+**Also here** shows the other editors' names and avatars. Set `user_avatar_with` to supply the image. Members authorized for the scoped record receive each participant's key, display name and avatar URL.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .broadcasting()
-        .user_name_with(|user: &User| format!("{} ({})", user.name, user.role.label()))
-}
-# fn main() {}
-```
-
-**Also here** shows other editors' avatars and names. `user_name_with` and `user_avatar_with` supply that identity. The presence channel shares the user's key, display name and avatar URL with members allowed to open the scoped record.
-
-A primary key containing a dot or unsupported channel character prevents a record channel. Resource-level list broadcasts can still work for that record.
+Record channels use primary keys. A dot or another unsupported channel character prevents a record channel. The resource's list channel can still receive changes.
 
 ## See which field each is in
 
-Focused fields show other editors with text such as **Also in Total**. The indication clears when they leave or after 30 seconds without a focus update. The `client-focus` event sends a field name, never its value.
+A label such as **Also in Total** identifies another editor's focused field. The `client-focus` event carries the field name only. The marker clears when the editor leaves or after 30 seconds without an update.
 
-Fields with ability-based or expression-based visibility suppress focus indicators, including between users who can both see the field. When `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, record presence works but field-focus events do not.
+Fields whose visibility depends on an expression or ability suppress these markers, even if both users see the field. Setting `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none` disables focus events while keeping record presence.
 
 ## Take the others' saves
 
-A saved record reloads as the receiving user and merges field by field:
+Suppose Olivia changes the shipping country while Sam edits the courier notes. When Sam saves, Olivia's browser reloads the order under her own access rules.
 
-1. Untouched fields adopt saved values.
-2. Locally edited fields retain their input.
-3. A field changed both locally and on the server receives a conflict.
-4. Typing during the reload is retained.
+1. The notes take Sam's saved value because Olivia left them alone.
+2. Olivia's shipping country stays in the form, including any typing during the request.
+3. If Sam changed the country too, the form marks a conflict on that field.
 
-For example, Olivia changes shipping country while Sam edits courier notes. Sam's save can supply the notes without replacing Olivia's country input.
-
-**Review changes** opens the [stale-save dialog](../resources/stale-saves.md). Applying choices updates the form without saving. The form adopts the record version when no conflicts remain. An attempted save before resolution still meets the resource's version check.
+**Review changes** opens the [stale-save dialog](../resources/stale-saves.md). Applying a choice changes the form without saving it. The form takes the server's version once all conflicts are resolved. Saving earlier still runs the resource's version check.
 
 ## Know who deleted a record
 
-A deletion produces a banner instead of reloading missing data. It identifies the actor when their presence membership supplies the name; otherwise it says **Someone deleted this record**. Save notices use the same fallback.
+When a colleague deletes the record, the form shows a banner and skips the reload. It uses the actor's name if presence supplies it. Otherwise it says **Someone deleted this record**. Save notices use the same naming rule.
 
 ## Write one field together
 
-Presence coordinates saved records and focused fields. To merge simultaneous typing within a rich-text field, add a [collaborative editor](collaborative-editing.md) and its persisted draft store.
+Presence tracks focus and committed changes. To see another editor's typing in the same rich text field, [set up a shared draft](collaborative-editing.md).
 
 ## Troubleshooting
 
-If avatars appear only at the form's top, check client-event configuration and field visibility restrictions. If nobody appears, inspect channel authorization and the record's primary key rather than its route key.
+If names appear at the top only, check whether Reverb accepts client events and whether the field has visibility rules. If the entire presence list is empty, inspect channel authorization and the primary key. The route key in the URL can differ.
 
 ## See also
 

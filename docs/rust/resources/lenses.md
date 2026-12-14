@@ -12,84 +12,33 @@ prerequisites:
 roadmap: [P49]
 ---
 
-Offer a dedicated table for a task that needs different columns and query behaviour from the resource's main list.
-
-Configure the [List page](list-page.md) first. [Resources](index.md) explains the record workflow shared by both views.
+Give the packing team a low-stock list with the products closest to selling out first. A lens has its own table and URL within the [products resource](index.md).
 
 ## Declare the alternate table
 
-Give the lens its own table and named query:
+Return a `Vec<Lens<Product>>` from `lenses`. Use the same kebab-case ID in the constructor, the query name and the `#[lens]` attribute.
 
-```rust,ignore {title="src/admin/resources/products.rs"}
-use halogen::Lens;
-use halogen::form::{Form, TextInput};
-use halogen::table::{SortDirection, Table, TextColumn};
-use laravel::db::Builder;
+::include[../../../rust/examples/shop/samples/roadmap/resources/lenses.rs#resources/lenses/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Category, Product, ProductPolicy, ProductStatus, User};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn lenses() -> Vec<Lens<Product>> {
-        vec![
-            Lens::new("low-stock")
-                .table(|table: Table<Product>| {
-                    table
-                        .columns((
-                            TextColumn::new(Product::name).description(Product::sku),
-                            TextColumn::relationship(Product::category, Category::name),
-                            TextColumn::new(Product::stock).numeric(0).sortable(),
-                        ))
-                        .default_sort(Product::stock, SortDirection::Asc)
-                })
-                .query("low-stock"),
-        ]
-    }
-
-    /// The active products below 10 units, the next to restock.
-    #[lens("low-stock")]
-    fn low_stock(query: Builder<Product>, _user: &User) -> Builder<Product> {
-        query
-            .filter(Product::status.eq(ProductStatus::Active))
-            .filter(Product::stock.lt(10))
-    }
-
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required(),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-```
-
-The low-stock view opens at `/admin/products/lenses/low-stock`. Its URL carries its table's search, sort, filters and pagination. IDs use the contract's kebab-case naming rule; use the same identifier in declaration and query marker.
+Open `/admin/products/lenses/low-stock`. The query selects active products with fewer than ten units. The table adds SKU, category and stock to the name and sorts by stock ascending. The URL keeps search, sort, filters and pagination.
 
 ## Choose the right kind of view
 
-| View | Table | Query owner |
-|---|---|---|
-| Tab | Main resource table | Application-defined additional condition. |
-| Saved view | Main table, arranged by the user | User-selected search, filters, sort and grouping. |
-| Lens | Dedicated table | Application-defined resource view. |
-
-Choose a lens for a separate task with different columns, filters or actions. A tab is sufficient when only the condition differs. A saved view lets users keep and share their own arrangements.
+| When the team needs | Use |
+|---|---|
+| A preset condition on the [main list](list-page.md) | A [tab](../tables/tabs.md) |
+| A search, filter, sort or grouping users can share | A [saved view](../tables/saved-views.md) |
+| A task with its own columns, query or actions | A lens |
 
 ## Preserve resource access
 
-The lens requires `view_any`. Its query begins inside the resource and tenant scopes and can't widen either boundary. Record links and actions retain their policy checks. Another table layout doesn't create another access rule.
+The lens checks `view_any`. Its query starts inside the [resource scope](scoping.md) and tenant boundary. Links and actions still check each record's policy.
 
 ## Read the same view from clients
 
-MCP and HTTP API list requests can choose the declared lens. They return that view under the same access boundary. [HTTP API integration](../integrations/http-api.md) describes resource exposure, and [MCP tests](../testing/mcp.md) covers client requests.
+An [HTTP API](../integrations/http-api.md) or MCP list request can select the declared lens. The same access rules apply.
 
-Test the alternate view with accessible and excluded records. A correct low-stock condition doesn't replace the resource scope; both need to hold.
-
+In [client tests](../testing/mcp.md), include a visible product below ten units, one at ten and one below ten outside the user's scope. Only the first belongs in the result.
 
 ## See also
 

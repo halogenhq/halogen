@@ -30,6 +30,9 @@ type generated struct {
 	// relations are the model's has_many and belongs_to_many relations,
 	// each of which a relation manager lists.
 	relations []string
+	// schema is whether a field names a value of the schema package, as a
+	// password's RequiredOn(schema.OperationCreate) does.
+	schema bool
 }
 
 type skippedColumn struct {
@@ -160,7 +163,8 @@ func generate(ctx context.Context, dir, name string) (generated, error) {
 		}
 		switch {
 		case field.column == "password":
-			input += ".RequiredOn(halogen.OperationCreate)"
+			input += ".RequiredOn(schema.OperationCreate)"
+			out.schema = true
 		case required:
 			input += ".Required()"
 		}

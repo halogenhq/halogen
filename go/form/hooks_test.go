@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestTheStateHooksRunAroundTheFieldsOwnInOrder(t *testing.T) {
@@ -61,7 +61,7 @@ func TestAStateHookOfAnotherTypeThanItsColumnsKeepsThePanelFromBooting(t *testin
 
 func TestAFieldVisibleOnAPageIsHiddenAndNeverWrittenOnTheOthers(t *testing.T) {
 	bound, err := bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewTextInput(&s.Title).VisibleOn(halogen.OperationCreate).HiddenOn(halogen.OperationCreate, halogen.OperationView))
+		return form.New(form.NewTextInput(&s.Title).VisibleOn(schema.OperationCreate).HiddenOn(schema.OperationCreate, schema.OperationView))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestAFieldVisibleOnAPageIsHiddenAndNeverWrittenOnTheOthers(t *testing.T) {
 		t.Errorf("the field hides on %v", got)
 	}
 	bound, err = bindForm(t, func(s *story) *form.Form {
-		return form.New(form.NewTextInput(&s.Title).VisibleOn(halogen.OperationEdit))
+		return form.New(form.NewTextInput(&s.Title).VisibleOn(schema.OperationEdit))
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestAFieldVisibleOnAPageIsHiddenAndNeverWrittenOnTheOthers(t *testing.T) {
 	if got := component(t, bound, 0)["hiddenOn"]; !reflect.DeepEqual(got, []any{"create", "view"}) {
 		t.Errorf("the field hides on %v", got)
 	}
-	if input := bound.Inputs[0]; input.Writes(halogen.OperationCreate) || !input.Writes(halogen.OperationEdit) {
+	if input := bound.Inputs[0]; input.Writes(schema.OperationCreate) || !input.Writes(schema.OperationEdit) {
 		t.Errorf("the field writes on %v", input.Unwritten)
 	}
 }
@@ -109,7 +109,7 @@ func TestTheTextsOfACatalogAndThePanelsDefaultsReadInEachRequest(t *testing.T) {
 		return form.New(
 			form.NewTextInput(&s.Title).Label(catalog.Label("headline")).Placeholder(catalog.Label("headline")),
 			form.NewDateTimePicker(&s.PublishedAt),
-			form.NewDateTimePicker(&s.PublishedAt).Seconds().HiddenOn(halogen.OperationCreate, halogen.OperationEdit),
+			form.NewDateTimePicker(&s.PublishedAt).Seconds().HiddenOn(schema.OperationCreate, schema.OperationEdit),
 			form.NewTextInput(&s.Status).WithoutLiveValidation(),
 		)
 	})

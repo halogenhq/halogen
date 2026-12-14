@@ -13,7 +13,7 @@ prerequisites:
 filament: Forms
 ---
 
-Forms collect the values your panel users create or edit. Choose model columns for record data and input structs for values an action or page receives. Declare compatible fields, compose their layout and put constraints beside the input they validate.
+Choose the type that receives the user's answers. For a [resource](../resources/index.md), bind fields to the model columns you want to write. For an action modal, schema page or dashboard filter, derive `halogen::Input` on a struct and use its members as keys.
 
 ```mermaid
 flowchart LR
@@ -23,70 +23,39 @@ flowchart LR
     Check --> Write[Model write]
 ```
 
-The server authorizes each submission, resolves field access and expressions, validates the participating values and writes through model setters. A control’s appearance does not grant write access.
+The browser draws the form and keeps track of edits. On submit, Halogen checks the user's access and validates the values it can write. The server calls model setters only after those checks pass.
 
 ## Declare a resource form
 
-The resource’s `form` method receives a `Form<Model>` and returns its fields and layouts. Create and Edit share the declaration; View shows read-only values unless the resource defines an infolist.
+`CustomerResource` uses `CustomerPolicy` for access and `Customer::name` for the record title. Its `form` takes and returns a `Form<Customer>`. Its `table` lists customers by searchable name.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/forms/index.rs#forms/index/2]{meta='title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."'}
 
-use crate::models::{Customer, CustomerPolicy};
+Create and Edit share the four inputs. Name, email and country are required. The email must be unique, and the optional phone number can take up to 32 characters. View uses the form in read-only mode unless you define an infolist.
 
-#[halogen::resource(
-    model = Customer,
-    policy = CustomerPolicy,
-    record_title_attribute = Customer::name
-)]
-impl CustomerResource {
-    fn form(form: Form<Customer>) -> Form<Customer> {
-        form.components((
-            TextInput::new(Customer::name).required().max_length(255),
-            TextInput::new(Customer::email).email().required().unique(),
-            TextInput::new(Customer::phone).tel().max_length(32),
-            TextInput::new(Customer::country).required().max_length(100),
-        ))
-    }
-
-    fn table(table: Table<Customer>) -> Table<Customer> {
-        table.columns((TextColumn::new(Customer::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-Typed columns determine compatible controls and modifiers. A boolean uses a toggle or checkbox; a number accepts numeric bounds. The compiler rejects incompatible declarations. Read [Form values and their lifecycle](form-state.md) before choosing defaults or transformation hooks.
-
-Action modals, schema pages and dashboard filters use keys from structs deriving `halogen::Input`. Resource forms can collect extra inputs without storing them as columns. Layouts adapt to their container, including modal and narrow-screen forms.
+The column type limits which controls and options you can use. For example, a checkbox takes a boolean. Read [Form values and their lifecycle](form-state.md) to see when Halogen fills fields and checks submissions.
 
 ## Guides
 
-- [Validate input](validation.md) and word field errors.
-- [Show, hide and disable fields](expressions.md) with shared expressions.
-- [Make options follow other fields](dependent-options.md).
-- [React to input on the server](live-fields.md).
-- [Control who sees and changes a field](field-authorization.md).
+- [Validate input](validation.md) and customize errors.
+- [Show, hide and disable fields](expressions.md) as values change.
+- [Make options follow other fields](dependent-options.md) or [react to input on the server](live-fields.md).
+- [Control who sees and changes a field](field-authorization.md) with policy abilities.
 - [Transform values on the way in and out](transforming-values.md).
-- [Add inputs the record doesn’t store](extra-inputs.md).
-- [Keep drafts and autosave](drafts-and-autosave.md).
+- [Add inputs the record doesn't store](extra-inputs.md) for resource hooks.
+- [Keep drafts and autosave](drafts-and-autosave.md) on long forms.
 - [Select parents and related records from a tree](tree-selects.md).
 
 ## Reference
 
-Start with [Field basics](field-basics.md), [Validation rules](validation-rules.md) and [Form actions](form-actions.md).
+[Field basics](field-basics.md) covers the options fields share. Look up constraints in [Validation rules](validation-rules.md) and buttons in [Form actions](form-actions.md).
 
-Text: [TextInput](text-input.md), [Textarea](textarea.md), [OneTimeCodeInput](one-time-code-input.md), [Hidden](hidden.md).
-
-Choices: [Select](select.md), [relationship selects](relationship-select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md), [ToggleButtons](toggle-buttons.md), [Toggle](toggle.md), [Checkbox](checkbox.md).
-
-Dates and numbers: [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md), [TimePicker](time-picker.md), [ColorPicker](color-picker.md), [Slider](slider.md).
-
-Files and content: [FileUpload](file-upload.md), [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md), [CodeEditor](code-editor.md).
-
-Lists: [TagsInput](tags-input.md), [KeyValue](key-value.md), [Repeater](repeater.md), [Builder](builder.md).
+- Enter text with [TextInput](text-input.md), [Textarea](textarea.md) or [OneTimeCodeInput](one-time-code-input.md). Use [Hidden](hidden.md) for values without a visible control.
+- Offer choices with [Select](select.md), [relationship selects](relationship-select.md), [CheckboxList](checkbox-list.md), [Radio](radio.md) or [ToggleButtons](toggle-buttons.md). Use [Toggle](toggle.md) or [Checkbox](checkbox.md) for a flag.
+- Pick dates and times with [DateTimePicker and DatePicker](date-time-picker.md), [DateRangePicker](date-range-picker.md) or [TimePicker](time-picker.md).
+- Choose a colour with [ColorPicker](color-picker.md) or set a numeric value with [Slider](slider.md).
+- Collect files with [FileUpload](file-upload.md). Edit content with [RichEditor](rich-editor.md), [MarkdownEditor](markdown-editor.md) or [CodeEditor](code-editor.md).
+- Store collections with [TagsInput](tags-input.md), [KeyValue](key-value.md), [Repeater](repeater.md) or [Builder](builder.md).
 
 ## See also
 

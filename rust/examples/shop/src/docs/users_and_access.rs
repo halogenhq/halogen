@@ -1,19 +1,15 @@
-//! The pages of `docs/rust/users-and-access/`.
-
-pages! {
-    Overview = "docs/rust/users-and-access/index.md",
-    PanelAccess = "docs/rust/users-and-access/panel-access.md",
-    Login = "docs/rust/users-and-access/login.md",
-    PasswordReset = "docs/rust/users-and-access/password-reset.md",
-    EmailVerification = "docs/rust/users-and-access/email-verification.md",
-    CustomizeAuthPages = "docs/rust/users-and-access/customize-auth-pages.md",
-    Registration = "docs/rust/users-and-access/registration.md",
-    Profile = "docs/rust/users-and-access/profile.md",
-    EmailChange = "docs/rust/users-and-access/email-change.md",
-    SocialLogin = "docs/rust/users-and-access/social-login.md",
-    Mfa = "docs/rust/users-and-access/mfa.md",
-    PasswordConfirmation = "docs/rust/users-and-access/password-confirmation.md",
-    Impersonation = "docs/rust/users-and-access/impersonation.md",
-    GuestAccess = "docs/rust/users-and-access/guest-access.md",
-    Policies = "docs/rust/users-and-access/policies.md",
-}
+pub mod customize_auth_pages;
+pub mod email_change;
+pub mod email_verification;
+pub mod guest_access;
+pub mod impersonation;
+pub mod index;
+pub mod login;
+pub mod mfa;
+pub mod panel_access;
+pub mod password_confirmation;
+pub mod password_reset;
+pub mod policies;
+pub mod profile;
+pub mod registration;
+pub mod social_login;

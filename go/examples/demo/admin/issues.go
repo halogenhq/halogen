@@ -50,12 +50,12 @@ func Issues() *halogen.Resource[models.Issue, models.User] {
 		}).
 		Form(func(i *models.Issue) *form.Form {
 			return form.New(form.NewWizard().
-				SkippableOn(halogen.OperationEdit).
+				SkippableOn(schema.OperationEdit).
 				Step(form.NewStep("Compose").
 					Description("The subject line and the editor's note.").
 					Icon("pen-line").
 					Schema(
-						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(halogen.OperationEdit),
+						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
 						form.NewTextInput(&i.Subject).Required().MaxLength(150),
 						form.NewTextInput(&i.Preheader).
 							MaxLength(150).
@@ -86,7 +86,7 @@ func Issues() *halogen.Resource[models.Issue, models.User] {
 					Schema(
 						form.NewCallout("Issues go out on Hanoi time").
 							Description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.").
-							Status(halogen.StatusWarning),
+							Status(schema.StatusWarning),
 						// What the editor checks before scheduling, since a
 						// sent issue can't be taken back.
 						form.NewUnorderedList(
@@ -257,7 +257,7 @@ func sections(i *models.Issue) *form.Builder {
 					Image().
 					Disk("public").
 					Directory("sponsors").
-					Visibility(halogen.FileVisibilityPublic).
+					Visibility(form.FileVisibilityPublic).
 					MaxSize(1024),
 			}
 		}).Icon("badge-dollar-sign").MaxItems(1).Columns(2)).

@@ -79,8 +79,8 @@ func (pin) Definition(d *action.Definition[struct{}, struct{}]) *action.Definiti
 	return d.Icon("pin")
 }
 
-func (pin) Handle(ctx context.Context, _ *models.User, resource halogen.ResourceIdentity, key string, _ struct{}) (*action.Result, error) {
-	return action.Success("Pinned."), db.Table("pins").Insert(ctx, db.Values{"resource": resource.Labels().Slug, "record_key": key})
+func (pin) Handle(ctx context.Context, _ *models.User, resource, key string, _ struct{}) (*action.Result, error) {
+	return action.Success("Pinned."), db.Table("pins").Insert(ctx, db.Values{"resource": resource, "record_key": key})
 }
 
 // forge returns a client of The Forge whose admin panel and portal add the

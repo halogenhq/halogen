@@ -12,52 +12,17 @@ prerequisites:
 filament: MarkdownEditor
 ---
 
-`MarkdownEditor` stores editable Markdown text and supplies toolbar commands for its syntax.
+`MarkdownEditor` lets users write Markdown directly or insert its syntax with toolbar buttons.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction."}
-# use app::*;
-use halogen::form::{
-    DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput,
-};
-use halogen::table::{Table, TextColumn};
+`OrderResource::form` imports the `MarkdownEditorTool` variants and puts notes below the order details. One group formats text and links. The other inserts lists. Notes span the row and accept up to 5,000 characters.
 
-use crate::models::{Customer, Order, OrderPolicy};
-
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        use MarkdownEditorTool::*;
-
-        form.components((
-            TextInput::new(Order::number).required().max_length(20).unique(),
-            Select::relationship(Order::customer_id, Customer::name).required(),
-            TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-            TextInput::new(Order::shipping_country).required().max_length(100),
-            DateTimePicker::new(Order::placed_at).required(),
-            // What the customer asked for, and what went out instead.
-            MarkdownEditor::new(Order::notes)
-                .toolbar_buttons(&[&[Bold, Italic, Link], &[BulletList, OrderedList]])
-                .max_length(5_000)
-                .column_span_full(),
-        ))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).searchable(),))
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in a Notes Markdown editor on its Write tab, its toolbar over a delivery instruction."'}
 
 **Binds to:** `String`, `Option<String>` and supported text input members.
 
-**Compiles only on:** `Text` columns. The form saves Markdown rather than rendered HTML. Render it through `rich_content::markdown` when displaying content so raw HTML is sanitized. Use text rules for length and content constraints.
+**Compiles only on:** columns implementing `Text`. The order keeps the Markdown source. Use `rich_content::markdown` to render it with HTML sanitation.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -80,181 +45,114 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Toolbar commands](#toolbar_buttons) | `toolbar_buttons` | groups of `MarkdownEditorTool` | Choose grouped editing commands and their order. |
-| [Removed commands](#without_toolbar_buttons) | `without_toolbar_buttons` | — | Remove the supplied tools from the toolbar, including dropdown groups. |
-| [Minimum editor height](#min_height) | `min_height` | a CSS length | Set the CSS minimum height. |
-| [Maximum editor height](#max_height) | `max_height` | a CSS length | Cap the editor’s CSS height and scroll overflow inside it. |
-| [Attachment disk](#file_attachments_disk) | `file_attachments_disk` | a disk's name | Store images on a configured disk. |
-| [Attachment directory](#file_attachments_directory) | `file_attachments_directory` | `&str` | Store image attachments beneath the supplied directory on their disk. |
-| [Attachment types](#file_attachments_accepted_file_types) | `file_attachments_accepted_file_types` | MIME types | Restrict attachments by MIME type, checked from file content. |
-| [Attachment size](#file_attachments_max_size_kb) | `file_attachments_max_size_kb` | `u32` | Limit each image in 1,024-byte kilobytes. |
-| [Initial value](#default) | `default` | `impl Into<String>` | Use a fixed Create value, including when a writable field is omitted from the create request. |
-| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Compute the Create value with a typed `Fn(&User) -> V` closure. |
+| [Toolbar commands](#toolbar_buttons) | `toolbar_buttons` | groups of `MarkdownEditorTool` | Set groups and command order. |
+| [Removed commands](#without_toolbar_buttons) | `without_toolbar_buttons` | None | Omit selected commands. |
+| [Minimum editor height](#min_height) | `min_height` | a CSS length | Choose a starting height. |
+| [Maximum editor height](#max_height) | `max_height` | a CSS length | Limit vertical growth. |
+| [Attachment disk](#file_attachments_disk) | `file_attachments_disk` | a disk's name | Choose the image disk. |
+| [Attachment directory](#file_attachments_directory) | `file_attachments_directory` | `&str` | Set the attachment directory. |
+| [Attachment types](#file_attachments_accepted_file_types) | `file_attachments_accepted_file_types` | MIME types | Restrict accepted image types. |
+| [Attachment size](#file_attachments_max_size_kb) | `file_attachments_max_size_kb` | `u32` | Limit each attachment. |
+| [Initial value](#default) | `default` | `impl Into<String>` | Start with fixed Markdown. |
+| [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Generate starting text per user. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+See [Field basics](field-basics.md) for layout and [Validation rules](validation-rules.md#text-rules) for text limits.
 
 ## Toolbar
 
-The default toolbar includes every supported command except AttachFiles. Commands cover bold, italic, strike, links, headings, blockquotes, fenced code, lists, tables, undo and redo. They insert Markdown syntax around the selection or at the current line.
+Commands insert syntax at the current line or around a selection. The default toolbar includes emphasis, links, headings, quotes, fenced code, lists, tables, undo and redo. File attachment needs an explicit button.
 
 ### Toolbar commands [#toolbar_buttons]
 
-Choose grouped editing commands and their order. The rich editor also accepts `ToolbarItem` dropdown groups.
+`MarkdownEditor::toolbar_buttons` takes groups in display order. The opening form groups `Bold`, `Italic` and `Link` separately from `BulletList` and `OrderedList`.
 
 [`toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.toolbar_buttons)
 
 ### Removed commands [#without_toolbar_buttons]
 
-Remove the supplied tools from the toolbar, including dropdown groups. A dropdown disappears when no tools remain.
+To keep the rest of the default toolbar, remove only the tools you don't want. This order field omits tables and code blocks.
 
-```rust,standalone_crate {preview="A Notes Markdown editor on its Write tab, its default toolbar without the table and code block buttons, over the front-desk delivery note."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-MarkdownEditor::new(Order::notes)
-    .without_toolbar_buttons(&[MarkdownEditorTool::Table, MarkdownEditorTool::CodeBlock])
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/3]{meta='preview="A Notes Markdown editor on its Write tab, its default toolbar without the table and code block buttons, over the front-desk delivery note."'}
 
 [`without_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.without_toolbar_buttons)
 
 ## Size
 
-Set the control’s dimensions within its parent layout.
+Use CSS lengths to fit the notes field into the order form.
 
 ### Minimum editor height [#min_height]
 
-Set the CSS minimum height. Without an override, the editor starts at `10rem`.
+`min_height` sets the space reserved for short notes. The default is `10rem`.
 
 [`min_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.min_height)
 
 ### Maximum editor height [#max_height]
 
-Cap the editor’s CSS height and scroll overflow inside it.
+At `max_height`, longer notes scroll inside the field. This variant grows between `8rem` and `24rem`.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-MarkdownEditor::new(Order::notes).min_height("8rem").max_height("24rem")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.max_height)
 
 ## Images
 
-Enable `MarkdownEditorTool::AttachFiles` to use the upload route’s token and ownership checks. Pending images use temporary previews; save replaces tokens with public URLs. Images on the attachment disk must belong to the record. Foreign paths or another session’s tokens fail with `422`; external image URLs remain Markdown. Removed owned attachments are deleted after commit. Defaults allow PNG, JPEG, GIF and WebP up to 12 MB on the public disk. Without the attachment tool, image syntax remains ordinary text.
+Add `MarkdownEditorTool::AttachFiles` to enable [uploads](file-upload.md). This order field keeps **Bold** and **Link** alongside an attachment group. It accepts JPEG and PNG images up to 8,192 KB.
 
-```rust,standalone_crate {preview="A Notes Markdown editor whose toolbar holds Bold, Link and an attach image button, over the front-desk delivery note."}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-MarkdownEditor::new(Order::notes)
-    .toolbar_buttons(&[
-        &[MarkdownEditorTool::Bold, MarkdownEditorTool::Link],
-        &[MarkdownEditorTool::AttachFiles],
-    ])
-    .file_attachments_directory("orders/notes")
-    .file_attachments_accepted_file_types(["image/jpeg", "image/png"])
-    .file_attachments_max_size_kb(8_192)
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/5]{meta='preview="A Notes Markdown editor whose toolbar holds Bold, Link and an attach image button, over the front-desk delivery note."'}
+
+Pending images use temporary previews. Saving exchanges tokens for public URLs. An image on the attachment disk must belong to the record or carry a valid upload token. Foreign paths and tokens from other sessions return `422`. Halogen removes discarded attachments after commit.
+
+External image URLs stay in the Markdown. Without the tool, image syntax remains ordinary source text.
 
 ### Attachment disk [#file_attachments_disk]
 
-Store images on a configured disk. Rich content uses the private default disk; Markdown attachments default to the public disk and save public URLs.
+`file_attachments_disk` defaults to `public`. Choose a disk that can serve the URLs saved in the Markdown.
 
 [`file_attachments_disk` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_disk)
 
 ### Attachment directory [#file_attachments_directory]
 
-Store image attachments beneath the supplied directory on their disk.
+`file_attachments_directory` puts files under a directory on that disk. The order example uses `orders/notes`.
 
 [`file_attachments_directory` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_directory)
 
 ### Attachment types [#file_attachments_accepted_file_types]
 
-Restrict attachments by MIME type, checked from file content. Defaults accept PNG, JPEG, GIF and WebP.
+`file_attachments_accepted_file_types` restricts MIME types by content. The default accepts PNG, JPEG, GIF and WebP.
 
 [`file_attachments_accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_accepted_file_types)
 
 ### Attachment size [#file_attachments_max_size_kb]
 
-Limit each image in 1,024-byte kilobytes. The default is 12,288 KB; the server request limit also applies.
+`file_attachments_max_size_kb` defaults to 12,288 units of 1,024 bytes per image. The server's request limit also applies.
 
 [`file_attachments_max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_max_size_kb)
 
 ## Defaults
 
-Defaults initialize a Create form and supply omitted writable values. They do not replace an existing Edit value.
+Defaults fill an empty Create form and supply missing writable input on Create. Edit loads saved notes.
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+Seed the order notes with a bold gift-wrap prompt and an initial answer of **no**.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-MarkdownEditor::new(Order::notes).default("**Gift wrap:** no")
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default)
 
 ### Initial value from the user [#default_with]
 
-Compute the Create value with a typed `Fn(&User) -> V` closure. The result must fit the column; an incompatible result is a server error.
+Import `User` from `crate::models`. The callback uses the team member's name to start a sentence recording who took the order.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::{Order, User};
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-MarkdownEditor::new(Order::notes)
-    .default_with(|user: &User| format!("Taken by {}.", user.name))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/markdown_editor.rs#forms/markdown-editor/7]{meta='title="src/admin/resources/products.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.default_with)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+Register the 5,000-character rule on the order form. The [test](../testing/forms.md) submits 5,001 characters as staff and expects `422` with a `notes` error.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Order, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn notes_stay_short(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let order = Order::factory().create().await?;
-
-    app.halogen()
-        .update::<OrderResource>(
-            &order.number,
-            FormData::new().set(Order::notes, Some("x".repeat(5_001))),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["notes"]);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/markdown_editor.rs#forms/markdown-editor/8]{meta='title="tests/orders.rs"'}
 
 ## See also
 

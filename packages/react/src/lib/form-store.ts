@@ -17,7 +17,7 @@ import {
     stepPatch,
     withStateValue,
     type ActionsEndpoint,
-    type AnyComponent,
+    type Component,
     type Conflict,
     type FieldConflict,
     type FieldPatch,
@@ -75,7 +75,7 @@ function drafted(fields: FormField[], initial: FormStoreValues, draft: FormStore
  * the form, saves again when no field conflicts, and otherwise lists the `conflicts` for the user to resolve.
  */
 export function useFormStore(
-    components: AnyComponent[],
+    components: Component[],
     operation: Operation,
     record?: Record<string, unknown>,
     endpoint?: FormEndpoint,

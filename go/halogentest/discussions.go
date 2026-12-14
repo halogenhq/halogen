@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/discussion"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -172,8 +173,8 @@ func AssertDiscussionNotified(t testing.TB, fake *notificationtest.Fake, user au
 func AssertDiscussionNotifiedWhere(t testing.TB, fake *notificationtest.Fake, user auth.Authenticatable, match func(schema.Notification) bool) {
 	t.Helper()
 	var notified []string
-	for _, sent := range fake.Sent[halogen.DiscussionNotification]() {
-		delivery, ok := sent.Message[halogen.DiscussionDelivery]()
+	for _, sent := range fake.Sent[discussion.Notification]() {
+		delivery, ok := sent.Message[discussion.Delivery]()
 		if !ok || !sent.To(user) {
 			continue
 		}
@@ -190,8 +191,8 @@ func AssertDiscussionNotifiedWhere(t testing.TB, fake *notificationtest.Fake, us
 func AssertDiscussionNotNotified(t testing.TB, fake *notificationtest.Fake, user auth.Authenticatable) {
 	t.Helper()
 	var notified []string
-	for _, sent := range fake.Sent[halogen.DiscussionNotification]() {
-		if delivery, ok := sent.Message[halogen.DiscussionDelivery](); ok && sent.To(user) {
+	for _, sent := range fake.Sent[discussion.Notification]() {
+		if delivery, ok := sent.Message[discussion.Delivery](); ok && sent.To(user) {
 			notified = append(notified, encoded(delivery.Notification))
 		}
 	}
@@ -210,9 +211,9 @@ func AssertDiscussionNotNotified(t testing.TB, fake *notificationtest.Fake, user
 // the delivery's error, as when the panel has no discussions.
 func DeliverDiscussionNotification[U auth.Authenticatable](t testing.TB, ctx context.Context, fake *notificationtest.Fake, user *U) error {
 	t.Helper()
-	for _, sent := range fake.Sent[halogen.DiscussionNotification]() {
-		if delivery, ok := sent.Message[halogen.DiscussionDelivery](); ok && sent.To(user) {
-			return halogen.DeliverDiscussion[U](ctx, (*user).AuthIdentifier(), delivery)
+	for _, sent := range fake.Sent[discussion.Notification]() {
+		if delivery, ok := sent.Message[discussion.Delivery](); ok && sent.To(user) {
+			return discussion.Deliver(ctx, (*user).AuthIdentifier(), delivery)
 		}
 	}
 	t.Fatalf("no discussion's notification was queued to user %s", (*user).AuthIdentifier())

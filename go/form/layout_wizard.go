@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -19,7 +19,7 @@ type Wizard struct {
 	layout[*Wizard]
 
 	steps         []*Step
-	skippableOn   []halogen.Operation
+	skippableOn   []schema.Operation
 	startOnStep   int
 	submitLabel   string
 	completedIcon schema.Icon
@@ -45,14 +45,14 @@ func (w *Wizard) Step(step *Step) *Wizard {
 // Skippable lets the user open any step from the list of steps, without
 // validating the steps before it, on the create and the edit page.
 func (w *Wizard) Skippable() *Wizard {
-	return w.SkippableOn(halogen.OperationCreate, halogen.OperationEdit)
+	return w.SkippableOn(schema.OperationCreate, schema.OperationEdit)
 }
 
 // SkippableOn lets the user open any step on the pages of operations alone,
 // as for a record whose steps were all filled in once:
 //
-//	form.NewWizard().SkippableOn(halogen.OperationEdit)
-func (w *Wizard) SkippableOn(operations ...halogen.Operation) *Wizard {
+//	form.NewWizard().SkippableOn(schema.OperationEdit)
+func (w *Wizard) SkippableOn(operations ...schema.Operation) *Wizard {
 	w.skippableOn = appendNew(w.skippableOn, operations...)
 
 	return w
@@ -202,7 +202,7 @@ func (s *Step) AfterValidation(hook func(ctx context.Context, state *State) erro
 }
 
 func (s *Step) key() string {
-	return halogen.Kebab(s.label)
+	return names.Kebab(s.label)
 }
 
 func (s *Step) bindStep(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {

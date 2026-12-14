@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -451,7 +452,7 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 			relationship.Preload = new(true)
 		}
 		field := &schema.Select{
-			FieldBase:    schema.FieldBase{Name: linkedField, Label: Title(mp.resource.Labels().In(r).PluralModelLabel), Required: true},
+			FieldBase:    schema.FieldBase{Name: linkedField, Label: names.Title(mp.resource.Labels().In(r).PluralModelLabel), Required: true},
 			Multiple:     new(true),
 			Relationship: relationship,
 		}
@@ -629,7 +630,7 @@ func (mp *managed[U]) modalToast(r *web.Request, record any, created bool) error
 	if created {
 		message = "resources.created"
 	}
-	NewNotification(mp.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
+	NewNotification(mp.panel.trans(r, message, nil)).Status(schema.StatusSuccess).send(r)
 
 	return nil
 }
@@ -712,7 +713,7 @@ func (pg *resourcePages[U]) relationAction(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	} else {
-		NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
+		NewNotification(pg.panel.trans(r, message, nil)).Status(schema.StatusSuccess).send(r)
 	}
 
 	return web.Back()
@@ -854,7 +855,7 @@ func (pg *resourcePages[U]) relationLink(r *web.Request) *web.Response {
 		return pg.failed(r, err)
 	}
 	message := map[bind.Builtin]string{bind.BuiltinAttach: "relation_managers.attached", bind.BuiltinAssociate: "relation_managers.associated"}[action.Builtin]
-	NewNotification(pg.panel.trans(r, message, nil)).Status(StatusSuccess).send(r)
+	NewNotification(pg.panel.trans(r, message, nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
 }

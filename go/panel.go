@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"reflect"
 	"strings"
 	"time"
 
@@ -18,8 +19,9 @@ import (
 
 	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/layout"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/navigation"
-	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -70,7 +72,7 @@ type Panel[U auth.Authenticatable] struct {
 	home                  *homeURL[U]
 	notifications         panelNotifications
 	broadcasting          panelBroadcasting
-	savedViews            *savedviews.Views
+	savedViews            SavedViewStore
 	pages                 []PanelPage[U]
 	profile               PanelPage[U]
 	mfa                   *factors.MultiFactorAuthentication[U]
@@ -309,7 +311,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
 	}
 	app.Views(p.viewNamespace(), files)
-	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
+	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": layout.Of} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
 	p.listenForActivity(app)
@@ -330,7 +332,7 @@ func (p *Panel[U]) viewNamespace() string {
 // resource's included.
 func (p *Panel[U]) problems() []error {
 	var problems []error
-	if !IsKebab(p.id) {
+	if !names.IsKebab(p.id) {
 		problems = append(problems, fmt.Errorf("halogen: the panel's ID %q isn't in kebab case: use lowercase letters and digits between single dashes, such as admin", p.id))
 	}
 	if p.access == nil {
@@ -602,4 +604,15 @@ func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 	p.shell.menu = append(p.shell.menu, items)
 
 	return p
+}
+
+// optional returns store, or no store for a nil pointer, such as an unset
+// *savedviews.Views, which an interface holds as a store that isn't nil.
+func optional[S any](store S) S {
+	if value := reflect.ValueOf(store); value.Kind() == reflect.Pointer && value.IsNil() {
+		var none S
+		return none
+	}
+
+	return store
 }

@@ -1,10 +1,13 @@
-use halogen::widgets::{Context, Interval, Stat, StatsOverviewWidget, Trend, TrendValue, Widget};
+//#region tutorial/dashboard/1
+use halogen::widgets::{
+    Context, Interval, Stat, StatsOverviewWidget, Trend, TrendValue, Widget,
+};
 use halogen::{Color, Icon};
 
 use crate::models::{Customer, Order, OrderStatus, User};
 
-/// The last 30 days' revenue, orders, new customers and average order, each against the 30 days
-/// before, with its day-by-day trend. Cancelled orders count for none of them.
+/// The last 30 days' revenue, orders, new customers and average order, each against the
+/// 30 days before, with its day-by-day trend. Cancelled orders count for none of them.
 #[derive(Widget)]
 pub struct ShopOverview;
 
@@ -13,7 +16,9 @@ impl Widget for ShopOverview {
     type Filters = ();
     type Content = StatsOverviewWidget;
 
-    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+    async fn content(
+        context: &Context<'_, Self>,
+    ) -> laravel::Result<StatsOverviewWidget> {
         let paid = || {
             context
                 .scope::<Order>(Order::query())
@@ -80,3 +85,4 @@ impl Widget for ShopOverview {
 fn daily(trend: &[TrendValue]) -> impl Iterator<Item = f64> {
     trend.iter().map(|day| day.aggregate)
 }
+//#endregion tutorial/dashboard/1

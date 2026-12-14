@@ -91,7 +91,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 		NewRenderHook[storyUser](schema.RenderHookPageHeaderHeadingAfter, "forge-reviewers").PropsFunc(page),
 	)
 	panel.renderHooks[0].item.PropsKey = new("0")
-	stories := &Resource[story, storyUser]{keyColumn: "id", labels: NewLabels("Story")}
+	stories := &Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}
 	client := laraveltest.New(t, laravel.Options{Packages: []laravel.Package{storyPage{panel, stories}}})
 
 	editor := client.Client.NewBrowser().WithContext(func(ctx context.Context) context.Context { return auth.WithUser(ctx, &storyUser{ID: 1}) })
@@ -103,7 +103,7 @@ func TestARecordPageGivesItsHooksTheRecordsKey(t *testing.T) {
 
 func TestAPageThatIsNoResourcesGivesItsHooksNoResource(t *testing.T) {
 	panel := NewPanel("admin", func(context.Context, *storyUser) error { return nil })
-	panel.resources = []AnyResource{&Resource[story, storyUser]{keyColumn: "id", labels: NewLabels("Story")}}
+	panel.resources = []AnyResource{&Resource[story, storyUser]{keyColumn: "id", labels: labelsOf("Story")}}
 
 	if page := panel.hookPage("/admin/stories/42/edit", "/admin"); page != (HookPage{Resource: "stories"}) {
 		t.Errorf("a story's page is %+v", page)

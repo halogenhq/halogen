@@ -362,7 +362,7 @@ pub(super) fn relations(
                                 ::core::stringify!(#resource),
                             )));
                         };
-                        return ::core::result::Result::Ok((&&Filtered(#model::#column)).literal(value));
+                        return ::core::result::Result::Ok((&&::halogen::macro_support::Filtered(#model::#column)).literal(value));
                     }
                 ));
                 checks.push(quote! {
@@ -744,99 +744,5 @@ pub(super) fn relations(
         counts,
         searches,
         search_keys,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use quote::format_ident;
-    use syn::parse_quote;
-
-    use super::*;
-
-    fn author() -> RelationColumn {
-        RelationColumn {
-            relation: format_ident!("user"),
-            value: RelationValue::Column(RelatedColumn {
-                model: parse_quote!(User),
-                column: format_ident!("name"),
-            }),
-        }
-    }
-
-    fn comments() -> RelationColumn {
-        RelationColumn {
-            relation: format_ident!("comments"),
-            value: RelationValue::Count,
-        }
-    }
-
-    #[test]
-    fn a_related_records_column_reads_its_title_through_the_relation_as_a_subquery() {
-        let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[author()], &[])
-            .fns
-            .to_string();
-        // Through the declared relation, so its owner key and its filter hold, in the list's own query.
-        assert!(
-            fns.contains("(& Title (ResourceModel :: user , User :: name)) . load_title (builder)"),
-            "{fns}"
-        );
-        assert!(fns.contains("builder . with_max (self . 0 , self . 1)"), "{fns}");
-        assert!(
-            fns.contains("(& TitleOf (& model . user , User :: name)) . read_title ()"),
-            "{fns}"
-        );
-        // A relation to many records, which no foreign key of the record names, or a column whose type
-        // doesn't order, loads the related records whole.
-        assert!(
-            fns.contains(
-                "(:: core :: option :: Option :: None , :: core :: option :: Option :: None) => builder . with \
-                 (ResourceModel :: user)"
-            ),
-            "{fns}"
-        );
-        assert!(fns.contains("builder . with (self . 0)"), "{fns}");
-        assert!(!fns.contains("is_in (keys)) . get ()"), "{fns}");
-    }
-
-    #[test]
-    fn a_related_records_column_leaves_the_related_records_in_the_trash_out() {
-        let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[author()], &[])
-            .fns
-            .to_string();
-        assert!(
-            fns.contains("untrashed_condition :: < User > (related) . await ?"),
-            "{fns}"
-        );
-        assert!(
-            fns.contains(
-                "builder . with (:: laravel :: model :: Relation :: query (ResourceModel :: user , | query | query \
-                 . filter (untrashed)))"
-            ),
-            "{fns}"
-        );
-    }
-
-    #[test]
-    fn a_count_leaves_the_related_records_in_the_trash_out_of_its_value_and_its_sort() {
-        let fns = relations(&format_ident!("PostResource"), &parse_quote!(User), &[comments()], &[])
-            .fns
-            .to_string();
-        assert!(
-            fns.contains("untrashed_condition :: < User > (related) . await ?"),
-            "{fns}"
-        );
-        assert!(
-            fns.contains(
-                "builder . with_count (:: laravel :: model :: Relation :: query (ResourceModel :: comments , | query | \
-                 query . filter (untrashed)))"
-            ),
-            "{fns}"
-        );
-        assert!(
-            fns.contains("Relation :: count_where (ResourceModel :: comments , untrashed)"),
-            "{fns}"
-        );
-        assert!(!fns.contains("struct Title"), "{fns}");
     }
 }

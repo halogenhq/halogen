@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `using` found for struct `halogen::action::DeleteAction` in the current scope
+  --> tests/compile_fail/upgrade/v0_3/replaced_write_named_record.rs:20:57
+   |
+20 |                 .add_with::<DeleteAction>(DeleteAction::using(Self::erase)),
+   |                                                         ^^^^^ associated function or constant not found in `halogen::action::DeleteAction`

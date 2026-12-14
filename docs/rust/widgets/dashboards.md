@@ -12,398 +12,77 @@ prerequisites:
 filament: Dashboard
 ---
 
-Give related widgets a page where the team can filter and read their data together.
-
-Before you start, read [Dashboards and widgets](index.md) and define the content with [Write a widget](write-a-widget.md).
+Put a sales overview on the panel's home page and give admins a separate reports dashboard. [Define the widgets](write-a-widget.md) first so the page can register them by type.
 
 ## Set the home page
 
-Implement `PanelPage` and `Dashboard`, then list the widget types:
+Implement `PanelPage` with an empty `SLUG`. In `Dashboard::widgets`, load `ShopOverview` eagerly and add the weekly revenue and order status charts in that order.
 
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
-# use app::*;
-use halogen::widgets::Widgets;
-use halogen::{Dashboard, PanelPage};
+::include[../../../rust/examples/shop/src/admin/dashboard.rs#widgets/dashboards/1]{meta='title="src/admin/dashboard.rs"'}
 
-use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
-use crate::models::User;
+Replace the installer's home registration with `dashboard::<ShopDashboard>()`. The logo, **Dashboard** item and home links lead to `/admin` or the current tenant's panel path. Set `TITLE` to override the translated home heading.
 
-/// The panel's home page: how the shop did over the last month.
-pub struct ShopDashboard;
-
-impl PanelPage for ShopDashboard {
-    type User = User;
-    const SLUG: &'static str = "";
-}
-
-impl Dashboard for ShopDashboard {
-    type Filters = ();
-
-    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets
-            .add_with::<ShopOverview>(|widget| widget.eager())
-            .add::<RevenuePerWeek>()
-            .add::<OrdersByStatus>()
-    }
-}
-# fn main() {}
-```
-
-Register `dashboard::<ShopDashboard>()` on the panel. The empty `SLUG` places it at `/admin`, or at the current tenant's panel path. The logo, the **Dashboard** item and the home links lead there. `TITLE` replaces the translated home heading. Replace the installer's dashboard registration when you register your own.
-
-`add` registers a widget with its default loading, and `add_with` configures its registration. Registering one widget twice panics while the panel is built.
+`add` keeps the defaults. `add_with` configures one placement. Registering the same widget twice panics during panel construction.
 
 ## Arrange the grid
 
-The default fits two columns when each has at least 14 rem. A stats overview and a table span the grid; a chart and a custom widget take one column. Override `columns` for explicit responsive counts:
+The default grid fits two columns when each has at least 14 rem. Stats overviews and tables span the grid. Charts and custom widgets take one column.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::widgets::{Columns, ContainerSize, Responsive};
-# struct ShopDashboard;
-# impl ShopDashboard {
-fn columns() -> Columns {
-    Responsive::new(1).at(ContainerSize::Xl3, 3).into()
-}
-# }
-# fn main() {}
-```
+Import `Columns`, `ContainerSize` and `Responsive` from `halogen::widgets`. Add this method to the dashboard to switch from one column to three at `Xl3`.
 
-Each widget's registration can set `column_span`, `column_span_full` or `visible_from`. The width of the dashboard's container, rather than the browser's alone, decides the layout.
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/2]
+
+The dashboard container determines the breakpoint. Adjust individual registrations with `column_span`, `column_span_full` or `visible_from`.
 
 ## Add an authorized reports page
 
-A slug and a title make an additional dashboard:
+Register `ReportsDashboard` beside the home dashboard. Its slug and title give admins **Reports** at `/admin/reports`. It reuses both charts in the Sales group.
 
-```rust,standalone_crate {title="src/admin/reports.rs"}
-# use app::*;
-use halogen::widgets::Widgets;
-use halogen::{Dashboard, HasLabel, Icon, PanelPage};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/3]{meta='title="src/admin/reports.rs"'}
 
-use crate::admin::Department;
-use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek};
-use crate::models::User;
+Without `authorize`, all panel users can open the dashboard. A denial removes its navigation and palette entries and returns `403` on a direct visit. To omit only the navigation item, set `SHOULD_REGISTER_NAVIGATION = false`.
 
-/// The shop's results, for the admins who run it.
-pub struct ReportsDashboard;
-
-impl PanelPage for ReportsDashboard {
-    type User = User;
-    const SLUG: &'static str = "reports";
-}
-
-impl Dashboard for ReportsDashboard {
-    type Filters = ();
-
-    const TITLE: Option<&'static str> = Some("Reports");
-    const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
-        Some(&Department::Sales);
-    const NAVIGATION_SORT: Option<i32> = Some(3);
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(match user.is_admin() {
-            true => Access::allow(),
-            false => Access::deny("Only an admin reads the reports."),
-        })
-    }
-
-    fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add::<RevenuePerWeek>().add::<OrdersByStatus>()
-    }
-}
-# fn main() {}
-```
-
-Register it beside the home dashboard. **Reports** opens at `/admin/reports`. The navigation constants choose its label, icon, group and sort order, and `SHOULD_REGISTER_NAVIGATION = false` keeps its routes without an item.
-
-A dashboard with a slug may join a [cluster](../panels/clusters.md) with the `CLUSTER` constant of its `PanelPage`, beside its `SLUG`, as `const CLUSTER: Option<ClusterInfo> = Some(ClusterInfo::of::<InsightsCluster>())`. It then opens at `/admin/insights/reports`, its item moves from the sidebar to the cluster's sub-navigation, and its page starts its breadcrumbs with the cluster's. The cluster's item holds the navigation group, so a dashboard in a cluster leaves `NAVIGATION_GROUP` unset. The home dashboard lives at the panel's own path and joins no cluster.
-
-Without `authorize`, every panel user may open the dashboard. A denial hides its item and its entry in the command palette, and a direct visit answers `403`. A header action's request checks the dashboard's authorization again.
+To move Reports into an [Insights cluster](../panels/clusters.md), set `PanelPage::CLUSTER` to `Some(ClusterInfo::of::<InsightsCluster>())` and omit `NAVIGATION_GROUP`. The cluster supplies the group, sub-navigation and breadcrumb. The path becomes `/admin/insights/reports`. The home dashboard can't join a cluster.
 
 ## Filter the widgets
 
-Declare the shared filter values as a serializable input struct:
+Define `ReportFilters` once for the dashboard and its widgets. Both dates and the category are optional. `days()` defaults to 30 days ending today and caps the start at the end date.
 
-```rust,standalone_crate {title="src/admin/reports.rs"}
-# use app::*;
-use laravel::time::{ToSpan, civil, today};
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/4]{meta='title="src/admin/reports.rs"'}
 
-/// What the reports count, from the query string, as `filters[from]=2026-11-01`.
-#[derive(halogen::Input, Serialize, Deserialize)]
-pub struct ReportFilters {
-    /// The first day: 29 days before the last, unless set.
-    pub from: Option<civil::Date>,
-    /// The last day: today, unless set.
-    pub to: Option<civil::Date>,
-    /// The category whose products the stock figures count: every category, unless set.
-    pub category_id: Option<i64>,
-}
+This reports variant shows how the types fit together. It declares the inputs, two widgets and a two-column filter form. Both widget bodies return empty line charts. Keep the earlier `authorize` method if reports should stay private.
 
-impl ReportFilters {
-    /// The days that the filters name, or else the last 30.
-    pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
-        let to = self.to.unwrap_or_else(today);
-        let from = match self.from {
-            Some(from) => from.min(to),
-            None => to.checked_sub(29.days())?,
-        };
-        Ok((from, to))
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/5]{meta='title="src/admin/reports.rs"'}
 
-Set `type Filters = ReportFilters` and return its fields from `filters`:
+For a populated revenue chart, use this `DailyRevenue` implementation. It reads the dates through `context.filters()`, excludes cancelled orders and plots daily totals as bars. Share the dashboard's `ReportFilters` type across modules. The category selection is available for the stock query.
 
-```rust,standalone_crate {title="src/admin/reports.rs"}
-# use app::*;
-# use halogen::widgets::{Context, ChartWidget, Widget};
-# use laravel::time::civil;
-# use serde::{Deserialize, Serialize};
-use halogen::form::{DateRangePicker, Form, Select};
-use halogen::widgets::Widgets;
-use halogen::{Dashboard, PanelPage};
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/6]{meta='title="src/admin/widgets/daily_revenue.rs"'}
 
-use crate::models::{Category, User};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# pub struct ReportFilters {
-#     pub from: Option<civil::Date>,
-#     pub to: Option<civil::Date>,
-#     pub category_id: Option<i64>,
-# }
-# #[derive(Widget)]
-# pub struct DailyRevenue;
-# impl Widget for DailyRevenue {
-#     type User = User;
-#     type Filters = ReportFilters;
-#     type Content = ChartWidget;
-#     async fn content(_: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-#         Ok(ChartWidget::line())
-#     }
-# }
-# #[derive(Widget)]
-# pub struct StockLevels;
-# impl Widget for StockLevels {
-#     type User = User;
-#     type Filters = ReportFilters;
-#     type Content = ChartWidget;
-#     async fn content(_: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-#         Ok(ChartWidget::line())
-#     }
-# }
+The URL carries values such as `filters[from]=2026-11-01`. Invalid values show field errors and widgets receive defaults. Category options follow the related resource's policy and scope.
 
-pub struct ReportsDashboard;
+Boot rejects unique checks, live server callbacks, server form actions, cyclic conditions and relationships without a registered resource. Use `Filters = ()` for unfiltered dashboards.
 
-impl PanelPage for ReportsDashboard {
-    type User = User;
-    const SLUG: &'static str = "reports";
-}
-
-impl Dashboard for ReportsDashboard {
-    type Filters = ReportFilters;
-
-    const TITLE: Option<&'static str> = Some("Reports");
-
-    fn filters(form: Form<ReportFilters>) -> Form<ReportFilters> {
-        form.columns(2).components((
-            DateRangePicker::new(ReportFilters::from, ReportFilters::to).label("Days"),
-            Select::relationship(ReportFilters::category_id, Category::name)
-                .label("Category")
-                .placeholder("Every category"),
-        ))
-    }
-
-    fn widgets(
-        widgets: Widgets<User, ReportFilters>,
-    ) -> Widgets<User, ReportFilters> {
-        widgets.add::<DailyRevenue>().add::<StockLevels>()
-    }
-}
-# fn main() {}
-```
-
-Each widget on this dashboard takes the same filters type and reads the validated values through `context.filters()`:
-
-```rust,standalone_crate {title="src/admin/widgets/daily_revenue.rs"}
-# use app::*;
-# use laravel::time::{ToSpan, civil, today};
-# use serde::{Deserialize, Serialize};
-use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
-
-use crate::models::{Order, OrderStatus, User};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# pub struct ReportFilters {
-#     pub from: Option<civil::Date>,
-#     pub to: Option<civil::Date>,
-#     pub category_id: Option<i64>,
-# }
-# impl ReportFilters {
-#     pub fn days(&self) -> laravel::Result<(civil::Date, civil::Date)> {
-#         let to = self.to.unwrap_or_else(today);
-#         Ok((self.from.unwrap_or(to.checked_sub(29.days())?), to))
-#     }
-# }
-
-/// The revenue of each day that the reports' filters name.
-#[derive(Widget)]
-pub struct DailyRevenue;
-
-impl Widget for DailyRevenue {
-    type User = User;
-    type Filters = ReportFilters;
-    type Content = ChartWidget;
-
-    const HEADING: Option<&'static str> = Some("Revenue per day");
-
-    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let (from, to) = context.filters().days()?;
-        let paid = context
-            .scope::<Order>(Order::query())
-            .filter(Order::status.ne(OrderStatus::Cancelled));
-        let days = Trend::sum(paid, Order::placed_at, Order::total)
-            .per(Interval::Day)
-            .between(from, to)
-            .await?;
-        Ok(ChartWidget::bar().trend("Revenue", &days))
-    }
-}
-# fn main() {}
-```
-
-The filters travel in the query string as `filters[from]=2026-11-01`. An invalid value shows its error in the form, and the widgets take the default values. A relationship's options follow the related resource's policy and scope, through this dashboard's own option routes.
-
-The boot refuses what the filters can't do: `unique`, live server callbacks, server form actions, conditions that read one another in a cycle and a relationship whose resource the panel lacks. Use `Filters = ()` for a dashboard without shared filters.
-
-Set `SHOULD_PERSIST_FILTERS = true` to remember the filters for each user and tenant. Filters in the URL take precedence, and clearing the filters or logging out forgets them. `HAS_FILTERS_IN_MODAL = true` moves the form into a modal that **Filters** opens, with a count of the active filters.
+Set `SHOULD_PERSIST_FILTERS = true` to remember values per user and tenant. URL values win. Clearing the form or logging out forgets them. Set `HAS_FILTERS_IN_MODAL = true` for a **Filters** button with an active count.
 
 ## Add header actions
 
-Implement a page action for the dashboard. This action cancels the pending orders older than seven days:
+This version of Reports has no widgets. It registers `CancelUnpaidOrders` and implements `PageAction<ReportsDashboard>` in the same file. After an admin confirms, the handler cancels pending orders older than seven days and reports the count.
 
-```rust,standalone_crate {title="src/admin/reports.rs"}
-# use app::*;
-# use halogen::widgets::Widgets;
-# use halogen::{Dashboard, PanelPage};
-use halogen::action::{PageAction, PageActions};
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
-use laravel::model::update;
-use laravel::time::ToSpan;
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/7]{meta='title="src/admin/reports.rs"'}
 
-use crate::models::{Order, OrderStatus, User};
-# pub struct ReportsDashboard;
-# impl PanelPage for ReportsDashboard {
-#     type User = User;
-#     const SLUG: &'static str = "reports";
-# }
-# impl Dashboard for ReportsDashboard {
-#     type Filters = ();
-#     const TITLE: Option<&'static str> = Some("Reports");
-#     fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-#         widgets
-#     }
-#     fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-#         actions.add::<CancelUnpaidOrders>()
-#     }
-# }
+The handler queries all orders. For a scoped panel, apply your [resource scope](../resources/scoping.md) before updating. If you already have a dashboard, add the action to its existing `header_actions` builder.
 
-/// Cancels the orders still pending a week after they were placed.
-#[derive(Action)]
-pub struct CancelUnpaidOrders;
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/8]{meta='title="src/admin/reports.rs"'}
 
-impl PageAction<ReportsDashboard> for CancelUnpaidOrders {
-    type Input = ();
-
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label("Cancel unpaid orders")
-            .icon(Icon::CircleX)
-            .requires_confirmation()
-            .modal_description("Orders still pending after 7 days are cancelled.")
-    }
-
-    async fn authorize(user: &User) -> laravel::Result<Access> {
-        Ok(user.is_admin().into())
-    }
-
-    async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
-        let week_ago = laravel::now() - 7.days();
-        let stale = Order::query()
-            .filter(Order::status.eq(OrderStatus::Pending))
-            .filter(Order::placed_at.lt(&week_ago));
-        let cancelled = update!(stale { status: OrderStatus::Cancelled }).await?;
-        Ok(ActionResult::success(format!("{cancelled} orders cancelled.")))
-    }
-}
-# fn main() {}
-```
-
-Register it on the dashboard:
-
-```rust,standalone_crate {title="src/admin/reports.rs"}
-# use app::*;
-# use halogen::action::{PageAction, PageActions};
-# use halogen::widgets::Widgets;
-# use halogen::{Action, ActionDefinition, ActionResult, Dashboard, PanelPage};
-# use laravel::auth::Access;
-# use crate::models::User;
-# pub struct ReportsDashboard;
-# impl PanelPage for ReportsDashboard {
-#     type User = User;
-#     const SLUG: &'static str = "reports";
-# }
-# #[derive(Action)]
-# pub struct CancelUnpaidOrders;
-# impl PageAction<ReportsDashboard> for CancelUnpaidOrders {
-#     type Input = ();
-#     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-#         definition
-#     }
-#     async fn authorize(_: &User) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_: &User, _: ()) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
-# impl Dashboard for ReportsDashboard {
-#     type Filters = ();
-#     const TITLE: Option<&'static str> = Some("Reports");
-#     fn widgets(widgets: Widgets<User>) -> Widgets<User> {
-#         widgets
-#     }
-fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
-    actions.add::<CancelUnpaidOrders>()
-}
-# }
-# fn main() {}
-```
-
-A request to `/admin/reports/actions/{action}` needs both the dashboard's authorization and the action's. An empty label and two actions on one key binding fail the boot.
+Requests to `/admin/reports/actions/{action}` check the dashboard and action abilities. Boot rejects empty labels and duplicate key bindings.
 
 ## Choose another home destination
 
-To open the orders list, leave out the dashboard with the empty slug and set a home URL:
+To open the orders list at home, omit the empty-slug dashboard. On the panel that registers `OrderResource`, resolve its Index URL in `home_url_with`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Panel, ResourcePage};
+::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/9]{meta='title="src/admin/mod.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .home_url_with(|_user: &User| OrderResource::url(ResourcePage::Index))
-}
-# fn main() {}
-```
-
-`home_url_with` receives the acting user, and a typed resource URL follows the request's tenant. Use `home_url` for a fixed destination. Without a home dashboard or a home URL, the panel's home offers links to the pages the user may open.
+The closure receives the user and the typed URL follows the tenant. Use `home_url` for a fixed destination. Without either setting or a home dashboard, the panel shows links to accessible pages.
 
 ## Troubleshooting
 
@@ -414,7 +93,7 @@ the panel at `/admin` can't boot:
 - ReportsDashboard is at `reports` and has no title, which its page and sidebar item show: give it a `TITLE`
 ```
 
-Set `TITLE` on every dashboard with a slug.
+Give every dashboard with a nonempty slug a `TITLE`.
 
 ### Conflicting home destinations
 
@@ -422,7 +101,7 @@ Set `TITLE` on every dashboard with a slug.
 - it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard a slug, or drop the `home_url`
 ```
 
-Choose the home dashboard or a home URL, and give an additional dashboard a slug.
+Give the dashboard a slug to keep the home URL, or remove the URL override.
 
 ### The home dashboard in a cluster
 
@@ -430,7 +109,7 @@ Choose the home dashboard or a home URL, and give an additional dashboard a slug
 - ShopDashboard is the home dashboard and joins the cluster `Insights`, but the home dashboard lives at the panel's own path: give it a slug or leave the cluster
 ```
 
-Give the dashboard a slug to keep it in the cluster, or remove its `CLUSTER`.
+Keep the home dashboard outside the cluster. A clustered dashboard needs its own slug.
 
 ### Resource placement on a dashboard
 
@@ -438,9 +117,9 @@ Give the dashboard a slug to keep it in the cluster, or remove its `CLUSTER`.
 - ReportsDashboard's widget `daily-revenue` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
 ```
 
-Remove `on` from the dashboard's widget registrations. It chooses among a resource's pages, and a dashboard shows every widget it registers.
+Reserve `on` for [resource widgets](../resources/widgets.md). A dashboard includes every widget it registers, subject to visibility.
 
-A widget whose `Filters` differs from the dashboard's fails to compile. Give each widget the dashboard's filters type, the widgets that don't read the filters included.
+A filter type mismatch fails compilation. Use the same type even for widgets that ignore the filters.
 
 ## See also
 

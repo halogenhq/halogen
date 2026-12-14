@@ -137,7 +137,7 @@ func (p *Panel[U]) manageAuthenticator(r *web.Request) *web.Response {
 	if len(codes) > 0 {
 		inertia.Flash(r, "recoveryCodes", codes)
 	}
-	NewNotification(p.trans(r, key, nil)).Status(StatusSuccess).send(r)
+	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
 
@@ -153,7 +153,7 @@ func (p *Panel[U]) mailCode(r *web.Request, user *U) *web.Response {
 		return web.Fail(err)
 	}
 	factors.MarkPrepared(r, *user)
-	NewNotification(p.trans(r, "auth.multi_factor.challenge.code_sent", nil)).Status(StatusSuccess).send(r)
+	NewNotification(p.trans(r, "auth.multi_factor.challenge.code_sent", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
 
@@ -182,6 +182,6 @@ func (p *Panel[U]) manageEmail(r *web.Request) *web.Response {
 		factors.Pass(r, *user)
 		key = "auth.multi_factor.email.enabled"
 	}
-	NewNotification(p.trans(r, key, nil)).Status(StatusSuccess).send(r)
+	NewNotification(p.trans(r, key, nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }

@@ -12,111 +12,44 @@ prerequisites:
 filament: emailVerification
 ---
 
-Require proof of email ownership before opening protected panel pages. Configure [login](login.md), mail delivery and a user model that implements the verification contract.
+Send unverified team members to an email prompt before they can open protected pages. Start with [login](login.md), mail delivery and a worker for verification mail.
 
 ## Enable the verified-address gate
 
-Call `email_verification()` on the panel:
+Keep the renderer on your panel. This version of `panel()` enables password recovery and adds the verification gate with `email_verification()`.
 
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
+::include[../../../rust/examples/shop/src/docs/users_and_access/email_verification.rs#users-and-access/email-verification/1]{meta='title="src/admin/mod.rs"'}
 
-use crate::models::User;
-use crate::policies::AdminPolicy;
+Derive `MustVerifyEmail` alongside `Authenticatable` on `User`. The derive reads `email` and `email_verified_at`. Implement `From<&User> for Address` to address the message.
 
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .password_reset()
-        .email_verification()
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/users_and_access/email_verification.rs#users-and-access/email-verification/2]{meta='title="src/models/user.rs"'}
 
-The user derives `MustVerifyEmail` and converts to a mail `Address`. The usual model shape is:
-
-```rust,standalone_crate {title="src/models/user.rs"}
-# use app::*;
-use laravel::mail::Address;
-use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
-use laravel::hash::PasswordHash;
-use laravel::model::model;
-use laravel::time::Timestamp;
-
-#[model]
-#[derive(Authenticatable, MustVerifyEmail)]
-pub struct User {
-    pub id: i64,
-    pub name: String,
-    pub email: String,
-    pub email_verified_at: Option<Timestamp>,
-    #[serde(skip)]
-    pub password: PasswordHash,
-    #[serde(skip)]
-    pub remember_token: Option<RememberToken>,
-}
-
-/// Where password resets, verification links and email codes go.
-impl From<&User> for Address {
-    fn from(user: &User) -> Self {
-        Address::new(&user.email).with_name(&user.name)
-    }
-}
-# fn main() {}
-```
-
-Keep the panel admission rule open to unverified team accounts. Admission runs before the verification gate; denying them there prevents them reaching its prompt.
+Admit unverified team members in the [panel rule](panel-access.md). Denying them there prevents them from reaching the prompt.
 
 ## Register the application’s verification handler
 
-The mailed `VerificationEmail` links to an application handler marked for this user type:
+The panel supplies the prompt and resend routes. Your application handles the signed link in `VerificationEmail`. Register the following routes through the application's web routing in `src/app.rs`, with authentication on the verification route.
 
-```rust,standalone_crate {title="src/http.rs"}
-# use app::*;
-use laravel::auth::EmailVerification;
-use laravel::http::middleware::Throttle;
-use laravel::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/users_and_access/email_verification.rs#users-and-access/email-verification/3]{meta='title="src/http.rs"'}
 
-use crate::models::User;
+The route includes the user ID and email hash and allows six requests per minute. The marked `verify` handler takes `EmailVerification<User>` and awaits `verify()`. It redirects to the intended page, falling back to `home`, which sends users to `/admin`.
 
-pub fn routes(route: &mut Router) {
-    route.get("/", home);
-    route
-        .get("/verify-email/{id}/{hash}", verify)
-        .middleware(Throttle::per_minute(6));
-}
-
-/// The shop's address leads to the panel.
-pub async fn home() -> Redirect {
-    Redirect::to("/admin")
-}
-
-#[laravel::auth::page(verify_email)]
-pub async fn verify(verification: EmailVerification<User>) -> laravel::Result<Redirect> {
-    verification.verify().await?;
-
-    Ok(Redirect::intended(home, ()))
-}
-# fn main() {}
-```
-
-Register those application routes through the application's web routing in `src/app.rs`. These are application verification routes, separate from the panel's own stack. Every verifying user type needs its marked handler; the framework refuses boot when the required handler is absent.
+Keep these application routes separate from the panel stack. Register the marked handler for the verifying user type so Laravel for Rust can generate the signed link.
 
 ## Handle the prompt and resend
 
-Unverified panel visits go to `{panel}/verify-email`. Requests expecting JSON receive `403`. Verified users return to their intended page. **Resend verification email** permits two requests a minute per user and sends another verification message.
+Unverified users visiting a protected page go to `{panel}/verify-email`. JSON requests receive `403`. **Resend verification email** allows two requests per minute per user. A verified user visiting the prompt returns to the intended page.
 
-With registration, creating an account logs the user in and leads to the prompt. Opening it sends the first link. Profile updates that directly change an address should clear `email_verified_at`; the gate then requires verification again.
+With registration enabled, the panel signs the user in and sends the first link when the prompt opens. If a profile save directly replaces the address, clear `email_verified_at` to require verification again.
 
 ## Distinguish address replacement
 
-This gate checks the stored address. [Email change verification](email-change.md) instead retains the original address until a replacement is verified and gives the original address a reversal link. Choose that workflow when losing the stored address would compromise account recovery.
+The gate checks the address already on the account. [Verify email changes](email-change.md) to keep the original address until the replacement passes verification and send a reversal link to the original inbox.
 
-Test an unverified direct request, a resend and the signed callback. Follow the intended redirect after verification and verify JSON callers receive a status rather than a prompt page.
-
+Test a direct visit before verification, a JSON request, a resend and the signed callback. Check where the user lands after verification.
 
 ## See also
 
-- Explanation: [Users and access](index.md)
-- How-to: [Let users sign up](registration.md)
-- Testing: [Test account flows](../testing/accounts.md)
+- **Explanation** [Users and access](index.md)
+- **How-to** [Let users sign up](registration.md)
+- **Testing** [Test account flows](../testing/accounts.md)

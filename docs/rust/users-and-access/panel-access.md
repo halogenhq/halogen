@@ -13,154 +13,58 @@ prerequisites:
 filament: canAccessPanel
 ---
 
-Restrict the panel to the store team before granting access to individual resources. Configure the session guard's user model as described in [installation](../getting-started/installation.md).
+Use the session guard's [user model](../getting-started/installation.md) to decide who can open the panel. Shop admits both roles on its team. An admin-only panel can use a narrower rule.
 
 ## Declare the admission ability
 
-A policy method takes the authenticated user without a record:
+Import `policy` from `laravel::auth` and mark the implementation of `AdminPolicy`. Its `view_panel(&User) -> bool` accepts `Role::Admin` and `Role::Staff`. It takes no record.
 
-```rust,standalone_crate {title="src/policies/admin.rs"}
-# use app::*;
-use laravel::auth::policy;
+::include[../../../rust/examples/shop/src/docs/users_and_access/panel_access.rs#users-and-access/panel-access/1]{meta='title="src/policies/admin.rs"'}
 
-use crate::models::{Role, User};
+Expose `AdminPolicy` through `crate::policies`. In `panel()`, pass the method to the panel constructor and select the renderer.
 
-/// Who may enter the panel, beside what each resource's policy lets them do there.
-pub struct AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/users_and_access/panel_access.rs#users-and-access/panel-access/2]{meta='title="src/admin/mod.rs"'}
 
-#[policy]
-impl AdminPolicy {
-    pub fn view_panel(user: &User) -> bool {
-        matches!(user.role, Role::Admin | Role::Staff)
-    }
-}
-# fn main() {}
-```
-
-Register it as the required argument to `Panel::new`:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::Panel;
-use halogen_react::React;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel).renderer::<React>()
-}
-# fn main() {}
-```
-
-The panel checks this ability during password login and on protected authenticated requests. Missing accounts, wrong passwords and denied admission receive the same credential error at login. A signed-in user denied on a protected request receives `403`.
+The panel checks this ability during password login and on protected requests. At login, an unknown account, a wrong password and denied admission produce the same credential error. An authenticated user who fails admission on a direct request gets `403`.
 
 ## Return a reason for denial
 
-Use `Access` when a direct refusal needs a message:
+For an admin-only panel, return `laravel::auth::Access`. The denial tells a signed-in staff member why the page won't open. The login form keeps its usual credential error.
 
-```rust,standalone_crate {title="src/policies/admin.rs"}
-# use app::*;
-use laravel::auth::{Access, policy};
+::include[../../../rust/examples/shop/src/docs/users_and_access/panel_access.rs#users-and-access/panel-access/3]{meta='title="src/policies/admin.rs"'}
 
-use crate::models::User;
-
-pub struct AdminPolicy;
-
-#[policy]
-impl AdminPolicy {
-    pub fn view_panel(user: &User) -> Access {
-        if user.is_admin() {
-            Access::allow()
-        } else {
-            Access::deny("Only an admin may use this panel.")
-        }
-    }
-}
-# fn main() {}
-```
-
-Methods can return `bool`, `Access`, or a framework result of either, synchronously or asynchronously. Resource, field and action checks still run after panel admission; admission doesn't allow every operation.
+Policy methods can return `bool`, `Access` or a `laravel::Result` of either. They can be synchronous or async. Admission leaves resource, field and action checks in place.
 
 ## Keep development admission explicit
 
-Use environment-aware rules when a local panel needs broader access:
+For a panel reserved for development, check `laravel::config().app.env`. This rule admits verified users in `Local` and `Testing` only. It denies everyone in other environments.
 
-```rust,standalone_crate {title="src/policies/admin.rs"}
-# use app::*;
-use laravel::auth::policy;
-use laravel::config::app::Environment;
+::include[../../../rust/examples/shop/src/docs/users_and_access/panel_access.rs#users-and-access/panel-access/4]{meta='title="src/policies/admin.rs"'}
 
-use crate::models::User;
+To admit every signed-in account, pass `any_user::<User>` as the ability on your existing panel. Keep the renderer registration.
 
-pub struct AdminPolicy;
+::include[../../../rust/examples/shop/src/docs/users_and_access/panel_access.rs#users-and-access/panel-access/5]{meta='title="src/admin/mod.rs"'}
 
-#[policy]
-impl AdminPolicy {
-    pub fn view_panel(user: &User) -> bool {
-        matches!(
-            laravel::config().app.env,
-            Environment::Local | Environment::Testing
-        ) && user.email_verified_at.is_some()
-    }
-}
-# fn main() {}
-```
-
-`any_user` admits every authenticated account:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-use halogen::{Panel, any_user};
-
-use crate::models::User;
-
-pub fn panel() -> Panel<User> {
-    Panel::new(any_user::<User>)
-}
-# fn main() {}
-```
-
-Outside local development, `halogen:doctor` flags this opt-out:
+This also admits anyone who can register. Outside local and testing environments, [`halogen:doctor`](../deployment/doctor.md) reports the explicit opt-out.
 
 ```text
 The panel lets in every signed-in user (`any_user`): give it a policy method such as `AdminPolicy::view_panel`.
 ```
 
-Choose an explicit application policy before deployment. The doctor cannot infer a role restriction from a callback that always returns true.
+Choose an application policy before deployment. The doctor can't infer the intent of a callback that always returns true.
 
 ## Test direct requests
 
-Test an admitted role against a real resource endpoint:
+Test the team rule through Orders. The test creates a staff member with `User::factory().staff()`, requests the list as that user and repeats the request as a guest.
 
-```rust,no_run,test_harness {title="tests/access.rs"}
-use app::admin::resources::OrderResource;
-use app::models::User;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/users_and_access/panel_access.rs#users-and-access/panel-access/7]{meta='title="tests/access.rs"'}
 
-#[laravel::test]
-async fn the_whole_team_opens_the_panel(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
+Staff get the list. The guest goes to `/admin/login`. For the admin-only variant, also assert that a signed-in staff member receives `403`.
 
-    app.halogen()
-        .index::<OrderResource>()
-        .acting_as(&staff)
-        .await
-        .assert_ok();
-    app.halogen()
-        .index::<OrderResource>()
-        .await
-        .assert_redirect_to("/admin/login");
-    Ok(())
-}
-```
-
-Also test a user outside the entry rule. Removing an item from navigation is insufficient: a request to its URL still needs the admission check. Keep unverified accounts admitted when email verification must lead them to its prompt; use the dedicated gate to restrict pages until verification.
-
+If unverified users should reach an [email prompt](email-verification.md), admit them first. The verification gate runs after admission.
 
 ## See also
 
-- Explanation: [Policies and record scopes](../concepts/authorization.md)
-- Reference: [Policy methods](policies.md)
-- Testing: [Test authorization](../testing/authorization.md)
+- **Explanation** [Policies and record scopes](../concepts/authorization.md)
+- **Reference** [Policy methods](policies.md)
+- **Testing** [Test authorization](../testing/authorization.md)

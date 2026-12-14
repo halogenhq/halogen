@@ -6,14 +6,13 @@ use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use laravel::auth::{Ability, Authenticatable};
+use laravel::auth::Ability;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema;
 pub use crate::schema::RenderHook;
-use crate::{Panel, PanelId};
 
 /// A component of an asset module that renders in a [`RenderHook`], by the name that the module
 /// registers it under with `registerHalogenComponent`. The component receives `Props` as `props`:
@@ -240,65 +239,6 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     }
 }
 
-impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
-    /// Renders the component `C` with `props` in `hook`, after the components that the hook already
-    /// renders. Every page of the layout renders it, for every user that the hook shows to: the hooks
-    /// of the document and of the guest pages' forms show to guests too, so their props are public.
-    ///
-    /// The panel fails to boot when `C`'s `COMPONENT` is empty or `props` doesn't serialize to JSON,
-    /// and, for a plugin's hook, when none of the plugin's asset modules lists the component.
-    pub fn render_hook<C: HookComponent>(self, hook: RenderHook, props: C::Props) -> Self {
-        self.render_hook_with::<C>(hook, |registration| registration.props(props))
-    }
-
-    /// Renders the component `C` in `hook` as `configure` sets it up: its props, set once with
-    /// [`props`](HookRegistration::props) or computed for the user on each visit with
-    /// [`props_with`](HookRegistration::props_with), who sees it, with
-    /// [`visible_for`](HookRegistration::visible_for), and the resources and pages it renders on, with
-    /// [`resource`](HookRegistration::resource) and [`pages`](HookRegistration::pages):
-    ///
-    /// ```ignore
-    /// panel.render_hook_with::<RedirectsBanner>(RenderHook::PageHeaderHeadingAfter, |hook| {
-    ///     hook.props(RedirectsBannerProps { post_path: "/posts/".into() })
-    ///         .resource::<PostResource>()
-    ///         .pages([PageComponent::ResourcesEdit])
-    /// })
-    /// ```
-    ///
-    /// The panel fails to boot as for [`render_hook`](Self::render_hook), and when the component has
-    /// no props.
-    pub fn render_hook_with<C: HookComponent>(
-        mut self,
-        hook: RenderHook,
-        configure: impl FnOnce(HookRegistration<U, C>) -> HookRegistration<U, C>,
-    ) -> Self {
-        let owner = format!("render hook `{}`", hook_name(hook));
-        let registration = configure(HookRegistration::new(hook));
-        if C::COMPONENT.trim().is_empty() {
-            self.checks.problem(format!(
-                "the {owner}'s `COMPONENT` is empty: give it the name that the asset module registers"
-            ));
-        }
-        for problem in registration.problems {
-            self.checks.problem(format!("the {owner}'s {problem}"));
-        }
-        if !registration.has_props {
-            self.checks.problem(format!(
-                "the {owner}'s `{}` has no props: give them with `props(..)` or `props_with(..)`",
-                C::COMPONENT
-            ));
-        }
-        let mut registered = registration.hook;
-        let props = registered.props_with.is_none().then_some(&registered.item.props);
-        self.checks.component(owner, C::COMPONENT, props);
-        if registered.props_with.is_some() {
-            registered.item.props_key = Some(self.render_hooks.len().to_string());
-        }
-        self.render_hooks.push(registered);
-        self
-    }
-}
-
 /// The components of the panel's hooks that render for `user`, with the slugs of the resources each
 /// renders on: for a guest, those of the document and of the guest pages' forms whose props are set
 /// once; for a member, those whose ability lets them see it.
@@ -390,6 +330,35 @@ fn shows_to_guests(hook: RenderHook) -> bool {
             | RenderHook::ResetPasswordFormBefore
             | RenderHook::ResetPasswordFormAfter
     )
+}
+
+/// `C` in `hook` as `configure` sets it up, with its name in the boot's report and what is wrong
+/// with it.
+pub(crate) fn configured<U: Send + Sync + 'static, C: HookComponent>(
+    hook: RenderHook,
+    configure: impl FnOnce(HookRegistration<U, C>) -> HookRegistration<U, C>,
+) -> (String, RegisteredHook<U>, Vec<String>) {
+    let owner = format!("render hook `{}`", hook_name(hook));
+    let registration = configure(HookRegistration::new(hook));
+    let mut problems = Vec::new();
+    if C::COMPONENT.trim().is_empty() {
+        problems.push(format!(
+            "the {owner}'s `COMPONENT` is empty: give it the name that the asset module registers"
+        ));
+    }
+    problems.extend(
+        registration
+            .problems
+            .into_iter()
+            .map(|problem| format!("the {owner}'s {problem}")),
+    );
+    if !registration.has_props {
+        problems.push(format!(
+            "the {owner}'s `{}` has no props: give them with `props(..)` or `props_with(..)`",
+            C::COMPONENT
+        ));
+    }
+    (owner, registration.hook, problems)
 }
 
 /// The hook's name on the wire, such as `sidebarNavEnd`.

@@ -13,48 +13,17 @@ prerequisites:
 filament: ImageColumn
 ---
 
-`ImageColumn` displays stored image URLs or file paths in a table cell.
+`ImageColumn` shows one image or a list of photos using direct URLs or paths on a storage disk.
 
 ## Usage
 
-Describe the product photos, resolve their disk paths and limit the visible stack.
+In `ProductResource::table`, put the photos before the searchable name. `Product::images` holds a list of paths on the public disk. The **Photos** column stacks up to three square images and describes each as **Product photo**.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{ImageColumn, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/1]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::models::{Product, ProductPolicy};
+**Binds to:** `String`, `Json<Vec<String>>` and their nullable forms.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            ImageColumn::new(Product::images)
-                .label("Photos")
-                .alt("Product photo")
-                .disk("public")
-                .square()
-                .stacked()
-                .limit(3),
-            TextColumn::new(Product::name).searchable(),
-        ))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `String`, `Json<Vec<String>>` and nullable equivalents. An image implements the table-column trait only after `alt` or `decorative` supplies its accessibility state.
-
-**Compiles only on:** supported file-path types in the `Described` state established by `alt` or `decorative`.
+**Compiles only on:** a `FilePath` value with a column in the `Described` state. Call `alt` or `decorative` before adding it to the table.
 
 <details>
 <summary>An <code>ImageColumn</code> without <code>alt</code> or <code>decorative</code></summary>
@@ -78,57 +47,40 @@ error[E0277]: `ImageColumn<Product, Option<Json<Vec<String>>>>` isn't a column o
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Text alternative](#alt) | `alt` | `impl Into<String>` | Describes the images for screen readers. |
-| [Decorative images](#decorative) | `decorative` | — | Marks the images as adding nothing to the row. |
-| [Storage disk](#disk) | `disk` | a disk's name | Reads the images from files on a disk. |
-| [File visibility](#visibility) | `visibility` | `FileVisibility` | Serves the files at public or signed URLs. |
-| [Fallback image](#default_url) | `default_url` | a URL | Shows an image for records without one. |
-| [Image height](#image_height) | `image_height` | `u16` pixels | Sets the images' height, 40 by default. |
-| [Image width](#image_width) | `image_width` | `u16` | Sets the images' width. |
-| [Image dimensions](#image_size) | `image_size` | `u16` pixels | Sets both. |
-| [Circular crop](#circular) | `circular` | — | Crops the images round. |
-| [Square crop](#square) | `square` | — | Crops the images square. |
-| [Image stack](#stacked) | `stacked` | — | Overlaps a list's images. |
-| [Stack overlap](#overlap) | `overlap` | `u8` | How far each stacked image overlaps the last. |
-| [Stack ring](#ring) | `ring` | `u8` | The ring that sets stacked images apart. |
-| [Visible value limit](#limit) | `limit` | `u32` | Shows that many images, then the count of the others. |
-| [Wrapping](#wrap) | `wrap` | — | Wraps a list's images onto more lines. |
-| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
+| [Text alternative](#alt) | `alt` | `impl Into<String>` | Describes each image. |
+| [Decorative images](#decorative) | `decorative` | None | Supplies an empty alternative. |
+| [Storage disk](#disk) | `disk` | a disk's name | Resolves stored paths on a named disk. |
+| [File visibility](#visibility) | `visibility` | `FileVisibility` | Chooses public or signed URLs. |
+| [Fallback image](#default_url) | `default_url` | a URL | Fills an empty cell with an image. |
+| [Image height](#image_height) | `image_height` | `u16` pixels | Sets the height in pixels. |
+| [Image width](#image_width) | `image_width` | `u16` | Sets a fixed width in pixels. |
+| [Image dimensions](#image_size) | `image_size` | `u16` pixels | Sets both dimensions together. |
+| [Circular crop](#circular) | `circular` | None | Crops each image to a circle. |
+| [Square crop](#square) | `square` | None | Crops each image to a square. |
+| [Image stack](#stacked) | `stacked` | None | Overlaps adjacent photos. |
+| [Stack overlap](#overlap) | `overlap` | `u8` | Sets how many pixels overlap. |
+| [Stack ring](#ring) | `ring` | `u8` | Separates stacked photos with a ring. |
+| [Visible value limit](#limit) | `limit` | `u32` | Caps the visible images and counts the rest. |
+| [Wrapping](#wrap) | `wrap` | None | Allows multiple lines of images. |
+| [Sorting](#sortable) | `sortable` | None | Orders rows by stored value. |
 
-Also use the shared [column options](column-basics.md).
+See [Column basics](column-basics.md) for the width of the whole cell and its label.
 
 ## Describing the images
 
 ### Text alternative [#alt]
 
-Call `alt` with text describing the image’s role. The text applies to every image in this declaration, including list items. It completes the image’s required accessibility state.
+Use `ImageColumn::alt` when the photos convey information. In the products column tuple, the same description applies to every photo in each list.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .alt("Product photo")
-    .disk("public");
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/3]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.alt)
 
 ### Decorative images [#decorative]
 
-Call `decorative()` when adjacent content already supplies the image’s meaning. It emits an empty text alternative and completes the required accessibility state.
+When adjacent text already conveys the image's meaning, use `decorative()`. This declaration supplies an empty text alternative and shows a single thumbnail.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .decorative()
-    .disk("public")
-    .limit(1);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/4]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.decorative)
 
@@ -136,52 +88,29 @@ ImageColumn::new(Product::images)
 
 ### Storage disk [#disk]
 
-Set `disk` when values contain storage paths. The `public` disk produces public URLs; other disks produce signed URLs lasting 30 minutes unless `visibility` overrides that choice. Without storage options, values are direct URLs.
+With no storage settings, the values are URLs. For paths, name the disk with `disk`. The disk named `public` produces public URLs.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .alt("Product photo")
-    .disk("public");
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/5]
+
+Other disks default to signed URLs valid for 30 minutes. Halogen resolves them for records the user can view.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.disk)
 
 ### File visibility [#visibility]
 
-Set `FileVisibility::Public` or `Private` to choose public or signed URLs explicitly. If you omit `disk`, the application’s default disk resolves the paths.
+Import `FileVisibility` from `halogen::form`. This declaration requests public URLs for the `s3` disk.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::form::FileVisibility;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .alt("Product photo")
-    .disk("s3")
-    .visibility(FileVisibility::Public);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/6]
+
+Choose `FileVisibility::Private` for signed URLs. Setting visibility alone resolves paths on the application's default disk.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.visibility)
 
 ### Fallback image [#default_url]
 
-Set `default_url` to show a fallback image when the record has none. Without a fallback, the control uses its ordinary empty display.
+Use `default_url` for a product without a photo. The fallback here is the site's `/images/no-photo.svg`. Omit it for the usual empty cell.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .alt("Product photo")
-    .disk("public")
-    .default_url("/images/no-photo.svg");
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/7]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.default_url)
 
@@ -189,43 +118,33 @@ ImageColumn::new(Product::images)
 
 ### Image height [#image_height]
 
-Set the image height in CSS pixels with `image_height`. Table images default to 40 pixels high.
+`image_height` sets the height of each photo in CSS pixels. The default is 40.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_height)
 
 ### Image width [#image_width]
 
-Set a fixed width in CSS pixels with `image_width`. Without an explicit width, uncropped images retain their proportions at the configured height.
+Use `image_width` for a fixed width in CSS pixels. Without a width, an uncropped image keeps its proportions at the chosen height.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_width)
 
 ### Image dimensions [#image_size]
 
-Set both image dimensions to the same CSS pixel count with `image_size`. This gives differing source images a consistent box.
+`image_size` sets both dimensions. This decorative thumbnail occupies a 32 by 32 pixel box, regardless of the source dimensions.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .decorative()
-    .disk("public")
-    .image_size(32)
-    .limit(1);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/8]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_size)
 
 ### Circular crop [#circular]
 
-Call `circular()` to crop each image to a circle. The original stored image remains unchanged.
+`circular()` clips each displayed photo to a circle. The original file stays intact.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.circular)
 
 ### Square crop [#square]
 
-Call `square()` to crop each image to a square. This aligns differently proportioned photos in a row or list.
+Use `square()` for a consistent crop across portrait and landscape photos, as in the **Photos** column.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.square)
 
@@ -233,45 +152,33 @@ Call `square()` to crop each image to a square. This aligns differently proporti
 
 ### Image stack [#stacked]
 
-Call `stacked()` on an image list to overlap adjacent images. A background-colored ring keeps their boundaries visible.
+`stacked()` overlaps neighboring images in a list. A ring in the background color separates their edges.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.stacked)
 
 ### Stack overlap [#overlap]
 
-Set the overlap between stacked images in CSS pixels. The default is 8 pixels.
+`overlap` sets how far each photo covers the preceding one. The default is 8 CSS pixels.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.overlap)
 
 ### Stack ring [#ring]
 
-Set the ring around stacked images from 0 to 8 CSS pixels. It defaults to 2. Values above 8 panic with `a stacked image's ring is at most 8 pixels wide`.
+`ring` accepts 0 to 8 CSS pixels and defaults to 2. Larger values panic with `a stacked image's ring is at most 8 pixels wide`. These circular photos overlap by 12 pixels with a 3-pixel ring.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ImageColumn;
-# fn main() {
-ImageColumn::new(Product::images)
-    .alt("Product photo")
-    .disk("public")
-    .circular()
-    .stacked()
-    .overlap(12)
-    .ring(3);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/image_column.rs#tables/image-column/9]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.ring)
 
 ### Visible value limit [#limit]
 
-Show the first `limit` images and a count of the rest. This requires a list value and does not remove the remaining image paths from storage.
+`limit` requires a list. The products resource shows the first three photos and gives the number remaining. All paths stay in storage.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.limit)
 
 ### Wrapping [#wrap]
 
-Call `wrap()` to let the list continue on additional lines when the available width is narrow. The original values remain complete.
+Use `wrap()` to continue a list of photos on another line when the column runs out of room.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.wrap)
 
@@ -279,44 +186,17 @@ Call `wrap()` to let the list continue on additional lines when the available wi
 
 ### Sorting [#sortable]
 
-Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
+`sortable()` exposes the stored value in the header and **Sort by** menu. [Sort a table](sort.md) covers defaults and tie-breaking.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.sortable)
 
 ## Testing
 
-Assert resolved image URLs in the records prop, rather than their original disk paths. A private URL varies per request, so assert its presence instead of an exact signature. [Test tables](../testing/tables.md) covers response assertions.
+The test stores `products/aria-front.jpg` in a JSON list and reads `records.data.0.images.0` from the admin's response. It expects a resolved URL ending in `/products/aria-front.jpg`. Put the fixture first or narrow the list before using that path.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/image_column.rs#tables/image-column/10]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn the_list_shows_a_products_photos(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let photos = Json(vec!["products/aria-front.jpg".to_owned()]);
-    create!(Product::factory() { images: Some(photos) }).await?;
-
-    let page = app
-        .halogen()
-        .index::<ProductResource>()
-        .acting_as(&admin)
-        .await;
-    let url = page
-        .assert_halogen()
-        .prop("records.data.0.images.0")
-        .cloned();
-    assert!(url.is_some_and(|url| {
-        url.as_str()
-            .is_some_and(|url| url.ends_with("/products/aria-front.jpg"))
-    }));
-    Ok(())
-}
-```
+For signed files, [check the URL's presence](../testing/tables.md). The signature can vary between requests.
 
 ## See also
 

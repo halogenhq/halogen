@@ -20,7 +20,7 @@ impl<U: PanelUser, P: PanelId> Middleware for PageExpired<U, P> {
         match PreventRequestForgery::new().handle(request, next).await {
             Err(error) if visit && error.is::<TokenMismatch>() => {
                 // Halogen's own wording: the panel's wording of a `403` tells of a denial.
-                let Some(toast) = self.0.error_notifications.message(self.0.trans("errors.expired", &[])) else {
+                let Some(toast) = self.0.notifications.errors.message(self.0.trans("errors.expired", &[])) else {
                     return Err(error);
                 };
                 toast.send()?;

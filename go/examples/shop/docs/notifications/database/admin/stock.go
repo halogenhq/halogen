@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -21,7 +22,7 @@ func TellLowStock(ctx context.Context, admin *models.User, product *models.Produ
 
 	return halogen.NewNotification(product.Name+" is running low").
 		Body(fmt.Sprintf("%d left in stock.", product.Stock)).
-		Status(halogen.StatusWarning).
+		Status(schema.StatusWarning).
 		Icon("package").
 		Actions(halogen.NewNotificationAction("Restock").URL(url).MarkAsRead()).
 		SendToDatabase(ctx, admin)
@@ -35,7 +36,7 @@ func TellLowStock(ctx context.Context, admin *models.User, product *models.Produ
 func LowStockNotification() *halogen.Notification {
 	return halogen.NewNotification("Pulse Sport Earbuds is running low").
 		Body("5 left in stock.").
-		Status(halogen.StatusWarning).
+		Status(schema.StatusWarning).
 		Icon("package").
 		Actions(
 			halogen.NewNotificationAction("Restock").

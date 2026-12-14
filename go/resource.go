@@ -20,8 +20,10 @@ import (
 	"go.laravel.com/web"
 
 	accounts "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -110,9 +112,9 @@ type Resource[M any, U auth.Authenticatable] struct {
 	rules               []columnRules[M]
 	formLocked          func(ctx context.Context, record *M) (string, error)
 	createRecord        func(ctx context.Context, record *M) (*M, error)
-	mutateBeforeFill    func(ctx context.Context, data *FormData[M], record *M) error
-	mutateBeforeCreate  func(ctx context.Context, data *FormData[M]) error
-	mutateBeforeSave    func(ctx context.Context, data *FormData[M], record *M) error
+	mutateBeforeFill    func(ctx context.Context, data *form.FormData[M], record *M) error
+	mutateBeforeCreate  func(ctx context.Context, data *form.FormData[M]) error
+	mutateBeforeSave    func(ctx context.Context, data *form.FormData[M], record *M) error
 	beforeCreate        func(ctx context.Context) error
 	afterCreate         func(ctx context.Context, record *M) error
 	beforeSave          func(ctx context.Context, record *M) error
@@ -154,7 +156,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// table.
 	records       *recordStore[M, U]
 	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
-	recordHeading func(context.Context, Operation, *U, *M) (schema.PageHeading, error)
+	recordHeading func(context.Context, schema.Operation, *U, *M) (schema.PageHeading, error)
 	// titleFunc words each record's title in place of its title attribute.
 	titleFunc func(record *M) string
 	// pluralSet and navigationSet are whether the host set the plural and
@@ -194,7 +196,7 @@ type columnRules[M any] struct {
 
 // NewResource returns the resource of the model M for the users of type U.
 func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
-	return &Resource[M, U]{labels: NewLabels(bind.TypeName(reflect.TypeFor[M]()))}
+	return &Resource[M, U]{labels: labelsOf(bind.TypeName(reflect.TypeFor[M]()))}
 }
 
 // Slug sets the segment of the resource's URLs, in kebab case, such as
@@ -442,7 +444,7 @@ func (r *Resource[M, U]) FormLocked(ctx context.Context, record any) (string, er
 // such as a value that the page shows in another unit than the column
 // stores. The record's version stays the stored record's, and a field that
 // the user may not see stays out of the page.
-func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *FormData[M], record *M) error) *Resource[M, U] {
+func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *form.FormData[M], record *M) error) *Resource[M, U] {
 	r.mutateBeforeFill = hook
 
 	return r
@@ -451,7 +453,7 @@ func (r *Resource[M, U]) MutateBeforeFill(hook func(ctx context.Context, data *F
 // MutateBeforeCreate sets the hook that changes the values that a create
 // writes, through data, once the form is valid and before BeforeCreate. An
 // error halts the create.
-func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data *FormData[M]) error) *Resource[M, U] {
+func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data *form.FormData[M]) error) *Resource[M, U] {
 	r.mutateBeforeCreate = hook
 
 	return r
@@ -460,7 +462,7 @@ func (r *Resource[M, U]) MutateBeforeCreate(hook func(ctx context.Context, data 
 // MutateBeforeSave sets the hook that changes the values that a save writes
 // to record, through data, once the form is valid and before BeforeSave. An
 // error halts the save.
-func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *FormData[M], record *M) error) *Resource[M, U] {
+func (r *Resource[M, U]) MutateBeforeSave(hook func(ctx context.Context, data *form.FormData[M], record *M) error) *Resource[M, U] {
 	r.mutateBeforeSave = hook
 
 	return r
@@ -678,7 +680,7 @@ func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill ma
 	for _, input := range r.inputs {
 		column := input.Field.Column
 		value, ok := fill[column]
-		if !ok || !input.Writes(OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
+		if !ok || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
 			continue
 		}
 		if decoded, ok := fillValue(input.WireType(), value); ok {
@@ -744,13 +746,13 @@ func (r *Resource[M, U]) IndexURL(ctx context.Context) (string, error) {
 // opens its create modal, whose form starts with the values
 // that fill sets, such as the post that a comment answers:
 //
-//	comments.CreateURL(ctx, func(data *halogen.FormData[models.Comment]) {
+//	comments.CreateURL(ctx, func(data *form.FormData[models.Comment]) {
 //		data.Set(&data.Record().PostID, post.ID)
 //	})
 //
 // A value of a field that a create doesn't write from the request, or that
 // the user may not change, is left out.
-func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormData[M])) (string, error) {
+func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *form.FormData[M])) (string, error) {
 	location, err := pageURL(ctx, r, "create", "")
 	if err != nil {
 		return "", err
@@ -761,7 +763,7 @@ func (r *Resource[M, U]) CreateURL(ctx context.Context, fill ...func(data *FormD
 
 // filled returns location, a create page's URL, with the query string of
 // the values that fill sets.
-func (r *Resource[M, U]) filled(location string, fill []func(data *FormData[M])) (string, error) {
+func (r *Resource[M, U]) filled(location string, fill []func(data *form.FormData[M])) (string, error) {
 	query, err := r.fillQuery(fill)
 	if err != nil || len(query) == 0 {
 		return location, err
@@ -802,20 +804,22 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 // fillQuery returns the query string of the create page's form that fill
 // starts: fill[column] for a value, as text, and fill[column][] for each
 // item of a list.
-func (r *Resource[M, U]) fillQuery(fill []func(data *FormData[M])) (url.Values, error) {
-	data := newFormData(new(M), nil, func(column string) (bind.Input, bool) {
-		input, ok := r.input(column, OperationCreate)
-		return input, ok && input.Writes(OperationCreate) && input.FillOnCreate == nil
-	})
+func (r *Resource[M, U]) fillQuery(fill []func(data *form.FormData[M])) (url.Values, error) {
+	record := new(M)
+	values := &bind.FormValues{Field: func(column string) (bind.Input, bool) {
+		input, ok := r.input(column, schema.OperationCreate)
+		return input, ok && input.Writes(schema.OperationCreate) && input.FillOnCreate == nil
+	}}
+	data := form.FormDataOf(record, values)
 	for _, set := range fill {
 		set(data)
 	}
-	if data.err != nil {
-		return nil, data.err
+	if values.Err != nil {
+		return nil, values.Err
 	}
 	query := url.Values{}
-	for _, input := range data.written {
-		marshaled, err := json.Marshal(input.Field.In(reflect.ValueOf(data.record)))
+	for _, input := range values.Written {
+		marshaled, err := json.Marshal(input.Field.In(reflect.ValueOf(record)))
 		encoded := jsontext.Value(marshaled)
 		if err != nil {
 			return nil, err
@@ -946,8 +950,8 @@ func (r *Resource[M, U]) boot() []error {
 		}
 		r.columnRules[field.Column] = append(r.columnRules[field.Column], extra.rules)
 	}
-	if !IsKebab(r.labels.Slug) {
-		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
+	if !names.IsKebab(r.labels.Slug) {
+		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, names.Kebab(r.labels.Slug)))
 	}
 	if r.labels.catalog.model != nil && !r.pluralSet {
 		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))
@@ -1640,12 +1644,12 @@ func (r *Resource[M, U]) Attributes(ctx context.Context, record any) (schema.Res
 	}
 	if r.mutateBeforeFill != nil {
 		filled := *stored
-		data := newFormData(&filled, r.inputs, nil)
-		if err := r.mutateBeforeFill(ctx, data, stored); err != nil {
+		values := &bind.FormValues{Written: r.inputs}
+		if err := r.mutateBeforeFill(ctx, form.FormDataOf(&filled, values), stored); err != nil {
 			return nil, err
 		}
-		if data.err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeFill: %w", r.labels.Slug, values.Err)
 		}
 		if attributes, err = r.editAttributes(&filled); err != nil {
 			return nil, err

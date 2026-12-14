@@ -23,7 +23,11 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Page> {
-    let log = panel.activity_log.as_ref().ok_or_else(|| laravel::abort(404))?;
+    let log = panel
+        .features
+        .activity_log
+        .as_ref()
+        .ok_or_else(|| laravel::abort(404))?;
     let ability = log.page.as_ref().ok_or_else(|| laravel::abort(404))?;
     ability.check(&user).await?.authorize()?;
     let table = table(&panel, &*log.store, &user).await?;

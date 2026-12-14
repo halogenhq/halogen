@@ -29,6 +29,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -471,7 +472,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 	var result *bind.Result
 	handle := func(r *web.Request, current any) error {
 		// The action may write the stored files before it fails.
-		stored.hold(r)
+		stored.Hold(r)
 		var err error
 		before := snapshotOf(pg.resource, current)
 		if result, err = action.Handle(r, current, input); err != nil {
@@ -482,7 +483,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 	if action.Downloads {
 		current := record
 		if requiresVersion(action) {
-			err = inWriteTransaction(r, func(ctx context.Context) error {
+			err = upload.InWriteTransaction(r, func(ctx context.Context) error {
 				var err error
 				current, err = pg.current(r.WithContext(ctx), action, record, r.URL.Query())
 				return err
@@ -500,7 +501,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 			return handle(r, current)
 		})
 	}
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return nil, pg.actionFailed(r, err)
 	}
 
@@ -663,9 +664,9 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	// The action may write the stored files before it fails.
-	stored.hold(r)
+	stored.Hold(r)
 	result, err := action.Handle(r, nil, input)
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -729,7 +730,7 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 		return pg.transaction(r, run)
 	}
 
-	return inWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return upload.InWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }
 
 // current returns the record that a run of action runs on: record, or for
@@ -769,7 +770,7 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
+	NewNotification(web.PublicMessage(r, err)).Status(schema.StatusDanger).send(r)
 
 	return web.Back()
 }
@@ -780,6 +781,12 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 // web, mail or the phone, data that doesn't encode and a file, which only
 // a download action's link answers with, fail the run with a 500.
 func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
+	return p.respondSending(r, result, nil)
+}
+
+// respondSending responds with result as respond does, with send, when set,
+// sending the run's own toast in place of the panel's.
+func (p *Panel[U]) respondSending(r *web.Request, result *bind.Result, send func(ctx context.Context) error) *web.Response {
 	if result == nil {
 		return web.Back()
 	}
@@ -796,8 +803,12 @@ func (p *Panel[U]) respond(r *web.Request, result *bind.Result) *web.Response {
 		if err := toast.Send(r); err != nil {
 			return web.Fail(err)
 		}
-	} else if result.Send != nil {
-		if err := result.Send(r); err != nil {
+	} else if send != nil {
+		if err := send(r); err != nil {
+			return web.Fail(err)
+		}
+	} else if result.Notification != nil {
+		if err := (&Notification{toast: *result.Notification}).Send(r); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -847,7 +858,7 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 		lines = append(lines, p.trans(ctx, "actions.partial.incomplete", map[string]string{"steps": list(result.Partial.Incomplete)}))
 	}
 
-	return toast.Body(strings.Join(lines, " ")).Status(StatusWarning)
+	return toast.Body(strings.Join(lines, " ")).Status(schema.StatusWarning)
 }
 
 // throttle counts a run against limit under scope, for the user: a run over
@@ -860,7 +871,7 @@ func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scop
 	_, err := rate.Attempt(r, "halogen.action:"+panelOf(r)+"|"+scope+"|"+auth.ID(r), limit.Limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		if limit.Notification != nil {
-			if sent := limit.Notification(r, tooMany.RetryAfter); sent != nil {
+			if sent := (&Notification{toast: limit.Notification(tooMany.RetryAfter)}).Send(r); sent != nil {
 				return sent
 			}
 			return err
@@ -868,7 +879,7 @@ func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scop
 		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
-			Status(StatusDanger).
+			Status(schema.StatusDanger).
 			send(r)
 	}
 
@@ -924,7 +935,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if run.All && requiresVersion(action) {
-		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).send(r)
+		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(schema.StatusDanger).send(r)
 		return web.Back()
 	}
 	keys, err := pg.selected(r, run, isQueued(action))
@@ -994,10 +1005,10 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	failed := ""
 	err := trace.write(r, func(r *web.Request) error {
-		return inWriteTransaction(r, func(ctx context.Context) error {
+		return upload.InWriteTransaction(r, func(ctx context.Context) error {
 			run := r.WithContext(ctx)
 			for _, key := range keys {
-				err := inWriteTransaction(run, func(ctx context.Context) error {
+				err := upload.InWriteTransaction(run, func(ctx context.Context) error {
 					return pg.runOn(run.WithContext(ctx), action, key, versions, input)
 				})
 				outcome := pg.outcomeOf(run, key, err)
@@ -1073,7 +1084,7 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 	}
 	if !fits {
 		NewNotification(pg.panel.trans(r, "bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})).
-			Status(StatusDanger).
+			Status(schema.StatusDanger).
 			send(r)
 		return nil, nil
 	}
@@ -1228,12 +1239,12 @@ func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, 
 	if skipped > 0 {
 		key += "_and_skipped"
 	}
-	status := StatusSuccess
+	status := schema.StatusSuccess
 	switch {
 	case skipped > 0 && succeeded == 0:
-		status = StatusDanger
+		status = schema.StatusDanger
 	case skipped > 0:
-		status = StatusWarning
+		status = schema.StatusWarning
 	}
 	title := p.trans(ctx, key, replace)
 	switch {

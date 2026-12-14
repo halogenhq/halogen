@@ -1,11 +1,13 @@
 import {
     cspNonce,
+    followPage,
     hasToasts,
     isMember,
     isSafeUrl,
     refusalToast,
     retryingLockedSession,
     subscribeToToasts,
+    trackRequests,
     translator,
     type SharedProps,
 } from '@halogenhq/core';
@@ -53,6 +55,8 @@ function followLocale({ detail: { page } }: { detail: { page: Page<SharedPagePro
     document.documentElement.dir = translations?.['layout.direction'] ?? 'ltr';
 }
 initializeAppearance();
+trackRequests();
+followPage();
 router.on('navigate', followLocale);
 router.on('success', followLocale);
 // Every toast that the request sent, in its order, such as a save's and its hook's.

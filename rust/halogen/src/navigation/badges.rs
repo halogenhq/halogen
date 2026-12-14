@@ -64,10 +64,10 @@ pub(crate) async fn badges<U: PanelUser>(
     user: &U,
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
-    if panel.shell.without_navigation {
+    if panel.navigation.shell.without_navigation {
         return Ok(badges);
     }
-    if let Some(build) = &panel.navigation_with {
+    if let Some(build) = &panel.navigation.builder {
         let builder = build(NavigationBuilder::new(), user);
         for (_, item) in &builder.items {
             badges.extend(item_badge(panel, user, item).await?);
@@ -107,7 +107,7 @@ pub(crate) async fn badges<U: PanelUser>(
             badges.insert(page_url(panel, &**page), badge);
         }
     }
-    for item in &panel.navigation_items {
+    for item in &panel.navigation.items {
         badges.extend(item_badge(panel, user, item).await?);
     }
     Ok(badges)
@@ -148,7 +148,7 @@ pub(crate) async fn badges_prop<U: PanelUser>(
 /// Whether an item that `user` may be shown has a badge, which the pages then load: none in a panel
 /// with tenants on a page outside any tenant, `in_tenant` false, whose navigation is empty.
 pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant: bool) -> bool {
-    if panel.shell.without_navigation || (panel.tenancy.is_enabled() && !in_tenant) {
+    if panel.navigation.shell.without_navigation || (panel.tenancy.is_enabled() && !in_tenant) {
         return false;
     }
     let has_badge = |item: &NavigationItem<U>| {
@@ -159,7 +159,7 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant:
                 None => false,
             }
     };
-    if let Some(build) = &panel.navigation_with {
+    if let Some(build) = &panel.navigation.builder {
         return build(NavigationBuilder::new(), user)
             .items
             .iter()
@@ -175,5 +175,5 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant:
             && !panel.is_profile(page.page_type())
             && !panel.tenancy.is_tenant_page(page.page_type())
             && page.navigation_badge(user).is_some()
-    }) || panel.navigation_items.iter().any(has_badge)
+    }) || panel.navigation.items.iter().any(has_badge)
 }

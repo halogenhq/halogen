@@ -1,0 +1,277 @@
+//! The samples of docs/rust/pages/schema-pages.md.
+
+pub mod write_settings_page {
+    //#region pages/schema-pages/1
+    use halogen::form::{Form, Section, TextInput};
+    use halogen::{ActionResult, Icon, Input};
+    use laravel::auth::Access;
+    use laravel::numeric::Decimal;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Setting, User};
+    use crate::policies::AdminPolicy;
+
+    /// What the Settings page edits of the store's settings.
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct StoreSettings {
+        pub store_name: String,
+        pub support_email: String,
+        pub free_shipping_threshold: Option<Decimal>,
+    }
+
+    #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
+    impl SettingsPage {
+        fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
+            form.components((
+                Section::new("Store").aside().schema((
+                    TextInput::new(StoreSettings::store_name)
+                        .required()
+                        .max_length(100),
+                    TextInput::new(StoreSettings::support_email)
+                        .email()
+                        .required(),
+                )),
+                Section::new("Shipping").aside().schema((TextInput::new(
+                    StoreSettings::free_shipping_threshold,
+                )
+                .label("Free shipping from")
+                .prefix("$")
+                .min_value(0.0)
+                .helper_text("Leave it empty when shipping is never free."),)),
+            ))
+        }
+
+        async fn mount(_user: &User) -> laravel::Result<StoreSettings> {
+            let setting = Setting::current().await?;
+            Ok(StoreSettings {
+                store_name: setting.store_name,
+                support_email: setting.support_email,
+                free_shipping_threshold: setting.free_shipping_threshold,
+            })
+        }
+
+        /// The whole team reads the settings, and an admin changes them.
+        fn authorize_submit(user: &User) -> Access {
+            match user.is_admin() {
+                true => Access::allow(),
+                false => Access::deny("Only an admin changes the store's settings."),
+            }
+        }
+
+        async fn submit(
+            _user: &User,
+            settings: StoreSettings,
+        ) -> laravel::Result<ActionResult> {
+            Setting::current()
+                .await?
+                .update()
+                .store_name(settings.store_name)
+                .support_email(settings.support_email)
+                .free_shipping_threshold(settings.free_shipping_threshold)
+                .await?;
+            Ok(ActionResult::none())
+        }
+    }
+    //#endregion pages/schema-pages/1
+}
+
+pub mod choose_related_records_check {
+    //#region pages/schema-pages/2
+    use halogen::form::{Form, Select, TextInput};
+    use halogen::{ActionResult, Icon, Input};
+    use laravel::model::create;
+    use laravel::numeric::Decimal;
+    use laravel::str::Str;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Category, Product, ProductPolicy, User};
+
+    /// A product that arrives at the warehouse.
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct Arrival {
+        pub name: String,
+        pub sku: String,
+        pub category_id: i64,
+        pub price: Decimal,
+    }
+
+    #[halogen::page(policy = ProductPolicy::create, navigation_icon = Icon::PackagePlus)]
+    impl ReceiveStockPage {
+        fn components(form: Form<Arrival>) -> Form<Arrival> {
+            form.components((
+                TextInput::new(Arrival::name).required().max_length(255),
+                TextInput::new(Arrival::sku)
+                    .label("SKU")
+                    .required()
+                    .max_length(32)
+                    .unique_in(Product::sku),
+                Select::relationship(Arrival::category_id, Category::name).required(),
+                TextInput::new(Arrival::price)
+                    .prefix("$")
+                    .required()
+                    .min_value(0.0),
+            ))
+        }
+
+        async fn submit(_user: &User, arrival: Arrival) -> laravel::Result<ActionResult> {
+            create!(Product {
+                category_id: arrival.category_id,
+                slug: arrival.name.slug(),
+                name: arrival.name,
+                sku: arrival.sku,
+                price: arrival.price,
+            })
+            .await?;
+            Ok(ActionResult::success("Product received."))
+        }
+    }
+    //#endregion pages/schema-pages/2
+}
+
+pub mod show_table_under_form {
+    //#region pages/schema-pages/4
+    use halogen::form::Form;
+    use halogen::table::SortDirection;
+    use halogen::widgets::TableWidget;
+    use halogen::{Icon, PageTable};
+
+    use crate::admin::Department;
+    use crate::admin::resources::ProductResource;
+    use crate::models::{Product, ProductPolicy, User};
+
+    #[halogen::page(
+        policy = ProductPolicy::view_any,
+        navigation_icon = Icon::PackageMinus,
+        navigation_group = Department::Catalog
+    )]
+    impl LowStockPage {
+        fn components(form: Form<()>) -> Form<()> {
+            form
+        }
+
+        fn table() -> PageTable<User> {
+            PageTable::resource(
+                TableWidget::<ProductResource>::new()
+                    .columns((Product::name, Product::sku, Product::stock))
+                    .query_with(|query| query.filter(Product::stock.lt(10)))
+                    .default_sort(Product::stock, SortDirection::Asc),
+            )
+        }
+    }
+    //#endregion pages/schema-pages/4
+}
+
+pub mod add_actions_widgets_header {
+    //#region pages/schema-pages/6
+    use halogen::action::{PageAction, PageActions};
+    use halogen::form::{Form, Section, TextInput};
+    use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
+    use laravel::auth::Access;
+    use laravel::cache;
+    use laravel::numeric::Decimal;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::User;
+    use crate::policies::AdminPolicy;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct StoreSettings {
+        pub store_name: String,
+        pub support_email: String,
+        pub free_shipping_threshold: Option<Decimal>,
+    }
+
+    #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
+    impl SettingsPage {
+        fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
+            form.components((Section::new("Store")
+                .schema((TextInput::new(StoreSettings::store_name).required(),)),))
+        }
+
+        fn header_actions(actions: PageActions<Self>) -> PageActions<Self> {
+            actions.add::<ClearCache>()
+        }
+    }
+
+    /// Clears every value in the store's cache, so that the next requests read afresh.
+    #[derive(Action)]
+    pub struct ClearCache;
+
+    impl PageAction<SettingsPage> for ClearCache {
+        type Input = ();
+
+        fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+            definition
+                .label("Clear the cache")
+                .icon(Icon::RefreshCw)
+                .requires_confirmation()
+        }
+
+        async fn authorize(user: &User) -> laravel::Result<Access> {
+            Ok(match user.is_admin() {
+                true => Access::allow(),
+                false => Access::deny("Only an admin clears the cache."),
+            })
+        }
+
+        async fn handle(_user: &User, _input: ()) -> laravel::Result<ActionResult> {
+            cache::flush().await?;
+            Ok(ActionResult::success("The cache was cleared."))
+        }
+    }
+    //#endregion pages/schema-pages/6
+}
+
+pub mod word_heading_button_user {
+    use halogen::form::{Form, Section, TextInput};
+    use halogen::{Icon, Input};
+    use laravel::numeric::Decimal;
+    use serde::{Deserialize, Serialize};
+
+    use crate::models::{Setting, User};
+    use crate::policies::AdminPolicy;
+
+    #[derive(Input, Serialize, Deserialize)]
+    pub struct StoreSettings {
+        pub store_name: String,
+        pub support_email: String,
+        pub free_shipping_threshold: Option<Decimal>,
+    }
+
+    #[halogen::page(policy = AdminPolicy::view_panel, navigation_icon = Icon::Settings)]
+    impl SettingsPage {
+        fn components(form: Form<StoreSettings>) -> Form<StoreSettings> {
+            form.components((Section::new("Store")
+                .schema((TextInput::new(StoreSettings::store_name).required(),)),))
+        }
+
+        async fn mount(_user: &User) -> laravel::Result<StoreSettings> {
+            let setting = Setting::current().await?;
+            Ok(StoreSettings {
+                store_name: setting.store_name,
+                support_email: setting.support_email,
+                free_shipping_threshold: setting.free_shipping_threshold,
+            })
+        }
+
+        //#region pages/schema-pages/7
+        fn heading(_user: &User, settings: Option<&StoreSettings>) -> String {
+            match settings {
+                Some(settings) => format!("{} settings", settings.store_name),
+                None => "Settings".to_owned(),
+            }
+        }
+
+        fn subheading(user: &User, _settings: Option<&StoreSettings>) -> Option<String> {
+            (!user.is_admin()).then(|| "Ask an admin to change these.".to_owned())
+        }
+
+        fn submit_label(
+            _user: &User,
+            _settings: Option<&StoreSettings>,
+        ) -> Option<String> {
+            Some("Save the settings".to_owned())
+        }
+        //#endregion pages/schema-pages/7
+    }
+}

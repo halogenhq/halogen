@@ -12,87 +12,46 @@ prerequisites:
 filament: CodeEntry
 ---
 
-`CodeEntry` displays stored text or a serialized JSON value in a read-only code block.
+`CodeEntry` shows a column's text or serialized value in a read-only code block.
 
 ## Usage
 
-Show the product’s structured data with JSON highlighting and a clipboard button.
+Import `CodeEntry` and `Infolist` from `halogen::entries` and `Language` from `halogen::form`. This product infolist gives structured data the full grid width and displays **None** when the value is empty.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's structured data as highlighted JSON-LD with a copy button."}
-# use app::*;
-use halogen::entries::{CodeEntry, Infolist};
-use halogen::form::Language;
+::include[../../../rust/examples/shop/src/docs/infolists/code_entry.rs#infolists/code-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s structured data as highlighted JSON-LD with a copy button."'}
 
-use crate::models::Product;
+**Binds to:** A serializable model column. Strings keep their original text. Other values appear as indented JSON.
 
-fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
-    infolist.components((CodeEntry::new(Product::structured_data)
-        .label("Structured data")
-        .language(Language::Json)
-        .copyable()
-        .placeholder("None")
-        .column_span_full(),))
-}
-# fn main() {}
-```
-
-**Binds to:** Any serializable model column. Strings retain their text; other values display indented JSON.
-
-**Compiles only on:** a column of the infolist’s model; it imposes no text-only value bound.
+**Compiles only on:** A `ModelColumn` of the infolist's model. The builder doesn't require a string value.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Code language](#language) | `language` | `Language` | Selects syntax highlighting. |
-| [Clipboard copying](#copyable) | `copyable` | — | Adds a copy button. |
+| [Code language](#language) | `language` | `Language` | Choose highlighting for the block. |
+| [Clipboard copying](#copyable) | `copyable` | None | Let users copy its contents. |
 
-Also use the shared [entry options](entry-basics.md).
+Use [entry options](entry-basics.md) for the label, placeholder and column span.
 
 ## Code
 
 ### Code language [#language]
 
-Set `language(Language::Json)` from `halogen::form` to highlight JSON. Without a language the block uses plain monospace text. The highlighter loads when code first appears, and the entry label identifies the block.
+`CodeEntry::language(Language::Json)` highlights JSON. Omit the language for plain monospace text. The renderer loads the code viewer on first use and gives it the entry's label.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.language)
 
 ### Clipboard copying [#copyable]
 
-Call `copyable()` to copy the displayed code. Strings copy their text; objects use indented JSON and arrays copy comma-separated items. Success produces a confirmation toast.
+`CodeEntry::copyable()` adds a clipboard button. It copies strings as text, objects as indented JSON and list items separated by commas. A toast confirms the copy.
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.CodeEntry.html#method.copyable)
 
 ## Testing
 
-Shop defers structured data in its Search engines section. Request `lazyEntries.search-engines` with `reload_only`, then compare its `values.structured_data` string before syntax highlighting. [Test resource pages and writes](../testing/resources.md) covers partial reload assertions.
+Shop places this value in a lazy **Search engines** section. The [View test](../testing/resources.md) stores the string `{}`, opens the product by slug and requests only `lazyEntries.search-engines`. It compares the value before the browser applies highlighting.
 
-```rust,no_run,test_harness {title="tests/product_view.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn a_product_shows_its_structured_data(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = create!(Product::factory() {
-        structured_data: Some("{}".to_owned()),
-    })
-    .await?;
-
-    app.halogen()
-        .show::<ProductResource>(&product.slug)
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .reload_only(&["lazyEntries.search-engines"])
-        .await
-        .equals("lazyEntries.search-engines.values.structured_data", "{}");
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/infolists/code_entry.rs#infolists/code-entry/2]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

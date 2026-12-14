@@ -14,6 +14,8 @@ import (
 
 	"halogenhq.dev/halogen"
 	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/testhook"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -163,17 +165,18 @@ func (f *FakeMultiFactorAuthenticationProvider[U]) AssertNothingPrepared(t testi
 func AssertPluginConforms[U auth.Authenticatable](t testing.TB, panel *halogen.Panel[U], id string, schemas fs.FS) {
 	t.Helper()
 	AssertPanelBoots(t, panel)
-	at := slices.IndexFunc(panel.InstalledPlugins(), func(plugin halogen.InstalledPlugin) bool { return plugin.ID == id })
+	installed := testhook.InstalledPlugins(panel)
+	at := slices.IndexFunc(installed, func(plugin testhook.InstalledPlugin) bool { return plugin.ID == id })
 	if at < 0 {
 		t.Fatalf("the panel has no %s plugin, but %q: add it with Plugins", id, panel.PluginIDs())
 	}
-	plugin := panel.InstalledPlugins()[at]
+	plugin := installed[at]
 	if plugin.Schema != schema.VersionNumber {
 		t.Errorf("the %s plugin was built for schema version %d, but this Halogen's is %d", id, plugin.Schema, schema.VersionNumber)
 	}
 	for i, declared := range plugin.ResourceSchemas {
 		if err := Validate("schema.schema.json#/$defs/Resource", declared); err != nil {
-			t.Errorf("the %s plugin's %s resource's schema isn't what the contract describes: %v", id, plugin.Resources[i].Labels().Slug, err)
+			t.Errorf("the %s plugin's %s resource's schema isn't what the contract describes: %v", id, plugin.Resources[i], err)
 		}
 	}
 	for _, hook := range plugin.RenderHooks {
@@ -187,10 +190,10 @@ func AssertPluginConforms[U auth.Authenticatable](t testing.TB, panel *halogen.P
 	}
 	var problems []string
 	for _, props := range plugin.Props {
-		if !slices.ContainsFunc(plugin.Modules, func(module halogen.InstalledModule) bool { return slices.Contains(module.Components, props.Component) }) {
+		if !slices.ContainsFunc(plugin.Modules, func(module testhook.InstalledModule) bool { return slices.Contains(module.Components, props.Component) }) {
 			continue
 		}
-		name := halogen.Kebab(props.Component) + ".schema.json"
+		name := names.Kebab(props.Component) + ".schema.json"
 		described, err := fs.ReadFile(schemas, name)
 		if err != nil {
 			t.Errorf("the %s plugin's component %s has no %s among its schemas: %v", id, props.Component, name, err)

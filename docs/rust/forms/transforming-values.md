@@ -12,173 +12,79 @@ prerequisites:
 filament: State casting and mutation
 ---
 
-Transform form values at the stage where display, validation or persistence needs the transformed result.
-
-Before you start, read the [value lifecycle](form-state.md) and choose whether your rule should validate the original or transformed value.
+Choose the point in the [value lifecycle](form-state.md) where a change belongs. A customer email should be lowercase when the uniqueness check runs. A parcel weight should appear in kilograms even if you store grams.
 
 ## Fill a field from others
 
-Use `derive_from` on a text input or textarea to follow another typed text field. `Derive::Slug`, `Copy`, `Lowercase`, `Uppercase` and `Trim` run in the browser without a request. A manual destination edit stops following; a stored value that differs from the derivation starts in that state. `derive_from_template` consumes one source per `{}` and uses `{{` or `}}` for literal braces; a mismatched count stops boot.
+Use `TextInput::derive_from` to suggest a slug as the user enters a product name. `ProductResource` imports `Derive` from `halogen::form`. It checks the resulting slug for presence, length and uniqueness.
 
-Slug derivation keeps lowercase letters, marks and digits of every script and joins word runs with dashes. It does not transliterate accents: Café Crème produces `café-crème`. Your pattern must accept what the derivation produces. A client action can let the user regenerate a manually edited destination.
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/1]{meta='title="src/admin/resources/products.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{Derive, Form, TextInput};
-use halogen::table::{Table, TextColumn};
+`Derive::Slug` lowercases text and joins word runs with dashes. It keeps letters, marks and digits across scripts, so `Café Crème` gives `café-crème`. Text inputs and textareas also support `Copy`, `Lowercase`, `Uppercase` and `Trim`. These run in the browser.
 
-use crate::models::{Product, ProductPolicy};
+For several sources, use `derive_from_template`. The `Form<ListingInput>` below adds the destination. Include inputs for `brand` and `name` alongside it. Their tuple order puts the brand first.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug)
-                .derive_from(Product::name, Derive::Slug)
-                .required()
-                .max_length(255)
-                .unique(),
-        ))
-    }
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/2]{meta='title="src/admin/resources/products.rs"'}
 
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
-
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use serde::{Deserialize, Serialize};
-
-#[derive(halogen::Input, Serialize, Deserialize)]
-struct ListingInput {
-    brand: String,
-    name: String,
-    title: String,
-}
-# fn main() { let _ =
-TextInput::new(ListingInput::title)
-    .derive_from_template((ListingInput::brand, ListingInput::name), "{} {}")
-# ; }
-```
+Supply one `{}` per source. Escape literal braces with `{{` and `}}`. A count mismatch stops boot.
 
 ## Clean text before it's checked
 
-Text inputs, textareas and tags trim on the server by default. Character removal precedes trimming. The phone example removes punctuation before its validation sees the value. Field options can override the panel’s trim default, while passwords always retain spaces.
+Text inputs, textareas and tags trim by default. Halogen removes listed characters first. On `Customer::phone`, parentheses, dashes and spaces disappear before the 32-character check.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use crate::models::Customer;
-# fn main() { let _ =
-TextInput::new(Customer::phone)
-    .tel()
-    .strip_characters(["(", ")", "-", " "])
-    .max_length(32)
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/3]{meta='title="src/admin/resources/customers.rs"'}
+
+A field can override the panel's trim setting. Passwords retain spaces.
 
 ## Change the value before it's checked
 
-Use `dehydrate_state_with` for JSON input transformations before validation. The closure takes and returns `halogen::json::Value`, because the input has not yet passed its rules. Lowercasing before a unique check makes that check see lowercase text.
+`TextInput::dehydrate_state_with` takes and returns `halogen::json::Value`. This email callback lowercases a string before the uniqueness check. Other JSON values pass through for the field to check.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use halogen::json::Value;
-use crate::models::Customer;
-# fn main() { let _ =
-TextInput::new(Customer::email)
-    .email()
-    .required()
-    .unique()
-    .dehydrate_state_with(|email| match email {
-        Value::String(email) => Value::String(email.to_lowercase()),
-        other => other,
-    })
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ## Change the value before it's written
 
-Use `mutate_dehydrated_state_with` after validation for a typed transformation. Nullable columns require the entire `Option` type; incompatible hook types panic during form construction. Model columns receive the result through their setters, while extra inputs deliver it to resource hooks. Do not use a post-validation mutation to evade the constraint the rule is meant to enforce.
+For a change that should follow validation, use `mutate_dehydrated_state_with`. This customer form checks the name's length before it joins words with a single space.
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use crate::models::Customer;
-# fn main() { let _ =
-TextInput::new(Customer::name)
-    .required()
-    .max_length(255)
-    .mutate_dehydrated_state_with(|name: String| {
-        name.split_whitespace().collect::<Vec<_>>().join(" ")
-    })
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/5]{meta='title="src/admin/resources/customers.rs"'}
+
+The callback receives a decoded `String`. Its result goes to the model setter, or to resource hooks for an extra input. Keep changes that could invalidate a rule before validation.
 
 ## Change the value a page shows
 
-`after_state_hydrated` transforms typed loaded values and Create defaults. `format_state_with` then transforms JSON on Edit and View; it does not format Create defaults. Pair JSON formatting with a dehydration transform when the displayed unit or shape differs from storage. A stored value that fails typed hydration returns a server error.
+Use `after_state_hydrated` for a typed conversion during fill. This product form uppercases the SKU on load. The hook also runs on Create defaults.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use crate::models::Product;
-# fn main() { let _ =
-TextInput::new(Product::sku).after_state_hydrated(|sku: String| sku.to_uppercase())
-# ; }
-```
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/6]{meta='title="src/admin/resources/products.rs"'}
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::TextInput;
-use halogen::json::Value;
-use serde::{Deserialize, Serialize};
+On Edit and View, `format_state_with` receives JSON after hydration. It skips Create defaults. When the control uses different units, pair formatting with a reverse conversion.
 
-#[derive(halogen::Input, Serialize, Deserialize)]
-struct ParcelInput {
-    weight: f64,
-}
-# fn main() { let _ =
-TextInput::new(ParcelInput::weight)
-    .suffix("kg")
-    .format_state_with(|grams| Value::from(grams.as_f64().map(|grams| grams / 1000.0)))
-    .dehydrate_state_with(|kg| Value::from(kg.as_f64().map(|kg| kg * 1000.0)))
-# ; }
-```
+`ParcelInput` declares an `f64` weight. The formatter divides grams by 1,000 for the **kg** input. The dehydration callback multiplies by 1,000 before validation.
+
+::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/7]{meta='title="src/admin/resources/products.rs"'}
 
 ## The order of the steps
 
-On load, typed hydration precedes JSON formatting. On submit, character removal precedes trimming, JSON dehydration and validation; typed mutation follows validation. Repeated hook calls compose in declaration order. [Form values and their lifecycle](form-state.md) places those stages in the full resource write.
+On load, typed hydration runs before JSON formatting. On submit, Halogen strips characters, trims and runs JSON callbacks before checking the input. Typed mutation comes last. Callbacks at the same stage run in declaration order.
 
 ## Change several values at once
 
-Use resource hooks when a change needs several fields or the record. `mutate_before_fill` prepares loaded values; `mutate_before_create` and `mutate_before_save` modify typed write data. A value assigned from the creating user alone belongs in `Hidden::fill_on_create`.
+Use [resource hooks](../resources/lifecycle-hooks.md) when the conversion needs the record or several fields. Prepare values in `mutate_before_fill`. Change typed write data in `mutate_before_create` or `mutate_before_save`. For a server assignment based on the creating user, use [Hidden](hidden.md).
 
 ## Troubleshooting
 
-Check the column type and the stage where a transformation runs before changing its rules.
+Trace the value through the callbacks in order. Check the type at the stage where the result first differs.
 
 ### The panel doesn't boot after adding a hook
 
-A typed hook must accept the field’s decoded type. Supply `i32` for an integer field and the complete `Option<T>` for a nullable field.
+Match the typed callback to the decoded field type, including `Option<T>` for a nullable column. A stored value that fails typed hydration causes a server error on load.
 
 ### The derived field stops following
 
-Manual edits stop automatic derivation. A preexisting destination that differs from the derived source also stays independent. Offer an explicit regenerate action when users need to opt back into the derived value.
+Editing the destination stops automatic updates. Edit also preserves an existing value that differs from the derived result. Offer a [regenerate action](form-actions.md#clientactionset) to let the user replace it.
 
 ### A derived slug fails its format rule
 
-An ASCII-only expression rejects accented and non-Latin slugs. Use Unicode letter, mark and digit classes, as the [validation example](validation.md#add-rules-to-a-field) does.
+An ASCII pattern rejects accented slugs. Match Unicode letters, marks and digits as in the [product rules](validation.md#add-rules-to-a-field).
 
 ## See also
 

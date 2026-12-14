@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -18,7 +19,7 @@ func WarnOutOfStock(ctx context.Context, product *models.Product) error {
 
 	return halogen.NewNotification(product.Name + " is out of stock").
 		Body("The store shows it as sold out until you restock it.").
-		Status(halogen.StatusWarning).
+		Status(schema.StatusWarning).
 		Send(ctx)
 }
 

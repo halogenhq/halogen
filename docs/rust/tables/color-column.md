@@ -12,45 +12,17 @@ prerequisites:
 filament: ColorColumn
 ---
 
-`ColorColumn` displays CSS color values as swatches paired with readable text.
+`ColorColumn` shows a swatch with its CSS color value so users can read or copy the exact color.
 
 ## Usage
 
-Show a product’s stored color list without requiring users to distinguish colors by sight alone.
+In `ProductResource::table`, put `Product::colors` beside the searchable name. The **Comes in** column lets users copy the whole list and wraps the swatches to fit the cell.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products, each name beside swatches of the colors it comes in."}
-# use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{ColorColumn, Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/color_column.rs#tables/color-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products, each name beside swatches of the colors it comes in."'}
 
-use crate::models::{Product, ProductPolicy};
+**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>` and their `Option` forms.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((TextInput::new(Product::name).required().max_length(255),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            TextColumn::new(Product::name).searchable(),
-            ColorColumn::new(Product::colors)
-                .label("Comes in")
-                .copyable()
-                .wrap(),
-        ))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>` and nullable equivalents. List wrapping requires a list; table search requires scalar text.
-
-**Compiles only on:** the `Colors` value bound. Scalar search additionally requires the text-search bound.
+**Compiles only on:** values satisfying `Colors`. A stock count can't supply color text.
 
 <details>
 <summary>A <code>ColorColumn</code> on a number</summary>
@@ -72,24 +44,24 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Clipboard copying](#copyable) | `copyable` | — | Adds a button that copies the colors. |
-| [Wrapping](#wrap) | `wrap` | — | Wraps a list's swatches onto more lines. |
-| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
-| [Search](#searchable) | `searchable` | — | Adds the column to the table's search. |
+| [Clipboard copying](#copyable) | `copyable` | None | Copies the cell's color values. |
+| [Wrapping](#wrap) | `wrap` | None | Lets swatches continue on another line. |
+| [Sorting](#sortable) | `sortable` | None | Orders rows by stored value. |
+| [Search](#searchable) | `searchable` | None | Matches a single text value. |
 
-Also use the shared [column options](column-basics.md).
+For labels and widths, see [Column basics](column-basics.md).
 
 ## Look
 
 ### Clipboard copying [#copyable]
 
-Call `copyable()` to add a button named from Copy and the column label. Lists copy comma-separated values. Success announces **Copied to the clipboard**.
+`ColorColumn::copyable` adds a button named with **Copy** and the column label. A list copies as comma-separated values. On success the control announces **Copied to the clipboard**.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.copyable)
 
 ### Wrapping [#wrap]
 
-Call `wrap()` to let the list continue on additional lines when the available width is narrow. The original values remain complete.
+Use `wrap()` on a list when all the swatches might exceed the cell width. They continue on the next line and the copy button still includes every value.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.wrap)
 
@@ -97,13 +69,13 @@ Call `wrap()` to let the list continue on additional lines when the available wi
 
 ### Sorting [#sortable]
 
-Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
+`sortable()` lets the user order records by the stored column through the header or **Sort by**. See [Sort a table](sort.md).
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ColorColumn.html#method.sortable)
 
 ### Search [#searchable]
 
-Calling `searchable()` includes a text value in table search. Column-level text search requires `String` or `Option<String>`. Lists do not become searchable JSON contents. [Search a table](search.md) covers matching and indexed modes.
+`searchable()` requires `String` or `Option<String>`. You can [search](search.md) a single category color. The products example stores a JSON list, so adding search to **Comes in** gives this error.
 
 ```text
 error[E0277]: a search can't look in a column of type `std::option::Option<laravel::db::Json<Vec<std::string::String>>>`
@@ -120,33 +92,11 @@ error[E0277]: a search can't look in a column of type `std::option::Option<larav
 
 ## Testing
 
-Compare stored color text in the records prop. Swatch rendering does not change that value. [Test tables](../testing/tables.md) covers list helpers.
+The [list test](../testing/tables.md) creates a product with two hex values in `laravel::db::Json`. It expects the first returned record's `colors` to contain both strings in order. The browser draws the swatches from those strings.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::db::Json;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/color_column.rs#tables/color-column/4]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn the_list_shows_the_colors_a_product_comes_in(
-    app: Application,
-) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let colors = Json(vec!["#1f2937".to_owned(), "#f5f5f4".to_owned()]);
-    create!(Product::factory() { colors: Some(colors) }).await?;
-
-    app.halogen()
-        .index::<ProductResource>()
-        .acting_as(&admin)
-        .await
-        .assert_halogen()
-        .equals("records.data.0.colors", json!(["#1f2937", "#f5f5f4"]));
-    Ok(())
-}
-```
+When other products share the list, narrow the query to the fixture before asserting on row zero.
 
 ## See also
 

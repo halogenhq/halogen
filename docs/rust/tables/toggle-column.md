@@ -12,45 +12,17 @@ prerequisites:
 filament: ToggleColumn
 ---
 
-`ToggleColumn` edits a non-null boolean through a switch in the record's row.
+`ToggleColumn` saves a boolean when a user changes the switch in a table row.
 
 ## Usage
 
-Put the product's featured flag in the table and provide the same-named writable form field.
+Add `Toggle` to the product form and `ToggleColumn` to the list. Both bind to `Product::featured`. The form explains where featured products appear. The table gives the switch the label **On the home page**.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."}
-# use app::*;
-use halogen::form::{Form, TextInput, Toggle};
-use halogen::table::{Table, TextColumn, ToggleColumn};
+::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."'}
 
-use crate::models::{Product, ProductPolicy};
+**Binds to:** non-null `bool` values.
 
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            Toggle::new(Product::featured).helper_text("Shown on the store's home page."),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((
-            TextColumn::new(Product::name).searchable(),
-            ToggleColumn::new(Product::featured).label("On the home page"),
-        ))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** `bool`. The column must have a corresponding form field participating in edit writes; otherwise the panel rejects it at boot.
-
-**Compiles only on:** the `Boolean` value bound, satisfied by non-null `bool`.
+**Compiles only on:** a column satisfying `Boolean`. An optional shipment timestamp can't drive a switch.
 
 <details>
 <summary>A <code>ToggleColumn</code> on a column that isn't <code>bool</code></summary>
@@ -68,6 +40,8 @@ error[E0277]: a boolean component can't show a column of type `std::option::Opti
 
 </details>
 
+The matching field must participate in Edit writes. A missing or unwritable field fails boot.
+
 ```text
 ProductResource's ToggleColumn `featured` writes through the form's field of its name, which the form must have and its edit page write
 ```
@@ -76,51 +50,41 @@ ProductResource's ToggleColumn `featured` writes through the form's field of its
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [On icon](#on_icon) | `on_icon` | `Icon` | Shows an icon in the thumb while on. |
-| [Off icon](#off_icon) | `off_icon` | `Icon` | Shows an icon in the thumb while off. |
-| [On color](#on_color) | `on_color` | `Color` | Colors the switch while on, `Primary` by default. |
-| [Off color](#off_color) | `off_color` | `Color` | Colors the switch while off, `Gray` by default. |
-| [Save before display](#without_optimistic) | `without_optimistic` | — | Moves the switch only once the server saved. |
-| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Disables the switch of the records it holds for, and refuses their writes. |
-| [Sorting](#sortable) | `sortable` | — | Lets users sort by the column. |
+| [On icon](#on_icon) | `on_icon` | `Icon` | Marks the true state with an icon. |
+| [Off icon](#off_icon) | `off_icon` | `Icon` | Marks the false state with an icon. |
+| [On color](#on_color) | `on_color` | `Color` | Sets the color for true. |
+| [Off color](#off_color) | `off_color` | `Color` | Sets the color for false. |
+| [Save before display](#without_optimistic) | `without_optimistic` | None | Waits for the server before moving the switch. |
+| [Disabled cells](#disabled_with) | `disabled_with` | `Fn(&Product) -> bool` | Locks the switch on matching rows. |
+| [Sorting](#sortable) | `sortable` | None | Orders records by the flag. |
 
-Also use the shared [column options](column-basics.md).
+See [Column basics](column-basics.md) for labels and sizing.
 
 ## Look
 
 ### On icon [#on_icon]
 
-Set the icon inside the switch's thumb while the value is true.
+Import `Color` and `Icon` from `halogen`. In the products column tuple, use `ToggleColumn::on_icon` to put a star on the switch when the product is featured.
 
-```rust,standalone_crate {preview="A Featured column of switches, the headphones' on with an amber star and the earbuds' off with a crossed-out eye."}
-# use app::models::Product;
-# use halogen::table::ToggleColumn;
-# use halogen::{Color, Icon};
-# fn main() {
-ToggleColumn::new(Product::featured)
-    .on_icon(Icon::Star)
-    .on_color(Color::Warning)
-    .off_icon(Icon::EyeOff);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/4]{meta='preview="A Featured column of switches, the headphones’ on with an amber star and the earbuds’ off with a crossed-out eye."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_icon)
 
 ### Off icon [#off_icon]
 
-Set the icon inside the switch's thumb while the value is false.
+`off_icon` changes the thumb when the flag is false. Here `Icon::EyeOff` marks products absent from the home page.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_icon)
 
 ### On color [#on_color]
 
-Choose the switch's enabled color with `on_color`. The default is the panel's primary color.
+The true state uses the panel's primary color by default. The example selects `Color::Warning` with `on_color`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.on_color)
 
 ### Off color [#off_color]
 
-Choose the switch's disabled color with `off_color`. The default is gray.
+`off_color` sets the color for false, which defaults to gray. The switch can still accept changes while off.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.off_color)
 
@@ -128,32 +92,19 @@ Choose the switch's disabled color with `off_color`. The default is gray.
 
 ### Save before display [#without_optimistic]
 
-Call `without_optimistic()` to keep the saved value visible until the server accepts the write. The default displays the pending choice and restores the saved value after failure. Both paths use the form field's validation and the record's update policy.
+By default the switch moves when the user changes it and moves back if the save fails. Use `without_optimistic()` on the featured column to wait for the server. Both modes check the form field and update policy.
 
-```rust,standalone_crate
-# use app::models::Product;
-# use halogen::table::ToggleColumn;
-# fn main() {
-ToggleColumn::new(Product::featured).without_optimistic();
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/5]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.without_optimistic)
 
 ### Disabled cells [#disabled_with]
 
-Call `disabled_with` to disable the switch of each record that the closure holds for. The cell shows the record's value in a disabled switch, and the server refuses a write of that cell with `403`, as it checks the closure again on the record the write reaches. Here an archived product stays off the home page:
+Use `disabled_with` when staff should see the existing flag but leave it alone. With `ProductStatus` in scope, this closure locks the switch for archived products. Archiving a product doesn't clear its flag through this declaration.
 
-```rust,standalone_crate
-# use app::models::{Product, ProductStatus};
-# use halogen::table::ToggleColumn;
-# fn main() {
-ToggleColumn::new(Product::featured)
-    .disabled_with(|product: &Product| product.status == ProductStatus::Archived);
-# }
-```
+::include[../../../rust/examples/shop/src/docs/tables/toggle_column.rs#tables/toggle-column/6]
 
-[Edit records in the table](editable-cells.md#where-cells-stay-read-only) lists the other places where a cell stays read-only.
+The server checks the record again before writing and returns `403` for a disabled switch. See [read-only cells](editable-cells.md#where-cells-stay-read-only).
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.disabled_with)
 
@@ -161,49 +112,17 @@ ToggleColumn::new(Product::featured)
 
 ### Sorting [#sortable]
 
-Calling `sortable()` exposes the stored value in the header and **Sort by** menu. The server accepts only declared sorts. See [Sort a table](sort.md) for defaults, multiple levels and stable page ordering.
+`sortable()` adds the stored flag to the header and **Sort by** menu. Combine it with a name sort to [order products within each set](sort.md).
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.ToggleColumn.html#method.sortable)
 
 ## Testing
 
-Send `update_column` through the matching form field and check its saved value. Include denied, invalid and stale requests to verify that failures write nothing. [Test tables](../testing/tables.md) covers row versions and cell requests.
+With the editable switch on `ProductResource`, the admin request sets `featured` to true and follows the redirect. The test checks the **Product saved** notification and reads the flag back. Staff then try to clear it and should receive `403`.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::Status;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/toggle_column.rs#tables/toggle-column/7]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn an_admin_features_a_product_from_the_list(
-    app: Application,
-) -> laravel::Result<()> {
-    let (admin, staff) = (
-        User::factory().create().await?,
-        User::factory().staff().create().await?,
-    );
-    let product = Product::factory().create().await?;
-
-    app.halogen()
-        .update_column::<ProductResource, _>(&product.slug, Product::featured, true)
-        .acting_as(&admin)
-        .from("/admin/products")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Product saved");
-    assert!(Product::find_or_fail(product.id).await?.featured);
-
-    app.halogen()
-        .update_column::<ProductResource, _>(&product.slug, Product::featured, false)
-        .acting_as(&staff)
-        .await
-        .assert_forbidden();
-    Ok(())
-}
-```
+Use [Test tables](../testing/tables.md) to cover stale versions and failed writes too.
 
 ## See also
 

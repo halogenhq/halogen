@@ -12,7 +12,6 @@ use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_uploa
 use crate::http::PanelUser;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
-use crate::resource::RecordPage;
 use crate::{Panel, collaboration};
 
 /// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
@@ -82,8 +81,11 @@ async fn record_page_upload<U: PanelUser>(
     let (slug, key, page) = parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
     let resource = panel.resource_at(user, slug).await?;
     let record_page = find_record_page(&*resource, page)?;
-    let owner = resource.authorization().owner(user, &key, RecordPage::View).await?;
-    let rules = record_page.upload_rules(user, owner.record(), field).await?;
+    let owner = resource
+        .authorization()
+        .owner(user, crate::ResourcePage::View(&key))
+        .await?;
+    let rules = record_page.upload_rules(user, &owner, field).await?;
     let target = UploadTarget::RecordPage(record_page_path(slug, &key, page));
     Ok((target, rules))
 }
@@ -146,11 +148,14 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                     let fields = resource.schema().form_fields();
                     let operation = match &upload.record {
                         Some(key) => {
-                            resource.authorization().owner(&user, key, RecordPage::Edit).await?;
+                            resource
+                                .authorization()
+                                .owner(&user, crate::ResourcePage::Edit(key))
+                                .await?;
                             let shared = fields.iter().any(|field| {
                                 field.name() == upload.field && collaboration::sync::is_collaborative(field)
                             });
-                            if shared && panel.collaboration_drafts.is_some() {
+                            if shared && panel.features.collaboration_drafts.is_some() {
                                 let (_, _, key) =
                                     collaboration::sync::join(&panel, &user, slug, key, &upload.field).await?;
                                 document = Some(key);
@@ -188,9 +193,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
     laravel::context::add_hidden(FILE_RULES, rules);
     let file: StoreUpload = request.validate().await?;
-    let files = panel.files_disk.as_deref();
+    let files = panel.files.disk.as_deref();
     let keep = async || keep_upload(files, &owner, &target, &upload.field, &file.file, document.clone()).await;
-    let Some(max) = panel.max_pending_upload_bytes else {
+    let Some(max) = panel.files.max_pending_upload_bytes else {
         return Ok(Json(UploadToken { token: keep().await? }));
     };
     // The user's uploads take turns between the count and the write, so that several at once can't

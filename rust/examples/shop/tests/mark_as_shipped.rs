@@ -1,6 +1,7 @@
-//! The team ships the open orders from the list, one at a time or a selection at once, and an
-//! order that has left the warehouse never ships twice.
+//! The team ships the open orders from the list, one at a time or a selection at
+//! once, and an order that has left the warehouse never ships twice.
 
+//#region tutorial/tests/3
 use app::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
 use app::admin::resources::OrderResource;
 use app::models::{Order, OrderStatus, User};
@@ -12,7 +13,7 @@ use laravel::testing::prelude::*;
 #[laravel::test]
 async fn staff_ship_a_pending_order(app: Application) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
-    let order = create!(Order::factory() { number: "10263" }).await?;
+    let order = Order::factory().create().await?;
     let panel = app.halogen();
 
     panel
@@ -22,7 +23,10 @@ async fn staff_ship_a_pending_order(app: Application) -> laravel::Result<()> {
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Order #10263 shipped.");
+        .assert_notified(
+            Status::Success,
+            &format!("Order #{} shipped.", order.number),
+        );
 
     let order = Order::find_or_fail(order.id).await?;
     assert_eq!(order.status, OrderStatus::Shipped);
@@ -51,7 +55,10 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
     let panel = app.halogen();
 
     panel
-        .call_bulk_action::<OrderResource, MarkSelectedAsShipped>([&pending.number, &delivered.number], ())
+        .call_bulk_action::<OrderResource, MarkSelectedAsShipped>(
+            [&pending.number, &delivered.number],
+            (),
+        )
         .acting_as(&staff)
         .from(&panel.index_url::<OrderResource>())
         .follow_redirects()
@@ -59,6 +66,10 @@ async fn a_selection_ships_its_open_orders(app: Application) -> laravel::Result<
         .assert_halogen()
         .assert_notified(Status::Warning, "Mark as shipped: done for 1, skipped 1.");
 
-    assert_eq!(Order::find_or_fail(pending.id).await?.status, OrderStatus::Shipped);
+    assert_eq!(
+        Order::find_or_fail(pending.id).await?.status,
+        OrderStatus::Shipped
+    );
     Ok(())
 }
+//#endregion tutorial/tests/3

@@ -93,7 +93,7 @@ where
     for<'a> &'a U: Into<Address>,
 {
     let panel = crate::panel::current::<U>().await?;
-    let Some(routes) = panel.email_change else {
+    let Some(routes) = panel.auth.email_change else {
         return Err(laravel::Error::msg(
             "`request_email_change` needs the panel's `email_change_verification()`",
         ));

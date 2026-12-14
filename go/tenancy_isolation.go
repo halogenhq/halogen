@@ -1,34 +1,15 @@
 package halogen
 
 import (
-	"context"
 	"reflect"
 
-	"go.laravel.com/auth"
+	"halogenhq.dev/halogen/internal/testhook"
 )
 
-// IsolationTargets is what reaches a resource's records in its panel
-// besides its own pages, which halogentest.AssertTenantIsolation sends
-// under a tenant with a record of another.
-type IsolationTargets struct {
-	// Options are the paths, under the panel's resources, of the options
-	// endpoints of the relationship fields and filters that choose the
-	// resource's records, such as /posts/fields/category_id/options.
-	Options []string
-	// Upload is the first file field of the resource's form, or "".
-	Upload string
-	// Relations are the names of the resource's relation managers.
-	Relations []string
-}
-
-// TenantIsolationTargets returns what reaches resource's records in the
-// panel whose ID is panel, as halogentest.AssertTenantIsolation reads it.
-func TenantIsolationTargets[U auth.Authenticatable](ctx context.Context, panel string, resource AnyResource) (IsolationTargets, error) {
-	p, err := panelFor[U](ctx, panel)
-	if err != nil {
-		return IsolationTargets{}, err
-	}
-	var targets IsolationTargets
+// isolationTargets returns what reaches resource's records in the panel, as
+// halogentest.AssertTenantIsolation reads it.
+func (p *Panel[U]) isolationTargets(resource AnyResource) testhook.IsolationTargets {
+	var targets testhook.IsolationTargets
 	if scoped, ok := resource.(scopedResource); ok {
 		model := scoped.modelType()
 		for _, other := range p.resources {
@@ -57,7 +38,7 @@ func TenantIsolationTargets[U auth.Authenticatable](ctx context.Context, panel s
 		}
 	}
 
-	return targets, nil
+	return targets
 }
 
 // relationshipsTo returns the resource's relationship fields and filters

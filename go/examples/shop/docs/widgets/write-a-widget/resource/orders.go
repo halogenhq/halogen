@@ -15,7 +15,7 @@ import (
 // Orders shows how the orders stand above their list alone.
 func Orders() *halogen.Resource[models.Order, models.User] {
 	return shopOrders().
-		HeaderWidgets(halogenwidgets.New(widgets.OrdersByStatus{}).On(halogen.WidgetPageIndex))
+		HeaderWidgets(halogenwidgets.New(widgets.OrdersByStatus{}).On(halogenwidgets.PageIndex))
 }
 
 //#endregion widgets/write-a-widget/9

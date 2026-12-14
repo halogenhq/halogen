@@ -64,7 +64,7 @@ async fn origin<U: PanelUser>(panel: &AnyPanel<U>, caller: &AiCaller<U>) -> lara
             token: id.clone(),
         },
         Credential::Oauth { token, client } => {
-            let name = match &panel.oauth {
+            let name = match &panel.ai.oauth {
                 Some(oauth) => oauth
                     .connected_clients(&caller.user)
                     .await?

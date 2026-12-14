@@ -22,7 +22,7 @@ pub(crate) async fn store<P: PanelPage, I: PanelId>(
     let (page, actions) = panel.find_page_actions::<P>()?;
     page.authorize(&user).await?.authorize()?;
     let ran = P::transaction(
-        panel.database_transactions,
+        panel.writes.database_transactions,
         Box::pin(actions.run(&user, page.slug(), &action, input)),
     )
     .await;

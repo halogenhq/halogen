@@ -12,48 +12,17 @@ prerequisites:
 filament: CodeEditor
 ---
 
-`CodeEditor` edits source text or a JSON value with line numbers and syntax highlighting.
+`CodeEditor` gives source text and JSON line numbers and syntax highlighting.
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."}
-# use app::*;
-use halogen::form::{CodeEditor, Form, Language, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+In `ProductResource::form`, use `Language::Json` for the JSON-LD that accompanies a product. `column_span_full` gives the structured data editor its own row below the category select.
 
-use crate::models::{Category, Product, ProductPolicy};
-
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        form.components((
-            TextInput::new(Product::name).required().max_length(255),
-            TextInput::new(Product::slug).required().unique(),
-            TextInput::new(Product::sku).required().max_length(32).unique(),
-            TextInput::new(Product::price).prefix("$").required().min_value(0.0),
-            Select::relationship(Product::category_id, Category::name).required(),
-            CodeEditor::new(Product::structured_data)
-                .label("Structured data")
-                .language(Language::Json)
-                .helper_text("JSON-LD that the product page adds to its own.")
-                .column_span_full(),
-        ))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table.columns((TextColumn::new(Product::name).searchable(),))
-    }
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/code_editor.rs#forms/code-editor/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."'}
 
 **Binds to:** text and `serde_json::Value` columns, including nullable variants.
 
-**Compiles only on:** `Code` columns. Text remains code as entered. JSON columns display indented JSON, reject malformed JSON text and save the parsed value. Clearing a nullable editor writes `null`.
+**Compiles only on:** columns implementing `Code`. Text stays text. A JSON column shows indented JSON and stores the parsed value. Clearing a nullable field writes `null`.
 
 <details>
 <summary>Compiler rejection</summary>
@@ -76,66 +45,34 @@ error[E0277]: a code editor can't write a column of type `i32`
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Syntax highlighting](#language) | `language` | `Language` | Choose a `Language` for highlighting. |
-| [Initial value](#default) | `default` | `impl Into<String>` | Use a fixed Create value, including when a writable field is omitted from the create request. |
+| [Syntax highlighting](#language) | `language` | `Language` | Choose the highlighting language. |
+| [Initial value](#default) | `default` | `impl Into<String>` | Seed the editor on Create. |
 
-[Field basics](field-basics.md) lists shared labels, access restrictions and placement. See [Validation rules](validation-rules.md) for constraints.
+See [Field basics](field-basics.md) for placement and [Validation rules](validation-rules.md#text-rules) for JSON errors.
 
 ## Code
 
-Choose highlighting for what the user writes. A JSON column validates JSON regardless of the selected highlighting language.
+Choose the language for what the user types. The column type determines what you store.
 
 ### Syntax highlighting [#language]
 
-Choose a `Language` for highlighting. `Language::Json` also validates JSON text on the server; highlighting other languages does not execute or validate the code.
+`CodeEditor::language(Language::Json)` adds server validation even on a text column like `Product::structured_data`. JSON columns always check JSON. Other highlighting choices neither run nor validate source code.
 
 [`language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.language)
 
 ### Initial value [#default]
 
-Use a fixed Create value, including when a writable field is omitted from the create request. Edit uses the stored value.
+This `Form<Product>` starts the editor with an object containing `@context`. A missing writable Create value uses that text too. Edit loads the saved data.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-# use halogen::form::*;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-CodeEditor::new(Product::structured_data)
-    .language(Language::Json)
-    .default(r#"{ "@context": "https://schema.org" }"#)
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/code_editor.rs#forms/code-editor/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.default)
 
 ## Testing
 
-Submit an accepted value and a rejected value, then reload the record to check what persisted. The [form testing guide](../testing/forms.md) covers typed data and field-error assertions.
+Register the editor with JSON highlighting. The [test](../testing/forms.md) sends an unclosed object to the product update route and expects `422` with an error on `structured_data`.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn structured_data_is_json(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    let product = Product::factory().create().await?;
-
-    app.halogen()
-        .update::<ProductResource>(
-            &product.slug,
-            FormData::new().set(Product::structured_data, Some("{ unclosed".to_owned())),
-        )
-        .acting_as(&admin)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["structured_data"]);
-    Ok(())
-}
-```
+::include[../../../rust/examples/shop/tests/docs/forms/code_editor.rs#forms/code-editor/4]{meta='title="tests/products.rs"'}
 
 ## See also
 

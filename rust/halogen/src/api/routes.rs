@@ -39,7 +39,7 @@ pub(crate) const SEGMENTS: [&str; 3] = ["actions", "runs", "search"];
 /// Registers the API of `panel`, which [`Panel::api`] turned on, and its protected resource's
 /// metadata.
 pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
-    let Some(api) = &panel.api else {
+    let Some(api) = &panel.ai.api else {
         return;
     };
     let tenancy = &panel.tenancy;

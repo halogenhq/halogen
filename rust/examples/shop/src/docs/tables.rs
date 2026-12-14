@@ -1,38 +1,34 @@
-//! The pages of `docs/rust/tables/`.
-
-pages! {
-    Overview = "docs/rust/tables/index.md",
-    Search = "docs/rust/tables/search.md",
-    Sort = "docs/rust/tables/sort.md",
-    Pagination = "docs/rust/tables/pagination.md",
-    Tabs = "docs/rust/tables/tabs.md",
-    Grouping = "docs/rust/tables/grouping.md",
-    Summaries = "docs/rust/tables/summaries.md",
-    EditableCells = "docs/rust/tables/editable-cells.md",
-    Reordering = "docs/rust/tables/reordering.md",
-    Layout = "docs/rust/tables/layout.md",
-    EmptyState = "docs/rust/tables/empty-state.md",
-    SavedViews = "docs/rust/tables/saved-views.md",
-    CustomData = "docs/rust/tables/custom-data.md",
-    ClientSide = "docs/rust/tables/client-side.md",
-    LargeTables = "docs/rust/tables/large-tables.md",
-    FilterLayout = "docs/rust/tables/filter-layout.md",
-    ColumnBasics = "docs/rust/tables/column-basics.md",
-    TextColumn = "docs/rust/tables/text-column.md",
-    TextFormatting = "docs/rust/tables/text-formatting.md",
-    RelationshipColumns = "docs/rust/tables/relationship-columns.md",
-    IconColumn = "docs/rust/tables/icon-column.md",
-    ImageColumn = "docs/rust/tables/image-column.md",
-    ColorColumn = "docs/rust/tables/color-column.md",
-    ToggleColumn = "docs/rust/tables/toggle-column.md",
-    CheckboxColumn = "docs/rust/tables/checkbox-column.md",
-    SelectColumn = "docs/rust/tables/select-column.md",
-    TextInputColumn = "docs/rust/tables/text-input-column.md",
-    FilterBasics = "docs/rust/tables/filter-basics.md",
-    TernaryFilter = "docs/rust/tables/ternary-filter.md",
-    SelectFilter = "docs/rust/tables/select-filter.md",
-    DateFilter = "docs/rust/tables/date-filter.md",
-    TrashedFilter = "docs/rust/tables/trashed-filter.md",
-    QueryFilter = "docs/rust/tables/query-filter.md",
-    QueryBuilder = "docs/rust/tables/query-builder.md",
-}
+pub mod checkbox_column;
+pub mod client_side;
+pub mod color_column;
+pub mod column_basics;
+pub mod custom_data;
+pub mod date_filter;
+pub mod editable_cells;
+pub mod empty_state;
+pub mod filter_basics;
+pub mod filter_layout;
+pub mod grouping;
+pub mod icon_column;
+pub mod image_column;
+pub mod index;
+pub mod large_tables;
+pub mod layout;
+pub mod pagination;
+pub mod query_builder;
+pub mod query_filter;
+pub mod relationship_columns;
+pub mod reordering;
+pub mod saved_views;
+pub mod search;
+pub mod select_column;
+pub mod select_filter;
+pub mod sort;
+pub mod summaries;
+pub mod tabs;
+pub mod ternary_filter;
+pub mod text_column;
+pub mod text_formatting;
+pub mod text_input_column;
+pub mod toggle_column;
+pub mod trashed_filter;

@@ -11,11 +11,13 @@ error[E0277]: a tags input can't write a column of type `String`
 help: the following other types implement trait `TextList`
  --> src/model_column.rs
   |
-  | impl TextList for Json<Vec<String>> {}
+  | impl TextList for Json<Vec<String>> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<String>>`
-  | impl TextList for Vec<String> {}
+...
+  | impl TextList for Vec<String> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<String>`
-  | impl<T: TextList> TextList for Option<T> {}
+...
+  | impl<T: TextList> TextList for Option<T> {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `halogen::form::TagsInput::<M>::new`
  --> src/form/fields/tags_input.rs

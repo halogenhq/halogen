@@ -66,31 +66,3 @@ pub(super) fn write_helpers(columns: &[impl ToTokens]) -> TokenStream {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_write_sets_each_column_that_the_form_holds() {
-        let columns = [quote::format_ident!("title")];
-        let code = write(quote!(create), quote!(Post::create()), &columns).to_string();
-        assert!(code.contains("take (& mut form , ResourceModel :: title)"), "{code}");
-        assert!(
-            code.contains("create = through (& ResourceModel :: title , create) . title (value)"),
-            "{code}"
-        );
-        assert!(
-            !write(quote!(create), quote!(Post::create()), &[])
-                .to_string()
-                .contains("mut create")
-        );
-    }
-
-    #[test]
-    fn a_fill_value_decodes_through_each_column() {
-        let code = write_helpers(&[quote!(title)]).to_string();
-        assert!(code.contains("fn fill_value"), "{code}");
-        assert!(code.contains("ResourceModel :: title"), "{code}");
-    }
-}

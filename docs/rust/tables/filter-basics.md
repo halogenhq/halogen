@@ -12,56 +12,23 @@ prerequisites:
 filament: BaseFilter
 ---
 
-Shared filter options identify a query restriction and control how its input appears.
+A filter narrows a [resource list](index.md) by a stored value, a related record or a condition you write on the resource.
 
 ## Usage
 
-Declare a persistent status filter and a separate shipment filter on the orders table.
+Open the orders list on pending and processing orders. In `OrderResource::table`, `SelectFilter` uses `OrderStatus::options()` from `HasOptions` and starts with both statuses selected. Staff can also filter by shipment and placement date.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."}
-# use app::*;
-use halogen::HasOptions;
-use halogen::form::{Form, TextInput};
-use halogen::table::{DateFilter, SelectFilter, Table, TernaryFilter, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tables/filter_basics.rs#tables/filter-basics/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a Status: Pending, Processing chip beside Reset."'}
 
-use crate::models::{Order, OrderPolicy, OrderStatus};
+**Binds to:** the table's model. Each filter names a column, a relation or a query method on its resource.
 
-#[halogen::resource(
-    model = Order,
-    policy = OrderPolicy,
-    record_title_attribute = Order::number
-)]
-impl OrderResource {
-    fn form(form: Form<Order>) -> Form<Order> {
-        form.components((TextInput::new(Order::number).required().max_length(20),))
-    }
-
-    fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((TextColumn::new(Order::number).searchable(),))
-            .filters((
-                SelectFilter::new(Order::status)
-                    .options(OrderStatus::options())
-                    .multiple()
-                    .default([OrderStatus::Pending, OrderStatus::Processing])
-                    .always_visible(),
-                TernaryFilter::new(Order::shipped_at)
-                    .name("shipped")
-                    .label("Shipped"),
-                DateFilter::new(Order::placed_at).label("Placed"),
-            ))
-    }
-}
-# fn main() {}
-```
-
-**Binds to:** The table’s model, through the concrete filter’s column, relation or query method.
-
-**Compiles only on:** the filter’s table model; a column from another model fails the filter bound.
+**Compiles only on:** a table with the same model as the filter. Each column filter also checks its own value type.
 
 ### Filter declarations [#tablefilters]
 
-Pass a tuple of up to 32 mixed filters, or an array or vector of one type, to `Table::filters`. Repeated calls append. A filter for another model fails to compile. The name `tab` is reserved and rejected with the diagnostic below.
+`Table::filters` accepts a tuple of up to 32 mixed filters. Arrays and vectors hold filters of one type. Further calls append filters.
+
+For example, `Customer::phone` gives a `TernaryFilter<Customer>`. Passing it to the orders table fails at compile time.
 
 ```text
 error[E0277]: `TernaryFilter<Customer>` isn't a filter of a `Table<app::models::Order>`
@@ -79,80 +46,50 @@ error[E0277]: `TernaryFilter<Customer>` isn't a filter of a `Table<app::models::
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Label](#label) | `label` | words or a catalog key | The filter's label. |
-| [Query name](#name) | `name` | `&'static str` | The key the filter reads from the URL. |
-| [Persistent control](#always_visible) | `always_visible` | — | Keeps the filter on screen whatever the user does. |
-| [Default value](#default) | `default` | the filter's value | Filters the list while the URL sets no filter. |
+| [Label](#label) | `label` | words or a catalog key | Names the control. |
+| [Query name](#name) | `name` | `&'static str` | Sets the key inside `filter[…]`. |
+| [Persistent control](#always_visible) | `always_visible` | None | Keeps the control available when inactive. |
+| [Default value](#default) | `default` | the filter's value | Applies an initial restriction. |
 
-These options are shared by the family’s builders.
+See [Lay out filters](filter-layout.md) for placement and when changes reach the server.
 
 ## Every filter's options
 
 ### Label
 
-Give the control a literal label or an application catalog key. Without one, the stored column name becomes sentence case. Use an explicit label for generated relationship names.
+The column name supplies a sentence-case label. Pass text or a catalog key to `label`. Here `DateFilter::label` shortens **Placed at** to **Placed**.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.label)
 
 ### Query name [#name]
 
-Set `name` to select the key inside `filter[name]`. The default comes from the column or relation. `QueryFilter` instead takes its name in the constructor. The name `tab` is reserved.
+The key normally follows the column or relation. `TernaryFilter::name("shipped")` changes the key for `shipped_at` to `filter[shipped]`. `QueryFilter` takes its name in the constructor. Halogen reserves `tab`.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.name)
 
 ### Persistent control [#always_visible]
 
-Call `always_visible()` for a filter users need in view. Once any filter declares it, other filters appear only while active or after **Add filter**.
+`SelectFilter::always_visible` keeps the status control in the filter form. Once you mark a filter this way, other controls appear only when active or when users choose **Add filter**.
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TernaryFilter.html#method.always_visible)
 
 ### Default value [#default]
 
-Defaults apply only while the URL sets none of the table’s filters. Removing every chip explicitly suppresses defaults; **Reset** restores them. Ternary filters take a boolean, selects take choices, and on/off query filters use `default()`. Date, trash and query-builder filters have no default.
+When the URL sets no filters, the orders example applies its two default statuses. Removing all indicators explicitly suppresses defaults. **Reset** restores them.
+
+A ternary default takes a boolean. A select accepts one choice or several. An on/off query filter uses `default()`. Date, trash and query builder filters have no default.
 
 ## Hidden columns take their filters
 
-Withholding a model attribute also removes filters that query it, unless another visible column exposes the attribute. Query builders drop its constraints too. URL values cannot restore operations withheld from the user.
+Withholding an attribute removes filters and query builder constraints that read it unless another visible column exposes it. Adding the filter key to the URL can't restore a withheld operation.
 
 ## Testing
 
-Use `filter` for model columns, `filter_relationship` for related keys and `filter_named` for renamed or query filters. Assert both the matching rows and excluded rows under the user’s scope. [Test tables](../testing/tables.md) covers the helpers.
+In this [table test](../testing/tables.md), `filter` selects active products and `filter_relationship` restricts them to the chosen category. The staff user sees the active product. The assertions exclude a draft in that category and a product elsewhere.
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Category, Product, ProductStatus, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/tables/filter_basics.rs#tables/filter-basics/3]{meta='title="tests/products.rs"'}
 
-#[laravel::test]
-async fn the_catalog_filters_by_status_and_category(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let audio = Category::factory().create().await?;
-    let aria =
-        create!(Product::factory() { category: &audio, status: ProductStatus::Active })
-            .await?;
-    let draft =
-        create!(Product::factory() { category: &audio, status: ProductStatus::Draft })
-            .await?;
-    let elsewhere = Product::factory().create().await?;
-
-    app.halogen()
-        .filter(Product::status, ProductStatus::Active)
-        .filter_relationship(Product::category, audio.id)
-        .index::<ProductResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .resource::<ProductResource>()
-        .assert_table_filter_exists("status")
-        .assert_can_see_table_records([&aria.slug])
-        .assert_can_not_see_table_records([&draft.slug, &elsewhere.slug]);
-    Ok(())
-}
-```
+Use `filter_named` for renamed filters and custom query methods.
 
 ## See also
 

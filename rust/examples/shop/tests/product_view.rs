@@ -1,5 +1,5 @@
-//! A product's View page: its infolist, which the whole team reads, the cost that only the admins
-//! receive, and the search engines' section that loads once it shows.
+//! A product's View page: its infolist, which the whole team reads, the cost that only
+//! the admins receive, and the search engines' section that loads once it shows.
 
 use app::admin::resources::ProductResource;
 use app::models::{Product, User};
@@ -10,7 +10,10 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
+    let (admin, staff) = (
+        User::factory().create().await?,
+        User::factory().staff().create().await?,
+    );
     let product = create!(Product::factory() {
         name: "Aria Wireless Headphones",
         cost: Some("118.50".parse::<Decimal>()?),
@@ -36,7 +39,9 @@ async fn only_an_admin_receives_a_products_cost(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn the_search_engines_section_loads_once_it_shows(app: Application) -> laravel::Result<()> {
+async fn the_search_engines_section_loads_once_it_shows(
+    app: Application,
+) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     let product = create!(Product::factory() {
         keywords: Some("headphones, wireless, noise cancelling"),
@@ -57,6 +62,9 @@ async fn the_search_engines_section_loads_once_it_shows(app: Application) -> lar
             "lazyEntries.search-engines.values.keywords",
             "headphones, wireless, noise cancelling",
         )
-        .equals("lazyEntries.search-engines.values.structured_data", json!(null));
+        .equals(
+            "lazyEntries.search-engines.values.structured_data",
+            json!(null),
+        );
     Ok(())
 }

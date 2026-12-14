@@ -5,10 +5,10 @@ use serde_json::json;
 
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
 use super::rich_editor::Content;
-use crate::branding::css_length;
 use crate::form::rules::text_rules;
 use crate::form::{Field, field, json_schema};
 use crate::model_column::{ModelColumn, Text};
+use crate::panel::css_length;
 use crate::schema::{self, MarkdownEditorTool};
 
 /// The toolbar of a Markdown editor that sets none, as Filament's without its attachments, which a

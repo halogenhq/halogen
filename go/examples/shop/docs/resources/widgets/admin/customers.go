@@ -52,7 +52,7 @@ func Customers() *halogen.Resource[models.Customer, models.User] {
 			Delete:  policies.DeleteCustomer,
 		}).
 		RecordTitleAttribute(func(c *models.Customer) *string { return &c.Name }).
-		FooterWidgets(widgets.New(CustomerOrders{}).On(halogen.WidgetPageEdit, halogen.WidgetPageView)).
+		FooterWidgets(widgets.New(CustomerOrders{}).On(widgets.PageEdit, widgets.PageView)).
 		Form(func(c *models.Customer) *form.Form {
 			return form.New(form.NewTextInput(&c.Name).Required().MaxLength(255))
 		}).

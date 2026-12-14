@@ -10,96 +10,44 @@ prerequisites:
   - testing/set-up
 ---
 
-Exercise policy decisions through HTTP and read stored values after denied writes. Create a user for each role in [test setup](set-up.md).
+Shop lets staff read the catalog and reserves changes for admins. [Create users for both roles](set-up.md#make-a-user-of-each-role). Check the controls the panel offers, then send the underlying requests.
 
 ## Log in as each role
 
-The request combines panel access, resource policy, query scope and field authorization. Check the page’s offered controls, attempt the forbidden operation and reload the record from storage.
+Use `acting_as` on each request. Search for **Cedar** to bring the product onto the first page. Its slug identifies the row and the Edit URL. The database lookup uses its ID.
 
-For redirect-based denials, supply `from`, follow the response and inspect the danger toast. JSON requests receive the refusal’s status. A response assertion alone does not prove storage stayed unchanged.
+::include[../../../rust/examples/shop/tests/docs/testing/authorization.rs#testing/authorization/1]{meta='title="tests/products.rs"'}
 
-```rust,no_run,test_harness {title="tests/products.rs"}
-use app::admin::resources::ProductResource;
-use app::models::{Product, User};
-use halogen::Status;
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-
-#[laravel::test]
-async fn staff_read_the_catalog_and_change_nothing(
-    app: Application,
-) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let product = Product::factory().create().await?;
-    let panel = app.halogen();
-    let products = panel.index_url::<ProductResource>();
-
-    panel
-        .index::<ProductResource>()
-        .acting_as(&staff)
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([&product.slug])
-        .equals("canCreate", false);
-    panel
-        .edit::<ProductResource>(&product.slug)
-        .acting_as(&staff)
-        .await
-        .assert_forbidden();
-
-    let renamed = FormData::new().set(Product::name, "Renamed");
-    panel
-        .update::<ProductResource>(&product.slug, renamed)
-        .acting_as(&staff)
-        .from(&products)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "Only an admin changes the catalog.");
-    assert_eq!(Product::find_or_fail(product.id).await?.name, product.name);
-    Ok(())
-}
-```
+Staff see the product with `canCreate` set to false. Edit returns `403`. For the update, `from` supplies the list URL. Following the redirect exposes the policy's danger toast. The last assertion proves the name stayed intact.
 
 ## Check what each record allows
 
-Check `RecordAbility::View`, `Update` and `Delete` with `assert_record_allowed` and `assert_record_forbidden`. Use action assertions for restore and force-delete controls. Scoped-out records and `Access::deny_as_not_found` return `404`. Locked saves return `409` with the lock reason.
+Pass a `RecordAbility` and the route key to `assert_record_allowed` or `assert_record_forbidden`. Check `View`, `Update` and `Delete` independently. Check restore and permanent deletion as actions on a trashed row.
+
+A record outside the query scope and a denial through `Access::deny_as_not_found` both give `404`. For a locked save, check the `409` and lock reason.
 
 ## Check fields and actions per role
 
-Use presence assertions for `visible_for`, and read-only assertions for `editable_for`. Submit forbidden field values and check they are ignored. Test hidden or disabled actions by calling them directly too: refusal must return `403`.
+Check whether `visible_for` removes a field from the schema and whether `editable_for` makes it read-only. [Submit the form](forms.md) with a value for the protected field. Read the stored value to verify that Halogen ignored the change.
+
+Check hidden and disabled triggers, then [call the action](actions.md) as the same user and expect `403`.
 
 ## Keep each role's view in a snapshot
 
-`assert_schema_snapshot::<R>(&user, role)` compares visible form and table schemas with `tests/snapshots/<slug>.<role>.json`. The role serializes as a string. Relationship option records are excluded. A changed or absent file is written and the test fails; review the diff and rerun.
+Import `Role` alongside `User`. Give `assert_schema_snapshot::<OrderResource>` the user and the matching role. Shop uses one test for each role so a failure identifies whose form or table changed.
 
-Snapshots redact secrets, signatures, timestamps, computed defaults and the application URL. They evaluate schema without a page request or tenant. Replace the generator’s generic user snapshot with your real roles.
+::include[../../../rust/examples/shop/tests/schema_snapshots.rs#testing/authorization/2]{meta='title="tests/schema_snapshots.rs"'}
 
-```rust,no_run,test_harness {title="tests/schema_snapshots.rs"}
-use app::admin::resources::OrderResource;
-use app::models::{Role, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
+The role must serialize as a string. The helper compares the visible form and table with `tests/snapshots/<slug>.<role>.json`. It writes missing or changed files and fails the test. Review the diff before rerunning.
 
-#[laravel::test]
-async fn admins_see_the_orders(_app: Application) -> laravel::Result<()> {
-    let admin = User::factory().create().await?;
-    assert_schema_snapshot::<OrderResource>(&admin, Role::Admin).await
-}
-
-#[laravel::test]
-async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    assert_schema_snapshot::<OrderResource>(&staff, Role::Staff).await
-}
-```
+Snapshots omit relationship option records and mask secrets, signatures, timestamps, computed defaults and the application URL. They run outside a page request and tenant context. Keep separate HTTP assertions for access to individual records.
 
 ## Check who enters the panel
 
-Visit a dashboard as admitted and refused users. Refused authenticated users receive `403`; ordinary guests redirect to login. For guest-access panels, test the permitted reads without authentication and verify all writes remain unavailable.
+Open the dashboard as an admitted user, a refused user and a guest. Expect `403` for the refused user and a login redirect for the guest. If the panel allows [guest reads](accounts.md#test-what-a-guest-reaches), verify those reads and try each write anonymously.
 
 ## See also
 
-- Explanation: [Types, boot checks and request checks](../concepts/type-safety.md)
-- Testing: [Smoke-test every resource](../testing/smoke-tests.md)
-- Reference: [Testing helpers and assertions](../testing/reference.md)
+- **Explanation** [Types, boot checks and request checks](../concepts/type-safety.md)
+- **Testing** [Smoke-test every resource](../testing/smoke-tests.md)
+- **Reference** [Testing helpers and assertions](../testing/reference.md)

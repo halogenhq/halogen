@@ -23,7 +23,14 @@ type ActionTarget struct {
 	User  reflect.Type
 	// Resource is the resource that a panel adds an action of every
 	// resource to, nil for a resource's own actions.
-	Resource any
+	Resource *PanelResource
+}
+
+// PanelResource is a resource that a panel adds an action of every resource
+// to: its slug, and the segment of a record in its URLs.
+type PanelResource struct {
+	Slug     string
+	RouteKey func(record any) (string, error)
 }
 
 // ActionItem is an action or a group of actions, one of its fields set.
@@ -240,7 +247,7 @@ type Action struct {
 	// a func(ctx context.Context, record *M) error, nil for the delete.
 	Delete any
 	// Excluded are the columns that the built-in Replicate leaves out of the
-	// copy, and Mutate the func(data *halogen.FormData[M], record *M) that
+	// copy, and Mutate the func(data *form.FormData[M], record *M) that
 	// changes the copy's values, nil for none.
 	Excluded []string
 	Mutate   any
@@ -283,13 +290,11 @@ const (
 	DeniedNotification
 )
 
-// Result is what a run leads to: its toast, which Send sends on the
-// request, its toast as the page reads it, and where it goes, as Leads
-// says.
+// Result is what a run leads to: its toast, which the panel sends on the
+// request, and where it goes, as Leads says.
 type Result struct {
 	// Undo is the record action that reverses this run.
 	Undo         reflect.Type
-	Send         func(ctx context.Context) error
 	Notification *schema.Notification
 	Redirect     string
 	Leads        Leads
@@ -420,7 +425,7 @@ func (p *Probe) TakeFormActions() []FormAction {
 // over it.
 type RateLimit struct {
 	Limit rate.Limit
-	// Notification, when set, sends the toast of a run over the limit, from
-	// how long the user waits, in place of the panel's.
-	Notification func(ctx context.Context, wait time.Duration) error
+	// Notification, when set, returns the toast of a run over the limit,
+	// from how long the user waits, in place of the panel's.
+	Notification func(wait time.Duration) schema.Notification
 }

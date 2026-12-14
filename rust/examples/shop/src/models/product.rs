@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{
+    BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model,
+};
 use laravel::numeric::Decimal;
 use laravel::str::Str;
 use laravel::time::Timestamp;
@@ -10,8 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{Category, OrderItem, Tag, User, keeps_catalog};
 
-/// Whether the store sells a product. Its label, color and icon are the same in the form's buttons
-/// and the list's badges.
+/// Whether the store sells a product. Its label, color and icon are the same in the
+/// form's buttons and the list's badges.
 #[derive(
     Clone,
     Copy,
@@ -41,7 +43,8 @@ pub enum ProductStatus {
     Archived,
 }
 
-/// Something the shop sells, found by its slug in URLs, as in `/admin/products/aria-headphones/edit`.
+/// Something the shop sells, found by its slug in URLs, as in
+/// `/admin/products/aria-headphones/edit`.
 #[model(route_key = "slug")]
 pub struct Product {
     pub id: i64,
@@ -61,7 +64,8 @@ pub struct Product {
     /// Shown on the store's home page.
     #[default]
     pub featured: bool,
-    /// The paths of the product's photos on the `public` disk, the first of them its cover.
+    /// The paths of the product's photos on the `public` disk, the first of them its
+    /// cover.
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -71,14 +75,15 @@ pub struct Product {
     pub sale_ends_at: Option<Timestamp>,
     /// The path of the product's manual, a PDF on the `public` disk.
     pub manual: Option<String>,
-    /// The name the manual's file had when it was uploaded, which the store downloads it under.
+    /// The name the manual's file had when it was uploaded, which the store downloads it
+    /// under.
     pub manual_name: Option<String>,
     /// The stock the warehouse keeps: it reorders below the low end, up to the high end.
     pub stock_levels: Option<Json<[i32; 2]>>,
     /// What the shop pays its supplier for one, which only the admins see.
     pub cost: Option<Decimal>,
-    /// Words the store's search matches besides the name, such as "earbuds" for headphones,
-    /// joined by commas as the page's meta keywords read.
+    /// Words the store's search matches besides the name, such as "earbuds" for
+    /// headphones, joined by commas as the page's meta keywords read.
     pub keywords: Option<String>,
     /// The specifications table of the store page, as "Weight" and "250 g".
     pub specifications: Option<Json<BTreeMap<String, String>>>,

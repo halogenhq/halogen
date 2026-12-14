@@ -22,7 +22,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -59,7 +61,7 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 	}
 
 	var record any
-	err := inWriteTransaction(req, func(ctx context.Context) error {
+	err := upload.InWriteTransaction(req, func(ctx context.Context) error {
 		var err error
 		record, err = r.store(req.WithContext(ctx))
 		return err
@@ -71,7 +73,7 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 // store creates a record of the request's input.
 func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	record := new(M)
-	written, err := r.validate(req, OperationCreate, nil)
+	written, err := r.validate(req, schema.OperationCreate, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -79,19 +81,19 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = stored.settle(req, err) }()
+	defer func() { err = stored.Settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
 	if r.mutateBeforeCreate != nil {
-		data := r.formData(&written, OperationCreate)
+		data, values := r.formData(&written, schema.OperationCreate)
 		if err := r.mutateBeforeCreate(req, data); err != nil {
 			return nil, err
 		}
-		if data.err != nil {
-			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return nil, fmt.Errorf("halogen: the %s resource's MutateBeforeCreate: %w", r.labels.Slug, values.Err)
 		}
-		written.inputs = data.written
+		written.inputs = values.Written
 	}
 	if r.beforeCreate != nil {
 		if err := r.beforeCreate(req); err != nil {
@@ -113,10 +115,10 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 		if err := model.Create(req, record); err != nil {
 			return nil, err
 		}
-		stored.hold(req)
+		stored.Hold(req)
 	} else {
 		// A replaced create may write before it fails.
-		stored.hold(req)
+		stored.Hold(req)
 		created, err := r.createRecord(req, record)
 		if err != nil {
 			return nil, err
@@ -207,7 +209,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		return r.update(req, record.(*M))
 	}
 
-	return inWriteTransaction(req, func(ctx context.Context) error {
+	return upload.InWriteTransaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
 		if !locks {
 			return r.update(req, record.(*M))
@@ -271,7 +273,7 @@ func (r *Resource[M, U]) checkFormLock(ctx context.Context, record *M) error {
 
 // update writes the form's fields to record.
 func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
-	written, err := r.validate(req, OperationEdit, record)
+	written, err := r.validate(req, schema.OperationEdit, record)
 	if err != nil {
 		return err
 	}
@@ -279,16 +281,16 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = stored.settle(req, err) }()
+	defer func() { err = stored.Settle(req, err) }()
 	if r.mutateBeforeSave != nil {
-		data := r.formData(&written, OperationEdit)
+		data, values := r.formData(&written, schema.OperationEdit)
 		if err := r.mutateBeforeSave(req, data, record); err != nil {
 			return err
 		}
-		if data.err != nil {
-			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, data.err)
+		if values.Err != nil {
+			return fmt.Errorf("halogen: the %s resource's MutateBeforeSave: %w", r.labels.Slug, values.Err)
 		}
-		written.inputs = data.written
+		written.inputs = values.Written
 	}
 	if r.beforeSave != nil {
 		if err := r.beforeSave(req, record); err != nil {
@@ -322,7 +324,7 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	if err := r.save(req, record, values); err != nil {
 		return err
 	}
-	stored.hold(req)
+	stored.Hold(req)
 	if r.afterSave != nil {
 		if err := r.afterSave(req, record); err != nil {
 			return err
@@ -409,13 +411,16 @@ func (r *Resource[M, U]) Delete(ctx context.Context, record any) error {
 
 // formData returns written's values as the hooks that change them take
 // them, which write each column that they set of the form's fields, but a
-// belongs-to-many relationship's, whose links are the request's.
-func (r *Resource[M, U]) formData(written *written, operation Operation) *FormData[M] {
-	return newFormData(written.scratch.Interface().(*M), written.inputs, func(column string) (bind.Input, bool) {
+// belongs-to-many relationship's, whose links are the request's, and what
+// they hold once a hook has changed them.
+func (r *Resource[M, U]) formData(written *written, operation schema.Operation) (*form.FormData[M], *bind.FormValues) {
+	values := &bind.FormValues{Written: written.inputs, Field: func(column string) (bind.Input, bool) {
 		input, ok := r.input(column, operation)
 
 		return input, ok && input.Link == nil
-	})
+	}}
+
+	return form.FormDataOf(written.scratch.Interface().(*M), values), values
 }
 
 // written is a form's input that passed its rules: the scratch record that
@@ -518,9 +523,9 @@ func (r *Resource[M, U]) link(ctx context.Context, record *M, written written, b
 // others. Once they pass, a select whose options follow other fields must
 // choose one of the options of their values. A precognitive request
 // validates the fields that it names alone.
-func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record *M) (written, error) {
+func (r *Resource[M, U]) validate(req *web.Request, operation schema.Operation, record *M) (written, error) {
 	action := "update"
-	if operation == OperationCreate {
+	if operation == schema.OperationCreate {
 		action = "store"
 	}
 	req, span := newTrace(r, action).start(req, "validate")
@@ -544,7 +549,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			return written{}, err
 		}
 	}
-	if operation == OperationEdit {
+	if operation == schema.OperationEdit {
 		locked, err := r.isDisabledFor(stored)
 		if err != nil {
 			return written{}, err
@@ -561,7 +566,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 		}
 	}
 	var defaults map[int]jsontext.Value
-	if operation == OperationCreate {
+	if operation == schema.OperationCreate {
 		if defaults, err = r.defaults(req, input); err != nil {
 			return written{}, err
 		}
@@ -620,7 +625,7 @@ func (r *Resource[M, U]) validate(req *web.Request, operation Operation, record 
 			own = append(own, rules...)
 		}
 		rules = append(rules, validate.Field{Ptr: wire.Elem().Field(i).Addr().Interface(), Rules: validate.WithMessages(own, field.Messages), Label: field.AttributeIn(req)})
-		if sent || operation == OperationCreate {
+		if sent || operation == schema.OperationCreate {
 			inputs = append(inputs, i)
 		}
 	}
@@ -702,7 +707,7 @@ func checkCurrentPasswords(req *web.Request, fields []bind.Input, input map[stri
 
 // input returns the form's field of column that operation writes, or else
 // its first field of column.
-func (r *Resource[M, U]) input(column string, operation Operation) (bind.Input, bool) {
+func (r *Resource[M, U]) input(column string, operation schema.Operation) (bind.Input, bool) {
 	found, ok := bind.Input{}, false
 	for _, field := range r.inputs {
 		if field.Field.Column != column {
@@ -1048,7 +1053,7 @@ func (r *Resource[M, U]) defaults(ctx context.Context, input map[string]any) (ma
 // input, and for each field that it leaves out, the value that the page
 // starts with, its default of defaults on create, and stored's, the
 // record's, on edit.
-func (r *Resource[M, U]) startValues(input map[string]any, operation Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
+func (r *Resource[M, U]) startValues(input map[string]any, operation schema.Operation, stored schema.ResourceRecord, defaults map[int]jsontext.Value) (map[string]any, error) {
 	values := maps.Clone(input)
 	for i, field := range r.inputs {
 		column := field.Field.Column
@@ -1056,7 +1061,7 @@ func (r *Resource[M, U]) startValues(input map[string]any, operation Operation, 
 			continue
 		}
 		start := defaults[i]
-		if operation != OperationCreate {
+		if operation != schema.OperationCreate {
 			start = stored[column]
 			if field.Format != nil {
 				formatted, err := field.Format(start)

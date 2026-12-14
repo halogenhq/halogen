@@ -12,7 +12,6 @@ import (
 
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
@@ -332,7 +331,7 @@ func statesOf(ctx context.Context, entries []bind.Entry, denied map[string]bool,
 	}
 	var problems []error
 	for _, entry := range entries {
-		if denied[entry.Name] || entry.IsHiddenOn(halogen.OperationView) || entry.VisibleOn != nil && !entry.VisibleOn(item) {
+		if denied[entry.Name] || entry.IsHiddenOn(schema.OperationView) || entry.VisibleOn != nil && !entry.VisibleOn(item) {
 			continue
 		}
 		value, err := entry.State(ctx, item, attributes)

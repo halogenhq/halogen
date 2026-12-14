@@ -19,9 +19,12 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -61,7 +64,7 @@ type Page[D any, U auth.Authenticatable] struct {
 	versions        *pageVersions
 	subheadingFunc  func(user *U, data *D) string
 	submitLabelFunc func(user *U, data *D) string
-	headerActions   []ActionItem
+	headerActions   []action.Item
 	widgets         [2][]WidgetItem
 	discussions     bool
 	moderators      func() auth.Ability[U]
@@ -96,7 +99,7 @@ type pageNavigation struct {
 func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
 	words, label := wordsOf(title)
 
-	return &Page[D, U]{title: words, titleLabel: label, slug: Kebab(words), access: access}
+	return &Page[D, U]{title: words, titleLabel: label, slug: names.Kebab(words), access: access}
 }
 
 // Slug serves the page at slug under the panel, in place of its title's.
@@ -296,8 +299,8 @@ func (pg *Page[D, U]) boot() error {
 	if pg.title == "" {
 		problems = append(problems, errors.New("halogen: a schema page has no title: give NewPage one"))
 	}
-	if !IsKebab(pg.slug) {
-		problems = append(problems, fmt.Errorf("halogen: the %q page's slug %q isn't in kebab case: set one with Slug, such as %q", pg.title, pg.slug, Kebab(pg.slug)))
+	if !names.IsKebab(pg.slug) {
+		problems = append(problems, fmt.Errorf("halogen: the %q page's slug %q isn't in kebab case: set one with Slug, such as %q", pg.title, pg.slug, names.Kebab(pg.slug)))
 	}
 	if pg.access == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s page has no access ability: give NewPage the ability that lets a user open it", pg.slug))
@@ -380,15 +383,15 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 // operation returns the operation of the page's form: a page that submits
 // for the user edits the data that its mount gave, or creates it from its
 // fields' defaults, and one that doesn't shows it read-only.
-func (pg *Page[D, U]) operation(mounted, submits bool) Operation {
+func (pg *Page[D, U]) operation(mounted, submits bool) schema.Operation {
 	switch {
 	case pg.submit == nil || !submits:
-		return OperationView
+		return schema.OperationView
 	case mounted:
-		return OperationEdit
+		return schema.OperationEdit
 	}
 
-	return OperationCreate
+	return schema.OperationCreate
 }
 
 // mounted returns the data that the page's mount gives the user on ctx, or
@@ -461,7 +464,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
 			return web.Fail(err)
 		}
-		if props.FileURLs, err = fileURLsOf(r, pg.inputs, record, true); err != nil {
+		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
 		if pg.versions != nil && *page.HasSubmit {
@@ -636,18 +639,18 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 				return err
 			}
 		}
-		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
-		settled, _, err := storeForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
+		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
+		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
 			return err
 		}
 		// The submit may write the stored files before it fails.
-		settled.hold(r)
+		settled.Hold(r)
 		notification, err = pg.submit(r, auth.User[U](r), input)
-		return settled.settle(r, err)
+		return settled.Settle(r, err)
 	}
 	if p.databaseTransactions || versioned && pg.versions.inDatabase(r) {
-		err = inWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
+		err = upload.InWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
 	}
@@ -662,7 +665,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 		p.askVerificationLink(r)
 	}
 	if notification == nil {
-		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(StatusSuccess)
+		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(schema.StatusSuccess)
 	}
 	if err := notification.Send(r); err != nil {
 		return web.Fail(err)
@@ -714,7 +717,7 @@ func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input,
 		return bind.Input{}, err
 	}
 
-	return uploadFieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
+	return upload.FieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
 }
 
 // throttledToast sends the toast of a request over its limit, which tells
@@ -723,7 +726,7 @@ func (p *Panel[U]) throttledToast(ctx context.Context, tooMany *rate.TooManyAtte
 	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
 	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
 		Body(p.trans(ctx, "actions.throttled.body", map[string]string{"seconds": seconds})).
-		Status(StatusDanger).
+		Status(schema.StatusDanger).
 		send(ctx)
 }
 
@@ -752,7 +755,7 @@ func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
 // panel's own paths takes.
 func (p *Panel[U]) pageProblems() []error {
 	var problems []error
-	taken := append([]string{"logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "verify-email"}, p.accountSlugs()...)
+	taken := p.accountSlugs()
 	for _, resource := range p.resources {
 		taken = append(taken, resource.Labels().Slug)
 	}
@@ -760,7 +763,9 @@ func (p *Panel[U]) pageProblems() []error {
 		if err := page.boot(); err != nil {
 			problems = append(problems, err)
 		}
-		if slices.Contains(taken, page.pageSlug()) {
+		// The page that registers a tenant answers the panel's own path new.
+		own := page == p.tenantOptions.registration && page.pageSlug() == "new"
+		if !own && names.IsReserved(page.pageSlug()) || slices.Contains(taken, page.pageSlug()) {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.pageSlug()))
 		}
 		taken = append(taken, page.pageSlug())

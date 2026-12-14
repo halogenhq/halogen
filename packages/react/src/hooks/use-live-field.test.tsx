@@ -2,7 +2,7 @@
 import {
     mergePatches,
     resolveForm,
-    type AnyComponent,
+    type Component,
     type FormStatePatch,
     type FormStore,
     type LiveEndpoint,
@@ -40,7 +40,7 @@ afterEach(() => {
 
 const live: LiveEndpoint = { url: '/admin/meetups/form-state', action: 'create' };
 
-function components(venue: Record<string, unknown> = { live: {} }): AnyComponent[] {
+function components(venue: Record<string, unknown> = { live: {} }): Component[] {
     return [
         { component: 'TextInput', name: 'venue', label: 'Venue', required: false, ...venue },
         { component: 'TextInput', name: 'capacity', label: 'Capacity', required: false, type: 'number' },
@@ -52,7 +52,7 @@ function components(venue: Record<string, unknown> = { live: {} }): AnyComponent
             required: false,
             options: [{ value: 'hall', label: 'Hall' }],
         },
-    ] as AnyComponent[];
+    ] as Component[];
 }
 
 /** Renders a create form whose live fields send their state, and keeps the latest store in `store.current`. */
@@ -84,7 +84,7 @@ describe("an item's live field", () => {
                 { component: 'TextInput', name: 'bio', label: 'Bio', required: false },
             ],
         },
-    ] as AnyComponent[];
+    ] as Component[];
 
     it("sends its path in the form, and sets the item's own fields by theirs", async () => {
         const store = renderForm(agenda);
@@ -115,7 +115,7 @@ describe("an item's live field", () => {
     const name = (index: number) => document.getElementById(`speakers.${index}.name`) as HTMLInputElement;
 
     it('keeps a patch on its item as the items move, are added and are deleted', async () => {
-        const store = renderForm(lineup as AnyComponent[]);
+        const store = renderForm(lineup as Component[]);
         await screen.findAllByLabelText('Name');
         fireEvent.change(name(0), { target: { value: 'Grace' } });
         await answer(pending[0], { fields: { 'speakers.0.bio': { hidden: true } } });
@@ -136,7 +136,7 @@ describe("an item's live field", () => {
     });
 
     it('puts the answer to a request sent before the items moved on the items it names', async () => {
-        const store = renderForm(lineup as AnyComponent[]);
+        const store = renderForm(lineup as Component[]);
         await screen.findAllByLabelText('Name');
         fireEvent.change(name(0), { target: { value: 'Grace' } });
         expect(pending).toHaveLength(1);
@@ -245,7 +245,7 @@ describe('a live field', () => {
                 label: 'Host',
                 required: false,
                 relationship: { titleAttribute: 'name' },
-            } as AnyComponent,
+            } as Component,
         ]);
         fireEvent.change(screen.getByLabelText('Venue'), { target: { value: 'Toong' } });
         await answer(pending[0], { fields: { host_id: { options: [{ value: '7', label: 'Toong staff' }] } } });
@@ -293,7 +293,7 @@ describe('a field with live validation', () => {
         const schema = [
             { component: 'TextInput', name: 'name', label: 'Name', required: true },
             { component: 'TextInput', name: 'email', label: 'Email', required: true, ...email },
-        ] as AnyComponent[];
+        ] as Component[];
         function Form() {
             const store = useFormStore(schema, 'create', undefined, { method: 'post', url: '/admin/staff' });
             return <FormRenderer store={store} resourceUrl="/admin/staff" />;

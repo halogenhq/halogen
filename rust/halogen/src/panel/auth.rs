@@ -2,36 +2,127 @@
 //! resets, email verification and changes, social login, impersonation, password confirmation,
 //! multi-factor authentication and the pages' history encryption.
 
+use std::any::TypeId;
 use std::borrow::Cow;
 use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::{Authenticatable, MustVerifyEmail};
 use laravel::mail::Address;
+use laravel::rate_limit::Limit;
 use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
-use super::{LOGIN_PAGE, Panel};
+use super::{AnyPanel, LOGIN_PAGE, Panel};
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
 use crate::auth::{
-    HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login, MultiFactorAuthentication,
-    MultiFactorAuthenticationProvider, PanelRequestPasswordReset, PanelResetPassword, Registration,
-    RequestPasswordReset, ResetPassword,
+    AuthRoutes, AuthSlugs, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
+    MultiFactorAuthentication, MultiFactorAuthenticationProvider, PanelLogin, PanelRequestPasswordReset,
+    PanelResetPassword, Registration, RequestPasswordReset, ResetPassword, confirmation, timebox,
 };
+use crate::http::PanelUser;
 use crate::http::handlers::verification::Verification;
 use crate::http::handlers::{
     auth as login, email_changes, impersonations, password_resets, registrations, social_logins,
 };
-use crate::panel_id::PanelId;
+use crate::panel_id::{Admin, PanelId};
+use crate::resource::Resource;
+use crate::schema::Icon;
+
+/// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
+/// address to five a minute (`Login::authenticate`); a success doesn't count here.
+const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
+
+/// How guests log in, sign up and reset their password, and how users prove who they are.
+pub(crate) struct Auth<U> {
+    /// The guest routes of the login page, the panel's own unless [`login`](Panel::login) sets another,
+    /// or none with [`without_login`](Panel::without_login).
+    pub(crate) login: Option<AuthRoutes>,
+    pub(crate) password_reset: Option<AuthRoutes>,
+    pub(crate) registration: Option<AuthRoutes>,
+    pub(crate) email_change: Option<EmailChangeRoutes>,
+    pub(crate) social_login: Option<SocialLogin>,
+    pub(crate) impersonation: Option<ImpersonationRoutes>,
+    /// Whether guests open the resources' lists and View pages.
+    pub(crate) guest_access: bool,
+    /// How many seconds a user's confirmation that it's them lasts.
+    pub(crate) password_confirmation_timeout: i64,
+    /// How long a guest's login or reset request takes at least.
+    pub(crate) timebox: Duration,
+    /// The path segments of the login pages.
+    pub(crate) slugs: AuthSlugs,
+    /// Whether the password inputs of the panel's own forms show what was typed on demand.
+    pub(crate) revealable_passwords: bool,
+    pub(crate) verification: Option<Verification<U>>,
+    pub(crate) profile: Option<Profile>,
+    pub(crate) multi_factor_authentication: Option<Arc<MultiFactorAuthentication<U>>>,
+    /// Failed logins from one IP address, whatever the login.
+    pub(crate) login_rate_limit: Limit,
+    pub(crate) encrypt_history: bool,
+}
+
+/// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
+#[derive(Clone, Copy)]
+pub(crate) struct Profile {
+    pub(crate) page: TypeId,
+    pub(crate) label: fn() -> crate::i18n::Label,
+    pub(crate) icon: Icon,
+}
+
+impl<U: Authenticatable + Serialize> Default for Auth<U> {
+    fn default() -> Self {
+        Self {
+            login: Some(login::routes::<PanelLogin<U>, Admin>),
+            password_reset: None,
+            registration: None,
+            email_change: None,
+            social_login: None,
+            impersonation: None,
+            guest_access: false,
+            password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
+            timebox: timebox::DEFAULT_BUDGET,
+            slugs: AuthSlugs::default(),
+            revealable_passwords: true,
+            verification: None,
+            profile: None,
+            multi_factor_authentication: None,
+            login_rate_limit: LOGIN_RATE_LIMIT,
+            encrypt_history: true,
+        }
+    }
+}
+
+impl<U> Clone for Auth<U> {
+    fn clone(&self) -> Self {
+        Self {
+            login: self.login,
+            password_reset: self.password_reset,
+            registration: self.registration,
+            email_change: self.email_change,
+            social_login: self.social_login.clone(),
+            impersonation: self.impersonation,
+            guest_access: self.guest_access,
+            password_confirmation_timeout: self.password_confirmation_timeout,
+            timebox: self.timebox,
+            slugs: self.slugs.clone(),
+            revealable_passwords: self.revealable_passwords,
+            verification: self.verification,
+            profile: self.profile,
+            multi_factor_authentication: self.multi_factor_authentication.clone(),
+            login_rate_limit: self.login_rate_limit,
+            encrypt_history: self.encrypt_history,
+        }
+    }
+}
 
 impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Sends guests to the application's own login page, marked `#[laravel::auth::page(login)]`,
     /// instead of the panel's.
     pub fn without_login(mut self) -> Self {
         self.checks.sets("login");
-        self.login = None;
+        self.auth.login = None;
         self
     }
 
@@ -39,7 +130,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// a notice above the fields or a captcha.
     pub fn login<P: Login<User = U>>(mut self) -> Self {
         self.checks.sets("login");
-        self.login = Some(login::routes::<P, I>);
+        self.auth.login = Some(login::routes::<P, I>);
         self.bind(LOGIN_PAGE);
         self
     }
@@ -48,7 +139,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// `{panel}/sign-in`.
     pub fn login_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("login_route_slug");
-        self.auth_slugs.login = self.auth_slug(slug.into());
+        self.auth.slugs.login = self.auth_slug(slug.into());
         self
     }
 
@@ -77,7 +168,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         for<'a> &'a U: Into<Address>,
     {
         self.checks.sets("password_reset");
-        self.password_reset = Some(password_resets::routes::<Q, R, I>);
+        self.auth.password_reset = Some(password_resets::routes::<Q, R, I>);
         self.bind("its password reset");
         self
     }
@@ -85,7 +176,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The path segment of the page that asks for a reset link, `forgot-password` unless set.
     pub fn request_password_reset_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("request_password_reset_route_slug");
-        self.auth_slugs.request_password_reset = self.auth_slug(slug.into());
+        self.auth.slugs.request_password_reset = self.auth_slug(slug.into());
         self
     }
 
@@ -93,7 +184,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// opens `{panel}/{slug}/{token}`.
     pub fn reset_password_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("reset_password_route_slug");
-        self.auth_slugs.reset_password = self.auth_slug(slug.into());
+        self.auth.slugs.reset_password = self.auth_slug(slug.into());
         self
     }
 
@@ -106,7 +197,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
         self.checks.sets("registration");
-        self.registration = Some(registrations::routes::<P, I>);
+        self.auth.registration = Some(registrations::routes::<P, I>);
         self.bind("its registration");
         self
     }
@@ -114,7 +205,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The path segment of the sign-up page, `register` unless set.
     pub fn registration_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
         self.checks.sets("registration_route_slug");
-        self.auth_slugs.registration = self.auth_slug(slug.into());
+        self.auth.slugs.registration = self.auth_slug(slug.into());
         self
     }
 
@@ -131,7 +222,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         U: HasEmailChangeVerification,
         for<'a> &'a U: Into<Address>,
     {
-        self.email_change = Some(EmailChangeRoutes {
+        self.auth.email_change = Some(EmailChangeRoutes {
             verify: email_changes::verify_routes::<U, I>,
             revert: email_changes::revert_routes::<U, I>,
             links: crate::auth::email_change::links::<U, I>,
@@ -173,7 +264,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
                 ));
             }
         }
-        self.social_login = Some(SocialLogin {
+        self.auth.social_login = Some(SocialLogin {
             providers,
             routes: social_logins::routes::<U, I>,
         });
@@ -190,7 +281,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     where
         U: HasImpersonation,
     {
-        self.impersonation = Some(ImpersonationRoutes {
+        self.auth.impersonation = Some(ImpersonationRoutes {
             start: impersonations::start_routes::<U, I>,
             stop: impersonations::stop_routes::<U, I>,
             link: crate::action::impersonate::link::<U, I>,
@@ -214,7 +305,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// record. A store-backed resource reads its store for a user, so it shows a guest nothing.
     /// Every other page, the dashboard included, sends a guest to the login page.
     pub fn guest_access(mut self) -> Self {
-        self.guest_access = true;
+        self.auth.guest_access = true;
         self
     }
 
@@ -245,7 +336,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             "the password confirmation's timeout `{timeout}` isn't positive"
         );
         self.checks.sets("password_confirmation");
-        self.password_confirmation_timeout = seconds as i64;
+        self.auth.password_confirmation_timeout = seconds as i64;
         self
     }
 
@@ -269,14 +360,14 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
             .unwrap_or_else(|error| panic!("the timebox `{budget}` has no fixed length: {error}"));
         assert!(milliseconds >= 1.0, "the timebox `{budget}` isn't positive");
         self.checks.sets("timebox");
-        self.timebox = Duration::from_millis(milliseconds as u64);
+        self.auth.timebox = Duration::from_millis(milliseconds as u64);
         self
     }
 
     /// Leaves out the button that shows a typed password, which the password inputs of the panel's
     /// own forms have: the login, the new password of a reset and the profile's password update.
     pub fn without_revealable_passwords(mut self) -> Self {
-        self.revealable_passwords = false;
+        self.auth.revealable_passwords = false;
         self
     }
 
@@ -304,7 +395,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         U: MustVerifyEmail,
         for<'a> &'a U: Into<Address>,
     {
-        self.verification = Some(Verification::new::<I>());
+        self.auth.verification = Some(Verification::new::<I>());
         self.bind("its email verification");
         self
     }
@@ -337,7 +428,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`multi_factor_authentication_provider`]: Self::multi_factor_authentication_provider
     pub fn multi_factor_authentication(mut self, multi_factor_authentication: MultiFactorAuthentication<U>) -> Self {
         self.checks.sets("multi_factor_authentication");
-        self.multi_factor_authentication = Some(Arc::new(multi_factor_authentication));
+        self.auth.multi_factor_authentication = Some(Arc::new(multi_factor_authentication));
         self
     }
 
@@ -348,10 +439,11 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// [`multi_factor_authentication`]: Self::multi_factor_authentication
     pub fn multi_factor_authentication_provider(mut self, provider: impl MultiFactorAuthenticationProvider<U>) -> Self {
         let current = self
+            .auth
             .multi_factor_authentication
             .take()
             .map_or_else(MultiFactorAuthentication::new, Arc::unwrap_or_clone);
-        self.multi_factor_authentication = Some(Arc::new(current.provider(provider)));
+        self.auth.multi_factor_authentication = Some(Arc::new(current.provider(provider)));
         self
     }
 
@@ -360,7 +452,75 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// browser encrypts only in a secure context, over HTTPS or on `localhost`, so turn encryption
     /// off for a panel served over plain HTTP.
     pub fn without_history_encryption(mut self) -> Self {
-        self.encrypt_history = false;
+        self.auth.encrypt_history = false;
         self
     }
+
+    /// Throttles the failed logins from one IP address, whatever login they try, to `limit`, rather
+    /// than five a minute, as in `login_rate_limit(Limit::per_minute(10))`. Above it, every attempt
+    /// from the address, a right password's too, is a `429` until the limit lets one through. A
+    /// success doesn't count, so staff who share an office's address don't lock each other out.
+    /// The address is `request.ip()`: behind a load balancer, trust it with
+    /// `middleware.trust_proxies([..])`, or every user shares its address.
+    pub fn login_rate_limit(mut self, limit: Limit) -> Self {
+        self.checks.sets("login_rate_limit");
+        self.auth.login_rate_limit = limit;
+        self
+    }
+}
+
+/// What keeps the panel's logins from working: a multi-factor authentication without a profile or
+/// with two providers of one ID, a social login without a login page, and a resource that
+/// impersonates without the panel's impersonation.
+pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let mut problems = multi_factor_authentication_problems(panel);
+    if panel.auth.social_login.is_some() && panel.auth.login.is_none() {
+        problems
+            .push("it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned());
+    }
+    for resource in &panel.resources {
+        if panel.auth.impersonation.is_none() && impersonates(&**resource) {
+            problems.push(format!(
+                "the `{}` resource's `ImpersonateAction` acts as another user, which the panel's impersonation \
+                     does: add `impersonation()` to the panel",
+                resource.identity().slug(),
+            ));
+        }
+    }
+    problems
+}
+
+/// What keeps the panel's multi-factor authentication from working: a panel without a
+/// [`profile`](Panel::profile) has nowhere to turn a provider on, and the challenge can't tell two
+/// providers of one ID apart, the host's and a plugin's among them.
+fn multi_factor_authentication_problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
+    let Some(multi_factor_authentication) = &panel.auth.multi_factor_authentication else {
+        return Vec::new();
+    };
+    let mut problems: Vec<String> = multi_factor_authentication
+        .duplicate_ids()
+        .into_iter()
+        .map(|id| {
+            format!(
+                "its multi-factor authentication has two providers with the ID `{id}`, which the challenge \
+                 can't tell apart: give each its own"
+            )
+        })
+        .collect();
+    if panel.auth.profile.is_none() {
+        problems.push(
+            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+             `.profile::<EditProfile>()`"
+                .to_owned(),
+        );
+    }
+    problems
+}
+
+/// Whether `resource`, a resource of the panel's users `U`, offers
+/// [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows or its record pages' headers,
+/// whose run needs the panel's impersonation. The action runs on the users' records alone, so no other
+/// resource can offer it, and it is found by its type, so a host's own action of its name passes.
+fn impersonates<U: 'static>(resource: &dyn Resource<U>) -> bool {
+    resource.identity().model() == std::any::TypeId::of::<U>() && resource.schema().offers_impersonation()
 }

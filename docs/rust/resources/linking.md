@@ -11,127 +11,52 @@ prerequisites:
   - resources
 ---
 
-Build links from resource and action types so panel paths, route keys and modal destinations stay aligned with the declaration.
-
-[Resources](index.md) explains page kinds. [Labels and URLs](labels-and-urls.md) defines their segments; the helpers below encode record keys as individual path segments.
+Use a resource's URL helpers to link to [pages](index.md) and actions. Halogen reads the [panel path and slug](labels-and-urls.md) and encodes each record key as a path segment.
 
 ## Link to record pages
 
-Pass a typed `ResourcePage` to the resource helper:
+In `about_order`, pass the order number to `ResourcePage::Edit`. The function adds the resulting link to a notification and marks it read when the user follows **Open the order**.
 
-```rust,standalone_crate {title="src/notifications.rs"}
-# use app::*;
-use halogen::{Icon, Notification, NotificationAction, ResourcePage, Status};
+::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/1]{meta='title="src/notifications.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::Order;
-
-/// `notification` about `order`, with a link to the order.
-pub fn about_order(
-    notification: Notification,
-    order: &Order,
-) -> laravel::Result<Notification> {
-    let url = OrderResource::url(ResourcePage::Edit(&order.number))?;
-    Ok(notification
-        .body(format!("Order #{}", order.number))
-        .status(Status::Info)
-        .icon(Icon::ShoppingCart)
-        .actions([NotificationAction::new("Open the order").url(url).mark_as_read()]))
-}
-# fn main() {}
-```
-
-| Variant | Destination |
+| Variant | Opens |
 |---|---|
-| `Index` | List. |
-| `Create` | Creation form. |
-| `Edit(&key)` | Edit. |
-| `View(&key)` | Read-only record page. |
+| `Index` | Resource list |
+| `Create` | Empty creation form |
+| `Edit(&key)` | Editable record |
+| `View(&key)` | Read-only record |
 
-The key type follows the model route key. A product uses its slug, so its integer ID doesn't compile as that key:
+The key must match the model's route key. Products use slugs. Passing the integer ID fails compilation.
 
-```rust,compile_fail,standalone_crate
-# use app::*;
-use halogen::ResourcePage;
+::include[../../../rust/examples/shop/tests/compile_fail/resources/linking/link_record_pages_2.rs#resources/linking/2]{lang="rust,compile_fail"}
 
-use crate::admin::resources::ProductResource;
-use crate::models::Product;
-
-fn edit_url(product: &Product) -> laravel::Result<String> {
-    // A product's URLs name it by its slug, not its id.
-    ProductResource::url(ResourcePage::Edit(&product.id))
-}
-# fn main() {}
-```
-
-A missing panel registration returns an error from URL construction. A valid URL still needs policy and scope checks when visited.
+Use `&product.slug` instead. URL construction returns an error if the panel lacks the registration. Visiting the link still checks scope and policy.
 
 ## Retain panel and tenant context
 
-A normal `url` targets `Admin`; select another panel ID explicitly:
+`url` targets `Admin`. With your `Warehouse` panel ID type in scope, choose that panel with `url_in::<Warehouse>`.
 
-```rust,standalone_crate {title="src/admin/links.rs"}
-# use app::*;
-use halogen::ResourcePage;
+::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/3]{meta='title="src/admin/links.rs"'}
 
-use crate::admin::resources::OrderResource;
-use crate::models::Order;
+The target panel supplies the tenant path or domain. Jobs dispatched during a tenant request retain its context. Without a tenant, the panel path starts default-tenant resolution.
 
-/// The order in the warehouse's panel, whose ID type is `Warehouse`.
-pub fn in_the_warehouse(order: &Order) -> laravel::Result<String> {
-    OrderResource::url_in::<Warehouse>(ResourcePage::Edit(&order.number))
-}
-# #[derive(Debug, Default)]
-# pub struct Warehouse;
-# impl halogen::PanelId for Warehouse {
-#     const ID: &'static str = "warehouse";
-# }
-# fn main() {}
-```
-
-Tenant-aware URLs use that panel's tenant context, including domains. Jobs dispatched by tenant requests retain it. Without tenant context, the panel path sends the user through its default-tenant resolution.
-
-Clusters add their prefix. Simple resources turn Create/Edit destinations into modal query URLs. Nested resource helpers take the parent key first; record-page helpers use their record. Prefer those helpers over string concatenation.
+Clusters contribute their prefix. [Simple resources](simple-resources.md) use query parameters for Create and Edit. [Nested links](nested-resources.md) take the parent key first. [Record pages](record-pages.md) use the record they belong to.
 
 ## Open an action modal
 
-Build the action destination with its type:
+For an email about an order awaiting shipment, import `MarkAsShipped` and pass its type to `OrderResource::action_url`.
 
-```rust,standalone_crate {title="src/mail/to_ship.rs"}
-# use app::*;
-use crate::admin::actions::MarkAsShipped;
-use crate::admin::resources::OrderResource;
-use crate::models::Order;
+::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/4]{meta='title="src/mail/to_ship.rs"'}
 
-/// The link that ships `order` from its row of the orders list.
-pub fn ship_link(order: &Order) -> laravel::Result<String> {
-    OrderResource::action_url::<MarkAsShipped>(&order.number)
-}
-# fn main() {}
-```
-
-The link opens the registered action's modal; it doesn't itself run a server write. The endpoint retains resource scope and action authorization. Use notification `run` only for actions collecting no input when immediate invocation is intended.
+Following the link opens the row action's modal. Shipping still requires submission and authorization. Use a notification's `run` only for immediate actions that take no input.
 
 ## Prefill creation
 
-Supply typed initial form values:
+Start an order from a customer with `create_url_with`. The closure sets `Order::customer_id` to the customer's ID.
 
-```rust,standalone_crate {title="src/admin/links.rs"}
-# use app::*;
-use crate::admin::resources::OrderResource;
-use crate::models::{Customer, Order};
+::include[../../../rust/examples/shop/src/docs/resources/linking.rs#resources/linking/5]{meta='title="src/admin/links.rs"'}
 
-/// The order form, with `customer` chosen.
-pub fn new_order_for(customer: &Customer) -> laravel::Result<String> {
-    OrderResource::create_url_with(|data| data.set(Order::customer_id, customer.id))
-}
-# fn main() {}
-```
-
-Prefilled values remain input subject to form validation and server ownership rules. They don't grant access or replace trusted server defaults. Share only values appropriate for URL visibility.
-
-Test links against the configured panel and tenant, including simple-resource modal destinations. Renaming a type can change derived IDs, so declare a stable ID when bookmarked action links must retain it.
-
+Only prefill values you can expose in a URL. The server still validates input and supplies ownership. Test the generated links in the intended panel and tenant. Give bookmarked actions stable IDs if you rename their types.
 
 ## See also
 

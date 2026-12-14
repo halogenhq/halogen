@@ -115,7 +115,7 @@ impl Workplace {
     pub(crate) async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<Arc<AnyPanel<U>>> {
         self.enter();
         let panel = crate::panel::current::<U>().await?;
-        panel.access.check(user).await?.authorize()?;
+        panel.access.rule.check(user).await?.authorize()?;
         if let Some(tenant) = &self.tenant {
             let key = crate::activity_log::key_text(&tenant.key);
             let members = panel.tenancy.members().ok_or_else(|| laravel::abort(403))?;

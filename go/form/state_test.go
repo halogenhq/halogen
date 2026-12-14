@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
 )
@@ -42,7 +41,7 @@ func TestALiveFieldSaysWhenItSendsTheStateOnlyWithAHook(t *testing.T) {
 }
 
 func TestAHookReadsAndSetsTheStateByTheFormsFields(t *testing.T) {
-	var operation halogen.Operation
+	var operation schema.Operation
 	bound, err := bindForm(t, func(s *story) *form.Form {
 		return form.New(
 			form.NewTextInput(&s.Title).AfterStateUpdated(func(_ context.Context, state *form.State) error {
@@ -75,7 +74,7 @@ func TestAHookReadsAndSetsTheStateByTheFormsFields(t *testing.T) {
 		if err := json.Unmarshal([]byte(values), &state); err != nil {
 			t.Fatal(err)
 		}
-		patch, err := bound.Inputs[0].StateUpdated(t.Context(), halogen.OperationEdit, state)
+		patch, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationEdit, state)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,7 +82,7 @@ func TestAHookReadsAndSetsTheStateByTheFormsFields(t *testing.T) {
 			t.Errorf("%s patches\n%s\nnot\n%s", values, got, want)
 		}
 	}
-	if operation != halogen.OperationEdit {
+	if operation != schema.OperationEdit {
 		t.Errorf("the hook runs on %q, not on the edit page", operation)
 	}
 }
@@ -98,7 +97,7 @@ func TestAHookThatNamesNoFieldOfTheFormFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bound.Inputs[0].StateUpdated(t.Context(), halogen.OperationCreate, map[string]jsontext.Value{}); err == nil {
+	if _, err := bound.Inputs[0].StateUpdated(t.Context(), schema.OperationCreate, map[string]jsontext.Value{}); err == nil {
 		t.Error("a hook that sets a value outside the form succeeds")
 	}
 }

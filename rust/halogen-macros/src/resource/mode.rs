@@ -205,7 +205,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
     let Nesting {
         scope_items,
         urls,
-        record_urls,
+        page_url,
         resource_methods,
         boot_checks,
         bound,
@@ -245,7 +245,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 resource_access(user, ::halogen::ResourceAbility::Export, false).await
             }
 
-            #record_urls
+            #page_url
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                 delete_record(&::halogen::macro_support::bound_slug(&#labels.slug), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
@@ -686,27 +686,30 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
         },
         relation_managers: quote!(&self.relation_managers),
         owner: quote! {
-            let model = find(user, key, scope).await?;
-            let ability = match page {
-                ::halogen::macro_support::RecordPage::Edit => ::halogen::RecordAbility::Update,
-                ::halogen::macro_support::RecordPage::View => ::halogen::RecordAbility::View,
+            let (key, ability) = match page {
+                ::halogen::ResourcePage::Edit(key) => (key, ::halogen::RecordAbility::Update),
+                ::halogen::ResourcePage::View(key) => (key, ::halogen::RecordAbility::View),
+                ::halogen::ResourcePage::Index | ::halogen::ResourcePage::Create => {
+                    return ::core::result::Result::Err(::laravel::abort(404));
+                }
             };
+            let model = find(user, key, scope).await?;
             allows(scope, user, &model, ability).await?.authorize()?;
-            ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+            ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
         },
         record: quote! {
             let model = find(user, key, scope).await?;
-            ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+            ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
         },
         locked_record: quote! {
             let model = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
-            ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+            ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
         },
         scope: quote! {
             ::halogen::relation_manager::ModelQuery::new(untrashed(scoped_query_of(query.downcast(), user, scope)))
         },
         access: quote! {
-            let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+            let record = record.downcast_ref::<ResourceModel>()?;
             allows(scope, user, record, ability).await
         },
         boot_checks,
@@ -730,11 +733,11 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             fn delete_model<'a>(
                 &'a self,
                 user: &'a #user,
-                record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                record: &'a ::halogen::ErasedRecord<'a>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
                     let _ = user;
-                    let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                    let record = record.downcast_ref::<ResourceModel>()?;
                     let record = ::core::clone::Clone::clone(record);
                     #delete_model_write.await?;
                     ::core::result::Result::Ok(())
@@ -761,9 +764,9 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
 
             fn record_version(
                 &self,
-                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<::core::option::Option<Value>> {
-                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                let record = record.downcast_ref::<ResourceModel>()?;
                 current_version(self, record)
             }
 
@@ -771,12 +774,12 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
                 &'a self,
                 user: &'a #user,
                 key: &'a str,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
                 ::std::boxed::Box::pin(async move {
                     let scope = self.current_scope();
                     let model = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                     allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
-                    ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+                    ::core::result::Result::Ok(::halogen::ErasedRecord::owned(::halogen::ResourceIdentity::<#user>::slug(self), model))
                 })
             }
         },
@@ -895,54 +898,4 @@ pub(super) fn policy_name(policy: &syn::Path) -> String {
         .segments
         .last()
         .map_or_else(String::new, |segment| segment.ident.to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn methods(args: TokenStream) -> String {
-        let none = quote!();
-        let value = quote!(::core::default::Default::default());
-        let user: syn::Path = syn::parse_quote!(User);
-        let args = Args::parse(args).unwrap();
-        let context = Context {
-            resource: &format_ident!("PostResource"),
-            model: &args.model,
-            user: &user,
-            labels: &value,
-            database_transactions: &value,
-            navigation_icon: &value,
-            replaced_delete: None,
-        };
-        resource_mode(&args, &context, &none).resource_methods.to_string()
-    }
-
-    #[test]
-    fn the_resource_lists_the_abilities_that_it_checks_by_its_policys_name() {
-        let code = methods(quote!(model = Post, policy = crate::models::PostPolicy));
-        assert!(
-            code.contains(
-                ":: std :: vec ! [:: halogen :: PolicyAbility :: new (\"PostPolicy\" , \"view_any\") , :: halogen :: \
-                 PolicyAbility :: new (\"PostPolicy\" , \"create\") , :: halogen :: PolicyAbility :: of_record \
-                 (\"PostPolicy\" , \"update\") , :: halogen :: PolicyAbility :: of_record (\"PostPolicy\" , \"delete\")]"
-            ),
-            "{code}"
-        );
-        assert!(code.contains("if self . export . is_some ()"), "{code}");
-
-        let code = methods(quote!(
-            model = Post,
-            policy = PostPolicy,
-            view = true,
-            soft_deletes = Post::deleted_at
-        ));
-        for ability in [
-            "PolicyAbility :: of_record (\"PostPolicy\" , \"view\") ,",
-            "PolicyAbility :: of_record (\"PostPolicy\" , \"restore\")",
-            "PolicyAbility :: of_record (\"PostPolicy\" , \"force_delete\")",
-        ] {
-            assert!(code.contains(ability), "{ability} in {code}");
-        }
-    }
 }

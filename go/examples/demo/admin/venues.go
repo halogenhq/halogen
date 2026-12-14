@@ -83,7 +83,7 @@ func Venues() *halogen.Resource[models.Venue, models.User] {
 					table.NewImageColumn(&v.Photos).
 						Decorative().
 						Disk("public").
-						Visibility(halogen.FileVisibilityPublic).
+						Visibility(form.FileVisibilityPublic).
 						Stacked().
 						Limit(3),
 					table.NewSplit(

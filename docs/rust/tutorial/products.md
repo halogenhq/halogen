@@ -11,559 +11,97 @@ prerequisites:
   - tutorial/set-up
 ---
 
-Add Shop's catalog: products with prices, stock and media, organized in nested categories. The panel will show a searchable product table and category forms in modals.
+Build a catalog the team can search by product name and filter by category or status. Give products a full editor and let the team manage categories from the list.
 
-![Shop's product form with details, inventory, media, status and category choices.](../../../art/product-light.webp)
+![Product form with inventory, media, status and category controls.](../../../art/product-light.webp)
 
 ## Before you start
 
-Finish [Set up the shop](set-up.md). Keep its team accounts, empty dashboard and panel provider registration.
+Complete [Set up the shop](set-up.md). You'll use its panel, team seeder and development database.
 
 ## Products and categories have storage
 
-Generate the two migrations, then use these definitions in dependency order:
+Generate the migrations in this order. Keep the filenames your generator gives them.
 
 ```shell
 laravel make:migration create_categories_table
 laravel make:migration create_products_table
 ```
 
-```rust,standalone_crate {title="database/migrations/0001_01_01_000004_create_categories_table.rs"}
-use laravel::db::Transaction;
+Create categories first. A top-level category has no parent. Deleting a parent clears its children's `parent_id`.
 
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .create("categories", |table| {
-            table.id();
-            table
-                .foreign_id("parent_id")
-                .nullable()
-                .references("categories")
-                .null_on_delete();
-            table.string("name");
-            table.string("slug").unique();
-            table.timestamps();
+::include[../../../rust/examples/shop/database/migrations/0001_01_01_000004_create_categories_table.rs#tutorial/products/2]{meta='title="database/migrations/0001_01_01_000004_create_categories_table.rs"'}
 
-            table.index(["parent_id"]);
-        })
-        .await
-}
-# fn main() {}
-```
+Each product needs a category. Give the slug and SKU separate unique constraints so a duplicate of either value fails.
 
-```rust,standalone_crate {title="database/migrations/0001_01_01_000005_create_products_table.rs"}
-use laravel::db::Transaction;
+::include[../../../rust/examples/shop/database/migrations/0001_01_01_000005_create_products_table.rs#tutorial/products/3]{meta='title="database/migrations/0001_01_01_000005_create_products_table.rs"'}
 
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    tx.schema()
-        .create("products", |table| {
-            table.id();
-            table.foreign_id("category_id").constrained();
-            table.string("name");
-            table.string("slug").unique();
-            table.string("sku").length(32).unique();
-            table.text("description").nullable();
-            table.decimal("price", 10, 2);
-            table.integer("stock").default(0);
-            table.string("status").default("draft");
-            table.boolean("featured").default(false);
-            table.json("images").nullable();
-            table.timestamps();
+For PostgreSQL, generate a migration with `laravel make:migration create_unaccent_extension`. Shop uses `unaccent` for [search](../tables/search.md). The migration checks the driver before running the statement.
 
-            table.index(["name"]);
-        })
-        .await
-}
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/tutorial/products.rs#tutorial/products/4]{meta='title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"'}
 
-
-Categories exist before the product foreign key is created. Category parents are nullable, allowing top-level branches. Product slugs and SKUs are unique values rather than display-only labels.
-
-For PostgreSQL's accent-insensitive contains search, add the extension migration before the tables:
-
-```rust,standalone_crate {title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"}
-use laravel::db::{Driver, Transaction};
-
-/// PostgreSQL's accent-insensitive search needs `unaccent`.
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
-    if tx.driver() == Driver::Postgres {
-        tx.query("CREATE EXTENSION IF NOT EXISTS unaccent")
-            .statement()
-            .await?;
-    }
-    Ok(())
-}
-# fn main() {}
-```
-
-
-The driver check leaves other engines alone. These declarations compile before migration runs; database extension permissions are checked when you apply them.
+The migration account needs permission to install the extension if the database doesn't have it.
 
 ## Models carry catalog types and factories
 
-Write the product model, status enum, policy and factory:
+Define `ProductStatus` in the product module. Its variants supply the labels and colours used by the editor and the list. The product's route key is its slug.
 
-```rust,standalone_crate {title="src/models/product.rs"}
-# use app::*;
-use laravel::auth::policy;
-use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
-use laravel::numeric::Decimal;
-use laravel::str::Str;
-use laravel::time::Timestamp;
-use serde::{Deserialize, Serialize};
+::include[../../../rust/examples/shop/src/docs/tutorial/products.rs#tutorial/products/5]{meta='title="src/models/product.rs"'}
 
-use crate::models::{Category, User};
+Define the other end of `Product::category` as `Category::products`. The optional `parent` relation points back to a category.
 
-/// Whether the store sells a product. Its label, color and icon are the same in the
-/// form's buttons and the list's badges.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-    laravel::Enum,
-    halogen::HasLabel,
-    halogen::HasColor,
-    halogen::HasIcon,
-    halogen::HasOptions,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum ProductStatus {
-    /// Still being written up; the store doesn't show it.
-    #[color(Gray)]
-    #[icon(Pencil)]
-    Draft,
-    #[color(Success)]
-    #[icon(CircleCheck)]
-    Active,
-    /// Kept for order history and hidden from the storefront.
-    #[color(Warning)]
-    #[icon(Archive)]
-    Archived,
-}
+::include[../../../rust/examples/shop/src/docs/tutorial/products.rs#tutorial/products/6]{meta='title="src/models/category.rs"'}
 
-/// Something the shop sells, found by its slug in URLs, as in
-/// `/admin/products/aria-headphones/edit`.
-#[model(route_key = "slug")]
-pub struct Product {
-    pub id: i64,
-    pub category_id: i64,
-    pub name: String,
-    pub slug: String,
-    /// The stock-keeping unit that the warehouse labels the product with.
-    pub sku: String,
-    /// The store page's description, as HTML.
-    pub description: Option<String>,
-    pub price: Decimal,
-    /// The units on the shelf.
-    #[default]
-    pub stock: i32,
-    #[default]
-    pub status: ProductStatus,
-    /// Shown on the store's home page.
-    #[default]
-    pub featured: bool,
-    /// The paths of the product's photos on the `public` disk, the first of them its
-    /// cover.
-    pub images: Option<Json<Vec<String>>>,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
+Declare `mod product;` and `mod category;` in `src/models/mod.rs`. Export `Product`, `ProductStatus`, `ProductPolicy` and `ProductFactory` from the first module. Export `Category`, `CategoryPolicy` and `CategoryFactory` from the second.
 
-    #[belongs_to]
-    pub category: BelongsTo<Category>,
-}
-
-/// Every member of the team keeps the catalog, until the next chapter narrows it.
-pub struct ProductPolicy;
-
-#[policy]
-impl ProductPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(_user: &User) -> bool {
-        true
-    }
-
-    pub fn update(_user: &User, _product: &Product) -> bool {
-        true
-    }
-
-    pub fn delete(_user: &User, _product: &Product) -> bool {
-        true
-    }
-}
-
-#[factory(Product)]
-pub struct ProductFactory;
-
-/// An active product, in stock.
-impl ProductFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Product> {
-        let name = fake.words(3);
-        create!(Product {
-            category: Category::factory(),
-            slug: name.slug(),
-            sku: format!("SKU-{}", fake.unique().alphanumeric(6).to_uppercase()),
-            name,
-            price: fake.decimal(5..=500, 2),
-            stock: fake.number(0..=100),
-            status: ProductStatus::Active,
-        })
-    }
-}
-# fn main() {}
-```
-
-
-Write its category counterpart:
-
-```rust,standalone_crate {title="src/models/category.rs"}
-# use app::*;
-use laravel::auth::policy;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
-use laravel::str::Str;
-use laravel::time::Timestamp;
-
-use crate::models::{Product, User};
-
-/// A shelf of the catalog, such as Audio, or Headphones under it.
-#[model]
-pub struct Category {
-    pub id: i64,
-    pub parent_id: Option<i64>,
-    pub name: String,
-    pub slug: String,
-    pub created_at: Timestamp,
-    pub updated_at: Timestamp,
-
-    #[belongs_to(foreign_key = "parent_id")]
-    pub parent: BelongsTo<Option<Category>>,
-    #[has_many]
-    pub products: HasMany<Product>,
-}
-
-/// Every member of the team keeps the catalog, until the next chapter narrows it.
-pub struct CategoryPolicy;
-
-#[policy]
-impl CategoryPolicy {
-    pub fn view_any(_user: &User) -> bool {
-        true
-    }
-
-    pub fn create(_user: &User) -> bool {
-        true
-    }
-
-    pub fn update(_user: &User, _category: &Category) -> bool {
-        true
-    }
-
-    pub fn delete(_user: &User, _category: &Category) -> bool {
-        true
-    }
-}
-
-#[factory(Category)]
-pub struct CategoryFactory;
-
-impl CategoryFactory {
-    fn definition(fake: &mut Faker) -> impl IntoCreate<Category> {
-        let name = fake.unique().word();
-        create!(Category {
-            slug: name.slug(),
-            name,
-        })
-    }
-}
-# fn main() {}
-```
-
-
-Declare both modules in `src/models/mod.rs`. Export `Product`, `ProductStatus`, `ProductPolicy`, `ProductFactory`, `Category`, `CategoryPolicy` and `CategoryFactory`. Both declarations must exist before checking their reciprocal relationship types.
-
-The temporary policies let either role maintain the catalog. The [roles chapter](roles.md) narrows writes to admins. The typed columns produced by `#[model]` are the columns used by the form and table.
+Run `cargo check` with both modules in place. The policies let the whole team edit the catalog until you [restrict writes](roles.md).
 
 ## The store has catalog data
 
-Take [`database/seeders/catalog.rs`](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/catalog.rs) from the matching Shop source. Declare and export `catalog`, then call it after the team seeder:
+Copy [Shop's catalog seeder](https://github.com/halogenhq/halogen/blob/main/rust/examples/shop/database/seeders/catalog.rs) to `database/seeders/catalog.rs`. Declare `mod catalog;` and `pub use catalog::catalog;` beside the team seeder. Run `catalog` after `team`.
 
-```rust,standalone_crate {title="database/seeders/mod.rs"}
-# use app::seeders::{catalog, team};
-use laravel::db::seeder;
-
-#[seeder(default, without_events)]
-pub async fn database() -> laravel::Result<()> {
-    team().await?;
-    catalog().await?; // [!code ++]
-
-    Ok(())
-}
-# fn main() {}
-```
-
+::include[../../../rust/examples/shop/tests/docs/tutorial/products.rs#tutorial/products/7]{meta='title="database/seeders/mod.rs"'}
 
 :::warning
-Resetting with `migrate:fresh --seed` replaces all records in the configured database. Use the tutorial's disposable development connection.
+This command drops every table and rebuilds the seed. Check your development connection first.
 :::
 
 ```shell
 laravel migrate:fresh --seed
 ```
 
-
-The deterministic catalog contains eight categories and eighteen products. Media paths in the seed need the matching sample files from Shop's public assets if you want those images to display.
+You get eight categories and eighteen products. Look for **Aria Wireless Headphones** under **Audio** and **Headphones** when you open the list.
 
 ## Products have a typed form and table
 
-Write the product resource:
+Write `ProductResource` with a `Form<Product>` and a `Table<Product>`. Both resources import `Department` from `crate::admin`. You'll define it when you register them together.
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
-# use app::*;
-use halogen::form::{
-    ContainerSize, Derive, FileUpload, Flex, Form, Group, Money, RichEditor,
-    RichEditorTool, Section, Select, TextInput, Toggle, ToggleButtons,
-};
-use halogen::table::{SelectFilter, Table, TextColumn};
-use halogen::{HasColor, HasIcon, HasOptions, Icon};
+::include[../../../rust/examples/shop/src/docs/tutorial/products.rs#tutorial/products/9]{meta='title="src/admin/resources/products.rs"'}
 
-use crate::admin::Department;
-use crate::models::{Category, Product, ProductPolicy, ProductStatus};
+The slug follows the name until you edit it. The server checks the slug pattern, unique SKU and nonnegative price. The money mask controls how you enter the price. The table shows it in USD.
 
-/// What `Derive::Slug` writes: lowercase letters, marks and digits of any script,
-/// between single dashes, as "Café Crème" gives `café-crème`.
-const SLUG: &str =
-    r"^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+(?:-[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}]+)*$";
-
-/// The catalog. A product is written in a wide column beside an aside that keeps its
-/// status and its category in view.
-#[halogen::resource(
-    model = Product,
-    policy = ProductPolicy,
-    navigation_icon = Icon::Package,
-    navigation_group = Department::Catalog,
-    navigation_sort = 1,
-    record_title_attribute = Product::name
-)]
-impl ProductResource {
-    fn form(form: Form<Product>) -> Form<Product> {
-        use RichEditorTool::*;
-
-        form.components((Flex::new().from(ContainerSize::Xl3).schema((
-            Group::new().schema((
-                Section::new("Details").columns(2).schema((
-                    TextInput::new(Product::name).required().max_length(255),
-                    TextInput::new(Product::slug)
-                        .derive_from(Product::name, Derive::Slug)
-                        .required()
-                        .max_length(255)
-                        .regex(SLUG)
-                        .unique(),
-                    RichEditor::new(Product::description)
-                        .toolbar_buttons(&[
-                            &[Bold, Italic, Link],
-                            &[H2, H3, BulletList, OrderedList],
-                            &[Undo, Redo],
-                        ])
-                        .column_span_full(),
-                )),
-                Section::new("Pricing & inventory").columns(3).schema((
-                    TextInput::new(Product::price)
-                        .prefix("$")
-                        .required()
-                        .min_value(0.0)
-                        .mask(Money {
-                            thousands: ',',
-                            decimal: '.',
-                            precision: 2,
-                        }),
-                    TextInput::new(Product::sku)
-                        .label("SKU")
-                        .required()
-                        .max_length(32)
-                        .unique(),
-                    TextInput::new(Product::stock)
-                        .min_value(0)
-                        .default(0)
-                        .suffix("units")
-                        .helper_text("Reordered below 10 units."),
-                )),
-                Section::new("Media").schema((FileUpload::new(Product::images)
-                    .hidden_label()
-                    .image()
-                    .disk("public")
-                    .directory("products")
-                    .reorderable()
-                    .max_files(8),)),
-            )),
-            Group::new().without_grow().schema((
-                Section::new("Status").schema((
-                    ToggleButtons::new(Product::status)
-                        .options(ProductStatus::options())
-                        .colors(ProductStatus::colors())
-                        .icons(ProductStatus::icons())
-                        .default(ProductStatus::Draft)
-                        .grouped()
-                        .hidden_label(),
-                    Toggle::new(Product::featured)
-                        .helper_text("Shown on the store's home page."),
-                )),
-                Section::new("Organization").schema((Select::tree(
-                    Product::category_id,
-                    Category::name,
-                    Category::parent_id,
-                )
-                .label("Category")
-                .required(),)),
-            )),
-        )),))
-    }
-
-    fn table(table: Table<Product>) -> Table<Product> {
-        table
-            .columns((
-                TextColumn::new(Product::name)
-                    .description(Product::sku)
-                    .sortable()
-                    .searchable(),
-                TextColumn::relationship(Product::category, Category::name)
-                    .label("Category"),
-                TextColumn::new(Product::price).money("USD").sortable(),
-                TextColumn::new(Product::stock).numeric(0).sortable(),
-                TextColumn::new(Product::status)
-                    .badge()
-                    .labels(ProductStatus::options())
-                    .colors(ProductStatus::colors())
-                    .sortable(),
-            ))
-            .filters((
-                SelectFilter::new(Product::status).options(ProductStatus::options()),
-                SelectFilter::relationship(Product::category, Category::name)
-                    .label("Category"),
-            ))
-    }
-}
-# fn main() {}
-```
-
-
-Name and SKU validation runs on the server. The slug derives from the name until edited; it must remain unique. Price has a nonnegative numeric rule and a money mask. The table formats money and status without changing the stored values.
-
-The category tree uses `Category::parent_id` to arrange choices, while the field writes `Product::category_id`. [Tree choices](../forms/tree-selects.md) describes the scoping and cycle rules. Product images use the application's public disk because they are catalog media, rather than private working files.
+The [category tree](../forms/tree-selects.md) arranges labels by `Category::parent_id` and saves your choice to `Product::category_id`. The **Media** section accepts up to eight images on the public disk. Use it only for photos intended for the storefront.
 
 ## Categories edit in modals under the catalog
 
-Use this category resource with its parent tree:
+Mark `CategoryResource` as [simple](../resources/simple-resources.md) to create and edit categories in a modal. Here the tree writes to `Category::parent_id` itself. Use `ignore_record` to exclude the category you're editing and its descendants.
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
-# use app::*;
-use halogen::Icon;
-use halogen::form::{Derive, Form, Select, TextInput};
-use halogen::table::{Table, TextColumn};
+::include[../../../rust/examples/shop/src/docs/tutorial/products.rs#tutorial/products/10]{meta='title="src/admin/resources/categories.rs"'}
 
-use crate::admin::Department;
-use crate::models::{Category, CategoryPolicy};
+Declare both modules in `src/admin/resources/mod.rs` and re-export `ProductResource` and `CategoryResource`. Keep the dashboard and resources modules in `src/admin/mod.rs`. Define `Department::Catalog` and register both resources under it.
 
-/// The catalog's shelves, in a tree. A category is a few fields, so the list creates and
-/// edits them in its modal, with no page of their own.
-#[halogen::resource(
-    model = Category,
-    policy = CategoryPolicy,
-    simple, // [!code ++]
-    navigation_icon = Icon::FolderTree,
-    navigation_group = Department::Catalog,
-    navigation_sort = 2,
-    record_title_attribute = Category::name
-)]
-impl CategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((
-            TextInput::new(Category::name).required().max_length(255),
-            TextInput::new(Category::slug)
-                .derive_from(Category::name, Derive::Slug)
-                .required()
-                .max_length(255)
-                .unique(),
-            Select::tree(
-                Category::parent_id,
-                Category::name,
-                Category::parent_id,
-            ) // [!code ++]
-                .label("Parent") // [!code ++]
-                .ignore_record(),
-        ))
-    }
+::include[../../../rust/examples/shop/src/docs/tutorial/products.rs#tutorial/products/11]{meta='title="src/admin/mod.rs"'}
 
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((
-            TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::relationship(Category::parent, Category::name)
-                .label("Parent")
-                .placeholder("Top level"),
-            TextColumn::count(Category::products)
-                .label("Products")
-                .sortable(),
-        ))
-    }
-}
-# fn main() {}
-```
+Open **Products**, search for `Aria` and check the SKU below the name. Clear the search, sort by price and filter by status. Choose a different category on **Edit** and check its name in the list.
 
-
-Declare and export both resource modules in `src/admin/resources/mod.rs`. Register them and the Catalog navigation group:
-
-```rust,standalone_crate {title="src/admin/mod.rs"}
-# use app::*;
-# use app::admin::{dashboard, resources};
-use halogen::{Colors, Icon, NavigationGroup, Panel};
-use halogen_react::React;
-
-use crate::models::User;
-use crate::policies::AdminPolicy;
-
-/// A group of the sidebar, which each resource joins by value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, halogen::HasLabel)]
-pub enum Department {
-    Catalog,
-}
-
-/// The shop's panel at `/admin`, where the team ships the orders and keeps the catalog.
-pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .brand_logo("/logo.svg")
-        .dark_mode_brand_logo("/logo-dark.svg")
-        .brand_logo_height("1.75rem")
-        .favicon("/favicon.svg")
-        .colors(Colors::new().primary("#3654d5"))
-        .navigation_groups([
-            NavigationGroup::new(Department::Catalog).icon(Icon::Store), // [!code ++]
-        ])
-        .dashboard::<dashboard::ShopDashboard>()
-        .resource::<resources::ProductResource>() // [!code ++]
-        .resource::<resources::CategoryResource>()
-}
-# fn main() {}
-```
-
-
-Open **Products** and search part of a name. Sort by price and filter by status. Edit a product and choose a nested category; its table row displays the related category name.
-
-Open **Categories** and edit a branch in its modal. The parent tree excludes that record and its descendants, and the server rejects a choice that would create a cycle. Registering CategoryResource is also what gives product category choices their resource scope.
+Open **Categories** and edit **Audio**. Check which branches appear under **Parent**. The server also rejects a parent that would create a cycle.
 
 ## What you built
 
-- Product and category storage with typed models and factories.
-- A deterministic catalog seed.
-- A product form and searchable, sortable table.
-- Category modals with scoped parent-tree choices.
+- Related product and category models with factories and seed data.
+- A product editor with a category tree and a photo gallery.
+- A searchable product list with price sorting and two filters.
+- Category modals and product counts under **Catalog**.
 
 ## Next
 

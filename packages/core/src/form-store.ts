@@ -1,18 +1,10 @@
 import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core';
-import {
-    isBuiltin,
-    isContent,
-    isCustomField,
-    isCustomLayout,
-    isEntry,
-    isLayout,
-    type AnyComponent,
-    type FormField,
-} from './components';
+import { isBuiltin, isContent, isCustomField, isCustomLayout, isEntry, isLayout, type FormField } from './components';
 import { derive, derivedFrom } from './derive';
 import { resolveFields, type FieldState } from './expr';
 import type {
     ColorPicker,
+    Component,
     FieldBase,
     FieldFocus,
     FieldPatch,
@@ -35,7 +27,7 @@ export type FormStoreValues = Record<string, FormDataConvertible>;
  * make of them. Fields write their values through `setValue`, and the form submits them through `submit`.
  */
 export type FormStore = {
-    components: AnyComponent[];
+    components: Component[];
     operation: Operation;
     /** The values that the form's entries show: the record's, or a repeater item's or a modal's fill. */
     record?: Record<string, unknown>;
@@ -420,7 +412,7 @@ function withoutPatchedItemFields(
     for (const field of fields) {
         const list = values[field.name];
         if (!isBuiltin(field) || !Array.isArray(list)) continue;
-        const without = (children: AnyComponent[], item: FormStoreValues, path: string) => {
+        const without = (children: Component[], item: FormStoreValues, path: string) => {
             const own = itemPatches(patches, path);
             const kept = withoutPatchedItemFields(shownFields(children, operation), item, operation, own);
             return Object.fromEntries(
@@ -754,7 +746,7 @@ export function errorId(id: string) {
 }
 
 /** The components that `operation`'s page shows, or without one, every page. */
-export function shownComponents(components: AnyComponent[], operation?: Operation) {
+export function shownComponents(components: Component[], operation?: Operation) {
     return components.filter(
         (component) =>
             !(
@@ -770,7 +762,7 @@ export function shownComponents(components: AnyComponent[], operation?: Operatio
  * The fields that `operation`'s page, or without one, every page, shows, inside layouts or not: built-ins and the
  * host's. Entries write nothing, so they aren't. A repeater's item fields are its own, not the form's.
  */
-export function shownFields(components: AnyComponent[], operation?: Operation): FormField[] {
+export function shownFields(components: Component[], operation?: Operation): FormField[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (isCustomField(component)) return [component];
         if (isCustomLayout(component)) return shownFields(component.children, operation);

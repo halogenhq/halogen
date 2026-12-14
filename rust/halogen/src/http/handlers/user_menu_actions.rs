@@ -27,7 +27,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Response> {
     let menu_action = panel
         .user_menu_action(&action)
-        .filter(|_| !panel.shell.without_user_menu)
+        .filter(|_| !panel.navigation.shell.without_user_menu)
         .ok_or_else(|| laravel::abort(404))?;
     run(&panel, menu_action, &user, input).await
 }
@@ -57,7 +57,7 @@ pub(crate) async fn run<U: PanelUser>(
                 ]
                 .contains(&error.status()) =>
         {
-            match panel.error_notifications.message(error.to_string()) {
+            match panel.notifications.errors.message(error.to_string()) {
                 Some(toast) => {
                     toast.send()?;
                     Ok(Redirect::back().into_response())

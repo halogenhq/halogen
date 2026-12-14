@@ -3,7 +3,7 @@ import {
     initialValues,
     shownFields,
     type Alignment,
-    type AnyComponent,
+    type Component,
     type FieldProps,
     type FormStore,
     type Repeater,
@@ -46,7 +46,7 @@ type Props = FieldProps<Repeater> & {
      * Renders an item's `components`, all of the repeater's children unless a table's cell names one, over its store,
      * their controls' ids starting with `idPrefix`, beside `siblings`, the other items.
      */
-    renderItem: (store: FormStore, idPrefix: string, siblings: Item[], components?: AnyComponent[]) => ReactNode;
+    renderItem: (store: FormStore, idPrefix: string, siblings: Item[], components?: Component[]) => ReactNode;
 };
 
 /**
@@ -89,7 +89,7 @@ export function RepeaterField(props: Props) {
 
     const item = (index: number) => {
         const path = `${component.name}.${index}`;
-        const itemStoreOf = (components: AnyComponent[]) =>
+        const itemStoreOf = (components: Component[]) =>
             itemStore(store, components, path, items[index], disabled, t, (next) =>
                 onChange(items.map((other, at) => (at === index ? next : other))),
             );
@@ -329,8 +329,8 @@ function ColumnHead({ column }: { column: RepeaterColumn }) {
 }
 
 /** A table's cell holds its component without its label, which the column's header shows and screen readers hear. */
-function inCell(component: AnyComponent): AnyComponent {
-    return { ...component, hiddenLabel: true } as AnyComponent;
+function inCell(component: Component): Component {
+    return { ...component, hiddenLabel: true } as Component;
 }
 
 type ItemProps = {

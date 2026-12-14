@@ -24,7 +24,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/collaboration"
 	"halogenhq.dev/halogen/halogentest"
 
 	"demo/admin"
@@ -292,7 +292,7 @@ func TestHalogenPruneDeletesADraftLeftIdleForAMonth(t *testing.T) {
 func TestADraftTakesItsFirstStateOnceAndAReplaceOfAStaleVersionWritesNothing(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	document := halogen.Document{Panel: "/admin", Resource: "posts", Key: "42", Field: "content"}
+	document := collaboration.Document{Panel: "/admin", Resource: "posts", Key: "42", Field: "content"}
 	_, first := started("Begin small.")
 
 	if created, err := admin.Drafts.Create(ctx, document, first); err != nil || !created {

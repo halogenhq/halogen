@@ -1,10 +1,10 @@
 # Shop, the app of Halogen's guide
 
-Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and the samples of the documentation's Rust edition compile against its models and resources. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
+Shop is the admin panel of an online store. Its team takes and ships orders, imports customer lists and keeps a product catalog. The tutorial builds the store, and every sample of the documentation's Rust edition is a region of one of its files. The app follows Laravel for Rust's application layout and lives in `rust/examples/shop`, a member of the Cargo workspace in `rust/`, whose path dependencies supply `halogen` and `halogen-react` from the same commit.
 
-Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is the app of Halogen's Go edition, written with Laravel for Go, and the Go edition's documentation samples build against it. It holds the products resource of the Go spike, and grows to this app's panel with Go parity. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
+Shop exists in both of Halogen's languages, with one domain and one seed. [Go Shop](../../../go/examples/shop/README.md), in `go/examples/shop`, is the app of the Go edition, written with Laravel for Go, and the Go edition's samples are regions of its files. Both answer the same smoke cases, from `conformance/http/smoke` at the repository's root.
 
-The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md), as a Rust edition, a Go edition and a shared section. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds framework feature tests, the HTTP conformance cases, the browser suite's server, benchmarks and the public demo.
+The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getting-started/index.md), as a Rust edition, a Go edition and a shared section. Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`rust/examples/demo`) holds the framework's feature tests, the HTTP conformance cases, the browser suite's server, the benchmarks and the public demo.
 
 ## The store
 
@@ -13,7 +13,7 @@ The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getti
 | `User` | An admin who runs the shop, or a member of staff who ships orders and looks after customers. The account holds its locale, time zone and optional second factors. |
 | `Customer` | A buyer with addresses, contact preferences, newsletter choices, a birthday and a discount. A deleted customer stays in the trash for the soft-delete examples. |
 | `Category` | A shelf in the catalog's tree, with its position, accent colour, image and page blocks. |
-| `Product` | An item with a price, cost, stock, status, photos, manual, sale dates, tags, colours and specifications. |
+| `Product` | An item with a price, cost, stock, status, photos, manual, sale dates, tags, colours, specifications and the structured data that search engines read. |
 | `Order` | A buyer's order, found by its number, with its status, delivery preferences, shipment time and a lock version for the concurrent-editing examples. |
 | `OrderItem` | A product, its quantity and its unit price within an order. |
 | `Tag` | A label that products share. |
@@ -24,13 +24,19 @@ The guide lives in the repository's top-level [`docs/`](../../../docs/rust/getti
 
 ## The panel
 
-`src/admin/mod.rs` mounts the panel at `/admin`. **Sales** holds Orders and Customers, with order items under their order. **Catalog** holds Products, Categories and Tags, and categories and tags edit in modals. Orders have status tabs, a row and a bulk **Mark as shipped** action, a View page and an items relation manager. Products have a View page.
+`src/admin/mod.rs` mounts the panel at `/admin`. **Sales** holds Orders and Customers, with order items under their order. **Catalog** holds Products, Categories and Tags, and categories and tags edit in modals.
 
-Customer imports map name, email, phone and country, resolving existing customers by email. The workflow and imported-row migrations support resumable processing. [Import records](../../../docs/rust/resources/imports.md) explains configuration, and [Test exports and imports](../../../docs/rust/testing/exports-and-imports.md) exercises file requests. Policies allow staff to read the catalog and work with orders and customers; admins maintain the catalog and may delete orders and customers.
+The orders list has status tabs, groups by status or by day, filters by the placing date or a segment builder and counts its orders. An open order's status turns red two days after it was placed. A row and a selection are marked as shipped with **Mark as shipped**, the list exports as it shows, and an order has a View page and an items relation manager. The order form records who took the order, when the customer is home, how it ships and whether it's wrapped as a gift.
+
+A customer's form writes their discount, newsletters, tags and the addresses they ship to. The customers list finds those who never ordered, and a customer's View page lists their orders. The products list shows each product's photos, price, stock, colours, status and place on the home page, edits the last three in the row, groups by category and filters low stock. A product's form keeps its photos, manual, sale and specifications beside its description, and its structured data in a collapsed section. Products have a View page. A category's form picks its accent colour and its parent.
+
+Customer imports map name, email, phone and country, and find existing customers by email. An import runs its rows as a batch of queued jobs on a workflow, whose tables, with the queue's and the imported rows', make it resumable. [Import records](../../../docs/rust/resources/imports.md) explains the configuration, and [Test exports and imports](../../../docs/rust/testing/exports-and-imports.md) sends the file requests. The policies let staff read the catalog and work with orders and customers; admins keep the catalog and may delete orders and customers.
 
 The dashboard compares revenue, orders, customers and the average order with the 30 days before. Its charts show weekly revenue and the orders by status. The Stock alerts plugin places a low-stock count at the sidebar's end and offers admins a CSV download.
 
-Users reset their passwords, change their email addresses once the new one is verified, and edit their profiles. They can turn on an authenticator app with recovery codes, email codes or passkeys as a second factor. The bell keeps each user's database notifications. The profile's AI access section creates expiring personal access tokens and revokes tokens and OAuth connections. The panel registers both stores and its OAuth server, and its MCP resource server authenticates each credential and answers `501` to an authenticated call.
+Users reset their passwords, change their email addresses once the new one is verified, and edit their profiles. They can turn on an authenticator app with recovery codes, email codes or passkeys as a second factor. The bell keeps each user's database notifications. The profile's AI access section creates expiring personal access tokens and revokes tokens and OAuth connections. The panel registers both stores, its OAuth server and its MCP server, which authenticates each credential. Over MCP, AI clients read the orders without their notes, ship them and delete one once the user confirms.
+
+Beside the panel, Shop holds the code that one page's sample writes and another's uses: the warehouse's second panel (`src/warehouse`), the components, exports, global search providers and clusters under `src/admin`, the billing provider (`src/billing.rs`), the broadcast events (`src/events.rs`), a record store (`src/stores`), the Server-Timing middleware (`src/http/middleware`) and the reports' policy (`src/policies/report.rs`).
 
 ## Running the shop
 
@@ -44,7 +50,7 @@ cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8080
 ```
 
-Open `http://localhost:8080/admin`. Run a queue worker for customer imports as described in [Run queue workers, the scheduler and pruning](../../../docs/rust/deployment/workers.md).
+Open `http://localhost:8080/admin`. Run a queue worker for customer imports as [Run queue workers, the scheduler and pruning](../../../docs/rust/deployment/workers.md) describes.
 
 ## Logins
 
@@ -55,9 +61,29 @@ The seed gives each role a member of the team. Both use the password `password`:
 | `admin@example.com` | Olivia Martin | Admin |
 | `staff@example.com` | Sam Rivera | Staff |
 
-The seed is deterministic: it reads tables in `database/seeders`, with no fake data and no SQL file. It creates eight categories two levels deep, eighteen products, sixty customers and 320 orders. Its dates count back from the day it runs: customers join over the year before, and orders grow more frequent over six months. The last two days' orders are pending, the two days before them processing, the rest of the week's shipped and older orders delivered, with one in seventeen cancelled. Go Shop seeds the same rows for the models it has, so a smoke case finds the same records in either app.
+The seed is deterministic: it reads tables in `database/seeders`, with no fake data and no SQL file. It creates eight categories two levels deep, eighteen products, sixty customers and 320 orders, numbered from 10001. Its dates count back from the day it runs: customers join over the year before, and orders grow more frequent over six months. The last two days' orders are pending, the two days before them processing, the rest of the week's shipped and older orders delivered, with one in seventeen cancelled. Go Shop seeds the same rows for the models it has, so a smoke case finds the same records in either app.
 
-## Tests and compiled samples
+## Samples
+
+A page includes each sample from a region of a Shop file, between `//#region <id>` and `//#endregion <id>` lines, with Fumadocs' include directive, as Go's pages include Go Shop:
+
+```md
+::include[../../../rust/examples/shop/src/docs/forms/slider.rs#forms/slider/1]{meta='title="src/admin/resources/customers.rs" preview="…"'}
+```
+
+A region's ID is its page's slug and the sample's number on the page, or a name for a sample written after the numbering. Where a sample lives depends on what it is:
+
+| Sample | Home |
+|---|---|
+| Shop's own code, such as a model, a migration or the panel | Its file, as `src/models/customer.rs` |
+| A variant of the reader's app | A module of `src/docs/<section>/<page>.rs`, compiled with the library |
+| A test, or code that Laravel discovers (listeners, commands, jobs, events, notifications) | A module of `tests/docs/<section>/<page>.rs`, run against the seeded shop |
+| Code the compiler rejects | A case of `tests/compile_fail/<section>/<page>/`, with the error in its `.stderr` |
+| An API that a phase is still to build, or a historic upgrade guide's | `samples/`, which nothing compiles |
+
+Shop is formatted at 90 columns (`rustfmt.toml`), so a region fits the page's width. A sample whose include has a `preview` gets a live preview: `tests/docs_previews.rs` maps each previewed region to the builder it shows and writes its scene to `previews/<id>.json`, which the docs site's preview frame draws.
+
+## Tests
 
 Cargo commands run from `rust/`, the Cargo workspace's root, or from any directory below it:
 
@@ -66,32 +92,30 @@ cd rust
 cargo test -p halogen-shop
 ```
 
-Set `DATABASE_URL` to a PostgreSQL database of your own. `refresh_database` gives each test a copy of the database, so the database's user needs the right to create databases. Choose MySQL or SQLite with `--no-default-features --features mysql` or `--features sqlite` and the matching URL.
+Set `DATABASE_URL` to a PostgreSQL database of your own. `refresh_database` gives each test a copy of the database, seeded once (`src/testing.rs`), so the database's user needs the right to create databases. Choose MySQL or SQLite with `--no-default-features --features mysql` or `--features sqlite` and the matching URL.
 
-The boot test checks the panel's configuration. The smoke cases are HTTP cases in the repository's `conformance/http/smoke`, one file per resource, in the format that every language's runner reads: each walks its resource's pages and writes as the role that the policies let do them, and checks the staff member's denials. `tests/smoke.rs` runs each case as one test through `halogen::testing::HttpCases`, on a database seeded once, acting as the first user with the case's role, and fails when a case file has no test. Go Shop runs the cases of its resources through `halogentest`, on SQLite and PostgreSQL. The shipping-action and schema-snapshot tests check the tutorial's examples. The framework's feature tests belong to The Forge.
+| Target | What it checks |
+|---|---|
+| `panel_boots` | The panel's configuration, as its boot checks it |
+| `smoke` | Each smoke case of `conformance/http/smoke` as a test of its own, through `halogen::testing::HttpCases`, acting as the first user with the case's role, and that every case file has its test |
+| `mark_as_shipped`, `customer_view`, `product_view`, `schema_snapshots`, `stock_alerts_plugin` | The tutorial's examples and the plugin |
+| `docs` | The test samples of `tests/docs` |
+| `docs_previews` | The preview scenes: it rewrites a stale or obsolete scene and fails, as the schema corpus does, and fails when the scenes and the previewed regions differ |
+| `compile_fail` | The rejected samples, with trybuild, unless `HALOGEN_SKIP_COMPILE_FAIL` is set; `TRYBUILD=overwrite` blesses their errors |
+| `docs_pages` | The pages of `docs/` against the `writing-halogen-docs` skill: navigation, front matter, the outline, Go's pages and headings against Rust's, every include and region, the frozen samples, the quoted errors, the previews, links and anchors and the rejected words |
+| doctests | The repository's README and the `halogen` crate's README |
 
-`src/docs.rs` attaches the pages of the repository's `docs/rust/` to modules in `src/docs/`, one per section. The library is named `app`, so that doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup, and test samples `rust,no_run,test_harness`. A sample of an API still to be built uses `rust,ignore` and names its phases in the page's `roadmap` front matter. The Go edition's samples are regions of Go Shop's files instead, which its `go vet` and `go test` check.
-
-```shell
-cd rust
-cargo test -p halogen-shop --doc
-cargo test -p halogen-shop --doc forms::TextInput
-cargo test -p halogen --test docs
-```
-
-The last command checks the navigation, front matter, links, prose and the samples' attachments, and that the outline, the pages and the sidebars agree, that every Rust page has its Go page or an entry in `docs/go/known-missing.json`, that a Go page's headings are its Rust page's, and that the shared pages hold no Rust or Go. The repository's README and the `halogen` crate's README compile in Shop too.
-
-A sample whose fence asks for a live preview with a `preview` attribute gets a scene. `build.rs` reads the Rust edition's pages and writes a module for each such sample, and `tests/docs_previews.rs` compiles them and writes each scene to `previews/<section>/<page>/<n>.json`, which the docs site's preview frame draws. As with the schema corpus, the test rewrites a stale scene and fails, so a sample's change shows in its committed scene.
+The framework's feature tests belong to The Forge. Go Shop runs the smoke cases of its resources through `halogentest` on SQLite and PostgreSQL, and `go vet` and `go test` check the Go edition's samples.
 
 ## Layout
 
 Paths are relative to `rust/examples/shop`:
 
 - `src/models/` holds the models, value types, policies and factories.
-- `src/admin/` holds the panel, resources, actions, relation managers, profile, widgets and plugin.
+- `src/admin/` holds the panel, resources, actions, relation managers, pages, widgets, components and the plugin.
 - `database/migrations/` and `database/seeders/` define the tables and the deterministic data.
 - `public/` holds the light and dark logos and a favicon.
 - `src/testing.rs` configures the tests.
-- `tests/smoke.rs` runs the smoke cases, whose files live in `conformance/http/smoke` at the repository's root.
-- `src/docs.rs` and `src/docs/` compile the Rust edition's samples.
-- `build.rs`, `tests/docs_previews.rs` and `previews/` make the docs' live previews.
+- `src/docs/`, `tests/docs/`, `tests/compile_fail/` and `samples/` hold the Rust edition's samples.
+- `tests/docs_previews.rs` and `previews/` make the docs' live previews.
+- `tests/docs_pages.rs` checks the docs.

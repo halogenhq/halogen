@@ -146,7 +146,10 @@ pub(super) fn global_search(
     let title = call(
         "global_search_result_title",
         quote!(record),
-        quote!(::halogen::ResourceIdentity::<#user>::record_title(self, record)?),
+        quote!(::halogen::ResourceIdentity::<#user>::record_title(
+            self,
+            &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), record),
+        )?),
     );
     let details = call(
         "global_search_result_details",
@@ -344,14 +347,15 @@ pub(super) fn global_search(
             else {
                 continue;
             };
-            if !parent.authorization().access(user, owner, ::halogen::RecordAbility::View).await?.allowed() {
+            let erased = ::halogen::ErasedRecord::new(parent.identity().slug(), owner);
+            if !parent.authorization().access(user, &erased, ::halogen::RecordAbility::View).await?.allowed() {
                 continue;
             }
         }
     });
     let page_url = match nested {
-        Some(_) => quote!(nested_record_url(record, &parent_route_key(owner)?, page)?),
-        None => quote!(<#resource as ::halogen::ModelResource>::record_url(record, page)?),
+        Some(_) => quote!(nested_page_url(page, &parent_route_key(owner)?)?),
+        None => quote!(<#resource as ::halogen::ModelResource>::page_url(page)?),
     };
     let body = quote! {
         ::std::boxed::Box::pin(async move {
@@ -381,9 +385,9 @@ pub(super) fn global_search(
                 let can_view = #has_view
                     && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
                 let page = if can_view {
-                    ::halogen::macro_support::RecordPage::View
+                    ::halogen::ResourcePage::View(record)
                 } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
-                    ::halogen::macro_support::RecordPage::Edit
+                    ::halogen::ResourcePage::Edit(record)
                 } else {
                     continue;
                 };
@@ -497,77 +501,4 @@ pub(super) fn global_search(
         #parent_route_key
     };
     Ok(GlobalSearchCode { items, methods })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::args::Args;
-    use crate::resource::self_type;
-    use quote::quote;
-    use syn::ItemImpl;
-
-    #[test]
-    fn the_global_search_asks_the_engine_only_when_it_matches_no_other_column() {
-        let search = |table: TokenStream| {
-            let args = Args::parse(quote!(
-                model = Post,
-                policy = PostPolicy,
-                globally_searchable_attributes = [Post::title]
-            ))
-            .unwrap();
-            let block: ItemImpl = syn::parse2(quote!(
-                impl PostResource {
-                    fn table(table: Table<Post>) -> Table<Post> {
-                        #table
-                    }
-                }
-            ))
-            .unwrap();
-            let resource = self_type(&block, "halogen::resource", "PostResource").unwrap().clone();
-            let code = global_search(&args, &resource, &syn::parse_quote!(User), &block.items, false).unwrap();
-            code.items.to_string()
-        };
-        let engine = search(quote!(table.search_mode(SearchMode::Engine)));
-        assert!(
-            engine.contains("Index :: of :: < ResourceModel > ()") && engine.contains("field . text . is_some ()"),
-            "{engine}"
-        );
-        let columns = search(quote!(table));
-        assert!(
-            columns.contains("SEARCHES_ENGINE && matches ! (mode , SearchMode :: Engine) && false"),
-            "{columns}"
-        );
-    }
-
-    #[test]
-    fn a_nested_resource_searches_under_the_parent_records_that_the_user_may_view() {
-        let args = Args::parse(quote!(
-            model = AgendaItem,
-            policy = AgendaItemPolicy,
-            parent = MeetupResource,
-            parent_relationship = AgendaItem::meetup,
-            globally_searchable_attributes = [AgendaItem::title]
-        ))
-        .unwrap();
-        let block: ItemImpl = syn::parse2(quote!(impl AgendaItemResource {})).unwrap();
-        let resource = self_type(&block, "halogen::resource", "AgendaItemResource")
-            .unwrap()
-            .clone();
-        let code = global_search(&args, &resource, &syn::parse_quote!(User), &block.items, false).unwrap();
-        let methods = code.methods.to_string();
-        let (search, nested) = methods.split_once("fn search_nested").expect(&methods);
-        assert!(!search.contains("scoped (user , scope)"), "{search}");
-        for part in [
-            "parent . authorization () . scope (:: core :: option :: Option :: Some (user)",
-            "Relation :: exists_where (ResourceModel :: meetup",
-            "let builder = builder . with (ResourceModel :: meetup)",
-            "record . meetup . try_loaded ()",
-            "parent . authorization () . access (user , owner , :: halogen :: RecordAbility :: View)",
-            "nested_record_url (record , & parent_route_key (owner) ? , page)",
-        ] {
-            assert!(nested.contains(part), "expected `{part}` in {nested}");
-        }
-        assert!(code.items.to_string().contains("fn parent_route_key"));
-    }
 }

@@ -34,11 +34,11 @@ const BEARER: &str = "accessToken";
 ///
 /// Fails when the document can't be built (see [`document`]).
 pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
-    let json = match panel.openapi.get() {
+    let json = match panel.ai.openapi.get() {
         Some(json) => json.clone(),
         None => {
             let json = serde_json::to_string(&document(&panel)?)?;
-            panel.openapi.get_or_init(|| json).clone()
+            panel.ai.openapi.get_or_init(|| json).clone()
         }
     };
     Ok(([(header::CONTENT_TYPE, "application/json")], json).into_response())
@@ -113,7 +113,7 @@ pub(crate) fn document<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Ope
         };
         described.add(&**resource, access, &mut paths);
     }
-    if let Some(api) = &panel.api {
+    if let Some(api) = &panel.ai.api {
         if api.has_search {
             insert(&mut paths, "/search".to_owned(), |item| item.get = Some(search()));
         }

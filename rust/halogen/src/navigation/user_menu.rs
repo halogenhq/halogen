@@ -10,8 +10,7 @@ use crate::action::{MenuAction, UserMenuAction};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::BoxAbility;
-use crate::schema::{self, Color, Icon, UserMenuPosition};
-use crate::{Panel, PanelId};
+use crate::schema::{self, Color, Icon};
 
 /// What a [`MenuItem`] does.
 enum MenuTarget<U> {
@@ -178,52 +177,11 @@ impl<U> Clone for MenuItem<U> {
     }
 }
 
-impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    /// Adds a group of items to the user menu, above its theme choice and logout: each call is a group
-    /// of its own, which a divider parts from the others. The panel fails to boot when a link has no
-    /// [`url`](MenuItem::url), or two actions share a name.
-    pub fn user_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
-        self.user_menu_groups.push(Vec::new());
-        for item in items {
-            if !item.has_target() {
-                self.checks.problem(
-                    "a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`"
-                        .to_owned(),
-                );
-            }
-            if let Some(action) = item.menu_action()
-                && self.user_menu_action(action.name()).is_some()
-            {
-                self.checks
-                    .problem(format!("the user menu has the action `{}` twice", action.name()));
-            }
-            if let Some(group) = self.user_menu_groups.last_mut() {
-                group.push(item);
-            }
-        }
-        self
-    }
-
-    /// Where the user menu shows: [`UserMenuPosition::Topbar`], as the user's avatar at the end of
-    /// the bar above the page, unless set, or [`UserMenuPosition::Sidebar`], at the sidebar's foot.
-    /// A panel [`without_topbar`](Self::without_topbar) shows it at the sidebar's foot.
-    pub fn user_menu_position(mut self, position: UserMenuPosition) -> Self {
-        self.shell.user_menu_position = position;
-        self
-    }
-
-    /// Leaves out the user menu, its items, theme choice and logout with it, as Filament's
-    /// `userMenu(false)` does.
-    pub fn without_user_menu(mut self) -> Self {
-        self.shell.without_user_menu = true;
-        self
-    }
-}
-
 impl<U: PanelUser> AnyPanel<U> {
     /// The user menu's action named `name`.
     pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
-        self.user_menu_groups
+        self.navigation
+            .user_menu_groups
             .iter()
             .flatten()
             .filter_map(MenuItem::menu_action)
@@ -246,18 +204,18 @@ pub(crate) async fn user_menu<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
 ) -> laravel::Result<Option<schema::UserMenu>> {
-    if panel.shell.without_user_menu {
+    if panel.navigation.shell.without_user_menu {
         return Ok(None);
     }
     let mut groups = Vec::new();
-    for items in &panel.user_menu_groups {
+    for items in &panel.navigation.user_menu_groups {
         let mut group = Vec::new();
         for item in items {
             group.extend(item.to_schema_for(user).await?);
         }
         groups.push(group);
     }
-    if let Some(profile) = panel.profile
+    if let Some(profile) = panel.auth.profile
         && !panel.is_outside_tenant()
         && let Some(page) = panel.pages.iter().find(|page| page.page_type() == profile.page)
         && page.can_access(user).await?
@@ -275,7 +233,7 @@ pub(crate) async fn user_menu<U: PanelUser>(
     }
     groups.retain(|group: &Vec<schema::MenuItem>| !group.is_empty());
     Ok(Some(schema::UserMenu {
-        position: panel.shell.user_menu_position(),
+        position: panel.navigation.shell.user_menu_position(),
         groups,
     }))
 }

@@ -12,229 +12,105 @@ prerequisites:
 filament: Action
 ---
 
-Form actions change unsaved form values: `FormAction` runs on the server and `ClientAction` runs in the browser.
+A form action changes unsaved values on demand. Use `FormAction` for a server lookup and `ClientAction` for work the browser can do with the values it holds.
 
 ## Usage
 
-Read the selected customer and fill the order’s shipping country with a typed server action:
+Implement `halogen::action::FormAction<Order>` for `UseCustomerCountry`. Its map-pin button looks up the selected customer. The handler sets the shipping country or returns `422` with **Choose the customer first.**
 
-```rust,standalone_crate {title="src/admin/actions/use_customer_country.rs"}
-# use app::*;
-use halogen::action::FormAction;
-use halogen::form::FormState;
-use halogen::{Action, ActionDefinition, ActionResult, Icon};
-use laravel::auth::Access;
+::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/1]{meta='title="src/admin/actions/use_customer_country.rs"'}
 
-use crate::models::{Customer, Order, OrderPolicy, User};
+Import `UseCustomerCountry` from `crate::admin::actions`. Add this shipping input alongside the customer select in your order form. `suffix_action` places the button inside the input and uses the action label as its tooltip.
 
-#[derive(Action)]
-pub struct UseCustomerCountry;
+::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/2]{meta='title="src/admin/resources/orders.rs"'}
 
-impl FormAction<Order> for UseCustomerCountry {
-    type User = User;
+**Binds to:** the model or input type of the form. The user saves the resulting changes with the rest of the form.
 
-    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
-        definition
-            .label("Use the customer's country")
-            .icon(Icon::MapPin)
-            .icon_button()
-    }
-
-    async fn authorize(user: &User, order: Option<&Order>) -> laravel::Result<Access> {
-        Ok(match order {
-            Some(order) => OrderPolicy::update(user, order).into(),
-            None => OrderPolicy::create(user).into(),
-        })
-    }
-
-    async fn handle(
-        state: &mut FormState<Order>,
-        _user: &User,
-    ) -> laravel::Result<ActionResult> {
-        let customer = match state.get(Order::customer_id) {
-            Some(id) => Customer::find(id).await?,
-            None => None,
-        };
-        let Some(customer) = customer else {
-            return Err(laravel::abort_with(422, "Choose the customer first."));
-        };
-        state.set(Order::shipping_country, customer.country);
-        Ok(ActionResult::none())
-    }
-}
-# fn main() {}
-```
-
-Attach it inside the input’s box in the resource’s `form`:
-
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
-# use app::*;
-# use halogen::form::*;
-use crate::admin::actions::UseCustomerCountry;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
-
-TextInput::new(Order::shipping_country)
-    .required()
-    .max_length(100)
-    .suffix_action::<UseCustomerCountry>()
-# ,)) }
-# fn main() {}
-```
-
-The map-pin trigger uses the action label as its tooltip. The handler returns a state patch, leaving persistence to the user’s save.
-
-**Binds to:** a form model or input type whose typed columns the action reads.
-
-**Compiles only on:** actions implementing `FormAction<M>` for that form’s type. The associated user must match the panel or boot fails.
+**Compiles only on:** an action implementing `FormAction<M>` for the same `M` as `Form<M>`.
 
 ## Options
 
 | Option | Method | Takes | Does |
 |---|---|---|---|
-| [Hint position](#positions) | `hint_action` | `FormAction` type | Places a server action beside a field hint. |
-| [Input position](#positions) | `prefix_action`, `suffix_action` | `FormAction` type | Places a server action inside a text input. |
-| [Action row](#actions) | `Actions::new().add` | `FormAction` type | Places server controls among fields. |
-| [Browser controls](#client-actions) | `Actions::add_client` | `ClientAction<M>` | Adds a browser operation. |
-| [Placement](#actions) | `column_span`, `column_start`, `column_order` | Fixed or responsive values | Places the row in its parent grid. |
+| [Hint position](#positions) | `hint_action` | `FormAction` type | Show a button beside the hint. |
+| [Input position](#positions) | `prefix_action`, `suffix_action` | `FormAction` type | Put the button inside a text input. |
+| [Action row](#actions) | `Actions::new().add` | `FormAction` type | Start a row of server actions. |
+| [Browser controls](#client-actions) | `Actions::add_client` | `ClientAction<M>` | Run a local operation. |
+| [Placement](#actions) | `column_span`, `column_start`, `column_order` | Fixed or responsive values | Position the row in the grid. |
 
-[Field basics](field-basics.md) describes containing-field presentation. [Action definitions](../actions/reference.md) lists trigger options.
+See [Field basics](field-basics.md) for the containing field and [Action definitions](../actions/reference.md) for trigger options.
 
 ## Server action contract [#formaction]
 
-Implement the associated user, definition, authorization and handler for each server form action.
+The action defines its user, button, access check and response to a press.
 
 ### Panel user [#type-user]
 
-`type User` names the user passed to authorization and handling. A mismatched panel user prevents boot.
+Set `type User` to the panel user passed to both callbacks. A mismatch stops boot.
 
 ### Trigger definition [#definition]
 
-`definition` receives and returns `ActionDefinition<(), ()>`. Visibility and disabling closures receive `&()`. Confirmations may have a heading and description; input schemas, fill callbacks, footer actions and key bindings panic during construction. Rate limits count runs by user and record.
+`definition` takes and returns `ActionDefinition<(), ()>`. Visibility and disabling callbacks receive `&()`. A confirmation can have a heading and description. Input schemas, fill callbacks, footer actions and key bindings panic during construction. Rate limits count runs per user and record.
 
 ### Authorization [#authorize]
 
-`authorize` receives `Some(&record)` on Edit and `None` on Create or a schema page. Denied controls stay hidden unless an authorization tooltip or notification exposes the reason. A direct request still needs the containing page’s save authorization and the action’s own grant.
+`authorize` receives the record on Edit and `None` on Create or a schema page. The example delegates to `OrderPolicy::update` or `OrderPolicy::create` accordingly. A request needs both the page's save grant and the action's grant. Denied buttons stay hidden unless a tooltip or notification explains the denial.
 
 ### State changes [#handle]
 
-`handle` receives mutable typed state and returns `ActionResult`. A notification shows feedback, a redirect leaves the page and `none()` returns the patch alone. Client errors show a danger toast; validation failures show their first message while keeping input.
+`handle` takes mutable `FormState<Order>` and returns `laravel::Result<ActionResult>`. `ActionResult::none()` sends the changes alone. You can also send a notification or redirect. Client errors produce a danger toast. Validation failures show the first message and preserve input.
 
 ### Supported form contexts [#where-a-form-runs-its-actions]
 
-Resource Create and Edit use `{panel}/{resource}/form-actions/{name}`, and a [nested resource's](../resources/nested-resources.md) use the same path under its parent record, `{panel}/{parent}/{parent_key}/{resource}/form-actions/{name}`, which checks the parent's `view` first. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`. Other contexts, including action modals, relation managers, record pages and dashboard filters, fail boot when declaring server form actions. Item server actions panic during construction; use client actions for item values. Duplicate names within a form also fail boot.
+Resource forms use `{panel}/{resource}/form-actions/{name}`. A [nested resource](../resources/nested-resources.md) uses `{panel}/{parent}/{parent_key}/{resource}/form-actions/{name}` and checks the parent's `view` first. Edit resolves the record within scope. A schema page with `submit` uses `{panel}/{page}/form-actions/{name}`.
 
-Edit resolves its record inside the resource scope. State exposes visible fields and returned patches affect only editable fields.
+A hook can read visible fields and return changes to editable fields. Duplicate names and server actions in modals, relation managers, record pages or dashboard filters stop boot. Server actions inside items panic during construction. Use client actions there.
 
 [`FormAction` API](https://docs.rs/halogen/latest/halogen/action/trait.FormAction.html)
 
 ## Positions [#positions]
 
-Any field can place an action beside its hint. A TextInput also supports prefix and suffix actions inside its box. Sections accept header and footer action rows; callouts accept footer and control actions. A containing field or layout hides its actions together with its contents.
+Place a button by any field's hint or at either end of a text input. Sections take header and footer rows. Callouts take footer and control actions. Hiding the field or layout hides its buttons.
 
 ## Action rows [#actions]
 
-`Actions::new()` starts an empty row spanning its grid. Add server action types with `add::<A>()` and browser actions with `add_client`. Fixed or responsive span, start and order options place the row.
+`Actions::new` starts a full-width row. Add this row beside the order number, customer and shipping country fields. `add` takes the server action type. `add_client` adds a button to copy the number.
 
-```rust,standalone_crate
-# use app::*;
-# use halogen::form::*;
-use halogen::action::ClientAction;
-use crate::admin::actions::UseCustomerCountry;
-# use crate::models::Order;
-# fn form(form: Form<Order>) -> Form<Order> { form.components((
+::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/3]
 
-Actions::new()
-    .add::<UseCustomerCountry>()
-    .add_client(ClientAction::copy("Copy order number", Order::number))
-# ,)) }
-# fn main() {}
-```
+Use a fixed or responsive column span, start or order to place the row.
 
 [`Actions` API](https://docs.rs/halogen/latest/halogen/form/struct.Actions.html)
 
 ## Client actions
 
-A client action sends no request. Its changed values still pass normal field access, validation and version checks when the form saves.
+Client actions run without a request. Saving their changes still checks access, rules and the record version.
 
 ### Filling a value [#clientactionset]
 
-`ClientAction::set` derives a text destination from another text field. The trigger is disabled when its destination cannot be edited and is omitted from View.
+Place this slug input beside `Product::name`. **Generate from name** runs `Derive::Slug` on demand. The button is disabled when the destination can't change and absent on View.
 
-```rust,standalone_crate {preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."}
-# use app::*;
-# use halogen::form::*;
-use halogen::action::ClientAction;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-
-TextInput::new(Product::slug).hint_client_action(ClientAction::set(
-    "Generate from name",
-    Product::slug,
-    Product::name,
-    Derive::Slug,
-))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/4]{meta='preview="A Slug input holding aria-wireless-headphones, with a Generate from name link at the end of its label row."'}
 
 ### Copying a value [#clientactioncopy]
 
-`ClientAction::copy` writes the current field value to the clipboard and confirms success with a toast.
+The SKU input supplies its own source. `ClientAction::copy` puts the current value on the clipboard and confirms success with a toast.
 
-```rust,standalone_crate {preview="A SKU input holding AUD-1001 with a copy button inside the end of its box."}
-# use app::*;
-# use halogen::form::*;
-use halogen::Icon;
-use halogen::action::ClientAction;
-# use crate::models::Product;
-# fn form(form: Form<Product>) -> Form<Product> { form.components((
-
-TextInput::new(Product::sku)
-    .suffix_client_action(ClientAction::copy("Copy SKU", Product::sku).icon(Icon::Copy))
-# ,)) }
-# fn main() {}
-```
+::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/5]{meta='preview="A SKU input holding AUD-1001 with a copy button inside the end of its box."'}
 
 ### Trigger presentation [#the-trigger]
 
-The label supplies a kebab-case action name. Configure `label`, `icon`, `color`, `tooltip`, `button()`, `link()` or `icon_button()` to place it appropriately. Icon-only controls keep accessible labels. Repeater `extra_item_actions` target the current item’s values.
+The label determines the kebab-case name. Set `label`, `icon`, `color` or `tooltip` and choose `button`, `link` or `icon_button`. An icon button retains its accessible label. Repeater `extra_item_actions` use the current item's values.
 
 [`ClientAction` API](https://docs.rs/halogen/latest/halogen/action/struct.ClientAction.html)
 
 ## Testing
 
-Call `call_form_action::<R, A>` for Create and add `record(key)` for Edit. Assert the patch with `assert_set` without treating it as a saved record. [Action testing](../testing/actions.md) covers denial and error assertions.
+This [action test](../testing/actions.md) creates a customer in Portugal. It calls `UseCustomerCountry` as staff and checks the returned country. A second call without a customer must fail with `422`.
 
-```rust,no_run,test_harness {title="tests/orders.rs"}
-use app::admin::actions::UseCustomerCountry;
-use app::admin::resources::OrderResource;
-use app::models::{Customer, Order, User};
-use halogen::testing::prelude::*;
-use laravel::model::create;
-use laravel::testing::prelude::*;
+::include[../../../rust/examples/shop/tests/docs/forms/form_actions.rs#forms/form-actions/6]{meta='title="tests/orders.rs"'}
 
-#[laravel::test]
-async fn an_order_ships_to_its_customer(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = create!(Customer::factory() { country: "Portugal" }).await?;
-
-    app.halogen()
-        .call_form_action::<OrderResource, UseCustomerCountry>(
-            FormData::new().set(Order::customer_id, customer.id),
-        )
-        .acting_as(&staff)
-        .await
-        .assert_set(Order::shipping_country, "Portugal");
-
-    app.halogen()
-        .call_form_action::<OrderResource, UseCustomerCountry>(FormData::new())
-        .acting_as(&staff)
-        .await
-        .assert_unprocessable();
-    Ok(())
-}
-```
+Use `record(key)` to test Edit. The assertion checks the response before any save.
 
 ## See also
 

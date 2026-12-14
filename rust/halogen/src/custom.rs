@@ -889,7 +889,7 @@ pub(crate) async fn handle<P: CustomPage, I: PanelId>(
         .ok_or_else(|| laravel::abort(404))?;
     authorize::<P>(&user).await?.authorize()?;
     request.load_input().await?;
-    run(&user, &request, panel.database_transactions).await
+    run(&user, &request, panel.writes.database_transactions).await
 }
 
 /// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the

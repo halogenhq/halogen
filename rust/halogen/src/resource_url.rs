@@ -1,11 +1,14 @@
 //! The URLs of a resource's pages.
 
+use std::fmt;
+
 use laravel::auth::Authenticatable;
 use laravel::url::{self, RouteParam};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::PanelId;
+use crate::form::Operation;
 use crate::http::handlers::dashboard;
 use crate::panel::CURRENT_URL;
 use crate::resource::key_segment;
@@ -31,20 +34,104 @@ pub fn current_url<U: Authenticatable + Serialize, K: RouteParam + ?Sized>(
     page.current_url::<U>(slug, simple)
 }
 
-/// A page of a resource, whose URL [`ResourcePage::url`] gives. `#[halogen::resource]` types `K`
-/// as the model's route key, so that `PostResource::url(ResourcePage::Edit(&post.id))` links to a
-/// post's edit page in the panel [`Admin`](crate::Admin), `PostResource::url_in::<Write>(..)` to one
-/// in the panel `Write`, and a key of another type doesn't compile.
-#[derive(Debug)]
-pub enum ResourcePage<'a, K: ?Sized> {
+/// A page of a resource, with the record of the edit and View pages, `K`: its route key in a URL,
+/// whose [`ResourcePage::url`] gives it, or the record itself where the resource reads it, as a
+/// resource's `page_heading` hook and [`ModelResource::page_url`](crate::ModelResource::page_url) do.
+/// `#[halogen::resource]` types the key as the model's route key, so that
+/// `PostResource::url(ResourcePage::Edit(&post.id))` links to a post's edit page in the panel
+/// [`Admin`](crate::Admin), `PostResource::url_in::<Write>(..)` to one in the panel `Write`, and a key
+/// of another type doesn't compile.
+pub enum ResourcePage<'a, K: ?Sized + 'a> {
     /// The list.
     Index,
     /// The create page.
     Create,
-    /// The edit page of the record with the key.
+    /// The edit page of the record.
     Edit(&'a K),
-    /// The View page of the record with the key.
+    /// The View page of the record.
     View(&'a K),
+}
+
+// Written out, as a derive would bound `K` by `Clone` and `Debug`.
+impl<K: ?Sized> Clone for ResourcePage<'_, K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K: ?Sized> Copy for ResourcePage<'_, K> {}
+
+impl<K: ?Sized> fmt::Debug for ResourcePage<'_, K> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Index => "Index",
+            Self::Create => "Create",
+            Self::Edit(_) => "Edit",
+            Self::View(_) => "View",
+        })
+    }
+}
+
+impl<K: ?Sized> PartialEq for ResourcePage<'_, K> {
+    /// Whether the two are the same page, whatever their records.
+    fn eq(&self, other: &Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+    }
+}
+
+impl<'a, K: ?Sized> ResourcePage<'a, K> {
+    /// The record page of `record` that `operation` opens: its View page to view it, and its edit
+    /// page otherwise.
+    pub(crate) fn of_record(operation: Operation, record: &'a K) -> Self {
+        match operation {
+            Operation::View => Self::View(record),
+            _ => Self::Edit(record),
+        }
+    }
+
+    /// The record of the edit or View page, or none for the list and the create page.
+    pub fn record(&self) -> Option<&'a K> {
+        match *self {
+            Self::Index | Self::Create => None,
+            Self::Edit(record) | Self::View(record) => Some(record),
+        }
+    }
+
+    /// The same page of the record that `map` gives from this page's record, or the error that it
+    /// returns.
+    ///
+    /// # Errors
+    ///
+    /// Fails as `map` fails.
+    pub fn try_map<'b, T: ?Sized>(
+        self,
+        map: impl FnOnce(&'a K) -> laravel::Result<&'b T>,
+    ) -> laravel::Result<ResourcePage<'b, T>> {
+        Ok(match self {
+            Self::Index => ResourcePage::Index,
+            Self::Create => ResourcePage::Create,
+            Self::Edit(record) => ResourcePage::Edit(map(record)?),
+            Self::View(record) => ResourcePage::View(map(record)?),
+        })
+    }
+
+    /// This page with its record's route key in place of the record, as `route_key` reads it, kept
+    /// in `key`.
+    pub(crate) fn by_route_key<'k>(
+        self,
+        key: &'k mut String,
+        route_key: impl FnOnce(&K) -> laravel::Result<String>,
+    ) -> laravel::Result<ResourcePage<'k, str>> {
+        if let Some(record) = self.record() {
+            *key = route_key(record)?;
+        }
+        Ok(match self {
+            Self::Index => ResourcePage::Index,
+            Self::Create => ResourcePage::Create,
+            Self::Edit(_) => ResourcePage::Edit(key.as_str()),
+            Self::View(_) => ResourcePage::View(key.as_str()),
+        })
+    }
 }
 
 impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {

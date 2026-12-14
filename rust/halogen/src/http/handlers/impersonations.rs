@@ -61,7 +61,7 @@ pub(crate) async fn store<U: HasImpersonation, I: PanelId>(
         denied("auth.impersonation.denied")
     } else if user.auth_id() == impersonator.auth_id() || !user.can_be_impersonated() {
         denied("auth.impersonation.protected")
-    } else if !panel.access.check(&user).await?.allowed() {
+    } else if !panel.access.rule.check(&user).await?.allowed() {
         denied("auth.impersonation.no_access")
     } else {
         Access::allow()
