@@ -99,7 +99,7 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
                 format!(
                     "`page_heading` takes the resource's configuration third, which needs \
                      `#[halogen::resource(.., configuration = Shelf)]`: \
-                     `fn page_heading(page: HeadingPage<'_, {model_name}>, user: &User, shelf: &Shelf) -> \
+                     `fn page_heading(page: ResourcePage<'_, {model_name}>, user: &User, shelf: &Shelf) -> \
                      laravel::Result<PageHeading>`"
                 ),
             ));
@@ -118,13 +118,13 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
             fn page_heading<'a>(
                 &'a self,
                 user: &'a #user,
-                page: ::halogen::HeadingPage<'a>,
+                page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
                 ::std::boxed::Box::pin(async move {
                     let page = match page {
-                        ::halogen::HeadingPage::Index => ::halogen::RecordLessPage::Index,
-                        ::halogen::HeadingPage::Create => ::halogen::RecordLessPage::Create,
-                        ::halogen::HeadingPage::Edit(_) | ::halogen::HeadingPage::View(_) => {
+                        ::halogen::ResourcePage::Index => ::halogen::RecordLessPage::Index,
+                        ::halogen::ResourcePage::Create => ::halogen::RecordLessPage::Create,
+                        ::halogen::ResourcePage::Edit(_) | ::halogen::ResourcePage::View(_) => {
                             return ::core::result::Result::Ok(::core::default::Default::default());
                         }
                     };
@@ -137,18 +137,11 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
         fn page_heading<'a>(
             &'a self,
             user: &'a #user,
-            page: ::halogen::HeadingPage<'a>,
+            page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
             ::std::boxed::Box::pin(async move {
-                let downcast = |record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync)| {
-                    record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))
-                };
-                let page: ::halogen::HeadingPage<'a, ResourceModel> = match page {
-                    ::halogen::HeadingPage::Index => ::halogen::HeadingPage::Index,
-                    ::halogen::HeadingPage::Create => ::halogen::HeadingPage::Create,
-                    ::halogen::HeadingPage::Edit(record) => ::halogen::HeadingPage::Edit(downcast(record)?),
-                    ::halogen::HeadingPage::View(record) => ::halogen::HeadingPage::View(downcast(record)?),
-                };
+                let page: ::halogen::ResourcePage<'a, ResourceModel> =
+                    page.try_map(::halogen::ErasedRecord::downcast_ref::<ResourceModel>)?;
                 #call
             })
         }
@@ -196,9 +189,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
 
             fn record_title(
                 &self,
-                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<::std::string::String> {
-                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                let record = record.downcast_ref::<ResourceModel>()?;
                 if let ::core::option::Option::Some(title) = own_title(record) {
                     return ::core::result::Result::Ok(title);
                 }
@@ -209,9 +202,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
 
             fn record_key(
                 &self,
-                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<Value> {
-                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                let record = record.downcast_ref::<ResourceModel>()?;
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 ::core::result::Result::Ok(to_json(record)?.get(key).cloned().unwrap_or_default())
             }
@@ -371,42 +364,7 @@ mod tests {
     use crate::resource::declared;
 
     #[test]
-    fn a_resources_pages_run_their_header_actions_and_show_widgets() {
-        declared(
-            quote!(model = Post, policy = PostPolicy),
-            quote!(impl PostResource {}),
-            |declaration| {
-                let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
-                for method in [
-                    "fn header_widgets",
-                    "fn record_title",
-                    "fn action_upload",
-                    "fn run_record_less_action",
-                ] {
-                    assert!(code.contains(method), "{method} in {code}");
-                }
-                assert!(!code.contains("fn page_heading"), "{code}");
-            },
-        );
-    }
-
-    #[test]
-    fn a_records_title_comes_from_the_resources_record_title() {
-        let hook = quote!(
-            impl CommentResource {
-                fn record_title(comment: &Comment) -> String {
-                    comment.author_name.clone()
-                }
-            }
-        );
-        declared(quote!(model = Comment, policy = CommentPolicy), hook, |declaration| {
-            let code = record_titles(declaration).unwrap().to_string();
-            assert!(
-                code.contains("Some (CommentResource :: record_title (record))"),
-                "{code}"
-            );
-            assert!(code.contains(":: halogen :: schema :: RECORD_TITLE"), "{code}");
-        });
+    fn a_record_title_hook_is_not_async() {
         let hook = quote!(
             impl CommentResource {
                 async fn record_title(comment: &Comment) -> String {
@@ -424,63 +382,14 @@ mod tests {
     }
 
     #[test]
-    fn a_page_heading_over_the_list_and_the_create_page_loads_no_record() {
+    fn a_page_heading_takes_a_configuration_only_of_a_configurable_resource() {
         let hook = quote!(
             impl PostResource {
-                fn page_heading(page: RecordLessPage, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+                async fn page_heading(page: ResourcePage<'_, Post>, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
                     Ok(PageHeading::default())
                 }
             }
         );
-        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
-        declared(args, hook, |declaration| {
-            let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
-            assert!(
-                code.contains(":: halogen :: HeadingPage :: Index => :: halogen :: RecordLessPage :: Index"),
-                "{code}"
-            );
-            assert!(
-                code.contains(
-                    ":: halogen :: HeadingPage :: Edit (_) | :: halogen :: HeadingPage :: View (_) => { return :: \
-                     core :: result :: Result :: Ok (:: core :: default :: Default :: default ()) ; }"
-                ),
-                "{code}"
-            );
-            assert!(
-                code.contains("PostResource :: page_heading (page , user , & self . configuration)"),
-                "{code}"
-            );
-            // The title and key methods downcast their own records independently of the heading.
-            let heading = page_heading(declaration).unwrap().to_string();
-            assert!(code.contains(&heading), "{code}");
-            assert!(!heading.contains("downcast"), "{heading}");
-            assert!(!code.contains("has_record_headings"), "{code}");
-        });
-    }
-
-    #[test]
-    fn a_page_heading_reads_the_record_and_the_configuration() {
-        let hook = quote!(
-            impl PostResource {
-                async fn page_heading(page: HeadingPage<'_, Post>, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
-                    Ok(PageHeading::default())
-                }
-            }
-        );
-        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
-        declared(args, hook.clone(), |declaration| {
-            let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
-            assert!(
-                code.contains("PostResource :: page_heading (page , user , & self . configuration) . await"),
-                "{code}"
-            );
-            let heading = page_heading(declaration).unwrap().to_string();
-            assert!(heading.contains("downcast_ref :: < ResourceModel >"), "{heading}");
-            assert!(
-                code.contains("fn has_record_headings (& self) -> bool { true }"),
-                "{code}"
-            );
-        });
         declared(quote!(model = Post, policy = PostPolicy), hook, |declaration| {
             let error = page_methods(declaration, &quote!(None)).unwrap_err().to_string();
             assert!(

@@ -200,13 +200,10 @@ pub(crate) fn revoke_ai_access_method(user: &Path) -> TokenStream {
         fn revoke_ai_access<'a>(
             &'a self,
             user: &'a #user,
-            record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            record: &'a ::halogen::ErasedRecord<'a>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
             ::std::boxed::Box::pin(async move {
-                let ::core::option::Option::Some(record) = record.downcast_ref::<ResourceModel>() else {
-                    return ::core::result::Result::Err(::laravel::abort(500));
-                };
-                revoke_ai_access_access(user, record).await
+                revoke_ai_access_access(user, record.downcast_ref::<ResourceModel>()?).await
             })
         }
     }

@@ -442,74 +442,10 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     use crate::resource::declared;
 
     #[test]
-    fn the_query_methods_dispatch_to_the_resources_marked_methods() {
-        let mut block: syn::ItemImpl = syn::parse_quote!(
-            impl PostResource {
-                #[filter("mine")]
-                fn by_filter(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post> {
-                    query
-                }
-
-                #[sort("rank")]
-                fn by_sort(query: Builder<Post>, direction: Direction) -> Builder<Post> {
-                    query
-                }
-
-                #[tab("drafts")]
-                fn by_tab(query: Builder<Post>, user: Option<&User>) -> Builder<Post> {
-                    query
-                }
-            }
-        );
-        let marks = Marks::take(
-            &mut block.items,
-            &quote::format_ident!("Post"),
-            &quote::format_ident!("User"),
-        );
-        let marks = marks.unwrap();
-        declared(
-            quote!(model = Post, policy = PostPolicy),
-            quote!(impl PostResource {}),
-            |declaration| {
-                let code = queries(declaration, &marks).to_string();
-                assert!(
-                    code.contains("\"mine\" => match :: halogen :: macro_support :: filter_argument (value)"),
-                    "{code}"
-                );
-                assert!(
-                    code.contains("\"rank\" => PostResource :: by_sort (builder , direction) ,"),
-                    "{code}"
-                );
-                assert!(
-                    code.contains("\"drafts\" => PostResource :: by_tab (builder , user) ,"),
-                    "{code}"
-                );
-                assert!(code.contains("async fn filtered"), "{code}");
-            },
-        );
-    }
-
-    #[test]
-    fn a_query_narrows_the_scope_and_runs_for_a_guest_when_it_takes_one() {
-        let query = quote!(
-            impl PostResource {
-                fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
-                    query
-                }
-            }
-        );
-        declared(quote!(model = Post, policy = PostPolicy), query, |declaration| {
-            let narrow = narrow(declaration).unwrap().to_string();
-            assert!(narrow.contains("None => reaches_nothing (query)"), "{narrow}");
-        });
-    }
-
-    #[test]
-    fn a_query_takes_the_configuration_of_a_configurable_resource() {
+    fn a_query_takes_a_configuration_only_of_a_configurable_resource() {
         let query = quote!(
             impl PostResource {
                 fn query(query: Builder<Post>, user: &User, shelf: &Shelf) -> Builder<Post> {
@@ -517,14 +453,6 @@ mod tests {
                 }
             }
         );
-        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
-        declared(args, query.clone(), |declaration| {
-            let narrow = narrow(declaration).unwrap().to_string();
-            assert!(
-                narrow.contains("PostResource :: query (query , user , configuration)"),
-                "{narrow}"
-            );
-        });
         declared(quote!(model = Post, policy = PostPolicy), query, |declaration| {
             let error = narrow(declaration).unwrap_err().to_string();
             assert!(

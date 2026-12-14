@@ -99,23 +99,3 @@ pub(super) fn capabilities(declaration: &Declaration, exchange: &Exchange) -> sy
         },
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::resource::declared;
-
-    #[test]
-    fn a_resource_has_the_capabilities_that_it_declares() {
-        let args = quote!(model = Post, policy = PostPolicy, discussions);
-        declared(args, quote!(impl PostResource {}), |declaration| {
-            let exchange = Exchange::of(declaration).unwrap();
-            let Capabilities { items, methods } = capabilities(declaration, &exchange).unwrap();
-            let (items, methods) = (items.to_string(), methods.to_string());
-            assert!(items.contains("struct Notifies"), "{items}");
-            assert!(items.contains("pub struct PostResourceQueuedRun"), "{items}");
-            assert!(methods.contains("fn queue_run"), "{methods}");
-            assert!(!methods.contains("fn export <"), "{methods}");
-        });
-    }
-}

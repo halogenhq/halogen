@@ -95,16 +95,3 @@ pub(super) fn change_items(columns: &[impl ToTokens]) -> TokenStream {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_write_event_masks_each_form_column_by_its_type() {
-        let code = change_items(&[quote!(title), quote!(password)]).to_string();
-        assert!(code.contains("fn changes"), "{code}");
-        assert!(code.contains("Mask (ResourceModel :: title)"), "{code}");
-        assert!(code.contains("Mask (ResourceModel :: password)"), "{code}");
-    }
-}

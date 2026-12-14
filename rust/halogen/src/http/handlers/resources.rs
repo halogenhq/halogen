@@ -24,15 +24,15 @@ use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_b
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
 use crate::resource::{
-    FormRecord, HeadingPage, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage,
-    SavedRecord, TableQuery, Update, key_segment,
+    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, SavedRecord, TableQuery, Update,
+    key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{EMPTY_OPTION, FilterValue, LazyStates, TAB};
 use crate::tenancy::Segments;
 use crate::widgets::{Location, WidgetPage, resource_props};
-use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
+use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource, ResourcePage};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
 /// with what the user may do to each, its header's actions with what each is for the user, its
@@ -114,7 +114,7 @@ pub(super) async fn list<U: PanelUser>(
         true => record_modal_prop(panel, &user, &resource, query_string),
         false => inertia::null(),
     };
-    let heading = heading_prop(&user, &resource, HeadingPage::Index);
+    let heading = heading_prop(&user, &resource, ResourcePage::Index);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, sub_navigation.is_empty()).await?;
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
@@ -559,7 +559,11 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
 
 /// What the page `page` of `resource` shows above its content in place of its defaults for `user`,
 /// as the resource's `page_heading` sets it.
-fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: HeadingPage<'static>) -> Prop {
+fn heading_prop<U: PanelUser>(
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    page: ResourcePage<'static, crate::ErasedRecord<'static>>,
+) -> Prop {
     let (user, resource) = (user.clone(), Arc::clone(resource));
     inertia::lazy(async move || resource.navigation().page_heading(&user, page).await)
 }
@@ -688,7 +692,7 @@ async fn create_page<U: PanelUser>(
     let (schema, access, schema_prop) = once_schema(panel, &*resource, with_form(&*resource, &user, form).await?)?;
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
-    let heading = heading_prop(&user, &resource, HeadingPage::Create);
+    let heading = heading_prop(&user, &resource, ResourcePage::Create);
     let cluster_navigation = cluster_navigation_props(panel, &user, &resource, true).await?;
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
@@ -938,8 +942,8 @@ async fn record_page<U: PanelUser>(
         }
     }
     let (component, page) = match operation {
-        Operation::View => (PageComponent::ResourcesView, RecordPage::View),
-        _ => (PageComponent::ResourcesEdit, RecordPage::Edit),
+        Operation::View => (PageComponent::ResourcesView, Operation::View),
+        _ => (PageComponent::ResourcesEdit, Operation::Edit),
     };
     if operation == Operation::Edit {
         props = props.with(
@@ -950,22 +954,25 @@ async fn record_page<U: PanelUser>(
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
     let location = match page {
-        RecordPage::View => Location::Record(WidgetPage::View, key.to_owned()),
-        RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
+        Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
+        _ => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
     let widgets = resource_props(panel, user, resource, location, query_string).await?;
     if !resource.navigation().sub_navigation().is_empty() {
         let active = match page {
-            RecordPage::View => ActivePage::View,
-            RecordPage::Edit => ActivePage::Edit,
+            Operation::View => ActivePage::View,
+            _ => ActivePage::Edit,
         };
         if let Some(badges) = sub_navigation_badges(panel, user, resource, key).await? {
             props = props.with("subNavigationBadges", badges);
         }
         let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());
         let items = inertia::lazy(async move || {
-            let owner = resource.authorization().owner(&user, &key, page).await?;
-            sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
+            let owner = resource
+                .authorization()
+                .owner(&user, ResourcePage::of_record(page, &key))
+                .await?;
+            sub_navigation(&panel, &user, &*resource, &owner, &key, active).await
         });
         props = props.with("subNavigation", items);
     } else if let Some(cluster_navigation) = cluster_navigation_props(panel, user, resource, true).await? {
@@ -974,12 +981,14 @@ async fn record_page<U: PanelUser>(
     if resource.navigation().has_record_headings() {
         let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
         let heading = inertia::lazy(async move || {
-            let owner = resource.authorization().owner(&user, &key, page).await?;
-            let page = match page {
-                RecordPage::View => HeadingPage::View(owner.record()),
-                RecordPage::Edit => HeadingPage::Edit(owner.record()),
-            };
-            resource.navigation().page_heading(&user, page).await
+            let owner = resource
+                .authorization()
+                .owner(&user, ResourcePage::of_record(page, &key))
+                .await?;
+            resource
+                .navigation()
+                .page_heading(&user, ResourcePage::of_record(page, &owner))
+                .await
         });
         props = props.with("heading", heading);
     }

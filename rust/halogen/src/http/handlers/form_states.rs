@@ -7,8 +7,7 @@ use crate::Panel;
 use crate::PanelId;
 use crate::form::update_state;
 use crate::http::PanelUser;
-use crate::relation_manager::Owner;
-use crate::resource::{RecordPage, Resource};
+use crate::resource::Resource;
 use crate::schema::{FormStatePatch, Operation};
 use crate::tenancy::Segments;
 
@@ -76,7 +75,7 @@ pub(super) async fn authorize_save<U: PanelUser>(
     user: &U,
     save: Save,
     key: Option<&str>,
-) -> laravel::Result<(Operation, Option<Owner>)> {
+) -> laravel::Result<(Operation, Option<crate::ErasedRecord<'static>>)> {
     match (save, key) {
         (Save::Create, _) => {
             if !resource.authorization().can_create(user).await? {
@@ -85,7 +84,10 @@ pub(super) async fn authorize_save<U: PanelUser>(
             Ok((Operation::Create, None))
         }
         (Save::Update, Some(key)) => {
-            let owner = resource.authorization().owner(user, key, RecordPage::Edit).await?;
+            let owner = resource
+                .authorization()
+                .owner(user, crate::ResourcePage::Edit(key))
+                .await?;
             Ok((Operation::Edit, Some(owner)))
         }
         (Save::Update, None) => Err(laravel::abort(404)),

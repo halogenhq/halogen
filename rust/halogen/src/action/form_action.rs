@@ -18,7 +18,7 @@ use crate::form::{Derive, Field, FieldAccess, Form, FormState, Operation};
 use crate::http::PanelUser;
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, Text};
-use crate::resource::BoxFuture;
+use crate::resource::{BoxFuture, ErasedRecord};
 use crate::schema::{self, FormActionResult, FormTransform, RecordActionState, names};
 
 /// An action in a form of the model `M`, such as regenerating a staff member's API token beside
@@ -173,9 +173,8 @@ impl<M> ClientAction<M> {
     }
 }
 
-type AuthorizeFn = dyn for<'a> Fn(&'a (dyn Any + Send + Sync), Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access>
-    + Send
-    + Sync;
+type AuthorizeFn =
+    dyn for<'a> Fn(&'a (dyn Any + Send + Sync), Option<&'a ErasedRecord<'a>>) -> BoxFuture<'a, Access> + Send + Sync;
 
 type HandleFn =
     dyn for<'s> Fn(&'s mut FormState<()>, &'s (dyn Any + Send + Sync)) -> BoxFuture<'s, ActionResult> + Send + Sync;
@@ -255,9 +254,7 @@ impl FormActionEntry {
                 authorize: Box::new(|user, record| {
                     Box::pin(async move {
                         let user = user_of::<A, M>(user)?;
-                        let record = record
-                            .map(|record| record.downcast_ref::<M>().ok_or_else(|| laravel::abort(500)))
-                            .transpose()?;
+                        let record = record.map(ErasedRecord::downcast_ref::<M>).transpose()?;
                         A::authorize(user, record).await
                     })
                 }),
@@ -327,7 +324,7 @@ impl FormActionEntry {
         &self,
         server: &Server,
         user: &(dyn Any + Send + Sync),
-        record: Option<&(dyn Any + Send + Sync)>,
+        record: Option<&ErasedRecord<'_>>,
     ) -> laravel::Result<Option<RecordActionState>> {
         if server.visible.as_ref().is_some_and(|visible| !visible(&())) {
             return Ok(None);
@@ -408,7 +405,7 @@ impl<'a> FormActions<'a> {
     pub(crate) async fn states(
         &self,
         user: &(dyn Any + Send + Sync),
-        record: Option<&(dyn Any + Send + Sync)>,
+        record: Option<&ErasedRecord<'_>>,
     ) -> laravel::Result<BTreeMap<String, RecordActionState>> {
         let mut states = BTreeMap::new();
         for action in &self.actions {
@@ -431,7 +428,7 @@ impl<'a> FormActions<'a> {
     pub(crate) async fn run<U: PanelUser>(
         &self,
         user: &U,
-        record: Option<&(dyn Any + Send + Sync)>,
+        record: Option<&ErasedRecord<'_>>,
         name: &str,
         scope: &str,
         input: Map<String, Value>,

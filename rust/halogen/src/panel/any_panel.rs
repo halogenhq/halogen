@@ -470,7 +470,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         let nested = self.find_nested(&**parent, slug).ok_or_else(|| laravel::abort(404))?;
         let owner = parent
             .authorization()
-            .owner(user, &key, crate::resource::RecordPage::View)
+            .owner(user, crate::ResourcePage::View(&key))
             .await?;
         self.nest(&**parent, &key, nested, owner)
     }
@@ -482,7 +482,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         parent: &dyn Resource<U>,
         key: &str,
         nested: &Arc<dyn Resource<U>>,
-        owner: crate::relation_manager::Owner,
+        owner: crate::ErasedRecord<'static>,
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
         let path = format!("{}/{}", parent.identity().slug(), crate::resource::key_segment(key));
         crate::resource::bind_parent(
@@ -497,7 +497,7 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
                 url: Some(self.url(&format!("/{}", parent.identity().slug()))),
             },
             schema::Breadcrumb {
-                title: parent.identity().record_title(owner.record())?,
+                title: parent.identity().record_title(&owner)?,
                 url: Some(self.url(&format!("/{path}"))),
             },
         ]);

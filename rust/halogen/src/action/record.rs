@@ -411,7 +411,7 @@ impl<R: ModelResource> RecordAction<R> {
         }
         let url = format!(
             "{}/actions/{}",
-            R::record_url(record, crate::resource::RecordPage::View)?,
+            R::page_url(crate::ResourcePage::View(record))?,
             self.name()
         );
         Ok(Some(NotificationAction::undo_run(self.label_text(), self.name(), url)))

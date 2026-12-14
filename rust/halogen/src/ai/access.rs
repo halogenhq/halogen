@@ -1,5 +1,3 @@
-use std::any::Any;
-
 use laravel::auth::Access;
 
 use super::{Grant, ResourceScope, Scope};
@@ -104,7 +102,7 @@ pub async fn can<U: Send + Sync + 'static>(
     resource: &dyn Resource<U>,
     access: &dyn AiAccess,
     operation: Operation<'_>,
-    record: Option<&(dyn Any + Send + Sync)>,
+    record: Option<&crate::ErasedRecord<'_>>,
 ) -> laravel::Result<Decision> {
     if let Some(decision) = scoped(grant, resource.identity().slug(), access, &operation) {
         return Ok(decision);

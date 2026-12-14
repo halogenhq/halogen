@@ -12,7 +12,6 @@ use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_uploa
 use crate::http::PanelUser;
 use crate::page::{parse_record_page_path, record_page_path};
 use crate::panel::AnyPanel;
-use crate::resource::RecordPage;
 use crate::{Panel, collaboration};
 
 /// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
@@ -82,8 +81,11 @@ async fn record_page_upload<U: PanelUser>(
     let (slug, key, page) = parse_record_page_path(path).ok_or_else(|| laravel::abort(404))?;
     let resource = panel.resource_at(user, slug).await?;
     let record_page = find_record_page(&*resource, page)?;
-    let owner = resource.authorization().owner(user, &key, RecordPage::View).await?;
-    let rules = record_page.upload_rules(user, owner.record(), field).await?;
+    let owner = resource
+        .authorization()
+        .owner(user, crate::ResourcePage::View(&key))
+        .await?;
+    let rules = record_page.upload_rules(user, &owner, field).await?;
     let target = UploadTarget::RecordPage(record_page_path(slug, &key, page));
     Ok((target, rules))
 }
@@ -146,7 +148,10 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                     let fields = resource.schema().form_fields();
                     let operation = match &upload.record {
                         Some(key) => {
-                            resource.authorization().owner(&user, key, RecordPage::Edit).await?;
+                            resource
+                                .authorization()
+                                .owner(&user, crate::ResourcePage::Edit(key))
+                                .await?;
                             let shared = fields.iter().any(|field| {
                                 field.name() == upload.field && collaboration::sync::is_collaborative(field)
                             });

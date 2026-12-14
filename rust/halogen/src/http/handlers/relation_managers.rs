@@ -28,12 +28,12 @@ use crate::panel::AnyPanel;
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
-use crate::resource::{FormRecord, IndexRecords, Narrowing, RecordPage, SavedRecord, TableQuery, Update};
+use crate::resource::{FormRecord, IndexRecords, Narrowing, SavedRecord, TableQuery, Update};
 use crate::schema::props::{RecordGroup, TableSummaries};
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
 use crate::tenancy::{FiveSegments, Segments};
-use crate::{ActionResult, Notification, Panel, Resource};
+use crate::{ActionResult, Notification, Panel, Resource, ResourcePage};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
@@ -45,7 +45,7 @@ pub(crate) async fn bind<'a, U: PanelUser>(
     key: &str,
     relation: &str,
 ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
-    bind_on(panel, user, slug, key, relation, RecordPage::Edit).await
+    bind_on(panel, user, slug, key, relation, Operation::Edit).await
 }
 
 /// The manager of `relation`, bound to its owner as `page` authorizes it: the View page's managers
@@ -58,7 +58,7 @@ async fn bind_on<'a, U: PanelUser>(
     slug: &str,
     key: &str,
     relation: &str,
-    page: RecordPage,
+    page: Operation,
 ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>> {
     // A nested resource bound to its parent record finds the owner under that record, and shares
     // the managers of the resource as the panel registered it.
@@ -72,10 +72,13 @@ async fn bind_on<'a, U: PanelUser>(
         .ok_or_else(|| laravel::abort(404))?;
     let manager = registered.manager();
     let page = match registered.is_page() {
-        true => RecordPage::View,
+        true => Operation::View,
         false => page,
     };
-    let owner = resource.authorization().owner(user, key, page).await?;
+    let owner = resource
+        .authorization()
+        .owner(user, ResourcePage::of_record(page, key))
+        .await?;
     let related = related_resource(panel, user, manager.related_model()).await?;
     let bound = manager.bind(owner, related)?;
     if !bound.is_visible() {
@@ -114,7 +117,7 @@ pub(super) async fn manager_props<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     key: &str,
     query_string: &str,
-    page: RecordPage,
+    page: Operation,
 ) -> laravel::Result<(Vec<RelationManagerTab>, Props)> {
     let open = form_urlencoded::parse(query_string.as_bytes())
         .find(|(name, _)| name == RELATION)
@@ -137,7 +140,10 @@ pub(super) async fn manager_props<U: PanelUser>(
             continue;
         }
         if manager.has_visibility() {
-            let owner = resource.authorization().owner(user, key, page).await?;
+            let owner = resource
+                .authorization()
+                .owner(user, ResourcePage::of_record(page, key))
+                .await?;
             if !manager.bind(owner, &**related)?.is_visible() {
                 continue;
             }
@@ -157,7 +163,10 @@ pub(super) async fn manager_props<U: PanelUser>(
         let (key, query_string) = (key.to_owned(), query_string.to_owned());
         let table = inertia::lazy(async move || {
             let manager = registered.manager();
-            let owner = resource.authorization().owner(&user, &key, page).await?;
+            let owner = resource
+                .authorization()
+                .owner(&user, ResourcePage::of_record(page, &key))
+                .await?;
             let related = related_resource(&panel, &user, manager.related_model()).await?;
             let bound = manager.bind(owner, related)?;
             manager_page(&panel, &user, &*bound, &scoped_query(&query_string, name), page).await
@@ -188,13 +197,16 @@ async fn badges<U: PanelUser>(
     user: &U,
     resource: &dyn Resource<U>,
     key: &str,
-    page: RecordPage,
+    page: Operation,
     managers: &[RelationManager<U>],
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
     for registered in managers {
         let manager = registered.manager();
-        let owner = resource.authorization().owner(user, key, page).await?;
+        let owner = resource
+            .authorization()
+            .owner(user, ResourcePage::of_record(page, key))
+            .await?;
         let related = related_resource(panel, user, manager.related_model()).await?;
         if let Some(badge) = manager.bind(owner, related)?.badge().await? {
             badges.insert(manager.relationship().to_owned(), badge.into_schema());
@@ -282,7 +294,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     user: &U,
     manager: &dyn BoundRelation<U>,
     query_string: &str,
-    page: RecordPage,
+    page: Operation,
 ) -> laravel::Result<ManagerPage> {
     let mut related = Vec::new();
     for (column, _) in manager.identity().relationships() {
@@ -295,7 +307,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         form,
         ..manager.schema().index_schema(Some(user), &related).await?
     };
-    let read_only = page == RecordPage::View;
+    let read_only = page == Operation::View;
     let option_labels = match read_only {
         true => Map::new(),
         false => default_labels(panel, user, manager, &schema, &access).await?,
@@ -419,8 +431,8 @@ pub(crate) async fn edit<U: PanelUser, I: PanelId>(
 ) -> laravel::Result<Json<Value>> {
     let viewing = query_value(&request, "operation").as_deref() == Some(Operation::View.as_str());
     let page = match viewing {
-        true => RecordPage::View,
-        false => RecordPage::Edit,
+        true => Operation::View,
+        false => Operation::Edit,
     };
     let manager = bind_on(&panel, &user, &slug, &key, &relation, page).await?;
     let action = match viewing {

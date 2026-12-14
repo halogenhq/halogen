@@ -386,7 +386,7 @@ impl<U: Send + Sync + 'static> Added<U> {
             true => authorization.locked_record(user, key).await?,
             false => authorization.record(user, key).await?,
         };
-        authorization.access(user, record.record(), ability).await
+        authorization.access(user, &record, ability).await
     }
 
     /// Runs `run` with what the policy says of `user` running an added record or bulk action under
@@ -790,7 +790,7 @@ impl<U: Send + Sync + 'static> ResourceReads<U> for Added<U> {
         self.inner.reads().expansion(user, key)
     }
 
-    fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+    fn record_version(&self, record: &crate::ErasedRecord<'_>) -> laravel::Result<Option<Value>> {
         self.inner.reads().record_version(record)
     }
 

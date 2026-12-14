@@ -400,7 +400,7 @@ pub(crate) mod record {
     {
         let record: Model<P> = resource
             .authorization()
-            .owner(user, key, crate::resource::RecordPage::View)
+            .owner(user, crate::ResourcePage::View(key))
             .await?
             .downcast()?;
         authorize_submit::<P>(user, &record).await?;
@@ -415,9 +415,13 @@ pub(crate) mod record {
             authorize_submit::<P>(user, &record).await?;
             let data = P::mount(user, &record).await?;
             // Validating isn't saving, so a save since the page opened is no conflict yet.
-            if let (Some(sent), Some(current), None) =
-                (sent, resource.reads().record_version(&record)?, Precognition::current())
-                && sent != current
+            if let (Some(sent), Some(current), None) = (
+                sent,
+                resource
+                    .reads()
+                    .record_version(&crate::ErasedRecord::new(resource.identity().slug(), &record))?,
+                Precognition::current(),
+            ) && sent != current
             {
                 let access = page.form().schema_for(user).await?.1;
                 let (theirs, _, _) = mounted_record(page.form(), Operation::Edit, data, &access).await?;

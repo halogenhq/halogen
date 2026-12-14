@@ -73,7 +73,7 @@ use self::infolist::Infolist;
 use self::labels::resource_labels;
 use self::lifecycle::{AfterSave, Lifecycle};
 use self::links::links;
-use self::list::{pages, sorting};
+use self::list::{rows, sorting};
 use self::methods::Marks;
 use self::mode::resource_mode;
 use self::navigation::{Navigation, simple_and_cluster};
@@ -502,7 +502,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
         write_helpers(&columns),
         queries(declaration, &marks),
         sorting(&index_names, &index_row_of, &relations.sort_values, resource, user),
-        pages(&index_row, resource, &mode.row_states, user),
+        rows(&index_row, resource, &mode.row_states, user),
         record_writes,
         change_items(&columns),
         database(),

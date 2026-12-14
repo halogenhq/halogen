@@ -20,11 +20,14 @@ pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
+pub use crate::resource::conditions::{FilterColumns, Filtered, TypedLiteral, UntypedLiteral, condition, untyped};
+pub use crate::resource::finders::{finds_every_key, key_value, reaches_nothing, route_key};
+pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
-    PageHeader, PageHeaders, RecordLessPage, RecordOptions, RecordPage, Reordering, ResourcePolicy, SavedRecord,
-    TableActions, TableQuery, Update, bound_slug, configured_labels, decode_key, edit_attributes, exposed_schema,
-    index_attributes, nested_parent, parse_key, registration_slug, version_token,
+    PageHeader, PageHeaders, RecordLessPage, RecordOptions, Reordering, ResourcePolicy, SavedRecord, TableActions,
+    TableQuery, Update, bound_slug, configured_labels, decode_key, edit_attributes, exposed_schema, index_attributes,
+    nested_parent, parse_key, registration_slug, version_token,
 };
 pub use crate::resource_url::current_url;
 pub use crate::table::columns::check_written_cell;
@@ -59,6 +62,28 @@ where
     F: Future<Output = laravel::Result<T>> + Send + 'a,
 {
     Box::pin(make())
+}
+
+/// The URL of `page` of the resource at `slug` in the request's panel, as
+/// [`current_url`] gives it, with a record's page by the route key that `route_key` reads of it.
+pub fn page_url<U: Authenticatable + serde::Serialize, M: ?Sized>(
+    page: crate::ResourcePage<'_, M>,
+    slug: &str,
+    simple: bool,
+    route_key: impl FnOnce(&M) -> laravel::Result<String>,
+) -> laravel::Result<String> {
+    let mut key = String::new();
+    current_url::<U, str>(page.by_route_key(&mut key, route_key)?, slug, simple)
+}
+
+/// `page` with its record's route key in place of the record, as `route_key` reads it, kept in
+/// `key`.
+pub fn by_route_key<'k, M: ?Sized>(
+    page: crate::ResourcePage<'_, M>,
+    key: &'k mut String,
+    route_key: impl FnOnce(&M) -> laravel::Result<String>,
+) -> laravel::Result<crate::ResourcePage<'k, str>> {
+    page.by_route_key(key, route_key)
 }
 
 /// Whether one of `places`, a resource's rows and record pages' headers, shows

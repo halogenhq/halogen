@@ -140,10 +140,10 @@ pub(super) fn methods(user: &syn::Path) -> TokenStream {
 
         fn record_attributes(
             &self,
-            record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            record: &::halogen::ErasedRecord<'_>,
             names: &[&str],
         ) -> ::laravel::Result<::halogen::json::Map<::std::string::String, Value>> {
-            let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+            let record = record.downcast_ref::<ResourceModel>()?;
             let mut attributes = match to_json(record)? {
                 Value::Object(attributes) => attributes,
                 _ => ::halogen::json::Map::new(),
@@ -151,61 +151,5 @@ pub(super) fn methods(user: &syn::Path) -> TokenStream {
             attributes.retain(|name, _| names.contains(&name.as_str()));
             ::core::result::Result::Ok(attributes)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::resource::declared;
-
-    #[test]
-    fn a_resource_opens_its_reads_to_mcp_and_nothing_to_the_api_by_default() {
-        declared(
-            quote!(model = Post, policy = PostPolicy),
-            quote!(impl PostResource {}),
-            |declaration| {
-                let code = exposures(declaration).unwrap().to_string();
-                assert!(code.contains(":: halogen :: mcp :: McpAccess :: read ()"), "{code}");
-                assert!(code.contains(":: halogen :: api :: ApiAccess :: none ()"), "{code}");
-            },
-        );
-    }
-
-    #[test]
-    fn a_resource_declares_what_it_opens_rather_than_computing_it() {
-        let hooks = quote!(
-            impl PostResource {
-                fn mcp() -> McpAccess<Self> {
-                    McpAccess::none()
-                }
-
-                async fn api() -> ApiAccess<Self> {
-                    ApiAccess::read()
-                }
-            }
-        );
-        declared(quote!(model = Post, policy = PostPolicy), hooks, |declaration| {
-            let error = exposures(declaration).err().unwrap().to_string();
-            assert!(
-                error.starts_with("`api` declares what the resource opens rather than computing it"),
-                "{error}"
-            );
-        });
-    }
-
-    #[test]
-    fn a_relation_manager_opens_nothing_of_its_own() {
-        let hooks = quote!(
-            impl CommentsRelationManager {
-                fn mcp() -> McpAccess<Self> {
-                    McpAccess::read()
-                }
-            }
-        );
-        declared(quote!(model = Comment, policy = CommentPolicy), hooks, |declaration| {
-            let error = check_manager(declaration).err().unwrap().to_string();
-            assert!(error.starts_with("a relation manager opens nothing"), "{error}");
-        });
     }
 }

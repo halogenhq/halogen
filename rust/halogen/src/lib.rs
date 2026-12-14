@@ -104,8 +104,8 @@ pub use render_hook::RenderHook;
 pub use render_hook::{HookComponent, HookPage, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{
-    ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ExposedAction, ExposedField, ExposedSchema, Exposure,
-    FoundRecord, HeadingPage, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage, ReplacedCreate,
+    ActionTarget, ColumnValues, CreateWrite, DeleteWrite, ErasedRecord, ExposedAction, ExposedField, ExposedSchema,
+    Exposure, FoundRecord, ModelResource, PanelColumn, ParentRecord, RecordAbility, RecordLessPage, ReplacedCreate,
     ReplacedDelete, ReplacedSave, Resource, ResourceAbility, ResourceActions, ResourceActivityLog, ResourceAdditions,
     ResourceAuthorization, ResourceConfiguration, ResourceDiscussions, ResourceExports, ResourceGlobalSearch,
     ResourceIdentity, ResourceImports, ResourceNavigation, ResourceReads, ResourceSchema, ResourceTenancy,

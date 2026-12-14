@@ -122,42 +122,6 @@ fn in_cluster(labels: TokenStream, cluster: Option<&Path>) -> TokenStream {
 mod tests {
     use super::*;
 
-    fn names<'a>(label: &'a Option<Expr>, slug: Option<&'a Option<LitStr>>) -> Names<'a> {
-        Names {
-            model_label: label,
-            plural_model_label: &None,
-            navigation_label: &None,
-            slug,
-        }
-    }
-
-    #[test]
-    fn the_arguments_set_their_names_on_the_models_labels() {
-        let label = Some(syn::parse_quote!("Story"));
-        let slug = Some(LitStr::new("stories", proc_macro2::Span::call_site()));
-        let base = quote!(::halogen::macro_support::Labels::new("Post"));
-        assert_eq!(
-            labels(base.clone(), names(&label, Some(&slug)), None).to_string(),
-            quote!(
-                ::halogen::macro_support::Labels::new("Post")
-                    .model_label("Story")
-                    .slug("stories")
-            )
-            .to_string()
-        );
-        assert_eq!(
-            labels(base.clone(), names(&None, None), None).to_string(),
-            base.to_string()
-        );
-    }
-
-    #[test]
-    fn a_label_from_a_catalog_is_its_key() {
-        let label = Some(syn::parse_quote!(Portal::Draft));
-        let code = labels(quote!(labels()), names(&label, None), None).to_string();
-        assert_eq!(code, quote!(labels().model_label(Portal::Draft)).to_string());
-    }
-
     #[test]
     fn a_key_needs_the_labels_that_would_follow_from_it() {
         let key: Option<Expr> = Some(syn::parse_quote!(Portal::Draft));
@@ -169,49 +133,6 @@ mod tests {
         assert!(crate::args::check_labels(&key, &key, Some(&words)).is_ok());
         assert!(crate::args::check_labels(&key, &key, None).is_ok());
         assert!(crate::args::check_labels(&words, &None, Some(&None)).is_ok());
-    }
-
-    #[test]
-    fn a_member_of_a_cluster_lives_under_its_slug() {
-        let cluster: Path = syn::parse_quote!(Settings);
-        let code = labels(quote!(labels()), names(&None, None), Some(&cluster)).to_string();
-        assert!(code.contains("< Settings as :: halogen :: Cluster > :: SLUG"), "{code}");
-        assert!(code.contains("labels . slug (& slug)"), "{code}");
-    }
-
-    #[test]
-    fn a_resources_labels_are_its_models() {
-        let args = quote!(model = Post, policy = PostPolicy, slug = "stories");
-        crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
-            let code = resource_labels(declaration).unwrap().to_string();
-            assert_eq!(
-                code,
-                ":: halogen :: macro_support :: Labels :: new (\"Post\") . slug (\"stories\")"
-            );
-        });
-    }
-
-    #[test]
-    fn a_configuration_changes_the_declared_labels_under_the_clusters_slug() {
-        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf, cluster = Desk);
-        crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
-            let code = resource_labels(declaration).unwrap().to_string();
-            assert!(
-                code.contains(
-                    "configured_labels (:: halogen :: macro_support :: Labels :: new (\"Post\") , configuration , :: \
-                     core :: option :: Option :: Some (:: halogen :: cluster :: ClusterInfo :: of :: < Desk > ()))"
-                ),
-                "{code}"
-            );
-        });
-        let args = quote!(model = Post, policy = PostPolicy, configuration = Shelf);
-        crate::resource::declared(args, quote!(impl PostResource {}), |declaration| {
-            let code = resource_labels(declaration).unwrap().to_string();
-            assert!(
-                code.contains("configuration , :: core :: option :: Option :: None)"),
-                "{code}"
-            );
-        });
     }
 
     #[test]

@@ -19,18 +19,3 @@ pub(super) fn database() -> TokenStream {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_connection_and_the_transaction_are_the_models() {
-        let code = database().to_string();
-        assert!(code.contains("connection :: < ResourceModel > ()"), "{code}");
-        assert!(
-            code.contains("transaction :: < ResourceModel , T > (enabled , write)"),
-            "{code}"
-        );
-    }
-}

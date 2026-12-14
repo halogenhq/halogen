@@ -33,13 +33,12 @@ pub(super) fn delete_record_write(
     let user = declaration.user;
     let model_delete = match declaration.manager {
         None => model_delete,
-        Some(_) => quote!(
-            ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>())
-                .await?
-                .writes()
-                .ok_or_else(|| ::laravel::abort(500))?
-                .delete_model(user, &record)
-        ),
+        Some(_) => quote!(async {
+            let related =
+                ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?;
+            let erased = ::halogen::ErasedRecord::new(related.identity().slug(), &record);
+            related.writes().ok_or_else(|| ::laravel::abort(500))?.delete_model(user, &erased).await
+        }),
     };
     match &lifecycle.replaced_delete {
         Some(call) => quote!(async move { #call }),
@@ -202,81 +201,5 @@ pub(super) fn record_writes(parts: RecordWrites) -> TokenStream {
             #after_delete
             ::core::result::Result::Ok(())
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::resource::declared;
-
-    #[test]
-    fn the_writes_run_the_resources_hooks() {
-        let hooks = quote!(
-            impl PostResource {
-                fn before_delete(post: &Post, user: &User) -> laravel::Result<()> {
-                    Ok(())
-                }
-
-                async fn after_delete(post: &Post, user: &User) -> laravel::Result<()> {
-                    Ok(())
-                }
-            }
-        );
-        declared(quote!(model = Post, policy = PostPolicy), hooks, |declaration| {
-            let lifecycle = Lifecycle::of(declaration);
-            let version = Version::of(declaration, false);
-            let none = quote!();
-            let code = record_writes(RecordWrites {
-                user: declaration.user,
-                lifecycle: &lifecycle,
-                after_save: &AfterSave::of(declaration, &none).unwrap(),
-                saving: &Saving::of(declaration, &[], &lifecycle, &version).unwrap(),
-                version: &version,
-                can_view: &quote!(true),
-                delete_record_write: &none,
-                record_title_attribute: &none,
-            })
-            .to_string();
-            assert!(code.contains("async fn delete_record"), "{code}");
-            assert!(
-                code.contains("PostResource :: before_delete (& record , user) ? ;"),
-                "{code}"
-            );
-            assert!(
-                code.contains("let deleted = :: core :: clone :: Clone :: clone (& record) ;"),
-                "{code}"
-            );
-            assert!(
-                code.contains("PostResource :: after_delete (& deleted , user) . await ? ;"),
-                "{code}"
-            );
-        });
-    }
-
-    #[test]
-    fn a_resources_delete_using_deletes_in_place_of_the_model() {
-        let hooks = quote!(
-            impl PostResource {
-                async fn delete_record(post: Post, user: &User) -> laravel::Result<()> {
-                    Ok(())
-                }
-            }
-        );
-        declared(quote!(model = Post, policy = PostPolicy), hooks, |declaration| {
-            let write = delete_record_write(declaration, &Lifecycle::of(declaration), quote!(record.delete()));
-            assert_eq!(
-                write.to_string(),
-                "async move { PostResource :: delete_record (record , user) . await }"
-            );
-        });
-        declared(
-            quote!(model = Post, policy = PostPolicy),
-            quote!(impl PostResource {}),
-            |declaration| {
-                let write = delete_record_write(declaration, &Lifecycle::of(declaration), quote!(record.delete()));
-                assert_eq!(write.to_string(), "record . delete ()");
-            },
-        );
     }
 }

@@ -214,7 +214,7 @@ impl<R: ModelResource> ListUrl<R> {
     ///
     /// Fails when no panel of the resource's users is registered.
     pub fn url(mut self) -> laravel::Result<String> {
-        let index = R::index_url()?;
+        let index = R::page_url(crate::ResourcePage::Index)?;
         let query = self.query.finish();
         Ok(match query.is_empty() {
             true => index,
