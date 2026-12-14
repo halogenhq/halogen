@@ -273,11 +273,33 @@ export const records = (table: Locator) =>
         .getByRole('row')
         .filter({ has: table.page().getByRole('cell').nth(1) });
 
-/**
- * The headers of `table`'s columns, in its head's last row, which sits under the row that heads its groups of columns.
- */
+// Every header of the head but a group's heading. A grouped head puts the columns outside a group in its first row,
+// across both rows, and a group's columns in the second, so this order isn't the cells'; `columnIndex` gives that.
 export const columnHeaders = (table: Locator) =>
-    table.getByRole('rowgroup').first().getByRole('row').last().getByRole('columnheader');
+    table.getByRole('rowgroup').first().locator('th:not([scope="colgroup"])');
+
+// The place of the column headed `label` among a row's cells, or -1, from the head's slots as the table lays them out:
+// each header fills the slots it spans, and the last row's slots hold the columns in order.
+export const columnIndex = (table: Locator, label: string) =>
+    table
+        .getByRole('rowgroup')
+        .first()
+        .evaluate((head, label) => {
+            const slots: HTMLTableCellElement[][] = [];
+            for (const [y, row] of Array.from(head.querySelectorAll('tr')).entries()) {
+                let x = 0;
+                for (const cell of Array.from(row.cells)) {
+                    while (slots[y]?.[x]) x += 1;
+                    for (let down = 0; down < cell.rowSpan; down += 1) {
+                        for (let across = 0; across < cell.colSpan; across += 1) {
+                            (slots[y + down] ??= [])[x + across] = cell;
+                        }
+                    }
+                    x += cell.colSpan;
+                }
+            }
+            return (slots.at(-1) ?? []).findIndex((cell) => cell.innerText.trim() === label);
+        }, label);
 
 /**
  * The cards of the list named `name`, which shows its records as cards below `sm`, and at every width when its table

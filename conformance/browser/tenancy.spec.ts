@@ -4,21 +4,18 @@
 // and axe finds no violation in the open menu. The new title's name is unique to the run.
 import type { Page } from '@playwright/test';
 
-import { audit, columnHeaders, expect, logIn, records, test } from './support';
+import { audit, columnIndex, expect, logIn, records, test } from './support';
 
 /** The trigger of the publication menu, which names the current title. */
 const publicationMenu = (page: Page, title: string) =>
     page.getByRole('button', { name: new RegExp(title) }).first();
 
-/**
- * The titles of the posts that the list shows, from the column headed Title, without the excerpt under each. The list
- * holds the table of values of its header widget's chart too, so the posts' table is found by its name.
- */
+// The list holds the table of values of its header widget's chart too, so the posts' table is found by its name.
 async function postTitles(page: Page) {
     const table = page.getByRole('table', { name: 'Posts', exact: true });
     const rows = records(table);
     await rows.first().waitFor();
-    const column = (await columnHeaders(table).allInnerTexts()).findIndex((text) => text.trim() === 'Title');
+    const column = await columnIndex(table, 'Title');
     const cells = await Promise.all((await rows.all()).map((row) => row.getByRole('cell').nth(column).innerText()));
     return cells.map((text) => text.split('\n')[0].trim());
 }
