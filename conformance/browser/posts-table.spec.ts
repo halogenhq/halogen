@@ -101,7 +101,8 @@ test('the posts table', async ({ page, browser, run }) => {
     // after the split). The UI and UX polish grew it with UI SDK's password input, the field and form store's fixes and
     // the popups' placement (P68: 238.6 KB before, 247.0 KB after), with the merge that knows the type roles, cn's
     // configured engine, which every page's first load reads (P64 T64.12: 10.4 KB), and with the detail polish, whose
-    // fields draw their own states and whose form store derives a draft's followers (P72: 260.7 KB).
+    // fields draw their own states and whose form store derives a draft's followers (P72: 260.7 KB), and with P73's
+    // regrouped modules, which put a shared chunk of 2.4 KB on the login form's first load (P73: 263.5 KB).
     await page.goto('/admin/login');
     await page.getByLabel('Email address').waitFor();
     let initial = 0;
@@ -114,7 +115,7 @@ test('the posts table', async ({ page, browser, run }) => {
         [...scripts].some((url) => new URL(url).pathname === '/build/halogen-extensions/extensions.js'),
         "the first load includes the demo's asset module",
     ).toBe(true);
-    expect(initial, 'the first load needs under 261.5 KB of gzipped JavaScript').toBeLessThan(261.5 * 1024);
+    expect(initial, 'the first load needs under 264.5 KB of gzipped JavaScript').toBeLessThan(264.5 * 1024);
     await logIn(page);
 
     // The sidebar stays mounted across visits.
