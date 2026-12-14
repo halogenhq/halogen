@@ -568,8 +568,8 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	if dark {
 		class += " dark"
 	}
-	namespace := vendorNamespace(p.renderer)
-	modules, stylesheets := p.assets.head(r, p.renderer)
+	namespace := p.rendererBundle.vendorNamespace()
+	modules, stylesheets := p.assets.head(r, p.rendererBundle)
 	stylesheet := view.VendorAsset(r, namespace, "app.css")
 	if p.assets.theme != "" {
 		stylesheet = p.assets.theme

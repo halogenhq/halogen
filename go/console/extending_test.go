@@ -16,7 +16,7 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 		AssertErrorOutputContains("Added build:halogen and watch:halogen to the scripts of package.json.").
 		AssertErrorOutputContains("`npm install --save-dev @halogenhq/fixture vite && npm run build:halogen`").
 		AssertErrorOutputContains("Registered MapPicker in `resources/js/halogen-extensions.ts`.").
-		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions.js\").Components(\"MapPicker\"))`").
+		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Components(\"MapPicker\"))`").
 		AssertErrorOutputContains("Use it as `MapPicker(&p.Field)`.")
 	assertHolds(t, read(t, base, "admin/map_picker.go"),
 		`"halogenhq.dev/halogen/form"`,
@@ -27,8 +27,9 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	assertHolds(t, read(t, base, "resources/js/halogen/components/map-picker.js"), "The control of the `MapPicker` field.")
 	assertHolds(t, read(t, base, "vite.halogen.config.ts"),
 		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']",
-		"outDir: 'public/build'",
-		"fileName: () => 'halogen-extensions.js'",
+		"outDir: 'public/build/halogen-extensions'",
+		"fileName: () => 'extensions.js'",
+		"manifest: 'manifest.json'",
 	)
 	assertHolds(t, read(t, base, "package.json"), `"build:halogen": "vite build --config vite.halogen.config.ts"`, `"watch:halogen": "vite build --config vite.halogen.config.ts --watch"`)
 

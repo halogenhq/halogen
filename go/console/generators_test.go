@@ -94,7 +94,7 @@ func TestStubsCopiesTheTemplatesThatTheGeneratorsPrefer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	count := strconv.Itoa(len(names) + len(halogentest.NewFixtureRenderer().Stubs()))
+	count := strconv.Itoa(len(names) + len(halogentest.NewFixtureRenderer().Bundle().Stubs))
 
 	client.Command("halogen:stubs").AssertSuccessful().
 		AssertErrorOutputContains("Copied " + count + " templates to stubs/halogen. The `make:halogen-*` commands write from them.")
@@ -126,7 +126,7 @@ func TestMakePageWritesACustomPageAndItsPropsSchema(t *testing.T) {
 	client.Command("make:halogen-page ReportsPage --custom").AssertSuccessful().
 		AssertErrorOutputContains("Page created at `admin/reports.go`.").
 		AssertErrorOutputContains("Its props' schema created at `resources/js/halogen/reports.schema.json`.").
-		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel, and load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions.js\").Pages(\"Reports\"))`.").
+		AssertErrorOutputContains("List it with `.CustomPages(halogen.NewCustomPage(ReportsPage{}))` on the panel, and load the module with `.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Pages(\"Reports\"))`.").
 		AssertErrorOutputContains("Registered Reports in `resources/js/halogen-extensions.ts`.")
 	assertHolds(t, read(t, base, "admin/reports.go"),
 		"type ReportsProps struct{}",

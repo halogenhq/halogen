@@ -154,7 +154,7 @@ func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin
 	c.Successf("Created `%s`, whose Test%sConforms fails on what keeps the plugin from conforming with the panel's renderer.", filepath.ToSlash(test), p.name)
 	c.Infof("List it with `.Plugins(plugins.%s{})` on the panel.", p.name)
 	if !m.element {
-		c.Warnf("Build the plugin's components for %s into `%s`, register each in `%s` with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.ID(), dist, bundle)
+		c.Warnf("Build the plugin's components for %s into `%s`, register each in `%s` with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.Bundle().ID, dist, bundle)
 	}
 
 	return nil
@@ -168,7 +168,7 @@ func (m *MakePlugin) makeInApplication(c *console.Console, base string, p plugin
 func (m *MakePlugin) writeBundle(c *console.Console, base string, p plugin, namespace, bundle, notice, props, types string, renderer halogen.Renderer) error {
 	header := fmt.Sprintf("// The %s plugin's asset module, which the plugin embeds with the files it imports, and which the panel serves\n// at `/vendor/%s/`.", p.title, namespace)
 	if !m.element {
-		source := fmt.Sprintf("%s Built for the panel's renderer, %s, it registers each component that the plugin renders\n// with `registerHalogenComponent` from `@halogenhq/core/registry`.\n", header, renderer.ID())
+		source := fmt.Sprintf("%s Built for the panel's renderer, %s, it registers each component that the plugin renders\n// with `registerHalogenComponent` from `@halogenhq/core/registry`.\n", header, renderer.Bundle().ID)
 		if err := create(filepath.Join(base, bundle), []byte(source)); err != nil {
 			return err
 		}
@@ -283,7 +283,7 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 		"Element":        m.element,
 		"Migration":      migration,
 		"Table":          p.snake,
-		"RendererID":     renderer.ID(),
+		"RendererID":     renderer.Bundle().ID,
 		"RendererImport": rendererImport(renderer),
 		"Renderer":       rendererExpression(renderer),
 	}
@@ -333,7 +333,6 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 			entry:       "src/" + p.kebab + ".ts",
 			outDir:      "../go/dist",
 			fileName:    p.kebab + ".js",
-			chunks:      "[name].js",
 			buildScript: "build",
 			watchScript: "watch",
 		}); err != nil {
@@ -364,14 +363,14 @@ func (m *MakePlugin) makeModule(ctx context.Context, c *console.Console, base st
 			return err
 		}
 		c.Successf("Created `%s`.", vite)
-		source := fmt.Sprintf("// The %s plugin's asset module for %s, which `npm run build` bundles into `go/dist/%s.js`: it\n// registers each component that the plugin renders with `registerHalogenComponent` from `@halogenhq/core/registry`.\nexport {};\n", p.title, renderer.ID(), p.kebab)
+		source := fmt.Sprintf("// The %s plugin's asset module for %s, which `npm run build` bundles into `go/dist/%s.js`: it\n// registers each component that the plugin renders with `registerHalogenComponent` from `@halogenhq/core/registry`.\nexport {};\n", p.title, renderer.Bundle().ID, p.kebab)
 		if err := create(filepath.Join(base, entry), []byte(source)); err != nil {
 			return err
 		}
 		c.Successf("Created `%s`.", entry)
-		packages := append([]string{renderer.Package()}, importedPackages(build)...)
+		packages := append([]string{renderer.Bundle().Package}, importedPackages(build)...)
 		c.Infof("Install the renderer's package and the build's, then build the module: `cd %s/ui && npm install --save-dev %s && npm run build`.", root, strings.Join(packages, " "))
-		c.Warnf("Build the plugin's components for %s from `%s`, register each with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.ID(), entry)
+		c.Warnf("Build the plugin's components for %s from `%s`, register each with `registerHalogenComponent` from `@halogenhq/core/registry`, and list it in the module's `.Components(...)`.", renderer.Bundle().ID, entry)
 	}
 	c.Infof("Resolve the module's dependencies: `cd %s/go && go mod tidy`.", root)
 	c.Infof("Use it in the application with `go get %s`, or while you develop it, `go mod edit -replace %s=./%s/go` and `go mod tidy`.", modulePath, modulePath, root)

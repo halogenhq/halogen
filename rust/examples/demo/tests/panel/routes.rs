@@ -208,9 +208,9 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
         .cloned()
         .unwrap_or_default();
     let [extensions, redirects] = [&modules[0], &modules[1]].map(|url| url.as_str().unwrap_or_default().to_owned());
-    // The demo's own module, from `public`, whose bytes the panel hashes.
+    // The demo's own module, from `public`, versioned by its file and the Vite manifest beside it.
     assert!(
-        extensions.starts_with("/build/halogen-extensions.js?id="),
+        extensions.starts_with("/build/halogen-extensions/extensions.js?id="),
         "{extensions}"
     );
     // The Redirects plugin's, which it embeds and the panel serves as its vendor assets, immutable at its hash.
@@ -226,15 +226,35 @@ async fn each_asset_module_loads_at_its_content_hash(app: Application) -> larave
     app.get("/vendor/redirects/redirects-notice.js").await.assert_ok();
     let html = page.text();
     assert!(html.contains(&format!(r#"<link rel="modulepreload" href="{extensions}""#)));
-    // The files that the modules import load at their own hashes too, through the import map, so a
-    // deploy that changes only the Calendar's file still reaches the browsers.
-    for import in [
-        r#""/build/halogen/calendar.js":"/build/halogen/calendar.js?id="#,
-        r#""/build/halogen/location.js":"/build/halogen/location.js?id="#,
-        r#""http://localhost/vendor/redirects/redirects-notice.js":"http://localhost/vendor/redirects/redirects-notice.js?id="#,
-    ] {
-        assert!(html.contains(import), "the import map maps {import}: {html}");
-    }
+    // The demo's chunks are named by their content hashes, so the import map maps none of them, and the Redirects
+    // plugin's hand-written module, which has no manifest, imports its notice at the notice's own URL.
+    let start = html.find(r#"<script type="importmap""#).expect("an import map");
+    let map = &html[start + html[start..].find('>').expect("the map's tag") + 1..];
+    let map: Value = serde_json::from_str(&map[..map.find("</script>").expect("the map's end")]).expect("the map");
+    let mapped: Vec<&String> = map["imports"].as_object().expect("the imports").keys().collect();
+    assert!(
+        mapped
+            .iter()
+            .all(|specifier| !specifier.starts_with('/') && !specifier.starts_with("http")),
+        "{mapped:?}"
+    );
+    // The Calendar's chunk, which the module loads with `import()`, at the name that the manifest gives it.
+    let manifest: Value = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/public/build/halogen-extensions/manifest.json"
+        ))
+        .expect("the module's manifest"),
+    )
+    .expect("a Vite manifest");
+    let calendar = manifest["resources/js/halogen/pages/calendar.tsx"]["file"]
+        .as_str()
+        .expect("the Calendar's chunk");
+    assert_ne!(calendar, "calendar.js", "the chunk's name holds its hash");
+    app.get(format!("/build/halogen-extensions/{calendar}"))
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript");
     Ok(())
 }
 

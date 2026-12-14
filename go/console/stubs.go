@@ -58,7 +58,7 @@ func (s *Stubs) Run(ctx context.Context, c *console.Console) error {
 			if info.Renderer == nil {
 				continue
 			}
-			for name, stub := range info.Renderer.Stubs() {
+			for name, stub := range info.Renderer.Bundle().Stubs {
 				files[rendererStubFile(info.Renderer, name)] = []byte(stub)
 			}
 		}

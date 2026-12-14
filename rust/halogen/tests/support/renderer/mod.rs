@@ -2,10 +2,10 @@
 //! nothing of a framework: empty modules for each file of the contract and each shared entry, a
 //! stylesheet and a manifest, and a stub of each contract name. It is never offered to hosts.
 //!
-//! Its parent module brings `Embedded`, `Renderer` and `schema` into scope, as `halogen`'s own tests
+//! Its parent module brings `Embedded` and `Renderer` into scope, as `halogen`'s own tests
 //! and its integration tests name them differently.
 
-use super::{Embedded, Renderer, schema};
+use super::{Embedded, Renderer};
 
 pub struct Fixture;
 
@@ -14,7 +14,6 @@ impl Renderer for Fixture {
     const PATH: &'static str = "support::renderer::Fixture";
     const PACKAGE: &'static str = "@halogenhq/fixture";
     const STYLESHEET: &'static str = "@halogenhq/fixture/app.css";
-    const SCHEMA: u32 = schema::VERSION;
     const ASSETS: Embedded = laravel::embed!("tests/support/renderer/dist");
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/dist");
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[("@halogenhq/fixture", "runtime/fixture.js")];

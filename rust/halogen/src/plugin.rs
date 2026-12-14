@@ -64,7 +64,7 @@
 
 use std::any::{Any, TypeId};
 use std::borrow::Cow;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
@@ -79,7 +79,7 @@ use crate::boot::short_name;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::panel::attribute;
 use crate::panel::{AnyPanel, Panels, current_name};
-use crate::renderer::PanelRenderer;
+use crate::renderer::{Imports, Manifest, PanelRenderer, imported};
 use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId};
 
@@ -251,12 +251,17 @@ impl InstalledPlugin {
 /// a module that it loads, the host's by any of them and a plugin's by one of the plugin's own, and
 /// no two modules that it loads may list one name, which the page would register twice.
 ///
-/// The page loads the module at a URL that carries its version as `?id=`: a hash of its contents and
-/// of every file that it imports by a relative path, such as `./chunk.js`, and that those import in
-/// turn. The page's import map loads each of those files at its own content hash, and the version is
-/// part of the panel's Inertia version, so that a deploy that changes the module or any file it
-/// imports reloads the pages that the browsers have open, as one that changes Halogen's own bundle
-/// does, and never runs a stale file.
+/// A module that Vite builds has the manifest of its build beside it, `manifest.json` in the
+/// directory that holds it (`build.manifest: 'manifest.json'`, as the renderer's
+/// `extensions.vite.config` stub sets), whose chunks are named by their content hashes. The page
+/// loads the module at a URL that carries its version as `?id=`, a hash of its file and of its
+/// manifest, so that a change to any chunk, which renames the chunk and every chunk that imports it,
+/// changes the version too. The version is part of the panel's Inertia version, so that a deploy that
+/// changes the module or a chunk reloads the pages that the browsers have open, as one that changes
+/// Halogen's own bundle does. The page preloads the chunks that the module imports statically, and
+/// the import map loads each chunk of an embedded module at its content hash, which the vendor route
+/// caches for good. A module without a manifest is one file, versioned by its content: a file that
+/// it imports loads at its own URL.
 #[derive(Debug, Clone)]
 pub struct AssetModule {
     pub(crate) source: Source,
@@ -269,27 +274,73 @@ pub struct AssetModule {
     pub(crate) schema: Option<u32>,
     /// The stylesheets that the page links with the module, by their paths beside it.
     pub(crate) stylesheets: Vec<&'static str>,
-    /// The files of the module and of what it imports, once read.
-    graph: Arc<OnceLock<Vec<ModuleFile>>>,
+    /// The module's files, once read.
+    files: Arc<OnceLock<ModuleFiles>>,
 }
 
-/// A file that an asset module is made of: its path in the directory that holds the module, and its
-/// content hash.
-#[derive(Debug, Clone, PartialEq)]
-struct ModuleFile {
-    path: String,
-    hash: String,
+/// The manifest that Vite writes beside an asset module that it builds, with
+/// `build.manifest: 'manifest.json'`.
+const MODULE_MANIFEST: &str = "manifest.json";
+
+/// An asset module as its files make it.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct ModuleFiles {
+    /// A hash of the module's file and of its manifest, or none when its file can't be read.
+    version: Option<String>,
+    /// The paths of the chunks that it loads, in the directory that holds it, each once: those that
+    /// its manifest's entry imports, statically or with `import()`, and those import in turn.
+    chunks: Vec<String>,
+    /// The paths of the chunks that it imports statically, which load before it runs.
+    preloads: Vec<String>,
+}
+
+impl ModuleFiles {
+    /// Reads the module at `entry`, a path that `read` reads: one file, or with a Vite manifest
+    /// beside it, the file and the chunks that the manifest's entry of it loads. Fails, with what the
+    /// manifest lacks, when the manifest isn't Vite's or has no entry whose file is the module's.
+    fn read(entry: &str, read: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Self, String> {
+        let Some(module) = read(entry) else {
+            return Ok(Self::default());
+        };
+        let (directory, file) = entry.rsplit_once('/').unwrap_or(("", entry));
+        let path = |file: &str| match directory {
+            "" => file.to_owned(),
+            directory => format!("{directory}/{file}"),
+        };
+        let Some(manifest) = read(&path(MODULE_MANIFEST)) else {
+            return Ok(Self {
+                version: Some(content_hash(&module)),
+                ..Self::default()
+            });
+        };
+        let chunks: Manifest = serde_json::from_slice(&manifest)
+            .map_err(|_| format!("has a `{MODULE_MANIFEST}` beside it that isn't a Vite manifest"))?;
+        let own = chunks
+            .values()
+            .find(|chunk| chunk.is_entry && chunk.file == file)
+            .ok_or_else(|| format!("has a `{MODULE_MANIFEST}` beside it with no entry whose file is `{file}`"))?;
+        let (mut loaded, mut preloads) = (Vec::new(), Vec::new());
+        imported(&chunks, own, Imports::All, &mut loaded);
+        imported(&chunks, own, Imports::Static, &mut preloads);
+        Ok(Self {
+            version: Some(content_hash(&[module, manifest].concat())),
+            chunks: loaded.iter().map(|file| path(file)).collect(),
+            preloads: preloads.iter().map(|file| path(file)).collect(),
+        })
+    }
 }
 
 /// An asset module as the page loads it.
 pub(crate) struct Versioned {
     /// The module's URL, with its version as `?id=`.
     pub(crate) url: String,
-    /// The hash of the module's files, or none when its file can't be read.
+    /// The hash of the module's file and manifest, or none when its file can't be read.
     pub(crate) version: Option<String>,
-    /// The import map's entries that load each file the module imports at its content hash: the
-    /// file's URL, and the URL with the hash.
+    /// The import map's entries that load each chunk of an embedded module at its content hash: the
+    /// chunk's URL, and the URL with the hash.
     pub(crate) imports: Vec<(String, String)>,
+    /// The URLs of the chunks that the module imports statically, which the page preloads with it.
+    pub(crate) preloads: Vec<String>,
 }
 
 /// What an asset module's components are written for, which [`AssetModule::new`] and
@@ -375,12 +426,12 @@ pub(crate) enum Source {
 impl AssetModule {
     /// The module at `url` whose components are written for `T`, a renderer or
     /// [`CustomElements`](crate::CustomElements), with an empty manifest: a file of the application's
-    /// `public` directory, such as `/build/halogen-extensions.js`. The panel reads the file and those
-    /// it imports for their content hashes, once, or with `APP_DEBUG` on each request, and fails to
-    /// boot when there is none.
+    /// `public` directory, such as `/build/halogen-extensions/extensions.js`. The panel reads the file
+    /// and the Vite manifest beside it, once, or with `APP_DEBUG` on each request, and fails to boot
+    /// when there is no file, or when the manifest has no entry of it.
     ///
     /// ```ignore
-    /// AssetModule::new::<MyRenderer>("/build/halogen-extensions.js")
+    /// AssetModule::new::<MyRenderer>("/build/halogen-extensions/extensions.js")
     /// ```
     pub fn new<T: ModuleTarget>(url: impl Into<Cow<'static, str>>) -> Self {
         Self::of(T::target(), Source::Public { url: url.into() })
@@ -388,9 +439,9 @@ impl AssetModule {
 
     /// The module at `path` of `files` whose components are written for `T`, a renderer or
     /// [`CustomElements`](crate::CustomElements), with an empty manifest: the bundle that a plugin
-    /// embeds with `laravel::embed!`. The panel serves the bundle's files at
-    /// `/vendor/{namespace}/{path}`, as a package's assets, so the module imports its chunks by
-    /// relative paths, and the content hash comes with the embedded file:
+    /// embeds with `laravel::embed!`, with the Vite manifest of its build beside the module when Vite
+    /// builds it. The panel serves the bundle's files at `/vendor/{namespace}/{path}`, as a package's
+    /// assets, so the module imports its chunks by relative paths:
     ///
     /// ```ignore
     /// AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
@@ -398,7 +449,8 @@ impl AssetModule {
     /// ```
     ///
     /// The panel fails to boot when `namespace` isn't a plain name, such as `redirects`, or is
-    /// Halogen's own, `halogen` or a renderer's `halogen-{id}`, and when `files` has no `path`.
+    /// Halogen's own, `halogen` or a renderer's `halogen-{id}`, when `files` has no `path`, and when
+    /// the manifest beside it has no entry of it.
     pub fn embedded<T: ModuleTarget>(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
         Self::of(T::target(), Source::Embedded { namespace, files, path })
     }
@@ -412,7 +464,7 @@ impl AssetModule {
             pages: Vec::new(),
             schema: None,
             stylesheets: Vec::new(),
-            graph: Arc::default(),
+            files: Arc::default(),
         }
     }
 
@@ -472,7 +524,8 @@ impl AssetModule {
     }
 
     /// What keeps the module from loading, which the panel's builder notes: a URL that isn't a path
-    /// of the public directory, or an embedded bundle that the panel can't serve.
+    /// of the public directory, or an embedded bundle that the panel can't serve or whose manifest
+    /// has no entry of the module.
     pub(crate) fn problems(&self) -> Vec<String> {
         match &self.source {
             Source::Public { url, .. }
@@ -495,166 +548,95 @@ impl AssetModule {
             Source::Embedded { namespace, files, path } if files.get(path).is_none() => vec![format!(
                 "the embedded asset module `{namespace}/{path}` isn't in its bundle: embed the directory that holds it"
             )],
-            _ => Vec::new(),
+            Source::Embedded { .. } => self.read_files().err().into_iter().collect(),
+            Source::Public { .. } => Vec::new(),
         }
     }
 
     /// The problem of a module of the public directory whose file `app`'s public directory doesn't
-    /// have, which the boot reports.
+    /// have, or whose manifest has no entry of it, which the boot reports.
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
         let Source::Public { url, .. } = &self.source else {
             return None;
         };
         let path = app.public_path(url.trim_start_matches('/'));
-        (!path.is_file()).then(|| {
-            format!(
+        if !path.is_file() {
+            return Some(format!(
                 "the asset module `{url}` isn't in the public directory, at `{}`: build it before the server starts",
                 path.display(),
-            )
+            ));
+        }
+        ModuleFiles::read(url.trim_start_matches('/'), |path| {
+            std::fs::read(app.public_path(path)).ok()
         })
+        .err()
+        .map(|problem| self.manifest_problem(&problem))
+    }
+
+    /// The boot's problem of a module whose manifest is `problem`.
+    fn manifest_problem(&self, problem: &str) -> String {
+        format!(
+            "the asset module `{}` {problem}: build it with the renderer's `extensions.vite.config`, which writes the \
+             module's own manifest beside it",
+            self.name(),
+        )
     }
 
     /// The module as the page loads it. The files of a module of the public directory are read once,
     /// unless the application runs in debug mode.
     pub(crate) fn versioned(&self) -> Versioned {
-        let graph = match self.source {
-            Source::Public { .. } if laravel::config().app.debug => self.read_graph(),
-            _ => self.graph.get_or_init(|| self.read_graph()).clone(),
+        let files = match self.source {
+            Source::Public { .. } if laravel::config().app.debug => self.read_files().unwrap_or_default(),
+            _ => self.files.get_or_init(|| self.read_files().unwrap_or_default()).clone(),
         };
-        let version = (!graph.is_empty()).then(|| {
-            let hashes: Vec<&str> = graph.iter().map(|file| file.hash.as_str()).collect();
-            content_hash(hashes.join(",").as_bytes())
-        });
-        let imports = graph.iter().skip(1);
         match &self.source {
             Source::Embedded { namespace, path, .. } => Versioned {
                 // The vendor route serves a file as immutable at its own hash only.
                 url: laravel::url::vendor_asset(namespace, path),
-                version,
-                imports: imports
-                    .map(|file| {
-                        let url = laravel::url::vendor_asset(namespace, &file.path);
+                version: files.version,
+                imports: files
+                    .chunks
+                    .iter()
+                    .map(|chunk| {
+                        let url = laravel::url::vendor_asset(namespace, chunk);
                         (
                             url.split_once('?').map_or(url.as_str(), |(url, _)| url).to_owned(),
                             url.clone(),
                         )
                     })
                     .collect(),
+                preloads: files
+                    .preloads
+                    .iter()
+                    .map(|chunk| laravel::url::vendor_asset(namespace, chunk))
+                    .collect(),
             },
+            // The chunks' names hold their content hashes, so each loads at its plain URL.
             Source::Public { url } => Versioned {
-                url: match &version {
+                url: match &files.version {
                     Some(version) => format!("{url}?id={version}"),
                     None => url.to_string(),
                 },
-                version,
-                imports: imports
-                    .map(|file| (format!("/{}", file.path), format!("/{}?id={}", file.path, file.hash)))
-                    .collect(),
+                version: files.version,
+                imports: Vec::new(),
+                preloads: files.preloads.iter().map(|chunk| format!("/{chunk}")).collect(),
             },
         }
     }
 
-    fn read_graph(&self) -> Vec<ModuleFile> {
-        match &self.source {
+    /// Reads the module's file and the manifest beside it, from the public directory or its bundle.
+    fn read_files(&self) -> Result<ModuleFiles, String> {
+        let read = match &self.source {
             Source::Public { url } => {
                 let config = laravel::config();
-                module_graph(url.trim_start_matches('/'), |path| {
+                ModuleFiles::read(url.trim_start_matches('/'), |path| {
                     std::fs::read(config.app.public_path(path)).ok()
                 })
             }
-            Source::Embedded { files, path, .. } => module_graph(path, |path| files.get(path).map(<[u8]>::to_vec)),
-        }
-    }
-}
-
-/// The files of the module at `entry`, a path that `read` reads, and of every file that it imports by
-/// a relative specifier, and those import in turn, each once, the module's first. None when the
-/// module can't be read; a file it imports that can't be read is left out.
-fn module_graph(entry: &str, read: impl Fn(&str) -> Option<Vec<u8>>) -> Vec<ModuleFile> {
-    let mut files: Vec<ModuleFile> = Vec::new();
-    let mut queue = VecDeque::from([entry.to_owned()]);
-    while let Some(path) = queue.pop_front() {
-        if files.iter().any(|file| file.path == path) {
-            continue;
-        }
-        let Some(contents) = read(&path) else {
-            continue;
+            Source::Embedded { files, path, .. } => ModuleFiles::read(path, |path| files.get(path).map(<[u8]>::to_vec)),
         };
-        let code = String::from_utf8_lossy(&contents);
-        queue.extend(
-            relative_imports(&code)
-                .into_iter()
-                .filter_map(|specifier| resolve(&path, specifier)),
-        );
-        files.push(ModuleFile {
-            hash: content_hash(&contents),
-            path,
-        });
+        read.map_err(|problem| self.manifest_problem(&problem))
     }
-    files
-}
-
-/// The relative specifiers, such as `./chunk.js`, that the JavaScript `code` imports or exports
-/// from, or loads with `import()`: the string literals that start with `./` or `../` after `from`,
-/// `import` or `import(`, outside comments.
-fn relative_imports(code: &str) -> Vec<&str> {
-    let bytes = code.as_bytes();
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        match bytes[at] {
-            b'/' if bytes.get(at + 1) == Some(&b'/') => {
-                at = code[at..].find('\n').map_or(bytes.len(), |end| at + end);
-            }
-            b'/' if bytes.get(at + 1) == Some(&b'*') => {
-                at = code[at + 2..].find("*/").map_or(bytes.len(), |end| at + end + 4);
-            }
-            quote @ (b'\'' | b'"' | b'`') => {
-                let mut end = at + 1;
-                while end < bytes.len() && bytes[end] != quote {
-                    end += if bytes[end] == b'\\' { 2 } else { 1 };
-                }
-                let literal = &code[at + 1..end.min(bytes.len())];
-                if (literal.starts_with("./") || literal.starts_with("../"))
-                    && !literal.contains("${")
-                    && follows_import(&code[..at])
-                {
-                    found.push(literal);
-                }
-                at = end + 1;
-            }
-            _ => at += 1,
-        }
-    }
-    found
-}
-
-/// Whether `code` ends with the keyword `from` or `import`, or with `import(`.
-fn follows_import(code: &str) -> bool {
-    let code = code.trim_end();
-    let code = code.strip_suffix('(').map_or(code, str::trim_end);
-    ["from", "import"].into_iter().any(|keyword| {
-        code.strip_suffix(keyword)
-            .is_some_and(|before| !before.ends_with(|char: char| char.is_alphanumeric() || "_$.".contains(char)))
-    })
-}
-
-/// The path that the relative `specifier` names from the file at `path`, or none when it leaves the
-/// directory that holds the module.
-pub(crate) fn resolve(path: &str, specifier: &str) -> Option<String> {
-    let specifier = specifier.split(['?', '#']).next().unwrap_or_default();
-    let mut segments: Vec<&str> = path.split('/').collect();
-    segments.pop();
-    for segment in specifier.split('/') {
-        match segment {
-            "" | "." => {}
-            ".." => {
-                segments.pop()?;
-            }
-            segment => segments.push(segment),
-        }
-    }
-    Some(segments.join("/"))
 }
 
 /// Whether `name` is a plain name, such as `redirects`, which an asset namespace must be.
@@ -960,10 +942,10 @@ pub(crate) const SHARED_MODULES: [(&str, &str); 3] = [
 
 /// What the first page's `<head>` adds before the renderer's script for a panel with asset
 /// `modules`: the import map, which must precede every module script, of the shared modules,
-/// Halogen's and the `renderer`'s, at their entries in its bundle, and of the files that the modules
-/// import, each at its content hash, and a `modulepreload` of each module, which the renderer
-/// imports before the first page of the panel's layout, at its versioned URL. Nothing without
-/// modules.
+/// Halogen's and the `renderer`'s, at their entries in its bundle, and of the chunks of the embedded
+/// modules, each at its content hash, and a `modulepreload` of each module, which the renderer
+/// imports before the first page of the panel's layout, at its versioned URL, with the chunks that
+/// it imports statically. Nothing without modules.
 pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
     if modules.is_empty() {
         return Html::raw("");
@@ -983,10 +965,12 @@ pub(crate) fn head(modules: &[Versioned], renderer: &PanelRenderer) -> Html {
         .unwrap_or_default();
     let mut head = format!(r#"<script type="importmap"{nonce}>{map}</script>"#);
     for module in modules {
-        head.push_str(&format!(
-            r#"<link rel="modulepreload" href="{}"{nonce}>"#,
-            attribute(&module.url)
-        ));
+        for url in std::iter::once(&module.url).chain(&module.preloads) {
+            head.push_str(&format!(
+                r#"<link rel="modulepreload" href="{}"{nonce}>"#,
+                attribute(url)
+            ));
+        }
     }
     Html::raw(head)
 }
@@ -1016,7 +1000,6 @@ mod tests {
         const PATH: &'static str = "support::renderer::Other";
         const PACKAGE: &'static str = Fixture::PACKAGE;
         const STYLESHEET: &'static str = Fixture::STYLESHEET;
-        const SCHEMA: u32 = schema::VERSION;
         const ASSETS: Embedded = Fixture::ASSETS;
         const DIST: &'static str = Fixture::DIST;
         const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;
@@ -1803,69 +1786,117 @@ mod tests {
         assert_eq!(content_hash(b"").len(), 16);
     }
 
+    /// The files of a module that Vite built into `build/extensions`, with the manifest
+    /// `manifest`, and of a hand-written one in `redirects`.
+    fn built(manifest: &'static str, module: &'static str) -> impl Fn(&str) -> Option<Vec<u8>> {
+        move |path: &str| {
+            let contents = match path {
+                "build/extensions/extensions.js" => module,
+                "build/extensions/manifest.json" => manifest,
+                "redirects/redirects.js" => "import './redirects-notice.js';",
+                _ => return None,
+            };
+            Some(contents.as_bytes().to_vec())
+        }
+    }
+
+    /// The manifest of a module that imports a shared chunk statically and loads the Calendar and the
+    /// map with `import()`, both of which import the shared chunk, and the map a chunk of its own.
+    const MANIFEST: &str = r#"{
+        "resources/js/extensions.ts": {
+            "file": "extensions.js", "name": "extensions", "src": "resources/js/extensions.ts", "isEntry": true,
+            "imports": ["_shared-B1x2.js"],
+            "dynamicImports": ["resources/js/halogen/calendar.tsx", "resources/js/halogen/map.tsx"]
+        },
+        "_shared-B1x2.js": { "file": "shared-B1x2.js", "name": "shared" },
+        "_tiles-C3y4.js": { "file": "tiles-C3y4.js", "name": "tiles", "imports": ["_shared-B1x2.js"] },
+        "resources/js/halogen/calendar.tsx": {
+            "file": "calendar-D5z6.js", "name": "calendar", "src": "resources/js/halogen/calendar.tsx",
+            "isDynamicEntry": true, "imports": ["_shared-B1x2.js"]
+        },
+        "resources/js/halogen/map.tsx": {
+            "file": "map-E7w8.js", "name": "map", "src": "resources/js/halogen/map.tsx",
+            "isDynamicEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["_tiles-C3y4.js"]
+        }
+    }"#;
+
     #[test]
-    fn a_module_names_the_files_it_imports_by_relative_paths() {
-        let code = r#"// The demo's module, which isn't 'quoted' here: import('./commented.js')
-            /* nor import "./blocked.js" */
-            import { lazy } from 'framework';
-            import './side-effect.js';
-            export { Map } from "../shared/map.js";
-            const reimport = './not-an-import.js';
-            registerHalogenPage('Calendar', () => import(
-                './halogen/calendar.js'
-            ));
-            lazy(() => import(`./halogen/picker.js`));
-            lazy(() => import(`./halogen/${name}.js`));
-            const label = "it's \"./escaped.js\"";
-        "#;
+    fn a_modules_manifest_names_each_chunk_it_loads_once_under_its_directory() {
+        let files = ModuleFiles::read("build/extensions/extensions.js", built(MANIFEST, "export {};")).unwrap();
         assert_eq!(
-            relative_imports(code),
+            files.chunks,
             [
-                "./side-effect.js",
-                "../shared/map.js",
-                "./halogen/calendar.js",
-                "./halogen/picker.js"
+                "build/extensions/shared-B1x2.js",
+                "build/extensions/calendar-D5z6.js",
+                "build/extensions/map-E7w8.js",
+                "build/extensions/tiles-C3y4.js",
             ]
         );
         assert_eq!(
-            resolve("build/halogen-extensions.js", "./halogen/calendar.js?v=1").as_deref(),
-            Some("build/halogen/calendar.js")
+            files.preloads,
+            ["build/extensions/shared-B1x2.js"],
+            "the static imports alone"
         );
-        assert_eq!(
-            resolve("build/halogen/calendar.js", "../shared/./map.js").as_deref(),
-            Some("build/shared/map.js")
-        );
-        assert_eq!(resolve("redirects.js", "../outside.js"), None);
     }
 
     #[test]
-    fn a_change_to_an_imported_file_alone_changes_the_modules_version() {
-        let files = |calendar: &'static str| {
-            move |path: &str| {
-                let contents = match path {
-                    "build/extensions.js" => "import('./halogen/calendar.js'); import('./halogen/map.js');",
-                    "build/halogen/calendar.js" => calendar,
-                    "build/halogen/map.js" => "import { pin } from './calendar.js';",
-                    _ => return None,
-                };
-                Some(contents.as_bytes().to_vec())
-            }
+    fn a_modules_version_follows_its_file_and_its_manifest() {
+        let version = |manifest, module| {
+            ModuleFiles::read("build/extensions/extensions.js", built(manifest, module))
+                .unwrap()
+                .version
+                .expect("a version")
         };
-        let before = module_graph("build/extensions.js", files("export default 1;"));
-        let after = module_graph("build/extensions.js", files("export default 2;"));
-        let paths: Vec<&str> = before.iter().map(|file| file.path.as_str()).collect();
-        assert_eq!(
-            paths,
-            [
-                "build/extensions.js",
-                "build/halogen/calendar.js",
-                "build/halogen/map.js"
-            ],
-            "each file once, the module's first"
+        let renamed = MANIFEST.replace("calendar-D5z6.js", "calendar-F9v0.js");
+        let renamed: &'static str = renamed.leak();
+        assert_eq!(version(MANIFEST, "export {};"), version(MANIFEST, "export {};"));
+        assert_ne!(version(MANIFEST, "export {};"), version(MANIFEST, "export { a };"));
+        assert_ne!(
+            version(MANIFEST, "export {};"),
+            version(renamed, "export {};"),
+            "a chunk's change renames it"
         );
-        assert_eq!(before[0], after[0], "the module itself is unchanged");
-        assert_ne!(before[1].hash, after[1].hash, "the imported file's own URL changes");
-        assert_eq!(before[2], after[2]);
-        assert!(module_graph("build/missing.js", files("")).is_empty());
+    }
+
+    #[test]
+    fn a_module_without_a_manifest_is_one_file() {
+        let files = ModuleFiles::read("redirects/redirects.js", built(MANIFEST, "")).unwrap();
+        assert_eq!(files.version, Some(content_hash(b"import './redirects-notice.js';")));
+        assert!(files.chunks.is_empty() && files.preloads.is_empty(), "{files:?}");
+        assert_eq!(
+            ModuleFiles::read("build/missing.js", built(MANIFEST, "")),
+            Ok(ModuleFiles::default())
+        );
+    }
+
+    #[test]
+    fn a_manifest_without_the_modules_entry_fails_the_boot() {
+        let other = MANIFEST.replace("\"file\": \"extensions.js\"", "\"file\": \"app.js\"");
+        let other: &'static str = other.leak();
+        assert_eq!(
+            ModuleFiles::read("build/extensions/extensions.js", built(other, "")),
+            Err("has a `manifest.json` beside it with no entry whose file is `extensions.js`".to_owned())
+        );
+        assert_eq!(
+            ModuleFiles::read("build/extensions/extensions.js", built("[]", "")),
+            Err("has a `manifest.json` beside it that isn't a Vite manifest".to_owned())
+        );
+
+        // An embedded module that its bundle's manifest doesn't build, such as one of its chunks.
+        const EXTENSIONS: Embedded = laravel::embed!("tests/support/renderer/extensions");
+        let problems = AssetModule::embedded::<Fixture>("extensions", EXTENSIONS, "shared-B1x2.js").problems();
+        assert_eq!(
+            problems,
+            [
+                "the asset module `extensions/shared-B1x2.js` has a `manifest.json` beside it with no entry whose file \
+                 is `shared-B1x2.js`: build it with the renderer's `extensions.vite.config`, which writes the \
+                 module's own manifest beside it"
+            ]
+        );
+        assert!(
+            AssetModule::embedded::<Fixture>("extensions", EXTENSIONS, "extensions.js")
+                .problems()
+                .is_empty()
+        );
     }
 }
