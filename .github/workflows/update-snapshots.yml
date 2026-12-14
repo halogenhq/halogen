@@ -20,8 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      # The retake's artifact.
+      # The retake's artifact, and the label to remove.
       actions: read
+      pull-requests: write
     steps:
       - id: bot
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -29,7 +30,6 @@ jobs:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
           permission-contents: write
-          permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_branch }}
@@ -55,6 +55,6 @@ jobs:
           git commit --quiet -m "test: retake the screenshot baselines"
           git push origin "HEAD:refs/heads/$BRANCH"
       - env:
-          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           PULL_REQUEST: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: gh pr edit "$PULL_REQUEST" --repo "$GITHUB_REPOSITORY" --remove-label 'update snapshots'
