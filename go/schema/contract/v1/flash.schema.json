@@ -4,7 +4,6 @@
     "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a bulk action's outcome, a select's option and recovery codes.",
     "$defs": {
         "BulkOutcome": {
-            "title": "BulkOutcome",
             "description": "How a bulk action's run went on each selected record, which the page receives in the run's\nflash as `bulkOutcome`, each selected route key once, in the order of the selection.",
             "properties": {
                 "records": {
@@ -22,7 +21,6 @@
             "additionalProperties": false
         },
         "Conflict": {
-            "title": "Conflict",
             "description": "A save that another user's save overtook: nothing was written, and the form merges the record's\ncurrent values, field by field.",
             "properties": {
                 "theirs": {
@@ -31,12 +29,8 @@
                     "type": "object"
                 },
                 "version": {
-                    "description": "The record's current version, which the next save sends back.",
-                    "allOf": [
-                        {
-                            "$ref": "./records.schema.json#/$defs/RecordVersion"
-                        }
-                    ]
+                    "$ref": "./records.schema.json#/$defs/RecordVersion",
+                    "description": "The record's current version, which the next save sends back."
                 }
             },
             "required": [
@@ -47,36 +41,23 @@
             "additionalProperties": false
         },
         "Flash": {
-            "title": "Flash",
             "description": "The flash data a page receives after a redirect, by key.",
             "properties": {
                 "bulkOutcome": {
-                    "description": "How a bulk action's run went on each selected record, beside its toast, for what reads a\nrun's outcome rather than its words, such as the test kit's `assert_outcome`.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/BulkOutcome"
-                        }
-                    ]
+                    "$ref": "#/$defs/BulkOutcome",
+                    "description": "How a bulk action's run went on each selected record, beside its toast, for what reads a\nrun's outcome rather than its words, such as the test kit's `assert_outcome`."
                 },
                 "conflict": {
-                    "description": "The save that another save overtook, which the form merges.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/Conflict"
-                        }
-                    ]
+                    "$ref": "#/$defs/Conflict",
+                    "description": "The save that another save overtook, which the form merges."
                 },
                 "openUrl": {
                     "description": "The URL that an action's run opens in a new tab, while the page stays.",
                     "type": "string"
                 },
                 "option": {
-                    "description": "The option of the related record that a select's option form created or edited, which the\nselect chooses or relabels.",
-                    "allOf": [
-                        {
-                            "$ref": "./schema.schema.json#/$defs/SelectOption"
-                        }
-                    ]
+                    "$ref": "./schema.schema.json#/$defs/SelectOption",
+                    "description": "The option of the related record that a select's option form created or edited, which the\nselect chooses or relabels."
                 },
                 "recoveryCodes": {
                     "description": "The recovery codes that setting app authentication up, or replacing the codes, just made,\nwhich the page shows this once.",
@@ -97,7 +78,6 @@
             "additionalProperties": false
         },
         "Outcome": {
-            "title": "Outcome",
             "description": "What a bulk action's run did with one selected record.",
             "oneOf": [
                 {
@@ -119,7 +99,6 @@
             ]
         },
         "RecordOutcome": {
-            "title": "RecordOutcome",
             "description": "How a bulk action's run went on one selected record.",
             "properties": {
                 "key": {
@@ -127,12 +106,8 @@
                     "type": "string"
                 },
                 "outcome": {
-                    "description": "What the run did with the record.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/Outcome"
-                        }
-                    ]
+                    "$ref": "#/$defs/Outcome",
+                    "description": "What the run did with the record."
                 },
                 "reason": {
                     "description": "Why the run rejected the record, failed on it or didn't attempt it, when it says.",

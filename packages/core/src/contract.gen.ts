@@ -67,7 +67,7 @@ export interface CollaborationSync {
 }
 /**
  * An update of a collaborative document that a browser sends: `POST
- * {record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.
+ * {record}/fields/{name}/collaboration`, which `CollaborationAccepted` answers.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
  * via the `definition` "CollaborationUpdate".
@@ -86,7 +86,7 @@ export interface CollaborationUpdate {
 /**
  * What the others' browsers hear of an update that a browser sent, as the message
  * `halogen.collaboration` on the document's channel: the update itself while it is small, or
- * `null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]
+ * `null` for one too big for a broadcast, which each browser then fetches as `CollaborationSync`
  * by its state vector.
  *
  * This interface was referenced by `HalogenContractV1Broadcast`'s JSON-Schema
@@ -4685,13 +4685,13 @@ export interface WidgetData {
 export type Records = Paginator | SimplePaginator | CursorPaginator;
 
 /**
- * Laravel for Rust's three paginators as they serialize, which the tables' records travel in.
+ * Laravel's paginators carry a table's records or a relationship select's options.
  */
 export interface HalogenContractV1Paginator {
     [k: string]: unknown;
 }
 /**
- * Laravel for Rust's `CursorPaginator` as it serializes, which a table with `cursor_paginate()` sends.
+ * A page of records with cursors for the previous and next pages.
  *
  * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
  * via the `definition` "CursorPaginator".
@@ -4709,7 +4709,7 @@ export interface CursorPaginator {
     prev_page_url: string | null;
 }
 /**
- * Laravel for Rust's `Paginator` as it serializes, Laravel's length-aware paginator: a numbered page with the total.
+ * A numbered page of records with the total number of matches.
  *
  * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
  * via the `definition` "Paginator".
@@ -4763,7 +4763,7 @@ export interface PaginatorLink {
     active: boolean;
 }
 /**
- * Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends. The page that Halogen builds itself, for the activity log, a schema page's table and a resource over a store, has the same shape without the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), its links being relative.
+ * A numbered page without a total. Pages with relative links can omit `path`, `first_page_url` and `current_page_url`.
  *
  * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
  * via the `definition` "SimplePaginator".
@@ -4793,7 +4793,7 @@ export interface SimplePaginator {
     to: number | null;
 }
 /**
- * Laravel for Rust's `Paginator` of a relationship select's options, which its field-options endpoint answers for `?page=`: a page of at most the select's options limit, with the total that its search finds.
+ * A numbered page of relationship options from the field-options endpoint for `?page=`. The select limits the page size. The total counts all matches.
  *
  * This interface was referenced by `HalogenContractV1Paginator`'s JSON-Schema
  * via the `definition` "SelectOptionPaginator".
@@ -5557,7 +5557,7 @@ export type BuiltinActionName =
     | 'restore'
     | 'force-delete';
 /**
- * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
+ * A column that Halogen ships, with typed props. It converts into the open `Column` that a table
  * carries, and the renderer tells built-ins apart by their `component`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -5595,154 +5595,46 @@ export type BuiltinColumn =
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "TextColumn".
  */
-export type TextColumn = ColumnBase & {
-    /**
-     * The name of the record action that a click on the cell runs, when the record offers it.
-     */
-    action?: string;
-    /**
-     * Whether the value shows as a badge.
-     */
-    badge?: boolean;
-    /**
-     * Whether a list shows one item per line, each after a bullet.
-     */
-    bulleted?: boolean;
-    /**
-     * The color of the values that `colors` doesn't name. A badge without one is gray.
-     */
-    color?: Color;
-    /**
-     * The colors of the cells by their value, which win over `color`.
-     */
-    colors?: ValueColor[];
-    /**
-     * Whether a button copies the value to the clipboard.
-     */
-    copyable?: boolean;
-    /**
-     * How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
-     */
-    dateStyle?: DateStyle;
-    /**
-     * The moment shown on hover or focus of a timestamp, in this format.
-     */
-    dateTooltip?: DateFormat;
-    /**
-     * The value shown for a missing value, formatted as any other.
-     */
-    default?: unknown;
-    /**
-     * The record's attribute shown, smaller, below the value.
-     */
-    description?: string;
-    /**
-     * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
-     */
-    expandableLimitedList?: boolean;
-    /**
-     * The font of the text. It defaults to the panel's sans-serif.
-     */
-    fontFamily?: FontFamily;
-    /**
-     * Shows a timestamp or a date in the viewer's locale and time zone.
-     */
-    format?: DateFormat;
-    /**
-     * Whether the value is HTML that the server rendered from Markdown or sanitized, which the cell
-     * shows as rich content.
-     */
-    html?: boolean;
-    /**
-     * An icon before the value.
-     */
-    icon?: Icon;
-    /**
-     * The text shown for each value, in place of the value.
-     */
-    labels?: ValueLabel[];
-    /**
-     * Whether the value is one that the server computes apart from the record, which the cell shows a
-     * placeholder for until the page's `lazyStates` holds it.
-     */
-    lazy?: boolean;
-    /**
-     * How many characters show before the text is cut, with the whole text on hover.
-     */
-    limit?: number;
-    /**
-     * How many items of a list show, followed by how many more there are.
-     */
-    limitList?: number;
-    /**
-     * How many lines wrapped text shows before it is cut.
-     */
-    lineClamp?: number;
-    /**
-     * Whether a list shows one item per line, rather than separated by commas.
-     */
-    list?: boolean;
-    /**
-     * Shows a number in the viewer's locale, or an amount of money in a currency.
-     */
-    numeric?: NumberFormat;
-    /**
-     * Whether the URL that a row carries for the cell opens in a new tab.
-     */
-    openUrlInNewTab?: boolean;
-    /**
-     * The text shown, muted, for a missing value.
-     */
-    placeholder?: string;
-    /**
-     * Text before the value, such as a currency sign.
-     */
-    prefix?: string;
-    /**
-     * The text that splits a text value into the items of a list, as in `","`.
-     */
-    separator?: string;
-    /**
-     * The size of the text. It defaults to small, the table's own.
-     */
-    size?: TextSize;
-    /**
-     * Text after the value, such as a unit.
-     */
-    suffix?: string;
-    /**
-     * The summaries of the column that the table's footer and its group rows show, in order.
-     */
-    summarizers?: Summarizer[];
-    /**
-     * How long the time of a `format` is written, short without one, as in "2:30 PM".
-     */
-    timeStyle?: DateStyle;
-    /**
-     * The IANA time zone that a timestamp shows in, rather than the panel's.
-     */
-    timezone?: string;
-    /**
-     * Text shown on hover or focus of a cell.
-     */
-    tooltip?: string;
-    /**
-     * The weight of the text. It defaults to normal.
-     */
-    weight?: FontWeight;
-    /**
-     * Whether a click on the cell does nothing, rather than what a click on its row does.
-     */
-    withoutClick?: boolean;
-    /**
-     * How many words show before the text is cut, with the whole text on hover.
-     */
-    words?: number;
-    /**
-     * Whether long text wraps onto more lines, rather than staying on one.
-     */
-    wrap?: boolean;
-};
+export type TextColumn = ColumnBase &
+    TextFormat & {
+        /**
+         * The name of the record action that a click on the cell runs, when the record offers it.
+         */
+        action?: string;
+        /**
+         * The value shown for a missing value, formatted as any other.
+         */
+        default?: unknown;
+        /**
+         * The record's attribute shown, smaller, below the value.
+         */
+        description?: string;
+        /**
+         * Whether the value is one that the server computes apart from the record, which the cell shows a
+         * placeholder for until the page's `lazyStates` holds it.
+         */
+        lazy?: boolean;
+        /**
+         * Whether the URL that a row carries for the cell opens in a new tab.
+         */
+        openUrlInNewTab?: boolean;
+        /**
+         * The text shown, muted, for a missing value.
+         */
+        placeholder?: string;
+        /**
+         * The summaries of the column that the table's footer and its group rows show, in order.
+         */
+        summarizers?: Summarizer[];
+        /**
+         * Text shown on hover or focus of a cell.
+         */
+        tooltip?: string;
+        /**
+         * Whether a click on the cell does nothing, rather than what a click on its row does.
+         */
+        withoutClick?: boolean;
+    };
 /**
  * A column that shows its value as an icon: a check or a cross for a `bool`, or the icon that
  * `icons` names for the value.
@@ -6021,8 +5913,8 @@ export type TextInputColumn = ColumnBase & {
     withoutOptimistic?: boolean;
 };
 /**
- * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
- * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
+ * A component that Halogen ships, with typed props. It converts into the open `Component` that a
+ * `Form` carries, and the renderer tells built-ins apart by their `component`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "BuiltinComponent".
@@ -6621,132 +6513,23 @@ export type Hidden = FieldBase & {};
  * Read-only text under a label, which writes nothing. The record carries its value under its
  * `name`: an attribute of the record, a state that the server computes from it, or a column of a
  * related record. It shows as text, or as a badge, a number in the viewer's locale and a timestamp
- * as a date, as a [`TextColumn`](super::TextColumn) does. A list shows its items, separated by
+ * as a date, as a `TextColumn` does. A list shows its items, separated by
  * commas or one per line.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "TextEntry".
  */
-export type TextEntry = EntryBase & {
-    /**
-     * Whether the value shows as a badge.
-     */
-    badge?: boolean;
-    /**
-     * Whether a list's items show as bullet points, one per line.
-     */
-    bulleted?: boolean;
-    /**
-     * The color of the values that `colors` doesn't name. A badge without one is gray.
-     */
-    color?: Color;
-    /**
-     * The colors of the values, which win over `color`.
-     */
-    colors?: ValueColor[];
-    /**
-     * Whether a button copies the value to the clipboard.
-     */
-    copyable?: boolean;
-    /**
-     * How long the date of a `format` is written, medium without one.
-     */
-    dateStyle?: DateStyle;
-    /**
-     * The moment shown on hover or focus of a timestamp, in this format.
-     */
-    dateTooltip?: DateFormat;
-    /**
-     * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
-     */
-    expandableLimitedList?: boolean;
-    /**
-     * The font of the text. It defaults to the panel's sans-serif.
-     */
-    fontFamily?: FontFamily;
-    /**
-     * Shows a timestamp or a date in the viewer's locale and time zone.
-     */
-    format?: DateFormat;
-    /**
-     * Whether the value is HTML that the server rendered from Markdown or sanitized, which the entry
-     * shows as rich content.
-     */
-    html?: boolean;
-    /**
-     * An icon before the value.
-     */
-    icon?: Icon;
-    /**
-     * The color of the icon. It defaults to the muted text's.
-     */
-    iconColor?: Color;
-    /**
-     * Where the icon sits: before the value by default, or after it.
-     */
-    iconPosition?: IconPosition;
-    /**
-     * The text shown for each value, in place of the value.
-     */
-    labels?: ValueLabel[];
-    /**
-     * How many characters show before the text is cut, with the whole text on hover.
-     */
-    limit?: number;
-    /**
-     * How many items of a list show, followed by how many more there are.
-     */
-    limitList?: number;
-    /**
-     * How many lines the text shows before it is cut.
-     */
-    lineClamp?: number;
-    /**
-     * Whether a list shows one item per line, rather than separated by commas.
-     */
-    list?: boolean;
-    /**
-     * Shows a number in the viewer's locale, or an amount of money in a currency.
-     */
-    numeric?: NumberFormat;
-    /**
-     * Text before the value, such as a currency sign.
-     */
-    prefix?: string;
-    /**
-     * The text that splits a text value into the items of a list, as in `","`.
-     */
-    separator?: string;
-    /**
-     * The size of the text. It defaults to small.
-     */
-    size?: TextSize;
-    /**
-     * Text after the value, such as a unit.
-     */
-    suffix?: string;
-    /**
-     * How long the time of a `format` is written, short without one.
-     */
-    timeStyle?: DateStyle;
-    /**
-     * The IANA time zone that a timestamp shows in, rather than the panel's.
-     */
-    timezone?: string;
-    /**
-     * The weight of the text. It defaults to normal.
-     */
-    weight?: FontWeight;
-    /**
-     * How many words show before the text is cut, with the whole text on hover.
-     */
-    words?: number;
-    /**
-     * `false` when the text stays on one line, cut at the entry's edge, rather than wrapping onto
-     * more.
-     */
-    wrap?: boolean;
-};
+export type TextEntry = EntryBase &
+    TextFormat & {
+        /**
+         * The color of the icon. It defaults to the muted text's.
+         */
+        iconColor?: Color;
+        /**
+         * Where the icon sits: before the value by default, or after it.
+         */
+        iconPosition?: IconPosition;
+    };
 /**
  * A titled group of components, which the user can collapse when it is `collapsible`. Its
  * components are laid out in its own `columns`, or else like the form's.
@@ -7328,7 +7111,7 @@ export type Tabs = Visibility & {
     vertical?: boolean;
 };
 /**
- * One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the
+ * One tab of `Tabs`, whose components are laid out in its own `columns`, or else like the
  * form's.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -7415,7 +7198,7 @@ export type Wizard = Visibility & {
     submitLabel?: string;
 };
 /**
- * One step of a [`Wizard`], whose components are laid out in its own `columns`, or else like the
+ * One step of a `Wizard`, whose components are laid out in its own `columns`, or else like the
  * form's. A step that its conditions hide is skipped.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -7571,7 +7354,7 @@ export type FileUpload = FieldBase & {
     withoutPreviews?: boolean;
 };
 /**
- * An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
+ * An entry that shows its value as an icon, as an `IconColumn` does: a check
  * or a cross for a `bool`, or the icon that `icons` names for the value.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -7642,7 +7425,7 @@ export type KeyValueEntry = EntryBase & {
 };
 /**
  * An entry that shows the image at its value's URL, or the images of a list of URLs, as an
- * [`ImageColumn`](super::ImageColumn) does. Each image has `alt` as its text alternative, or is
+ * `ImageColumn` does. Each image has `alt` as its text alternative, or is
  * `decorative` and has none.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -7701,7 +7484,7 @@ export type ImageEntry = EntryBase & {
 /**
  * An entry that repeats its `children`, entries and layouts of them, once for each item: each record
  * that a relation relates, or each item of a list column. The record carries, under its `name`, the
- * [`EntryStates`](super::EntryStates) of the children for each item, in order. With `table`, the
+ * `EntryStates` of the children for each item, in order. With `table`, the
  * items are the rows of a table, whose cells are the children.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -7749,8 +7532,8 @@ export type RichEditor = FieldBase & {
      * Whether the users who may edit a record write the field together, as one Yjs document of
      * TipTap's collaboration extension, in the field `default` of the document. On a record's edit
      * page that has a presence channel, `halogen.{panel}.{resource}.{key}`, the editor syncs its
-     * document at `{record}/fields/{name}/collaboration` ([`CollaborationSync`],
-     * [`CollaborationUpdate`]) and hears the others' updates ([`CollaborationUpdated`]) on the
+     * document at `{record}/fields/{name}/collaboration` (`CollaborationSync`,
+     * `CollaborationUpdate`) and hears the others' updates (`CollaborationUpdated`) on the
      * private channel `halogen-collaboration.{panel}.{resource}.{key}.{name}`, where the carets
      * travel as `client-awareness` events of Yjs's awareness protocol, in base64, whose state's
      * `user` is the user's `PresenceMember`.
@@ -7980,7 +7763,7 @@ export type Repeater = FieldBase & {
 };
 /**
  * A range of dates, or of dates and times, that one calendar picks from its start to its end: one
- * control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
+ * control over two fields, the two `DateTimePicker`s of its `children`, each
  * of which writes its own column as a picker does. Its fields carry its conditions too, so that a
  * range it hides submits neither of them.
  *
@@ -8306,7 +8089,7 @@ export type TreeSelect = FieldBase & {
 };
 /**
  * An entry that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color, as a
- * [`ColorColumn`](super::ColorColumn) does. A list shows a swatch per color.
+ * `ColorColumn` does. A list shows a swatch per color.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ColorEntry".
@@ -8398,7 +8181,7 @@ export type ColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch';
  */
 export type Column = BuiltinColumn | CustomColumn | OpenColumn;
 /**
- * A table column whose cells a component of the host's asset module renders, as [`CustomField`]
+ * A table column whose cells a component of the host's asset module renders, as `CustomField`
  * is a field.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -8410,7 +8193,7 @@ export type CustomColumn = ColumnBase & {
      */
     component: string;
     /**
-     * Always [`Custom::Column`].
+     * Always `column`.
      */
     custom: 'column';
     /**
@@ -8512,7 +8295,7 @@ export type CustomField = FieldBase & {
      */
     component: string;
     /**
-     * Always [`Custom::Field`].
+     * Always `field`.
      */
     custom: 'field';
     /**
@@ -8521,7 +8304,7 @@ export type CustomField = FieldBase & {
     props: unknown;
 };
 /**
- * An entry that a component of the host's asset module renders, as [`CustomField`] is a field.
+ * An entry that a component of the host's asset module renders, as `CustomField` is a field.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CustomEntry".
@@ -8532,7 +8315,7 @@ export type CustomEntry = EntryBase & {
      */
     component: string;
     /**
-     * Always [`Custom::Entry`].
+     * Always `entry`.
      */
     custom: 'entry';
     /**
@@ -8542,7 +8325,7 @@ export type CustomEntry = EntryBase & {
 };
 /**
  * A layout that a component of the host's asset module renders around its children, each of which
- * the panel draws in a slot that the component places, as [`CustomField`] is a field.
+ * the panel draws in a slot that the component places, as `CustomField` is a field.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "CustomLayout".
@@ -8570,7 +8353,7 @@ export type CustomLayout = Visibility & {
      */
     component: string;
     /**
-     * Always [`Custom::Layout`].
+     * Always `layout`.
      */
     custom: 'layout';
     /**
@@ -8579,7 +8362,7 @@ export type CustomLayout = Visibility & {
     props: unknown;
 };
 /**
- * One of Tailwind's container sizes, from which a [`Responsive`] value holds in the space that the
+ * One of Tailwind's container sizes, from which a `Responsive` value holds in the space that the
  * component's container gives it, whatever the window's width: a section in a modal and the same
  * section on a page each lay out by their own width.
  *
@@ -8604,10 +8387,7 @@ export type Curve = 'linear' | 'smooth' | 'step';
  */
 export type Custom = 'field' | 'entry' | 'column' | 'filter' | 'layout';
 /**
- * How a [`TextColumn`] shows a timestamp or a date.
- *
- * No variant is named `Date`, `DateTime` or `Time`: compiler errors would then spell the host's
- * `civil::Date` and Halogen's `DateTime` bound by their full paths.
+ * How a `TextColumn` shows a timestamp or a date.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "DateFormat".
@@ -8872,14 +8652,14 @@ export type FiltersLayout =
     | 'beforeContentCollapsible'
     | 'afterContentCollapsible';
 /**
- * The font of a [`TextColumn`]'s text, one of the panel's three.
+ * The font of a `TextColumn`'s text, one of the panel's three.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FontFamily".
  */
 export type FontFamily = 'sans' | 'serif' | 'mono';
 /**
- * The weight of a [`TextColumn`]'s text.
+ * The weight of a `TextColumn`'s text.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "FontWeight".
@@ -8961,7 +8741,7 @@ export type GridDirection = 'row' | 'column';
  */
 export type IconPosition = 'before' | 'after';
 /**
- * The size of an [`IconColumn`]'s icons.
+ * The size of an `IconColumn`'s icons.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "IconSize".
@@ -9044,7 +8824,7 @@ export type Mask =
  */
 export type NotificationDuration = number | 'persistent';
 /**
- * What an [`Expr`] compares a field's value with: a value, `{ "value": 3 }`, or the value of another
+ * What an `Expr` compares a field's value with: a value, `{ "value": 3 }`, or the value of another
  * field, `{ "field": "capacity" }`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -9073,7 +8853,7 @@ export type Operation = 'create' | 'edit' | 'view';
  */
 export type OptionLabel = string | SelectOption[];
 /**
- * The fields whose values the options of a [`Select`] depend on: one field, sent to the
+ * The fields whose values the options of a `Select` depend on: one field, sent to the
  * field-options endpoint as `?parent=3`, or several, sent as `?parent[]=3&parent[]=en` in their
  * order.
  *
@@ -9255,7 +9035,7 @@ export type SectionFooterAction = SectionAction | FormAction;
  */
 export type SectionHeaderAction = FormAction | EntryAction;
 /**
- * The side that the list of a [`Select`] opens on.
+ * The side that the list of a `Select` opens on.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SelectPosition".
@@ -9277,14 +9057,14 @@ export type SlideOverPosition = 'start' | 'end';
  */
 export type SplitKey = 'Tab' | ' ' | ',' | ';';
 /**
- * How a [`Notification`] is shown: its color and icon.
+ * How a `Notification` is shown: its color and icon.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Status".
  */
 export type Status = 'success' | 'warning' | 'danger' | 'info';
 /**
- * What a [`Summarizer`] computes over the values of its column.
+ * What a `Summarizer` computes over the values of its column.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SummaryKind".
@@ -9298,7 +9078,7 @@ export type SummaryKind = 'sum' | 'average' | 'count' | 'range';
  */
 export type TextInputType = 'email' | 'number' | 'password';
 /**
- * The size of a [`TextColumn`]'s text.
+ * The size of a `TextColumn`'s text.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "TextSize".
@@ -9401,7 +9181,7 @@ export interface Action {
     modalAlignment?: Alignment;
     /**
      * The entries that the modal shows of the record, above its fields, with their states in the
-     * record's [`ActionModal`].
+     * record's `ActionModal`.
      */
     modalContent?: Infolist;
     /**
@@ -9429,7 +9209,7 @@ export interface Action {
     /**
      * How wide the modal is at most, set on every action that opens one: unless the action sets
      * another, `md` for a confirmation or a slide-over and `2xl` for a modal with fields, content or
-     * footer actions (see [`Action::default_modal_width`]).
+     * footer actions.
      */
     modalWidth?: Width;
     /**
@@ -9577,9 +9357,7 @@ export interface Infolist {
     components: Component[];
 }
 /**
- * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
- * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
- * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+ * Each value applies from its container size up to the next specified size. The base value applies below the first size.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ResponsiveCount".
@@ -9803,9 +9581,7 @@ export interface FieldBase {
     withoutRequiredMark?: boolean;
 }
 /**
- * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
- * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
- * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+ * Each value applies from its container size up to the next specified size. The base value applies below the first size.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ResponsiveOrder".
@@ -9861,9 +9637,7 @@ export interface ResponsiveOrder {
     xs?: number;
 }
 /**
- * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
- * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
- * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
+ * Each value applies from its container size up to the next specified size. The base value applies below the first size.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "ResponsiveColumnSpan".
@@ -9953,7 +9727,7 @@ export interface LiveField {
     onBlur?: boolean;
 }
 /**
- * Options of a [`Select`] shown under a heading.
+ * Options of a `Select` shown under a heading.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "OptionGroup".
@@ -9969,7 +9743,7 @@ export interface OptionGroup {
     options: SelectOption[];
 }
 /**
- * One option of a [`Select`]. The value is the text the browser sends for it.
+ * One option of a `Select`. The value is the text the browser sends for it.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "SelectOption".
@@ -10001,7 +9775,7 @@ export interface SelectOption {
     value: string;
 }
 /**
- * The related model that a [`Select`] chooses a record of.
+ * The related model that a `Select` chooses a record of.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "Relationship".
@@ -10023,7 +9797,7 @@ export interface Relationship {
 }
 /**
  * The props every built-in entry has. An entry shows a value of the record and writes nothing: the
- * record carries the value under its `name`, and [`EntryStates`] its URL.
+ * record carries the value under its `name`, and `EntryStates` its URL.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "EntryBase".
@@ -10159,6 +9933,122 @@ export interface RecordActionState {
     version?: RecordVersion;
 }
 /**
+ * How a text column or entry formats its value.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "TextFormat".
+ */
+export interface TextFormat {
+    /**
+     * Whether the value shows as a badge.
+     */
+    badge?: boolean;
+    /**
+     * Whether a list shows one item per line, each after a bullet.
+     */
+    bulleted?: boolean;
+    /**
+     * The color of the values that `colors` doesn't name. A badge without one is gray.
+     */
+    color?: Color;
+    /**
+     * Colors by value. A match takes precedence over `color`.
+     */
+    colors?: ValueColor[];
+    /**
+     * Whether a button copies the value to the clipboard.
+     */
+    copyable?: boolean;
+    /**
+     * How long the date of a `format` is written, medium without one, as in "Mar 4, 2026".
+     */
+    dateStyle?: DateStyle;
+    /**
+     * The moment shown on hover or focus of a timestamp, in this format.
+     */
+    dateTooltip?: DateFormat;
+    /**
+     * Whether a list that `limitList` cuts offers to show its other items, and to hide them again.
+     */
+    expandableLimitedList?: boolean;
+    /**
+     * The font of the text. It defaults to the panel's sans-serif.
+     */
+    fontFamily?: FontFamily;
+    /**
+     * Shows a timestamp or a date in the viewer's locale and time zone.
+     */
+    format?: DateFormat;
+    /**
+     * Whether to show the value as rich content. The server sanitizes the HTML or renders it from Markdown.
+     */
+    html?: boolean;
+    /**
+     * An icon before the value.
+     */
+    icon?: Icon;
+    /**
+     * The text shown for each value, in place of the value.
+     */
+    labels?: ValueLabel[];
+    /**
+     * How many characters show before the text is cut, with the whole text on hover.
+     */
+    limit?: number;
+    /**
+     * How many items of a list show, followed by how many more there are.
+     */
+    limitList?: number;
+    /**
+     * How many lines wrapped text shows before it is cut.
+     */
+    lineClamp?: number;
+    /**
+     * Whether a list shows one item per line, rather than separated by commas.
+     */
+    list?: boolean;
+    /**
+     * Shows a number in the viewer's locale, or an amount of money in a currency.
+     */
+    numeric?: NumberFormat;
+    /**
+     * Text before the value, such as a currency sign.
+     */
+    prefix?: string;
+    /**
+     * The text that splits a text value into the items of a list, as in `","`.
+     */
+    separator?: string;
+    /**
+     * The size of the text. It defaults to small, the table's own.
+     */
+    size?: TextSize;
+    /**
+     * Text after the value, such as a unit.
+     */
+    suffix?: string;
+    /**
+     * How long the time of a `format` is written, short without one, as in "2:30 PM".
+     */
+    timeStyle?: DateStyle;
+    /**
+     * The IANA time zone that a timestamp shows in, rather than the panel's.
+     */
+    timezone?: string;
+    /**
+     * The weight of the text. It defaults to normal.
+     */
+    weight?: FontWeight;
+    /**
+     * How many words show before the text is cut, with the whole text on hover.
+     */
+    words?: number;
+    /**
+     * Whether long text wraps onto more lines.
+     */
+    wrap?: boolean;
+}
+/**
  * The color of the cells whose value is `value`, the column's value as the record carries it.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -10191,7 +10081,7 @@ export interface ValueLabel {
     value: unknown;
 }
 /**
- * How a [`TextColumn`] shows a number, with the browser's `Intl.NumberFormat`.
+ * How a `TextColumn` shows a number, with the browser's `Intl.NumberFormat`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "NumberFormat".
@@ -10298,7 +10188,7 @@ export interface ValueIcon {
     value: unknown;
 }
 /**
- * A column of a [`RepeatableEntry`]'s table, which heads the cells of one of its children.
+ * A column of a `RepeatableEntry`'s table, which heads the cells of one of its children.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "RepeatableEntryColumn".
@@ -10328,7 +10218,7 @@ export interface RepeatableEntryColumn {
 /**
  * A custom block that an editor declares. Its form, which the user fills as they insert or edit
  * the block, is at `{resource}/fields/{field}/blocks/{id}`, and a `POST` there with the form's
- * values answers its config and preview ([`RichEditorBlockPreview`]). A `POST` to
+ * values answers its config and preview (`RichEditorBlockPreview`). A `POST` to
  * `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
  * preview without the form's rules.
  *
@@ -10416,7 +10306,7 @@ export interface ToolbarButtonGroup {
     tools: RichEditorTool[];
 }
 /**
- * A column of a [`Repeater`]'s `table`, which heads the cells of one of its components.
+ * A column of a `Repeater`'s `table`, which heads the cells of one of its components.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
  * via the `definition` "RepeaterColumn".
@@ -10448,7 +10338,7 @@ export interface RepeaterColumn {
     wrapHeader?: boolean;
 }
 /**
- * A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
+ * A type of block of a `Builder`: the `type` its blocks carry, and the form of its `children`
  * that their `data` fills, laid out in its `columns`.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -10721,7 +10611,7 @@ export interface ColumnBase {
     wrapHeader?: boolean;
 }
 /**
- * A summary of a [`TextColumn`]'s values, whose value the list page's `summaries` carry under its
+ * A summary of a `TextColumn`'s values, whose value the list page's `summaries` carry under its
  * `kind`, for the page, for all the matching records and for each group.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -10744,7 +10634,7 @@ export interface Summarizer {
 }
 /**
  * What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
- * record's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own
+ * record's cell. The list's row carries it under `CELL_STATES`, and it wins over the column's own
  * props.
  *
  * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
@@ -11022,7 +10912,7 @@ export interface OpenColumn {
      */
     toggleable: boolean;
     /**
-     * The props of every column that the table lays out, as [`ColumnBase`] describes them.
+     * The props of every column that the table lays out, as `ColumnBase` describes them.
      */
     toggledHiddenByDefault?: boolean;
     /**
@@ -11069,7 +10959,7 @@ export interface ColumnGroup {
     wrapHeader?: boolean;
 }
 /**
- * A table filter whose control a component of the host's asset module renders, as [`CustomField`]
+ * A table filter whose control a component of the host's asset module renders, as `CustomField`
  * is a field. The component writes the filter's value, an object of the fields of the filter's
  * typed input, which the list's query string carries as `filter[name][key]=value`.
  *
@@ -11086,7 +10976,7 @@ export interface CustomFilter {
      */
     component: string;
     /**
-     * Always [`Custom::Filter`].
+     * Always `filter`.
      */
     custom: 'filter';
     /**
@@ -11141,7 +11031,7 @@ export interface Dashboard {
      */
     url: string;
     /**
-     * The schema version, always [`VERSION`](crate::VERSION).
+     * The schema version, always `VERSION`.
      */
     v: Version;
     /**
@@ -11557,7 +11447,7 @@ export interface Live {
     auto?: boolean;
 }
 /**
- * The modal of a [`Select`]'s option form: the form of the related resource that creates a record
+ * The modal of a `Select`'s option form: the form of the related resource that creates a record
  * to choose, or edits the chosen one, as the user may see it, which the field's option-form
  * endpoint serves.
  *
@@ -11658,7 +11548,7 @@ export interface Page {
      */
     title: string;
     /**
-     * The schema version, always [`VERSION`].
+     * The schema version, always `VERSION`.
      */
     v: Version;
 }
@@ -11846,7 +11736,7 @@ export interface Resource {
      */
     table: Table;
     /**
-     * The schema version, always [`VERSION`].
+     * The schema version, always `VERSION`.
      */
     v: Version;
 }
@@ -12456,7 +12346,7 @@ export type RenderHook =
     | 'tenantMenuItemsAfter';
 /**
  * One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
- * the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
+ * the pages hold follows the width of its own container (see `ContainerSize`).
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema
  * via the `definition` "ScreenSize".
@@ -12923,7 +12813,7 @@ export interface Panel {
      */
     path: string;
     /**
-     * The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
+     * The components of the asset modules that render in the layout's `RenderHook`s, in order.
      */
     renderHooks?: RenderHookComponent[];
     /**
@@ -12990,7 +12880,7 @@ export interface Panel {
     withoutTopbar?: boolean;
 }
 /**
- * A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
+ * A component that a `RenderHook` renders, by the name its asset module registers it under, and
  * the pages it renders on.
  *
  * This interface was referenced by `HalogenContractV1Shared`'s JSON-Schema

@@ -4,7 +4,6 @@
     "description": "A table's state in its query string, as the brackets read it, and its query as the page's props carry it, with the saved views that keep it.",
     "$defs": {
         "FilterParam": {
-            "title": "FilterParam",
             "description": "A filter's value in the query string, in one of three forms: one value, `filter[name]=v`; a list, `filter[name][]=a&filter[name][]=b`; or fields by key, `filter[name][field]=v`, which a filter's form sends, nested at most sixteen deep. A filter takes at most 1000 values.",
             "anyOf": [
                 {
@@ -29,7 +28,6 @@
             ]
         },
         "FilterValue": {
-            "title": "FilterValue",
             "anyOf": [
                 {
                     "description": "One value.",
@@ -53,13 +51,11 @@
             "description": "A filter's value in the query string: one for `filter[name]`, a list for a repeated\n`filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a\ncustom filter's form and a query builder's rules send them."
         },
         "GroupParam": {
-            "title": "GroupParam",
             "description": "The group that keeps the records together before the sort: its name, or `-name` for the groups from the highest value down. An empty value clears the table's default group.",
             "type": "string",
             "pattern": "^(-?[^,\\s][^,]*)?$"
         },
         "QueryBuilderRule": {
-            "title": "QueryBuilderRule",
             "description": "A rule of a query builder, `filter[builder][i]`: a constraint's operator over its value, where an operator's name that ends in `.inverse` keeps the records the operator doesn't; or an \"or\" block, whose groups are rules of their own, joined by \"and\". A builder takes at most 100 rules, nested at most five deep.",
             "anyOf": [
                 {
@@ -121,7 +117,6 @@
             ]
         },
         "SavedView": {
-            "title": "SavedView",
             "additionalProperties": false,
             "description": "A list's state saved under a name, which its owner applies, renames, updates, shares or\ndeletes, and others apply or copy once it is shared.",
             "properties": {
@@ -146,12 +141,8 @@
                     "type": "boolean"
                 },
                 "state": {
-                    "description": "What the view applies, through the table's whitelist as it stands.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/TableState"
-                        }
-                    ]
+                    "$ref": "#/$defs/TableState",
+                    "description": "What the view applies, through the table's whitelist as it stands."
                 }
             },
             "required": [
@@ -165,7 +156,6 @@
             "type": "object"
         },
         "SavedViews": {
-            "title": "SavedViews",
             "additionalProperties": false,
             "description": "The views of a list that a user may apply: their own, then those that others share with the\nteam, each in name order.",
             "properties": {
@@ -188,7 +178,6 @@
             "type": "object"
         },
         "SortLevel": {
-            "title": "SortLevel",
             "additionalProperties": false,
             "description": "A level of a table's sort, or its group, and its direction: `name` in the query string, or\n`-name` from the highest value down.",
             "properties": {
@@ -208,13 +197,11 @@
             "type": "object"
         },
         "SortParam": {
-            "title": "SortParam",
             "description": "The levels of a sort, in turn, joined by commas, each a column's name, or `-name` from the highest value down: `-published_at,title`. The server reads the first five.",
             "type": "string",
             "pattern": "^-?[^,\\s][^,]*(,-?[^,\\s][^,]*)*$"
         },
         "TableDensity": {
-            "title": "TableDensity",
             "description": "How much room a table's rows take.",
             "oneOf": [
                 {
@@ -228,7 +215,6 @@
             ]
         },
         "TableLayout": {
-            "title": "TableLayout",
             "additionalProperties": false,
             "description": "How a viewer lays a table out: which columns show, in which order, which stay pinned at the\nstart while the rest scroll, how wide the columns they resized are, in pixels, and how dense\nthe rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with\nits query. It names the table's columns only.",
             "properties": {
@@ -255,12 +241,8 @@
                     "type": "object"
                 },
                 "density": {
-                    "description": "How much room the rows take.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/TableDensity"
-                        }
-                    ]
+                    "$ref": "#/$defs/TableDensity",
+                    "description": "How much room the rows take."
                 },
                 "pinned": {
                     "description": "The columns pinned at the start, in order.",
@@ -280,7 +262,6 @@
             "type": "object"
         },
         "TableQuery": {
-            "title": "TableQuery",
             "additionalProperties": false,
             "description": "A table's search, sort, group, filters, tab and page, as its query string sets them.",
             "properties": {
@@ -362,7 +343,6 @@
             "type": "object"
         },
         "TableQueryString": {
-            "title": "TableQueryString",
             "description": "A table's query string as its brackets read: `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`. An empty `filter[]` clears the filters, so that their defaults don't apply. A key that a relation manager's name prefixes, `posts[search]=ann`, is that manager's table's, under its namespace. The server ignores an empty value and a key it doesn't know.",
             "type": "object",
             "properties": {
@@ -438,7 +418,6 @@
             }
         },
         "TableState": {
-            "title": "TableState",
             "additionalProperties": false,
             "description": "The state of a list that a saved view keeps: its query and the layout of its columns.",
             "properties": {

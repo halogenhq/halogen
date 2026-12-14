@@ -4,7 +4,6 @@
     "description": "A record's values as the pages carry them, the keys and versions of records, and what each record of a page allows.",
     "$defs": {
         "BulkActionNames": {
-            "title": "BulkActionNames",
             "additionalProperties": {
                 "items": {
                     "type": "string"
@@ -15,7 +14,6 @@
             "type": "object"
         },
         "ColumnSummaries": {
-            "title": "ColumnSummaries",
             "description": "The values of a table's summaries, by column name and then by the summarizer's kind: a sum, an\naverage or a count as a number, or as text for a `Decimal` or a whole number past what a\nJavaScript number holds, and a range as its `min` and `max`. A summary of no values is `null`.",
             "type": "object",
             "additionalProperties": {
@@ -73,7 +71,6 @@
             }
         },
         "FileUrls": {
-            "title": "FileUrls",
             "additionalProperties": {
                 "additionalProperties": {
                     "type": "string"
@@ -84,7 +81,6 @@
             "type": "object"
         },
         "RecordAbilities": {
-            "title": "RecordAbilities",
             "additionalProperties": {
                 "items": {
                     "$ref": "#/$defs/RecordAbility"
@@ -95,7 +91,6 @@
             "type": "object"
         },
         "RecordAbility": {
-            "title": "RecordAbility",
             "description": "What the user may do to a record, as the `can` props name it.",
             "oneOf": [
                 {
@@ -113,7 +108,6 @@
             ]
         },
         "RecordGroup": {
-            "title": "RecordGroup",
             "additionalProperties": false,
             "description": "The records of one group on a page of a grouped list: they follow each other from `start`, and a\ngroup goes on to the next page when the page ends inside it.",
             "properties": {
@@ -158,7 +152,6 @@
             "type": "object"
         },
         "RecordKey": {
-            "title": "RecordKey",
             "description": "A record's key: an integer within JSON's exact range, `-(2^53 - 1)` to `2^53 - 1`, or a string, as a key past that range, a UUID or a ULID always is.",
             "anyOf": [
                 {
@@ -172,7 +165,6 @@
             ]
         },
         "RecordUrls": {
-            "title": "RecordUrls",
             "additionalProperties": {
                 "type": [
                     "string",
@@ -183,7 +175,6 @@
             "type": "object"
         },
         "RecordVersion": {
-            "title": "RecordVersion",
             "description": "A record's version, which a save that requires one sends back: an integer, or a string such as a timestamp.",
             "anyOf": [
                 {
@@ -197,7 +188,6 @@
             ]
         },
         "RecordVersions": {
-            "title": "RecordVersions",
             "additionalProperties": {
                 "$ref": "#/$defs/RecordVersion"
             },
@@ -205,31 +195,21 @@
             "type": "object"
         },
         "ResourceRecord": {
-            "title": "ResourceRecord",
             "additionalProperties": true,
             "description": "A record's attributes, by column name, as the record's pages and tables receive them (D11). The columns are the host's, so the object is open: an extension point. A key past `2^53 - 1` arrives as a string.",
             "type": "object"
         },
         "TableSummaries": {
-            "title": "TableSummaries",
             "description": "The summaries of a list's columns: over the records of the page, when they aren't all the\nmatching records, and over all the records that the query matches.",
             "type": "object",
             "properties": {
                 "all": {
-                    "description": "The summaries of all the records that the list's search, filters and tab match.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/ColumnSummaries"
-                        }
-                    ]
+                    "$ref": "#/$defs/ColumnSummaries",
+                    "description": "The summaries of all the records that the list's search, filters and tab match."
                 },
                 "page": {
-                    "description": "The summaries of the page's records, which a list with one page, or one that scrolls on\nwithout pages, has none of.",
-                    "allOf": [
-                        {
-                            "$ref": "#/$defs/ColumnSummaries"
-                        }
-                    ]
+                    "$ref": "#/$defs/ColumnSummaries",
+                    "description": "The summaries of the page's records, which a list with one page, or one that scrolls on\nwithout pages, has none of."
                 }
             },
             "required": [

@@ -4,7 +4,6 @@
     "description": "Validation errors, Precognition's statuses and headers, the errors of a JSON request and the problems of the panel's HTTP API.",
     "$defs": {
         "ErrorResponse": {
-            "title": "ErrorResponse",
             "description": "The body of an error to a JSON request, such as a `403`, a `404` or a `429`: its message. A `403` for a missing or stale CSRF token carries the header `X-CSRF-Error: token-mismatch`; an Inertia visit gets a `303` back to its page instead, with the toast `errors.expired` in its flash.",
             "type": "object",
             "properties": {
@@ -18,7 +17,6 @@
             "additionalProperties": false
         },
         "PrecognitionHeaders": {
-            "title": "PrecognitionHeaders",
             "description": "The headers of Precognition (D29) on a save's `store` and `update` routes, by their lowercase names. The request sends `Precognition: true`, and `Precognition-Validate-Only` to validate only the fields it names, joined by commas. Every answer carries `Precognition: true`: a `204` with `Precognition-Success: true` when the fields are valid, and otherwise what the save would answer, such as a `403`, or a `422` with a `ValidationErrorResponse`. A `204` to a request that validates exactly a wizard step's fields carries `Halogen-Form-State` when the step's `after_validation` ran.",
             "type": "object",
             "properties": {
@@ -42,7 +40,6 @@
             "additionalProperties": false
         },
         "Problem": {
-            "title": "Problem",
             "description": "The body of an error of the panel's HTTP API, RFC 9457's problem details as `application/problem+json`. It has no `type`, which means `about:blank`, so its `title` is the reason phrase of its `status`. A client error carries its message as `detail`; a `422` carries one entry of `errors` per failed input; and a `412` carries the record as it is now in `record`, with its `ETag` as a header. A `401` and a `403` for a missing scope carry `WWW-Authenticate`, and a `429` `Retry-After`.",
             "type": "object",
             "properties": {
@@ -75,7 +72,6 @@
             "additionalProperties": false
         },
         "ProblemError": {
-            "title": "ProblemError",
             "description": "An input of a request to the panel's HTTP API that failed, with its first message as `detail` and its JSON Pointer (RFC 6901) into the request's body as `pointer`, such as `/title`, `/speakers/0/name` or an action's `/input/note`. An entry without a pointer is a failure that no input fits.",
             "type": "object",
             "properties": {
@@ -93,7 +89,6 @@
             "additionalProperties": false
         },
         "ValidationErrorResponse": {
-            "title": "ValidationErrorResponse",
             "description": "The body of a `422` to a JSON or Precognition request: the first message, and every message of each field by its path.",
             "type": "object",
             "properties": {
@@ -118,7 +113,6 @@
             "additionalProperties": false
         },
         "ValidationErrors": {
-            "title": "ValidationErrors",
             "description": "The `errors` prop of a page after a save that failed validation: the first message of each field, by its path, such as `title` or a repeater item's `speakers.0.name`.",
             "type": "object",
             "additionalProperties": {

@@ -87,7 +87,10 @@ function propRef(page: string, key: string): string {
     return `pages.schema.json#/$defs/${page}/allOf/${index}/properties/${key}`;
 }
 
-type CorpusCase = Record<string, unknown> & { name: string };
+type CorpusCase = Record<string, unknown> & {
+    name: string;
+    resource?: { table: { filters: { component: string; custom?: string }[] } };
+};
 
 function caseProblems(testCase: CorpusCase): string[] {
     const found: string[] = [];
@@ -120,11 +123,30 @@ describe('the contract', () => {
         for (const file of files) expect(ajv.getSchema(file), file).toBeTypeOf('function');
     });
 
+    type Union = { oneOf: { allOf: [unknown, { properties: { component: { const: string } } }] }[] };
+    const { $defs } = json(join(contract, 'schema.schema.json')) as {
+        $defs: Record<'BuiltinComponent' | 'BuiltinColumn', Union> &
+            Record<'BuiltinComponentName' | 'BuiltinColumnName' | 'BuiltinFilterName', { enum: string[] }>;
+    };
+    it.each(['BuiltinComponent', 'BuiltinColumn'] as const)('%s reserves exactly its union tags', (union) => {
+        const tags = $defs[union].oneOf.map((member) => member.allOf[1].properties.component.const);
+        expect([...$defs[`${union}Name`].enum].sort()).toEqual(tags.sort());
+    });
+
+    // Filter is open in v1, so its built-in tags come from the union of the corpus's table filters.
+    const filterTags = new Set<string>();
     const versions = readdirSync(corpus, { withFileTypes: true }).filter((entry) => entry.isDirectory());
     for (const version of versions) {
         const directory = join(corpus, version.name);
         for (const file of readdirSync(directory).filter((name) => name.endsWith('.json'))) {
             const { cases } = json(join(directory, file)) as { cases: CorpusCase[] };
+            if (version.name === 'v1') {
+                for (const { resource } of cases) {
+                    for (const filter of resource?.table.filters ?? []) {
+                        if (!filter.custom) filterTags.add(filter.component);
+                    }
+                }
+            }
             it.each(cases.map((testCase) => [testCase.name, testCase] as const))(
                 `validates ${version.name}/${file}: %s`,
                 (_, testCase) => {
@@ -133,6 +155,10 @@ describe('the contract', () => {
             );
         }
     }
+
+    it('reserves exactly the built-in filter tags', () => {
+        expect([...$defs.BuiltinFilterName.enum].sort()).toEqual([...filterTags].sort());
+    });
 });
 
 /**

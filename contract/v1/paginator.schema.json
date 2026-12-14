@@ -1,11 +1,10 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, paginator",
-    "description": "Laravel for Rust's three paginators as they serialize, which the tables' records travel in.",
+    "description": "Laravel's paginators carry a table's records or a relationship select's options.",
     "$defs": {
         "CursorPaginator": {
-            "title": "CursorPaginator",
-            "description": "Laravel for Rust's `CursorPaginator` as it serializes, which a table with `cursor_paginate()` sends.",
+            "description": "A page of records with cursors for the previous and next pages.",
             "type": "object",
             "properties": {
                 "data": {
@@ -60,8 +59,7 @@
             "additionalProperties": false
         },
         "Paginator": {
-            "title": "Paginator",
-            "description": "Laravel for Rust's `Paginator` as it serializes, Laravel's length-aware paginator: a numbered page with the total.",
+            "description": "A numbered page of records with the total number of matches.",
             "type": "object",
             "properties": {
                 "current_page": {
@@ -155,7 +153,6 @@
             "additionalProperties": false
         },
         "PaginatorLink": {
-            "title": "PaginatorLink",
             "description": "An entry of a numbered paginator's `links`: the previous page, a page or the next page, with its `page`, or a gap between two runs of pages, labelled `...`, with no `page`.",
             "type": "object",
             "properties": {
@@ -192,7 +189,6 @@
             "additionalProperties": false
         },
         "Records": {
-            "title": "Records",
             "description": "A table's page of records: numbered with a total, numbered without one, or by cursor.",
             "anyOf": [
                 {
@@ -207,8 +203,7 @@
             ]
         },
         "SelectOptionPaginator": {
-            "title": "SelectOptionPaginator",
-            "description": "Laravel for Rust's `Paginator` of a relationship select's options, which its field-options endpoint answers for `?page=`: a page of at most the select's options limit, with the total that its search finds.",
+            "description": "A numbered page of relationship options from the field-options endpoint for `?page=`. The select limits the page size. The total counts all matches.",
             "type": "object",
             "properties": {
                 "current_page": {
@@ -302,8 +297,7 @@
             "additionalProperties": false
         },
         "SimplePaginator": {
-            "title": "SimplePaginator",
-            "description": "Laravel for Rust's `SimplePaginator` as it serializes: a numbered page without the total, which a table with `simple_paginate()` sends. The page that Halogen builds itself, for the activity log, a schema page's table and a resource over a store, has the same shape without the paginator's own URLs (`path`, `first_page_url` and `current_page_url`), its links being relative.",
+            "description": "A numbered page without a total. Pages with relative links can omit `path`, `first_page_url` and `current_page_url`.",
             "type": "object",
             "properties": {
                 "current_page": {
