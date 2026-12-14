@@ -88,7 +88,7 @@ CI (D73) runs `.github/workflows/ci.yml` on each pull request and each push to `
 - `docs` checks the links offline with lychee and runs `docs_pages`.
 - `e2e` runs the browser suite when the pull request carries the `e2e` label, as described under [Browser scenarios](#browser-scenarios).
 
-`.github/workflows/full.yml` runs the full matrix nightly (`nightly.yml`) and on each push to a release branch: The Forge's, Shop's and Redirects' tests of both editions on PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and SQLite, one package's tests at a time, with one test thread on SQLite (U31); each framework's latest release, when it is newer than the lock file's or `go.mod`'s, and its `0.x` branch, whose failures don't fail the run; the browser suite on every engine with WebKit; the published crates on their `rust-version` with cargo-hack; the plugin crate and Go module that each Shop's `make:halogen-plugin` writes, tested outside the host on SQLite; the skeleton of laravel-rust's floor with Halogen installed and a resource generated; `npm audit`; and the docs' links on the web.
+`.github/workflows/full.yml` runs the full matrix nightly (`nightly.yml`) and on each push to a release branch: The Forge's and Redirects' tests of both editions, Rust Shop's tests and Go Shop's smoke cases on PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and SQLite, one package's tests at a time, with one test thread on SQLite (U31); each framework's latest release, when it is newer than the lock file's or `go.mod`'s, and its `0.x` branch, whose failures don't fail the run; the browser suite on every engine with WebKit; the published crates on their `rust-version` with cargo-hack; the plugin crate and Go module that each Shop's `make:halogen-plugin` writes, tested outside the host on SQLite; the skeleton of laravel-rust's floor with Halogen installed and a resource generated; `npm audit`; and the docs' links on the web.
 
 The bench (`.github/workflows/bench.yml`) runs weekly and by hand, at 10,000 rows unless a dispatch names other scales. Each engine's Rust report is compared with the previous passing report of that engine, which dawidd6/action-download-artifact fetches, and a regression past `report.rs`'s tolerances fails the run; a dispatch without the comparison makes the next baseline after an intended cost. The Rust reports and the Go numbers are the run's artifacts.
 
@@ -351,11 +351,11 @@ The screenshots come from Playwright's Linux image of the installed release, who
 1. `react-visual-chromium` runs `visual.spec.ts` in the image's Chromium on the untouched seed.
 2. `react-visual-webkit` runs the same visuals in the image's WebKit.
 3. `react-chromium` runs the other scenarios in Chromium, local outside CI.
-4. `react-webkit` runs `reflow.spec.ts`, `accessibility.spec.ts` and `joined-controls.spec.ts` in the image's WebKit.
+4. `react-webkit` runs `reflow.spec.ts`, `focus-and-announcements.spec.ts` and `joined-controls.spec.ts` in the image's WebKit.
 
 `--project` takes names and `*` patterns, such as `--project='*-chromium'` for both Chromium projects, and a project sets its renderer through the `renderer` option, which names the vendor paths. A renderer's own cases are tagged `@react`, and foreign tags are excluded. Untagged behaviour, axe, public hooks and custom elements hold for every renderer.
 
-CI's `e2e.yml` builds each Forge once on arm64, the Rust Forge with every engine's driver, and runs the suite in four shards a leg, each with its own Forge and database, in the image. A pull request labelled `e2e` runs both Forges on PostgreSQL in Chromium, visuals included. The full matrix runs both on PostgreSQL, MySQL, MariaDB and SQLite, with the visuals and WebKit's projects on PostgreSQL alone, since they don't depend on the engine. The shards' blob reports merge into one HTML report, `playwright-report`, each test tagged with its backend and engine.
+CI's `e2e.yml` builds each Forge once on arm64, the Rust Forge with every engine's driver, and runs the suite in four shards a leg, each with its own Forge and database, in the image. A pull request labelled `e2e` runs both Forges on PostgreSQL in Chromium, visuals included. The full matrix runs both on PostgreSQL, MySQL, MariaDB and SQLite, with the visuals, `reflow.spec.ts`, `accessibility.spec.ts` and WebKit's projects on PostgreSQL alone, since they don't depend on the engine. The shards' blob reports merge into one HTML report, `playwright-report`, each test tagged with its backend and engine.
 
 Every engine and browser keeps the same expectations. Accept a collation difference that an engine defines, as `posts-table.spec.ts` does for alphabetical order. Branch on `browserName` where a browser takes other steps, as the toast scene grants WebKit `clipboard-read` alone, since the click writes without `clipboard-write`. With `isMobile` and `hasTouch`, coarse-pointer targets reach the same 44px.
 
@@ -363,7 +363,7 @@ Prefer `getByRole`, `getByLabel` and `getByText`, and use `data-halogen` selecto
 
 ### Visual coverage
 
-Both themes are captured at the touch widths 390 and 768 and the mouse widths 1024, 1280, 1440 and 1920, with compact density at 1440. Before capturing a page, check that every tab, record tabs included, fits its label and stays apart from the next.
+Chromium captures both themes at the touch width 390 and the mouse width 1440, and the compact density at 1440 in light mode. WebKit captures light mode at 390 and 1440.
 
 The visuals cover authentication, the dashboard and top bar, cards, lists and no matches, the subscriber and comment filters, sheets and selection, Create, Edit with its aside and action bar, View, wizards, repeaters and relation managers, and also action modals, sheets, deletion, the command palette, toasts, errors and the collapsed sidebar.
 
@@ -382,9 +382,9 @@ Chromium's baselines live under `__screenshots__/{renderer}/` and WebKit's under
 
 ### Layout and accessibility
 
-`reflow.spec.ts` walks every page the admin and the Vietnamese editor can reach, at all six widths, in both themes and both browsers. It checks the window's overflow, overlapping controls, unexplained clipping, the forms' alignment and the minimum targets of 24px for a mouse and 44px for a coarse pointer, allowing for intended ellipses, clamping and scrolling. The P72 detail tests measure computed styles at 1440px in both densities and at 390px with touch.
+`reflow.spec.ts` walks every page the admin and the Vietnamese editor can reach, at all six widths, in light mode and both browsers. It checks the window's overflow, overlapping controls, tabs that don't hold their labels, unexplained clipping, the forms' alignment and the minimum targets of 24px for a mouse and 44px for a coarse pointer, allowing for intended ellipses, clamping and scrolling. The P72 detail tests measure computed styles at 1440px in both densities and at 390px with touch, in both themes for the comfortable density.
 
-`accessibility.spec.ts` runs axe over each kind of page and overlay in both themes. It also checks non-text contrast, focus through visits, saves, dialogs and deletes, the mouse and touch target sizes and reduced motion.
+`accessibility.spec.ts` runs axe over each kind of page and overlay in both themes, in Chromium. It also checks non-text contrast, the mouse and touch target sizes and reduced motion. `focus-and-announcements.spec.ts` checks the focus through visits, saves, dialogs and deletes, in both browsers.
 
 ### Isolation and diagnostics
 
