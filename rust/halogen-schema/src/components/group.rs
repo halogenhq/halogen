@@ -4,6 +4,7 @@ use super::{ColumnSpan, Responsive, is_false};
 use crate::{Component, Expr, Operation};
 
 /// Lays out components in its own columns, without any chrome: one unless `columns` sets more.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
@@ -24,7 +25,6 @@ pub struct Group {
     pub visibility: Visibility,
     /// `false` when the group keeps the fixed width of an aside in its `Flex` row, rather than
     /// taking the room that the row leaves.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grow: Option<bool>,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
     /// otherwise, from the `sm` container size up.
@@ -39,6 +39,7 @@ builtin!(Group);
 /// Where a component that writes nothing itself, such as a layout, is shown: the pages that hide
 /// it, and the expressions over the form's values that show or hide it. Its fields carry them too, so
 /// that a field it hides submits nothing. A layout whose every component hides hides too.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Visibility {
@@ -46,10 +47,8 @@ pub struct Visibility {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
     /// Shows the component only while the expression holds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<Expr>,
     /// Hides the component while the expression holds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_when: Option<Expr>,
 }
 

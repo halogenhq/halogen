@@ -7,13 +7,13 @@ use crate::Component;
 /// control over two fields, the two [`DateTimePicker`](super::DateTimePicker)s of its `children`, each
 /// of which writes its own column as a picker does. Its fields carry its expressions too, so that a
 /// range it hides submits neither of them.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DateRangePicker {
     /// The label of the range, which names its group of inputs.
     pub label: String,
     /// Text shown under the inputs.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
     /// How many of its parent's grid columns the range spans.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]

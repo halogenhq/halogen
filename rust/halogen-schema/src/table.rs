@@ -9,6 +9,7 @@ use crate::{
 };
 
 /// The list page of a resource.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Table {
@@ -23,10 +24,8 @@ pub struct Table {
     /// The actions in the table's header, such as create.
     pub header_actions: Vec<ActionItem>,
     /// Refreshes the records as they change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
     /// The sort of a list whose query asks for none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_sort: Option<DefaultSort>,
     /// The levels of the default sort after `defaultSort`, which order the records that it orders
     /// alike, in turn.
@@ -42,14 +41,11 @@ pub struct Table {
     /// The labels that the search input's default placeholder names, in order, when they aren't
     /// those of the columns marked `searchable`: the table also searches model columns that no
     /// column shows, or, empty, it searches through a method of the resource's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_labels: Option<Vec<String>>,
     /// The search input's placeholder, in the place of the default that names the searched columns.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_placeholder: Option<String>,
     /// How long the search input waits after the last keystroke before it searches, in
     /// milliseconds: 500 without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_debounce: Option<u64>,
     /// Whether the search input searches only as it loses the focus or the user presses Enter,
     /// rather than as the user types.
@@ -63,18 +59,14 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<TableGroup>,
     /// The group of a list whose query names none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_group: Option<DefaultSort>,
     /// The tab that is open until the user opens another, rather than the first.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_tab: Option<String>,
     /// The import that writes the list's records from a CSV file, which the built-in `import` action
     /// opens wherever the resource places it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub importer: Option<Importer>,
     /// The export of the list's records, or of the selected ones, which the built-in `export`
     /// action's dialog chooses the columns and the kind of file of.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exporter: Option<Exporter>,
     /// The page sizes that the per-page selector offers, the only ones a request may ask for.
     #[serde(default)]
@@ -102,7 +94,6 @@ pub struct Table {
     pub extreme_pagination_links: bool,
     /// The most records that the list counts: past it, the total reads as this many and more, and
     /// the list has no last page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub count_limit: Option<u64>,
     /// Whether the list pages by cursor and loads the next page as its end scrolls into view, the
     /// records of each joining those above them.
@@ -128,13 +119,10 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_saved_views: bool,
     /// How dense the rows are until the viewer chooses, compact without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub density: Option<TableDensity>,
     /// Where the column manager opens, a dropdown without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column_manager_layout: Option<ColumnManagerLayout>,
     /// How many columns the column manager lists the table's columns in, one without it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub column_manager_columns: Option<u8>,
     /// The tabs above the list, each of which keeps the records it matches. The `tab` query string
     /// names the open one, and the first is open without it.
@@ -151,44 +139,34 @@ pub struct Table {
     /// Whether the filters wait for an Apply button rather than filtering the list as each changes.
     /// Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
     /// don't.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defer_filters: Option<bool>,
     /// How wide the filters' popover or modal is at most, set on every table: unless the table sets a
     /// width, `sm` for a popover and `lg` for a modal. The filters' columns follow the width it
     /// leaves them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters_form_width: Option<Width>,
     /// How tall the filters' popover or modal grows before it scrolls, a CSS length such as `32rem`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters_form_max_height: Option<String>,
     /// How the filters form lays the filters out in grids and sections, by name. The filters that
     /// no part names follow them, in the form's own columns.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub filters_form_schema: Vec<FiltersFormComponent>,
     /// What the list says when it has no records at all, rather than none that match.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_heading: Option<String>,
     /// The text under the empty state's heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_description: Option<String>,
     /// The icon of the empty state.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_icon: Option<Icon>,
     /// How often the list reloads its records, in milliseconds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
     /// Whether the list offers its viewer to pause and resume the polling, which the browser keeps
     /// per user.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub polling_toggle: bool,
     /// Where the row actions show, after the other columns without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_actions_position: Option<RecordActionsPosition>,
     /// The heading above the table.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading: Option<String>,
     /// The text under the table's heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Whether every other row is tinted, which helps the eye follow a wide row.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -205,7 +183,6 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns_layout: Vec<ColumnLayout>,
     /// How many cards of the columns layout show side by side at each size of their container, one without it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_grid: Option<Responsive<u8>>,
     /// The headings over groups of the columns.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -222,16 +199,13 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub empty_state_actions: Vec<String>,
     /// A host's component in the place of the empty state.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_component: Option<EmptyStateComponent>,
     /// What a click on a row does: it opens the row's URL without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_click: Option<RecordClick>,
     /// Whether a row's URL opens in a new tab.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub open_record_url_in_new_tab: bool,
     /// What an expanded row shows of its record, whose entries load as the row expands.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expansion: Option<Infolist>,
     /// Whether expanding a row collapses the one expanded before.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -283,6 +257,7 @@ pub struct ExportColumn {
 }
 
 /// A column that an import writes, which the dialog maps to a column of the file.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportColumn {
@@ -297,11 +272,11 @@ pub struct ImportColumn {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guesses: Vec<String>,
     /// The value that the example CSV file shows for the column.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub example: Option<String>,
 }
 
 /// A tab above a list, which keeps the records that its filters match.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableTab {
@@ -310,13 +285,11 @@ pub struct TableTab {
     /// The tab's text.
     pub label: String,
     /// The icon before the tab's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub badge_count: bool,
     /// The color of the tab's badge, gray without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge_color: Option<Color>,
 }
 
@@ -429,6 +402,7 @@ pub struct Live {
 ///
 /// The model is open so that plugins can add columns. Halogen's own are a [`crate::BuiltinColumn`], with
 /// typed props, which converts into this.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Column {
@@ -451,28 +425,22 @@ pub struct Column {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub toggled_hidden_by_default: bool,
     /// How the header and the cells align their content. It defaults to the start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     /// The column's CSS width, as in `"1%"` or `"12rem"`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
     /// The size of the table's container from which the column shows. Below it, the column is hidden.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_from: Option<ContainerSize>,
     /// Text shown on hover or focus of the header.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
     /// Whether the header wraps onto more lines rather than widen the column.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub wrap_header: bool,
     /// Where the cells' content sits within the height of their rows. It defaults to the middle.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vertical_alignment: Option<VerticalAlignment>,
     /// Whether the column takes the width that the others leave, in the table and in a split.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub grow: bool,
     /// The place the column takes on a record's card, or none to leave it off the card.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card: Option<CardRole>,
     /// The renderer's own props, by their camelCase names.
     #[serde(flatten)]

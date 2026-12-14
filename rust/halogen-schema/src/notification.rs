@@ -6,30 +6,25 @@ use serde_json::Value;
 use crate::{Action, Color, Icon};
 
 /// A message shown to the user as a toast, such as "Saved.", or kept in their notifications.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Notification {
     /// The notification's heading.
     pub title: String,
     /// The text under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
     /// The body as HTML, which the server rendered from Markdown and sanitized, instead of `body`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_html: Option<String>,
     /// How the notification shows: its color and icon.
     pub status: Status,
     /// The color that tints the notification's background, which has none unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The icon beside the title, instead of the status's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The icon's color, which defaults to the status's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_color: Option<Color>,
     /// How long the toast shows, which defaults to the renderer's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration: Option<NotificationDuration>,
     /// The links under the body, such as "View" for the record that the notification is about.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -132,6 +127,7 @@ impl<'de> Deserialize<'de> for NotificationDuration {
 }
 
 /// A notification that a user keeps in their notifications until they remove it.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseNotification {
@@ -140,7 +136,6 @@ pub struct DatabaseNotification {
     /// What the notification says.
     pub notification: Notification,
     /// When the user read it, as an RFC 3339 timestamp, or none while it is unread.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_at: Option<String>,
     /// When it was sent, as an RFC 3339 timestamp.
     pub created_at: String,

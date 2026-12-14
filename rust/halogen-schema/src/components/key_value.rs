@@ -4,6 +4,7 @@ use super::FieldBase;
 use super::repeater::{allowed, is_allowed};
 
 /// An editor of pairs of text, one row per key. The wire carries them as a JSON object of strings.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValue {
@@ -11,16 +12,12 @@ pub struct KeyValue {
     #[serde(flatten)]
     pub field: FieldBase,
     /// The heading of the keys' column. The renderer's default is the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_label: Option<String>,
     /// The heading of the values' column. The renderer's default is the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_label: Option<String>,
     /// Text shown in an empty key input.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_placeholder: Option<String>,
     /// Text shown in an empty value input.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_placeholder: Option<String>,
     /// Whether the user may add rows.
     #[serde(default = "allowed", skip_serializing_if = "is_allowed")]

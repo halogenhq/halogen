@@ -5,16 +5,15 @@ use crate::{Component, Icon};
 
 /// A titled group of components, which the user can collapse when it is `collapsible`. Its
 /// components are laid out in its own `columns`, or else like the form's.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Section {
     /// The section's heading.
     pub heading: String,
     /// The text under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The icon before the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The columns that the section lays its components out in. Without them, it lays them out in
     /// its form's or infolist's.
@@ -51,7 +50,6 @@ pub struct Section {
     pub column_order: Responsive<i16>,
     /// The key of an infolist's lazy section, whose entries' states the View page loads as the prop
     /// `lazyEntries.<key>` once the section becomes visible.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lazy: Option<String>,
     /// The actions in the section's header, beside its heading: a form section's form actions, or
     /// an infolist section's record actions with their states on the record.
@@ -65,7 +63,6 @@ pub struct Section {
     pub visibility: Visibility,
     /// `false` when the section keeps the fixed width of an aside in its `Flex` row, rather than
     /// taking the room that the row leaves.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grow: Option<bool>,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
     /// otherwise, from the `sm` container size up.

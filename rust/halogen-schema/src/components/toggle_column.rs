@@ -5,6 +5,7 @@ use crate::{Color, Icon};
 
 /// A column whose cell is an on/off switch that writes the record's boolean column, through the
 /// column-update endpoint, as it is flipped.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleColumn {
@@ -12,16 +13,12 @@ pub struct ToggleColumn {
     #[serde(flatten)]
     pub column: ColumnBase,
     /// The icon in the switch's thumb while it is on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_icon: Option<Icon>,
     /// The icon in the switch's thumb while it is off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_icon: Option<Icon>,
     /// The switch's color while it is on. It defaults to `primary`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_color: Option<Color>,
     /// The switch's color while it is off. It defaults to `gray`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_color: Option<Color>,
     /// Whether the cell shows the new value only once the server saved it, rather than at once.
     #[serde(default, skip_serializing_if = "is_false")]

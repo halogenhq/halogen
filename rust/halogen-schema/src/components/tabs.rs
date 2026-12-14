@@ -6,6 +6,7 @@ use crate::{Color, Component, Icon};
 /// Tabs that show one of their `Tab`s' components at a time, with the tabs listed above them, or
 /// beside them when `vertical`. The page keeps the open tab's `key` in the `tab` query string, and
 /// marks each tab whose fields have errors.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tabs {
@@ -14,7 +15,6 @@ pub struct Tabs {
     #[serde(default, skip_serializing_if = "is_false")]
     pub vertical: bool,
     /// The `key` of the tab that opens when the URL names none. It defaults to the first.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_tab: Option<String>,
     /// Whether the tabs and their content sit in a box of their own.
     #[serde(default = "contained", skip_serializing_if = "is_contained")]
@@ -72,6 +72,7 @@ builtin!(Tabs);
 
 /// One tab of [`Tabs`], whose components are laid out in its own `columns`, or else like the
 /// form's.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tab {
@@ -80,17 +81,13 @@ pub struct Tab {
     /// The tab's text.
     pub label: String,
     /// The icon before the tab's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The badge after the tab's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<String>,
     /// The field whose number of items the badge after the tab's text shows, as the user changes
     /// it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge_count: Option<String>,
     /// The badge's color. It defaults to gray.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge_color: Option<Color>,
     /// The columns that the tab lays its components out in. Without them, it lays them out in its
     /// form's.

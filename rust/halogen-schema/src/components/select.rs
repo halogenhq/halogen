@@ -4,6 +4,7 @@ use super::{FieldBase, is_false};
 use crate::Icon;
 
 /// A choice among options, or among the records of a related model.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Select {
@@ -37,62 +38,47 @@ pub struct Select {
     #[serde(default, skip_serializing_if = "is_false")]
     pub multiple: bool,
     /// The fewest options that a multiple select takes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_items: Option<u32>,
     /// The most options that a multiple select takes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// The relationship whose related records are the options, when the field edits one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
     /// The fields whose values the options depend on, which the renderer loads them for from the
     /// field-options endpoint.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options_from: Option<OptionsFrom>,
     /// Whether the server finds the options as the user types, from the field-options endpoint's
     /// `?search=`, rather than the select holding them.
     #[serde(default, skip_serializing_if = "is_false")]
     pub search_results: bool,
     /// How long, in milliseconds, the user's typing pauses before a search goes to the server.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_debounce: Option<u32>,
     /// The text shown while the first options load, in place of the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loading_message: Option<String>,
     /// The text shown while a search runs, in place of the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searching_message: Option<String>,
     /// The text shown when a search finds no option, in place of the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_search_results_message: Option<String>,
     /// The text shown when there is no option to choose at all, in place of the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_options_message: Option<String>,
     /// The text that invites the user to type, shown while the search is empty, in place of the
     /// catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search_prompt: Option<String>,
     /// Whether the user can't go back to no choice once one is made, even on a nullable column.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_selectable_placeholder: bool,
     /// The side that the list opens on. Without one, it opens below, or above where there is no room
     /// below.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<SelectPosition>,
     /// Whether an option's label that is wider than the list is cut short rather than wrapped.
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_option_label_wrapping: bool,
     /// Text shown before the select.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
     /// Text shown after the select.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
     /// An icon shown before the select, after the prefix.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix_icon: Option<Icon>,
     /// An icon shown after the select, before the suffix.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_icon: Option<Icon>,
     /// Whether the user orders the chosen options of a multiple select, which the field writes in
     /// that order.
@@ -142,6 +128,7 @@ pub struct OptionGroup {
 }
 
 /// One option of a [`Select`]. The value is the text the browser sends for it.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SelectOption {
     /// The value that the field submits.
@@ -149,16 +136,12 @@ pub struct SelectOption {
     /// The option's text.
     pub label: String,
     /// A line under the label that says more of the option.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// The icon before the label.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The URL of the image before the label, such as a person's avatar.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
     /// The value of the option that this one sits under in a tree, or none at the tree's root.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
 }
 
@@ -191,6 +174,7 @@ pub struct Relationship {
 /// The modal of a [`Select`]'s option form: the form of the related resource that creates a record
 /// to choose, or edits the chosen one, as the user may see it, which the field's option-form
 /// endpoint serves.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OptionForm {
@@ -212,7 +196,6 @@ pub struct OptionForm {
     pub record: Option<Option<serde_json::Value>>,
     /// The route key of the record that the form edits, which its file fields upload for, or none
     /// for a create.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_key: Option<String>,
     /// The labels of the records that the edited record's relationship fields have chosen.
     #[serde(default)]

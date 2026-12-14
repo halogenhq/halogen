@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// A user's AI access as one page shows it: their tokens and connected clients, with New token on
 /// their own profile, and Revoke wherever the page shows it.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiAccessState {
@@ -15,23 +16,21 @@ pub struct AiAccessState {
     pub clients: Vec<AiClientItem>,
     /// The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
     /// None in a panel that keeps no personal access tokens, whose page lists no tokens.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tokens_url: Option<String>,
     /// The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a
     /// panel without an OAuth server, whose page lists no clients.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clients_url: Option<String>,
     /// Whether the page is the user's own, rather than a user's View page that an admin sees.
     pub is_own: bool,
     /// What New token offers: none where the page shows another user's access, or the panel keeps
     /// no personal access tokens.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_token: Option<NewAccessTokenOptions>,
     /// The panel's MCP server, which a client connects to with a token.
     pub mcp_url: String,
 }
 
 /// A personal access token as the account page lists it, without its plain text or its hash.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AccessTokenItem {
@@ -44,7 +43,6 @@ pub struct AccessTokenItem {
     /// When it was created, as an RFC 3339 instant.
     pub created_at: String,
     /// When it last authenticated a request, to the minute.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<String>,
     /// When it stops working.
     pub expires_at: String,
@@ -55,6 +53,7 @@ pub struct AccessTokenItem {
 
 /// An AI client that the user connected through OAuth, or that their organization's identity
 /// provider granted access.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiClientItem {
@@ -63,33 +62,29 @@ pub struct AiClientItem {
     /// The client's name, from its metadata.
     pub name: String,
     /// The host that the client's metadata names, such as `claude.ai`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
     /// The URL of the client's logo.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logo_url: Option<String>,
     /// What the client may do.
     pub grant: AiGrantSummary,
     /// The identity provider that granted the access, for a connection that the organization
     /// manages, or none for the user's own consent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issuer: Option<String>,
     /// When the user, or the identity provider, first granted it access, as an RFC 3339 instant.
     pub connected_at: String,
     /// When it last called the panel.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<String>,
 }
 
 /// What a credential's grant lets a client do, as a list shows it: its scopes, and the resources
 /// they cover.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AiGrantSummary {
     /// The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
     pub scopes: Vec<String>,
     /// The labels of the resources that the scopes cover, or none for every resource of the panel.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resources: Option<Vec<String>>,
 }
 

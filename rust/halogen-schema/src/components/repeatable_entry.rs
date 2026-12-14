@@ -7,6 +7,7 @@ use crate::Component;
 /// that a relation relates, or each item of a list column. The record carries, under its `name`, the
 /// [`EntryStates`](super::EntryStates) of the children for each item, in order. With `table`, the
 /// items are the rows of a table, whose cells are the children.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepeatableEntry {
@@ -25,11 +26,11 @@ pub struct RepeatableEntry {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table: Vec<RepeatableEntryColumn>,
     /// `false` when the items show without the card around each of them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contained: Option<bool>,
 }
 
 /// A column of a [`RepeatableEntry`]'s table, which heads the cells of one of its children.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepeatableEntryColumn {
@@ -42,10 +43,8 @@ pub struct RepeatableEntryColumn {
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap_header: bool,
     /// How the header and its cells align. It defaults to the start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     /// The column's width, as a CSS length such as `12rem`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
 }
 

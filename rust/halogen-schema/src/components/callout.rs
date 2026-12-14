@@ -5,23 +5,20 @@ use crate::{Color, Icon, Status};
 
 /// A notice among a form's components, such as a warning about what saving does, with actions of
 /// its own. It writes nothing.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Callout {
     /// The callout's heading.
     pub heading: String,
     /// The text under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// What kind of notice it is, which gives it its color and icon, and which screen readers
     /// announce before the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<Status>,
     /// The icon beside the text. It defaults to the status's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The color of the notice. It defaults to the status's, or else to `gray`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// How many of its parent's grid columns the callout spans. It defaults to all of them.
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]

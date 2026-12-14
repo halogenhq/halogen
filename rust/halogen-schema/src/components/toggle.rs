@@ -4,6 +4,7 @@ use super::{FieldBase, is_false};
 use crate::{Color, Icon};
 
 /// An on/off switch.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Toggle {
@@ -11,16 +12,12 @@ pub struct Toggle {
     #[serde(flatten)]
     pub field: FieldBase,
     /// The icon in the switch's thumb while it is on.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_icon: Option<Icon>,
     /// The icon in the switch's thumb while it is off.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_icon: Option<Icon>,
     /// The switch's color while it is on. It defaults to `primary`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_color: Option<Color>,
     /// The switch's color while it is off. It defaults to `gray`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_color: Option<Color>,
     /// Whether the label sits beside the switch, rather than above it as other fields' labels do.
     #[serde(default = "inline", skip_serializing_if = "is_inline")]

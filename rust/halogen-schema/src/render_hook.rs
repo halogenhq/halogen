@@ -118,6 +118,7 @@ pub enum RenderHook {
 
 /// A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
 /// the pages it renders on.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RenderHookComponent {
@@ -130,7 +131,6 @@ pub struct RenderHookComponent {
     pub props: Value,
     /// The key of the component's props in the optional shared prop `renderHookProps`, which the
     /// page asks for once the component shows, when each visit computes them for the user on the page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub props_key: Option<String>,
     /// The slugs of the resources on whose pages it renders, or every page's when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

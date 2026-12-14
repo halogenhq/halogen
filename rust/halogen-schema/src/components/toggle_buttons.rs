@@ -7,6 +7,7 @@ use crate::{ActionSize, Color, Icon};
 
 /// A choice among options shown as buttons, each with its own color and icon. On a list column it
 /// chooses several.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleButtons {
@@ -41,7 +42,6 @@ pub struct ToggleButtons {
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub columns: Responsive<u8>,
     /// The order the buttons fill the columns in. It defaults to across, row by row.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_direction: Option<GridDirection>,
     /// The values of the options whose buttons show but can't be pressed, which the server refuses
     /// too.
@@ -51,7 +51,6 @@ pub struct ToggleButtons {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tooltips: BTreeMap<String, String>,
     /// The buttons' size. It defaults to a form control's, `md`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<ActionSize>,
     /// Whether the buttons show their icons alone, each named by its label and explained by its
     /// tooltip.

@@ -21,34 +21,30 @@ pub struct FormStatePatch {
 
 /// What a live field's `after_state_updated` changed in how the page shows one field. A key that it
 /// left out keeps what the schema and the field's expressions show.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FieldPatch {
     /// The options that the select offers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Vec<SelectOption>>,
     /// Whether the page hides the field.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
     /// Whether the page shows the field required.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required: Option<bool>,
     /// Whether the page shows the field disabled.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled: Option<bool>,
 }
 
 /// What a form action that ran on the server answers: what it changed in the form, which the form
 /// merges as a live field's patch, and the toast it shows and the page it leads to, if any.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FormActionResult {
     /// What the action changed in the form.
     #[serde(flatten)]
     pub patch: FormStatePatch,
     /// The toast to show.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notification: Option<Notification>,
     /// The page to go to, which the form leaves as an unsaved form is left.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub redirect: Option<String>,
 }
 

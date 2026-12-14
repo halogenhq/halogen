@@ -14,6 +14,7 @@ use crate::Icon;
 /// `customBlock` node with `id` and `config`), whose form and preview the server gives under the
 /// field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
 /// tag is a `<span data-type="mergeTag" data-id="{name}">` (a `mergeTag` node with `id`).
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditor {
@@ -32,7 +33,6 @@ pub struct RichEditor {
     /// The MIME types of the images the user may attach. The server checks each upload's content.
     pub file_attachments_accepted_file_types: Vec<String>,
     /// The largest image the user may attach, in kilobytes of 1,024 bytes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_attachments_max_size: Option<u32>,
     /// Whether the toolbar scrolls away with the content rather than staying at the top of the view
     /// while the editor is in it.
@@ -43,10 +43,8 @@ pub struct RichEditor {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub floating_toolbars: BTreeMap<String, Vec<RichEditorTool>>,
     /// The editor's least height, a CSS length, `10rem` unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_height: Option<String>,
     /// The editor's greatest height, a CSS length, past which its content scrolls.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_height: Option<String>,
     /// Whether the user resizes an image by its handles, which stores its width and height.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -89,6 +87,7 @@ builtin!(RichEditor);
 /// values answers its config and preview ([`RichEditorBlockPreview`]). A `POST` to
 /// `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
 /// preview without the form's rules.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RichEditorBlock {
@@ -97,7 +96,6 @@ pub struct RichEditorBlock {
     /// What the custom blocks tool and the block's frame call it.
     pub label: String,
     /// The icon beside its label in the custom blocks tool.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
 }
 
@@ -199,6 +197,7 @@ impl From<ToolbarButtonGroup> for RichEditorToolbarItem {
 
 /// A dropdown of the toolbar, as Filament's `ToolbarButtonGroup`: a trigger that shows the icon of
 /// its active tool, or `icon`, and opens its tools.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolbarButtonGroup {
@@ -207,7 +206,6 @@ pub struct ToolbarButtonGroup {
     /// The tools that the dropdown holds.
     pub tools: Vec<RichEditorTool>,
     /// The trigger's icon, which stays as the active tool changes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether the dropdown lists its tools by their labels beside their icons.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -215,6 +213,7 @@ pub struct ToolbarButtonGroup {
 }
 
 /// A color of the text color tool, stored as the text's `data-color`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextColor {
@@ -222,7 +221,6 @@ pub struct TextColor {
     pub name: String,
     /// What the tool names the color, or for one of the default colors, which the panel names in
     /// its own words, nothing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The CSS color in light mode.
     pub color: String,

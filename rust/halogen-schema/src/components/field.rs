@@ -7,6 +7,7 @@ use super::{Responsive, is_false, present};
 use crate::{Action, Color, Expr, Icon, Operation};
 
 /// The props every built-in field has.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldBase {
@@ -41,30 +42,22 @@ pub struct FieldBase {
     #[serde(default, skip_serializing_if = "is_false")]
     pub read_only: bool,
     /// Text shown in the empty input.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
     /// Text shown under the input.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
     /// HTML shown under the input in place of `helperText`, which the server rendered from Markdown
     /// and sanitized.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text_html: Option<String>,
     /// A short note beside the label.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
     /// HTML beside the label in place of `hint`, which the server rendered from Markdown and
     /// sanitized.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint_html: Option<String>,
     /// The color of the hint and its icon.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint_color: Option<Color>,
     /// The icon beside the hint.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint_icon: Option<Icon>,
     /// The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint_icon_tooltip: Option<String>,
     /// Whether the label is only read out to screen readers.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -91,30 +84,24 @@ pub struct FieldBase {
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_order: Responsive<i16>,
     /// The value the create page starts with, which may be `null`.
-    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    #[serde(default, deserialize_with = "present")]
     pub default: Option<Value>,
     /// Whether a policy decides who sees the field (`visible_for`): the page then tells no other user
     /// about it, such as by the focus that a user shows on it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub visible_to: bool,
     /// Shows the field only while the expression holds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<Expr>,
     /// Hides the field while the expression holds.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_when: Option<Expr>,
     /// Requires a value while the expression holds, on top of `required` and `requiredOn`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub required_when: Option<Expr>,
     /// Disables the field while the expression holds. A disabled field submits nothing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled_when: Option<Expr>,
     /// Fills the field from another field's value as the user types it, until the user edits this one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub derive_from: Option<DeriveFrom>,
     /// Sends the form's state to the server when the field changes, whose `after_state_updated`
     /// answers with what it changed in the form.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<LiveField>,
     /// Whether the server validates the field once the user leaves it after changing it, through a
     /// Precognition request that names it alone, so its error shows before the form is submitted.
@@ -132,6 +119,7 @@ pub struct FieldBase {
 }
 
 /// What a field shows in one of its slots: after its label, or under its input.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum FieldSlot {
@@ -139,16 +127,12 @@ pub enum FieldSlot {
     #[serde(rename_all = "camelCase")]
     Text {
         /// The text.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
         /// HTML in place of `text`, which the server rendered from Markdown and sanitized.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         html: Option<String>,
         /// The icon before the text.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         icon: Option<Icon>,
         /// The color of the text and its icon.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         color: Option<Color>,
     },
     /// How many characters the field's value holds, out of its `maxLength` when it has one, as the
@@ -159,13 +143,13 @@ pub enum FieldSlot {
 /// An action that a form shows beside a field or among its components. Without a `transform`, it runs
 /// on the server at `{form}/form-actions/{name}` with the form's state as the browser holds it, and
 /// answers with what it changed. With one, the browser runs the transform alone, without a request.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FormAction {
     /// The action's trigger and its confirmation.
     #[serde(flatten)]
     pub action: Action,
     /// What the action does in the browser alone.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform: Option<FormTransform>,
 }
 
@@ -192,6 +176,7 @@ pub enum FormTransform {
 
 /// When a live field sends the form's state: as its value changes, unless it waits for the user to
 /// leave it or to stop typing.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveField {
@@ -199,7 +184,6 @@ pub struct LiveField {
     #[serde(default, skip_serializing_if = "is_false")]
     pub on_blur: bool,
     /// How many milliseconds it waits after the last change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub debounce: Option<u32>,
 }
 

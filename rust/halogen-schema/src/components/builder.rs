@@ -7,6 +7,7 @@ use crate::{Component, Icon, Width};
 /// A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
 /// JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
 /// fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Builder {
@@ -16,16 +17,12 @@ pub struct Builder {
     /// The types of block that the list takes, in the order the renderer offers them.
     pub blocks: Vec<BuilderBlock>,
     /// The fewest blocks the list takes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_items: Option<u32>,
     /// The most blocks the list takes, past which it can't add one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// The label of the button that adds a block. The renderer's default is the catalog's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_action_label: Option<String>,
     /// Where the button that adds a block sits under the list: at its start unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add_action_alignment: Option<Alignment>,
     /// Whether a button between two blocks adds one there.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -55,10 +52,8 @@ pub struct Builder {
     #[serde(default, skip_serializing_if = "is_false")]
     pub collapsed: bool,
     /// The columns that the picker of the types of block lays them out in, one when unset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_picker_columns: Option<Responsive<u8>>,
     /// How wide the picker of the types of block is at most.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_picker_width: Option<Width>,
     /// Whether the picker filters the types of block by label as the user types.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -111,6 +106,7 @@ builtin!(Builder);
 
 /// A type of block of a [`Builder`]: the `type` its blocks carry, and the form of its `children`
 /// that their `data` fills, laid out in its `columns`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuilderBlock {
@@ -119,14 +115,11 @@ pub struct BuilderBlock {
     /// The block's name in the menu that adds one, and on its items.
     pub label: String,
     /// The icon beside the block's name in the picker, and with `blockIcons`, on its items.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The heading of the picker's group that offers the block, none for the blocks that the picker
     /// offers first, under no heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
     /// The most blocks of this type the list takes, past which the picker no longer offers it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// The columns that each block lays its children out in.
     pub columns: Responsive<u8>,

@@ -112,13 +112,13 @@ pub struct SharedProps {
 
 /// One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that
 /// tenant.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TenantItem {
     /// The tenant's name.
     pub name: String,
     /// The tenant's avatar, or none for its initials.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
     /// The page that the user is on, under this tenant, or the tenant's home where that page has no
     /// counterpart, as for a record of the current tenant.
@@ -187,13 +187,14 @@ pub struct FieldFocus {
 }
 
 /// The logged-in user, as every page shares them.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Auth {
     /// The user, or none for a guest.
+    #[serialize_always]
     pub user: Option<PanelUser>,
     /// The impersonation that the user is in, when another user acts as them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub impersonation: Option<Impersonation>,
 }
 
@@ -317,6 +318,7 @@ mod tests {
         });
         let login: AuthLoginProps = serde_json::from_value(props.clone()).unwrap();
         assert_eq!(login.shared.panel.brand_name, "The Forge");
+        assert_eq!(serde_json::to_value(&login.shared.auth).unwrap(), props["auth"]);
         assert_eq!(
             login.request_password_reset_url.flatten().as_deref(),
             Some("/admin/forgot-password")

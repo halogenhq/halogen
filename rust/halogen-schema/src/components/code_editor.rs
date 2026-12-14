@@ -4,6 +4,7 @@ use super::{FieldBase, is_false};
 
 /// An editor of code, which highlights its `language` and keeps the text as written. The wire carries
 /// the text, which the server parses into the column's JSON on a JSON column.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CodeEditor {
@@ -11,7 +12,6 @@ pub struct CodeEditor {
     #[serde(flatten)]
     pub field: FieldBase,
     /// The language that the editor highlights, or none for plain text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<Language>,
     /// Whether the column takes `null`, which the renderer sends for an empty editor.
     #[serde(default, skip_serializing_if = "is_false")]

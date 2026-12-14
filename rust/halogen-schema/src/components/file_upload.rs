@@ -9,6 +9,7 @@ use super::{FieldBase, is_false};
 /// An image may pass through the browser before it uploads: turned upright by its EXIF orientation,
 /// cropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to
 /// `automaticallyResizeToWidth`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileUpload {
@@ -36,22 +37,16 @@ pub struct FileUpload {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accepted_file_types: Vec<String>,
     /// The smallest file the field takes, in kilobytes of 1,024 bytes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_size: Option<u32>,
     /// The largest file the field takes, in kilobytes of 1,024 bytes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_size: Option<u32>,
     /// How many files a list holds at least.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_files: Option<u32>,
     /// How many files a list holds at most.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_files: Option<u32>,
     /// The bounds of an image's width and height, in pixels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_dimensions: Option<ImageDimensions>,
     /// The shape that an image must have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_aspect_ratio: Option<AspectRatio>,
     /// Whether the user crops, turns and flips an image before it uploads.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -64,10 +59,8 @@ pub struct FileUpload {
     #[serde(default, skip_serializing_if = "is_false")]
     pub circle_cropper: bool,
     /// The shape that the browser crops an image to, about its middle, before it uploads.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub automatically_crop_to: Option<AspectRatio>,
     /// The width that the browser scales a wider image down to before it uploads, in pixels.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub automatically_resize_to_width: Option<u32>,
     /// Whether each stored file offers a link that downloads it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -85,17 +78,14 @@ pub struct FileUpload {
     #[serde(default, skip_serializing_if = "is_false")]
     pub without_pasting: bool,
     /// How the files are laid out: a list, unless set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel_layout: Option<PanelLayout>,
     /// Whether new files join the end of a list rather than its start.
     #[serde(default, skip_serializing_if = "is_false")]
     pub append_files: bool,
     /// How many files of the field upload at once at most; the others wait their turn.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_parallel_uploads: Option<u32>,
     /// The field of the form whose value holds the names that the files had on the user's
     /// computer, by path, which the field shows and downloads them under.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_names_field: Option<String>,
 }
 
@@ -121,20 +111,17 @@ impl AspectRatio {
 }
 
 /// The bounds of an image's width and height, in pixels, each optional.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageDimensions {
     /// How wide the image is at least.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_width: Option<u32>,
     /// How wide the image is at most.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_width: Option<u32>,
     /// How tall the image is at least.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_height: Option<u32>,
     /// How tall the image is at most.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_height: Option<u32>,
 }
 

@@ -4,14 +4,13 @@ use crate::components::is_false;
 use crate::{Action, Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationGroup {
     /// The group's heading, or none for the items without a group.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The icon that stands for the group in a sidebar collapsed to its icons, as the one menu of its items.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// Whether the user can collapse the group.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -24,6 +23,7 @@ pub struct NavigationGroup {
 }
 
 /// A link of the panel's sidebar, such as a resource's list.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationItem {
@@ -32,22 +32,18 @@ pub struct NavigationItem {
     /// Where the link leads.
     pub url: String,
     /// The icon before the link's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The icon in place of `icon` while the item is active.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_icon: Option<Icon>,
     /// The item is active on the pages whose URL, path and query string, matches this pattern, in
     /// which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
     pub active_pattern: String,
     /// The item's place in its group, lowest first. Items without one follow, in the panel's order.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<i32>,
     /// Whether the link opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_open_url_in_new_tab: bool,
     /// Refreshes the badge as records change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<Live>,
     /// The items under this one, in order, which the navigation nests below it. A child has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -57,16 +53,15 @@ pub struct NavigationItem {
 /// A short text, such as a count, beside a navigation item's label or on the corner of an action's
 /// trigger. The navigation's badges load after the page, as the optional prop `navigationBadges`,
 /// keyed by the items' URLs.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavigationBadge {
     /// The badge's text.
     pub label: String,
     /// The badge's color, `primary` when it has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// What the badge counts, which a tooltip shows and assistive technology reads with the item.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
 }
 
@@ -113,6 +108,7 @@ pub enum ScreenSize {
 
 /// The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
 /// this user.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sidebar {
@@ -120,16 +116,13 @@ pub struct Sidebar {
     #[serde(default, skip_serializing_if = "SidebarCollapsible::is_icon")]
     pub collapsible: SidebarCollapsible,
     /// Its width, a CSS length such as `18rem`, or the renderer's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
     /// Its width collapsed to its icons, a CSS length, or the renderer's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collapsed_width: Option<String>,
     /// Whether the user collapsed it, as the `sidebar_state` cookie keeps it across their visits.
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_collapsed: bool,
     /// The breakpoint below which it opens over the page, or the renderer's, `lg`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub breakpoint: Option<ScreenSize>,
 }
 
@@ -191,25 +184,22 @@ impl UserMenuPosition {
 
 /// An item of the user menu: a link, such as to the user's profile, or an action that runs for the
 /// user, such as clearing their drafts, which posts to `{panel}/user-menu/actions/{name}`.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItem {
     /// The item's text.
     pub label: String,
     /// Where the link leads, for a link.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// Whether the link opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_open_url_in_new_tab: bool,
     /// The action that the item runs, for an action, with its modal.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<Action>,
     /// The icon before the item's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The item's color, such as `danger` for one that deletes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
 }
 
@@ -245,26 +235,26 @@ pub enum Density {
 }
 
 /// A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Breadcrumb {
     /// The page's name.
     pub title: String,
     /// The page's URL, or none for a page that the user may not open.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
 }
 
 /// An item of a sub-navigation: one of a record's pages that the user may open, such as its View page,
 /// its edit page, a page of its own or a page of its related records, or one of a cluster's members
 /// that the user may open, a resource's list or a page.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubNavigationItem {
     /// The item's text.
     pub label: String,
     /// The icon before the item's text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The page's URL.
     pub url: String,

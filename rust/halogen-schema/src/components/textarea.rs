@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{FieldBase, is_false};
 
 /// A multi-line text input.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Textarea {
@@ -13,19 +14,15 @@ pub struct Textarea {
     #[serde(default, skip_serializing_if = "is_false")]
     pub nullable: bool,
     /// The most characters the value may have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<usize>,
     /// The fewest characters the value may have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_length: Option<usize>,
     /// How many lines of text the input shows. It defaults to the browser's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<u32>,
     /// Whether the input grows with its text.
     #[serde(default, skip_serializing_if = "is_false")]
     pub autosize: bool,
     /// How many characters wide the input is. Without it, the input fills its column.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cols: Option<u32>,
     /// Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
     #[serde(default, skip_serializing_if = "is_false")]

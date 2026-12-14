@@ -131,6 +131,7 @@ impl QueryOperator {
 
 /// A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
 /// for its value.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FilterIndicator {
@@ -141,7 +142,6 @@ pub struct FilterIndicator {
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub removable: bool,
     /// The field of the filter's form that removing the chip clears.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
 }
 
@@ -193,16 +193,15 @@ pub struct FiltersFormGrid {
 }
 
 /// A section of a table's filters, under a heading.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FiltersFormSection {
     /// The section's heading.
     pub heading: String,
     /// The text under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// How many columns the filters take at each size of their container, one without it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<Responsive<u8>>,
     /// Whether the heading folds the section away.
     #[serde(default, skip_serializing_if = "components::is_false")]

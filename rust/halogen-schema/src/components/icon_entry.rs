@@ -5,6 +5,7 @@ use crate::{Color, Icon};
 
 /// An entry that shows its value as an icon, as an [`IconColumn`](super::IconColumn) does: a check
 /// or a cross for a `bool`, or the icon that `icons` names for the value.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IconEntry {
@@ -15,16 +16,12 @@ pub struct IconEntry {
     #[serde(default, skip_serializing_if = "is_false")]
     pub boolean: bool,
     /// The icon of `true`. It defaults to a check.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub true_icon: Option<Icon>,
     /// The icon of `false`. It defaults to a cross.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub false_icon: Option<Icon>,
     /// The color of `true`. It defaults to success.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub true_color: Option<Color>,
     /// The color of `false`. It defaults to danger.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub false_color: Option<Color>,
     /// The icons of the values, unless the entry is `boolean`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -40,7 +37,6 @@ pub struct IconEntry {
     #[serde(default, skip_serializing_if = "is_false")]
     pub icon_only: bool,
     /// The size of the icons. It defaults to large.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<IconSize>,
     /// Whether the icons of a list wrap onto more lines, rather than staying on one.
     #[serde(default, skip_serializing_if = "is_false")]

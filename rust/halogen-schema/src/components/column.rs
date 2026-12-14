@@ -5,6 +5,7 @@ use super::{Alignment, ContainerSize, VerticalAlignment, is_false};
 use crate::{Color, Icon};
 
 /// The props every built-in column has.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnBase {
@@ -25,22 +26,17 @@ pub struct ColumnBase {
     #[serde(default, skip_serializing_if = "is_false")]
     pub toggled_hidden_by_default: bool,
     /// How the header and the cells align their content. It defaults to the start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     /// The column's CSS width, as in `"1%"` or `"12rem"`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
     /// The size of the table's container from which the column shows. Below it, the column is hidden.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_from: Option<ContainerSize>,
     /// Text shown on hover or focus of the header.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
     /// Whether the header wraps onto more lines rather than widen the column.
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap_header: bool,
     /// Where the cells' content sits within the height of their rows. It defaults to the middle.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vertical_alignment: Option<VerticalAlignment>,
     /// Whether the column takes the width that the others leave, in the table and in a split.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -48,7 +44,6 @@ pub struct ColumnBase {
     /// The place the column takes on the card that shows a record where the table's container is
     /// too narrow for its rows. Without one, the card leaves the column out, and the record's page
     /// shows it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card: Option<CardRole>,
 }
 
@@ -74,20 +69,17 @@ pub const CELL_STATES: &str = "$cells";
 /// What a column's closures, such as `tooltip_with` or an editable column's `disabled_with`, give one
 /// record's cell. The list's row carries it under [`CELL_STATES`], and it wins over the column's own
 /// props.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CellState {
     /// The text shown on hover or focus of the cell.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// The color of the cell's value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// The icon of the cell's value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<Icon>,
     /// The text shown, smaller, below the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Whether an editable column's control is disabled in this record's cell, whose write the
     /// server refuses.
@@ -95,10 +87,8 @@ pub struct CellState {
     pub disabled: bool,
     /// The words of the cell's value where the column's own options don't hold them, as the title
     /// of the related record that a relationship select column's value keys.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The URL that the cell's value links to, in place of the row's link.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
 }
 

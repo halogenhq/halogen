@@ -8,6 +8,7 @@ use crate::{Action, Operation, RecordActionState};
 
 /// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
 /// record carries the value under its `name`, and [`EntryStates`] its URL.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryBase {
@@ -25,16 +26,12 @@ pub struct EntryBase {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hidden_on: Vec<Operation>,
     /// Text shown when the entry has no value, as on the create page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
     /// Text shown under the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_text: Option<String>,
     /// Text shown on hover or focus of the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// How the value aligns. It defaults to the start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     /// Whether the entry's URL, when the record gives it one, opens in a new tab.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -49,18 +46,17 @@ pub struct EntryBase {
     #[serde(default, skip_serializing_if = "Responsive::is_empty")]
     pub column_order: Responsive<i16>,
     /// The action whose button follows the value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_action: Option<Box<EntryAction>>,
 }
 
 /// An action that an entry shows beside its value, with what it is on the record that the page shows.
 /// The View page receives its state; anywhere else, it has none, and the action doesn't show.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct EntryAction {
     /// The action, as the user may see it.
     pub action: Action,
     /// What the action is on the record. None when the record hides it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<RecordActionState>,
 }
 

@@ -56,6 +56,7 @@ pub struct CustomEntry {
 
 /// A table column whose cells a component of the host's asset module renders, as [`CustomField`]
 /// is a field.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomColumn {
@@ -65,10 +66,8 @@ pub struct CustomColumn {
     #[serde(flatten)]
     pub column: ColumnBase,
     /// The text shown on hover or focus of each cell.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tooltip: Option<String>,
     /// The record's attribute whose value shows below each cell's, smaller and muted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Always [`Custom::Column`].
     pub custom: Custom,

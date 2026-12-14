@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 use crate::{ActionItem, Breadcrumb, Responsive, Table, Version, Width, components};
 
 /// A model managed by a panel.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Resource {
@@ -20,18 +21,15 @@ pub struct Resource {
     /// The column whose value identifies a record in the resource's URLs, such as `id` or `slug`.
     pub record_route_key_name: String,
     /// The attribute that names a record in titles and messages, when the resource has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_title_attribute: Option<String>,
     /// The create and edit form.
     pub form: Form,
     /// What the View page shows of a record, when the resource has an infolist, rather than its
     /// form read-only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub infolist: Option<Infolist>,
     /// The list page's table.
     pub table: Table,
     /// How wide the content of the resource's pages is at most, or the panel's `maxContentWidth`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_content_width: Option<Width>,
     /// Whether the create and edit pages keep the form's buttons in a bar at the bottom of the
     /// window, which says whether the form has unsaved changes.
@@ -39,7 +37,6 @@ pub struct Resource {
     pub form_actions_are_sticky: bool,
     /// How many milliseconds the edit page waits after the user's last change before it saves the
     /// form on its own, when the resource autosaves.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub autosave: Option<u32>,
     /// The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
     /// and its parent record. A nested resource's `slug` is then its path under the panel, below its
@@ -56,20 +53,17 @@ pub const RECORD_TITLE: &str = "$title";
 /// What a page shows above its content in place of its defaults, each part that is set: the title
 /// of the browser's tab, the heading, which follows the title unless set, the line under the
 /// heading, and the page's own breadcrumb, the last.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageHeading {
     /// The title of the browser's tab, and the heading unless the heading is set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// The page's heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heading: Option<String>,
     /// The line under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subheading: Option<String>,
     /// The last breadcrumb, which names the page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub breadcrumb: Option<String>,
 }
 
@@ -82,6 +76,7 @@ impl PageHeading {
 
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
 /// layouts, which it submits when it has a submit handler, and the actions in its header.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Page {
@@ -92,7 +87,6 @@ pub struct Page {
     /// The page's heading and title.
     pub title: String,
     /// The line under the page's heading, when it has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subheading: Option<String>,
     /// The page's form, of fields, entries and layouts.
     pub form: Form,
@@ -101,21 +95,19 @@ pub struct Page {
     pub has_submit: bool,
     /// The label of the form's submit button, which says what submitting does: "Save changes" when
     /// the page sets none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub submit_label: Option<String>,
     /// Why the user may not submit the page's form, which shows above the form, read-only and without
     /// its submit button, when the page submits but its `authorize_submit` denies the user.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub submit_denial: Option<String>,
     /// The actions in the page's header, which run on no record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<ActionItem>,
     /// How wide the page's content is at most, or the panel's `maxContentWidth`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_content_width: Option<Width>,
 }
 
 /// The create and edit form of a resource.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Form {
@@ -123,7 +115,6 @@ pub struct Form {
     /// its `columnSpan`.
     pub columns: Responsive<u8>,
     /// How wide the form is at most. Without it, the form fills the page's content width.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_width: Option<Width>,
     /// Whether the form lists the headings of its sections that show above them, as links that
     /// jump to each one.

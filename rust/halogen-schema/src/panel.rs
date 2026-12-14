@@ -9,6 +9,7 @@ use crate::{
 };
 
 /// The panel shared with every page.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Panel {
@@ -19,16 +20,12 @@ pub struct Panel {
     /// The panel's name, which the sidebar and the page titles show.
     pub brand_name: String,
     /// The logo shown instead of the brand name, whose text alternative is the brand name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo: Option<String>,
     /// The logo shown in dark mode instead of `brandLogo`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dark_mode_brand_logo: Option<String>,
     /// The logo's height, a CSS length such as `2rem`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo_height: Option<String>,
     /// The logo that the sidebar shows collapsed to its icons, such as a square mark.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo_collapsed: Option<String>,
     /// The user attribute that the login form asks for, such as `email`.
     pub login_field: String,
@@ -72,7 +69,6 @@ pub struct Panel {
     #[serde(default, skip_serializing_if = "SubNavigationPosition::is_start")]
     pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_menu: Option<UserMenu>,
     /// The theme of a user who hasn't chosen one, the system's unless set.
     #[serde(default, skip_serializing_if = "ThemeMode::is_system")]
@@ -104,19 +100,15 @@ pub struct Panel {
     /// How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over
     /// Reverb: the lists then refresh as their records change, and the user's notifications reach
     /// each panel they have open.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub broadcasting: Option<props::Broadcasting>,
     /// The users' notifications, when the panel keeps them: the bell in the header shows the prop
     /// `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
     /// scroll prop `databaseNotifications`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database_notifications: Option<DatabaseNotifications>,
     /// The global search, when the panel searches its resources' records: the command palette then
     /// searches them as the user types, from the top bar's search field or a key binding.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub global_search: Option<GlobalSearch>,
     /// Where a guest logs in, which the error page links to. Only a guest receives it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_url: Option<String>,
     /// Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
     /// path: a panel without a home dashboard has no Dashboard item then. `Some(None)`, in a panel that
@@ -132,10 +124,8 @@ pub struct Panel {
     pub without_breadcrumbs: bool,
     /// How wide the pages' content is at most, unless a resource or a page sets its own, or the
     /// renderer's width, `7xl`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_content_width: Option<Width>,
     /// How wide the login pages' content is at most, or the renderer's width, `sm`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simple_page_max_content_width: Option<Width>,
     /// The panel's own wording of the toast of a request that failed outside a page, by status, such
     /// as a save that the server refused with a `413` before the panel saw it. The renderer words the
@@ -164,27 +154,26 @@ pub struct Panel {
 }
 
 /// The current tenant of a panel with tenants, such as the publication whose posts the page lists.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PanelTenant {
     /// The tenant's name, such as "The Forge".
     pub name: String,
     /// The tenant's avatar, or none for its initials.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
     /// The line above the name, such as "Current publication".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// The tenant's home in the panel, which tells it apart from the user's other tenants.
     pub url: String,
     /// The tenant menu, at the top of the sidebar, or none in a panel without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub menu: Option<TenantMenu>,
 }
 
 /// The tenant menu: the user's other tenants, which the optional shared prop `tenants` holds once the
 /// menu opens, then the host's items and the links to the tenant's profile, its billing and the
 /// registration of a new tenant, each when the panel has it.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TenantMenu {
@@ -197,13 +186,10 @@ pub struct TenantMenu {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<MenuItem>,
     /// The link to the tenant's profile page, for a user who may edit the tenant.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<MenuItem>,
     /// The link to the tenant's billing, in a panel with a billing provider.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub billing: Option<MenuItem>,
     /// The link to the page that registers a new tenant, for a user who may create one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registration: Option<MenuItem>,
 }
 
@@ -234,22 +220,22 @@ mod by_status {
 }
 
 /// The wording of the toast of a failed request.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorNotification {
     /// The toast's heading.
     pub title: String,
     /// The text under the heading.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
 }
 
 /// How the panel shows the users' notifications.
+#[serde_with::skip_serializing_none]
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseNotifications {
     /// How often the bell reloads the unread count, in milliseconds, or never without one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
     /// Where the bell sits, in the header unless set.
     #[serde(default, skip_serializing_if = "DatabaseNotificationsPosition::is_topbar")]
