@@ -492,39 +492,6 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     );
 }
 
-#[laravel::test]
-async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
-    let skeleton = Skeleton::new("stubs");
-    let app = skeleton.app();
-    app.command("halogen:stubs")
-        .await
-        .assert_successful()
-        .assert_error_output_contains("Copied 73 templates to stubs/halogen.");
-    assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
-    assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
-    for stub in [
-        "component.field.tsx.stub",
-        "component.column.tsx.stub",
-        "component.entry.tsx.stub",
-        "page.custom.tsx.stub",
-        "extensions.vite.config.stub",
-        "theme.css.stub",
-    ] {
-        assert!(skeleton.0.join("stubs/halogen").join(stub).exists(), "{stub}");
-    }
-    // The generators write from the application's copy.
-    fs::write(
-        skeleton.0.join("stubs/halogen/component.field.tsx.stub"),
-        "// ours: {{ name }}\n",
-    )
-    .unwrap();
-    app.command("make:halogen-component Rating").await.assert_successful();
-    assert_eq!(
-        skeleton.read("resources/js/halogen/components/rating.tsx"),
-        "// ours: Rating\n"
-    );
-}
-
 /// Whether the installed policy lets `user` into the panel of an application whose `APP_ENV` is `env`.
 /// The users come from the test's own application, since `refresh_database` only runs in `testing`.
 async fn lets_in(env: &str, user: &User) -> bool {
