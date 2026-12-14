@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/str"
 
-	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/internal/names"
 )
 
 // MakeResource is make:halogen-resource, which writes a resource over a
@@ -109,14 +109,14 @@ func (m *MakeResource) make(ctx context.Context, c *console.Console, base, model
 		return err
 	}
 	function := str.Plural(modelName)
-	labels := halogen.NewLabels(modelName)
+	labels := names.LabelsOf(modelName)
 	data := map[string]any{
 		"Package":  m.dir,
 		"Module":   module,
 		"Model":    modelName,
 		"Function": function,
-		"Label":    labels.ModelLabel,
-		"Plural":   labels.PluralModelLabel,
+		"Label":    labels.Model,
+		"Plural":   labels.Plural,
 		"Slug":     labels.Slug,
 		"Fields":   []string{},
 		"Columns":  []string{`table.NewTextColumn(&p.ID).Label("ID").Sortable()`},

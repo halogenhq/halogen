@@ -8,6 +8,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/safeurl"
 )
 
@@ -67,7 +68,7 @@ func (p *Panel[U]) globalSearchProblems() []error {
 	var ids []string
 	for _, provider := range p.searchProviders() {
 		id := provider.ID()
-		if !IsKebab(id) {
+		if !names.IsKebab(id) {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's global search provider ID %q isn't in kebab case, such as help-center", p.id, id))
 		}
 		if slices.Contains(ids, id) {

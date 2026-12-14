@@ -13,12 +13,9 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
-
-// nestedSlugs are the second segments of a record's own paths, which a
-// nested resource's slug would answer in their place.
-var nestedSlugs = []string{"create", "edit", "columns", "fields", "actions", "action-downloads", "relations", "discussion", "access-tokens", "ai-clients"}
 
 // nesting is where a nested resource's records live: under a record of its
 // parent resource, whose key their belongs-to relationship holds. Bound to
@@ -130,7 +127,7 @@ func (p *Panel[U]) nestedProblems(resource AnyResource, owner string) []error {
 	} else if parentOf(parent) != nil {
 		problems = append(problems, fmt.Errorf("halogen: %s nests under the %s resource, which nests under another: nest it under a resource of the panel's own", owner, parent.Labels().Slug))
 	}
-	if slices.Contains(nestedSlugs, slug) {
+	if names.IsRecordSegment(slug) {
 		problems = append(problems, fmt.Errorf("halogen: %s has the slug %s, which a record's own path takes under its parent: give it another with Slug", owner, slug))
 	}
 	for _, other := range p.resources {

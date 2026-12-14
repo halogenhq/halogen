@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"halogenhq.dev/halogen/internal/names"
 )
 
 // The panel's boot report: every problem of its configuration, joined, which
@@ -12,17 +14,6 @@ import (
 // fails when it starts rather than on a request. The resources' and the
 // render hooks' problems are found as the panel checks them; what a setter
 // finds as it runs, such as a plugin added twice, is noted at once.
-
-// reservedSlugs are the first segments of the panel's own paths, beside its
-// login page's, which a resource's or a page's slug would answer in their
-// place: the panel's routes that exist, and those that the Rust edition's
-// panel has, which the Go edition takes as it ports them.
-var reservedSlugs = []string{
-	"register", "logout", "auth", "email-change", "impersonation", "uploads", "verify-email", "password",
-	"confirm-password", "database-notifications", "multi-factor-authentication", "queued-runs",
-	"global-search", activitySlug, "mcp", "oauth", "access-tokens", "ai-clients", "locale", "broadcasting",
-	"user-menu", "tenant-menu", "csp-reports", "ready",
-}
 
 // bootChecks is what the panel's setters found wrong as they ran, and the
 // plugins they installed, with what each added.
@@ -142,7 +133,7 @@ func (p *Panel[U]) slugProblems(resources [][2]string) []error {
 		taken = append(taken, [2]string{slug, owner})
 	}
 	for _, entry := range taken {
-		if first := firstSegment(entry[0]); slices.Contains(p.accountSlugs(), first) || slices.Contains(reservedSlugs, first) {
+		if first := firstSegment(entry[0]); slices.Contains(p.accountSlugs(), first) || names.IsReserved(first) {
 			problems = append(problems, fmt.Errorf("halogen: %s has the slug %s, one of the panel's own paths, whose routes would answer in its place: give it another", entry[1], entry[0]))
 		}
 	}

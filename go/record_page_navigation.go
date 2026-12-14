@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -116,7 +117,7 @@ func (r *Resource[M, U]) subNavigationProblems() []error {
 				continue
 			}
 			key = item.relation.name()
-			if slices.Contains(nestedSlugs, key) {
+			if names.IsRecordSegment(key) {
 				problems = append(problems, "its relation page uses a reserved slug: "+key)
 			}
 		case item.page != nil:

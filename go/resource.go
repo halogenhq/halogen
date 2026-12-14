@@ -22,6 +22,7 @@ import (
 	accounts "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -194,7 +195,7 @@ type columnRules[M any] struct {
 
 // NewResource returns the resource of the model M for the users of type U.
 func NewResource[M any, U auth.Authenticatable]() *Resource[M, U] {
-	return &Resource[M, U]{labels: NewLabels(bind.TypeName(reflect.TypeFor[M]()))}
+	return &Resource[M, U]{labels: labelsOf(bind.TypeName(reflect.TypeFor[M]()))}
 }
 
 // Slug sets the segment of the resource's URLs, in kebab case, such as
@@ -946,8 +947,8 @@ func (r *Resource[M, U]) boot() []error {
 		}
 		r.columnRules[field.Column] = append(r.columnRules[field.Column], extra.rules)
 	}
-	if !IsKebab(r.labels.Slug) {
-		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, Kebab(r.labels.Slug)))
+	if !names.IsKebab(r.labels.Slug) {
+		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: set one with Slug, such as %q", r.labels.Slug, names.Kebab(r.labels.Slug)))
 	}
 	if r.labels.catalog.model != nil && !r.pluralSet {
 		problems = append(problems, errors.New("its model label from a catalog derives no plural: give PluralModelLabel too"))

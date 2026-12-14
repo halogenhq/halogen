@@ -10,8 +10,8 @@ import (
 
 	"go.laravel.com/webtest"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -139,7 +139,7 @@ func widgetName[W any]() string {
 		return named.Name()
 	}
 
-	return halogen.Kebab(bind.TypeName(reflect.TypeFor[W]()))
+	return names.Kebab(bind.TypeName(reflect.TypeFor[W]()))
 }
 
 // widgetNames returns the names of the widgets that the page lists: its

@@ -7,8 +7,8 @@ import (
 
 	"go.laravel.com/auth"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -83,7 +83,7 @@ func (a *URLAction[M]) OpenURLInNewTab() *URLAction[M] {
 
 // BindAction binds the action over its resource.
 func (a *URLAction[M]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
-	name := halogen.Kebab(a.labelText)
+	name := names.Kebab(a.labelText)
 	if err := checkTarget[M, any](bind.ActionTarget{Model: target.Model}, name); err != nil {
 		return bind.ActionItem{}, err
 	}
@@ -180,7 +180,7 @@ func (a *ResourceURLAction[U]) OpenURLInNewTab() *ResourceURLAction[U] {
 
 // BindAction binds the action over its resource, whose users are U.
 func (a *ResourceURLAction[U]) BindAction(target bind.ActionTarget) (bind.ActionItem, error) {
-	name := halogen.Kebab(a.labelText)
+	name := names.Kebab(a.labelText)
 	if err := checkTarget[struct{}, U](bind.ActionTarget{User: target.User}, name); err != nil {
 		return bind.ActionItem{}, err
 	}

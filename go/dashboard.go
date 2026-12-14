@@ -23,6 +23,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -255,8 +256,8 @@ func (d *Dashboard[U, F]) boot() error {
 	if d.in != nil && d.isHome() {
 		problems = append(problems, fmt.Errorf("a home dashboard cannot join a cluster"))
 	}
-	if d.slug != "" && !IsKebab(d.slug) {
-		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, Kebab(d.slug)))
+	if d.slug != "" && !names.IsKebab(d.slug) {
+		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case, such as %q", d.slug, names.Kebab(d.slug)))
 	}
 	if d.columns.Default != nil && *d.columns.Default < 1 {
 		problems = append(problems, fmt.Errorf("its grid has %d columns: give Columns one or more", *d.columns.Default))

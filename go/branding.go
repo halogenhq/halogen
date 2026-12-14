@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/vite"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -308,7 +309,7 @@ func (c *Colors) Register(name, color string) *Colors {
 	case slices.Contains(builtinColors, name):
 		c.problems = append(c.problems, fmt.Errorf("the color %s is one of the panel's own: set it with its own setter, such as %s", name, strings.ToUpper(name[:1])+name[1:]))
 		return c
-	case !IsKebab(name):
+	case !names.IsKebab(name):
 		c.problems = append(c.problems, fmt.Errorf("the color name %q isn't in kebab case: use lowercase letters and digits between single dashes, such as teal", name))
 		return c
 	}

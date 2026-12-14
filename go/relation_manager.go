@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -338,7 +339,7 @@ func (m *RelationManager[O, R, U]) user() reflect.Type {
 func (m *RelationManager[O, R, U]) tab() schema.RelationManagerTab {
 	label := m.label
 	if label == "" {
-		label = Headline(m.resolved.Name)
+		label = names.Headline(m.resolved.Name)
 	}
 
 	return schema.RelationManagerTab{Name: m.resolved.Name, Label: label, Icon: m.icon}
@@ -728,7 +729,7 @@ type RelationGroup struct {
 // by the contract's naming rule, as "Writing work" is writing-work, holding
 // managers.
 func NewRelationGroup(label string, managers ...RelationManagerItem) *RelationGroup {
-	return &RelationGroup{name: Kebab(label), label: label, managers: managers}
+	return &RelationGroup{name: names.Kebab(label), label: label, managers: managers}
 }
 
 // Icon sets the icon before the text of the group's tab.

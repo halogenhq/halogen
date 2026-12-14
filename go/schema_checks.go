@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -127,7 +128,7 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 			name, custom := strings.CutPrefix(color, "custom:")
 			switch {
 			case !custom || slices.Contains(registered, name):
-			case !IsKebab(name):
+			case !names.IsKebab(name):
 				problems = append(problems, fmt.Errorf("halogen: %s names the color %s, whose name isn't in kebab case: name it with schema.CustomColor, such as schema.CustomColor(\"teal\")", declared.owner, color))
 			default:
 				problems = append(problems, fmt.Errorf("halogen: %s names the color %s, which the panel doesn't register: add it to the panel's colors, as NewColors().Register(%q, \"#0d9488\")", declared.owner, name, name))
@@ -136,7 +137,7 @@ func (p *Panel[U]) schemaProblems(booted map[AnyResource]bool) []error {
 		for _, icon := range slices.Sorted(maps.Keys(icons)) {
 			name, custom := strings.CutPrefix(icon, "custom:")
 			switch {
-			case custom && !IsKebab(name):
+			case custom && !names.IsKebab(name):
 				problems = append(problems, fmt.Errorf("halogen: %s names the custom icon %q, whose name isn't in kebab case: name it with schema.CustomIcon, such as schema.CustomIcon(\"shop-mark\")", declared.owner, name))
 			case !custom && !slices.Contains(lucide, icon):
 				problems = append(problems, fmt.Errorf("halogen: %s names the icon %q, which isn't one of Lucide %s's: use a name that lucide.dev lists, or register a custom icon and name it with schema.CustomIcon", declared.owner, icon, schema.LucideVersion))

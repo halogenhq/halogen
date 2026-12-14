@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/internal/markdown"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/safeurl"
 	"halogenhq.dev/halogen/schema"
 )
@@ -215,7 +216,7 @@ type NotificationAction struct {
 // naming rule from it, which URL points somewhere or RunURL runs on the
 // server.
 func NewNotificationAction(label string) *NotificationAction {
-	return &NotificationAction{action: schema.Action{Name: Kebab(label), Label: label}}
+	return &NotificationAction{action: schema.Action{Name: names.Kebab(label), Label: label}}
 }
 
 // Label sets the action's label in place of the one that named it, which

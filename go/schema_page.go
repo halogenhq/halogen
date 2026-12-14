@@ -22,6 +22,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -96,7 +97,7 @@ type pageNavigation struct {
 func NewPage[D any, U auth.Authenticatable, T i18n.Words](title T, access func() auth.Ability[U]) *Page[D, U] {
 	words, label := wordsOf(title)
 
-	return &Page[D, U]{title: words, titleLabel: label, slug: Kebab(words), access: access}
+	return &Page[D, U]{title: words, titleLabel: label, slug: names.Kebab(words), access: access}
 }
 
 // Slug serves the page at slug under the panel, in place of its title's.
@@ -296,8 +297,8 @@ func (pg *Page[D, U]) boot() error {
 	if pg.title == "" {
 		problems = append(problems, errors.New("halogen: a schema page has no title: give NewPage one"))
 	}
-	if !IsKebab(pg.slug) {
-		problems = append(problems, fmt.Errorf("halogen: the %q page's slug %q isn't in kebab case: set one with Slug, such as %q", pg.title, pg.slug, Kebab(pg.slug)))
+	if !names.IsKebab(pg.slug) {
+		problems = append(problems, fmt.Errorf("halogen: the %q page's slug %q isn't in kebab case: set one with Slug, such as %q", pg.title, pg.slug, names.Kebab(pg.slug)))
 	}
 	if pg.access == nil {
 		problems = append(problems, fmt.Errorf("halogen: the %s page has no access ability: give NewPage the ability that lets a user open it", pg.slug))
@@ -752,7 +753,7 @@ func (p *Panel[U]) Profile(page PanelPage[U]) *Panel[U] {
 // panel's own paths takes.
 func (p *Panel[U]) pageProblems() []error {
 	var problems []error
-	taken := append([]string{"logout", "uploads", "password", "user-menu", "database-notifications", "broadcasting", "verify-email"}, p.accountSlugs()...)
+	taken := p.accountSlugs()
 	for _, resource := range p.resources {
 		taken = append(taken, resource.Labels().Slug)
 	}
@@ -760,7 +761,9 @@ func (p *Panel[U]) pageProblems() []error {
 		if err := page.boot(); err != nil {
 			problems = append(problems, err)
 		}
-		if slices.Contains(taken, page.pageSlug()) {
+		// The page that registers a tenant answers the panel's own path new.
+		own := page == p.tenantOptions.registration && page.pageSlug() == "new"
+		if !own && names.IsReserved(page.pageSlug()) || slices.Contains(taken, page.pageSlug()) {
 			problems = append(problems, fmt.Errorf("halogen: the %s page's slug is taken by a resource, another page or the panel's own path: give it another with Slug", page.pageSlug()))
 		}
 		taken = append(taken, page.pageSlug())

@@ -14,6 +14,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	factors "halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -190,7 +191,7 @@ func AssertPluginConforms[U auth.Authenticatable](t testing.TB, panel *halogen.P
 		if !slices.ContainsFunc(plugin.Modules, func(module halogen.InstalledModule) bool { return slices.Contains(module.Components, props.Component) }) {
 			continue
 		}
-		name := halogen.Kebab(props.Component) + ".schema.json"
+		name := names.Kebab(props.Component) + ".schema.json"
 		described, err := fs.ReadFile(schemas, name)
 		if err != nil {
 			t.Errorf("the %s plugin's component %s has no %s among its schemas: %v", id, props.Component, name, err)

@@ -7,6 +7,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -105,7 +106,7 @@ func (p *Panel[U]) install(plugin Plugin[U]) {
 		}
 		return
 	}
-	if !IsKebab(id) {
+	if !names.IsKebab(id) {
 		p.checks.problem(fmt.Errorf("the plugin %s's ID %q isn't in kebab case: use lowercase letters and digits between single dashes, such as redirects", name, id))
 		return
 	}

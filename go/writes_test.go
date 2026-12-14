@@ -70,7 +70,7 @@ func stories(t *testing.T, configure func(inputs map[string]*bind.Input)) *Resou
 	}
 	configure(byColumn)
 
-	return &Resource[story, storyUser]{inputs: inputs, labels: NewLabels("Story")}
+	return &Resource[story, storyUser]{inputs: inputs, labels: labelsOf("Story")}
 }
 
 // submit returns a request that sends body as JSON.

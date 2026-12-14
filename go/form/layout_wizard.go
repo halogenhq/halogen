@@ -8,6 +8,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -202,7 +203,7 @@ func (s *Step) AfterValidation(hook func(ctx context.Context, state *State) erro
 }
 
 func (s *Step) key() string {
-	return halogen.Kebab(s.label)
+	return names.Kebab(s.label)
 }
 
 func (s *Step) bindStep(probe *bind.Probe, outer visibility) (schema.Component, []bind.Input, error) {

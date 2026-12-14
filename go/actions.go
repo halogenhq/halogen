@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -158,7 +159,7 @@ func (r *Resource[M, U]) bootActions(probe *bind.Probe, form bind.Form) []error 
 	for _, click := range r.list.ClickActions {
 		action, ok := findActionOf(r.actions.bound[placeRecord], click.Type)
 		if !ok {
-			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, Kebab(bind.TypeName(click.Type))))
+			problems = append(problems, fmt.Errorf("its table's %s column runs the %s action on a click, which isn't among its RecordActions", click.Column, names.Kebab(bind.TypeName(click.Type))))
 			continue
 		}
 		r.declared.Table.Columns = clicking(r.declared.Table.Columns, click.Column, action.Schema.Name)

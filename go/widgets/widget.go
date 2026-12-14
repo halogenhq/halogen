@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -151,7 +152,7 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 		user:    reflect.TypeFor[U](),
 		filters: reflect.TypeFor[F](),
 		bound: bind.Widget{
-			Name:        halogen.Kebab(bind.TypeName(t)),
+			Name:        names.Kebab(bind.TypeName(t)),
 			Type:        t,
 			Component:   content.component(),
 			WhenVisible: content.whenVisible(),
@@ -160,8 +161,8 @@ func New[U, F any, C Content](w Widget[U, F, C]) *Item {
 	}
 	if named, ok := w.(interface{ Name() string }); ok {
 		item.bound.Name = named.Name()
-		if !halogen.IsKebab(item.bound.Name) {
-			item.problems = append(item.problems, fmt.Errorf("the %s widget's name %q isn't in kebab case: give its Name lowercase words and digits between single dashes, such as %q", t.Name(), item.bound.Name, halogen.Kebab(item.bound.Name)))
+		if !names.IsKebab(item.bound.Name) {
+			item.problems = append(item.problems, fmt.Errorf("the %s widget's name %q isn't in kebab case: give its Name lowercase words and digits between single dashes, such as %q", t.Name(), item.bound.Name, names.Kebab(item.bound.Name)))
 		}
 	}
 	if spanned, ok := any(content).(interface {

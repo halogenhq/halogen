@@ -17,6 +17,7 @@ import (
 
 	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -70,7 +71,7 @@ func (p *Panel[U]) bindFactorActions() []error {
 	p.factorActions = map[string][]*bind.Action{}
 	for _, provider := range p.mfa.Providers() {
 		id := provider.ID()
-		if !IsKebab(id) || id == "app" || id == "email" {
+		if !names.IsKebab(id) || id == "app" || id == "email" {
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's multi-factor authentication provider ID %q isn't one of its own in kebab case, such as sms: app and email are the built-in providers'", p.id, id))
 			continue
 		}

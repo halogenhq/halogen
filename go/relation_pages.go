@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -451,7 +452,7 @@ func (mp *managed[U]) headerSchema(r *web.Request) ([]schema.ActionItem, error) 
 			relationship.Preload = new(true)
 		}
 		field := &schema.Select{
-			FieldBase:    schema.FieldBase{Name: linkedField, Label: Title(mp.resource.Labels().In(r).PluralModelLabel), Required: true},
+			FieldBase:    schema.FieldBase{Name: linkedField, Label: names.Title(mp.resource.Labels().In(r).PluralModelLabel), Required: true},
 			Multiple:     new(true),
 			Relationship: relationship,
 		}

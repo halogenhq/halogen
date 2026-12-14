@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -323,8 +324,8 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 	if d.name != "" {
 		name = d.name
 	}
-	if !halogen.IsKebab(name) {
-		return nil, fmt.Errorf("the action's name %q isn't in kebab case: set one with Name, such as %q", name, halogen.Kebab(name))
+	if !names.IsKebab(name) {
+		return nil, fmt.Errorf("the action's name %q isn't in kebab case: set one with Name, such as %q", name, names.Kebab(name))
 	}
 	action := &bind.Action{
 		Schema: schema.Action{
@@ -404,7 +405,7 @@ func (d *Definition[M, I]) bind(name string) (*bind.Action, error) {
 
 // nameOf returns the ID that the naming rule gives the action's type.
 func nameOf(action any) string {
-	return halogen.Kebab(bind.TypeName(TypeOf(action)))
+	return names.Kebab(bind.TypeName(TypeOf(action)))
 }
 
 // TypeOf returns the type of action, a value or a pointer to one, which an

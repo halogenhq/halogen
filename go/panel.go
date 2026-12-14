@@ -18,6 +18,7 @@ import (
 
 	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
@@ -330,7 +331,7 @@ func (p *Panel[U]) viewNamespace() string {
 // resource's included.
 func (p *Panel[U]) problems() []error {
 	var problems []error
-	if !IsKebab(p.id) {
+	if !names.IsKebab(p.id) {
 		problems = append(problems, fmt.Errorf("halogen: the panel's ID %q isn't in kebab case: use lowercase letters and digits between single dashes, such as admin", p.id))
 	}
 	if p.access == nil {

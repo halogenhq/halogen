@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -262,7 +263,7 @@ func (c *RegisteredPage[U]) HeaderActions(items ...ActionItem) *RegisteredPage[U
 func (c *RegisteredPage[U]) Handler[I, O any](handler PageHandler[U, I, O]) *RegisteredPage[U] {
 	name := handler.Name()
 	switch {
-	case !IsKebab(name):
+	case !names.IsKebab(name):
 		c.problems = append(c.problems, fmt.Errorf("its handler name %q isn't one kebab-case path segment", name))
 		return c
 	case name == "actions":
@@ -323,7 +324,7 @@ func (p *Panel[U]) CustomPages(pages ...*RegisteredPage[U]) *Panel[U] {
 // every problem of the page.
 func (c *RegisteredPage[U]) boot() []error {
 	problems := slices.Clone(c.problems)
-	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !IsKebab(segment) }) {
+	if slices.ContainsFunc(strings.Split(c.slug, "/"), func(segment string) bool { return !names.IsKebab(segment) }) {
 		problems = append(problems, fmt.Errorf("its slug %q isn't in kebab case: use lowercase letters and digits between single dashes, such as reports", c.slug))
 	}
 	switch {
