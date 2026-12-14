@@ -13,6 +13,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -258,8 +259,8 @@ func (p *Panel[U]) subNavigation(ctx context.Context, c *Cluster, base, active s
 // sub-navigation, and its items' badges as the deferred subNavigationBadges
 // when one of them has a badge, which the page loads after it shows, and
 // which the writes of the resources whose badges it shows reload in a panel
-// that broadcasts.
-func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.SubNavigationItem, inertia.Props, error) {
+// that broadcasts, or else nil.
+func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]schema.SubNavigationItem, *inertia.Prop, error) {
 	base := p.base(r)
 	items, err := p.subNavigation(r, c, base, path)
 	if err != nil {
@@ -275,18 +276,17 @@ func (p *Panel[U]) clusterProps(r *web.Request, c *Cluster, path string) ([]sche
 			listeners = append(listeners, p.resourceListeners(r, item.resource)...)
 		}
 	}
-	props := inertia.Props{}
-	if badged {
-		badges := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
-			return subNavigationBadges(ctx, items)
-		})
-		if len(listeners) > 0 {
-			badges = live(badges, listeners)
-		}
-		props["subNavigationBadges"] = badges
+	if !badged {
+		return shown, nil, nil
+	}
+	badges := inertia.Defer(func(ctx context.Context) (map[string]schema.NavigationBadge, error) {
+		return subNavigationBadges(ctx, items)
+	})
+	if len(listeners) > 0 {
+		badges = live(badges, listeners)
 	}
 
-	return shown, props, nil
+	return shown, badges, nil
 }
 
 // subNavigationBadges returns the badges of items that show one, by their
@@ -381,20 +381,13 @@ func (d *Dashboard[U, F]) Cluster(c *Cluster) *Dashboard[U, F] {
 
 func (d *Dashboard[U, F]) cluster() *Cluster { return d.in }
 
-func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *Panel[U], page schema.DashboardProps, lazy inertia.Props) *web.Response {
+func (d *Dashboard[U, F]) renderDashboard(r *web.Request, p *Panel[U], page pages.Dashboard, widgets inertia.Props) *web.Response {
 	if d.in != nil {
-		items, badges, err := p.clusterProps(r, d.in, d.in.path(d.slug))
-		if err != nil {
+		var err error
+		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, d.in, d.in.path(d.slug)); err != nil {
 			return web.Fail(err)
 		}
-		page.SubNavigation = items
 		page.Breadcrumbs = []schema.Breadcrumb{d.in.crumb(r, p.base(r)), {Title: message(r, d.title, d.titleKey)}}
-		if lazy == nil {
-			lazy = inertia.Props{}
-		}
-		for name, value := range badges {
-			lazy[name] = value
-		}
 	}
-	return render(pageDashboard, page, lazy)
+	return pages.Render(page, widgets)
 }

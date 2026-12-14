@@ -154,13 +154,14 @@ func (pg *resourcePages[U]) boundTo(manager relationManaging, related AnyResourc
 // with the page when the manager is eager or the URL's relation opens its
 // tab, and otherwise when a partial reload asks for it, as the tab does
 // once it shows. The prop binds the manager again whenever it resolves. The
-// tabs' badges are one deferred prop, relationManagerBadges.
-func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, error) {
+// tabs' badges are one deferred prop, relationManagerBadges, or nil when no
+// tab has a badge.
+func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page recordPage) ([]schema.RelationManagerTab, inertia.Props, *inertia.Prop, error) {
 	tabs, props := []schema.RelationManagerTab{}, inertia.Props{}
 	open := r.URL.Query().Get(relationQuery)
 	key, err := pg.resource.RouteKey(record)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var badged []relationManaging
 	for _, entry := range pg.registeredManagers() {
@@ -174,7 +175,7 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 		}
 		allowed, err := isAllowed(related.AuthorizeViewAny(r))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if !allowed || !manager.isVisibleFor(record) {
 			continue
@@ -201,27 +202,28 @@ func (pg *resourcePages[U]) managerProps(r *web.Request, record any, page record
 			props[managerPrefix+name] = inertia.Optional(table)
 		}
 	}
-	if len(badged) > 0 {
-		props["relationManagerBadges"] = inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
-			owner, err := pg.owner(r, key, page)
+	if len(badged) == 0 {
+		return tabs, props, nil, nil
+	}
+	badges := inertia.Defer(func(context.Context) (map[string]schema.NavigationBadge, error) {
+		owner, err := pg.owner(r, key, page)
+		if err != nil {
+			return nil, err
+		}
+		badges := map[string]schema.NavigationBadge{}
+		for _, manager := range badged {
+			badge, err := manager.badgeFor(r, owner)
 			if err != nil {
 				return nil, err
 			}
-			badges := map[string]schema.NavigationBadge{}
-			for _, manager := range badged {
-				badge, err := manager.badgeFor(r, owner)
-				if err != nil {
-					return nil, err
-				}
-				if badge != nil {
-					badges[manager.name()] = *badge
-				}
+			if badge != nil {
+				badges[manager.name()] = *badge
 			}
-			return badges, nil
-		})
-	}
+		}
+		return badges, nil
+	})
 
-	return tabs, props, nil
+	return tabs, props, badges, nil
 }
 
 // isCombined reports whether the resource shows its record's form as the

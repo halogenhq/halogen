@@ -262,8 +262,8 @@ func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
 
 // savedViewsProp returns the list's savedViews prop: the user's views of it
 // and those that others share, with whether the user may share theirs, or
-// null for a list without a Views menu.
-func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) any {
+// nil for a list without a Views menu.
+func (pg *resourcePages[U]) savedViewsProp(r *web.Request, table schema.Table) *inertia.Prop {
 	list, ok := pg.resource.(viewedList)
 	if pg.panel.savedViews == nil || !ok || deref(table.WithoutSavedViews) {
 		return nil

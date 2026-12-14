@@ -4,7 +4,10 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/webtest"
@@ -115,6 +118,37 @@ func AssertActionHalted(t testing.TB, response *webtest.Response) {
 	if !slices.ContainsFunc(toasts, func(toast schema.Notification) bool { return toast.Status == schema.StatusDanger }) {
 		t.Fatalf("expected the action to halt with a danger toast, but the page shows %s", describeToasts(toasts))
 	}
+}
+
+// ReadPage returns the props of the page that response holds, which pass
+// the contract, read into P, the go/schema type of the page's props with
+// the shared props that it embeds, such as schema.ResourcesIndexProps. It
+// fails t when the page's props are another type's.
+func ReadPage[P any](t testing.TB, response *webtest.Response) P {
+	t.Helper()
+	p := readCheckedPage(t, response)
+	definition, err := PageDefinition(p.Component)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The contract writes OAuth as Oauth.
+	if name := reflect.TypeFor[P]().Name(); !strings.EqualFold(definition[strings.LastIndex(definition, "/")+1:], name) {
+		t.Fatalf("expected a page whose props are %s, but the page is %s", name, p.Component)
+	}
+	own := maps.Clone(p.Props)
+	for _, name := range frameworkProps {
+		delete(own, name)
+	}
+	encoded, err := json.Marshal(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var props P
+	if err := json.Unmarshal(encoded, &props); err != nil {
+		t.Fatalf("the props of the page %s don't read as %T: %v", p.Component, props, err)
+	}
+
+	return props
 }
 
 // readCheckedPage returns the Inertia page that response holds, failing t
