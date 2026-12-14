@@ -345,9 +345,14 @@ pub(super) fn erase_fill<R: ModelResource, I: Input>(name: &str, fill: Fill<R::M
         fill.user_type,
         std::any::type_name::<R::User>(),
     );
-    let fill = fill.fill;
+    let (user_type, fill) = (fill.user_type, fill.fill);
+    let name = name.to_owned();
     Box::new(move |record, user| {
-        let input = fill(record, user).ok_or_else(|| laravel::abort(500))?;
+        let input = fill(record, user).ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the action `{name}`'s `fill` takes a `{user_type}`, not the panel's user"
+            ))
+        })?;
         Ok(serde_json::to_value(input)?)
     })
 }

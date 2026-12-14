@@ -31,6 +31,7 @@ use crate::http::PanelUser;
 use crate::macro_support::{FormActionEntry, FormInput, TimeBudget, form_for, to_wire, written_by};
 use crate::navigation::{Badge, NavigationParent};
 use crate::relation_manager::{ModelQuery, RelationManager};
+use crate::resource::finders::record_object;
 use crate::resource::{
     Abilities, BoxFuture, ErasedRecord, Exposure, FormRecord, IndexRecords, Labels, Narrowing, PageHeaders,
     RecordOptions, SavedRecord, TableActions, TableQuery, Update, edit_attributes, index_attributes, version_token,
@@ -630,10 +631,7 @@ impl<R: StoreResource> StoreParts<R> {
     ) -> laravel::Result<(FormData<R::Model>, StoredFiles)> {
         let form = self.form();
         let stored = match record {
-            Some(record) => match to_json(record)? {
-                Value::Object(stored) => Some(stored),
-                _ => return Err(laravel::abort(500)),
-            },
+            Some(record) => Some(record_object::<R::Model>(to_json(record)?)?),
             None => None,
         };
         let rules = match &self.declaration.rules {
@@ -1204,9 +1202,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
             let schema = parts.schema();
             let current = parts.version(&store, &record, &schema)?;
             let conflict = |record: &R::Model, version: Option<Value>| -> laravel::Result<Update> {
-                let Value::Object(theirs) = parts.edit_record(record, &schema)? else {
-                    return Err(laravel::abort(500));
-                };
+                let theirs = record_object::<R::Model>(parts.edit_record(record, &schema)?)?;
                 Ok(Update::Conflict(schema::Conflict {
                     theirs,
                     version: version.unwrap_or(Value::Null),

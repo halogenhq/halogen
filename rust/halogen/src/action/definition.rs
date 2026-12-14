@@ -66,8 +66,16 @@ impl CountBadge {
             self.user_type,
             type_name::<U>(),
         );
-        let badge = self.badge;
-        Box::new(move |user| badge(user).unwrap_or_else(|| Box::pin(async { Err(laravel::abort(500)) })))
+        let (user_type, badge) = (self.user_type, self.badge);
+        let name = name.to_owned();
+        Box::new(move |user| {
+            badge(user).unwrap_or_else(|| {
+                let error = laravel::Error::msg(format!(
+                    "the action `{name}`'s `count_badge_with` takes a `{user_type}`, not the panel's user"
+                ));
+                Box::pin(async move { Err(error) })
+            })
+        })
     }
 }
 

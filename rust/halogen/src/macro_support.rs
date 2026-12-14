@@ -21,7 +21,7 @@ pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, 
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
 pub use crate::resource::conditions::{FilterColumns, Filtered, TypedLiteral, UntypedLiteral, condition, untyped};
-pub use crate::resource::finders::{finds_every_key, key_value, reaches_nothing, route_key};
+pub use crate::resource::finders::{finds_every_key, key_value, reaches_nothing, record_object, route_key};
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{
@@ -224,8 +224,12 @@ pub async fn form_for<M: 'static, U: PanelUser>(
 /// [`Select::create_option_form_with`](crate::form::Select::create_option_form_with)), as the
 /// `Form` of `M` that a resource of `M` saves it through.
 pub fn form_of<M: 'static>(form: &(dyn Any + Send + Sync)) -> laravel::Result<&Form<M>> {
-    form.downcast_ref::<Form<M>>()
-        .ok_or_else(|| laravel::abort_with(500, "a create option form is a form of another model"))
+    form.downcast_ref::<Form<M>>().ok_or_else(|| {
+        laravel::Error::msg(format!(
+            "the create option form is a form of another model than the `{}` that the resource saves",
+            std::any::type_name::<Form<M>>()
+        ))
+    })
 }
 
 /// The create page's form of `resource` as `user` may see it, as [`form_for`] gives it, starting

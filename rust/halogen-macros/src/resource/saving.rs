@@ -110,7 +110,12 @@ impl Saving {
                 ),
                 (None, None) => (
                     TokenStream::new(),
-                    quote!(::core::result::Result::<(), ::laravel::Error>::Err(::laravel::abort(500))?;),
+                    quote! {
+                        ::core::result::Result::<(), ::laravel::Error>::Err(::laravel::Error::msg(::std::format!(
+                            "{} can't relate the record that its replaced create returns to the owner",
+                            ::core::stringify!(#resource),
+                        )))?;
+                    },
                     false,
                 ),
             },

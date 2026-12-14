@@ -211,13 +211,20 @@ impl RecordOptions {
     }
 
     /// `query`, a query of the related model, as the relationship's `modify_query` narrows it for
-    /// `user`. A query or a user of another type than `modify_query` takes is a `500`.
+    /// `user`. A query or a user of another type than `modify_query` takes is a `500` that names
+    /// both types.
     pub fn modify_query<Q: Send + 'static, U: Send + Sync + 'static>(&self, query: Q, user: &U) -> laravel::Result<Q> {
         let Some(modify) = &self.modify_query else {
             return Ok(query);
         };
         let modified = modify(Box::new(query), user)?;
-        modified.downcast().map(|query| *query).map_err(|_| laravel::abort(500))
+        modified.downcast().map(|query| *query).map_err(|_| {
+            laravel::Error::msg(format!(
+                "the `modify_query` of the relationship titled by `{}` returned another query than a `{}`",
+                self.title,
+                type_name::<Q>()
+            ))
+        })
     }
 
     /// Whether a `modify_query` narrows the records.

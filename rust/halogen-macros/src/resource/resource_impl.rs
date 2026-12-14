@@ -466,8 +466,9 @@ fn form_methods(parts: &ResourceImpl) -> TokenStream {
             &self,
             form: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
         ) -> ::std::vec::Vec<::std::string::String> {
-            let ::core::result::Result::Ok(form) = ::halogen::macro_support::form_of::<ResourceModel>(form) else {
-                return ::std::vec![::std::string::String::from("it is a form of another model")];
+            let form = match ::halogen::macro_support::form_of::<ResourceModel>(form) {
+                ::core::result::Result::Ok(form) => form,
+                ::core::result::Result::Err(error) => return ::std::vec![::std::string::ToString::to_string(&error)],
             };
             let mut problems: ::std::vec::Vec<::std::string::String> = form
                 .fields()
