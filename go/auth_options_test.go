@@ -13,6 +13,8 @@ import (
 	"go.laravel.com/mail"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/auth"
+	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
 )
 
@@ -90,5 +92,19 @@ func TestAccountSlugsAndATimeboxThatCantWorkStopTheBoot(t *testing.T) {
 		if !strings.Contains(message, problem) {
 			t.Errorf("the boot error doesn't say %q:\n%s", problem, message)
 		}
+	}
+}
+
+// nameOnly is a sign-up form without the panel's login field.
+type nameOnly struct {
+	Name string `json:"name"`
+}
+
+func TestASignUpFormWithoutTheLoginFieldStopsTheBoot(t *testing.T) {
+	page := auth.NewRegistration(func(p *nameOnly) *form.Form { return form.New(form.NewTextInput(&p.Name)) },
+		func(context.Context, nameOnly, string) (*reader, error) { return nil, nil })
+	err := halogen.NewPanel("admin", readers()).Renderer(halogentest.NewFixtureRenderer()).Registration(page).Check()
+	if want := "halogen: registration: add the login field email to the registration form"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the boot error %v doesn't say %q", err, want)
 	}
 }

@@ -248,3 +248,19 @@ func TestAResourceInAClusterLivesUnderItsPathAndAnItemLeadsToTheCluster(t *testi
 		t.Errorf("a staffer who may open no member sees %q", got)
 	}
 }
+
+func TestTheBootRefusesAHomeDashboardInAClusterAndTwoClustersAtOneSlug(t *testing.T) {
+	allowed := func(context.Context, *staffer) error { return nil }
+	for want, panel := range map[string]*halogen.Panel[staffer]{
+		"a home dashboard cannot join a cluster": halogen.NewPanel("admin", allowed).
+			Dashboards(halogen.NewDashboard[staffer, struct{}]("").Cluster(halogen.NewCluster("Desk"))),
+		`halogen: the admin panel's clusters "Desk" and "Desk" share the slug "desk": give one another`: halogen.NewPanel("admin", allowed).
+			Resources(lister("articles", anyone).Cluster(halogen.NewCluster("Desk")), lister("redirects", anyone).Cluster(halogen.NewCluster("Desk"))),
+		`halogen: the admin panel's cluster "Desk" has the slug "Desk", which isn't in kebab case: set one with Slug, such as "desk"`: halogen.NewPanel("admin", allowed).
+			Resources(lister("articles", anyone).Cluster(halogen.NewCluster("Desk").Slug("Desk"))),
+	} {
+		if err := panel.Check(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error %v doesn't say %q", err, want)
+		}
+	}
+}

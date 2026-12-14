@@ -2,6 +2,7 @@ package halogen_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -12,6 +13,7 @@ import (
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 )
 
@@ -209,5 +211,28 @@ func TestURLsInAPanelLinkIntoThePanelTheyName(t *testing.T) {
 		AssertProp("props.unregister", `urls: no route is named "halogen.write.posts.post-notes.index"`)
 	if got, err := posts.IndexURLIn(client.Context(), write); err != nil || got != "http://localhost/write/posts" {
 		t.Errorf("outside a request, the portal's posts are at %q, %v", got, err)
+	}
+}
+
+func TestANestedResourceKeepsClearOfARecordsPathsAndCountsUnderItsParent(t *testing.T) {
+	all := func() auth.Ability[staffer] { return func(context.Context, *staffer) error { return nil } }
+	posts := halogen.NewResource[post, staffer]().
+		Policy(halogen.Policy[post, staffer]{ViewAny: all, Create: all, Update: func(*post) auth.Ability[staffer] { return all() }, Delete: func(*post) auth.Ability[staffer] { return all() }}).
+		Table(func(p *post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) })
+	notes := func() *halogen.Resource[postNote, staffer] {
+		return halogen.NewResource[postNote, staffer]().
+			Policy(halogen.Policy[postNote, staffer]{ViewAny: all, Create: all, Update: func(*postNote) auth.Ability[staffer] { return all() }, Delete: func(*postNote) auth.Ability[staffer] { return all() }}).
+			Table(func(n *postNote) *table.Table { return table.New(table.NewTextColumn(&n.Body)) }).
+			ParentResource(posts, func(n *postNote) **post { return &n.Post })
+	}
+	for want, nested := range map[string]*halogen.Resource[postNote, staffer]{
+		"halogen: the admin panel's create resource has the slug create, which a record's own path takes under its parent: give it another with Slug": notes().Slug("create"),
+		"halogen: the admin panel's post-notes resource: a nested resource needs ParentNavigationBadgeFunc instead of NavigationBadgeFunc": notes().
+			NavigationBadgeFunc(func(context.Context, *staffer) (*schema.NavigationBadge, error) { return nil, nil }),
+	} {
+		err := halogen.NewPanel("admin", all()).Renderer(halogentest.NewFixtureRenderer()).Resources(posts, nested).Check()
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the boot error %v doesn't say %q", err, want)
+		}
 	}
 }
