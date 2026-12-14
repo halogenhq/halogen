@@ -146,7 +146,10 @@ pub(super) fn global_search(
     let title = call(
         "global_search_result_title",
         quote!(record),
-        quote!(::halogen::ResourceIdentity::<#user>::record_title(self, record)?),
+        quote!(::halogen::ResourceIdentity::<#user>::record_title(
+            self,
+            &::halogen::ErasedRecord::new(::halogen::ResourceIdentity::<#user>::slug(self), record),
+        )?),
     );
     let details = call(
         "global_search_result_details",
@@ -344,14 +347,15 @@ pub(super) fn global_search(
             else {
                 continue;
             };
-            if !parent.authorization().access(user, owner, ::halogen::RecordAbility::View).await?.allowed() {
+            let erased = ::halogen::ErasedRecord::new(parent.identity().slug(), owner);
+            if !parent.authorization().access(user, &erased, ::halogen::RecordAbility::View).await?.allowed() {
                 continue;
             }
         }
     });
     let page_url = match nested {
-        Some(_) => quote!(nested_record_url(record, &parent_route_key(owner)?, page)?),
-        None => quote!(<#resource as ::halogen::ModelResource>::record_url(record, page)?),
+        Some(_) => quote!(nested_page_url(page, &parent_route_key(owner)?)?),
+        None => quote!(<#resource as ::halogen::ModelResource>::page_url(page)?),
     };
     let body = quote! {
         ::std::boxed::Box::pin(async move {
@@ -381,9 +385,9 @@ pub(super) fn global_search(
                 let can_view = #has_view
                     && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
                 let page = if can_view {
-                    ::halogen::macro_support::RecordPage::View
+                    ::halogen::ResourcePage::View(record)
                 } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
-                    ::halogen::macro_support::RecordPage::Edit
+                    ::halogen::ResourcePage::Edit(record)
                 } else {
                     continue;
                 };
@@ -564,7 +568,7 @@ mod tests {
             "let builder = builder . with (ResourceModel :: meetup)",
             "record . meetup . try_loaded ()",
             "parent . authorization () . access (user , owner , :: halogen :: RecordAbility :: View)",
-            "nested_record_url (record , & parent_route_key (owner) ? , page)",
+            "nested_page_url (page , & parent_route_key (owner) ?)",
         ] {
             assert!(nested.contains(part), "expected `{part}` in {nested}");
         }

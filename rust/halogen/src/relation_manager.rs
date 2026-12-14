@@ -52,7 +52,7 @@ use crate::form::{Form, FormInput, OPTIONS_LIMIT, Operation, has_uploads, item_f
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::panel::AnyPanel;
-use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
+use crate::resource::{BoxFuture, ErasedRecord, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption, names};
 use crate::table::Table;
 use crate::{Badge, Width};
@@ -132,7 +132,7 @@ pub trait ManagesRelation<U>: Send + Sync + 'static {
     /// model is a `500`.
     fn bind<'a>(
         &'a self,
-        owner: Owner,
+        owner: ErasedRecord<'static>,
         related: &'a dyn Resource<U>,
     ) -> laravel::Result<Box<dyn BoundRelation<U> + 'a>>;
 }
@@ -236,34 +236,6 @@ pub fn add_join_rows<M: 'static>(
 pub trait OwnedBy<M> {
     /// The related model, whose records the manager's form writes.
     type Related: 'static;
-}
-
-/// An owner record, with its type erased, which
-/// [`ResourceAuthorization::owner`](crate::ResourceAuthorization::owner) finds and
-/// [`ManagesRelation::bind`] binds a manager to.
-pub struct Owner(Box<dyn Any + Send + Sync>);
-
-impl std::fmt::Debug for Owner {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.debug_struct("Owner").finish_non_exhaustive()
-    }
-}
-
-impl Owner {
-    /// The owner record `record`.
-    pub fn new<M: Send + Sync + 'static>(record: M) -> Self {
-        Self(Box::new(record))
-    }
-
-    /// The record, with its type erased.
-    pub(crate) fn record(&self) -> &(dyn Any + Send + Sync) {
-        &*self.0
-    }
-
-    /// The record, as the model `M`. A record of another model is a `500`.
-    pub fn downcast<M: 'static>(self) -> laravel::Result<M> {
-        self.0.downcast().map(|record| *record).map_err(|_| laravel::abort(500))
-    }
 }
 
 /// The relation manager of work that runs off the request, such as a queued action's run or a queued
@@ -1236,12 +1208,11 @@ mod tests {
             Ok(laravel::auth::Access::allow())
         }
 
-        fn index_url() -> laravel::Result<String> {
-            Ok("/tags".into())
-        }
-
-        fn record_url(_: &Tag, _: crate::resource::RecordPage) -> laravel::Result<String> {
-            Ok("/tags/1".into())
+        fn page_url(page: crate::ResourcePage<'_, Tag>) -> laravel::Result<String> {
+            Ok(match page {
+                crate::ResourcePage::Index | crate::ResourcePage::Create => "/tags".into(),
+                crate::ResourcePage::Edit(_) | crate::ResourcePage::View(_) => "/tags/1".into(),
+            })
         }
 
         async fn delete(_: &(), _: &Tag) -> laravel::Result<()> {
@@ -1302,7 +1273,11 @@ mod tests {
             Box::pin(async { Ok(()) })
         }
 
-        fn bind<'a>(&'a self, _: Owner, _: &'a dyn Resource<()>) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
+        fn bind<'a>(
+            &'a self,
+            _: ErasedRecord<'static>,
+            _: &'a dyn Resource<()>,
+        ) -> laravel::Result<Box<dyn BoundRelation<()> + 'a>> {
             Err(laravel::abort(500))
         }
     }

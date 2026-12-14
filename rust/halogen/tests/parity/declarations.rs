@@ -28,7 +28,7 @@ use halogen::form::{
     AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::macro_support::{Labels, RecordPage};
+use halogen::macro_support::Labels;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
@@ -48,7 +48,7 @@ use halogen::widgets::{
 };
 use halogen::{
     ActionDefinition, ActionResult, Badge, BulkAction, Color, Dashboard, HasLabel, HasOptions, HasRelation, Icon,
-    ModelResource, PanelPage, RecordAbility, RowPatch, SoftDeletes, Status, Width,
+    ModelResource, PanelPage, RecordAbility, ResourcePage, RowPatch, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::db::Json;
@@ -242,12 +242,11 @@ impl ModelResource for Posts {
         Ok(Access::allow())
     }
 
-    fn index_url() -> laravel::Result<String> {
-        Ok("/admin/posts".into())
-    }
-
-    fn record_url(_: &Post, _: RecordPage) -> laravel::Result<String> {
-        Ok("/admin/posts/1".into())
+    fn page_url(page: ResourcePage<'_, Post>) -> laravel::Result<String> {
+        Ok(match page {
+            ResourcePage::Index | ResourcePage::Create => "/admin/posts".into(),
+            ResourcePage::Edit(_) | ResourcePage::View(_) => "/admin/posts/1".into(),
+        })
     }
 
     async fn delete(_: &Editor, _: &Post) -> laravel::Result<()> {
@@ -272,12 +271,11 @@ impl ModelResource for TrashedPosts {
         Ok(Access::allow())
     }
 
-    fn index_url() -> laravel::Result<String> {
-        Ok("/admin/posts".into())
-    }
-
-    fn record_url(_: &Post, _: RecordPage) -> laravel::Result<String> {
-        Ok("/admin/posts/1".into())
+    fn page_url(page: ResourcePage<'_, Post>) -> laravel::Result<String> {
+        Ok(match page {
+            ResourcePage::Index | ResourcePage::Create => "/admin/posts".into(),
+            ResourcePage::Edit(_) | ResourcePage::View(_) => "/admin/posts/1".into(),
+        })
     }
 
     async fn delete(_: &Editor, _: &Post) -> laravel::Result<()> {

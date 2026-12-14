@@ -16,7 +16,6 @@ use super::{AiAccess, Grant, Operation, PersonalAccessToken, Scope};
 use crate::Resource;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
-use crate::resource::RecordPage;
 use crate::resource::key_segment;
 use crate::schema::props::{
     AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, NewAccessTokenOptions,
@@ -325,10 +324,13 @@ pub(crate) fn record_props<U: PanelUser>(
     props.with(
         "aiAccess",
         inertia::lazy(async move || {
-            let owner = resource.authorization().owner(&user, &key, RecordPage::View).await?;
+            let owner = resource
+                .authorization()
+                .owner(&user, crate::ResourcePage::View(&key))
+                .await?;
             if !resource
                 .authorization()
-                .revoke_ai_access(&user, owner.record())
+                .revoke_ai_access(&user, &owner)
                 .await?
                 .allowed()
             {
@@ -355,10 +357,13 @@ pub(crate) async fn member<U: PanelUser>(resource: &dyn Resource<U>, user: &U, k
     if resource.identity().model() != TypeId::of::<U>() {
         return Err(laravel::abort(404));
     }
-    let owner = resource.authorization().owner(user, key, RecordPage::View).await?;
+    let owner = resource
+        .authorization()
+        .owner(user, crate::ResourcePage::View(key))
+        .await?;
     resource
         .authorization()
-        .revoke_ai_access(user, owner.record())
+        .revoke_ai_access(user, &owner)
         .await?
         .authorize()?;
     owner.downcast()

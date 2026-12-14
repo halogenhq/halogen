@@ -11,9 +11,10 @@ use super::input::decode_input;
 use super::result::Redirect;
 use super::*;
 use crate::form::TextInput;
-use crate::resource::{RecordAbility, RecordPage};
+
+use crate::resource::RecordAbility;
 use crate::schema::{self, BuiltinActionName};
-use crate::{Badge, Color, Icon};
+use crate::{Badge, Color, Icon, ResourcePage};
 
 /// Runs a future that never waits, as these actions and their validation don't.
 fn ready<F: Future>(future: F) -> F::Output {
@@ -45,14 +46,12 @@ impl ModelResource for Notes {
         Ok(Access::allow())
     }
 
-    fn index_url() -> laravel::Result<String> {
-        Ok("/notes".into())
-    }
-
-    fn record_url(note: &Note, page: RecordPage) -> laravel::Result<String> {
+    fn page_url(page: ResourcePage<'_, Note>) -> laravel::Result<String> {
         Ok(match page {
-            RecordPage::Edit => format!("/notes/{}/edit", note.title),
-            RecordPage::View => format!("/notes/{}", note.title),
+            ResourcePage::Index => "/notes".into(),
+            ResourcePage::Create => "/notes/create".into(),
+            ResourcePage::Edit(note) => format!("/notes/{}/edit", note.title),
+            ResourcePage::View(note) => format!("/notes/{}", note.title),
         })
     }
 

@@ -99,7 +99,7 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
                 format!(
                     "`page_heading` takes the resource's configuration third, which needs \
                      `#[halogen::resource(.., configuration = Shelf)]`: \
-                     `fn page_heading(page: HeadingPage<'_, {model_name}>, user: &User, shelf: &Shelf) -> \
+                     `fn page_heading(page: ResourcePage<'_, {model_name}>, user: &User, shelf: &Shelf) -> \
                      laravel::Result<PageHeading>`"
                 ),
             ));
@@ -118,13 +118,13 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
             fn page_heading<'a>(
                 &'a self,
                 user: &'a #user,
-                page: ::halogen::HeadingPage<'a>,
+                page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
                 ::std::boxed::Box::pin(async move {
                     let page = match page {
-                        ::halogen::HeadingPage::Index => ::halogen::RecordLessPage::Index,
-                        ::halogen::HeadingPage::Create => ::halogen::RecordLessPage::Create,
-                        ::halogen::HeadingPage::Edit(_) | ::halogen::HeadingPage::View(_) => {
+                        ::halogen::ResourcePage::Index => ::halogen::RecordLessPage::Index,
+                        ::halogen::ResourcePage::Create => ::halogen::RecordLessPage::Create,
+                        ::halogen::ResourcePage::Edit(_) | ::halogen::ResourcePage::View(_) => {
                             return ::core::result::Result::Ok(::core::default::Default::default());
                         }
                     };
@@ -137,18 +137,11 @@ fn page_heading(declaration: &Declaration) -> syn::Result<TokenStream> {
         fn page_heading<'a>(
             &'a self,
             user: &'a #user,
-            page: ::halogen::HeadingPage<'a>,
+            page: ::halogen::ResourcePage<'a, ::halogen::ErasedRecord<'a>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::PageHeading> {
             ::std::boxed::Box::pin(async move {
-                let downcast = |record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync)| {
-                    record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))
-                };
-                let page: ::halogen::HeadingPage<'a, ResourceModel> = match page {
-                    ::halogen::HeadingPage::Index => ::halogen::HeadingPage::Index,
-                    ::halogen::HeadingPage::Create => ::halogen::HeadingPage::Create,
-                    ::halogen::HeadingPage::Edit(record) => ::halogen::HeadingPage::Edit(downcast(record)?),
-                    ::halogen::HeadingPage::View(record) => ::halogen::HeadingPage::View(downcast(record)?),
-                };
+                let page: ::halogen::ResourcePage<'a, ResourceModel> =
+                    page.try_map(::halogen::ErasedRecord::downcast_ref::<ResourceModel>)?;
                 #call
             })
         }
@@ -196,9 +189,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
 
             fn record_title(
                 &self,
-                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<::std::string::String> {
-                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                let record = record.downcast_ref::<ResourceModel>()?;
                 if let ::core::option::Option::Some(title) = own_title(record) {
                     return ::core::result::Result::Ok(title);
                 }
@@ -209,9 +202,9 @@ pub(super) fn page_methods(declaration: &Declaration, title_column: &TokenStream
 
             fn record_key(
                 &self,
-                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+                record: &::halogen::ErasedRecord<'_>,
             ) -> ::laravel::Result<Value> {
-                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                let record = record.downcast_ref::<ResourceModel>()?;
                 let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                 ::core::result::Result::Ok(to_json(record)?.get(key).cloned().unwrap_or_default())
             }
@@ -436,12 +429,12 @@ mod tests {
         declared(args, hook, |declaration| {
             let code = page_methods(declaration, &quote!(None)).unwrap().to_string();
             assert!(
-                code.contains(":: halogen :: HeadingPage :: Index => :: halogen :: RecordLessPage :: Index"),
+                code.contains(":: halogen :: ResourcePage :: Index => :: halogen :: RecordLessPage :: Index"),
                 "{code}"
             );
             assert!(
                 code.contains(
-                    ":: halogen :: HeadingPage :: Edit (_) | :: halogen :: HeadingPage :: View (_) => { return :: \
+                    ":: halogen :: ResourcePage :: Edit (_) | :: halogen :: ResourcePage :: View (_) => { return :: \
                      core :: result :: Result :: Ok (:: core :: default :: Default :: default ()) ; }"
                 ),
                 "{code}"
@@ -462,7 +455,7 @@ mod tests {
     fn a_page_heading_reads_the_record_and_the_configuration() {
         let hook = quote!(
             impl PostResource {
-                async fn page_heading(page: HeadingPage<'_, Post>, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
+                async fn page_heading(page: ResourcePage<'_, Post>, user: &User, shelf: &Shelf) -> laravel::Result<PageHeading> {
                     Ok(PageHeading::default())
                 }
             }

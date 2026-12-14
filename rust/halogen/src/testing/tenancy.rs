@@ -298,7 +298,11 @@ impl Other {
                 resource.identity().slug()
             ))
         })?;
-        let title = resource.identity().record_title(record).unwrap_or_else(|_| key.clone());
+        let erased = crate::ErasedRecord::new(resource.identity().slug(), record);
+        let title = resource
+            .identity()
+            .record_title(&erased)
+            .unwrap_or_else(|_| key.clone());
         let mut forged = json;
         if let Some(values) = forged.as_object_mut() {
             for value in values.values_mut() {

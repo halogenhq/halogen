@@ -1,8 +1,7 @@
 mod support;
 
-use halogen::macro_support::RecordPage;
 use halogen::testing::AssertableHalogenPage;
-use halogen::{ModelResource, RecordAbility};
+use halogen::{ModelResource, RecordAbility, ResourcePage};
 use laravel::auth::Access;
 
 support::model!(Post { id: i64, title: String });
@@ -22,11 +21,7 @@ impl ModelResource for PostResource {
         unimplemented!()
     }
 
-    fn index_url() -> laravel::Result<String> {
-        unimplemented!()
-    }
-
-    fn record_url(_: &Post, _: RecordPage) -> laravel::Result<String> {
+    fn page_url(_: ResourcePage<'_, Post>) -> laravel::Result<String> {
         unimplemented!()
     }
 

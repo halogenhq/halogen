@@ -17,11 +17,10 @@ use crate::relation_manager::{
     CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
 };
 use crate::resource::{
-    CreateWrite, DeleteWrite, ModelResource, RecordAbility, RecordPage, ReplacedCreate, ReplacedDelete, ReplacedSave,
-    SaveWrite,
+    CreateWrite, DeleteWrite, ModelResource, RecordAbility, ReplacedCreate, ReplacedDelete, ReplacedSave, SaveWrite,
 };
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon};
+use crate::{Color, Icon, ResourcePage};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 #[derive(Debug)]
@@ -191,7 +190,8 @@ impl DeleteAction {
     /// a resource that soft-deletes its records, the restore that undoes it.
     pub async fn deleted<R: ModelResource<User: PanelUser>>() -> laravel::Result<ActionResult> {
         let panel = crate::panel::current::<R::User>().await?;
-        let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?);
+        let result =
+            ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::page_url(ResourcePage::Index)?);
         Ok(match R::SOFT_DELETES {
             true => result.undo::<super::RestoreAction>(),
             false => result,
@@ -273,7 +273,7 @@ impl<R: ModelResource> Action<R> for EditAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         definition
             .icon(Icon::Pencil)
-            .url_with(|record| R::record_url(record, RecordPage::Edit).ok())
+            .url_with(|record| R::page_url(ResourcePage::Edit(record)).ok())
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
@@ -281,7 +281,7 @@ impl<R: ModelResource> Action<R> for EditAction {
     }
 
     async fn handle(record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::none().redirect(R::record_url(record, RecordPage::Edit)?))
+        Ok(ActionResult::none().redirect(R::page_url(ResourcePage::Edit(record))?))
     }
 }
 
@@ -291,7 +291,7 @@ impl<R: ModelResource> Action<R> for ViewAction {
     fn definition(definition: ActionDefinition<R::Model>) -> ActionDefinition<R::Model> {
         definition
             .icon(Icon::Eye)
-            .url_with(|record| R::record_url(record, RecordPage::View).ok())
+            .url_with(|record| R::page_url(ResourcePage::View(record)).ok())
     }
 
     async fn authorize(user: &R::User, record: &R::Model) -> laravel::Result<Access> {
@@ -299,7 +299,7 @@ impl<R: ModelResource> Action<R> for ViewAction {
     }
 
     async fn handle(record: &mut R::Model, _user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
-        Ok(ActionResult::none().redirect(R::record_url(record, RecordPage::View)?))
+        Ok(ActionResult::none().redirect(R::page_url(ResourcePage::View(record))?))
     }
 }
 

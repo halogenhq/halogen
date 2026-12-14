@@ -140,10 +140,10 @@ pub(super) fn methods(user: &syn::Path) -> TokenStream {
 
         fn record_attributes(
             &self,
-            record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            record: &::halogen::ErasedRecord<'_>,
             names: &[&str],
         ) -> ::laravel::Result<::halogen::json::Map<::std::string::String, Value>> {
-            let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+            let record = record.downcast_ref::<ResourceModel>()?;
             let mut attributes = match to_json(record)? {
                 Value::Object(attributes) => attributes,
                 _ => ::halogen::json::Map::new(),

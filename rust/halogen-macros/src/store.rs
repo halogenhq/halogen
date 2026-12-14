@@ -248,15 +248,8 @@ pub(crate) fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStr
                     #create.await
                 }
 
-                fn index_url() -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::current_url::<Self>(::halogen::ResourcePage::Index)
-                }
-
-                fn record_url(
-                    record: &ResourceModel,
-                    page: ::halogen::macro_support::RecordPage,
-                ) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::record_url::<Self>(record, page)
+                fn page_url(page: ::halogen::ResourcePage<'_, ResourceModel>) -> ::laravel::Result<::std::string::String> {
+                    ::halogen::store::page_url::<Self>(page)
                 }
 
                 async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {

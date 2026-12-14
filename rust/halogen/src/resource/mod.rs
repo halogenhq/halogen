@@ -6,6 +6,7 @@ mod capabilities;
 mod configuration;
 pub(crate) mod exposed;
 mod exposure;
+mod record;
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;
@@ -35,10 +36,12 @@ pub use self::exposed::{
 };
 pub use self::exposure::Exposure;
 pub(crate) use self::exposure::{InputMapping, Representation};
+pub use self::record::ErasedRecord;
 use crate::Notification;
+use crate::ResourcePage;
 use crate::form::{FieldAccess, FormData};
 use crate::i18n::Label;
-use crate::relation_manager::{ModelQuery, Owner, scoped_query};
+use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::schema;
 use crate::schema::names;
 use crate::schema::props::{RecordGroup, SortLevel, TableSummaries};
@@ -47,44 +50,10 @@ use crate::table::{FilterValue, LazyStates, MAX_FILTER_VALUES, TAB, read_filter_
 /// The boxed future that the methods of a resource's capabilities return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A page of a resource whose heading [`ResourceNavigation::page_heading`] sets, with the record of
-/// the edit and View pages: erased for the panel, and a record of the resource's model `M` for its
-/// `page_heading` hook, as `HeadingPage<'_, Post>`.
-pub enum HeadingPage<'a, M: ?Sized + 'a = dyn Any + Send + Sync> {
-    /// The list.
-    Index,
-    /// The create page.
-    Create,
-    /// The edit page of the record.
-    Edit(&'a M),
-    /// The View page of the record.
-    View(&'a M),
-}
-
-// Written out, as a derive would bound `M` by `Clone`.
-impl<M: ?Sized> Clone for HeadingPage<'_, M> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<M: ?Sized> Copy for HeadingPage<'_, M> {}
-
-impl<M: ?Sized> fmt::Debug for HeadingPage<'_, M> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Index => "Index",
-            Self::Create => "Create",
-            Self::Edit(_) => "Edit",
-            Self::View(_) => "View",
-        })
-    }
-}
-
 /// A nested resource's parent record, which [`Resource::nest`] binds the resource to.
 pub struct ParentRecord {
     /// The parent record, which its resource found in the user's query scope and authorized.
-    pub record: Owner,
+    pub record: ErasedRecord<'static>,
     /// The path of the parent record's pages under the panel, such as `meetups/12`.
     pub path: String,
     /// The breadcrumbs above the nested resource's pages: the parent's list and the parent record.
@@ -481,11 +450,9 @@ pub trait ModelResource: Send + Sync + 'static {
         async { Ok(Access::deny_as_not_found()) }
     }
 
-    /// The URL of the list.
-    fn index_url() -> laravel::Result<String>;
-
-    /// The URL of `page` of `record`.
-    fn record_url(record: &Self::Model, page: RecordPage) -> laravel::Result<String>;
+    /// The URL of `page` in the request's panel, where the built-in actions redirect: the list, the
+    /// create page, or a record's edit or View page.
+    fn page_url(page: ResourcePage<'_, Self::Model>) -> laravel::Result<String>;
 
     /// Deletes `record` through the model, so that its hooks and events run, and dispatches
     /// [`RecordDeleted`](crate::events::RecordDeleted). A resource that [soft-deletes](SoftDeletes)
@@ -577,15 +544,6 @@ pub trait ResourcePolicy: sealed::Sealed {}
 
 mod sealed {
     pub trait Sealed {}
-}
-
-/// A page of one record.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RecordPage {
-    /// The edit page, `/{resource}/{record}/edit`.
-    Edit,
-    /// The view page, `/{resource}/{record}`.
-    View,
 }
 
 /// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when

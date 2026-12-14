@@ -28,8 +28,8 @@ use crate::i18n::Label;
 use crate::navigation::{Badge, NavigationParent};
 use crate::options::HasLabel;
 use crate::panel::AnyPanel;
-use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, scoped_query};
-use crate::resource::{BoxFuture, Labels, TableQuery, key_segment};
+use crate::relation_manager::{ManagesRelation, OwnedBy, RelationManager, scoped_query};
+use crate::resource::{BoxFuture, ErasedRecord, Labels, TableQuery, key_segment};
 use crate::schema::{self, Icon, SelectOption, Version, Width};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
 use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, can_list, table_page};
@@ -1155,7 +1155,7 @@ pub trait RecordPage: Send + Sync + 'static {
     where
         Self: Sized,
     {
-        let record = <Self::Resource as ModelResource>::record_url(record, crate::resource::RecordPage::View)?;
+        let record = <Self::Resource as ModelResource>::page_url(crate::ResourcePage::View(record))?;
         Ok(format!("{record}/{}", Self::SLUG))
     }
 }
@@ -1243,7 +1243,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     fn problems(&self, owner: &str) -> Vec<String>;
 
     /// Whether `user` may open the page on `record`, a record of its resource's model.
-    fn allows<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, bool>;
+    fn allows<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, bool>;
 
     /// The page on `record`, whose version token is `version`, under `frame`'s path, breadcrumbs and
     /// sub-navigation.
@@ -1251,7 +1251,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         &'a self,
         panel: &'a AnyPanel<U>,
         user: &'a U,
-        record: Owner,
+        record: ErasedRecord<'static>,
         version: Option<Value>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, inertia::Page>;
@@ -1274,7 +1274,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
         &'a self,
         panel: &'a AnyPanel<U>,
         user: &'a U,
-        record: &'a (dyn Any + Send + Sync),
+        record: &'a ErasedRecord<'a>,
         field: &'a str,
         search: Option<&'a str>,
         parent: Value,
@@ -1284,12 +1284,8 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     /// a file, under the page's `authorize` and `authorize_submit`: a `403` when either denies them or
     /// they may not change the field, and a `404` for a page without `submit` or a path that names no
     /// file field.
-    fn upload_rules<'a>(
-        &'a self,
-        user: &'a U,
-        record: &'a (dyn Any + Send + Sync),
-        path: &'a str,
-    ) -> BoxFuture<'a, FileRules>;
+    fn upload_rules<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>, path: &'a str)
+    -> BoxFuture<'a, FileRules>;
 
     /// The related models of the page's relationship selects, by field, whose resources serve their
     /// options.
@@ -1342,10 +1338,10 @@ where
     fn allows<'a>(
         &'a self,
         user: &'a <P::Resource as ModelResource>::User,
-        record: &'a (dyn Any + Send + Sync),
+        record: &'a ErasedRecord<'a>,
     ) -> BoxFuture<'a, bool> {
         Box::pin(async move {
-            let record = record.downcast_ref().ok_or_else(|| laravel::abort(500))?;
+            let record = record.downcast_ref()?;
             Ok(P::authorize(user, record).await?.allowed())
         })
     }
@@ -1354,7 +1350,7 @@ where
         &'a self,
         panel: &'a AnyPanel<<P::Resource as ModelResource>::User>,
         user: &'a <P::Resource as ModelResource>::User,
-        record: Owner,
+        record: ErasedRecord<'static>,
         version: Option<Value>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, inertia::Page> {
@@ -1376,13 +1372,13 @@ where
         &'a self,
         panel: &'a AnyPanel<<P::Resource as ModelResource>::User>,
         user: &'a <P::Resource as ModelResource>::User,
-        record: &'a (dyn Any + Send + Sync),
+        record: &'a ErasedRecord<'a>,
         field: &'a str,
         search: Option<&'a str>,
         parent: Value,
     ) -> BoxFuture<'a, Vec<SelectOption>> {
         Box::pin(async move {
-            let record = record.downcast_ref().ok_or_else(|| laravel::abort(500))?;
+            let record = record.downcast_ref()?;
             pages::record::authorize_submit::<P>(user, record).await?;
             let access = self.form.access(user).await?;
             form_options(panel, user, &self.form, &access, field, search, parent).await
@@ -1392,11 +1388,11 @@ where
     fn upload_rules<'a>(
         &'a self,
         user: &'a <P::Resource as ModelResource>::User,
-        record: &'a (dyn Any + Send + Sync),
+        record: &'a ErasedRecord<'a>,
         path: &'a str,
     ) -> BoxFuture<'a, FileRules> {
         Box::pin(async move {
-            let record = record.downcast_ref().ok_or_else(|| laravel::abort(500))?;
+            let record = record.downcast_ref()?;
             pages::record::authorize_submit::<P>(user, record).await?;
             let fields: Vec<_> = self.form.fields().collect();
             upload_rules(&fields, &self.form.access(user).await?, path, Operation::Edit)
@@ -1694,7 +1690,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
-    record: &(dyn Any + Send + Sync),
+    record: &ErasedRecord<'_>,
     key: &str,
     active: ActivePage<'_>,
 ) -> laravel::Result<Vec<schema::SubNavigationItem>> {
@@ -1848,7 +1844,7 @@ pub(crate) async fn sub_navigation_badges<U: PanelUser>(
 pub(crate) fn record_breadcrumbs<U: PanelUser>(
     panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
-    record: &(dyn Any + Send + Sync),
+    record: &ErasedRecord<'_>,
     key: &str,
     page: String,
 ) -> laravel::Result<Vec<schema::Breadcrumb>> {

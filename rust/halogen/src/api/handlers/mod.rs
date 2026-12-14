@@ -33,7 +33,7 @@ use crate::ai::{self, Operation};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::exposed::{Exposed, Interface};
-use crate::resource::{Exposure, RecordPage, key_segment};
+use crate::resource::{Exposure, key_segment};
 use crate::{Panel, PanelId, Resource};
 
 /// Where a resource answers under the API: at its slug, or a nested resource under its parent's
@@ -232,9 +232,9 @@ impl<'a, U: PanelUser> Call<'a, U> {
         let owner = self
             .resource
             .authorization()
-            .owner(&self.caller.user, key, RecordPage::View)
+            .owner(&self.caller.user, crate::ResourcePage::View(key))
             .await?;
-        let Some(current) = self.resource.reads().record_version(owner.record())? else {
+        let Some(current) = self.resource.reads().record_version(&owner)? else {
             return Ok(None);
         };
         let header = request.header("if-match").ok_or_else(problem::precondition_required)?;

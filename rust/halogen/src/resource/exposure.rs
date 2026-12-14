@@ -2,15 +2,14 @@
 //! server, and scripts through its HTTP API. Each is declared on its own, so opening a record to one
 //! never opens it to the other (S-PR-03).
 
-use std::any::Any;
 use std::fmt;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::Input;
 use crate::ai::{AiAccess, Operation};
 use crate::form::FormData;
+use crate::{ErasedRecord, Input};
 
 type Values = Map<String, Value>;
 
@@ -111,7 +110,7 @@ impl Exposure {
     ///
     /// Fails with a `500` when `record` isn't one of the resource's model's records, or when the
     /// representation doesn't serialize.
-    pub fn represent(&self, record: &(dyn Any + Send + Sync)) -> Option<laravel::Result<Value>> {
+    pub fn represent(&self, record: &ErasedRecord<'_>) -> Option<laravel::Result<Value>> {
         self.representation
             .map(|representation| (representation.serialize)(record))
     }
@@ -201,7 +200,7 @@ impl AiAccess for Exposure {
 /// record of the model, and its JSON Schema.
 #[derive(Clone, Copy)]
 pub(crate) struct Representation {
-    serialize: fn(&(dyn Any + Send + Sync)) -> laravel::Result<Value>,
+    serialize: fn(&ErasedRecord<'_>) -> laravel::Result<Value>,
     schema: fn() -> schemars::Schema,
 }
 
@@ -222,13 +221,12 @@ impl Representation {
     }
 }
 
-fn represent<M, T>(record: &(dyn Any + Send + Sync)) -> laravel::Result<Value>
+fn represent<M, T>(record: &ErasedRecord<'_>) -> laravel::Result<Value>
 where
     M: Send + Sync + 'static,
     T: Serialize + for<'a> From<&'a M>,
 {
-    let record = record.downcast_ref::<M>().ok_or_else(|| laravel::abort(500))?;
-    Ok(serde_json::to_value(T::from(record))?)
+    Ok(serde_json::to_value(T::from(record.downcast_ref::<M>()?))?)
 }
 
 /// A host's input type that a write takes in place of the form's: how it maps to the form's values,
@@ -356,7 +354,10 @@ mod tests {
     #[test]
     fn a_representation_answers_for_the_record_with_its_schema() {
         let mut exposure = Exposure::read();
-        assert!(exposure.represent(&()).is_none(), "the projection answers by default");
+        assert!(
+            exposure.represent(&ErasedRecord::new("notes", &())).is_none(),
+            "the projection answers by default"
+        );
         exposure.representation = Some(Representation::of::<Note, NoteSummary>());
         let note = Note {
             title: "Rust in production".to_owned(),
@@ -364,10 +365,17 @@ mod tests {
         };
         assert_eq!(note.fee, 300);
         assert_eq!(
-            exposure.represent(&note).unwrap().unwrap(),
+            exposure.represent(&ErasedRecord::new("notes", &note)).unwrap().unwrap(),
             json!({ "title": "Rust in production" })
         );
-        assert_eq!(exposure.represent(&"another model").unwrap().unwrap_err().status(), 500);
+        assert_eq!(
+            exposure
+                .represent(&ErasedRecord::new("notes", &"another model"))
+                .unwrap()
+                .unwrap_err()
+                .status(),
+            500
+        );
         let schema = exposure.representation_schema().unwrap();
         assert_eq!(
             schema.get("$schema"),

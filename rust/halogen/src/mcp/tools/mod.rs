@@ -285,7 +285,7 @@ impl<U: PanelUser> Call<'_, U> {
                 let key = key.into_text();
                 let record = owner
                     .authorization()
-                    .owner(&self.caller.user, &key, crate::resource::RecordPage::View)
+                    .owner(&self.caller.user, crate::ResourcePage::View(&key))
                     .await?;
                 self.panel.nest(&**owner, &key, registered, record)?
             }

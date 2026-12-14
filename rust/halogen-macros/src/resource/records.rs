@@ -33,13 +33,12 @@ pub(super) fn delete_record_write(
     let user = declaration.user;
     let model_delete = match declaration.manager {
         None => model_delete,
-        Some(_) => quote!(
-            ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>())
-                .await?
-                .writes()
-                .ok_or_else(|| ::laravel::abort(500))?
-                .delete_model(user, &record)
-        ),
+        Some(_) => quote!(async {
+            let related =
+                ::halogen::relation_manager::related_resource::<#user>(::core::any::TypeId::of::<ResourceModel>()).await?;
+            let erased = ::halogen::ErasedRecord::new(related.identity().slug(), &record);
+            related.writes().ok_or_else(|| ::laravel::abort(500))?.delete_model(user, &erased).await
+        }),
     };
     match &lifecycle.replaced_delete {
         Some(call) => quote!(async move { #call }),

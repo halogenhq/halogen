@@ -1004,15 +1004,13 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
 
         fn changes(
             &self,
-            before: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
-            after: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            before: &::halogen::ErasedRecord<'_>,
+            after: &::halogen::ErasedRecord<'_>,
         ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
-            let (::core::option::Option::Some(before), ::core::option::Option::Some(after)) =
-                (before.downcast_ref::<ResourceModel>(), after.downcast_ref::<ResourceModel>())
-            else {
-                return ::core::result::Result::Err(::laravel::abort(500));
-            };
-            changes(::core::option::Option::Some(before), ::core::option::Option::Some(after))
+            changes(
+                ::core::option::Option::Some(before.downcast_ref::<ResourceModel>()?),
+                ::core::option::Option::Some(after.downcast_ref::<ResourceModel>()?),
+            )
         }
 
         fn run_bulk_action<'a>(
@@ -1056,9 +1054,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
         fn owner<'a>(
             &'a self,
             user: &'a #user,
-            key: &'a str,
-            page: ::halogen::macro_support::RecordPage,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+            page: ::halogen::ResourcePage<'a, str>,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 #owner
@@ -1069,7 +1066,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             &'a self,
             user: &'a #user,
             key: &'a str,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 #record
@@ -1080,7 +1077,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             &'a self,
             user: &'a #user,
             key: &'a str,
-        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ErasedRecord<'static>> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 #locked_record
@@ -1099,7 +1096,7 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
         fn access<'a>(
             &'a self,
             user: &'a #user,
-            record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            record: &'a ::halogen::ErasedRecord<'a>,
             ability: ::halogen::RecordAbility,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
             ::std::boxed::Box::pin(async move {

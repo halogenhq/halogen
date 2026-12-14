@@ -694,10 +694,11 @@ impl<'a, U: Sync> ChildPolicy<'a, U> {
 
     /// Fails with the policy's denial, a `403`, unless it lets the user `ability` `record`, a
     /// related record.
-    pub async fn authorize(&self, record: &(dyn Any + Send + Sync), ability: RecordAbility) -> laravel::Result<()> {
+    pub async fn authorize<M: Any + Send + Sync>(&self, record: &M, ability: RecordAbility) -> laravel::Result<()> {
+        let record = crate::ErasedRecord::new(self.resource.identity().slug(), record);
         self.resource
             .authorization()
-            .access(self.user, record, ability)
+            .access(self.user, &record, ability)
             .await?
             .authorize()
     }
