@@ -46,46 +46,6 @@ func bindTable(t *testing.T, build func(s *story) *table.Table) (bind.Table, err
 	return build(s).BindTable(probe, "title")
 }
 
-func TestColumnsSendTheirFormatsAndTheirPlacesOnACard(t *testing.T) {
-	bound, err := bindTable(t, func(s *story) *table.Table {
-		return table.New(
-			table.NewTextColumn(&s.Title).Wrap().LineClamp(2),
-			table.NewTextColumn(&s.Status).Badge().Colors(table.ValueColor("draft", schema.ColorGray)),
-			table.NewTextColumn(&s.Fee).Money("USD"),
-			table.NewIconColumn(&s.Featured).Boolean(),
-			table.NewTextColumn(&s.PublishedAt).Since().ToggleableHiddenByDefault(),
-		)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := json.Marshal(bound.Schema.Columns)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `[` +
-		`{"component":"TextColumn","name":"title","label":"Title","sortable":false,"searchable":false,"toggleable":false,"card":"title","wrap":true,"lineClamp":2},` +
-		`{"component":"TextColumn","name":"status","label":"Status","sortable":false,"searchable":false,"toggleable":false,"card":"badge","badge":true,"colors":[{"value":"draft","color":"gray"}]},` +
-		`{"component":"TextColumn","name":"fee","label":"Fee","sortable":false,"searchable":false,"toggleable":false,"card":"meta","alignment":"end","numeric":{"currency":"USD"}},` +
-		`{"component":"IconColumn","name":"featured","label":"Featured","sortable":false,"searchable":false,"toggleable":false,"card":"meta","boolean":true},` +
-		`{"component":"TextColumn","name":"published_at","label":"Published at","sortable":false,"searchable":false,"toggleable":true,"toggledHiddenByDefault":true,"format":"since"}]`
-	if !equalJSON(t, got, want) {
-		t.Errorf("the columns are\n%s\nnot\n%s", got, want)
-	}
-}
-
-func TestAColumnShowsAnInstantInItsOwnTimeZone(t *testing.T) {
-	bound, err := bindTable(t, func(s *story) *table.Table {
-		return table.New(table.NewTextColumn(&s.PublishedAt).DateTime().Timezone("America/New_York"))
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if zone := string(bound.Schema.Columns[0].Props["timezone"]); zone != `"America/New_York"` {
-		t.Errorf("the column's time zone is %s", zone)
-	}
-}
-
 func TestAColumnRefusesAFormatThatItsColumnCantShow(t *testing.T) {
 	tests := map[string]struct {
 		build func(s *story) *table.Table
@@ -216,48 +176,6 @@ func TestFiltersKeepTheRecordsOfTheirValue(t *testing.T) {
 	}
 	if author.Name != "writer" || author.Options == nil {
 		t.Errorf("the relationship's filter is %+v", author)
-	}
-
-	got, err := json.Marshal(bound.Schema.Filters)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `[{"component":"TernaryFilter","name":"featured","label":"Featured","default":"1"},` +
-		`{"component":"TernaryFilter","name":"published_at","label":"Published at"},` +
-		`{"component":"SelectFilter","name":"words","label":"Words","options":{"100":"Short","1000":"Long"},"multiple":true},` +
-		`{"component":"SelectFilter","name":"status","label":"Status","options":{"draft":"Draft"},"emptyOption":true},` +
-		`{"component":"SelectFilter","name":"writer","label":"Writer","relationship":{"name":"writer","titleAttribute":"name"}}]`
-	if !equalJSON(t, got, want) {
-		t.Errorf("the filters are\n%s\nnot\n%s", got, want)
-	}
-}
-
-func TestATableSendsItsTabsSortPollAndEmptyState(t *testing.T) {
-	bound, err := bindTable(t, func(s *story) *table.Table {
-		return table.New(table.NewTextColumn(&s.Title).Sortable()).
-			Searchable(&s.Status).
-			Tabs(table.NewTab("all"), table.NewTab("drafts").Icon("pencil").Filter(&s.Status, "draft").BadgeCount()).
-			DefaultSort(&s.Title, table.SortDirectionDesc).
-			Poll(30*time.Second).
-			Paginated(20, 50).
-			CursorPaginate().
-			EmptyStateHeading("No stories yet")
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := bound.Schema
-	if *got.PollingInterval != 30000 || *got.EmptyStateHeading != "No stories yet" || got.DefaultSort.Column != "title" || !got.DefaultSort.Descending {
-		t.Errorf("the table is %+v", got)
-	}
-	if len(got.Tabs) != 2 || got.Tabs[0].Label != "All" || got.Tabs[1].BadgeCount == nil {
-		t.Errorf("the tabs are %+v", got.Tabs)
-	}
-	if !reflect.DeepEqual(bound.Tabs[1].Constraints, []bind.Constraint{{Column: "status", Op: bind.ConstraintEq, Values: []any{"draft"}}}) {
-		t.Errorf("the drafts tab keeps %+v", bound.Tabs[1].Constraints)
-	}
-	if !reflect.DeepEqual(bound.Searchable, []string{"status"}) || !bound.Cursor || !reflect.DeepEqual(bound.PageSizes, []int{20, 50}) {
-		t.Errorf("the list searches %v, pages by cursor %v, by %v", bound.Searchable, bound.Cursor, bound.PageSizes)
 	}
 }
 

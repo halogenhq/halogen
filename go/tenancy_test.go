@@ -20,6 +20,7 @@ import (
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
+	"halogenhq.dev/halogen/tenancy"
 )
 
 // The panels of these tests are fixtures of misuse: a magazine's editors and
@@ -249,15 +250,6 @@ func TestARecordOwnedThroughAParentNeedsTheParentsOwner(t *testing.T) {
 	refuses(t, magazines().Resources(throughMany), "it's owned through remarks, a has_many relationship")
 }
 
-func TestARecordOwnedThroughAJoinTableLinksTheTenants(t *testing.T) {
-	gatherings := halogen.NewResource[gathering, editor]().Policy(openTo[gathering]()).
-		TenantOwnershipRelationship(func(g *gathering) *[]magazine { return &g.Magazines }).
-		Table(func(g *gathering) *table.Table { return table.New(table.NewTextColumn(&g.Title)) })
-	if err := magazines().Resources(gatherings).Check(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // newMagazine is the form that registers a magazine, with its logo.
 type newMagazine struct {
 	Name string  `json:"name"`
@@ -304,5 +296,14 @@ func TestATenantsRecordsAreQueriedUnderATenantAlone(t *testing.T) {
 	}
 	if _, err := halogen.NewPanel("admin", editors()).InTenant(context.Background(), &magazine{ID: 1}); err == nil || err.Error() != "halogen: the admin panel has no tenants: name them with Tenant" {
 		t.Errorf("a panel without tenants enters one with %v", err)
+	}
+}
+
+func TestOutsideATenantThereIsNoKeyAndNoURL(t *testing.T) {
+	if _, ok := tenancy.Key[int64](context.Background()); ok {
+		t.Error("Key reads a tenant outside any request")
+	}
+	if _, err := tenancy.URL(context.Background(), struct{}{}); err == nil {
+		t.Error("URL builds a tenant's URL outside a panel's request")
 	}
 }

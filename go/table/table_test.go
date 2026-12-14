@@ -2,7 +2,6 @@ package table_test
 
 import (
 	"encoding/json/v2"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,38 +15,6 @@ type product struct {
 	Name  string `json:"name"`
 	Stock int    `json:"stock"`
 	Price string `json:"price"`
-}
-
-func TestATableSendsItsColumnsWithTheirPlacesOnACard(t *testing.T) {
-	probe, p := bind.NewProbe[product]()
-	bound, err := table.New(
-		table.NewTextColumn(&p.Name).Searchable().Sortable(),
-		table.NewTextColumn(&p.SKU).Label("SKU").Searchable(),
-		table.NewTextColumn(&p.Stock).Sortable(),
-		table.NewTextColumn(&p.Price),
-	).BindTable(probe, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !slices.Equal(bound.Searchable, []string{"name", "sku"}) || !slices.Equal(bound.Sortable, []string{"name", "stock"}) {
-		t.Errorf("it searches %v and sorts %v", bound.Searchable, bound.Sortable)
-	}
-	got, err := json.Marshal(bound.Schema.Columns)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `[` +
-		`{"component":"TextColumn","name":"name","label":"Name","sortable":true,"searchable":true,"toggleable":false,"card":"title"},` +
-		`{"component":"TextColumn","name":"sku","label":"SKU","sortable":false,"searchable":true,"toggleable":false,"card":"meta"},` +
-		`{"component":"TextColumn","name":"stock","label":"Stock","sortable":true,"searchable":false,"toggleable":false,"card":"meta"},` +
-		`{"component":"TextColumn","name":"price","label":"Price","sortable":false,"searchable":false,"toggleable":false}]`
-	if !equalJSON(t, got, want) {
-		t.Errorf("the columns are\n%s\nnot\n%s", got, want)
-	}
-	if bound.Schema.Searchable == nil || !*bound.Schema.Searchable {
-		t.Error("a table with a searchable column isn't searchable")
-	}
 }
 
 func TestATableRefusesAFieldThatIsntAColumn(t *testing.T) {

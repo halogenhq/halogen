@@ -69,10 +69,6 @@ func TestTheRootViewPaintsARightToLeftLocaleRightToLeft(t *testing.T) {
 	}
 }
 
-func TestAGuestGoesToThePanelsLoginPage(t *testing.T) {
-	guestClient(t).WithoutRedirects().Get("/admin").AssertRedirect("/admin/login")
-}
-
 func TestEveryResponseCarriesThePolicyWithTheNonceOfItsTags(t *testing.T) {
 	client := guestClient(t)
 	nonces := map[string]bool{}

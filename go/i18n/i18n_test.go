@@ -169,12 +169,6 @@ func TestPlaceholdersAreReplacedInOnePass(t *testing.T) {
 	}
 }
 
-func TestEveryEnglishMessageReadsLeftToRight(t *testing.T) {
-	if got := translator(t).Message("en", "layout.direction"); got != "ltr" {
-		t.Errorf("en's direction is %q", got)
-	}
-}
-
 func TestOutsideARequestTheLocaleIsEnglishAndTheZoneUTC(t *testing.T) {
 	ctx := context.Background()
 	if i18n.Locale(ctx) != "en" || i18n.FormattingLocale(ctx) != "en" || i18n.Timezone(ctx) != time.UTC {

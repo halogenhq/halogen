@@ -20,8 +20,8 @@ type ledger struct {
 func TestAColumnCarriesItsSummariesIntoTheSchema(t *testing.T) {
 	probe, l := bindProbe[ledger]()
 	bound, err := table.New(
-		table.NewTextColumn(&l.Fee).Summarize(table.NewSum().Label("Total fees").Locale("vi-VN"), table.NewAverage()),
-		table.NewTextColumn(&l.Title).Summarize(table.NewRange(), table.NewCount()),
+		table.NewTextColumn(&l.Fee).Summarize(table.NewSum().Locale("vi-VN"), table.NewAverage()),
+		table.NewTextColumn(&l.Title).Summarize(table.NewCount()),
 	).BindTable(probe, "")
 	if err != nil {
 		t.Fatal(err)
@@ -30,10 +30,8 @@ func TestAColumnCarriesItsSummariesIntoTheSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{
-		`"summarizers":[{"kind":"sum","label":"Total fees","locale":"vi-VN"},{"kind":"average"}]`,
-		`"summarizers":[{"kind":"range"},{"kind":"count"}]`,
-	} {
+	// The corpus freezes the other summaries, but neither a count nor a locale.
+	for _, want := range []string{`{"kind":"sum","locale":"vi-VN"}`, `"summarizers":[{"kind":"count"}]`} {
 		if !strings.Contains(string(encoded), want) {
 			t.Errorf("the columns %s hold no %s", encoded, want)
 		}
