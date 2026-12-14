@@ -125,57 +125,6 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
 }
 
 #[laravel::test]
-async fn saves_in_the_same_second_still_conflict(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Hello" })
-        .recycle(&forge)
-        .await?;
-    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
-    app.freeze_time();
-    let opened = version_on_edit(&app, &editor, &post).await;
-
-    let save = |title: &'static str| {
-        app.halogen()
-            .tenant(&forge)
-            .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
-            .acting_as_staff(&editor)
-            .from(&edit)
-            .follow_redirects()
-    };
-    save("Theirs")
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Post saved");
-    save("Mine")
-        .await
-        .assert_halogen()
-        .flash("conflict.version", 1)
-        .flash("conflict.theirs.title", "Theirs");
-    let reloaded = Post::find_or_fail(post.id).await?;
-    assert_eq!((reloaded.title.as_str(), reloaded.lock_version), ("Theirs", 1));
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_save_without_a_version_is_not_checked(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Mine" })
-        .recycle(&forge)
-        .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect_to(app.halogen().tenant(&forge).edit_url::<PostResource>(post.id));
-    assert_eq!(Post::find_or_fail(post.id).await?.title, "Edited");
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = User::factory()

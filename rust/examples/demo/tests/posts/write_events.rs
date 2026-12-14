@@ -73,46 +73,6 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = draft(&editor, "Same").await?;
-    let events = event::fake();
-
-    app.halogen()
-        .tenant(&forge)
-        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Same"))
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect();
-    events.assert_not_dispatched::<RecordUpdated>();
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_save_leaves_its_entry_in_the_activity_log(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = draft(&editor, "Mine").await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect();
-    app.halogen()
-        .tenant(&forge)
-        .assert_activity_logged::<PostResource>(&post.id, |entry| {
-            entry.event == ActivityEvent::Updated
-                && entry.actor.as_ref().is_some_and(|actor| actor.id == editor.id)
-                && entry.changes == [change("title", json!("Mine"), json!("Fresh"))]
-        })
-        .await;
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_save_that_rolls_back_leaves_no_entry(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;

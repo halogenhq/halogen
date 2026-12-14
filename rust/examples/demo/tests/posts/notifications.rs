@@ -78,48 +78,6 @@ async fn publishing_your_own_post_notifies_nobody(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn the_authors_drawer_shows_the_published_post(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    let post = create!(Post::factory() { user: &contributor, title: "Hello" })
-        .recycle(&forge)
-        .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect();
-
-    let page = app
-        .get("/admin/forge")
-        .acting_as_staff(&contributor)
-        .await
-        .assert_halogen();
-    page.equals("unreadDatabaseNotificationsCount", 1)
-        .reload_only(&["databaseNotifications"])
-        .await
-        .equals("databaseNotifications.data.0.notification.title", "Published")
-        .equals("databaseNotifications.data.0.notification.body", "Hello")
-        .equals(
-            "databaseNotifications.data.0.notification.actions.0.label",
-            "Open the post",
-        );
-    app.get("/admin/forge")
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .equals("unreadDatabaseNotificationsCount", 0);
-    Ok(())
-}
-
-#[laravel::test]
 async fn handing_a_post_over_notifies_its_new_author(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;

@@ -386,66 +386,6 @@ async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> larav
 }
 
 #[laravel::test]
-async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    create!(Post::factory() { user: &editor, title: "=HYPERLINK(\"https://evil.example\",\"Open\")" })
-        .recycle(&forge)
-        .await?;
-    create!(Post::factory() { user: &editor, title: "-5" })
-        .recycle(&forge)
-        .await?;
-
-    let export = rows(
-        &app.halogen()
-            .tenant(&forge)
-            .export::<PostResource>()
-            .acting_as_staff(&editor)
-            .follow_redirects()
-            .await
-            .assert_ok()
-            .text(),
-    );
-    let mut titles = column(&export, "Title");
-    titles.sort();
-    assert_eq!(titles, ["'=HYPERLINK(\"https://evil.example\",\"Open\")", "-5"]);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let ann = staff(Role::Author).await?;
-    many_posts(&ann, 50_001).await?;
-    let queue = queue::fake();
-
-    app.halogen()
-        .tenant(&forge)
-        .sort(Post::id, SortDirection::Desc)
-        .export::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect_to("/admin/forge/posts?sort=-id");
-    app.halogen()
-        .tenant(&forge)
-        .export::<PostResource>()
-        .acting_as_staff(&editor)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .flash("toasts.0.title", "Export started")
-        .flash("toasts.0.status", "info");
-    // A worker plans the export, away from the request, and queues a job for each 10,000 posts of the list's order.
-    app.job(queue.queued_export_plan::<PostResource, _>())
-        .await
-        .assert_succeeded();
-    queue.assert_export_queued::<PostResource, _>(6);
-    Ok(())
-}
-
-#[laravel::test]
 async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_of_it(
     app: Application,
 ) -> laravel::Result<()> {

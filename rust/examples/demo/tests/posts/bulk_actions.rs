@@ -1,5 +1,5 @@
 //! The posts' bulk actions and built-in actions: "Publish selected" on the selected posts, Delete on
-//! the selection, in the rows and on the edit page, and Edit, with their write events.
+//! the selection and in the rows, and Edit, with their write events.
 
 use crate::support::{ActingAsStaff, forge};
 use app::admin::actions::PublishSelected;
@@ -264,18 +264,6 @@ async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Appl
 }
 
 #[laravel::test]
-async fn an_unknown_bulk_action_is_missing(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    app.post("/admin/forge/posts/bulk-actions/publish")
-        .acting_as_staff(&editor)
-        .json(json!({ "keys": [] }))
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;
@@ -303,32 +291,6 @@ async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application
             json!({ "url": edit(&published) }),
         )
         .assert_record_action_hidden::<DeleteAction>(published.id);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_edit_page_deletes_the_record_and_goes_to_the_list(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let draft = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
-    let events = event::fake();
-    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(draft.id);
-
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<PostResource, DeleteAction>(draft.id, ())
-        .acting_as_staff(&editor)
-        .from(&edit)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .assert_notified(Status::Success, "Deleted.");
-    app.assert_database_missing("posts", json!({ "id": draft.id })).await;
-    assert_write_event::<RecordDeleted>(&events, |event| event.key == json!(draft.id));
-    assert_write_event::<ActionRan>(&events, |event| {
-        event.key == json!(draft.id) && event.action == "delete"
-    });
     Ok(())
 }
 

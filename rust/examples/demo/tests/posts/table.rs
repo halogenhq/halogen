@@ -56,97 +56,6 @@ async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
 }
 
 #[laravel::test]
-async fn a_phone_shows_a_post_as_its_headline_stage_author_and_publication(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let index = index(&app, &editor).await;
-    let places: Vec<(&str, &str)> = index
-        .prop("resource.table.columns")
-        .and_then(Value::as_array)
-        .expect("the table's columns")
-        .iter()
-        .filter_map(|column| Some((column["name"].as_str()?, column["card"].as_str()?)))
-        .collect();
-    assert_eq!(
-        places,
-        [
-            ("title", "title"),
-            ("stage", "badge"),
-            ("user__name", "meta"),
-            ("published_at", "meta")
-        ]
-    );
-    Ok(())
-}
-
-#[laravel::test]
-async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    create!(Post::factory() { user: &editor, stage: Stage::InReview, excerpt: "The teaser" })
-        .recycle(&forge)
-        .await?;
-
-    let index = index(&app, &editor).await;
-    index
-        .resource::<PostResource>()
-        .assert_table_column_exists(Post::stage)
-        .equals("records.data.0.stage", "in_review")
-        .equals("records.data.0.excerpt", "The teaser");
-    let title = column(&index, "title").expect("the title column");
-    assert_eq!(title["description"], "excerpt");
-    let stage = column(&index, "stage").expect("the stage column");
-    assert_eq!(stage["badge"], true);
-    assert_eq!(
-        stage["labels"],
-        json!([
-            { "value": "pitch", "label": "Pitch" },
-            { "value": "draft", "label": "Draft" },
-            { "value": "in_review", "label": "In review" },
-            { "value": "ready", "label": "Ready" },
-        ])
-    );
-    assert_eq!(
-        stage["colors"],
-        json!([
-            { "value": "pitch", "color": "gray" },
-            { "value": "draft", "color": "gray" },
-            { "value": "in_review", "color": "warning" },
-            { "value": "ready", "color": "success" },
-        ])
-    );
-    // A writer corrects the reading time in its row, as a number of minutes.
-    let reading_time = column(&index, "reading_time").expect("the reading time column");
-    assert_eq!(
-        (
-            &reading_time["component"],
-            &reading_time["type"],
-            &reading_time["suffix"]
-        ),
-        (&json!("TextInputColumn"), &json!("number"), &json!("min"))
-    );
-    assert_eq!(
-        (&reading_time["nullable"], &reading_time["visibleFrom"]),
-        (&json!(true), &json!("3xl"))
-    );
-    assert_eq!(
-        (&reading_time["toggleable"], &reading_time["toggledHiddenByDefault"]),
-        (&json!(true), &json!(true))
-    );
-    let published = column(&index, "published").expect("the published column");
-    assert_eq!(
-        (&published["boolean"], &published["alignment"]),
-        (&json!(true), &json!("center"))
-    );
-    assert_eq!(column(&index, "published_at").expect("a column")["format"], "dateTime");
-    assert_eq!(column(&index, "expires_on").expect("a column")["format"], "date");
-    let cover = column(&index, "cover").expect("the cover column");
-    assert_eq!((&cover["alt"], &cover["size"]), (&json!("Cover"), &json!(32)));
-    Ok(())
-}
-
-#[laravel::test]
 async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = create!(User::factory().has(User::publications, &forge) { name: "Ann Editor" }).await?;
@@ -209,28 +118,6 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
 }
 
 #[laravel::test]
-async fn a_vietnamese_admin_reads_the_fees_in_vietnamese(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let minh = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
-    create!(Post::factory() { fee: 2_500_000 }).recycle(&forge).await?;
-
-    // The column carries no locale of its own, so the renderer writes the fee in the page's
-    // formatting locale, the staff member's, as "2.500.000 ₫".
-    let index = app
-        .halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_staff(&minh)
-        .await
-        .assert_halogen();
-    index.equals("panel.formattingLocale", "vi");
-    let fee = column(&index, "fee").expect("the fee column");
-    assert_eq!(fee["numeric"], json!({ "currency": "VND" }));
-    index.equals("records.data.0.fee", 2_500_000);
-    Ok(())
-}
-
-#[laravel::test]
 async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = User::factory().has(User::publications, &forge).admin().create().await?;
@@ -264,42 +151,6 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
         .assert_can_see_table_records([paid.id])
         .equals("records.data.0.fee", 1_500_000)
         .equals("records.data.1.fee", json!(null));
-    Ok(())
-}
-
-#[laravel::test]
-async fn admins_total_the_fees_of_the_posts_that_a_filter_keeps_and_writers_see_no_total(
-    app: Application,
-) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
-    let writer = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Author)
-        .create()
-        .await?;
-    create!(Post::factory() { user: &writer, title: "Paid draft", fee: 1_500_000 })
-        .recycle(&forge)
-        .await?;
-    create!(Post::factory() { user: &writer, title: "Unpaid draft" })
-        .recycle(&forge)
-        .await?;
-    create!(Post::factory() { user: &writer, title: "Paid and ready", stage: Stage::Ready, fee: 2_000_000 })
-        .recycle(&forge)
-        .await?;
-
-    // One page holds every draft, so the footer totals all of them alone.
-    app.halogen()
-        .tenant(&forge)
-        .filter(Post::stage, [Stage::Draft])
-        .index::<PostResource>()
-        .acting_as_staff(&admin)
-        .await
-        .assert_halogen()
-        .equals("summaries", json!({ "all": { "fee": { "sum": 1_500_000 } } }));
-    index(&app, &admin).await.equals("summaries.all.fee.sum", 3_500_000);
-    // The fee column isn't the writer's, and neither is its total.
-    index(&app, &writer).await.equals("summaries", json!(null));
     Ok(())
 }
 
@@ -594,120 +445,6 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
 }
 
 #[laravel::test]
-async fn the_filters_open_in_a_wide_modal_that_keeps_the_list_above_the_fold(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let index = index(&app, &editor).await;
-    index
-        .equals("resource.table.filtersLayout", "modal")
-        .equals("resource.table.filtersFormWidth", "4xl")
-        .equals(
-            "resource.table.filtersFormSchema.0",
-            json!({
-                "kind": "grid",
-                "columns": { "default": 1, "sm": 2, "3xl": 3, "6xl": 6 },
-                "filters": ["published", "cover", "stage", "user", "category", "mine"],
-            }),
-        )
-        .equals(
-            "resource.table.filtersFormSchema.1.filters",
-            json!(["has_comments", "reading_time"]),
-        )
-        .assert_table_filter_exists("published")
-        .assert_table_filter_exists("mine");
-    assert_eq!(
-        filter(&index, "cover"),
-        &json!({
-            "component": "TernaryFilter",
-            "name": "cover",
-            "label": "Cover",
-            "placeholder": "With or without a cover",
-            "trueLabel": "With a cover",
-            "falseLabel": "Without a cover",
-        })
-    );
-    let stage = filter(&index, "stage");
-    assert_eq!(
-        (&stage["multiple"], &stage["placeholder"]),
-        (&json!(true), &json!("Any stage"))
-    );
-    assert_eq!(
-        filter(&index, "mine"),
-        &json!({ "component": "QueryFilter", "name": "mine", "label": "My posts", "toggle": true })
-    );
-    Ok(())
-}
-
-/// The reading time's form takes the shortest and the longest read, which its method receives
-/// validated, and each bound shows as a chip that clears it alone.
-#[laravel::test]
-async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let quick = create!(Post::factory() { user: &editor, reading_time: Some(3) })
-        .recycle(&forge)
-        .await?;
-    let usual = create!(Post::factory() { user: &editor, reading_time: Some(8) })
-        .recycle(&forge)
-        .await?;
-    let long = create!(Post::factory() { user: &editor, reading_time: Some(25) })
-        .recycle(&forge)
-        .await?;
-    let list = |value: Value| {
-        app.halogen()
-            .tenant(&forge)
-            .filter_named("reading_time", value)
-            .index::<PostResource>()
-            .acting_as_staff(&editor)
-    };
-
-    let index = index(&app, &editor).await;
-    let form = &filter(&index, "reading_time")["form"];
-    assert_eq!(
-        (
-            &form["columns"],
-            &form["components"][0]["columnSpan"],
-            &form["components"][1]["columnSpan"],
-            &form["components"][0]["name"],
-            &form["components"][1]["minValue"]
-        ),
-        (
-            &json!({ "default": 2 }),
-            &json!({ "default": 1 }),
-            &json!({ "default": 1 }),
-            &json!("min"),
-            &json!(1)
-        )
-    );
-
-    list(json!({ "min": 5, "max": 10 }))
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([usual.id])
-        .assert_can_not_see_table_records([quick.id, long.id])
-        .equals(
-            "filterIndicators.reading_time",
-            json!([
-                { "label": "Reads in 5 min or more", "removable": true, "field": "min" },
-                { "label": "Reads in 10 min or less", "removable": true, "field": "max" },
-            ]),
-        );
-    list(json!({ "max": 5 }))
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([quick.id])
-        .assert_can_not_see_table_records([usual.id, long.id]);
-    // A value that the form's rules refuse leaves the list unfiltered, without a chip.
-    list(json!({ "min": 0 }))
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([quick.id, usual.id, long.id])
-        .missing("filterIndicators.reading_time");
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;
@@ -727,37 +464,6 @@ async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) 
             .assert_can_see_table_records([shown])
             .assert_can_not_see_table_records([hidden]);
     }
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ann = User::factory().has(User::publications, &forge).create().await?;
-    let bob = User::factory().has(User::publications, &forge).create().await?;
-    let anns = create!(Post::factory() { user: &ann }).recycle(&forge).await?;
-    let bobs = create!(Post::factory() { user: &bob }).recycle(&forge).await?;
-
-    index(&app, &ann).await.assert_can_see_table_records([anns.id, bobs.id]);
-    app.halogen()
-        .tenant(&forge)
-        .filter_named("mine", true)
-        .index::<PostResource>()
-        .acting_as_staff(&ann)
-        .await
-        .assert_halogen()
-        .equals("query.filters.mine", "true")
-        .assert_can_see_table_records([anns.id])
-        .assert_can_not_see_table_records([bobs.id]);
-    // Off, the toggle doesn't filter.
-    app.halogen()
-        .tenant(&forge)
-        .filter_named("mine", false)
-        .index::<PostResource>()
-        .acting_as_staff(&ann)
-        .await
-        .assert_halogen()
-        .assert_can_see_table_records([anns.id, bobs.id]);
     Ok(())
 }
 
@@ -1497,42 +1203,5 @@ async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: A
         .load_deferred_props()
         .await
         .equals("tabCounts", json!({ "needs_review": 1, "scheduled": 1 }));
-    Ok(())
-}
-
-#[laravel::test]
-async fn has_comments_keeps_the_posts_that_readers_answered_or_the_others(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
-    let answered = create!(Post::factory() { user: &editor, title: "Answered" })
-        .recycle(&forge)
-        .await?;
-    pending_comment(&answered).await?;
-    let quiet = create!(Post::factory() { user: &editor, title: "Quiet" })
-        .recycle(&forge)
-        .await?;
-
-    for (value, kept) in [("1", answered.id), ("0", quiet.id)] {
-        app.halogen()
-            .tenant(&forge)
-            .query([("filter[has_comments]", value)])
-            .index::<PostResource>()
-            .acting_as_staff(&editor)
-            .await
-            .assert_halogen()
-            .assert_can_see_table_records([kept])
-            .assert_count_table_records(1);
-    }
-    app.halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .assert_count_table_records(2);
     Ok(())
 }

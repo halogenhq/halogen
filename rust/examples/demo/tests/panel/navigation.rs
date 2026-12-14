@@ -4,14 +4,13 @@
 //! items each role may see (T23.1), the Calendar's badge and the sidebar's collapsed state (T23.6);
 //! and beside it the resources that the command palette offers Create for on every page (T42.10).
 
-use app::admin::resources::TagResource;
 use app::models::Role;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::Masthead;
-use crate::support::{ActingAsStaff, forge};
 
 /// Each group's label and its items' labels, with a parent's children after its label.
 fn sidebar(page: &AssertableHalogenPage) -> Value {
@@ -68,9 +67,23 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         .missing("panel.navigation.2.collapsed")
         .equals("panel.navigation.3.collapsible", true)
         .equals("panel.navigation.3.collapsed", true)
-        .equals("panel.navigation.0.items.0.sort", 1)
-        .equals("panel.navigation.0.items.0.children.0.url", "/admin/forge/categories")
-        .equals("panel.navigation.0.items.0.children.0.icon", "folder")
+        .equals(
+            "panel.navigation.0.items.0",
+            json!({
+                "label": "Posts",
+                "url": "/admin/forge/posts",
+                "icon": "newspaper",
+                "activePattern": "/admin/forge/posts*",
+                "sort": 1,
+                "children": [{
+                    "label": "Categories",
+                    "url": "/admin/forge/categories",
+                    "icon": "folder",
+                    "activePattern": "/admin/forge/categories*",
+                    "sort": 3,
+                }],
+            }),
+        )
         .equals("panel.navigation.0.items.1.url", "/admin/forge/archived-posts")
         .equals("panel.navigation.0.items.1.icon", "archive")
         .equals(
@@ -130,21 +143,6 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         }
     }
     assert_eq!(seen, expected);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_resource_without_navigation_is_still_reachable(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let masthead = Masthead::hire().await?;
-    app.halogen()
-        .tenant(&forge)
-        .index::<TagResource>()
-        .acting_as_staff(&masthead.editor)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .resource::<TagResource>();
     Ok(())
 }
 

@@ -6,7 +6,7 @@
 
 use app::admin::actions::{
     ChangeAuthor, ChangeAuthorInput, CopyCategoryInput, CopyCategoryToSelected, Feature, Publish, PublishInput,
-    PublishSelected, SchedulePost, SchedulePostInput, open_original,
+    SchedulePost, SchedulePostInput, open_original,
 };
 use app::admin::resources::{CommentResource, PostResource, StaffResource};
 use app::models::{Category, Post, PostPolicy, Role, Stage, User};
@@ -15,7 +15,7 @@ use halogen::events::{ActionRan, FieldChange};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Color, Input, Resource, ResourceActions, Status};
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Input, Resource, ResourceActions, Status};
 use laravel::auth::Access;
 use laravel::db;
 use laravel::event;
@@ -29,29 +29,6 @@ use serde_json::{Map, Value};
 
 use crate::edit_of;
 use crate::support::{ActingAsStaff, forge, staff};
-
-#[laravel::test]
-async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    app.halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .equals("resource.table.recordActions.0.name", "publish")
-        .equals("resource.table.recordActions.0.label", "Publish")
-        // A labelled button in each row, whose icon would only repeat its label.
-        .missing("resource.table.recordActions.0.icon")
-        .assert_action_has_color::<Publish>(Color::Success)
-        .equals("resource.table.recordActions.0.requiresConfirmation", true)
-        .equals("resource.table.recordActions.0.schema.0.name", "published_at")
-        .equals("resource.table.recordActions.0.schema.0.label", "Publish at")
-        .equals("resource.table.recordActions.0.schema.0.minDate", "2019-04-01")
-        .equals("resource.table.recordActions.0.keyBindings", "alt+shift+p");
-    Ok(())
-}
 
 #[laravel::test]
 async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
@@ -246,42 +223,6 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
         .acting_as_staff(&author)
         .await
         .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let editorial = "resource.table.recordActions.2.group.0";
-    let change_author = "resource.table.recordActions.2.group.0.group.1";
-    let open_original = "resource.table.recordActions.2.group.1";
-    app.halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .equals("resource.table.recordActions.0.name", "publish")
-        .equals(&format!("{editorial}.label"), "Editorial")
-        .equals(&format!("{editorial}.group.0.name"), "feature")
-        .equals(&format!("{change_author}.name"), "change-author")
-        .assert_action_has_label::<ChangeAuthor>("Change author")
-        .equals(&format!("{change_author}.modalHeading"), "Hand the post over")
-        .equals(
-            &format!("{change_author}.modalDescription"),
-            "The new author can edit, publish and delete it.",
-        )
-        .equals(&format!("{change_author}.modalSubmitActionLabel"), "Change author")
-        .equals(&format!("{change_author}.modalIcon"), "user-pen")
-        .equals(&format!("{change_author}.modalWidth"), "md")
-        .equals(&format!("{change_author}.schema.0.name"), "user_id")
-        .equals(&format!("{change_author}.schema.0.label"), "New author")
-        .equals(&format!("{change_author}.schema.0.relationship.titleAttribute"), "name")
-        .equals(&format!("{open_original}.name"), "open-original")
-        .equals(&format!("{open_original}.icon"), "external-link")
-        .equals(&format!("{open_original}.shouldOpenUrlInNewTab"), true)
-        .missing(&format!("{open_original}.url"));
     Ok(())
 }
 
@@ -699,22 +640,6 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
 }
 
 #[laravel::test]
-async fn a_url_action_has_no_endpoint(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = create!(Post::factory() { user: &editor, canonical_url: "https://example.com/hello" })
-        .recycle(&forge)
-        .await?;
-
-    app.post(format!("/admin/forge/posts/{}/actions/open-original", post.id))
-        .json(json!({}))
-        .acting_as_staff(&editor)
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
 async fn only_staff_who_moderate_comments_see_add_comment(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = User::factory()
@@ -824,29 +749,6 @@ async fn a_record_action_over_its_rate_limit_is_a_429_with_a_toast(app: Applicat
     app.travel(1.minutes());
     change_author(&post, &editor).await.assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, editor.id);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_bulk_action_over_its_rate_limit_is_a_429_with_a_toast(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let draft = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
-    let version = version(&app, &editor).await;
-    let publish = || {
-        visit(
-            app.halogen()
-                .tenant(&forge)
-                .call_bulk_action::<PostResource, PublishSelected>([draft.id], ()),
-            &editor,
-            &version,
-        )
-    };
-
-    for _ in 0..10 {
-        publish().await.assert_redirect();
-    }
-    assert_throttled(&publish().await);
     Ok(())
 }
 

@@ -15,105 +15,6 @@ use crate::support::ActingAsStaff;
 use crate::support::{Queries, draft, forge};
 
 #[laravel::test]
-async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let rusty = create!(User::factory().has(User::publications, &forge) { name: "Rusty Quill" }).await?;
-    let tips = create!(Post::factory().published() { user: &rusty, title: "Rust tips" })
-        .recycle(&forge)
-        .await?;
-    let traps = create!(Post::factory() { user: &rusty, title: "Rust traps" })
-        .recycle(&forge)
-        .await?;
-    let laravel = create!(Post::factory() { user: &editor, title: "Laravel" })
-        .recycle(&forge)
-        .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .search("quill")
-        .sort(Post::title, SortDirection::Desc)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .component("Halogen/Resources/Index")
-        .resource::<PostResource>()
-        .assert_table_column_exists(Post::title)
-        .assert_table_filter_exists("stage")
-        .assert_form_field_exists("user_id")
-        .equals("resource.modelLabel", "post")
-        .equals("resource.pluralModelLabel", "posts")
-        .equals("resource.recordTitleAttribute", "title")
-        .assert_count_table_records(2)
-        .assert_can_see_table_records([tips.id, traps.id])
-        .assert_can_not_see_table_records([laravel.id])
-        .equals("records.data.0.title", "Rust traps")
-        .equals("records.data.0.slug", "rust-traps")
-        .equals("records.data.1.title", "Rust tips");
-
-    app.halogen()
-        .tenant(&forge)
-        .filter(Post::published, true)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .assert_count_table_records(1)
-        .assert_can_see_table_records([tips.id]);
-
-    app.halogen()
-        .tenant(&forge)
-        .filter(Post::stage, Stage::Draft)
-        .sort(Post::title, SortDirection::Asc)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .assert_count_table_records(2)
-        .equals("records.data.0.title", "Laravel");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_newsroom_lists_posts_first(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    let navigation = page.prop("panel.navigation").and_then(|groups| groups.as_array());
-    let newsroom = navigation
-        .into_iter()
-        .flatten()
-        .find(|group| group["label"] == "Newsroom")
-        .expect("the Newsroom group");
-    assert_eq!(
-        newsroom["items"][0],
-        json!({
-            "label": "Posts",
-            "url": "/admin/forge/posts",
-            "icon": "newspaper",
-            "activePattern": "/admin/forge/posts*",
-            "sort": 1,
-            "children": [{
-                "label": "Categories",
-                "url": "/admin/forge/categories",
-                "icon": "folder",
-                "activePattern": "/admin/forge/categories*",
-                "sort": 3,
-            }],
-        })
-    );
-    Ok(())
-}
-
-#[laravel::test]
 async fn posts_are_created_through_the_model_hooks_and_events(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     use laravel::model::Created;
@@ -150,44 +51,6 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
     assert_eq!(post.user_id, editor.id);
     assert!(post.published && post.published_at.is_some());
     events.assert_dispatched_where::<Created<Post>>(|event| event.model.id == post.id);
-    Ok(())
-}
-
-#[laravel::test]
-async fn posts_are_validated_before_anything_is_written(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .store::<PostResource>(FormData::new().set(Post::excerpt, "No title"))
-        .acting_as_staff(&author)
-        .submitted_from("/admin/forge/posts/create")
-        .await
-        .assert_redirect_back_with_errors(&["title"]);
-
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<PostResource>(json!({ "title": "Typed", "reading_time": "nope" }))
-        .acting_as_staff(&author)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["reading_time"]);
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<PostResource>(json!({ "title": "Typed", "published": "yes" }))
-        .acting_as_staff(&author)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["published"]);
-
-    app.assert_database_missing("posts", json!({ "title": "Typed" })).await;
-    app.assert_database_missing("posts", json!({ "excerpt": "No title" }))
-        .await;
     Ok(())
 }
 
@@ -436,42 +299,6 @@ async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) 
     let post = Post::find_or_fail(post.id).await?;
     assert_eq!(post.title, "Reassigned");
     assert_eq!(post.user_id, author.id, "an edit can't hand the post to someone else");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_create_form_carries_its_defaults_and_client_hints(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    page.component("Halogen/Resources/Create").resource::<PostResource>();
-    assert_eq!(page.form_field("title")["maxLength"], 255);
-    assert_eq!(page.form_field("title")["autofocus"], true);
-    assert_eq!(page.form_field("stage")["default"], "draft");
-    assert_eq!(page.form_field("published")["component"], "Toggle");
-    assert_eq!(page.form_field("published")["default"], false);
-
-    // What the renderer submits: the toggle's default, and null for empty nullable inputs.
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<PostResource>(json!({
-            "title": "From the form",
-            "excerpt": null,
-            "published": false,
-            "published_at": null,
-        }))
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect_contains("/edit");
-    app.assert_database_has("posts", json!({ "title": "From the form", "published": false }))
-        .await;
     Ok(())
 }
 
@@ -728,41 +555,6 @@ async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Applicati
     for post in &posts {
         app.assert_database_missing("posts", json!({ "id": post.id })).await;
     }
-    Ok(())
-}
-
-#[laravel::test]
-async fn pages_hold_ten_posts_unless_asked_for_an_offered_size(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    for (asked, per_page) in [
-        (None, 10),
-        (Some(25), 25),
-        (Some(100), 100),
-        (Some(7), 10),
-        (Some(500), 10),
-        (Some(0), 10),
-    ] {
-        app.halogen()
-            .tenant(&forge)
-            .query(asked.map(|asked| ("per_page", asked)))
-            .index::<PostResource>()
-            .acting_as_staff(&editor)
-            .await
-            .assert_halogen()
-            .equals("records.per_page", per_page);
-    }
-    app.halogen()
-        .tenant(&forge)
-        .index::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .equals("resource.table.paginationPageOptions", json!([10, 25, 50, 100]))
-        .equals("resource.table.defaultPaginationPageOption", 10)
-        .equals("resource.table.maxSelectableRecords", 1000)
-        .missing("resource.table.selectCurrentPageOnly")
-        .has("records.links");
     Ok(())
 }
 

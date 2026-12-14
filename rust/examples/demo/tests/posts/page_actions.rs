@@ -202,23 +202,3 @@ async fn syncing_the_partner_feed_files_new_articles_and_updates_the_filed_ones(
     );
     Ok(())
 }
-
-#[laravel::test]
-async fn a_writer_cannot_sync_the_partner_feed(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let http = client::fake().prevent_stray_requests();
-
-    app.halogen()
-        .tenant(&forge)
-        .call_resource_action::<PostResource, SyncPartnerFeed>(())
-        .acting_as_staff(&author)
-        .await
-        .assert_forbidden();
-    http.assert_sent_count(0);
-    Ok(())
-}

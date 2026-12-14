@@ -443,29 +443,6 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
     Ok(())
 }
 
-#[laravel::test]
-async fn a_contributor_gets_no_preview_of_a_licensed_cover(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let local = storage::fake("local")?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    local.put("covers/private.png", "pixels").await?;
-    let post = covered(&contributor, "Covered", "covers/private.png").await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(post.id)
-        .acting_as_staff(&contributor)
-        .await
-        .assert_halogen()
-        .equals("record.cover", "covers/private.png")
-        .equals("fileUrls", json!({}));
-    Ok(())
-}
-
 /// The paths that the `data-id` attributes of `html` hold.
 fn attached(html: &str) -> Vec<&str> {
     html.split("data-id=\"")

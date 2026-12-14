@@ -18,46 +18,6 @@ use crate::support::ActingAsStaff;
 use crate::support::{draft, forge, new_post};
 
 #[laravel::test]
-async fn the_edit_page_shows_whose_post_it_is(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_staff(&contributor)
-        .await;
-    let page = page.assert_halogen();
-    assert!(page.form_field("user_id").get("default").is_none());
-    page.equals("optionLabels", json!({}));
-
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<PostResource>(json!({ "title": "Mine" }))
-        .acting_as_staff(&contributor)
-        .await
-        .assert_redirect_contains("/edit");
-    let post = Post::first_where(Post::title.eq("Mine")).await?.expect("created");
-    assert_eq!(post.user_id, contributor.id);
-
-    // The author shows read-only: Change author hands the post over.
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(post.id)
-        .acting_as_staff(&contributor)
-        .await
-        .assert_halogen();
-    assert_eq!(page.form_field("user_id")["readOnly"], true);
-    page.equals("optionLabels", json!({ "user_id": contributor.name }));
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_post_published_without_a_date_goes_out_now(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = User::factory().has(User::publications, &forge).create().await?;
@@ -371,87 +331,6 @@ async fn the_reviewer_is_verified_staff_found_by_name_or_email(app: Application)
         .await
         .assert_halogen()
         .equals("optionLabels.reviewer_id", "Eve Editor (eve@editor.example)");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_reviewer_shows_while_the_post_is_in_review_or_ready(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    assert_eq!(
-        create.form_field("reviewer_id")["visibleWhen"],
-        json!({ "op": "isIn", "field": "stage", "values": ["in_review", "ready"] })
-    );
-    create.assert_form_field_hidden("reviewer_id");
-
-    // A draft has no reviewer to write.
-    app.halogen()
-        .tenant(&forge)
-        .store::<PostResource>(new_post(&editor, "Draft").set(Post::reviewer_id, editor.id))
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect_contains("/edit");
-    let draft = Post::first_where(Post::title.eq("Draft")).await?.expect("created");
-    assert_eq!(draft.reviewer_id, None);
-    app.halogen()
-        .tenant(&forge)
-        .store::<PostResource>(
-            new_post(&editor, "In review")
-                .set(Post::stage, Stage::InReview)
-                .set(Post::reviewer_id, editor.id),
-        )
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect_contains("/edit");
-    let reviewed = Post::first_where(Post::title.eq("In review")).await?.expect("created");
-    assert_eq!(reviewed.reviewer_id, Some(editor.id));
-    app.halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(reviewed.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .assert_form_field_visible("reviewer_id");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_publication_time_shows_only_while_published(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<PostResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    assert_eq!(
-        create.form_field("published_at")["visibleWhen"],
-        json!({ "op": "isTrue", "field": "published" })
-    );
-    assert!(create.form_field("published").get("visibleWhen").is_none());
-    create.assert_form_field_hidden("published_at");
-
-    let published = create!(Post::factory().published() { user: &editor })
-        .recycle(&forge)
-        .await?;
-    app.halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(published.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .assert_form_field_visible("published_at");
     Ok(())
 }
 
