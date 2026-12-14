@@ -1,9 +1,5 @@
 rules:
-  unpinned-uses:
-    config:
-      policies:
-        # .github/workflows/actions.lock pins every action and its dependencies to a commit.
-        "*": ref-pin
   self-repository:
-    # `$/` downloads the repository as an archive, which fails on the skills linked into node_modules.
+    # `$/` downloads the repository's 127 MB archive in each job that uses a shared action, and the archive's skill
+    # links into node_modules don't resolve; the shared actions run by path after the checkout.
     disable: true

@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/build-copies
@@ -36,7 +36,7 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
@@ -45,13 +45,13 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests
-      - uses: taiki-e/install-action@v2.91.1
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
       # The workspace's tests link every driver, which its dev-dependencies enable, so one build runs on every engine.
       - run: cargo nextest archive --workspace --cargo-profile ci --locked --archive-file "$RUNNER_TEMP/tests.tar.zst"
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: full-rust-tests
           path: ${{ runner.temp }}/tests.tar.zst
@@ -127,18 +127,18 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
         with:
           name: full-copies
       - uses: ./.github/actions/setup-rust
-      - uses: taiki-e/install-action@v2.91.1
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      - uses: actions/download-artifact@v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: full-rust-tests
           path: ${{ runner.temp }}
@@ -163,7 +163,7 @@ jobs:
     env:
       DATABASE_URL: ${{ matrix.go-url || matrix.url }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
@@ -208,14 +208,14 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
         with:
           name: full-copies
       - uses: ./.github/actions/setup-rust
-      - uses: taiki-e/install-action@v2.91.1
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
@@ -249,7 +249,7 @@ jobs:
       run:
         working-directory: go
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
@@ -304,13 +304,13 @@ jobs:
       run:
         working-directory: skeleton
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
         with:
           name: full-copies
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: laravel/rust
           ref: v0.3.0
@@ -338,10 +338,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: lycheeverse/lychee-action@v2.9.0
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           lycheeVersion: v0.24.2
           args: >-
