@@ -965,9 +965,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             user: &'a #user,
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-            self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::None, #create_action_write)
+            self.store_input(&self.form, user, input, related, ::core::option::Option::None, #create_action_write)
         }
 
         fn store_with_form<'a>(
@@ -976,10 +975,9 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             form: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
             match ::halogen::macro_support::form_of::<ResourceModel>(form) {
-                ::core::result::Result::Ok(form) => self.store_input(form, user, input, related, database_transactions, ::core::option::Option::None, #create_action_write),
+                ::core::result::Result::Ok(form) => self.store_input(form, user, input, related, ::core::option::Option::None, #create_action_write),
                 ::core::result::Result::Err(error) => ::std::boxed::Box::pin(async move { ::core::result::Result::Err(error) }),
             }
         }
@@ -990,9 +988,8 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             key: &'a str,
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
-            self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None)
+            self.update_input(user, key, input, related, ::core::option::Option::None)
         }
 
         fn transaction<'a>(
@@ -1021,7 +1018,6 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             versions: ::std::collections::BTreeMap<::std::string::String, ::std::string::String>,
             input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::BulkOutcome> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
@@ -1037,7 +1033,6 @@ fn write_methods(parts: &ResourceImpl) -> TokenStream {
             input: Map<String, Value>,
             version: ::core::option::Option<&'a str>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            database_transactions: bool,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::ActionResult> {
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();

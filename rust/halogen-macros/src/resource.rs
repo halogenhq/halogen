@@ -319,6 +319,7 @@ pub(crate) fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>
     let record_title_attribute = record_title_attribute(args.record_title_attribute.as_ref());
     let transactions = Transactions::of(
         &args,
+        user,
         transactions::Writes {
             version_check: version.is_checked,
             has_tree,
@@ -639,7 +640,8 @@ pub(crate) struct Context<'a> {
     pub user: &'a syn::Path,
     /// The `Labels` the resource is built with.
     pub labels: &'a TokenStream,
-    /// Whether the writes run in a transaction: the panel's setting, or the resource's own.
+    /// Whether the writes run in a transaction: the panel's setting, read at write time, or the
+    /// resource's own.
     pub database_transactions: &'a TokenStream,
     pub navigation_icon: &'a TokenStream,
     /// The resource's `delete_record`, called with `record` and `user`, which deletes in place of the

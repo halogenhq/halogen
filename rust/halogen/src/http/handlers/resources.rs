@@ -759,7 +759,7 @@ async fn store_record<U: PanelUser>(
     let stored = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(user, input, &related, panel.writes.database_transactions)
+        .store(user, input, &related)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -1371,14 +1371,14 @@ async fn update_record<U: PanelUser>(
         let updated = resource
             .writes()
             .ok_or_else(|| laravel::abort(404))?
-            .update(user, key, input, &related, panel.writes.database_transactions)
+            .update(user, key, input, &related)
             .await;
         return precognition::respond(updated);
     }
     let updated = resource
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(user, key, input, &related, panel.writes.database_transactions)
+        .update(user, key, input, &related)
         .await;
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.

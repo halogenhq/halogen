@@ -305,14 +305,12 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
             ///
             /// Boxed, as is `update_input`: on the `sync` queue an import's whole run nests inside the
             /// request that starts it, and each caller's stack would otherwise hold the write's future.
-            #[allow(clippy::too_many_arguments)]
             fn store_input<'a>(
                 &'a self,
                 declared: &'a ::halogen::form::Form<ResourceModel>,
                 user: &'a #user,
                 input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                database_transactions: bool,
                 imported: ::core::option::Option<&'a [&'a str]>,
                 using: ::core::option::Option<&'a ::halogen::ReplacedCreate<ResourceModel, #user>>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
@@ -383,7 +381,6 @@ pub(super) fn write_impl(write_target: &TokenStream, writes: &Writes) -> TokenSt
                 key: &'a str,
                 input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                database_transactions: bool,
                 imported: ::core::option::Option<&'a [&'a str]>,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
                 ::std::boxed::Box::pin(async move {

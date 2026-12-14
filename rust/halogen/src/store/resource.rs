@@ -1144,9 +1144,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
         user: &'a R::User,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, SavedRecord> {
-        let _ = database_transactions;
         Box::pin(async move {
             let parts = self.parts();
             if !parts.declaration.pages.create {
@@ -1184,9 +1182,7 @@ impl<R: StoreResource> ResourceWrites<R::User> for R {
         key: &'a str,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, Update> {
-        let _ = database_transactions;
         Box::pin(async move {
             let parts = self.parts();
             if !parts.declaration.pages.edit {
@@ -1359,9 +1355,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         input: Map<String, Value>,
         version: Option<&'a str>,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, ActionResult> {
-        let _ = database_transactions;
         Box::pin(async move {
             let parts = self.parts();
             let name = action;
@@ -1472,9 +1466,7 @@ impl<R: StoreResource> ResourceActions<R::User> for R {
         versions: BTreeMap<String, String>,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
-        database_transactions: bool,
     ) -> BoxFuture<'a, BulkOutcome> {
-        let _ = database_transactions;
         Box::pin(async move {
             let parts = self.parts();
             let bulk_action = parts.toolbar_actions.find(action)?;

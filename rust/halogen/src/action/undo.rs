@@ -284,7 +284,7 @@ pub(crate) async fn restore<U: PanelUser>(
         if !record.version.is_null() {
             input.insert("version".into(), record.version);
         }
-        match writes.update(user, &record.key, input, related, true).await {
+        match writes.update(user, &record.key, input, related).await {
             Ok(Update::Saved(_)) => undone.restored += 1,
             Ok(Update::Conflict(_)) => undone.kept += 1,
             Err(error) if error.status().is_client_error() => undone.refused += 1,

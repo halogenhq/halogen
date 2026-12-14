@@ -145,7 +145,6 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             user: &'a #user,
             mut input: Map<String, Value>,
             related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-            database_transactions: bool,
             imported: ::core::option::Option<::halogen::import::ImportedRow<'a>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
             ::std::boxed::Box::pin(async move {
@@ -192,7 +191,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                             let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
                             let imported: ::std::vec::Vec<&str> =
                                 names.iter().map(::std::string::String::as_str).collect();
-                            self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
+                            self.update_input(user, &key, input, related, ::core::option::Option::Some(&imported))
                                 .await?;
                         }
                         ::core::option::Option::None if import.is_update_only() => {
@@ -200,7 +199,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                         }
                         ::core::option::Option::None => {
                             importer.fill(&mut input);
-                            self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()), ::core::option::Option::None)
+                            self.store_input(&self.form, user, input, related, ::core::option::Option::Some(&importer.names()), ::core::option::Option::None)
                                 .await?;
                         }
                     }

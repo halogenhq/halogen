@@ -10,6 +10,7 @@ mod exposure;
 pub(crate) mod finders;
 pub(crate) mod list;
 mod record;
+pub(crate) mod writes;
 
 use std::any::{Any, TypeId, type_name};
 use std::collections::BTreeMap;

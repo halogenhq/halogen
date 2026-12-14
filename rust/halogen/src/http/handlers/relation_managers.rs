@@ -389,7 +389,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let stored = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .store(&user, input, &related, panel.writes.database_transactions)
+        .store(&user, input, &related)
         .await;
     if Precognition::current().is_some() {
         return precognition::respond(stored);
@@ -495,14 +495,14 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
         let updated = manager
             .writes()
             .ok_or_else(|| laravel::abort(404))?
-            .update(&user, &related_key, input, &related, panel.writes.database_transactions)
+            .update(&user, &related_key, input, &related)
             .await;
         return precognition::respond(updated);
     }
     let updated = manager
         .writes()
         .ok_or_else(|| laravel::abort(404))?
-        .update(&user, &related_key, input, &related, panel.writes.database_transactions)
+        .update(&user, &related_key, input, &related)
         .await;
     let saved = match updated {
         Ok(Update::Saved(saved)) => Ok(saved),
@@ -547,15 +547,7 @@ pub(crate) mod actions {
         let version = sent_version(&request);
         let ran = manager
             .actions()
-            .run_action(
-                &user,
-                &related_key,
-                &action,
-                input,
-                version.as_deref(),
-                &related,
-                panel.writes.database_transactions,
-            )
+            .run_action(&user, &related_key, &action, input, version.as_deref(), &related)
             .await;
         if Precognition::current().is_some() {
             return precognition::respond(ran);
@@ -659,15 +651,7 @@ pub(crate) mod bulk_actions {
         if Precognition::current().is_some() {
             let validated = manager
                 .actions()
-                .run_bulk_action(
-                    &user,
-                    &action,
-                    &[],
-                    BTreeMap::new(),
-                    run.input,
-                    &related,
-                    panel.writes.database_transactions,
-                )
+                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input, &related)
                 .await;
             return precognition::respond(validated);
         }
@@ -696,15 +680,7 @@ pub(crate) mod bulk_actions {
             // As a resource's: a run on no record validates the input and counts the run.
             manager
                 .actions()
-                .run_bulk_action(
-                    &user,
-                    &action,
-                    &[],
-                    BTreeMap::new(),
-                    run.input.clone(),
-                    &related,
-                    panel.writes.database_transactions,
-                )
+                .run_bulk_action(&user, &action, &[], BTreeMap::new(), run.input.clone(), &related)
                 .await?;
             let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input)
                 .managed(key, relation);
@@ -713,15 +689,7 @@ pub(crate) mod bulk_actions {
         }
         let outcome = manager
             .actions()
-            .run_bulk_action(
-                &user,
-                &action,
-                &keys,
-                versions,
-                run.input,
-                &related,
-                panel.writes.database_transactions,
-            )
+            .run_bulk_action(&user, &action, &keys, versions, run.input, &related)
             .await?;
         let undo = match undoing(&panel, &*manager) {
             Some(related) => bulk_undo(&panel, &user, related, &action, &succeeded(&outcome)).await?,
@@ -790,9 +758,7 @@ pub(crate) mod links {
             Some(Value::Array(keys)) => keys.iter().filter_map(option_text).collect(),
             _ => Vec::new(),
         };
-        let linked = manager
-            .link(&user, &action, &keys, &input, panel.writes.database_transactions)
-            .await;
+        let linked = manager.link(&user, &action, &keys, &input).await;
         if Precognition::current().is_some() {
             return precognition::respond(linked);
         }

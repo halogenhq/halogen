@@ -735,7 +735,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
         }
     } else {
         quote! {
-            let _ = (user, action, keys, input, database_transactions);
+            let _ = (user, action, keys, input);
             ::std::boxed::Box::pin(async { ::core::result::Result::Err(::laravel::abort(404)) })
         }
     };
@@ -1262,7 +1262,6 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 action: &'a str,
                 keys: &'a [::std::string::String],
                 input: &'a ::halogen::json::Map<::std::string::String, Value>,
-                database_transactions: bool,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 #link
             }
