@@ -442,34 +442,34 @@
     "exporter": {
       "columns": [
         {
-          "selected": true,
           "label": "Order",
-          "name": "number"
+          "name": "number",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Customer",
-          "name": "customer__name"
+          "name": "customer__name",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Status",
-          "name": "status"
+          "name": "status",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Items",
-          "name": "items_count"
+          "name": "items_count",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Total (USD)",
-          "name": "total"
+          "name": "total",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Placed",
-          "name": "placed_at"
+          "name": "placed_at",
+          "selected": true
         }
       ],
       "formats": [
