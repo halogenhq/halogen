@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "An administrator sees an author's grants on the staff Access page. Record decisions need a specific record.",
+    "description": "An administrator sees an author's grants on the staff Access page, and record decisions need a specific record. A moderator, who has no staff list, is refused the page.",
     "persona": "admin",
     "steps": [
         {
@@ -12,9 +12,12 @@
                     "record": {
                         "abilities": {
                             "posts · PostPolicy::create": "Allowed",
+                            "posts · PostPolicy::update": "Depends on the record",
                             "staff · UserPolicy::create": "Denied",
                             "comments · CommentPolicy::restore": "Depends on the record",
+                            "comments · CommentPolicy::force_delete": "Depends on the record",
                             "calendar · CalendarPage::authorize": "Allowed",
+                            "website/settings · AdminPolicy::view_settings": "Allowed",
                             "$etc": true
                         },
                         "$etc": true
@@ -22,6 +25,10 @@
                     "$etc": true
                 }
             }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/staff/3/access", "persona": "moderator" },
+            "response": { "status": 403 }
         }
     ]
 }
