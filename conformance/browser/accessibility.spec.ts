@@ -379,10 +379,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`in ${colorScheme} mode`, () => {
         test.use({ colorScheme });
 
-        test('boundaries and focus rings stand out at 3:1', async ({ page }) => {
+        // The targets don't change with the scheme, so the light walk measures them.
+        const targets = colorScheme === 'light';
+
+        test(`boundaries and focus rings stand out at 3:1${targets ? ', and no control is under 24 px' : ''}`, async ({
+            page,
+        }) => {
             await logIn(page);
             await walkControls(page, async (view) => {
                 expect.soft(await faintIndicators(page), `every boundary on ${view} is 3:1`).toEqual([]);
+                if (targets) {
+                    expect.soft(await smallTargets(page, 24), `no control on ${view} is under 24 px`).toEqual([]);
+                }
                 // Tabbing on would close a popup, whose items show focus as a fill rather than a ring.
                 if (/menu|options/.test(view)) return;
                 expect.soft(await faintFocusRings(page), `every focus ring on ${view} is 3:1`).toEqual([]);
@@ -390,13 +398,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
         });
     });
 }
-
-test('no control is under 24 px', async ({ page }) => {
-    await logIn(page);
-    await walkControls(page, async (view) =>
-        expect.soft(await smallTargets(page, 24), `no control on ${view} is under 24 px`).toEqual([]),
-    );
-});
 
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
