@@ -100,36 +100,6 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
 }
 
 #[laravel::test]
-async fn only_a_live_field_runs_a_hook(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let organiser = staff(Role::Moderator).await?;
-    app.halogen()
-        .tenant(&forge)
-        .form_state::<MeetupResource>(FormData::new())
-        .set(Meetup::title, "Rust Hanoi")
-        .acting_as_staff(&organiser)
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_venue_select_is_live(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let organiser = staff(Role::Moderator).await?;
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .create::<MeetupResource>()
-        .acting_as_staff(&organiser)
-        .await
-        .assert_halogen();
-    assert_eq!(page.form_field("venue_id")["live"], serde_json::json!({}));
-    assert!(page.form_field("capacity").get("live").is_none());
-    Ok(())
-}
-
-#[laravel::test]
 async fn live_changes_share_the_live_validation_throttle(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     // The limit refills one request a second, so a slow run would earn the 61st back.

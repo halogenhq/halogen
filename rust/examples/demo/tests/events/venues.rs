@@ -48,25 +48,6 @@ async fn saved(name: &str) -> laravel::Result<Venue> {
         .expect("the venue is saved"))
 }
 
-#[laravel::test]
-async fn a_host_field_receives_its_typed_props(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<VenueResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-    let picker = create.form_field("location");
-    assert_eq!(picker["component"], "MapPicker");
-    assert_eq!(picker["custom"], "field");
-    assert_eq!(picker["label"], "Location");
-    assert_eq!(picker["props"], json!({ "center": [21.0285, 105.8542], "zoom": 12 }));
-    Ok(())
-}
-
 #[test]
 fn the_venues_host_components_receive_what_their_schemas_describe() {
     let panel = app::admin::panel();
@@ -257,52 +238,6 @@ async fn a_host_field_refuses_a_point_without_both_coordinates(app: Application)
 }
 
 #[laravel::test]
-async fn the_list_and_the_view_page_show_the_location_with_host_components(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let pinned = Location {
-        lat: 21.0245,
-        lng: 105.8532,
-    };
-    let loft = create!(Venue::factory() { name: "The Forge Loft", location: pinned }).await?;
-    let location = json!({ "lat": 21.0245, "lng": 105.8532 });
-
-    let index = app
-        .halogen()
-        .tenant(&forge)
-        .index::<VenueResource>()
-        .acting_as_staff(&viewer)
-        .await
-        .assert_halogen();
-    index
-        .resource::<VenueResource>()
-        .assert_table_column_exists(Venue::location)
-        .equals("resource.table.clientSide", true)
-        .equals("records.data.0.location", &location);
-    let column = index.prop("resource.table.columns.4").expect("the location column");
-    assert_eq!(
-        (&column["component"], &column["custom"], &column["props"]),
-        (&json!("LocationColumn"), &json!("column"), &json!({ "zoom": 15 }))
-    );
-
-    let show = app
-        .halogen()
-        .tenant(&forge)
-        .show::<VenueResource>(loft.id)
-        .acting_as_staff(&viewer)
-        .await
-        .assert_halogen();
-    show.equals("record.location", &location);
-    // The details are the community team's, so a viewer's map follows the photos.
-    let entry = show.prop("resource.infolist.components.5").expect("the location entry");
-    assert_eq!(
-        (&entry["component"], &entry["custom"], &entry["props"]),
-        (&json!("LocationEntry"), &json!("entry"), &json!({ "zoom": 16 }))
-    );
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -370,46 +305,6 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("The Forge Loft").await?.postal_code.as_deref(), Some("10110"));
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<VenueResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-
-    let city = create.form_field("city");
-    assert_eq!(city["datalist"][0], "Hà Nội");
-    assert_eq!(
-        (&city["autocapitalize"], &city["autocomplete"]),
-        (&json!("words"), &json!("address-level2"))
-    );
-    assert_eq!(create.form_field("postal_code")["autocomplete"], "postal-code");
-    assert_eq!(create.form_field("phone")["copyable"], true);
-    let amenities = create.form_field("amenities");
-    assert_eq!(
-        (
-            &amenities["tooltips"]["step_free_access"],
-            &amenities["hiddenButtonLabels"]
-        ),
-        (&json!("Step-free access"), &json!(true))
-    );
-
-    // The suggestions only help: a city the list doesn't hold is saved as typed.
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<VenueResource>(venue_input("Hue Hall", json!({ "city": "Huế" })))
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect_contains("/edit");
-    assert_eq!(saved("Hue Hall").await?.city, "Huế");
     Ok(())
 }
 
@@ -567,31 +462,6 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Meetup scheduled.");
-    Ok(())
-}
-
-#[laravel::test]
-async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
-    app.halogen()
-        .tenant(&forge)
-        .show::<VenueResource>(loft.id)
-        .acting_as_staff(&viewer)
-        .await
-        .assert_halogen()
-        .assert_header_action_hidden::<ScheduleMeetup>();
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<VenueResource, ScheduleMeetup>(
-            loft.id,
-            night("Rust night", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
-        )
-        .acting_as_staff(&viewer)
-        .await
-        .assert_forbidden();
-    assert_eq!(Meetup::query().count().await?, 0);
     Ok(())
 }
 

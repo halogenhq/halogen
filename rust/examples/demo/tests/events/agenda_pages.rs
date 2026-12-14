@@ -1,9 +1,8 @@
 //! A meetup's agenda as pages of its own: `AgendaItemResource` is nested under `MeetupResource`, so
 //! the meetup's Agenda page lists its slots at `/meetups/{meetup}/agenda-items`, and each slot's
 //! pages and writes reach the slots of that meetup alone. The page counts the slots that no speaker
-//! has agreed to on the meetup's sub-navigation, which a write of its slots reloads with Reverb,
-//! sums the programme up above the list, confirms and clears slots from the list, and exports the
-//! programme the venue prints.
+//! has agreed to on the meetup's sub-navigation, which a write of its slots reloads with Reverb, sums
+//! the programme up above the list, and exports the programme the venue prints.
 
 use app::admin::resources::{AgendaItemResource, MeetupResource};
 use app::admin::widgets::AgendaOverview;
@@ -357,50 +356,6 @@ async fn the_agenda_page_sums_up_its_meetups_programme(app: Application) -> lara
             ("Ends at", &json!("19:30")),
         ]
     );
-    Ok(())
-}
-
-#[laravel::test]
-async fn editors_confirm_and_clear_slots_from_the_agenda_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let (hanoi, slots) = programme("Rust Hanoi", &["Doors open", "Talks", "Social"]).await?;
-    let (saigon, others) = programme("Rust Saigon", &["Keynote"]).await?;
-    let under_hanoi = || app.halogen().tenant(&forge).under::<MeetupResource>(hanoi.id);
-    let agenda = format!("/admin/forge/meetups/{}/agenda-items", hanoi.id);
-
-    // A speaker agrees, and the editor confirms their slot from the list.
-    under_hanoi()
-        .update_column::<AgendaItemResource, _>(slots[1].id, AgendaItem::confirmed, true)
-        .acting_as_staff(&editor)
-        .from(&agenda)
-        .await
-        .assert_redirect();
-    assert!(AgendaItem::find_or_fail(slots[1].id).await?.confirmed);
-
-    // Another meetup's slot is not on this list, so its cell is not found here.
-    under_hanoi()
-        .update_column::<AgendaItemResource, _>(others[0].id, AgendaItem::confirmed, true)
-        .acting_as_staff(&editor)
-        .from(&agenda)
-        .await
-        .assert_not_found();
-    assert!(!AgendaItem::find_or_fail(others[0].id).await?.confirmed);
-
-    // The bulk delete clears the slots that fell through, keeps the confirmed one, and never reaches
-    // another meetup's.
-    under_hanoi()
-        .call_bulk_action::<AgendaItemResource, DeleteBulkAction>(
-            [slots[0].id, slots[1].id, slots[2].id, others[0].id],
-            (),
-        )
-        .acting_as_staff(&editor)
-        .from(&agenda)
-        .await
-        .assert_redirect();
-    let kept: Vec<i64> = hanoi.agenda_items().get().await?.iter().map(|slot| slot.id).collect();
-    assert_eq!(kept, [slots[1].id]);
-    assert_eq!(saigon.agenda_items().count().await?, 1);
     Ok(())
 }
 

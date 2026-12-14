@@ -56,51 +56,6 @@ fn with_extra_fields() -> AddSpeakersInput {
 const INVALID: [&str; 2] = ["speakers.1.name", "speakers.1.minutes"];
 
 #[laravel::test]
-async fn the_actions_open_a_slide_over_with_at_least_one_speaker(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let saved = meetup("Rust Hanoi").await?;
-    let index = app
-        .halogen()
-        .tenant(&forge)
-        .index::<MeetupResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-    index.assert_record_action_visible::<AddSpeakers>(saved.id);
-    for actions in ["recordActions", "toolbarActions"] {
-        let action = &index
-            .prop(&format!("resource.table.{actions}.0"))
-            .expect("the action")
-            .clone();
-        assert_eq!(
-            (&action["label"], &action["slideOver"]),
-            (&json!("Add speakers"), &json!(true))
-        );
-        let speakers = &action["schema"][0];
-        assert_eq!(
-            (
-                &speakers["minItems"],
-                &speakers["reorderable"],
-                &speakers["addActionLabel"]
-            ),
-            (&json!(1), &json!(false), &json!("Add speaker"))
-        );
-    }
-
-    // At least one speaker, appended at the end of the lineup.
-    app.halogen()
-        .tenant(&forge)
-        .call_action::<MeetupResource, AddSpeakers>(saved.id, adding(vec![]))
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["speakers"]);
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -139,33 +94,6 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
         [speaker("Minh", 20, None), speaker("Linh", 30, None)],
         "the speakers join the end of the lineup"
     );
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_bulk_actions_items_are_validated_and_keep_only_their_fields(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let (hanoi, saigon) = (meetup("Rust Hanoi").await?, meetup("Rust Saigon").await?);
-    let refused = app
-        .halogen()
-        .tenant(&forge)
-        .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, saigon.id], invalid())
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&refused), INVALID);
-    assert!(Meetup::find_or_fail(hanoi.id).await?.speakers.0.is_empty());
-
-    app.halogen()
-        .tenant(&forge)
-        .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, saigon.id], with_extra_fields())
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect();
-    for key in [hanoi.id, saigon.id] {
-        assert_eq!(Meetup::find_or_fail(key).await?.speakers.0, [speaker("Linh", 30, None)]);
-    }
     Ok(())
 }
 

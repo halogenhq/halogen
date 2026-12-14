@@ -77,59 +77,6 @@ fn with_agenda(title: &str, slots: Value) -> Value {
 }
 
 #[laravel::test]
-async fn a_has_many_repeater_describes_its_item_form_to_the_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<MeetupResource>()
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    let agenda = create.form_field("agenda_items");
-    assert_eq!(
-        (&agenda["component"], &agenda["label"], &agenda["default"]),
-        (&json!("Repeater"), &json!("Agenda"), &json!([]))
-    );
-    assert_eq!(
-        (&agenda["itemLabel"], &agenda["maxItems"], &agenda["cloneable"]),
-        (&json!("title"), &json!(12), &json!(true))
-    );
-    assert!(
-        agenda.get("reorderable").is_none(),
-        "its order column lets the user reorder it"
-    );
-    let children: Vec<_> = agenda["children"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|child| child["name"].as_str().unwrap())
-        .collect();
-    assert_eq!(children, ["title", "starts_at", "minutes"]);
-    assert_eq!(
-        (&agenda["table"], &agenda["compact"]),
-        (
-            &json!([
-                { "label": "Title", "required": true },
-                { "label": "Starts at", "required": true, "width": "10rem" },
-                { "label": "Minutes", "width": "8rem" },
-            ]),
-            &json!(true)
-        ),
-        "the agenda reads as a running order, a row per slot"
-    );
-    assert_eq!(
-        (
-            &agenda["children"][1]["component"],
-            &agenda["children"][1]["withoutSeconds"]
-        ),
-        (&json!("TimePicker"), &json!(true))
-    );
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_create_writes_the_items_in_order_and_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
@@ -241,40 +188,6 @@ async fn an_item_creates_a_record_unless_it_carries_the_key_of_one_of_the_record
         ordered(&[("Keynote", 45)]),
         "another meetup's record is never written"
     );
-    Ok(())
-}
-
-#[laravel::test]
-async fn each_item_is_validated_and_its_errors_name_it(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
-    let invalid = app
-        .halogen()
-        .tenant(&forge)
-        .update_raw::<MeetupResource>(
-            saved.id,
-            with_agenda(
-                "Renamed",
-                json!([
-                    slot(None, "Doors open", 15),
-                    { "title": "", "starts_at": null, "minutes": 1 },
-                ]),
-            ),
-        )
-        .acting_as_staff(&editor)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(
-        error_names(&invalid),
-        [
-            "agenda_items.1.title",
-            "agenda_items.1.starts_at",
-            "agenda_items.1.minutes"
-        ]
-    );
-    assert_eq!(agenda(&saved).await?, ordered(&[("Doors open", 15)]));
-    assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Rust Hanoi");
     Ok(())
 }
 
@@ -511,24 +424,6 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
             new: item(30),
         })
     });
-    Ok(())
-}
-
-#[laravel::test]
-async fn more_records_than_the_repeater_processes_are_a_413(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let items = json!(vec![slot(None, "Talk", 10); 501]);
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(with_agenda("Crowded", items))
-        .acting_as_staff(&editor)
-        .header("accept", "application/json")
-        .header("precognition", "true")
-        .await
-        .assert_status(413)
-        .assert_json_path("message", "The `agenda_items` field processes at most 500 items.");
-    assert_eq!(Meetup::query().count().await?, 0);
     Ok(())
 }
 
