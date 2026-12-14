@@ -119,7 +119,7 @@ Implement `form` and `table` synchronously. In the signatures below, `M` is the 
 | `header_widgets`, `footer_widgets` | Take and return `Widgets<U>` |
 | `navigation_badge` | User and, for nested resources, parent. Returns an optional badge. |
 | `record_title` | `&M -> String` |
-| `page_heading` | `HeadingPage<'_, M>`, user and optional configuration return `laravel::Result<PageHeading>` |
+| `page_heading` | `ResourcePage<'_, M>`, user and optional configuration return `laravel::Result<PageHeading>` |
 
 Badge, heading and lock checks can be async. Use `#[filter]`, `#[ternary]`, `#[tab]`, `#[search]` and `#[sort]` for named [table queries](../tables/index.md).
 

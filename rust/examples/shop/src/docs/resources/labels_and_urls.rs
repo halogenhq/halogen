@@ -162,7 +162,7 @@ pub mod name_individual_records {
 
 pub mod word_page_headings {
     //#region resources/labels-and-urls/6
-    use halogen::HeadingPage;
+    use halogen::ResourcePage;
     use halogen::form::{Form, TextInput};
     use halogen::schema::PageHeading;
     use halogen::table::{Table, TextColumn};
@@ -178,15 +178,15 @@ pub mod word_page_headings {
         /// The list says when the team ships, and a shipped order's edit page says it has
         /// left.
         fn page_heading(
-            page: HeadingPage<'_, Order>,
+            page: ResourcePage<'_, Order>,
             _user: &User,
         ) -> laravel::Result<PageHeading> {
             Ok(match page {
-                HeadingPage::Index => PageHeading {
+                ResourcePage::Index => PageHeading {
                     subheading: Some("Paid orders ship within two working days.".into()),
                     ..PageHeading::default()
                 },
-                HeadingPage::Edit(order) if order.status == OrderStatus::Shipped => PageHeading {
+                ResourcePage::Edit(order) if order.status == OrderStatus::Shipped => PageHeading {
                     subheading: Some("This order has shipped: a change reaches the customer's receipt only.".into()),
                     ..PageHeading::default()
                 },

@@ -64,15 +64,15 @@ Modules follow the panel's areas. The tables identify public entry points, with 
 
 ## The crate root
 
-The root exports commonly used builders, traits and shared enums. `Resource<U>` exposes capability objects; direct method calls need the corresponding capability trait in scope, such as `ResourceImports`.
+The root exports commonly used builders, traits and shared enums. `Resource<U>` exposes capability objects; direct method calls need the corresponding capability trait in scope, such as `ResourceImports`. A capability method that reads one record takes it as an `ErasedRecord`, which gives the resource's model back or answers a `500` that names the resource and both types.
 
 Model-column and relation traits cover every framework model without an extra declaration. Column-kind bounds reject incompatible components at compilation.
 
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
-| Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions` |
+| Resources | `ModelResource`, `ResourceConfiguration`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RecordLessPage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `ReplacedCreate`, `CreateWrite`, `ReplacedSave`, `SaveWrite`, `ReplacedDelete`, `DeleteWrite` |
+| Resource capabilities | `Resource`, `ResourceIdentity`, `ResourceNavigation`, `ResourceSchema`, `ResourceReads`, `ResourceAuthorization`, `ResourceActions`, `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog`, `ResourceDiscussions`, `ErasedRecord` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |
@@ -85,7 +85,7 @@ Model-column and relation traits cover every framework model without an extra de
 | Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements` |
 | Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
 
-`ResourceConfiguration` configures one registration of a resource that a panel registers more than once, and `HeadingPage` names the page that a resource's `page_heading` words. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both.
+`ResourceConfiguration` configures one registration of a resource that a panel registers more than once. `ResourcePage` names a page of a resource, with the record of the Edit and View pages: a typed link leads to one, and a resource's `page_heading` words one, or only the List and Create pages when it takes a `RecordLessPage`. [Labels, URLs and navigation](../resources/labels-and-urls.md) shows both.
 
 ## The macros
 

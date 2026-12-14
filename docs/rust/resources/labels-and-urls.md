@@ -84,7 +84,7 @@ By default, catalog messages such as `resources.pages.create.title` combine the 
 | `subheading` | Adds a line below the heading |
 | `breadcrumb` | Changes the [last breadcrumb](../panels/breadcrumbs.md) |
 
-Leave a field `None` for its default. `HeadingPage` supplies `Index`, `Create`, `Edit(&record)` or `View(&record)`. The hook runs on each visit, takes the user and can be async. A manager has no page of its own and can't declare it.
+Leave a field `None` for its default. The hook takes a `ResourcePage`, the same type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`. It runs on each visit, takes the user and can be async. A manager has no page of its own and can't declare it.
 
 ## Register a resource twice [#register-a-configured-resource]
 
@@ -127,7 +127,7 @@ CustomerResource's slug `uploads` is one of the panel's own paths, whose routes 
 |---|---|
 | Account | `logout`, `auth`, `password`, `confirm-password`, `verify-email`, `email-change`, `multi-factor-authentication`, `impersonation` |
 | Panel endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
-| Integrations | `mcp`, `oauth`, `access-tokens`, `ai-clients` |
+| Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients` |
 
 Account pages use their configured paths, by default `login`, `register`, `forgot-password` and `reset-password`. Activity and billing reserve their paths when enabled. A home dashboard uses `actions` and `fields`. Check tenant slugs with [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md), which also reserves `new` and `manifest.webmanifest`.
 
