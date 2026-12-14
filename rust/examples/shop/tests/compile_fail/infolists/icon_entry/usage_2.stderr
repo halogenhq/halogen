@@ -1,10 +1,10 @@
-error[E0277]: a boolean component can't show a column of type `app::models::ProductStatus`
+error[E0277]: a boolean component can't show a column of type `ProductStatus`
  --> tests/compile_fail/infolists/icon_entry/usage_2.rs:8:58
   |
 8 |     infolist.components((IconEntry::new(Product::status).boolean(),))
   |                                                          ^^^^^^^ this column isn't `bool`
   |
-  = help: the trait `halogen::Boolean` is not implemented for `app::models::ProductStatus`
+  = help: the trait `halogen::Boolean` is not implemented for `ProductStatus`
   = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
 help: the trait `halogen::Boolean` is implemented for `bool`
  --> $WORKSPACE/halogen/src/model_column.rs

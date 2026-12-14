@@ -10,18 +10,24 @@ help: the trait `WidgetName` is not implemented for `ShopOverview`
 7 | pub struct ShopOverview;
   | ^^^^^^^^^^^^^^^^^^^^^^^
   = note: add `#[derive(halogen::widgets::Widget)]` to `ShopOverview`
-  = help: the following other types implement trait `WidgetName`:
-            CustomerOrders
-            CustomerSpend
-            OrdersByStatus
-            OrdersToPack
-            Revenue
-            RevenuePerWeek
-            ShippingQueue
-            UnitsByProduct
-          and $N others
+help: the following other types implement trait `WidgetName`
+ --> src/admin/widgets/orders_by_status.rs
+  |
+  | #[derive(Widget)]
+  |          ^^^^^^ `OrdersByStatus`
+  |
+ ::: src/admin/widgets/revenue_per_week.rs
+  |
+  | #[derive(Widget)]
+  |          ^^^^^^ `RevenuePerWeek`
+  |
+ ::: src/admin/widgets/shop_overview.rs
+  |
+  | #[derive(Widget)]
+  |          ^^^^^^ `app::admin::widgets::ShopOverview`
 note: required by a bound in `halogen::widgets::Widget`
  --> $WORKSPACE/halogen/src/widgets/widget.rs
   |
   | pub trait Widget: WidgetName + Send + Sync + 'static {
   |                   ^^^^^^^^^^ required by this bound in `Widget`
+  = note: this error originates in the derive macro `Widget` (in Nightly builds, run with -Z macro-backtrace for more info)
