@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type {
     ActionsEndpoint,
-    AnyComponent,
+    Component,
     FormActionResult,
     FormStore,
     Operation,
@@ -61,7 +61,7 @@ const regenerate = {
     requiresConfirmation: false,
 };
 
-function components(): AnyComponent[] {
+function components(): Component[] {
     return [
         {
             component: 'TextInput',
@@ -103,7 +103,7 @@ function components(): AnyComponent[] {
             component: 'Actions',
             actions: [{ name: 'check-links', label: 'Check links', requiresConfirmation: true }],
         },
-    ] as AnyComponent[];
+    ] as Component[];
 }
 
 // Waits for the triggers' chunk, and keeps the latest store.

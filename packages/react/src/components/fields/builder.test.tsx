@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, FormStore, OptionLabels, ResourceRecord } from '@halogenhq/core';
+import type { Component, FormStore, OptionLabels, ResourceRecord } from '@halogenhq/core';
 import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -68,7 +68,7 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore([field] as AnyComponent[], record ? 'edit' : 'create', record);
+        const form = useFormStore([field] as Component[], record ? 'edit' : 'create', record);
         store.current = form;
         return (
             <FormRenderer

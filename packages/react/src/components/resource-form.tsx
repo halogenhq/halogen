@@ -10,7 +10,7 @@ import {
     resourceCacheTag,
     restoreDraft,
     type ActionsEndpoint,
-    type AnyComponent,
+    type Component,
     type FileUrls,
     type Form,
     type FormEndpoint,
@@ -413,7 +413,7 @@ export function formWidth(form: Form) {
 }
 
 /** Whether a wizard is among `components`, inside layouts or not, which then shows the form's buttons. */
-export function hasWizard(components: AnyComponent[]): boolean {
+export function hasWizard(components: Component[]): boolean {
     return components.some(
         (component) =>
             isBuiltin(component) &&

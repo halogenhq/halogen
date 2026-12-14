@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, FormStore, ResourceRecord, Translator } from '@halogenhq/core';
+import type { Component, FormStore, ResourceRecord, Translator } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { itemStore } from '@/components/fields/item-list';
@@ -49,7 +49,7 @@ async function renderForm(
 ) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore([schema] as AnyComponent[], record ? 'edit' : 'create', record);
+        const form = useFormStore([schema] as Component[], record ? 'edit' : 'create', record);
         store.current = form;
         return <FormRenderer store={{ ...form, errors: { ...form.errors, ...errors } }} resourceUrl="/admin/teams" />;
     }
@@ -208,7 +208,7 @@ describe('RepeaterField', () => {
         const { current } = await renderForm({ members: [grace, ada] });
         const parent = { ...current, validate };
         const t = ((key: string) => key) as Translator;
-        const item = itemStore(parent, repeater.children as AnyComponent[], 'members.1', ada, false, t, () => {});
+        const item = itemStore(parent, repeater.children as Component[], 'members.1', ada, false, t, () => {});
         const onValid = () => {};
         item.validate?.(['name', 'email'], onValid);
         expect(validate).toHaveBeenCalledWith(['members.1.name', 'members.1.email'], onValid);
@@ -217,7 +217,7 @@ describe('RepeaterField', () => {
     it('locks its items on the View page', async () => {
         const store: { current?: FormStore } = {};
         function Form() {
-            store.current = useFormStore([repeater] as AnyComponent[], 'view', {
+            store.current = useFormStore([repeater] as Component[], 'view', {
                 members: [ada],
             });
             return <FormRenderer store={store.current} resourceUrl="/admin/teams" />;

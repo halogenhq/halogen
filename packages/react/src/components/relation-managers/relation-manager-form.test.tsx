@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, Form, Resource, ResourceRecord } from '@halogenhq/core';
+import type { Component, Form, Resource, ResourceRecord } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,7 @@ beforeEach(() => {
     } as unknown as ReturnType<typeof usePage>);
 });
 
-const title = { component: 'TextInput', name: 'title', label: 'Title', required: true } as AnyComponent;
+const title = { component: 'TextInput', name: 'title', label: 'Title', required: true } as Component;
 const resource = {
     slug: 'posts',
     modelLabel: 'post',
@@ -51,7 +51,7 @@ describe('RelationManagerForm', () => {
             components: [
                 { component: 'Callout', heading: 'The post is published.', status: 'warning' },
                 { ...title, disabled: true },
-            ] as AnyComponent[],
+            ] as Component[],
         } as Form);
         expect(screen.getByRole('note').textContent).toContain('The post is published.');
         const field = await screen.findByRole('textbox', { name: 'Title' });

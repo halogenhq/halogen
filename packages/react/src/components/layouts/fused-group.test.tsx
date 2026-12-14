@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, FusedGroup } from '@halogenhq/core';
+import type { Component, FusedGroup } from '@halogenhq/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
@@ -25,7 +25,7 @@ const group: FusedGroup = {
 };
 
 function Form() {
-    const components = [{ component: 'FusedGroup', ...group }] as AnyComponent[];
+    const components = [{ component: 'FusedGroup', ...group }] as Component[];
     return <FormRenderer store={useFormStore(components, 'create')} resourceUrl="/admin/venues" />;
 }
 
