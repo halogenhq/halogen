@@ -119,3 +119,17 @@ describe('the presence cases', () => {
         );
     }
 });
+
+// The contract's icons are a lucide release; Rust's and Go's lists are tested against the contract alone.
+describe('icons', () => {
+    it("list the icons of lucide-static's release", () => {
+        const lucide = join(import.meta.dirname, '../../../node_modules/lucide-static');
+        const icons = json(join(contract, 'icons.schema.json')) as {
+            $defs: { LucideIcon: { enum: string[] }; LucideVersion: { const: string } };
+        };
+        const { version } = json(join(lucide, 'package.json')) as { version: string };
+        const released = Object.keys(json(join(lucide, 'icon-nodes.json')) as object).sort();
+        expect(icons.$defs.LucideVersion.const).toBe(version);
+        expect(icons.$defs.LucideIcon.enum).toEqual(released);
+    });
+});
