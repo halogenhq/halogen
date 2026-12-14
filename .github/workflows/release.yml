@@ -6,12 +6,13 @@ name: release
 #
 # 1. `prepare` with the version, once CHANGELOG.md's section for it is on main: `craft prepare` checks that section,
 #    writes the version into the npm packages and the crates, commits it on release/X.Y.Z and pushes the branch, whose
-#    push runs CI's tests and the `pack` job below.
+#    push runs ci.yml with the full matrix and the `pack` job below.
 # 2. `publish` with the same version, once that CI is green. The job runs in the `release` environment, which waits for
 #    a maintainer's approval and admits main alone, with no bypass for administrators. Cargo packages and verifies the
-#    crates, then publishes each one whose version crates.io doesn't have yet. `craft publish` then waits for every
-#    check on the release commit, publishes the npm packages from the `pack` job's tarballs, tags the commit vX.Y.Z,
-#    writes the GitHub release from the changelog, merges the branch into main and deletes it.
+#    published crates, then publishes each one whose version crates.io doesn't have yet. `craft publish` then waits for
+#    the release commit's `ci` and `pack` checks (.craft.yml), publishes the npm packages from the `pack` job's
+#    tarballs, tags the commit vX.Y.Z, writes the GitHub release from the changelog, merges the branch into main and
+#    deletes it.
 #
 # Both stages commit and push as halogen-bot[bot], with an installation token of Halogen Bot, the organization's GitHub
 # App: a push made with the GITHUB_TOKEN starts no workflow, and CI must run on the release branch and the build
@@ -19,7 +20,8 @@ name: release
 # pushes. In that step Craft calls GitHub's API with the GITHUB_TOKEN variable, and git authenticates through the
 # GitHub CLI's credential helper, which reads the same variable. npm and crates.io take the job's OIDC token through
 # trusted publishing, which each package names this workflow and its `release` environment for. crates.io's token
-# lives 30 minutes, so the crates are verified before the job asks for it and published without a second build.
+# lives 30 minutes, so the crates are verified before the job asks for it and published without a second build. No
+# release job reads a cache, which a pull request's run could have written.
 #
 # A failed `publish` can be dispatched again as long as no npm package is out: the crates step skips every crate that
 # crates.io has, and nothing else is published before Craft's npm target. That target has no such skip, and npm refuses
@@ -47,8 +49,7 @@ on:
   push:
     branches: ['release/**']
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release
@@ -56,16 +57,16 @@ concurrency:
 env:
   CRAFT: '@sentry/craft@3.17.0'
   CARGO_EDIT: '0.13.14'
-  # The toolchain of tests.yml's `minimum` leg, which tests the committed Cargo.lock that the crates are packaged with.
-  RUST_TOOLCHAIN: '1.100.1'
 
 jobs:
   prepare:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'prepare'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
     steps:
-      - id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - id: bot
+        uses: $/.github/actions/halogen-bot
         with:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
@@ -73,42 +74,33 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+          token: ${{ steps.bot.outputs.token }}
+      - uses: $/.github/actions/setup-node
         with:
-          node-version-file: .node-version
-          cache: npm
-      - run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          cache: ''
+      - uses: $/.github/actions/setup-rust
       # The pre-release command's `cargo set-version`.
       - run: cargo install cargo-edit --version "$CARGO_EDIT" --locked --no-default-features --features set-version
-      - id: bot-user
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: echo "id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
       - name: Prepare the release branch
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          BOT_USER_ID: ${{ steps.bot-user.outputs.id }}
+          GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
           VERSION: ${{ inputs.version }}
-        run: |
-          git config --global user.name "${APP_SLUG}[bot]"
-          git config --global user.email "$BOT_USER_ID+${APP_SLUG}[bot]@users.noreply.github.com"
-          npm exec --yes -- "$CRAFT" prepare "$VERSION"
+        run: npm exec --yes -- "$CRAFT" prepare "$VERSION"
 
   # The npm packages' tarballs, built from the release branch's commit, which `craft publish` downloads from this run.
   pack:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
-          cache: npm
+          persist-credentials: false
+      - uses: $/.github/actions/setup-node
+        with:
+          cache: ''
       - run: npm ci
       # React's package ships its library build; its `build` is the panel's bundle, which the crate embeds instead. The
       # conformance package's build bundles the schema corpus, and its declarations read core's.
@@ -125,6 +117,7 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage == 'publish'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -136,19 +129,17 @@ jobs:
           ref: release/${{ inputs.version }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: $/.github/actions/setup-node
         with:
-          node-version-file: .node-version
+          cache: ''
           registry-url: https://registry.npmjs.org
-      - run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+      - uses: $/.github/actions/setup-rust
       # Craft's crates target reads a Cargo workspace at the repository's root only, and Halogen's is rust/: Cargo
-      # publishes the workspace itself, in its dependency order. The renderer's dist that halogen-react embeds is the
+      # publishes the crates itself, in their dependency order. The renderer's dist that halogen-react embeds is the
       # one main's build workflow committed, which the release branch carries.
       - name: Verify the crates
         working-directory: rust
-        run: cargo package --workspace --locked --features laravel-rust/database-postgres
+        run: cargo package -p halogen-schema -p halogen-macros -p halogen -p halogen-react --locked --features laravel-rust/database-postgres
       - id: crates-io
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
       - name: Publish the crates that crates.io doesn't have
@@ -158,35 +149,28 @@ jobs:
         run: |
           crates=$(cargo metadata --no-deps --locked --format-version 1 \
             | jq -r '.packages[] | select(.publish != []) | "\(.name) \(.version)"')
-          exclude=()
+          packages=()
           while read -r name version; do
             status=$(curl -sS -o /dev/null -w '%{http_code}' -A 'halogen-release (https://github.com/halogenhq/halogen)' \
               "https://crates.io/api/v1/crates/$name/$version")
             case "$status" in
-              200) echo "crates.io has $name $version"; exclude+=(--exclude "$name") ;;
-              404) ;;
+              200) echo "crates.io has $name $version" ;;
+              404) packages+=(-p "$name") ;;
               *) echo "crates.io answered $status for $name $version" >&2; exit 1 ;;
             esac
           done <<< "$crates"
-          cargo publish --workspace --locked --no-verify "${exclude[@]}"
-      - id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+          if [ ${#packages[@]} -gt 0 ]; then
+            cargo publish --locked --no-verify "${packages[@]}"
+          fi
+      - id: bot
+        uses: $/.github/actions/halogen-bot
         with:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
-      - id: bot-user
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: echo "id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
       - name: Publish the npm packages, tag the release and merge it into main
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          BOT_USER_ID: ${{ steps.bot-user.outputs.id }}
+          GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          git config --global user.name "${APP_SLUG}[bot]"
-          git config --global user.email "$BOT_USER_ID+${APP_SLUG}[bot]@users.noreply.github.com"
           gh auth setup-git
           npm exec --yes -- "$CRAFT" publish "$VERSION"
