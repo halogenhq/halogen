@@ -70,7 +70,10 @@ func TestAMeetupsSignUpSheetUpdatesTheReadersOnTheListAndAddsTheRest(t *testing.
 	if mai.PublicationID != forge.ID || mai.Source != "import" || mai.Status != models.SubscriberStatusPending || mai.Locale != "vi" {
 		t.Errorf("the new reader is %+v", mai)
 	}
-	for path := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+	for path, err := range client.Disk("local").AllFiles(ctx, "halogen-files") {
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Errorf("the import left %s behind", path)
 	}
 }
