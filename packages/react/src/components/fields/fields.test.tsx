@@ -1626,6 +1626,14 @@ describe('TimePickerField', () => {
         );
     });
 
+    // A segmented box stacked under a stepped select of the same form ended 5 px short of it.
+    it("starts the designed input at a stepped time's width, which its segments may grow past", () => {
+        controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
+        const time = screen.getByRole('group', { name: 'Title' }).classList;
+        expect([...time]).toEqual(expect.arrayContaining(['min-w-field-time', 'w-fit']));
+        expect(time).not.toContain('min-w-0');
+    });
+
     it('steps each part of the designed input with the arrow keys', () => {
         const component = { ...base, withoutSeconds: true };
         const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);

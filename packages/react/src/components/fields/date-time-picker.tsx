@@ -249,14 +249,14 @@ export const INPUT =
 
 // Each segment takes the focus in turn, so the box draws the input's ring while one of them has it. A segment is an
 // input, as wide as its `size` unless it sizes to its text: from a 24 px target that holds two tabular digits, the day
-// period, such as PM or CH, takes what it needs.
+// period, such as PM or CH, takes what it needs. It starts at a stepped time's width, so the two line up in a column.
 export const TIME_BOX = cn(
     INPUT,
-    'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+    'inline-flex w-fit min-w-field-time shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
     '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
 );
 
-/** The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`. */
+// The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`.
 export const DATE_BOX = 'relative w-full max-w-(--input-width)';
 
 /** The custom property that `DATE_BOX` reads, from the schema's width of the date's input. */
