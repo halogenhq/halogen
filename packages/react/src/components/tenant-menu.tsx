@@ -1,11 +1,4 @@
-import {
-    afterWrites,
-    colorClass,
-    type MenuItem,
-    type PanelTenant,
-    type TenantItem,
-    type TenantMenu as Menu,
-} from '@halogenhq/core';
+import { afterWrites, colorClass, type MenuItem, type PanelTenant, type TenantMenu as Menu } from '@halogenhq/core';
 import { filterTenants, isOtherOrigin, isTenantSearchable } from '@halogenhq/core/tenant-menu';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';
@@ -21,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInitials } from '@/hooks/use-initials';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { fieldSurface } from '@/components/fields/control-state';
@@ -116,11 +110,7 @@ function TenantPopover({
                                 ref={trigger}
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
-                                <TenantAvatar
-                                    tenant={tenant}
-                                    className="hidden size-8 group-data-[collapsible=icon]:flex"
-                                    fallbackClassName="bg-sidebar-accent"
-                                />
+                                <RailInitials name={tenant.name} />
                                 <TenantTrigger tenant={tenant} />
                             </PopoverTrigger>
                         </SidebarMenuItem>
@@ -156,7 +146,7 @@ function TenantPopover({
 }
 
 // The brand row above already shows the logo, which a tenant's avatar often repeats, so the trigger names the tenant
-// alone. The rail has no room for the name, and shows the avatar there instead.
+// alone. The rail has no room for the name, and shows its initials there instead.
 function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
     return (
         <>
@@ -167,6 +157,13 @@ function TenantTrigger({ tenant }: { tenant: PanelTenant }) {
             <ChevronsUpDownIcon aria-hidden="true" className="ms-auto size-4" />
         </>
     );
+}
+
+// Drawn on the rail alone, so the trigger's text is the tenant's name wherever the name shows. On the card, with the
+// avatar's hairline, since the sidebar's accent marks the current item.
+function RailInitials({ name }: { name: string }) {
+    const { collapsed } = useShellSidebar();
+    return collapsed && <TenantAvatar name={name} className="size-8" fallbackClassName="bg-card" />;
 }
 
 function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void }) {
@@ -224,7 +221,7 @@ function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void 
                     {shown.map((tenant) => (
                         <li key={tenant.url}>
                             <TenantLink href={tenant.url} className={ENTRY} onClick={onVisit}>
-                                <TenantAvatar tenant={tenant} className="size-6" />
+                                <TenantAvatar name={tenant.name} avatarUrl={tenant.avatarUrl} className="size-6" />
                                 <span className="truncate">{tenant.name}</span>
                             </TenantLink>
                         </li>
@@ -262,21 +259,23 @@ function TenantLink({
 }
 
 function TenantAvatar({
-    tenant,
+    name,
+    avatarUrl,
     className,
     fallbackClassName,
 }: {
-    tenant: PanelTenant | TenantItem;
+    name: string;
+    avatarUrl?: string;
     className: string;
     fallbackClassName?: string;
 }) {
     const initials = useInitials();
     return (
         <Avatar aria-hidden="true" className={cn('rounded-lg after:rounded-lg', className)}>
-            {tenant.avatarUrl && <AvatarImage src={tenant.avatarUrl} alt="" className="rounded-lg" />}
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="" className="rounded-lg" />}
             {/* Decorative, as the image is: the tenant's name follows it. */}
             <AvatarFallback aria-hidden="true" className={cn('rounded-lg text-foreground', fallbackClassName)}>
-                {initials(tenant.name)}
+                {initials(name)}
             </AvatarFallback>
         </Avatar>
     );

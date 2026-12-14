@@ -1,3 +1,5 @@
+import type { BuiltinActionName, BulkActionNames } from './contract.gen';
+
 /**
  * What a bulk action runs on, as its run sends it: the selected records' route keys, or every record that the list's
  * search, filters and tab match but those deselected since.
@@ -36,4 +38,17 @@ export function exceptAfter(except: string[], keys: string[], selected: Record<s
 export function selectionCount(selection: TableSelection, total: number | null, selected: number): number {
     if ('keys' in selection) return selected;
     return total === null ? selected : Math.max(total - selection.except.length, 0);
+}
+
+// As Filament hides them by the trash's filter, the built-in restore and delete for good show while a record of the page
+// is in the trash, and the delete while one isn't: the server's allowances for each record tell which. A page that
+// lists none can't tell, and the server skips a record that an action can't run on either way.
+export function isOfferedOnPage(
+    builtin: BuiltinActionName | undefined,
+    name: string,
+    allowed: BulkActionNames,
+): boolean {
+    if (builtin !== 'restore' && builtin !== 'force-delete' && builtin !== 'delete') return true;
+    const pages = Object.values(allowed);
+    return pages.length === 0 || pages.some((names) => names.includes(name));
 }

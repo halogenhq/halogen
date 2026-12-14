@@ -27,11 +27,16 @@ export function SelectionBar({
                 {count}
             </span>
             {selectAll && (
-                <Button variant="link" size="sm" className="text-primary-text" onClick={selectAll.onSelect}>
+                <Button
+                    variant="link"
+                    size="sm"
+                    className="relative hit-area h-control-sm text-primary-text"
+                    onClick={selectAll.onSelect}
+                >
                     {selectAll.label}
                 </Button>
             )}
-            <Toolbar items={actions} label={t('table.actions.open_bulk')} className="flex-1 justify-end" />
+            <Toolbar items={actions} label={t('table.actions.open_bulk')} size="sm" className="flex-1 justify-end" />
             <Button
                 variant="ghost"
                 size="icon-sm"

@@ -1,6 +1,7 @@
 import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
@@ -144,7 +145,13 @@ function OptionFormBody({
                 />
             </FieldGroup>
             <DialogFooter>
-                <Button type="button" variant="outline" disabled={store.processing} onClick={onCancel}>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    disabled={store.processing}
+                    onClick={onCancel}
+                >
                     {t('actions.cancel')}
                 </Button>
                 <SubmitButton pending={store.processing}>

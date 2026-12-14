@@ -1,8 +1,14 @@
-import { translator, type AuthSetUpRequiredMultiFactorAuthenticationProps, type SharedProps } from '@halogenhq/core';
+import {
+    colorClass,
+    translator,
+    type AuthSetUpRequiredMultiFactorAuthenticationProps,
+    type SharedProps,
+} from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { AuthLinkButton } from '@/components/auth-link';
 import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -18,9 +24,12 @@ export default function SetUpRequiredMultiFactorAuthentication({ multiFactorAuth
 
     return (
         <div className="flex flex-col gap-3">
-            <MultiFactorAuthentication state={multiFactorAuthentication} />
+            <MultiFactorAuthentication state={multiFactorAuthentication} variant="flat" />
             {continueUrl ? (
-                <Button className="w-full" render={<Link href={continueUrl} />}>
+                <Button
+                    className={cn('h-control w-full', colorClass('primary', 'solid'))}
+                    render={<Link href={continueUrl} />}
+                >
                     {t('auth.multi_factor.set_up.continue')}
                 </Button>
             ) : (

@@ -92,6 +92,20 @@ describe('TextColumnCell', () => {
         expect(screen.getByText('Two left').classList).toContain('text-muted-foreground');
     });
 
+    // P72: beside its label on a card, the value's text sets its baseline, which the icon would set at its bottom edge.
+    it('takes its baseline from its text rather than from its icon, and keeps its copy button in their middle', async () => {
+        const { container } = render(
+            <TextColumnCell column={{ ...base, icon: 'pin', copyable: true }} value="Ada" record={{}} />,
+        );
+        await waitFor(() => expect(container.querySelector('.lucide-pin')).not.toBeNull());
+        const icon = container.querySelector('.lucide-pin')!;
+        expect(icon.classList).toContain('self-center');
+        expect(icon.parentElement!.className.split(' ')).toContain('items-baseline');
+        expect(icon.parentElement!.textContent).toBe('Ada');
+        const copy = screen.getByRole('button', { name: 'Copy Value' });
+        expect(copy.parentElement!.className.split(' ')).toContain('items-center');
+    });
+
     it('renders the HTML that the server sanitized, as prose', () => {
         const { container } = render(
             <TextColumnCell column={{ ...base, html: true }} value="<strong>Fast</strong> builds" record={{}} />,
@@ -252,7 +266,11 @@ describe('ColorColumnCell', () => {
             <ColorColumnCell column={{ ...base, copyable: true }} value="#2563eb" record={{}} />,
         );
         expect(container.textContent).toBe('#2563eb');
-        expect(container.querySelector<HTMLElement>('[aria-hidden]')?.style.backgroundColor).toBe('rgb(37, 99, 235)');
+        const swatch = container.querySelector<HTMLElement>('[aria-hidden]')!;
+        expect(swatch.style.backgroundColor).toBe('rgb(37, 99, 235)');
+        // The text sets the pair's baseline, which the empty swatch would set at its bottom edge.
+        expect(swatch.parentElement!.className.split(' ')).toContain('items-baseline');
+        expect(swatch.className.split(' ')).toContain('self-center');
         expect(screen.getByRole('button', { name: 'Copy Value' })).toBeTruthy();
     });
 });

@@ -128,7 +128,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             }}
             title={t('command_palette.title')}
             description={t('command_palette.description')}
-            className="sm:max-w-lg"
+            className="command-menu sm:max-w-lg"
         >
             <Command filter={filter} status={search.status} announcement={announcement} onQueryChange={search.setQuery}>
                 <SearchInput placeholder={t('command_palette.placeholder')} />
@@ -245,11 +245,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     );
 }
 
-// The registry's input sits in a filled box; this one keeps a field's plain boundary and surface.
+// The registry's input sits in a filled box of a fixed height; this one keeps a field's plain boundary, surface and
+// the density's control height.
 function SearchInput({ placeholder }: { placeholder: string }) {
     return (
         <div className="p-1 pb-0">
-            <InputGroup className="dark:bg-transparent">
+            <InputGroup className="h-control dark:bg-transparent">
                 <InputGroupAddon>
                     <SearchIcon aria-hidden="true" />
                 </InputGroupAddon>
@@ -265,14 +266,14 @@ function SearchInput({ placeholder }: { placeholder: string }) {
 }
 
 // The arrows and Enter as icons, since a platform's names for them are English words outside Apple's; a keyboard user
-// hears the list's own semantics, so the hints are for the eye alone.
+// hears the list's own semantics, so the hints are for the eye alone, and a touch screen, whatever its width, has none.
 function KeyHints() {
     const t = useTranslator();
     const escape = useShortcutHint('esc');
     return (
         <div
             aria-hidden="true"
-            className="-mx-1 -mb-1 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground max-md:hidden"
+            className="-mx-1 -mb-1 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground max-md:hidden pointer-coarse:hidden"
         >
             <span className="flex items-center gap-1.5">
                 <KbdGroup>

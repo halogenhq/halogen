@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /** The props of a checkbox list beside the field contract: the resource's URL, under which a relationship's loads. */
@@ -68,7 +69,7 @@ export function CheckboxListField(props: Props) {
                     aria-label={t('forms.fields.checkbox_list.search', { label: component.label })}
                     aria-controls={`${id}-options`}
                     disabled={disabled}
-                    className={controlState({ disabled })}
+                    className={cn('h-control', controlState({ disabled }))}
                 />
             )}
             {bulkToggleable && enabled.length > 0 && maxItems == null && (

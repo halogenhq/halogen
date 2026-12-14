@@ -1,10 +1,12 @@
 import { cellState, isColor, type Alignment, type Color, type Column, type ResourceRecord } from '@halogenhq/core';
 import { config, Link } from '@inertiajs/react';
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react';
+import { CheckboxIndicator, Checkbox as CheckboxRoot } from '@ui-sdk/react/checkbox';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, CheckIcon, MinusIcon } from 'lucide-react';
 import { createContext, use, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
+import { fieldSurface } from '@/components/fields/control-state';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -31,7 +33,8 @@ export type RowsContextValue = {
     selectRow: (id: string, selected: boolean, range: boolean) => void;
     linkColumn: (record: ResourceRecord) => string | undefined;
     title: string | undefined;
-    actions: (record: ResourceRecord) => ReactNode;
+    // `inline` on a card's first line, which its triggers keep to.
+    actions: (record: ResourceRecord, inline?: boolean) => ReactNode;
     panelPath: string;
     // A card's links take the focus themselves, since a card has no row to take it.
     focusableLinks: boolean;
@@ -43,7 +46,7 @@ export type RowsContextValue = {
         name: string,
     ) => { label: string; run: (trigger: HTMLElement) => void } | null;
     expands: boolean;
-    expandToggle: (record: ResourceRecord) => ReactNode;
+    expandToggle: (record: ResourceRecord, inline?: boolean) => ReactNode;
     expansion: (record: ResourceRecord, rowKey: string) => ReactNode;
     row: (record: ResourceRecord) => SelectableRow | undefined;
     tint: (record: ResourceRecord, index: number) => string | undefined;
@@ -131,7 +134,7 @@ export function ExpandCell({ record }: { record: ResourceRecord }) {
     return use(RowsContext)!.expandToggle(record);
 }
 
-type SelectableTable = {
+export type SelectableTable = {
     getIsAllPageRowsSelected: () => boolean;
     getIsSomePageRowsSelected: () => boolean;
     toggleAllPageRowsSelected: (value?: boolean) => void;
@@ -143,15 +146,34 @@ type SelectableRow = {
     toggleSelected: (value?: boolean) => void;
 };
 
-export function SelectPageCheckbox({ table }: { table: SelectableTable }) {
+// The registry's checkbox draws a partial selection as its check on no fill, which reads as a disabled checked box, so
+// the page's checkbox takes UI SDK's parts in the registry's look, filled with a dash while some rows are selected.
+// With `id`, a label of its own names it.
+export function SelectPageCheckbox({ table, id }: { table: SelectableTable; id?: string }) {
     const t = useTranslator();
     const all = table.getIsAllPageRowsSelected();
     return (
-        <Checkbox
-            aria-label={t('table.selection.select_page')}
+        <CheckboxRoot
+            id={id}
+            aria-label={id ? undefined : t('table.selection.select_page')}
             checked={all || (table.getIsSomePageRowsSelected() && 'indeterminate')}
             onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked === true)}
-        />
+            className={cn(
+                'relative flex size-4 shrink-0 items-center justify-center rounded-sm border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+                fieldSurface,
+                'data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground dark:data-checked:bg-primary dark:data-indeterminate:bg-primary',
+            )}
+        >
+            <CheckboxIndicator className="grid place-content-center text-current">
+                {(state) =>
+                    state.indeterminate ? (
+                        <MinusIcon aria-hidden="true" className="size-3.5" />
+                    ) : (
+                        <CheckIcon aria-hidden="true" className="size-3.5" />
+                    )
+                }
+            </CheckboxIndicator>
+        </CheckboxRoot>
     );
 }
 
@@ -161,6 +183,7 @@ export function SelectRowCheckbox({ row }: { row: SelectableRow }) {
     return (
         <Checkbox
             aria-label={t('table.selection.select_row')}
+            className={fieldSurface}
             checked={row.getIsSelected()}
             onCheckedChange={(checked, details) =>
                 rows.selectRow(row.id, checked === true, isShiftEvent(details.event))

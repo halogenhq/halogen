@@ -9,12 +9,13 @@
 // in one row while they fit; the Calendar holds a phone's width with its month, its links and its days (B17); the
 // comment queue's status and time sit level with each comment (U19); and the details that P72 polished hold in both
 // modes, at 1440 px in both densities and at 390 px with touch: one control height in a list's header and toolbar and
-// a small one in its pager, the current page in the accent fill, the table on the card under a muted head, a row's
-// action in the text colour, badges as small rectangles, line tabs, Filters and labelled actions without a primary fill
-// or an icon, a record's tabs above its form and taken by the keyboard as tabs, a plain description, a select's clear
-// in one place, number fields as wide as their kind, fields on the card, no cards in a View's card, a quiet sidebar,
-// the dashboard's filters in its header and one layout for its tiles, dialogs without a footer band or an icon's disc,
-// the palette's unfilled input and key hints, and a calm login. It changes nothing.
+// a small one in its pager, the current page in the row's hover fill, the table on the card under a muted head, a row's
+// action in the text colour, a card's a line high on its title's line, badges as small rectangles, line tabs whose line
+// starts at the content's edge, Filters and labelled actions without a primary fill or an icon, a record's tabs above
+// its form and taken by the keyboard as tabs, a plain description, a select's clear in one place, number fields as wide
+// as their kind, fields on the card, no cards in a View's card, a quiet sidebar, the dashboard's filters in its header
+// and one layout for its tiles, dialogs without a footer band or an icon's disc, the palette's unfilled input and key
+// hints, and a calm login. It changes nothing.
 import type { Browser, Locator, Page } from '@playwright/test';
 
 import { cards, compactDensity, expect, logIn, records, redirectsNotice, smallTargets, test } from './support';
@@ -119,7 +120,9 @@ async function everyPage(page: Page, email: string): Promise<string[]> {
  * What breaks the page's layout at the current width, as a list of findings that is empty when nothing does:
  * - the page wider than the window, and the top bar's controls that end past it;
  * - two interactive elements that overlap, apart from what sticks or floats over the page by design;
- * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls;
+ * - text that a box clips, unless the box ends it in an ellipsis or a clamp, or scrolls, and a date's or a time's
+ *   segment whose value runs out of it or that is wider than its value;
+ * - a form's field wider than the box it sits in;
  * - the inputs of one row of a form's grid that start at different heights.
  * An element's box is cut to the boxes of the ancestors that clip it, so that what a table scrolls out of view takes
  * no room.
@@ -238,6 +241,46 @@ function layout(page: Page) {
                 // What a box scrolls out of view isn't clipped.
                 if (['auto', 'scroll'].includes(style.overflowX)) x = false;
                 if (['auto', 'scroll'].includes(style.overflowY)) y = false;
+            }
+        }
+
+        // A segment doesn't clip, so a value wider than its box, as a 12-hour clock's PM, runs over the next one.
+        for (const segment of document.querySelectorAll('[data-slot="time-input-segment"], [data-slot="date-input-segment"]')) {
+            if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
+                findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
+            }
+        }
+        // An input keeps the width of its `size` whatever it holds, which spreads a time's segments apart.
+        const context = document.createElement('canvas').getContext('2d')!;
+        for (const segment of document.querySelectorAll(
+            '[data-slot="time-input-segment"]:not([data-type="literal"]), [data-slot="date-input-segment"]:not([data-type="literal"])',
+        )) {
+            if (!shown(segment)) continue;
+            const text =
+                segment instanceof HTMLInputElement ? segment.value || segment.placeholder : (segment.textContent ?? '');
+            const style = getComputedStyle(segment);
+            context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const px = (value: string) => Number.parseFloat(value) || 0;
+            const fits =
+                context.measureText(text).width +
+                px(style.paddingLeft) +
+                px(style.paddingRight) +
+                px(style.borderLeftWidth) +
+                px(style.borderRightWidth);
+            const width = segment.getBoundingClientRect().width;
+            if (width > Math.max(px(style.minWidth), fits) + 2) {
+                findings.push(`"${text}" sits in a segment ${Math.round(width - fits)}px wider than it`);
+            }
+        }
+
+        // A field takes the width of the box it sits in; a fieldset is as wide as its content unless told otherwise, so
+        // a repeater's item that doesn't shrink widens it past its column.
+        for (const field of document.querySelectorAll('form [data-slot="field-set"], form [data-slot="field"]')) {
+            const parent = field.parentElement;
+            if (!parent || !shown(field) || visuallyHidden(field)) continue;
+            const [own, box] = [field.getBoundingClientRect(), parent.getBoundingClientRect()];
+            if (own.right > box.right + 1 || own.left < box.left - 1) {
+                findings.push(`${name(field)} is ${Math.round(own.width - box.width)}px wider than its column`);
             }
         }
 
@@ -440,6 +483,23 @@ test("the comment queue's status and time sit level with each comment", async ({
     expect(Math.abs(received - level), 'and so does the time it arrived').toBeLessThan(1);
 });
 
+// WebKit lays a fieldset's legend out as an item of the fieldset's flex column, where a stretched legend would take
+// the border's whole top edge with it.
+test("a contained fieldset's legend is as wide as its text, so the border runs on beside it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await logIn(page, 'test@example.com');
+    await page.goto('/admin/forge/venues/create');
+    const address = page.getByRole('group', { name: 'Address', exact: true });
+    const [legend, text] = await address.evaluate((fieldset) => {
+        const own = fieldset.querySelector(':scope > legend')!;
+        const range = document.createRange();
+        range.selectNodeContents(own);
+        const padding = Number.parseFloat(getComputedStyle(own).paddingInlineStart) * 2;
+        return [own.getBoundingClientRect().width, range.getBoundingClientRect().width + padding];
+    });
+    expect(legend - text, "the legend's box ends with its text").toBeLessThanOrEqual(1);
+});
+
 // The variants that P72's details hold in, each with the density's control height and its small one.
 const DETAILS = (['light', 'dark'] as const).flatMap((colorScheme) =>
     [
@@ -555,11 +615,14 @@ test.describe("the panel's details hold (P72)", () => {
             expect(Object.keys(paging).length, 'the pager has controls').toBeGreaterThan(0);
             expect(other(paging, variant.small), `the pager's controls are ${variant.small} px`).toEqual([]);
 
-            // Audit 1: the current page is marked by the muted fill and its weight, never by the primary.
+            // Audit 1: the current page is marked by the row's hover fill, which shows on the page, and its weight,
+            // never by the primary.
             const current = pager.getByRole('button', { name: /^Page 1\b/ }).first();
             if (await current.isVisible()) {
                 await expect(current).toHaveAttribute('aria-current', 'page');
-                expect(await surface(current), 'the current page takes the accent fill').toBe(await token(page, 'accent'));
+                expect(await surface(current), "the current page takes the row's hover fill").toBe(
+                    await token(page, 'row-hover'),
+                );
                 expect(await style(current, 'font-weight'), 'and the semibold weight').toBe('600');
             }
 
@@ -599,6 +662,27 @@ test.describe("the panel's details hold (P72)", () => {
             expect(await style(publish, 'text-decoration-line'), 'with no underline').toBe('none');
             expect(await style(publish, 'opacity'), 'and shows without a hover').toBe('1');
 
+            // A card's actions are a line high, in the middle of its title's first line, with a touch's target in their
+            // hit areas rather than in their size.
+            if (variant.touch) {
+                const card = cards(page, 'Posts').first();
+                // The middle of the first line of the title's text, which the card's first link holds.
+                const line = await card
+                    .getByRole('link')
+                    .first()
+                    .evaluate((link) => {
+                        const range = document.createRange();
+                        range.selectNodeContents(document.createTreeWalker(link, NodeFilter.SHOW_TEXT).nextNode()!);
+                        const first = range.getClientRects()[0];
+                        return first.top + first.height / 2;
+                    });
+                const menu = (await card.getByRole('button', { name: 'Open actions' }).boundingBox())!;
+                expect(
+                    Math.abs(menu.y + menu.height / 2 - line),
+                    "a card's actions sit in the middle of its title's line",
+                ).toBeLessThan(2);
+            }
+
             // Audit 7: badges and the tabs' counts are small rounded rectangles, not pills.
             const pills = await page
                 .locator('[data-halogen-badge]')
@@ -619,6 +703,17 @@ test.describe("the panel's details hold (P72)", () => {
             await expect(tabs).toHaveAttribute('data-variant', 'line');
             expect(await tabs.evaluate(clipsTabs), "the tabs' row clips nothing").toBe(false);
             expect(await style(tabs.getByRole('tab', { selected: true }), 'opacity', '::after'), 'the line shows').toBe('1');
+            // The line starts where the selected tab's label does, at the content's edge, as the search field does.
+            const start = await tabs
+                .getByRole('tab', { selected: true })
+                .evaluate(
+                    (tab) =>
+                        tab.getBoundingClientRect().left +
+                        Number.parseFloat(getComputedStyle(tab).borderLeftWidth) +
+                        Number.parseFloat(getComputedStyle(tab, '::after').left),
+                );
+            const edge = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!.x;
+            expect(Math.abs(start - edge), "the selected tab's line starts at the content's edge").toBeLessThan(1);
 
             // Audit 1: the Filters button counts in text, with no primary fill.
             const filters = main.getByRole('button', { name: /^Filters/ });
@@ -646,6 +741,9 @@ test.describe("the panel's details hold (P72)", () => {
             expect(other(related, variant.control), `a related page's header controls are ${variant.control} px`).toEqual(
                 [],
             );
+            // Its manager's actions leave the search its room, beside it or, on a phone, on a row of their own above it.
+            const search = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!;
+            expect(search.width, "the manager's search is 10rem wide or more").toBeGreaterThanOrEqual(160);
             await page.context().close();
         });
 
@@ -717,6 +815,29 @@ test.describe("the panel's details hold (P72)", () => {
                 expect(await surface(field), `${await field.getAttribute('aria-label') ?? 'a field'} shows the card`).toBe(card);
             }
 
+            // Audit 14: the form's single-line fields, its toggles and its own buttons share the density's control
+            // height with the header's controls. A search or a box of chips is as high as the frame around its input.
+            const frameHeight = (control: Locator) =>
+                control.evaluate((element) => {
+                    const frame = element.closest('[data-slot="input-group"], [data-slot="combobox-chips"]') ?? element;
+                    return Math.round(frame.getBoundingClientRect().height * 10) / 10;
+                });
+            const sized: Record<string, number> = {};
+            for (const [name, control] of [
+                ['Title', page.getByRole('textbox', { name: 'Title', exact: true })],
+                ['Category', page.getByRole('combobox', { name: 'Category', exact: true })],
+                ['Subcategory', page.getByRole('combobox', { name: 'Subcategory', exact: true })],
+                ['Tags', page.getByRole('combobox', { name: 'Tags', exact: true })],
+                ['Save changes', page.getByRole('button', { name: 'Save changes', exact: true })],
+                ['Cancel', page.getByRole('link', { name: 'Cancel', exact: true })],
+            ] as const) {
+                sized[name] = await frameHeight(control);
+            }
+            for (const stage of await page.getByRole('group', { name: 'Stage', exact: true }).first().getByRole('button').all()) {
+                sized[`Stage ${await stage.innerText()}`] = await frameHeight(stage);
+            }
+            expect(other(sized, variant.control), `the form's fields and buttons are ${variant.control} px`).toEqual([]);
+
             // Audit 13: every tab list on the record's pages draws line tabs, whose line nothing clips.
             for (const url of ['/admin/forge/posts/1/edit', '/admin/forge/staff?search=author%40example.com']) {
                 await page.goto(url);
@@ -728,7 +849,13 @@ test.describe("the panel's details hold (P72)", () => {
                         .first()
                         .click();
                     await page.waitForURL(/\/staff\/\d+\/edit/);
-                    await page.getByRole('region', { name: 'Related records' }).scrollIntoViewIfNeeded();
+                    const managers = page.getByRole('region', { name: 'Related records' });
+                    await managers.scrollIntoViewIfNeeded();
+                    // A manager's actions fold into More only once its toolbar's row is full.
+                    await expect(
+                        managers.getByRole('button', { name: 'Export', exact: true }),
+                        "the posts' Export shows on a row with room for it",
+                    ).toBeVisible();
                 }
                 await page.waitForLoadState('networkidle');
                 const lists = [];
@@ -765,6 +892,28 @@ test.describe("the panel's details hold (P72)", () => {
                 ),
                 'nothing in the section is a bordered, rounded box',
             ).toEqual([]);
+            // And each hairline between two comments sits as far from the one above as from the one below.
+            const hairlines = await dates.evaluate((section) =>
+                [...section.querySelectorAll('*')]
+                    .filter((list) => {
+                        const rows = [...list.children];
+                        const ruled = (row: Element) => Number.parseFloat(getComputedStyle(row).borderBottomWidth) > 0;
+                        return rows.length > 1 && rows.slice(0, -1).every(ruled) && !ruled(rows.at(-1)!);
+                    })
+                    .flatMap((list) =>
+                        [...list.children].slice(0, -1).map((row) => {
+                            const next = row.nextElementSibling!;
+                            const above = Number.parseFloat(getComputedStyle(row).paddingBottom);
+                            const below =
+                                next.getBoundingClientRect().top -
+                                row.getBoundingClientRect().bottom +
+                                Number.parseFloat(getComputedStyle(next).paddingTop);
+                            return Math.round(below - above);
+                        }),
+                    ),
+            );
+            expect(hairlines.length, 'the comments are rows between hairlines').toBeGreaterThan(0);
+            expect(hairlines.filter((offset) => offset !== 0), 'each hairline is midway between its rows').toEqual([]);
             await page.context().close();
         });
 
@@ -774,7 +923,8 @@ test.describe("the panel's details hold (P72)", () => {
             await page.waitForLoadState('networkidle');
 
             // Audit 8: the sidebar frames the page, every item has an icon and a child's label lines up with its
-            // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant alone.
+            // parent's, group labels carry no icon, counts are text, and the tenant's menu names the tenant under its
+            // label alone, which tells it from the brand above it.
             if (variant.touch) await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
             const sidebar = page.locator('[data-halogen-sidebar]').or(page.getByRole('dialog', { name: 'Sidebar' })).first();
             const navigation = sidebar.locator('[data-halogen-navigation]');
@@ -805,9 +955,10 @@ test.describe("the panel's details hold (P72)", () => {
                 };
             });
             expect(items, 'the navigation is quiet and lined up').toEqual({ bare: [], misaligned: [], iconed: [], pills: [] });
-            await expect(sidebar.getByRole('button', { name: 'The Forge', exact: true }), "the tenant's menu names the tenant").toHaveText(
-                'The Forge',
-            );
+            await expect(
+                sidebar.getByRole('button', { name: /The Forge$/ }),
+                "the tenant's menu names the tenant under its label",
+            ).toHaveText(/^Current publication\s*The Forge$/);
             if (variant.touch) await page.keyboard.press('Escape');
 
             // Audits 4 and 16: the dashboard's filters sit in its header, with no card of their own, and every stat

@@ -7,6 +7,7 @@ import { Suspense } from '@/components/suspense';
 import { SidebarToggle, TenantMenu, TenantMenuPlaceholder } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
+import { controlSurface } from '@/components/fields/control-state';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
 import {
@@ -21,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
@@ -28,14 +30,8 @@ const TopNavigation = lazy(() =>
     import('@/components/top-navigation').then((module) => ({ default: module.TopNavigation })),
 );
 
-/**
- * The bar above a page, as high as the `--topbar-height` token, which sticks to the top of the window as the page
- * scrolls (U9). With the navigation in the sidebar, it holds the sidebar's toggle and the page's breadcrumbs; with the
- * navigation in the topbar, the brand, the tenant menu and the navigation in their place, and below the sidebar's
- * breakpoint the toggle of the sidebar that opens over the page, which then holds the tenant menu; without navigation,
- * the brand, the tenant menu and the breadcrumbs. Its end holds the search field, which opens the command palette as
- * ⌘K does, then the bell and the user menu as the user's avatar, unless the panel places those at the sidebar's foot.
- */
+// The sticky bar above a page (U9). Below the sidebar's breakpoint, a panel with its navigation in the topbar keeps the
+// toggle of the sidebar that opens over the page, which then holds the tenant menu.
 export function AppSidebarHeader({
     title,
     breadcrumbs,
@@ -45,7 +41,6 @@ export function AppSidebarHeader({
     title: string;
     breadcrumbs: Crumb[];
     place: NavigationPlace;
-    /** Opens the command palette. */
     onSearch: () => void;
 }) {
     const { panel } = usePage().props;
@@ -60,12 +55,8 @@ export function AppSidebarHeader({
             className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page"
         >
             <RenderHook hook="topbarStart" />
-            {toggle && (
-                <>
-                    <SidebarToggle />
-                    <Separator orientation="vertical" className="me-2 data-vertical:h-4 data-vertical:self-center" />
-                </>
-            )}
+            {toggle && <SidebarToggle />}
+            {toggle && place !== 'sidebar' && <ToggleDivider />}
             {place !== 'sidebar' && (
                 <Link href={panel.homeUrl ?? panel.path} prefetch className="me-2 flex shrink-0 items-center gap-2">
                     {panel.brandLogo ? (
@@ -90,7 +81,7 @@ export function AppSidebarHeader({
                     </Suspense>
                 )
             ) : (
-                <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
+                <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} afterToggle={toggle} />
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
                 <RenderHook hook="globalSearchBefore" />
@@ -104,12 +95,10 @@ export function AppSidebarHeader({
     );
 }
 
-/**
- * The top bar's search field, a button that looks like one and opens the command palette, which searches the records
- * in a panel with a global search, so that the search is in sight and reachable without the keyboard. It shows the
- * hint of the palette's first key binding (`paletteKeys`), ⌘K on Apple's devices and Ctrl+K elsewhere unless the panel
- * sets another. Below `md` it keeps its icon alone, named by its label.
- */
+// The top bar's search field, a button that looks like one and opens the command palette, so the search is in sight
+// and reachable without the keyboard. It shows the hint of the palette's first key binding (`paletteKeys`). Below `md`
+// it keeps its icon alone, named by its label, as large as the avatar beside it, and a coarse pointer's target comes
+// from its hit area rather than a 44 px box in the bar.
 function SearchField({ onOpen }: { onOpen: () => void }) {
     const t = useTranslator();
     const { panel } = usePage().props;
@@ -120,7 +109,10 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             aria-haspopup="dialog"
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
-            className="bg-card text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start"
+            className={cn(
+                controlSurface,
+                'relative hit-area h-control text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start',
+            )}
         >
             <SearchIcon aria-hidden="true" />
             <span className="max-md:sr-only">{t('layout.search')}</span>
@@ -139,47 +131,62 @@ export function paletteKeys(panel: Pick<Panel, 'globalSearch'>): string {
     return panel.globalSearch?.keyBindings || 'mod+k';
 }
 
-/**
- * The page's breadcrumbs, in the topbar or at the head of the content. The last crumb is the current page, and the
- * crumbs truncate rather than wrap. A lone crumb that only repeats the page's heading is left out, as are all of them in
- * a panel without breadcrumbs. Below `sm`, a link back to the first crumb that links somewhere, such as "Back to
- * Posts", stands for them.
- */
-export function PageBreadcrumbs({ title, breadcrumbs }: { title: string; breadcrumbs: Crumb[] }) {
+// The breadcrumbs' landmark already sets them apart from the toggle, so the line is for the eye alone.
+function ToggleDivider({ className }: { className?: string }) {
+    return (
+        <Separator
+            decorative
+            orientation="vertical"
+            className={cn('me-2 data-vertical:h-4 data-vertical:self-center', className)}
+        />
+    );
+}
+
+// A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the first crumb that links
+// somewhere stands for them, and the toggle's divider goes with them when nothing stands for them there.
+export function PageBreadcrumbs({
+    title,
+    breadcrumbs,
+    afterToggle = false,
+}: {
+    title: string;
+    breadcrumbs: Crumb[];
+    afterToggle?: boolean;
+}) {
     const { panel } = usePage().props;
     const t = useTranslator();
     const crumbs =
         panel.withoutBreadcrumbs || (breadcrumbs.length === 1 && breadcrumbs[0].title === title) ? [] : breadcrumbs;
     const back = crumbs.find((crumb) => crumb.href);
+    if (crumbs.length === 0) return null;
 
     return (
         <>
-            {crumbs.length > 0 && (
-                <Breadcrumb
-                    data-halogen-breadcrumbs=""
-                    aria-label={t('layout.breadcrumbs')}
-                    className="hidden min-w-0 sm:block"
-                >
-                    <BreadcrumbList className="flex-nowrap">
-                        {crumbs.map((crumb, index) => (
-                            <Fragment key={index}>
-                                {index > 0 && <BreadcrumbSeparator />}
-                                <BreadcrumbItem className="min-w-0">
-                                    {index === crumbs.length - 1 ? (
-                                        <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
-                                    ) : crumb.href ? (
-                                        <BreadcrumbLink className="truncate" render={<Link href={crumb.href} />}>
-                                            {crumb.title}
-                                        </BreadcrumbLink>
-                                    ) : (
-                                        <span className="truncate">{crumb.title}</span>
-                                    )}
-                                </BreadcrumbItem>
-                            </Fragment>
-                        ))}
-                    </BreadcrumbList>
-                </Breadcrumb>
-            )}
+            {afterToggle && <ToggleDivider className={back ? undefined : 'max-sm:hidden'} />}
+            <Breadcrumb
+                data-halogen-breadcrumbs=""
+                aria-label={t('layout.breadcrumbs')}
+                className="hidden min-w-0 sm:block"
+            >
+                <BreadcrumbList className="flex-nowrap">
+                    {crumbs.map((crumb, index) => (
+                        <Fragment key={index}>
+                            {index > 0 && <BreadcrumbSeparator />}
+                            <BreadcrumbItem className="min-w-0">
+                                {index === crumbs.length - 1 ? (
+                                    <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
+                                ) : crumb.href ? (
+                                    <BreadcrumbLink className="truncate" render={<Link href={crumb.href} />}>
+                                        {crumb.title}
+                                    </BreadcrumbLink>
+                                ) : (
+                                    <span className="truncate">{crumb.title}</span>
+                                )}
+                            </BreadcrumbItem>
+                        </Fragment>
+                    ))}
+                </BreadcrumbList>
+            </Breadcrumb>
             {back?.href && (
                 <Button variant="ghost" size="sm" className="min-w-0 sm:hidden" render={<Link href={back.href} />}>
                     <ArrowLeftIcon className="rtl:rotate-180" />

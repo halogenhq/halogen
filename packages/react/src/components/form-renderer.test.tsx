@@ -7,7 +7,7 @@ import {
     type FormStoreValues,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
@@ -243,6 +243,11 @@ describe('FormRenderer', () => {
         ] as AnyComponent[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
         expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
+        // Its label reads as the fields' labels beside it, not as an infolist's small muted one.
+        const label = screen.getByText('Words').className.split(' ');
+        expect(label).toEqual(expect.arrayContaining(['text-sm', 'font-medium', 'leading-snug']));
+        expect(label).not.toContain('text-xs');
+        expect(label).not.toContain('text-muted-foreground');
         expect(store.current.values).not.toHaveProperty('word_count');
         cleanup();
         renderForm(undefined, schema);
@@ -353,12 +358,12 @@ describe('FormRenderer layout', () => {
         // A row too narrow for the label and the hint, as an inline label's column, wraps the hint under the label.
         expect(heading('Slug').className).toContain('flex-wrap');
         expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
-        // A date's input is as high as a text input and an affixed one.
+        // A date's input is as high as a text input and an affixed one, the density's control height.
         const date = await screen.findByLabelText('Published at');
-        expect(date.className).toMatch(/(^|\s)h-8(\s|$)/);
-        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(date.className).toMatch(/(^|\s)h-control(\s|$)/);
+        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-control(\s|$)/);
         expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
-            /(^|\s)h-8(\s|$)/,
+            /(^|\s)h-control(\s|$)/,
         );
     });
 
@@ -519,6 +524,55 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
         renderForm({ published: false, title: 'A', views: 3 }, schema);
         const stats = screen.getByRole('group', { name: 'Stats' });
         expect(stats.tagName).toBe('FIELDSET');
+        // WebKit would stretch the legend across the flex column, and the border's gap for it with it.
+        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('w-fit');
         expect(screen.getByLabelText('Views')).toHaveProperty('value', '3');
+    });
+
+    it("sets a borderless fieldset's legend as far off its first field as the fieldset's gap", () => {
+        const borderless = schema.map((component) =>
+            component.component === 'Fieldset' ? { ...component, contained: false } : component,
+        ) as AnyComponent[];
+        renderForm({ published: false, title: 'A', views: 3 }, borderless);
+        const stats = screen.getByRole('group', { name: 'Stats' });
+        // A legend is no item of the fieldset's flex column, so the gap doesn't reach it.
+        expect(stats.className.split(' ')).toContain('gap-3');
+        expect(stats.querySelector(':scope > legend')!.className.split(' ')).toContain('mb-3');
+    });
+});
+
+describe('FormRenderer on the View page', () => {
+    it('labels the fields that keep their control and the entries as it labels the fields it shows as values', async () => {
+        const schema = [
+            { component: 'TextInput', name: 'name', label: 'Name', required: false },
+            { component: 'FileUpload', name: 'avatar', label: 'Avatar', required: false, avatar: true, image: true },
+            { component: 'TextEntry', name: 'email_verified_at', label: 'Email verified' },
+            {
+                component: 'Repeater',
+                name: 'beats',
+                label: 'Beats',
+                required: false,
+                default: [],
+                columns: {},
+                children: [{ component: 'TextInput', name: 'name', label: 'Beat', required: false }],
+            },
+        ] as AnyComponent[];
+        function View() {
+            const values = { name: 'Bao Le', avatar: null, email_verified_at: null, beats: [] };
+            const store = useFormStore(schema, 'view', values);
+            return <FormRenderer store={store} resourceUrl="/admin/staff" />;
+        }
+        const { container } = render(<View />);
+        // The lazy fields draw their label over a placeholder until their code loads.
+        await waitFor(() => expect(container.querySelector('.animate-pulse')).toBeNull());
+        expect(screen.getByText('Beats').tagName).toBe('LEGEND');
+        for (const text of ['Name', 'Avatar', 'Email verified', 'Beats']) {
+            const classes = screen.getByText(text).className.split(' ');
+            expect(classes, text).toEqual(expect.arrayContaining(['text-xs', 'font-medium', 'text-muted-foreground']));
+            expect(
+                classes.filter((name) => name.endsWith('text-sm')),
+                text,
+            ).toEqual([]);
+        }
     });
 });

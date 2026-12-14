@@ -10,6 +10,9 @@ it('marks itself as the section links that the sticky offset adds, at their heig
     const nav = screen.getByRole('navigation', { name: 'Contents' });
     expect(nav.hasAttribute('data-section-links')).toBe(true);
     expect(nav.className).toContain('h-(--section-links-height)');
+    // The first link starts at the content's edge, with room for its focus ring inside the scroller.
+    expect(nav.className.split(' ')).toEqual(expect.arrayContaining(['-mx-1', 'px-1']));
+    expect(nav.querySelector('ul')!.className).not.toMatch(/\bpx-/);
     for (const link of within(nav).getAllByRole('link')) {
         expect(link.className).toContain('pointer-coarse:min-h-(--section-links-height)');
         expect(link.className).toContain('focus-visible:ring-3');

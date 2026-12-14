@@ -61,7 +61,7 @@ function RecordInfolist({
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner(resource.slug, base, undefined, 'resource');
     const recordAction =
-        (view?: ActionView) =>
+        (view?: ActionView, inline?: boolean) =>
         ({ action, state }: EntryAction) =>
             state && (
                 <RecordActions
@@ -74,6 +74,7 @@ function RecordInfolist({
                     resourceUrl={base}
                     runner={runner}
                     view={view ?? (action.icon ? 'iconButton' : 'link')}
+                    inline={inline}
                 />
             );
     return (
@@ -83,7 +84,7 @@ function RecordInfolist({
                 record={record}
                 entryUrls={entryUrls}
                 lazyEntries={lazyEntries}
-                renderSuffixAction={recordAction()}
+                renderSuffixAction={recordAction(undefined, true)}
                 renderHeaderAction={recordAction('button')}
                 fillsPage={fillsPage}
             />

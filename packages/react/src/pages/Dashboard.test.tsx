@@ -70,10 +70,11 @@ describe("a dashboard's filters", () => {
         } as unknown as ReturnType<typeof usePage>);
     }
 
-    it("sits in the page header as a row of fields with Apply and Reset, and leaves the page's body to the widgets", () => {
+    it("sits under the page header's title as a row of fields with Apply and Reset, and leaves the page's body to the widgets", () => {
         mockPage();
         const props = page({ filters });
-        render(<>{Dashboard.layout(props).actions}</>);
+        expect(Dashboard.layout(props).actions).toBeUndefined();
+        render(<>{Dashboard.layout(props).headerFilters}</>);
         const form = screen.getByRole('form', { name: 'Filters' });
         expect((within(form).getByRole('textbox', { name: 'Query' }) as HTMLInputElement).value).toBe('rust');
         expect(
@@ -82,6 +83,12 @@ describe("a dashboard's filters", () => {
                 .map((button) => button.textContent),
         ).toEqual(['Apply', 'Reset']);
         expect(form.closest('[data-halogen-section], [data-halogen-card]')).toBeNull();
+        // One row that wraps, each field as wide as its control, rather than the form's grid of whole rows.
+        const fields = form.querySelector<HTMLElement>('[data-halogen-form]')!;
+        expect(fields.className).toContain('flex-wrap');
+        expect(fields.className).not.toMatch(/(^|\s)grid(\s|$)/);
+        expect(form.querySelector('[data-halogen-field="TextInput"]')!.className).toContain('min-w-column');
+        expect(form.className).not.toContain('justify-end');
         cleanup();
 
         const { container } = render(<Dashboard {...props} />);
@@ -93,7 +100,7 @@ describe("a dashboard's filters", () => {
         mockPage();
         const visit = vi.spyOn(router, 'get').mockImplementation(() => {});
         try {
-            render(<>{Dashboard.layout(page({ filters })).actions}</>);
+            render(<>{Dashboard.layout(page({ filters })).headerFilters}</>);
             fireEvent.change(screen.getByRole('textbox'), { target: { value: 'draft' } });
             fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
             expect(visit).toHaveBeenCalledWith('/admin', { filters: {} }, expect.anything());

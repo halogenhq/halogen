@@ -81,7 +81,6 @@ function renderActions(
     render(<Row />);
 }
 
-/** Opens the menu of `trigger`, as a pointer does. */
 async function openMenu(trigger: HTMLElement) {
     await act(async () => {
         fireEvent.click(trigger);
@@ -144,6 +143,43 @@ describe('RowActions', () => {
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
         expect(document.querySelector('.invisible[aria-hidden]')?.textContent).toBe('Publish');
         expect(screen.getByRole('button', { name: 'Open actions' })).not.toBeNull();
+    });
+
+    // A card's first line is a line of text: its joined buttons and its menu keep that high, as one trigger does.
+    it("keeps a card's joined buttons and menu a line high, with their targets in their hit areas", () => {
+        const items: ActionItem[] = [{ group: [archive, { ...publish, icon: 'send' }], buttonGroup: true }, destroy];
+        function Card() {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RowActions
+                    items={items}
+                    states={{ archive: {}, publish: {}, delete: {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="link"
+                    slots={rowSlots(items, true)}
+                    reserved={{ primary: true, menu: true }}
+                    inline
+                />
+            );
+        }
+        render(<Card />);
+        for (const name of ['Archive', 'Publish', 'Open actions']) {
+            const classes = screen.getByRole('button', { name }).className.split(' ');
+            expect(classes).toEqual(expect.arrayContaining(['relative', 'hit-area']));
+            expect(classes).not.toEqual(expect.arrayContaining(['h-control-sm']));
+            expect(classes).not.toEqual(expect.arrayContaining(['size-control-sm']));
+        }
+        expect(screen.getByRole('button', { name: 'Archive' }).className.split(' ')).toContain('h-6');
+        expect(screen.getByRole('button', { name: 'Open actions' }).className.split(' ')).toContain('size-6');
+        // P72: in the line-high box, the text and the glyphs stay a row's, which the registry's extra small sizes shrink.
+        for (const name of ['Archive', 'Publish', 'Open actions']) {
+            const classes = screen.getByRole('button', { name }).className.split(' ');
+            expect(classes).not.toContain('text-xs');
+            expect(classes.filter((each) => each.endsWith(':size-3'))).toEqual([]);
+        }
     });
 
     it("posts the table's selection in the input of an action that reads it, and waits for one", async () => {
@@ -411,7 +447,7 @@ describe('RecordActions', () => {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
         });
-        const dialog = await screen.findByRole('alertdialog', { name: 'Delete Hello?' });
+        const dialog = await screen.findByRole('alertdialog', { name: 'Delete “Hello”?' });
         expect(dialog.textContent).toContain('This post will be permanently deleted.');
         // The focus starts on the heading, so that Enter deletes nothing before the user reads what goes.
         await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('heading')));
@@ -497,9 +533,17 @@ describe('RecordActions', () => {
         });
         const warning = await screen.findByRole('alertdialog');
         expect(warning.querySelector('[data-slot="alert-dialog-media"], .rounded-full')).toBeNull();
-        const icon = within(warning).getByRole('heading').querySelector('svg');
+        const heading = within(warning).getByRole('heading');
+        const icon = heading.querySelector('svg');
         expect(icon?.getAttribute('aria-hidden')).toBe('true');
         expect(icon?.getAttribute('class')).toContain('text-danger-text');
+        // Inline in the heading's first line, which a phone's centred header centres with its text (rather than a flex
+        // row whose icon stays at the start).
+        expect(icon?.getAttribute('class')?.split(' ')).toEqual(
+            expect.arrayContaining(['inline', 'align-text-bottom']),
+        );
+        expect(heading.className.split(' ')).not.toContain('flex');
+        expect(heading.className.split(' ')).toContain('leading-snug');
     });
 
     it("keeps the line above a form modal's buttons while its body scrolls on its own", async () => {
@@ -620,7 +664,6 @@ describe('RecordActions', () => {
     });
 });
 
-/** A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries. */
 function windowBelow(width: string) {
     vi.spyOn(window, 'matchMedia').mockImplementation(
         (query) =>
@@ -633,7 +676,6 @@ function windowBelow(width: string) {
     );
 }
 
-/** The classes of the trigger of `action` in `view`. */
 function triggerClasses(action: Action, view: ActionView) {
     render(<ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />);
     const trigger = screen.getByRole('button', { name: action.label ?? '' });
@@ -651,10 +693,18 @@ describe('ActionTrigger', () => {
         expect(outlined).not.toContain(`bg-${color} `);
     });
 
-    it('outlines a button without a color on the card', () => {
-        const classes = triggerClasses(archive, 'button');
-        expect(classes).toContain('border-border');
-        expect(classes).toContain('bg-card');
+    // P72 audit: the registry's outline is the page's grey in light mode and a grey slab with a grey border in dark.
+    it.each(COLORS)('outlines a button in %s on the card, in its colour in dark mode', (color) => {
+        const outlined = triggerClasses({ ...archive, color, outlined: true }, 'button').split(' ');
+        expect(outlined).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', `dark:border-${color}`]));
+        expect(outlined).not.toContain('dark:border-input');
+        expect(outlined).not.toContain('bg-background');
+    });
+
+    it('outlines a button without a color on the card, and on the surface under it in dark mode', () => {
+        const classes = triggerClasses(archive, 'button').split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['border-border', 'bg-card', 'dark:bg-transparent']));
+        expect(classes).not.toContain('dark:bg-input/30');
     });
 
     it.each(COLORS)('colors the text of a link and an icon button in %s', (color) => {
@@ -691,11 +741,89 @@ describe('ActionTrigger', () => {
     });
 
     // A field's hint is a line of text: its action keeps that height, and its hit area takes a coarse pointer's target.
-    it('keeps an inline trigger a line high, with its target in its hit area', () => {
-        render(<ActionTrigger action={archive} state={{}} view="link" inline running={false} onRun={() => {}} />);
+    // P72: a neutral ghost button there read as a second label, so the link is a link, in the primary without a color.
+    it("draws a hint's link as a line-high link, with its target in its hit area", () => {
+        render(<ActionTrigger action={archive} state={{}} view="link" hint running={false} onRun={() => {}} />);
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        const classes = trigger.className.split(' ');
+        expect(classes).toEqual(
+            expect.arrayContaining(['h-auto', 'p-0', 'text-primary-text', 'hover:underline', 'relative', 'hit-area']),
+        );
+        expect(classes).not.toContain('h-control-sm');
+        expect(classes).not.toContain('hover:bg-muted');
+        expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
+        cleanup();
+        render(
+            <ActionTrigger
+                action={{ ...archive, color: 'danger' }}
+                state={{}}
+                view="link"
+                hint
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('text-danger-text');
+    });
+
+    // P72 T72.3: a card's first line is a line of text too, but its link is a record's action, a neutral ghost button
+    // as in the table's row, and only an action's own colour colours it.
+    it("keeps a card's link a neutral ghost button a line high, coloured only by the action", () => {
+        function Card({ action }: { action: Action }) {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RowActions
+                    items={[action]}
+                    states={{ [action.name]: {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="link"
+                    slots={rowSlots([action], true)}
+                    reserved={{ primary: true, menu: false }}
+                    inline
+                />
+            );
+        }
+        const { rerender } = render(<Card action={archive} />);
+        const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['hover:bg-muted', 'h-6', 'relative', 'hit-area']));
+        expect(classes.filter((name) => /^text-(primary|.*-text)$|underline/.test(name))).toEqual([]);
+        rerender(<Card action={{ ...archive, color: 'success' }} />);
+        const coloured = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'text-success-text']));
+        expect(coloured.filter((name) => /underline/.test(name))).toEqual([]);
+    });
+
+    it('keeps an inline button a line high, with its target in its hit area', () => {
+        render(<ActionTrigger action={archive} state={{}} view="button" inline running={false} onRun={() => {}} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes).toEqual(expect.arrayContaining(['h-6', 'relative', 'hit-area']));
         expect(classes).not.toContain('h-control-sm');
+    });
+
+    // An entry's suffix follows a line of text, as a field's hint does.
+    it("keeps a record's inline action a line high, with its target in its hit area", () => {
+        function Suffix() {
+            const runner = useActionRunner('posts', '/admin/posts');
+            return (
+                <RecordActions
+                    items={[{ ...changeAuthor, icon: 'user-pen' }]}
+                    states={{ 'change-author': {} }}
+                    resource={resource}
+                    record={{ id: 1, title: 'Hello' }}
+                    recordUrl="/admin/posts/1"
+                    runner={runner}
+                    view="iconButton"
+                    inline
+                />
+            );
+        }
+        render(<Suffix />);
+        const classes = screen.getByRole('button', { name: 'Change author' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+        expect(classes).not.toContain('size-control-sm');
     });
 
     // P72 audit 3: the density's token, which the stylesheet orders after the registry's size, sets the height.
@@ -724,7 +852,7 @@ describe('ActionTrigger', () => {
         expect(triggerClasses(archive, 'badge')).toContain('bg-gray-subtle text-gray-text');
     });
 
-    it('sizes a trigger, puts its icon after its label, and shows a count on its corner', () => {
+    it('sizes a trigger, puts its icon after its label, and shows a count after them', () => {
         render(
             <ActionTrigger
                 action={{
@@ -748,8 +876,24 @@ describe('ActionTrigger', () => {
         const badge = trigger.lastElementChild as HTMLElement;
         expect(badge.textContent).toBe('3 Three waiting');
         expect(badge.className).toContain('bg-warning-subtle');
-        expect(badge.className).toContain('absolute');
+        expect(badge.className).not.toContain('absolute');
         expect(badge.className).toContain('text-count');
+    });
+
+    // P72: on a labelled button the corner's ring met the next button and covered the label's descender.
+    it("shows an icon button's count on its corner, where it has no room after a label", () => {
+        render(
+            <ActionTrigger
+                action={{ ...archive, icon: 'pencil', badge: { label: '3', color: 'warning' } }}
+                state={{}}
+                view="iconButton"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const badge = screen.getByRole('button', { name: 'Archive' }).lastElementChild as HTMLElement;
+        expect(badge.textContent).toBe('3');
+        expect(badge.className.split(' ')).toEqual(expect.arrayContaining(['absolute', 'ring-card']));
     });
 
     it('shows the count of a badge after its label, where it covers none of it', () => {
@@ -783,6 +927,38 @@ describe('ActionTrigger', () => {
         );
         const trigger = screen.getByRole('button', { name: 'Archive' });
         expect(trigger.querySelector('span')?.className).toBe('hidden @md:inline');
+    });
+
+    it('shows the label of an action without an icon at every width, with no tooltip to stand for it', () => {
+        render(
+            <ActionTrigger
+                action={{ ...publish, labeledFrom: '4xl' }}
+                state={{}}
+                view="link"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Publish' });
+        expect(trigger.textContent).toBe('Publish');
+        expect(trigger.querySelector('span')?.className).toBe('');
+        expect(trigger.hasAttribute('aria-label')).toBe(false);
+        expect(trigger.querySelector('svg')).toBeNull();
+    });
+
+    it("swaps a built-in's icon for its label from `labeledFrom`, never drawing both", () => {
+        render(
+            <ActionTrigger
+                action={{ ...edit, labeledFrom: '4xl' }}
+                state={{}}
+                view="link"
+                running={false}
+                onRun={() => {}}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Edit' });
+        expect(trigger.querySelector('svg')?.getAttribute('class')).toContain('@4xl:hidden');
+        expect(trigger.querySelector('span')?.className).toBe('hidden @4xl:inline');
     });
 
     it("words, draws and colors the trigger as the record's state says", () => {
@@ -877,7 +1053,7 @@ describe('ActionGroupMenu', () => {
         expect(screen.queryByText('Review')).toBeNull();
     });
 
-    it('shows a button group as joined buttons that run their actions, its icon buttons outlined', () => {
+    it('shows a button group as joined buttons that run their actions, its icon buttons in a neutral outline', () => {
         const onRun = vi.fn();
         const approve: Action = { ...archive, icon: 'check', view: 'iconButton', color: 'success' };
         render(
@@ -888,7 +1064,11 @@ describe('ActionGroupMenu', () => {
             />,
         );
         expect(screen.getByRole('group').getAttribute('data-slot')).toBe('button-group');
-        expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('border-success text-success-text');
+        // P72: outlines in two colours met at the seam; the group's outline is neutral and its icons keep their colour.
+        const joined = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
+        expect(joined).toEqual(expect.arrayContaining(['bg-card', 'text-success-text']));
+        expect(joined).not.toContain('border-success');
+        expect(joined).not.toContain('dark:border-success');
         fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
         expect(onRun).toHaveBeenCalledWith(publish, expect.anything());
     });
@@ -916,10 +1096,6 @@ describe('ActionGroupMenu', () => {
 });
 
 describe("the actions' menus and modals as WAI-ARIA's patterns", () => {
-    /**
-     * Opens the action named `label` from the record's actions and runs UI SDK's check of `pattern` on what it opened:
-     * roles, names, states, the references between the parts, and the keys, Escape's return of the focus included.
-     */
     async function check(label: string, role: 'menu' | 'dialog' | 'alertdialog') {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: label }));
@@ -980,7 +1156,6 @@ describe('Authorization notification', () => {
 });
 
 describe('Deep links', () => {
-    /** Renders the list's runner at `address`, with the record actions `actions`. */
     function renderAt(address: string, actions: ActionItem[]) {
         window.history.replaceState({}, '', address);
         function List() {
@@ -990,7 +1165,7 @@ describe('Deep links', () => {
         render(<List />);
     }
 
-    /** Gives the page the list's address and component, until the returned function puts the shared page back. */
+    // Until the returned function puts the shared page back.
     function mockPage() {
         const page = vi.mocked(usePage).getMockImplementation()!;
         vi.mocked(usePage).mockImplementation(() => ({

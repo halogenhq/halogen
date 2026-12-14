@@ -1,4 +1,4 @@
-import type { FieldConflict, FormField, Translator } from '@halogenhq/core';
+import { colorClass, type FieldConflict, type FormField, type Translator } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { useState } from 'react';
 import {
@@ -11,8 +11,10 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { controlSurface } from '@/components/fields/control-state';
 import { Field, FieldContent, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -30,11 +32,7 @@ type Props = {
 
 type Choice = 'mine' | 'theirs';
 
-/**
- * Asks, for each field that both this form and another user's save changed, whether to keep this form's value or take
- * theirs, and then saves, or for a save that the form only heard of, applies the choice, which the user saves later.
- * Render it only while there are conflicts, so that each set of them starts with this form's values chosen.
- */
+// Render it only while there are conflicts, so that each set of them starts with this form's values chosen.
 export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }: Props) {
     const t = useTranslator();
     const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -87,8 +85,11 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }
                     </FieldSet>
                 ))}
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('forms.conflict.keep_editing')}</AlertDialogCancel>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('forms.conflict.keep_editing')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
+                        className={cn('h-control', colorClass('primary', 'solid'))}
                         onClick={() =>
                             onResolve(
                                 conflicts.map(({ field }) => field.name).filter((name) => choice(name) === 'theirs'),

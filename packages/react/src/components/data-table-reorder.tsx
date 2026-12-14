@@ -1,5 +1,6 @@
 import {
     afterRequests,
+    colorClass,
     recordTitle,
     refusedWriteToasts,
     resourceCacheTag,
@@ -12,9 +13,11 @@ import type { Row } from '@tanstack/react-table';
 import { ArrowDownUpIcon, CheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
+import { controlSurface } from '@/components/fields/control-state';
 import { SortableHandle, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/ui/button';
 import { TableBody, TableCell, TableHead, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { ListFeatures } from '@/lib/table-features';
 import { toast } from '@/lib/toast';
@@ -35,7 +38,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     if (!reordering && !inTableOrder) {
         return (
             <DisabledTrigger
-                button={{ variant: 'outline', className: 'h-control' }}
+                button={{ variant: 'outline', className: cn('h-control', controlSurface) }}
                 content={
                     <>
                         {icon}
@@ -49,7 +52,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     return (
         <Button
             variant={reordering ? 'default' : 'outline'}
-            className="h-control"
+            className={cn('h-control', reordering ? colorClass('primary', 'solid') : controlSurface)}
             onClick={() => onToggle(!reordering)}
         >
             {icon}
@@ -58,10 +61,10 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     );
 }
 
-export function ReorderHead() {
+export function ReorderHead({ rowSpan }: { rowSpan?: number }) {
     const t = useTranslator();
     return (
-        <TableHead className="w-10">
+        <TableHead rowSpan={rowSpan} className="w-10">
             <span className="sr-only">{t('forms.fields.sortable.column')}</span>
         </TableHead>
     );

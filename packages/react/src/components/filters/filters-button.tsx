@@ -2,6 +2,7 @@ import type { FilterValue } from '@halogenhq/core';
 import { FilterIcon } from 'lucide-react';
 import { lazy, type ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
+import { controlSurface } from '@/components/fields/control-state';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
@@ -29,7 +30,7 @@ export function FiltersButton({
     const t = useTranslator();
     const active = Object.keys(values).length;
     return (
-        <Button variant="outline" className={cn('h-control', className)} {...props}>
+        <Button variant="outline" className={cn('h-control', controlSurface, className)} {...props}>
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
             {t('table.filters.label')}
             {/* Named "Filters 2", its label and its count as they show (WCAG 2.5.3); the flex layout drops the space. */}

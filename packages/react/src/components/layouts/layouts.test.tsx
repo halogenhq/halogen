@@ -134,6 +134,7 @@ describe('TabsLayout', () => {
     it('lists vertical tabs as vertical, which ArrowDown and ArrowUp move between', async () => {
         render(<Form schema={[{ ...tabs[0], vertical: true } as AnyComponent]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).toBe('vertical');
+        expect(screen.getByRole('tablist').className.split(' ')).not.toContain('tab-row');
         const profile = screen.getByRole('tab', { name: 'Profile' });
         const recovery = screen.getByRole('tab', { name: 'Recovery' });
         act(() => profile.focus());
@@ -157,6 +158,8 @@ describe('TabsLayout', () => {
         );
         render(<Form schema={[{ ...tabs[0], vertical: true } as AnyComponent]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).not.toBe('vertical');
+        // A row's first label starts at the card's padding, where the fields under it do.
+        expect(screen.getByRole('tablist').className.split(' ')).toContain('tab-row');
         const profile = screen.getByRole('tab', { name: 'Profile' });
         act(() => profile.focus());
         fireEvent.keyDown(profile, { key: 'ArrowRight' });
@@ -349,6 +352,8 @@ describe('WizardLayout', () => {
         render(<View />);
         expect(screen.queryByRole('navigation', { name: 'Steps' })).toBeNull();
         expect(await screen.findByRole('region', { name: 'Post' })).not.toBeNull();
+        // Each step heads its part as a section does, so the page keeps one heading scale.
+        expect(screen.getByRole('heading', { name: 'Post', level: 2 }).className).toContain('section-title');
         expect(await screen.findByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });

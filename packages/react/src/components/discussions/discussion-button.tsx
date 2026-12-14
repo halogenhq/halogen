@@ -3,6 +3,7 @@ import { fetchThread, lastSeenKey, readLastSeen } from '@halogenhq/core/discussi
 import { usePage } from '@inertiajs/react';
 import { MessageCircleIcon } from 'lucide-react';
 import { lazy, useEffect, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
@@ -44,8 +45,8 @@ export function DiscussionButton({ discussion }: { discussion: Discussion }) {
         <>
             <Button
                 variant="outline"
-                // The header's controls share the density's control height.
-                className="h-control"
+                // The header's controls share the density's control height, and a phone's icon alone is as wide.
+                className={cn('h-control max-sm:min-w-control', controlSurface)}
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-label={unread > 0 ? t('discussions.button_unread', { count: unread }) : undefined}

@@ -23,6 +23,30 @@ describe('the colour map', () => {
         expect(colorClass('danger', 'subtle')).toBe('bg-danger-subtle text-danger-text');
     });
 
+    // A button's border is transparent and its fill stops inside it, so a solid that left it out would draw 2 px smaller
+    // than an outlined control beside it.
+    it('paints a filled control to its edge, its border the solid and its hover', () => {
+        for (const [color, roles] of Object.entries(COLOR_CLASSES)) {
+            expect(roles.solid.split(' ')).toEqual(
+                expect.arrayContaining([
+                    `border-${color}`,
+                    `bg-${color}`,
+                    `hover:border-${color}-hover`,
+                    `hover:bg-${color}-hover`,
+                ]),
+            );
+        }
+    });
+
+    // The registry's outline variant sets its own dark border and hover, which a light-only boundary loses to.
+    it("keeps an outlined control's boundary and hover in its colour in dark mode", () => {
+        for (const [color, roles] of Object.entries(COLOR_CLASSES)) {
+            expect(roles.outline.split(' ')).toEqual(
+                expect.arrayContaining([`dark:border-${color}`, `dark:hover:bg-${color}-subtle`]),
+            );
+        }
+    });
+
     it("gives a chart's series its colour's mark, or else the palette's next in turn", () => {
         expect(chartColor('success', 3)).toBe('var(--success)');
         expect(chartColor(null, 1)).toBe(CHART_PALETTE[1]);
@@ -34,7 +58,7 @@ describe('the colour map', () => {
             'bg-(--tone-subtle) text-(--tone-text) custom-color-brand-accent',
         );
         expect(colorClass('custom:teal', 'solid')).toBe(
-            'bg-(--tone) text-(--tone-foreground) hover:bg-(--tone-hover) custom-color-teal',
+            'border-(--tone) bg-(--tone) text-(--tone-foreground) hover:border-(--tone-hover) hover:bg-(--tone-hover) custom-color-teal',
         );
         expect(chartColor('custom:teal', 2)).toBe('var(--custom-teal)');
         expect(isCustomColor('custom:teal')).toBe(true);

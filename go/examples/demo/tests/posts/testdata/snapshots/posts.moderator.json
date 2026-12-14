@@ -398,8 +398,7 @@
                   {
                     "label": "Publish now",
                     "name": "publish-now",
-                    "requiresConfirmation": false,
-                    "view": "link"
+                    "requiresConfirmation": false
                   }
                 ],
                 "heading": "Publishing",
@@ -1091,11 +1090,13 @@
         "component": "QueryFilter",
         "form": {
           "columns": {
-            "default": 1,
-            "md": 2
+            "default": 2
           },
           "components": [
             {
+              "columnSpan": {
+                "default": 1
+              },
               "component": "TextInput",
               "inputMode": "numeric",
               "label": "From",
@@ -1107,6 +1108,9 @@
               "type": "number"
             },
             {
+              "columnSpan": {
+                "default": 1
+              },
               "component": "TextInput",
               "inputMode": "numeric",
               "label": "To",
@@ -1344,6 +1348,7 @@
     "selectable": true,
     "tabs": [
       {
+        "icon": "list",
         "label": "All",
         "name": "all"
       },

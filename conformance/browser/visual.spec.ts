@@ -224,7 +224,20 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await tab.goto('/admin/forge/posts/1/edit');
             await page(tab, 'post-edit');
             await settle(tab);
-            await part(tab, 'action-bar', tab.locator('[data-sticky-action-bar]'));
+            // Shot where the window holds it over the form, stuck under its edge, as the top bar is: an element's shot
+            // scrolls the bar into view, to its place at the form's end, where it rests.
+            const bar = tab.locator('[data-sticky-action-bar]');
+            await expect
+                .poll(
+                    () => bar.evaluate((stuck) => getComputedStyle(stuck.firstElementChild!).borderTopColor),
+                    'it sticks',
+                )
+                .not.toBe('rgba(0, 0, 0, 0)');
+            const clip = await bar.evaluate((stuck) => {
+                const { x, y, width, height } = stuck.getBoundingClientRect();
+                return { x, y, width, height };
+            });
+            await expect(tab).toHaveScreenshot(`action-bar-${variant}.png`, { clip, ...options(tab) });
             await tab.goto('/admin/forge/posts/1');
             await page(tab, 'post-view');
         });

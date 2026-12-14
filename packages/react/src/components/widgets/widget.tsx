@@ -9,6 +9,7 @@ import {
 } from '@halogenhq/core';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
 import { lazy, type ReactNode, useEffect } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import * as grid from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
@@ -188,7 +189,12 @@ function Failed({ prop }: { prop: string }) {
     return (
         <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
             {t('widgets.failed')}
-            <Button variant="outline" size="sm" onClick={() => router.reload({ only: [prop] })}>
+            <Button
+                variant="outline"
+                size="sm"
+                className={cn('h-control-sm', controlSurface)}
+                onClick={() => router.reload({ only: [prop] })}
+            >
                 {t('widgets.retry')}
             </Button>
         </div>

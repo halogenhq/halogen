@@ -83,7 +83,10 @@ describe('TextInputField', () => {
             controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
             const input = screen.getByLabelText('Title');
             const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
-            const classes = { box: box.className, input: input.className };
+            const affixes = [...box.querySelectorAll('[data-slot="input-group-addon"]')].map(
+                (affix) => affix.className,
+            );
+            const classes = { box: box.className, input: input.className, affixes };
             cleanup();
             return classes;
         };
@@ -91,7 +94,9 @@ describe('TextInputField', () => {
         const readOnly = look({ ...base, readOnly: true });
         const disabled = look(base, true);
         expect(editable.box).not.toContain('border-dashed');
-        // In dark mode too, without the registry's translucent fill, inside the field's boundary.
+        // On the card, and in dark mode on the surface under it without the registry's translucent fill, inside the
+        // field's boundary.
+        expect(editable.box).toContain('bg-card');
         expect(editable.box).toContain('dark:bg-transparent');
         expect(editable.box).not.toContain('dark:bg-input/30');
         expect(editable.box).toContain('border-input');
@@ -109,6 +114,15 @@ describe('TextInputField', () => {
         const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
         expect(affixed.box).toContain('opacity-100!');
         expect(affixed.input).toContain('opacity-100!');
+        // Its affixes' dividers take the disabled frame's hairline.
+        const both = look({ ...base, prefix: '₫', suffix: 'VND' } as FieldBase, true).affixes.map((affix) =>
+            affix.split(' '),
+        );
+        expect(both.map((affix) => affix.includes('border-border') && !affix.includes('border-input'))).toEqual([
+            true,
+            true,
+        ]);
+        expect(look({ ...base, prefix: '₫' } as FieldBase).affixes[0].split(' ')).toContain('border-input');
     });
 
     it('is as wide as a number, an amount of money or a short code needs, and other text spans its column', () => {
@@ -199,6 +213,18 @@ describe("a field's label and helper text", () => {
         expect(hint.className).toContain('text-warning-text');
         const description = document.getElementById('title-description')!;
         expect(description.querySelector('a')?.getAttribute('href')).toBe('https://theforge.test/style');
+    });
+
+    // A hint held to one line's height spilt over the control once a phone wrapped it, pushed to the row's end.
+    it('wraps a hint that its label leaves no room for under the label, from its start, growing the row', () => {
+        controlled('', (props) => <TextInputField component={{ ...base, hint: 'Follows the name' }} {...props} />);
+        const note = document.getElementById('title-hint')!.parentElement!;
+        const row = note.parentElement!;
+        expect(row.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'justify-between']));
+        expect(note.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'min-h-5']));
+        expect(note.className.split(' ')).not.toContain('ms-auto');
+        expect(note.className.split(' ')).not.toContain('h-5');
+        expect(row.firstElementChild!.querySelector('label')?.textContent).toBe('Title');
     });
 
     it("gives the hint's icon a tooltip that the keyboard reaches", async () => {
@@ -607,6 +633,16 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('draws a disabled date and time as a disabled text input, muted on the surface under them', () => {
+        controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
+        for (const control of [screen.getByLabelText('Title'), screen.getByRole('group', { name: 'Time of Title' })]) {
+            expect(control.className.split(' ')).toEqual(
+                expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']),
+            );
+            expect(control.className.split(' ')).not.toContain('bg-card');
+        }
+    });
+
     it('shows a value written elsewhere', () => {
         const { set } = controlled(new Date(local).toISOString(), (props) => (
             <DateTimePickerField component={native} {...props} />
@@ -808,6 +844,9 @@ describe('RadioField', () => {
         ).toBe(false);
         const legend = document.querySelector('[data-slot="field-legend"]')!;
         expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-danger-text');
+        // As far over its options as a label is over its control.
+        expect(legend.className.split(' ')).toContain('mb-2');
+        expect(legend.className.split(' ')).not.toContain('mb-1.5');
     });
 });
 
@@ -835,6 +874,25 @@ describe('SelectField', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    });
+
+    it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
+        const look = (component: Select) => {
+            controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
+            const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
+            const trigger = screen.getByRole('combobox').className.split(' ');
+            cleanup();
+            return { icon: icon!.split(' ').filter((name) => name.startsWith('size-')), trigger };
+        };
+        const plain = look({ ...base, options, nullable: true } as Select);
+        const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
+        expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
+        expect(plain.trigger).toContain('max-md:text-base');
+        expect(searchable.trigger).toContain('text-base');
+        controlled(['draft'], (props) => (
+            <SelectField component={{ ...base, options, multiple: true } as Select} optionsUrl={url} {...props} />
+        ));
+        expect(screen.getByRole('combobox').className.split(' ')).toContain('max-md:text-base');
     });
 
     it('writes a list from a multiple select', async () => {
@@ -1309,6 +1367,26 @@ describe('ToggleButtonsField', () => {
 });
 
 describe('TagsInputField', () => {
+    it('sets an uncoloured chip on the secondary tone, above the card that the field shows, and a coloured one on its tint', () => {
+        const chip = (component: FieldBase) => {
+            controlled(['rust'], (props) => <TagsInputField component={component} {...props} />);
+            const classes = document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ');
+            cleanup();
+            return classes;
+        };
+        expect(chip(base)).toContain('bg-secondary');
+        expect(chip(base)).not.toContain('bg-muted');
+        expect(chip({ ...base, color: 'primary' } as FieldBase)).toContain('bg-primary-subtle');
+        controlled(['draft'], (props) => (
+            <SelectField
+                component={{ ...base, options, multiple: true, searchable: true }}
+                optionsUrl="/admin"
+                {...props}
+            />
+        ));
+        expect(document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ')).toContain('bg-secondary');
+    });
+
     it('leaves Tab to the browser on a read-only field without offering to add tags', () => {
         const { onChange } = controlled(['rust'], (props) => (
             <TagsInputField component={{ ...base, readOnly: true, splitKeys: ['Tab'] }} {...props} />
@@ -1484,6 +1562,39 @@ describe('ColorPickerField', () => {
         expect(screen.queryByRole('button', { name: 'Clear the color' })).toBeNull();
     });
 
+    it('draws its area and sliders from the gradients that UI SDK sets, the transparency over a checkerboard', async () => {
+        controlled('#2563eb', (props) => <ColorPickerField component={{ ...base, alpha: true }} {...props} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Pick a color' }));
+        const classes = async (part: string) => {
+            await waitFor(() => expect(document.querySelector(part)).not.toBeNull());
+            return [...document.querySelectorAll(part)].map((element) => element.className.split(' '));
+        };
+        // `bg-(--x)` would set the background's colour, which a gradient isn't.
+        expect(await classes('[data-slot="color-picker-area"]')).toEqual([
+            expect.arrayContaining(['bg-(image:--color-area-background)']),
+        ]);
+        const [hue, transparency] = await classes('[data-slot="color-picker-slider"]');
+        expect(hue).toContain('bg-(image:--color-slider-background)');
+        expect(transparency).toContain('alpha-track');
+    });
+
+    it('opens its picker against the whole field rather than the swatch inside it', async () => {
+        controlled('#2563eb', (props) => <ColorPickerField component={base} {...props} />);
+        const rect = (left: number, top: number, width: number, height: number) => () =>
+            DOMRect.fromRect({ x: left, y: top, width, height });
+        document.querySelector<HTMLElement>('[data-slot="input-group"]')!.getBoundingClientRect = rect(
+            100,
+            50,
+            300,
+            32,
+        );
+        const trigger = screen.getByRole('button', { name: 'Pick a color' });
+        trigger.getBoundingClientRect = rect(108, 54, 24, 24);
+        fireEvent.click(trigger);
+        const popup = await screen.findByRole('dialog');
+        await waitFor(() => expect(popup.style.getPropertyValue('--anchor-width')).toBe('300px'));
+    });
+
     it("picks one of its swatches in the field's format", async () => {
         const component = { ...base, format: 'rgb' as const, swatches: ['#2563eb', '#16a34a'] };
         const { onChange } = controlled('', (props) => <ColorPickerField component={component} {...props} />);
@@ -1507,6 +1618,22 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('sizes each segment of the designed input to its text, which an input otherwise takes from its size', () => {
+        controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
+        const time = screen.getByRole('group', { name: 'Title' });
+        expect(time.className).toContain(
+            '[&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content',
+        );
+    });
+
+    // A segmented box stacked under a stepped select of the same form ended 5 px short of it.
+    it("starts the designed input at a stepped time's width, which its segments may grow past", () => {
+        controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
+        const time = screen.getByRole('group', { name: 'Title' }).classList;
+        expect([...time]).toEqual(expect.arrayContaining(['min-w-field-time', 'w-fit']));
+        expect(time).not.toContain('min-w-0');
+    });
+
     it('steps each part of the designed input with the arrow keys', () => {
         const component = { ...base, withoutSeconds: true };
         const { onChange } = controlled('18:30:00', (props) => <TimePickerField component={component} {...props} />);
@@ -1516,10 +1643,18 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('18:31');
     });
 
+    // P72: the registry's merge keeps its fit beside a width it doesn't know, which sorts before it, and a field gives
+    // its children its full width, so the time's width took neither until it was important.
+    it("takes the time's width as an important utility, over the registry's fit and its field's full width", () => {
+        controlled(null, (props) => <TimePickerField component={{ ...base, minutesStep: 30 }} {...props} />);
+        const trigger = screen.getByLabelText('Title');
+        expect([...trigger.classList]).toEqual(expect.arrayContaining(['w-field-time!', 'max-w-full']));
+        expect([...trigger.classList]).not.toContain('w-field-time');
+    });
+
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
-        expect(screen.getByLabelText('Title').classList).toContain('max-w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
@@ -1612,6 +1747,38 @@ describe('DateRangePickerField', () => {
         fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
         expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
         expect(writes.start).not.toHaveBeenCalled();
+    });
+
+    // P72: the ends kept the registry's page grey beside a row of fields on the card.
+    it("draws each end's date as a field draws its control: on the card, dashed when read-only, muted when disabled", () => {
+        const look = (readOnly: boolean, disabled: boolean) => {
+            const props = (component: typeof starts | typeof ends, id: string) => ({
+                component: { ...component, readOnly },
+                value: null,
+                onChange: () => {},
+                id,
+                disabled,
+            });
+            render(
+                <DateRangePickerField
+                    component={range}
+                    start={props(starts, 'starts_at')}
+                    end={props(ends, 'ends_at')}
+                />,
+            );
+            const classes = ['Starts at', 'Ends at'].map((label) => screen.getByLabelText(label).className.split(' '));
+            cleanup();
+            return classes;
+        };
+        for (const end of look(false, false)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'text-foreground']));
+            expect(end).not.toContain('bg-transparent');
+        }
+        for (const end of look(true, false))
+            expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
+        for (const end of look(false, true)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']));
+        }
     });
 
     it('clears both ends when either date is cleared', () => {
@@ -1883,6 +2050,11 @@ describe('FileUploadField', () => {
         ));
         const replace = screen.getByText('Replace');
         expect(replace.id).toBe('title');
+        // P72: a control at the coarse pointer's height on the card, its label in the foreground over the zone's muted
+        // hint, where it read as disabled.
+        expect([...replace.classList]).toEqual(
+            expect.arrayContaining(['h-control-sm', 'bg-card', 'text-foreground', 'dark:bg-transparent']),
+        );
         // The label names the button, so a press on it opens the picker.
         expect(screen.getByRole('button', { name: 'Cover' })).toBe(replace);
         choose(new File(['png'], 'new.png', { type: 'image/png' }));
@@ -1957,6 +2129,28 @@ describe('FileUploadField', () => {
         expect(screen.queryByRole('button', { name: 'Remove Async Rust.pdf' })).toBeNull();
     });
 
+    it("sets a held portrait's remove button on its corner, level with the drop zone beside it", () => {
+        const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, avatar: true };
+        controlled('avatars/me.png', (props) => (
+            <FileUploadField
+                component={avatar}
+                target={{ page: 'profile' }}
+                urls={{ 'avatars/me.png': '/storage/avatars/me.png' }}
+                {...props}
+            />
+        ));
+        const tray = screen.getByRole('button', { name: 'Remove me.png' }).parentElement!;
+        expect(tray.className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-end-1', '-bottom-1']));
+        // P72: on the page's grey, the tray read as a hole in the portrait beside the drop zone's Replace on the card.
+        expect(tray.className.split(' ')).toEqual(
+            expect.arrayContaining(['bg-card', 'in-data-halogen-modal:bg-popover', 'in-data-halogen-sheet:bg-popover']),
+        );
+        expect(tray.className.split(' ')).not.toContain('bg-background');
+        const portrait = tray.closest('li')!;
+        expect(portrait.className.split(' ')).toContain('relative');
+        expect(portrait.closest('ul')!.parentElement!.className.split(' ')).toContain('items-center');
+    });
+
     it('opens the image editor for an image, whose row holds its place, and skipping it uploads nothing', async () => {
         const { request } = serve();
         URL.createObjectURL = vi.fn(() => 'blob:photo');
@@ -2018,6 +2212,7 @@ describe('RichEditorField', () => {
                 readOnly: editor.getAttribute('aria-readonly'),
                 editable: editor.getAttribute('contenteditable'),
                 toolbar: screen.queryByRole('toolbar') !== null,
+                minHeight: editor.style.minHeight,
             };
             cleanup();
             return state;
@@ -2031,6 +2226,9 @@ describe('RichEditorField', () => {
         expect(disabled.frame).toContain('bg-transparent!');
         expect(disabled.frame).not.toContain('bg-inset');
         expect(disabled.frame).not.toContain('opacity-50');
+        // A locked editor is as tall as its text, with no room kept for writing.
+        expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
+        expect((await look(body)).minHeight).toBe('10rem');
     });
 
     it('attaches an uploaded image with its token, and keeps one too large from uploading', async () => {

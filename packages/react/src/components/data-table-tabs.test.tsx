@@ -57,7 +57,10 @@ describe('DataTableTabs', () => {
         render(<Tabs onChange={() => {}} />);
         const list = screen.getByRole('tablist', { name: 'Posts tabs' });
         expect(list.hasAttribute('data-halogen-tabs')).toBe(true);
+        // The first label starts at the table's edge, and the selected tab's bar with it.
+        expect(list.className.split(' ')).toContain('tab-row');
         const all = screen.getByRole('tab', { name: 'All' });
+        expect(all.matches("[data-slot='tabs-tab'][data-orientation='horizontal']")).toBe(true);
         const drafts = screen.getByRole('tab', { name: /^Drafts/ });
         expect(all.getAttribute('data-halogen-tab')).toBe('all');
         expect(all.getAttribute('data-halogen-state')).toBe('active');
@@ -107,6 +110,18 @@ describe('DataTableTabs', () => {
         const plain = screen.getByText('2');
         expect(plain.className).toContain('bg-gray-subtle');
         expect(plain.hasAttribute('data-halogen-color')).toBe(false);
+    });
+
+    it('draws an empty tab’s count gray, whatever its badge color', () => {
+        render(
+            <TabsRoot value="all">
+                <DataTableTabs tabs={tabs} active="all" counts={{ drafts: 0 }} label="Posts" />
+            </TabsRoot>,
+        );
+        const empty = screen.getByText('0');
+        expect(empty.className).toContain('bg-gray-subtle');
+        expect(empty.className).not.toContain('bg-warning-subtle');
+        expect(empty.hasAttribute('data-halogen-color')).toBe(false);
     });
 
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {

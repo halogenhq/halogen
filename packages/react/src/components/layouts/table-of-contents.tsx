@@ -22,9 +22,9 @@ export function TableOfContents({ headings }: { headings: string[] }) {
         <nav
             aria-label={t('forms.table_of_contents')}
             data-section-links=""
-            className="sticky top-topbar z-sticky flex h-(--section-links-height) items-center overflow-x-auto bg-background text-sm"
+            className="sticky top-topbar z-sticky -mx-1 flex h-(--section-links-height) items-center overflow-x-auto bg-background px-1 text-sm"
         >
-            <ul className="flex gap-x-4 px-1">
+            <ul className="flex gap-x-4">
                 {headings.map((heading) => (
                     <li key={heading} className="shrink-0">
                         <a

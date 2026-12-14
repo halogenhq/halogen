@@ -1,5 +1,6 @@
 import { colorClass, type Color } from '@halogenhq/core';
 import type { ComponentProps } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -27,7 +28,7 @@ export function ActionButton({
             data-halogen-button={appearance}
             data-halogen-color={color}
             pendingAnnouncement={t('controls.pending')}
-            className={cn(colorClass(color, ROLE[appearance]), className)}
+            className={cn(appearance === 'outline' && controlSurface, colorClass(color, ROLE[appearance]), className)}
             {...props}
         />
     );

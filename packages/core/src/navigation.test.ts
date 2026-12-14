@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasActiveChild, matches, navigationItems, navigationPlace } from './navigation';
+import { hasActiveChild, matches, mostUrgentBadge, navigationItems, navigationPlace } from './navigation';
 import type { NavigationItem } from './contract.gen';
 
 const item = (label: string, url: string, children?: NavigationItem[]): NavigationItem => ({
@@ -39,5 +39,19 @@ describe('the children of an item', () => {
         expect(hasActiveChild(posts, '/admin/categories/3/edit')).toBe(true);
         expect(hasActiveChild(posts, '/admin/posts')).toBe(false);
         expect(hasActiveChild(categories, '/admin/categories')).toBe(false);
+    });
+});
+
+describe('mostUrgentBadge', () => {
+    it('picks a danger count over a warning, a status over a custom colour, and either over primary and gray', () => {
+        const [quiet, gray, teal, success, warning, danger] = (
+            [undefined, 'gray', 'custom:teal', 'success', 'warning', 'danger'] as const
+        ).map((color, index) => ({ label: String(index), color }));
+        expect(mostUrgentBadge([quiet, warning, danger, success])).toBe(danger);
+        expect(mostUrgentBadge([success, warning])).toBe(warning);
+        expect(mostUrgentBadge([gray, teal])).toBe(teal);
+        expect(mostUrgentBadge([teal, success])).toBe(success);
+        expect(mostUrgentBadge([quiet, gray])).toBe(quiet);
+        expect(mostUrgentBadge([])).toBeUndefined();
     });
 });

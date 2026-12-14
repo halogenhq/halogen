@@ -171,31 +171,42 @@ export function TextColumnCell({
         );
     }
 
+    const block = (
+        <span className={cn('inline-flex flex-col items-start', truncate && 'min-w-0 *:max-w-full')}>
+            {wrap(content)}
+            {!isBlank(descriptionValue) && (
+                <span
+                    data-cell-description=""
+                    className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : 'whitespace-normal')}
+                >
+                    {valueText(descriptionValue)}
+                </span>
+            )}
+            {hidden > 0 && column.expandableLimitedList && (
+                <Button
+                    variant="link"
+                    size="xs"
+                    className="h-auto px-0 text-primary-text"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                >
+                    {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
+                </Button>
+            )}
+        </span>
+    );
+
     return (
         <span className={cn('inline-flex items-center gap-1.5', truncate && 'max-w-full')}>
-            {icon && <Icon name={icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-            <span className={cn('inline-flex flex-col items-start', truncate && 'min-w-0 *:max-w-full')}>
-                {wrap(content)}
-                {!isBlank(descriptionValue) && (
-                    <span
-                        data-cell-description=""
-                        className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : 'whitespace-normal')}
-                    >
-                        {valueText(descriptionValue)}
-                    </span>
-                )}
-                {hidden > 0 && column.expandableLimitedList && (
-                    <Button
-                        variant="link"
-                        size="xs"
-                        className="h-auto px-0 text-primary-text"
-                        aria-expanded={expanded}
-                        onClick={() => setExpanded(!expanded)}
-                    >
-                        {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
-                    </Button>
-                )}
-            </span>
+            {icon ? (
+                // The text sets the value's baseline, which the icon before it would set at its bottom edge.
+                <span className={cn('inline-flex items-baseline gap-1.5', truncate && 'min-w-0')}>
+                    <Icon name={icon} className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
+                    {block}
+                </span>
+            ) : (
+                block
+            )}
             {column.copyable && (
                 <Button
                     variant="ghost"

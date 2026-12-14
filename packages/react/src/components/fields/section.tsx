@@ -2,6 +2,7 @@ import { readStorage, writeStorage, type EntryAction, type FormAction, type Sect
 import { ChevronDownIcon } from 'lucide-react';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { controlSurface, disclosureToggle } from '@/components/fields/control-state';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { sectionId } from '@/components/layouts/table-of-contents';
@@ -107,7 +108,7 @@ export function SectionLayout({
                                     type="button"
                                     variant="ghost"
                                     size="icon-sm"
-                                    className="relative hit-area"
+                                    className={cn('relative hit-area', disclosureToggle)}
                                     aria-label={heading}
                                 />
                             }
@@ -125,7 +126,13 @@ export function SectionLayout({
             {(saves || formActions.length > 0) && (
                 <div className="flex flex-wrap items-center gap-2 px-(--section-inset) pb-(--section-inset)">
                     {saves && (
-                        <Button type="button" variant="outline" disabled={saving} onClick={onSave}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={cn('h-control', controlSurface)}
+                            disabled={saving}
+                            onClick={onSave}
+                        >
                             {t('forms.layouts.section.save')}
                         </Button>
                     )}

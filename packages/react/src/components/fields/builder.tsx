@@ -11,6 +11,7 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PencilIcon, PlusIcon } from 'lucide-react';
 import { cloneElement, useId, useState, type ReactElement, type ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
@@ -117,7 +118,7 @@ export function BuilderField(props: Props) {
             reorderable={can.reorder}
             onReorder={edit.reorder}
             labelOf={headingOf}
-            className="grid gap-3"
+            className="grid grid-cols-1 gap-3"
         >
             {(index, key, handle, sortable) => {
                 const item = items[index];
@@ -220,9 +221,9 @@ export function BuilderField(props: Props) {
     );
 
     return (
-        <FieldSet data-invalid={!!error}>
+        <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
-            <div role="group" aria-labelledby={`${id}-legend`} className="grid gap-3">
+            <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
                 {items.length > 0 && body}
                 {can.add &&
                     (blocks.length === 1 ? (
@@ -240,7 +241,11 @@ export function BuilderField(props: Props) {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className={cn('w-fit', addAlignment(component.addActionAlignment))}
+                                className={cn(
+                                    'h-control-sm w-fit',
+                                    addAlignment(component.addActionAlignment),
+                                    controlSurface,
+                                )}
                                 id={items.length === 0 ? id : undefined}
                             />,
                             <>

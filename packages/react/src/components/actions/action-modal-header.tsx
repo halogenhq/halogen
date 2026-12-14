@@ -26,12 +26,15 @@ export function alignmentOf(action: Action) {
     return action.modalWidth === 'sm' ? ALIGNMENTS.center : UNALIGNED;
 }
 
-// Drawn inline before the heading's text, in the colour alone: only a destructive step warns unless the action sets its
-// own `modalIcon` (U16).
+// Inline in the heading's first line, so it travels with the text whether the header centres it or not: only a
+// destructive step warns unless the action sets its own `modalIcon` (U16).
 export function ModalIcon({ action }: { action: Action }) {
     if (!action.modalIcon && action.color !== 'danger') return null;
     const color = action.modalIconColor ?? action.color;
-    const className = cn('size-5 shrink-0', color ? colorClass(color, 'text') : 'text-muted-foreground');
+    const className = cn(
+        'me-2 inline size-5 align-text-bottom',
+        color ? colorClass(color, 'text') : 'text-muted-foreground',
+    );
     return action.modalIcon ? (
         <Icon name={action.modalIcon} aria-hidden="true" className={className} />
     ) : (

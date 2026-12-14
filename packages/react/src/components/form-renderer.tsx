@@ -82,6 +82,8 @@ type Props = {
     fillsPage?: boolean;
     // Focused in place of the schema's `autofocus` field, as the field the user was in before the bundle ran.
     autofocus?: string;
+    // One row that wraps instead of the form's grid, each field as wide as its control, as a page header's filters.
+    row?: boolean;
 };
 
 /**
@@ -118,6 +120,7 @@ export function FormRenderer({
     tableOfContents,
     fillsPage,
     autofocus,
+    row = false,
 }: Props) {
     const context: FormContext = {
         store,
@@ -135,7 +138,11 @@ export function FormRenderer({
         store.operation === 'view' ? undefined : (autofocus ?? store.fields.find((field) => field.autofocus)?.name),
     );
     useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
-    const form = (
+    const form = row ? (
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field">
+            <Items components={store.components} columns={context.columns} fallback="full" context={context} wraps />
+        </div>
+    ) : (
         <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
             {fillsPage ? (
                 <Cards components={store.components} context={context} />
@@ -167,28 +174,30 @@ function renderItems(components: AnyComponent[], columns: grid.PerSize<number>, 
     );
 }
 
-/**
- * The components of a grid of `columns` columns at each container size. Each spans its `columnSpan`, or else `fallback`,
- * from its `columnStart`. In the row of a `flex`, each takes its place in the row instead.
- */
+// Each spans its `columnSpan`, or else `fallback`, from its `columnStart`. In a `flex`'s row, or one that wraps, each
+// takes its place in the row instead.
 function Items({
     components,
     columns,
     fallback,
     context,
     flex: row,
+    wraps = false,
 }: {
     components: AnyComponent[];
     columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: FormContext;
     flex?: Flex;
+    wraps?: boolean;
 }) {
     const { operation, states } = context.store;
     const place = (component: AnyComponent) =>
-        row
-            ? { className: flex.flexItem(row, component as { grow?: boolean | null }), style: undefined }
-            : grid.gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
+        wraps
+            ? { className: 'min-w-column max-w-full', style: undefined }
+            : row
+              ? { className: flex.flexItem(row, component as { grow?: boolean | null }), style: undefined }
+              : grid.gridItem(columns, isBuiltin(component) ? placement(component) : component, fallback);
     return shownComponents(components, operation).map((component, index) => {
         if (isCustomField(component)) {
             const state = states.get(component.name) ?? settled;
@@ -214,11 +223,12 @@ function Items({
             const span = place(component);
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <Suspense fallback={<Skeleton className="h-(--control-h)" />}>
+                    <Suspense fallback={<Skeleton className="h-control" />}>
                         <EntryView
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
+                            inForm={operation !== 'view'}
                         />
                     </Suspense>
                 </div>
@@ -285,11 +295,12 @@ function Items({
         if (isEntry(component)) {
             return (
                 <div key={`entry-${component.name}`} className={cn('min-w-0', span.className)} style={span.style}>
-                    <Suspense fallback={<Skeleton className="h-(--control-h)" />}>
+                    <Suspense fallback={<Skeleton className="h-control" />}>
                         <EntryView
                             component={component}
                             value={context.store.record?.[component.name]}
                             url={context.entryUrls[component.name]}
+                            inForm={operation !== 'view'}
                         />
                     </Suspense>
                 </div>

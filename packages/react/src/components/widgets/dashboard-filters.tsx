@@ -1,11 +1,20 @@
-import type { Dashboard, FormStoreValues, OptionLabels, ResourceRecord } from '@halogenhq/core';
+import {
+    colorClass,
+    type Dashboard,
+    type FormStoreValues,
+    type OptionLabels,
+    type ResourceRecord,
+} from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { FilterTrigger } from '@/components/patterns/filter-trigger';
+import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
 import { useFormStore } from '@/lib/form-store';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -16,16 +25,18 @@ type Props = {
     optionLabels?: OptionLabels;
 };
 
-// The page header's row of filters, which the server validates from the query string before any widget reads them.
+// The row of filters under the page header's title, which the server validates from the query string before any widget
+// reads them.
 export function DashboardFilters(props: Props) {
     const t = useTranslator();
     const [resetCount, setResetCount] = useState(0);
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
-            <Button type="submit">{t('widgets.filters.apply')}</Button>
+            <SubmitButton>{t('widgets.filters.apply')}</SubmitButton>
             <Button
                 type="button"
                 variant="outline"
+                className={cn('h-control', controlSurface)}
                 onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
             >
                 {t('widgets.filters.reset')}
@@ -46,7 +57,7 @@ export function DashboardFilterTrigger(props: Props) {
             onOpenChange={setOpen}
         >
             <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
-                <Button type="submit" className="self-end">
+                <Button type="submit" className={cn('h-control self-end', colorClass('primary', 'solid'))}>
                     {t('widgets.filters.apply')}
                 </Button>
             </FiltersForm>
@@ -75,6 +86,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
             resourceUrl={dashboard.url}
             optionLabels={optionLabels}
             columns={form.columns}
+            row={inline}
         />
     );
 
@@ -82,7 +94,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
         <form
             aria-label={t('widgets.filters.label')}
             noValidate
-            className={inline ? 'flex min-w-0 flex-1 flex-wrap items-end justify-end gap-2' : undefined}
+            className={inline ? 'flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field' : undefined}
             onSubmit={(event) => {
                 event.preventDefault();
                 visit(dashboard, applied(store.submitted), onApplied);
@@ -90,8 +102,7 @@ function FiltersForm({ dashboard, values, errors, optionLabels, onApplied, inlin
         >
             {inline ? (
                 <>
-                    {/* The fields' grid sizes by its container, which has no width of its own inside a flex row. */}
-                    <div className="min-w-0 grow basis-lg">{fields}</div>
+                    {fields}
                     <div className="flex flex-none gap-2">{children}</div>
                 </>
             ) : (

@@ -15,7 +15,7 @@ import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 import * as toasts from '@/lib/toast';
 
-/** A request that the test answers when it chooses. */
+// A request that the test answers when it chooses.
 type Pending = {
     url: string;
     body: { action: string; key?: string; state: Record<string, unknown> };
@@ -106,10 +106,7 @@ function components(): AnyComponent[] {
     ] as AnyComponent[];
 }
 
-/**
- * Renders an edit form whose actions run under `/admin/users/form-actions` once their triggers' chunk has loaded, and
- * keeps the latest store.
- */
+// Waits for the triggers' chunk, and keeps the latest store.
 async function renderForm(states: Record<string, RecordActionState>, operation: Operation = 'edit') {
     const store: { current?: FormStore } = {};
     const actions: ActionsEndpoint = { url: '/admin/users/form-actions', action: 'update', key: '7', states };
@@ -195,6 +192,15 @@ describe('a client action', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Generate from title' }));
         expect(store.current.values.slug).toBe('hello-world');
         expect(pending).toHaveLength(0);
+    });
+
+    // P72: in the hint's line of text a ghost button would read as a second label, so the action is a link there.
+    it("draws a hint's action as a link a line high", async () => {
+        await renderForm({});
+        const classes = screen.getByRole('button', { name: 'Generate from title' }).className.split(' ');
+        expect(classes).toEqual(
+            expect.arrayContaining(['h-auto', 'p-0', 'text-primary-text', 'hover:underline', 'relative', 'hit-area']),
+        );
     });
 
     it("copies a field's value to the clipboard", async () => {

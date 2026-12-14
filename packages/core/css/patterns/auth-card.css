@@ -1,0 +1,10 @@
+/*
+ * The guest pages' card, inset by a section's padding, which follows the density, rather than the registry card's
+ * fixed 1rem. The card's slot puts the rule above the registry's class, whichever of the two comes first.
+ */
+
+@utility auth-card {
+    &[data-slot='card'] {
+        --card-spacing: var(--section-padding);
+    }
+}

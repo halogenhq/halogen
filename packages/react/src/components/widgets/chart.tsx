@@ -25,6 +25,7 @@ import {
     ZAxis,
     type TextProps,
 } from 'recharts';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import {
     ChartContainer,
@@ -69,6 +70,7 @@ export function ChartWidget({ data, name, prop, heading }: Props) {
                         <Button
                             variant="ghost"
                             size="sm"
+                            className={disclosureToggle}
                             aria-expanded={open}
                             onClick={() => setOpen(!open)}
                             aria-label={t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', {

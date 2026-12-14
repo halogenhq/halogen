@@ -17,6 +17,7 @@ import { alignmentOf, ModalIcon, modalText } from '@/components/actions/action-m
 import { body, runAction, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { DisabledTrigger } from '@/components/actions/action-trigger';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
@@ -93,7 +94,8 @@ export function ActionModal(props: ActionModalProps) {
     return form ? <FormModal {...shown} /> : <ConfirmationModal {...shown} />;
 }
 
-// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet.
+// The focus starts on the heading of a danger action, so that Enter never deletes what the user hasn't read yet. It
+// stays a centred card on a phone, where a form's modal is a sheet: UI SDK's alert dialog never presents as one.
 function ConfirmationModal(props: ModalProps) {
     const { action, url, slug, options, loaded, open, onOpenChange, finalFocus, onClosed } = props;
     const t = useTranslator();
@@ -120,7 +122,7 @@ function ConfirmationModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <AlertDialogHeader className={alignment.header}>
-                    <AlertDialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                    <AlertDialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                         <ModalIcon action={action} />
                         {text.heading}
                     </AlertDialogTitle>
@@ -129,10 +131,12 @@ function ConfirmationModal(props: ModalProps) {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className={alignment.footer}>
-                    <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel disabled={processing} className={cn('h-control', controlSurface)}>
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        className={action.color ? colorClass(action.color, 'solid') : undefined}
+                        className={cn('h-control', colorClass(action.color ?? 'primary', 'solid'))}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
@@ -224,7 +228,7 @@ function FormModal(props: ModalProps) {
                     finalFocus={finalFocus}
                 >
                     <SheetHeader className={cn('pe-12', alignment.header)}>
-                        <SheetTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                        <SheetTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                             <ModalIcon action={action} />
                             {text.heading}
                         </SheetTitle>
@@ -248,7 +252,7 @@ function FormModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <DialogHeader className={cn('pe-8', alignment.header)}>
-                    <DialogTitle ref={heading} tabIndex={-1} className="flex items-center gap-2 outline-none">
+                    <DialogTitle ref={heading} tabIndex={-1} className="leading-snug outline-none">
                         <ModalIcon action={action} />
                         {text.heading}
                     </DialogTitle>
@@ -277,8 +281,10 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.modal.unsaved.keep')}</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" onClick={onDiscard}>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('actions.modal.unsaved.keep')}
+                    </AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" className="h-control" onClick={onDiscard}>
                         {t('actions.modal.unsaved.discard')}
                     </AlertDialogAction>
                 </AlertDialogFooter>
@@ -367,7 +373,13 @@ function ActionForm(props: ActionFormProps) {
     };
 
     const cancel = (
-        <Button type="button" variant="outline" disabled={store.processing} onClick={() => close(false)}>
+        <Button
+            type="button"
+            variant="outline"
+            className={cn('h-control', controlSurface)}
+            disabled={store.processing}
+            onClick={() => close(false)}
+        >
             {t('actions.cancel')}
         </Button>
     );
@@ -404,7 +416,7 @@ function ActionForm(props: ActionFormProps) {
             return (
                 <DisabledTrigger
                     key={footerAction.name}
-                    button={{ type: 'button', variant: 'outline' }}
+                    button={{ type: 'button', variant: 'outline', className: cn('h-control', controlSurface) }}
                     content={content}
                     reason={reason}
                 />
@@ -415,6 +427,7 @@ function ActionForm(props: ActionFormProps) {
                 key={footerAction.name}
                 type="button"
                 variant="outline"
+                className={cn('h-control', controlSurface)}
                 disabled={busy || loaded.loading}
                 onClick={(event) => openFooter(footerAction, event.currentTarget)}
             >

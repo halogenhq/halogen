@@ -1,14 +1,16 @@
-import type { Exporter, ExportFormat, Records, Resource } from '@halogenhq/core';
+import { colorClass, type Exporter, type ExportFormat, type Records, type Resource } from '@halogenhq/core';
 import { recordsTotal } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -158,10 +160,16 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                     )}
                 </FieldGroup>
                 <DialogFooter>
-                    <Button variant="outline" disabled={processing} onClick={() => onOpenChange(false)}>
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        disabled={processing}
+                        onClick={() => onOpenChange(false)}
+                    >
                         {t('actions.cancel')}
                     </Button>
                     <Button
+                        className={cn('h-control', colorClass('primary', 'solid'))}
                         disabled={columns.length === 0 || processing}
                         aria-busy={processing || undefined}
                         onClick={submit}

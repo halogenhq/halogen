@@ -1,11 +1,13 @@
 import { translator, type AuthMultiFactorChallengeProps, type MessageKey, type SharedProps } from '@halogenhq/core';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { CodeField, RecoveryCodeField } from '@/components/multi-factor-authentication';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { getPasskey, isPasskeySupported } from '@/lib/passkeys';
 import { toast } from '@/lib/toast';
@@ -87,6 +89,7 @@ export default function MultiFactorChallenge(props: Props) {
                         <Button
                             key={other.id}
                             variant="outline"
+                            className={cn('h-control', controlSurface)}
                             render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
                             onClick={() => setRecovery(false)}
                         >

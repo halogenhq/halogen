@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
 use halogen::api::ApiAccess;
 use halogen::entries::{IconEntry, ImageEntry, Infolist, InfolistActions, RepeatableEntry, TextEntry};
 use halogen::events::{RecordCreated, RecordUpdated};
@@ -80,6 +80,13 @@ impl ResourceConfiguration for Shelf {
         match self {
             Self::All => None,
             Self::Archived => Some(Newsroom::ArchivedPosts.into()),
+        }
+    }
+
+    fn navigation_icon(&self) -> Option<Icon> {
+        match self {
+            Self::All => None,
+            Self::Archived => Some(Icon::Archive),
         }
     }
 
@@ -710,18 +717,21 @@ impl PostResource {
                 TernaryFilter::query("has_comments").label("Has comments"),
                 QueryFilter::new("reading_time")
                     .label("Reading time")
+                    // Two narrow number fields fit side by side at every width, a filter's column included.
                     .schema(|form: Form<ReadingTime>| {
-                        form.columns(2).components((
+                        form.columns(Responsive::new(2)).components((
                             TextInput::new(ReadingTime::min)
                                 .label("From")
                                 .integer()
                                 .min_value(1)
-                                .suffix("min"),
+                                .suffix("min")
+                                .column_span(1),
                             TextInput::new(ReadingTime::max)
                                 .label("To")
                                 .integer()
                                 .min_value(1)
-                                .suffix("min"),
+                                .suffix("min")
+                                .column_span(1),
                         ))
                     })
                     .indicators_with(|input: &ReadingTime| {
@@ -738,7 +748,7 @@ impl PostResource {
                     }),
             ))
             .tabs([
-                Tab::new("all"),
+                Tab::new("all").icon(Icon::List),
                 // The editors' queue: posts in review that no editor took on yet.
                 Tab::new("needs_review")
                     .label("Needs review")
@@ -850,9 +860,10 @@ impl PostResource {
     }
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
-    /// editing, as from its row, and previews it as the website will show it.
+    /// editing, as from its row, and previews it as the website will show it. The post's tabs lead
+    /// to its View page.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
-        Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
+        Self::post_header(actions).add::<DeleteAction>()
     }
 
     /// A moderator reading the post files a comment on it from here.

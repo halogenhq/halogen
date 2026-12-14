@@ -2,11 +2,12 @@ import { errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
-import { controlState } from '@/components/fields/control-state';
+import { controlState, controlSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -57,10 +58,10 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             placeholder={keyPlaceholder ?? undefined}
                             disabled={disabled}
                             readOnly={!!readOnly || (!editableKeys && !!row.stored) || undefined}
-                            className={controlState({
-                                readOnly: !!readOnly || (!editableKeys && !!row.stored),
-                                disabled,
-                            })}
+                            className={cn(
+                                'h-control',
+                                controlState({ readOnly: !!readOnly || (!editableKeys && !!row.stored), disabled }),
+                            )}
                             onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                             onBlur={onBlur}
                             aria-label={`${keyLabel} ${index + 1}`}
@@ -72,7 +73,10 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             placeholder={valuePlaceholder ?? undefined}
                             disabled={disabled}
                             readOnly={!!readOnly || !editableValues || undefined}
-                            className={controlState({ readOnly: !!readOnly || !editableValues, disabled })}
+                            className={cn(
+                                'h-control',
+                                controlState({ readOnly: !!readOnly || !editableValues, disabled }),
+                            )}
                             onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                             onBlur={onBlur}
                             aria-label={`${valueLabel} ${index + 1}`}
@@ -84,6 +88,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
+                                className="size-control"
                                 aria-label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
                                 onClick={() => write(rows.filter((_, other) => other !== index))}
                             >
@@ -97,7 +102,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="w-fit"
+                        className={cn('h-control-sm w-fit', controlSurface)}
                         id={rows.length === 0 ? id : undefined}
                         onClick={() => setRows([...rows, { id: (lastRow += 1), key: '', value: '' }])}
                     >

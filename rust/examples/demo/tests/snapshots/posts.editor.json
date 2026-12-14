@@ -414,7 +414,6 @@
                   {
                     "name": "publish-now",
                     "label": "Publish now",
-                    "view": "link",
                     "requiresConfirmation": false
                   }
                 ]
@@ -991,8 +990,7 @@
         "label": "Reading time",
         "form": {
           "columns": {
-            "default": 1,
-            "md": 2
+            "default": 2
           },
           "components": [
             {
@@ -1001,6 +999,9 @@
               "name": "min",
               "label": "From",
               "required": false,
+              "columnSpan": {
+                "default": 1
+              },
               "type": "number",
               "nullable": true,
               "inputMode": "numeric",
@@ -1012,6 +1013,9 @@
               "name": "max",
               "label": "To",
               "required": false,
+              "columnSpan": {
+                "default": 1
+              },
               "type": "number",
               "nullable": true,
               "inputMode": "numeric",
@@ -1333,7 +1337,8 @@
     "tabs": [
       {
         "name": "all",
-        "label": "All"
+        "label": "All",
+        "icon": "list"
       },
       {
         "name": "needs_review",

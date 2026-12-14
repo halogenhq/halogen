@@ -1,6 +1,7 @@
 import { translator, type MessageKey, type OauthAuthorizeProps, type SharedProps } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useId, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { SubmitButton } from '@/components/submit-button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import {
     FieldSet,
 } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -124,7 +126,12 @@ export default function Authorize({ url, request, client, redirectUri, scopes, r
                 {t('oauth.consent.redirect', { uri: redirectUri })}
             </p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button variant="outline" disabled={pending !== undefined} onClick={() => answer(false)}>
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    disabled={pending !== undefined}
+                    onClick={() => answer(false)}
+                >
                     {t('oauth.consent.deny')}
                 </Button>
                 <SubmitButton

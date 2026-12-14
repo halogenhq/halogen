@@ -85,6 +85,15 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
         `Posts and meetups in ${month}`,
     );
     await expect(calendar.getByText('Meetup', { exact: true }).first(), `and the meetups of ${month}`).toBeVisible();
+    const today = await calendar.evaluate((table: HTMLTableElement) => {
+        const cells = [...table.querySelectorAll<HTMLTableCellElement>('td[aria-current="date"]')];
+        const header = table.tHead!.rows[0].cells[cells[0].cellIndex];
+        const start = (element: Element) =>
+            element.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(element).paddingInlineStart);
+        return { count: cells.length, offset: Math.abs(start(cells[0].querySelector('time')!) - start(header)) };
+    });
+    expect(today.count, 'the month marks today').toBe(1);
+    expect(today.offset, "and a day's number starts where its weekday's name does").toBeLessThan(1);
 
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
     // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The Redirects plugin's

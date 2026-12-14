@@ -3,7 +3,8 @@
  * the fields share one row in the group's columns and join into one box: each control drops its corners, its shadow
  * and its own ring, the ones after the first overlap the border before them, and the row draws one focus ring and one
  * invalid ring around them all, so nothing clips a ring. Narrower, where one row can't hold them, the fields stack as
- * separate controls, each with its own border, corners and ring.
+ * separate controls, each with its own border, corners and ring, closer together than the form's fields, so that they
+ * still read as one.
  *
  * The rules name the controls a field draws, `input`, `input-group` and `select-trigger`, and outrank the registry's
  * focus and invalid rings, which a control would otherwise draw over its neighbour. Each control fills its field's
@@ -20,6 +21,7 @@
     @container fused-group (width < 20rem) {
         & [data-slot='grid'] {
             grid-template-columns: minmax(0, 1fr);
+            @apply gap-y-2;
         }
 
         & [data-slot='grid'] > * {

@@ -912,7 +912,7 @@
     "table.list.show_less": "Show less",
     "table.list.show_more.one": "Show :count more",
     "table.list.show_more.other": "Show :count more",
-    "table.delete.heading": "Delete :title?",
+    "table.delete.heading": "Delete “:title”?",
     "table.delete.description": "This :label will be permanently deleted.",
     "table.delete.submit": "Delete :label",
     "table.pagination.results.one": "Showing :count result",

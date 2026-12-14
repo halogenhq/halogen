@@ -1,4 +1,4 @@
-import type { SavedView, SavedViews, TableLayout } from '@halogenhq/core';
+import { colorClass, type SavedView, type SavedViews, type TableLayout } from '@halogenhq/core';
 import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type SavedViewBody } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -30,9 +30,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsRequesting } from '@/lib/writes';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // As the server validates it.
 const MAX_NAME_LENGTH = 255;
@@ -89,7 +90,7 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" />}>
+                <DropdownMenuTrigger render={<Button variant="outline" className={cn('h-control', controlSurface)} />}>
                     <span className="max-w-40 truncate">
                         {active ? t('table.views.trigger', { name: active.name }) : t('table.views.label')}
                     </span>
@@ -195,9 +196,12 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
                         <AlertDialogDescription>{t('table.views.delete_dialog.description')}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                            {t('actions.cancel')}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
+                            className="h-control"
                             disabled={requesting}
                             onClick={() => deleting && write('delete', savedViewsUrl(base, deleting.id), {})}
                         >
@@ -300,11 +304,18 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         )}
                     </FieldGroup>
                     <DialogFooter>
-                        <Button type="button" variant="outline" disabled={processing} onClick={() => setOpen(false)}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={cn('h-control', controlSurface)}
+                            disabled={processing}
+                            onClick={() => setOpen(false)}
+                        >
                             {t('actions.cancel')}
                         </Button>
                         <Button
                             type="submit"
+                            className={cn('h-control', colorClass('primary', 'solid'))}
                             disabled={!name.trim() || requesting || processing}
                             aria-busy={processing || undefined}
                         >

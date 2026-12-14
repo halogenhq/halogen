@@ -186,9 +186,6 @@ impl CommentResource {
     fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.add_resource_url(
             ResourceUrlAction::new("Pending")
-                .icon(Icon::Clock)
-                .badge()
-                .color(Color::Warning)
                 .url_with(|_user: &User| ListUrl::<Self>::new().tab("pending").url())
                 .visible_for(CommentPolicy::create)
                 .count_badge_with(|user: User| async move { Self::pending_badge(&user).await }),

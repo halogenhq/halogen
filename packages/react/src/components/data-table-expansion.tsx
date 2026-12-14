@@ -3,6 +3,7 @@ import type { Page } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
 import { ChevronRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,19 +13,14 @@ import { useTranslator } from '@/lib/i18n';
 type ExpansionProps = {
     id: string;
     infolist: Infolist;
-    /** The list's URL. */
     url: string;
-    /** The key of the record, which the list's `expand` names. */
+    // The list's `expand` names the record by it.
     recordKey: string;
-    /** The record's title, which names what loads. */
     title: string;
 };
 
-/**
- * What a row shows as it expands: the table's `expansion` infolist, whose entries' states load as the list's optional
- * `expansion` prop, which the server reads for the record that `expand` names, through a partial request that leaves
- * the page as it is.
- */
+// The entries' states load as the list's optional `expansion` prop, through a partial request that leaves the page as
+// it is.
 export function RowExpansion({ id, infolist, url, recordKey, title }: ExpansionProps) {
     const t = useTranslator();
     const { version } = usePage();
@@ -79,21 +75,21 @@ export function RowExpansion({ id, infolist, url, recordKey, title }: ExpansionP
 
 type ExpandToggleProps = {
     expanded: boolean;
-    /** The ID of what the toggle shows. */
     controls: string;
-    /** The record's title, which names the toggle. */
     title: string;
     onToggle: () => void;
+    // A card's first line, which the toggle keeps to, as the card's actions beside it do.
+    inline?: boolean;
 };
 
-/** The button that shows and hides a row's expansion, named for what it shows more of. */
-export function ExpandToggle({ expanded, controls, title, onToggle }: ExpandToggleProps) {
+export function ExpandToggle({ expanded, controls, title, onToggle, inline }: ExpandToggleProps) {
     const t = useTranslator();
     return (
         <Button
             type="button"
             variant="ghost"
             size="icon-sm"
+            className={cn(disclosureToggle, inline && 'relative hit-area size-6')}
             aria-expanded={expanded}
             aria-controls={controls}
             aria-label={t(expanded ? 'table.expand.hide' : 'table.expand.show', { title })}

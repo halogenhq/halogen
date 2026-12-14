@@ -13,6 +13,7 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
@@ -171,7 +172,9 @@ export function RepeaterField(props: Props) {
         );
     } else {
         const grid = component.grid && !component.simple ? gridColumns(component.grid) : undefined;
-        const layout = grid ? choiceLayout(grid) : { className: cn('grid', component.compact ? 'gap-2' : 'gap-3') };
+        const layout = grid
+            ? choiceLayout(grid)
+            : { className: cn('grid grid-cols-1', component.compact ? 'gap-2' : 'gap-3') };
         body = (
             <ItemList
                 keys={keys}
@@ -229,9 +232,11 @@ export function RepeaterField(props: Props) {
     }
 
     return (
-        <FieldSet data-invalid={!!error}>
+        // A fieldset is at least as wide as its content, and an item's header doesn't wrap: on a phone the items would
+        // widen the field past its column rather than cut their headings short.
+        <FieldSet data-invalid={!!error} className="min-w-0">
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
-            <div role="group" aria-labelledby={`${id}-legend`} className="grid gap-3">
+            <div role="group" aria-labelledby={`${id}-legend`} className="grid grid-cols-1 gap-3">
                 {items.length > 0 && body}
                 {addButton}
             </div>
@@ -300,8 +305,7 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
-/** A row as tall as an input, the registry's `h-8`, or a coarse pointer's control height. */
-const CONTROL_ROW = 'flex h-8 items-center pointer-coarse:h-(--control-h)';
+const CONTROL_ROW = 'flex h-control items-center';
 
 /**
  * A column's header, at the column's width. The width is its minimum too, and a column without one keeps the
@@ -410,7 +414,15 @@ export function RepeaterItem({
                 {actions}
                 {collapsible && (
                     <CollapsibleTrigger
-                        render={<Button type="button" variant="ghost" size="icon-sm" aria-label={heading} />}
+                        render={
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className={disclosureToggle}
+                                aria-label={heading}
+                            />
+                        }
                     >
                         <ChevronDownIcon
                             aria-hidden="true"
@@ -420,7 +432,7 @@ export function RepeaterItem({
                 )}
             </div>
             <CollapsibleContent keepMounted>
-                <div className={cn('grid border-t', compact ? 'gap-1.5 p-2' : 'gap-2 p-3')}>
+                <div className={cn('grid grid-cols-1 border-t', compact ? 'gap-1.5 p-2' : 'gap-2 p-3')}>
                     {children}
                     {error && <FieldError id={errorId}>{error}</FieldError>}
                 </div>

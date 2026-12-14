@@ -1,4 +1,4 @@
-import type { MergeTag, RichEditorBlock, RichEditorTool, TextColor } from '@halogenhq/core';
+import { colorClass, type MergeTag, type RichEditorBlock, type RichEditorTool, type TextColor } from '@halogenhq/core';
 import { useEditorState, type Editor } from '@tiptap/react';
 import { createPopoverController, type PopoverController } from '@ui-sdk/react/popover';
 import { createContext, use, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent } from '@/components/ui/popover';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toolState } from './tools';
 
@@ -144,7 +145,7 @@ function LinkPopover({
                             placeholder={t('forms.fields.editor.link_placeholder')}
                             value={link?.href ?? ''}
                             onChange={(event) => onHrefChange(event.target.value)}
-                            className={fieldSurface}
+                            className={cn('h-control', fieldSurface)}
                         />
                     </Field>
                     <div className="flex justify-end gap-2">
@@ -153,7 +154,7 @@ function LinkPopover({
                                 {t('forms.fields.editor.unlink')}
                             </Button>
                         )}
-                        <Button type="submit" size="sm">
+                        <Button type="submit" size="sm" className={cn('h-control-sm', colorClass('primary', 'solid'))}>
                             {t('forms.fields.editor.apply')}
                         </Button>
                     </div>

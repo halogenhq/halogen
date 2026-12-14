@@ -109,7 +109,7 @@ import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-t
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazy(() =>
@@ -122,6 +122,11 @@ const DataTableBulkBar = lazy(() =>
 const DataTableCards = lazy(() =>
     import('@/components/data-table-cards').then((module) => ({
         default: module.DataTableCards,
+    })),
+);
+const SelectCardsPage = lazy(() =>
+    import('@/components/data-table-cards').then((module) => ({
+        default: module.SelectCardsPage,
     })),
 );
 const RowExpansion = lazy(() =>
@@ -205,6 +210,9 @@ export type EmbeddedTable = {
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
     runner: ActionRunner;
+    // The embedding page's own actions for the table, as a relation manager's header actions: a toolbar that fills the
+    // room it gets, between the search and Filters, or on a narrow list in a row of its own above them.
+    actions?: ReactNode;
 };
 
 type Props = {
@@ -366,12 +374,21 @@ function ListTable({
     };
     // A record can be selected when it allows one of the table's bulk actions, or any record of a selectable table
     // whose page offers an action that reads the selection.
-    const readers = actionsOf(resource.table.recordActions).filter((action) => action.selectedRecordsField);
+    const rowActions = actionsOf(resource.table.recordActions);
+    const readers = rowActions.filter((action) => action.selectedRecordsField);
     const readsSelection =
         resource.table.selectable === true &&
         records.data.some((record) => readers.some((action) => recordActions[key(record)]?.[action.name]));
     const isSelectable = (record: ResourceRecord) => readsSelection || Object.hasOwn(bulkActions, key(record));
     const selectable = records.data.some(isSelectable);
+    // The render hooks of each row's actions, which share the actions' cell.
+    const hasRowHooks =
+        useRenderHook('tableRecordActionsBefore').length + useRenderHook('tableRecordActionsAfter').length > 0;
+    // The actions' column, pinned at the table's edge, stays out while no row of the page has anything to put in it.
+    const showsActions =
+        records.data.length > 0 &&
+        (hasRowHooks ||
+            records.data.some((record) => rowActions.some((action) => recordActions[key(record)]?.[action.name])));
     const { [TAB]: tabValue, ...filters } = query.filters;
     const tabs = resource.table.tabs ?? [];
     const tab = typeof tabValue === 'string' ? tabValue : (resource.table.defaultTab ?? tabs[0]?.name);
@@ -420,10 +437,13 @@ function ListTable({
     const linkColumn = linkColumns[0];
     // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
-    // scrolls through, so it scrolls with them.
+    // scrolls through, so it scrolls with them. The title is the record's title column where the table shows it,
+    // which keeps its place though another column holds the row's link, as a copyable title does.
     const narrow = useIsBelow('sm');
     const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
-    const title = !narrow && linkColumn && !layout.pinned.includes(linkColumn) ? linkColumn : undefined;
+    const titleColumn =
+        shownColumns.find((column) => column.name === resource.recordTitleAttribute)?.name ?? linkColumn;
+    const title = !narrow && titleColumn && !layout.pinned.includes(titleColumn) ? titleColumn : undefined;
     // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts
     // out, and a table with a columns layout lays its records out as cards at every width.
     const columnsLayout = resource.table.columnsLayout ?? [];
@@ -565,9 +585,11 @@ function ListTable({
         state: {
             sorting,
             // The rows set their selection, expansion and actions aside while they move.
-            columnVisibility: reordering
-                ? { ...layout.columnVisibility, [SELECT]: false, [EXPAND]: false, [ACTIONS]: false }
-                : layout.columnVisibility,
+            columnVisibility: {
+                ...layout.columnVisibility,
+                ...(reordering && { [SELECT]: false, [EXPAND]: false }),
+                ...((reordering || !showsActions) && { [ACTIONS]: false }),
+            },
             columnOrder: layout.columnOrder,
             columnPinning,
             columnSizing: layout.columnSizing,
@@ -641,9 +663,6 @@ function ListTable({
         [resource.table.recordActions],
     );
     const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
-    // The render hooks of each row's actions, which share the actions' cell.
-    const hasRowHooks =
-        useRenderHook('tableRecordActionsBefore').length + useRenderHook('tableRecordActionsAfter').length > 0;
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
@@ -708,7 +727,7 @@ function ListTable({
                 only: infinite ? ROW_PROPS : undefined,
             };
         },
-        expandToggle: (record) => {
+        expandToggle: (record, inline) => {
             const rowKey = key(record);
             return (
                 <Suspense>
@@ -717,11 +736,12 @@ function ListTable({
                         controls={expansionId(rowKey)}
                         title={recordTitle(resource, record)}
                         onToggle={() => toggleExpanded(rowKey)}
+                        inline={inline}
                     />
                 </Suspense>
             );
         },
-        actions: (record) => {
+        actions: (record, inline) => {
             const actions = (
                 <RowActions
                     items={rowItems}
@@ -735,6 +755,7 @@ function ListTable({
                     reserved={reserved}
                     selected={selected}
                     tableProp={embedded?.prop}
+                    inline={inline}
                 />
             );
             if (!hasRowHooks) return actions;
@@ -837,7 +858,9 @@ function ListTable({
             onOpenChange={(open) => setViewOpen(open ? place : null)}
             presentation={narrow ? 'sheet' : 'popover'}
         >
-            <PopoverTrigger render={<Button variant="outline" className={cn('h-control', className)} />}>
+            <PopoverTrigger
+                render={<Button variant="outline" className={cn('h-control', controlSurface, className)} />}
+            >
                 <Settings2Icon aria-hidden="true" />
                 {t('table.view')}
                 {place === 'narrow' && activeFilters > 0 && (
@@ -883,6 +906,7 @@ function ListTable({
 
     const listBody = (
         <>
+            {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
             {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. */}
             <div className="flex min-h-control min-w-0 items-center gap-2">
                 {!selecting && <RenderHook hook="tableToolbarStart" />}
@@ -898,7 +922,7 @@ function ListTable({
                             placeholder={searchPlaceholder(resource.table, t, panel.locale)}
                             aria-label={t('table.search')}
                             maxLength={1000}
-                            className={cn('h-control ps-8', fieldSurface)}
+                            className={cn('h-control ps-8 text-ellipsis', fieldSurface)}
                         />
                     </div>
                 )}
@@ -920,6 +944,12 @@ function ListTable({
                             onDeselected={() => tableElement.current?.caption?.focus()}
                         />
                     </Suspense>
+                )}
+                {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
+                {embedded?.actions && (
+                    <div className={cn('hidden min-w-0 flex-auto', !selecting && '@xl/list:block')}>
+                        {embedded.actions}
+                    </div>
                 )}
                 {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
                 <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
@@ -975,7 +1005,7 @@ function ListTable({
                             placeholder={t('table.search_column', { label: column.label })}
                             aria-label={t('table.search_column', { label: column.label })}
                             maxLength={1000}
-                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32', fieldSurface)}
+                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32 text-ellipsis', fieldSurface)}
                         />
                     ))}
                 </div>
@@ -1007,6 +1037,7 @@ function ListTable({
                     <RowsContext value={rowsContext}>
                         {rows.length ? (
                             <Suspense fallback={cardsLoading}>
+                                {selectable && <SelectCardsPage table={table} />}
                                 {runs.map((run, index) => (
                                     <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                                         {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}

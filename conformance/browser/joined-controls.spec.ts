@@ -97,8 +97,11 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
         await page.goto('/admin/forge/posts/create');
         const selected = page.getByRole('group', { name: 'Stage' }).first().getByRole('button', { pressed: true });
         await expect
-            .poll(() => selected.evaluate((button) => getComputedStyle(button).boxShadow))
-            .toContain('inset');
+            .poll(
+                () => selected.evaluate((button) => getComputedStyle(button).backgroundColor),
+                'the pressed segment is marked by its fill',
+            )
+            .not.toBe('rgba(0, 0, 0, 0)');
         let joinedWidth = Infinity;
         for (const width of [1440, 1280, 1024, 390]) {
             const at = `at ${width} px, ${density}, as ${email}`;

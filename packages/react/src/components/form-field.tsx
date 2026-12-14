@@ -454,15 +454,11 @@ function showsReadOnly(component: FieldComponent) {
     }
 }
 
-/**
- * Holds a control's place while its chunk loads, as tall as the registry's input: `h-8`, and on a coarse pointer the
- * control height that the fields grow to.
- */
 function ControlPlaceholder() {
     return (
         <div
             aria-hidden="true"
-            className="h-8 animate-pulse rounded-lg border border-input bg-muted/40 pointer-coarse:h-(--control-h) motion-reduce:animate-none"
+            className="h-control animate-pulse rounded-lg border border-input bg-muted/40 motion-reduce:animate-none"
         />
     );
 }

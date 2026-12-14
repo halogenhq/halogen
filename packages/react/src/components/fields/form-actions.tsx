@@ -13,6 +13,10 @@ const FormStoreContext = createContext<FormStore | null>(null);
 
 export const FormActionsProvider = FormStoreContext.Provider;
 
+export function useIsViewPage() {
+    return useContext(FormStoreContext)?.operation === 'view';
+}
+
 // The triggers, with the action's menu, tooltip and confirmation, load with the first form action that shows, so that a
 // form without actions, such as the login form, loads none of them.
 const FormActionTrigger = lazy(() =>
@@ -78,7 +82,7 @@ export function ActionsRow({ actions, className }: { actions: FormAction[]; clas
     if (!store || shown.length === 0) return null;
     return (
         <div className={cn('flex flex-wrap items-center gap-2', className)}>
-            <Suspense fallback={<Skeleton className="h-(--control-h) w-24" />}>
+            <Suspense fallback={<Skeleton className="h-control w-24" />}>
                 {shown.map(({ action, state }) => (
                     <FormActionTrigger key={action.name} action={action} state={state} store={store} place="row" />
                 ))}

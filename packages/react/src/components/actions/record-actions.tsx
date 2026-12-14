@@ -36,6 +36,8 @@ type Props = {
     view: ActionView;
     /** Classes beside the row's own, such as `flex-wrap` in a page's header. */
     className?: string;
+    // A place that is a line of text, as an entry's suffix or a record's card, keeps the triggers that high.
+    inline?: boolean;
     /** The keys of the table's selected records, which an action that reads the selection runs on. */
     selected?: string[];
     /**
@@ -54,11 +56,11 @@ type Props = {
  * doesn't run.
  */
 export function RecordActions(props: Props) {
-    const { items, view, className } = props;
+    const { items, view, className, inline } = props;
     const { element, states, run, running } = useRecordRun(props);
     return (
         <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
-            {items.map((item, index) => trigger(item, index, states, view, running, run))}
+            {items.map((item, index) => trigger(item, index, states, view, running, run, inline))}
         </div>
     );
 }
@@ -103,7 +105,7 @@ type RowProps = Props & {
  * keeps its room, so that the actions line up down the table.
  */
 export function RowActions(props: RowProps) {
-    const { view, slots, reserved } = props;
+    const { view, slots, reserved, inline } = props;
     const { element, states, run, running } = useRecordRun(props);
     const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
         if (!item) return null;
@@ -113,14 +115,14 @@ export function RowActions(props: RowProps) {
         const placeholder = Object.fromEntries(actionsOf([item]).map((action) => [action.name, {}]));
         return (
             <span className="invisible" aria-hidden>
-                {trigger(item, 0, placeholder, view, undefined, () => {})}
+                {trigger(item, 0, placeholder, view, undefined, () => {}, inline)}
             </span>
         );
     };
     return (
         <div ref={element} className="flex items-center justify-end gap-3">
-            {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, states, view, running, run))}
-            {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, states, view, running, run))}
+            {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, states, view, running, run, inline))}
+            {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, states, view, running, run, inline))}
         </div>
     );
 }
@@ -133,9 +135,12 @@ function trigger(
     view: ActionView,
     running: string | undefined,
     run: (action: Action, trigger: HTMLElement | null) => void,
+    inline?: boolean,
 ) {
     if ('group' in item)
-        return <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />;
+        return (
+            <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} inline={inline} />
+        );
     return (
         states[item.name] && (
             <ActionTrigger
@@ -145,6 +150,7 @@ function trigger(
                 view={view}
                 running={running === item.name}
                 onRun={(element) => run(item, element)}
+                inline={inline}
             />
         )
     );

@@ -53,15 +53,15 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
         )
         .equals("canCreate", true);
 
-    // The archived post opens under the archive's path, its View with it, and a recent one is out of
-    // its reach.
+    // The archived post opens under the archive's path, its View tab with it, and a recent one is out
+    // of its reach.
     app.get(format!("{ARCHIVE}/{}/edit", archived.id))
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("record.title", "Rust 2023 in review")
         .equals(
-            "actionStates.view.url",
+            "subNavigation.0.url",
             format!("http://localhost{ARCHIVE}/{}", archived.id),
         );
     app.get(format!("{ARCHIVE}/{}/edit", recent.id))

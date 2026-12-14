@@ -85,21 +85,32 @@ export function headerSlots(
 
 type BarProps = {
     items: ActionItem[];
-    /** What each action is, by name. The bar doesn't show an action without one. */
+    // The bar doesn't show an action without a state.
     states: Record<string, RecordActionState>;
-    /** The name of the action that is running, if any. */
     running?: string;
-    /** Runs an action, or opens its modal, which returns the focus to `trigger`. */
+    // A modal that the action opens returns the focus to `trigger`.
     run: (action: Action, trigger: HTMLElement | null) => void;
     choice: PrimaryChoice;
-    /** The page's own primary control, such as a list's New button, in place of an action's. */
+    // The page's own primary control, such as a list's New button, in place of an action's.
     primary?: ReactNode;
     // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the row.
     controls?: ReactNode;
+    // A bar that isn't the page's, as a relation manager's, names itself apart from the page header's.
+    label?: string;
     className?: string;
 };
 
-export function HeaderActionBar({ items, states, running, run, choice, primary, controls, className }: BarProps) {
+export function HeaderActionBar({
+    items,
+    states,
+    running,
+    run,
+    choice,
+    primary,
+    controls,
+    label,
+    className,
+}: BarProps) {
     const t = useTranslator();
     const more = useRef<HTMLButtonElement>(null);
     const slots = headerSlots(items, (action) => !!states[action.name], choice);
@@ -186,7 +197,7 @@ export function HeaderActionBar({ items, states, running, run, choice, primary, 
                 )
             }
             menuEnd={menuEnd || undefined}
-            label={t('layout.page_actions')}
+            label={label ?? t('layout.page_actions')}
             moreRef={more}
             className={className}
         />

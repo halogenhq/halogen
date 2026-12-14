@@ -12,6 +12,7 @@ import {
     ColorPickerSwatchItem,
 } from '@ui-sdk/react/color-picker';
 import { XIcon } from 'lucide-react';
+import { useState } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
@@ -43,11 +44,17 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
     const text = typeof value === 'string' ? value : '';
     const color = parseColor(text) ? text : null;
     const write = (next: string) => onChange(nullable && next === '' ? null : next);
+    // The picker opens under the whole field, not under the swatch inside it.
+    const [group, setGroup] = useState<HTMLDivElement | null>(null);
 
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
+            <InputGroup
+                ref={setGroup}
+                aria-disabled={disabled || undefined}
+                className={cn('h-control', controlState({ readOnly, disabled }))}
+            >
                 <InputGroupAddon align="inline-start">
                     <ColorPickerRoot
                         value={color ?? START[format]}
@@ -75,10 +82,10 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                     />
                                 )}
                             </PopoverTrigger>
-                            <PopoverContent align="start" className="w-64">
+                            <PopoverContent anchor={group} align="start" className="w-64">
                                 <ColorPickerArea
                                     aria-label={t('forms.fields.color.area', { label: component.label })}
-                                    className="relative h-36 w-full rounded-md bg-(--color-area-background)"
+                                    className="relative h-36 w-full rounded-md bg-(image:--color-area-background)"
                                 >
                                     {format === 'oklch' && <ColorPickerAreaCanvas className="absolute inset-0" />}
                                     <ColorPickerAreaThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
@@ -86,7 +93,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                 <ColorPickerSlider
                                     channel="hue"
                                     aria-label={t('forms.fields.color.hue')}
-                                    className="relative h-3 w-full rounded-full bg-(--color-slider-background)"
+                                    className="relative h-3 w-full rounded-full bg-(image:--color-slider-background)"
                                 >
                                     <ColorPickerSliderThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
                                 </ColorPickerSlider>
@@ -94,7 +101,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                     <ColorPickerSlider
                                         channel="alpha"
                                         aria-label={t('forms.fields.color.alpha')}
-                                        className="relative h-3 w-full rounded-full bg-(--color-slider-background)"
+                                        className="relative h-3 w-full rounded-full alpha-track"
                                     >
                                         <ColorPickerSliderThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
                                     </ColorPickerSlider>

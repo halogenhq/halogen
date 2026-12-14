@@ -1,4 +1,4 @@
-import type { FormAction, FormStore, RecordActionState } from '@halogenhq/core';
+import { colorClass, type FormAction, type FormStore, type RecordActionState } from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -13,20 +13,16 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { controlSurface } from '@/components/fields/control-state';
 import { InputGroupButton } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-/** Where a form action shows: beside a field's hint, inside its input's box, or in a row of its own. */
 type Place = 'hint' | 'affix' | 'row';
 
-/**
- * The trigger of a form action: a link beside a hint, a small button inside an input's box, and a button in a row,
- * unless the action says how it shows. While an action runs on the server, its trigger spins and the others wait. An
- * action that `requiresConfirmation` asks first, and one that the policy denies with `authorizationNotification` shows
- * the denial as a toast instead of running.
- */
+// While an action runs on the server, its trigger spins and the others wait.
 export function FormActionTrigger({
     action,
     state,
@@ -55,7 +51,7 @@ export function FormActionTrigger({
                 action={action}
                 state={waiting}
                 view={place === 'hint' ? 'link' : 'button'}
-                inline={place === 'hint'}
+                hint={place === 'hint'}
                 running={running}
                 onRun={run}
             />
@@ -78,10 +74,7 @@ export function FormActionTrigger({
     );
 }
 
-/**
- * An action's button inside an input's box: its icon alone, named by its label, unless the action shows as a button
- * or a link, or has no icon. A disabled one stays focusable, so that its tooltip can tell why.
- */
+// A disabled one stays focusable, so that its tooltip can tell why.
 function AffixTrigger({
     action,
     state,
@@ -120,11 +113,8 @@ function AffixTrigger({
     );
 }
 
-/**
- * Asks to confirm an action before it runs, as a record action's confirmation does: the heading names the action, the
- * description asks whether to go on unless the action words its own, the button says what it does, and the focus
- * starts on the button, or on the heading for a danger action.
- */
+// Drawn as a record action's confirmation: the focus starts on the heading of a danger action, so that Enter never runs
+// what the user hasn't read yet.
 function ConfirmationDialog({
     action,
     open,
@@ -152,11 +142,12 @@ function ConfirmationDialog({
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        variant={danger ? 'destructive' : 'default'}
-                        color={danger ? undefined : (action.color ?? undefined)}
+                        className={cn('h-control', colorClass(action.color ?? 'primary', 'solid'))}
                         onClick={onConfirm}
                     >
                         {action.modalSubmitActionLabel ?? actionLabel(action, t)}

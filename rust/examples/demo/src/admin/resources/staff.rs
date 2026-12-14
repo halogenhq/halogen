@@ -232,7 +232,7 @@ impl StaffResource {
                 TextColumn::new(User::name).sortable().searchable(),
                 TextColumn::new(User::email).sortable().searchable().toggleable(),
                 TextColumn::new(User::role).badge().labels(Role::options()),
-                TextColumn::count(User::posts).label("Posts").sortable(),
+                TextColumn::count(User::posts).label("Posts").numeric(0).sortable(),
                 TextColumn::sum(User::posts, Post::fee)
                     .label("Fees")
                     .money("VND")

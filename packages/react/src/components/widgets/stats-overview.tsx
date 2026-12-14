@@ -10,6 +10,7 @@ import {
 import { comparisonChange } from '@halogenhq/core/chart';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,7 +47,7 @@ function StatCard({ stat }: { stat: Stat }) {
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
                     {stat.label}
                 </dt>
-                {/* A long figure in a narrow tile keeps its width and moves its sparkline under it. */}
+                {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
                 <dd className="flex flex-wrap items-end justify-between gap-x-3">
                     <span className="text-stat tabular-nums">{value ?? '—'}</span>
                     {stat.chart && stat.chart.length > 1 && (
@@ -115,7 +116,7 @@ function Sparkline({ points, color }: { points: number[]; color: string }) {
     const step = 100 / (points.length - 1);
     const path = points.map((point, index) => `${index * step},${30 - ((point - min) / range) * 28 - 1}`).join(' ');
     return (
-        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mb-1 h-8 w-24 flex-none">
+        <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className="mb-1 h-8 min-w-24 max-w-48 flex-1">
             <polyline points={path} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
         </svg>
     );
@@ -134,7 +135,11 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
                 {state.description && <p className="empty-state-description">{state.description}</p>}
             </div>
             {state.action && (
-                <Button variant="outline" render={<Link href={state.action.url} />}>
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface)}
+                    render={<Link href={state.action.url} />}
+                >
                     {state.action.label}
                 </Button>
             )}

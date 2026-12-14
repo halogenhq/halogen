@@ -31,7 +31,6 @@ func TestAnEditorPublishesTheDraftAsTheirPageShowedIt(t *testing.T) {
 	if state.Version == nil || state.Version.String() != "0" {
 		t.Fatalf("Publish carries the version %v, not the page's", state.Version)
 	}
-	halogentest.AssertRecordActionURL(t, page, "", "view", "/admin/forge/posts/5")
 
 	// A save since the page opened moves the post's version: the run
 	// publishes nothing.

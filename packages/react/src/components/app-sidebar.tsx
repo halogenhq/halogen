@@ -4,6 +4,7 @@ import { lazy, type CSSProperties, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
@@ -51,6 +52,7 @@ export function SidebarToggle() {
         <Button
             variant="ghost"
             size="icon-sm"
+            className={disclosureToggle}
             data-sidebar="trigger"
             aria-label={t('layout.sidebar.toggle')}
             aria-expanded={expanded}

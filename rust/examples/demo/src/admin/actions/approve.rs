@@ -61,7 +61,6 @@ impl BulkAction<CommentResource> for ApproveSelected {
     fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
         definition
             .label("Approve")
-            .icon(Icon::Check)
             .visible_with(|comment| comment.status != CommentStatus::Approved)
             .optimistic(RowPatch::new().set(Comment::status, CommentStatus::Approved))
             .undoable()

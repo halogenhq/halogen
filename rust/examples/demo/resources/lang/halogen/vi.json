@@ -890,7 +890,7 @@
     "table.list.more.other": "và :count mục khác",
     "table.list.show_less": "Thu gọn",
     "table.list.show_more.other": "Xem thêm :count mục",
-    "table.delete.heading": "Xóa :title?",
+    "table.delete.heading": "Xóa “:title”?",
     "table.delete.description": ":label này sẽ bị xóa vĩnh viễn.",
     "table.delete.submit": "Xóa :label",
     "table.pagination.results.other": "Hiển thị :count kết quả",

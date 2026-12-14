@@ -1,4 +1,5 @@
 import { ChevronRightIcon } from 'lucide-react';
+import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
@@ -13,7 +14,14 @@ type GroupProps = {
 function GroupTitle({ title, collapsible, collapsed, onToggle }: GroupProps) {
     if (!collapsible) return <span className="font-medium">{title}</span>;
     return (
-        <Button type="button" variant="ghost" size="sm" className="-ms-2" aria-expanded={!collapsed} onClick={onToggle}>
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn('-ms-2', disclosureToggle)}
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+        >
             <ChevronRightIcon
                 aria-hidden="true"
                 className={cn(

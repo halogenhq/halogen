@@ -2,8 +2,10 @@ import { readStorage, removeStorage, writeStorage } from '@halogenhq/core';
 import { usePoll } from '@inertiajs/react';
 import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -42,7 +44,13 @@ export function DataTablePolling({ interval, only, reset, toggle, storageKey, he
         <Tooltip>
             <TooltipTrigger
                 render={
-                    <Button variant="outline" size="icon" className="size-control" aria-label={label} onClick={flip} />
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        className={cn('size-control', controlSurface)}
+                        aria-label={label}
+                        onClick={flip}
+                    />
                 }
             >
                 {paused ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}

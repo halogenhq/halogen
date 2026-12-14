@@ -4,6 +4,8 @@ import { router, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { TenantMenuPlaceholder } from '@/components/app-sidebar';
@@ -89,6 +91,23 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+// Inertia hands a persistent layout the page's props beside the ones its `layout` returns, and a list's own `filters`
+// are its filters' schemas.
+describe("a page's own props", () => {
+    it("leave a list's filter schemas out of the header", () => {
+        renderLayout('/admin/posts');
+        const filters = [{ component: 'SelectFilter', name: 'stage', label: 'Stage' }];
+        const props = { title: 'Posts', filters } as unknown as Parameters<typeof AppLayout>[0];
+        render(
+            <AppLayout {...props}>
+                <p>List</p>
+            </AppLayout>,
+        );
+        expect(screen.getByText('List')).toBeTruthy();
+        expect(document.querySelector('.page-header-filters')).toBeNull();
+    });
+});
+
 describe('the page heading', () => {
     it('focuses the heading once a slow visit removes the skeleton', async () => {
         const { page } = renderLayout('/admin/categories');
@@ -142,6 +161,8 @@ describe('the sidebar', () => {
         expect(within(sidebar).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
         const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
         expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
+        expect(toggle.className.split(' ')).toContain('aria-expanded:bg-transparent');
+        expect(toggle.className.split(' ')).not.toContain('aria-expanded:bg-muted');
     });
 
     it('heads the navigation with the tenant menu of a panel with tenants, after the brand', async () => {
@@ -152,10 +173,9 @@ describe('the sidebar', () => {
         );
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
         const menu = await within(sidebar).findByRole('button', { name: /The Anvil/ });
-        // The brand row above shows the logo, so the trigger shows the tenant's avatar on the rail alone.
+        // The brand row above shows the logo, so the open sidebar's trigger names the tenant alone.
         expect(within(sidebar).getByRole('button', { name: 'The Anvil' })).toBe(menu);
-        expect(menu.querySelector('[data-slot="avatar"]')?.className).toMatch(/(^|\s)hidden(\s|$)/);
-        expect(menu.querySelector('[data-slot="avatar"]')?.className).toContain('group-data-[collapsible=icon]:flex');
+        expect(menu.querySelector('[data-slot="avatar"]')).toBeNull();
         expect(menu.className).toMatch(/(^|\s)h-12(\s|$)/);
         const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
         expect(
@@ -227,6 +247,57 @@ describe('the sidebar', () => {
         expect(label.textContent).toBe('4Comments awaiting review');
         const link = screen.getByRole('link', { name: 'Comments' });
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
+    });
+
+    // P72: the warning's solid is a fill beside its label, 1.9:1 on the rail, where the dot is the only cue (WCAG 1.4.11).
+    it("dots a count on the rail in a tone that holds 3:1 on it, and a group's menu in its most urgent count's", () => {
+        const badges = {
+            '/admin/posts': { label: '12' },
+            '/admin/categories': { label: '2', color: 'danger' },
+            '/admin/comments': { label: '4', color: 'warning' },
+        };
+        const dots = (container: HTMLElement) =>
+            [...container.querySelectorAll<HTMLElement>('span[aria-hidden="true"].size-2')].map((dot) => dot.className);
+        const flat = renderLayout('/admin/posts', { sidebar: { isCollapsed: true } } as Partial<Panel>, null, {
+            navigationBadges: badges,
+        });
+        const [posts, comments] = dots(flat.container);
+        for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
+        expect(posts).toContain('text-sidebar-muted');
+        expect(`${posts} ${comments}`).not.toContain('bg-primary');
+        const css = (path: string) => readFileSync(join(process.cwd(), '../core/css', path), 'utf8');
+        const rail = /--sidebar:\s*var\(--([\w-]+)\)/.exec(css('tokens.css'))?.[1];
+        const { rules } = JSON.parse(css('contrast.json')) as {
+            rules: { ratio: number; opacity?: number; modes?: string[]; pairs: [string, string][] }[];
+        };
+        for (const dot of [posts, comments]) {
+            const tone = dot
+                .split(' ')
+                .find((name) => /^text-[\w-]+$/.test(name))!
+                .slice('text-'.length);
+            const held = rules.some(
+                (rule) =>
+                    rule.ratio >= 3 &&
+                    !rule.opacity &&
+                    !rule.modes &&
+                    rule.pairs.some(([fore, back]) => fore === tone && (back === 'sidebar' || back === rail)),
+            );
+            expect(held, `${tone} on the rail`).toBe(true);
+        }
+        cleanup();
+
+        const menu = renderLayout(
+            '/admin/posts',
+            {
+                sidebar: { isCollapsed: true },
+                navigation: newsroom().map((group) => ({ ...group, icon: 'newspaper' })),
+            } as Partial<Panel>,
+            null,
+            { navigationBadges: badges },
+        );
+        const [group] = dots(menu.container);
+        expect(dots(menu.container)).toHaveLength(1);
+        expect(group.split(' ')).toContain('text-danger-text');
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {
@@ -330,6 +401,27 @@ describe('the topbar (U9)', () => {
         expect(order[3].closest('header > div')?.lastElementChild?.contains(order[3])).toBe(true);
         expect(order[2].getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
         expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
+    });
+
+    // P72: on a phone the search is an icon as large as the avatar, and a coarse pointer's target is its hit area.
+    it('keeps the search field as large as the avatar below md, with its target in its hit area', () => {
+        renderLayout('/admin/posts', { userMenu: {} }, member);
+        const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }).classList;
+        expect([...search]).toEqual(expect.arrayContaining(['max-md:size-8', 'relative', 'hit-area']));
+        expect(search).not.toContain('max-md:size-control');
+    });
+
+    it('divides the toggle from the breadcrumbs, and from nothing when none follow it', () => {
+        const divider = () => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="separator"]');
+        const { unmount } = renderLayout('/admin/categories/1/edit');
+        const crumbs = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Breadcrumb' });
+        expect(divider()!.compareDocumentPosition(crumbs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(divider()!.className, 'on a phone too, before the link back').not.toContain('max-sm:hidden');
+        unmount();
+
+        renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
+        expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' })).toBeTruthy();
+        expect(divider()).toBeNull();
     });
 
     it("opens the user menu outside the top bar's row, which WebKit would widen by it (UX-007)", async () => {

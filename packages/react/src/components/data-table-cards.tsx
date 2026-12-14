@@ -1,9 +1,17 @@
 import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, ResponsiveCount } from '@halogenhq/core';
-import { use, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { DataCell, RowsContext, SelectRowCheckbox } from '@/components/data-table-cells';
+import { use, useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import {
+    DataCell,
+    RowsContext,
+    SelectPageCheckbox,
+    SelectRowCheckbox,
+    type SelectableTable,
+} from '@/components/data-table-cells';
+import { disclosureToggle } from '@/components/fields/control-state';
 import * as grid from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -29,6 +37,9 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 
 const ONE_COLUMN: ResponsiveCount = { default: 1 };
 
+// A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
+const WITHOUT_TEXT = new Set<Column['component']>(['IconColumn', 'ImageColumn', 'ToggleColumn', 'CheckboxColumn']);
+
 type Props = {
     label: string;
     records: ResourceRecord[];
@@ -46,7 +57,8 @@ function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
     return <DataCell column={column} value={record[column.name]} record={record} truncate={truncate} />;
 }
 
-// The actions float at the end of the first line, so the lines below take the card's width.
+// The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
+// width.
 export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
     const rows = use(RowsContext)!;
@@ -82,9 +94,9 @@ export function DataTableCards(props: Props) {
                         <div className="flex min-w-0 items-start gap-2">
                             {row?.getCanSelect() ? <SelectRowCheckbox row={row} /> : null}
                             <div className="min-w-0 flex-1 flow-root">
-                                <div className="float-end -my-1 ms-2 flex items-center gap-1 empty:hidden">
-                                    {rows.expands && rows.expandToggle(record)}
-                                    {rows.actions(record)}
+                                <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden">
+                                    {rows.expands && rows.expandToggle(record, true)}
+                                    {rows.actions(record, true)}
                                 </div>
                                 {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
                                 <div className="space-y-1">
@@ -103,6 +115,21 @@ export function DataTableCards(props: Props) {
                 );
             })}
         </grid.GridLayout>
+    );
+}
+
+// Above the cards, as a table's header checkbox is above its rows, and boxed as a card is, so that its checkbox lines
+// up with theirs.
+export function SelectCardsPage({ table }: { table: SelectableTable }) {
+    const t = useTranslator();
+    const id = useId();
+    return (
+        <div className="flex items-center gap-2 border border-transparent px-3">
+            <SelectPageCheckbox table={table} id={id} />
+            <Label htmlFor={id} className="font-normal text-muted-foreground">
+                {t('table.selection.select_page')}
+            </Label>
+        </div>
     );
 }
 
@@ -133,13 +160,13 @@ function Placed({
                         // width rather than to their longest word.
                         <div
                             data-column={title.name}
-                            className="min-w-0 grow basis-48 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
                     )}
                     {badge && (
-                        <div data-column={badge.name} className="ms-auto shrink-0">
+                        <div data-column={badge.name} className="shrink-0">
                             <span className="sr-only">{badge.label}: </span>
                             {cell(badge, record)}
                         </div>
@@ -153,9 +180,16 @@ function Placed({
                 </div>
             )}
             {meta.length > 0 && (
+                // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                 <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-small">
                     {meta.map((column) => (
-                        <div key={column.name} className="flex max-w-full min-w-0 items-baseline gap-1">
+                        <div
+                            key={column.name}
+                            className={cn(
+                                'flex max-w-full min-w-0 gap-1',
+                                WITHOUT_TEXT.has(column.component) ? 'items-center' : 'items-baseline',
+                            )}
+                        >
                             <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
                             {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                             <dd data-column={column.name} className="flex min-w-0">
@@ -232,7 +266,9 @@ function CardPanel({
     if (!collapsible) return <div className={surface}>{children}</div>;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-start gap-2">
-            <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" className="-ms-2" />}>
+            <CollapsibleTrigger
+                render={<Button type="button" variant="ghost" size="sm" className={cn('-ms-2', disclosureToggle)} />}
+            >
                 {t(open ? 'table.panel.hide' : 'table.panel.show')}
             </CollapsibleTrigger>
             <CollapsibleContent className={cn(surface, 'w-full')}>{children}</CollapsibleContent>

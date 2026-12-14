@@ -1,22 +1,28 @@
+import { colorClass } from '@halogenhq/core';
 import { LoaderCircleIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
-type Props = Omit<ComponentProps<typeof Button>, 'children' | 'type'> & {
+type Props = Omit<ComponentProps<typeof Button>, 'children' | 'type' | 'size'> & {
     children: ReactNode;
-    /** Whether the form that the button submits is being sent. */
     pending?: boolean;
 };
 
-/**
- * A form's submit button. While `pending`, it is disabled but keeps focus, as UI SDK's Button asks of a form whose
- * submit handler is async, is `aria-busy`, and shows its label as `PendingLabel` does.
- */
-export function SubmitButton({ pending = false, disabled, children, ...props }: Props) {
+// A form's submit sits beside its fields, so it takes their height in every density. While `pending` it is disabled but
+// keeps focus, as UI SDK's Button asks of a form whose submit handler is async.
+export function SubmitButton({ pending = false, disabled, variant, className, children, ...props }: Props) {
     return (
         <Button
             type="submit"
+            variant={variant}
+            className={cn(
+                'h-control',
+                (variant ?? 'default') === 'default' && colorClass('primary', 'solid'),
+                variant === 'outline' && controlSurface,
+                className,
+            )}
             disabled={pending || disabled}
             focusableWhenDisabled={pending}
             aria-busy={pending || undefined}
@@ -27,10 +33,7 @@ export function SubmitButton({ pending = false, disabled, children, ...props }: 
     );
 }
 
-/**
- * A button's label, with a spinner over it while `pending`. The label stays in place, unseen, so the button keeps its
- * width and its accessible name.
- */
+// The label stays in place under the spinner, unseen, so the button keeps its width and its accessible name.
 export function PendingLabel({ pending, children }: { pending: boolean; children: ReactNode }) {
     return (
         <>

@@ -32,7 +32,8 @@ import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
-/** A text prefix or suffix sits on a muted add-on of its own, apart from what the user types. */
+// A text prefix or suffix sits on a muted add-on of its own, apart from what the user types, with a divider in the
+// frame's colour, which a disabled field quiets.
 const MUTED_PREFIX = 'self-stretch rounded-s-inherit border-e border-input bg-inset pe-2.5';
 const MUTED_SUFFIX = 'self-stretch rounded-e-inherit border-s border-input bg-inset ps-2.5';
 
@@ -74,7 +75,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const suffixText = symbol?.side === 'end' ? symbol.symbol : suffix;
     const hasActions = useHasAffixActions(prefixActions, suffixActions);
     const listId = datalist?.length ? `${id}-suggestions` : undefined;
-    const box = cn(controlState({ readOnly, disabled }), fieldWidth(component));
+    const box = cn('h-control', controlState({ readOnly, disabled }), fieldWidth(component));
 
     const input = {
         id,
@@ -169,14 +170,20 @@ export function TextInputField(props: FieldProps<TextInput>) {
                 group(
                     <>
                         {(prefixText || prefixIcon) && (
-                            <InputGroupAddon align="inline-start" className={cn(prefixText && MUTED_PREFIX)}>
+                            <InputGroupAddon
+                                align="inline-start"
+                                className={cn(prefixText && [MUTED_PREFIX, disabled && 'border-border'])}
+                            >
                                 {prefixText && <InputGroupText>{prefixText}</InputGroupText>}
                                 {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
                             </InputGroupAddon>
                         )}
                         <AffixActions actions={prefixActions} align="inline-start" />
                         {(suffixText || suffixIcon || revealable || copy) && (
-                            <InputGroupAddon align="inline-end" className={cn(suffixText && MUTED_SUFFIX)}>
+                            <InputGroupAddon
+                                align="inline-end"
+                                className={cn(suffixText && [MUTED_SUFFIX, disabled && 'border-border'])}
+                            >
                                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
                                 {suffixText && <InputGroupText>{suffixText}</InputGroupText>}
                                 {copy}

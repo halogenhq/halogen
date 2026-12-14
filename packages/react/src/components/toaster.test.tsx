@@ -78,8 +78,10 @@ describe('Toaster', () => {
         const row = retry.parentElement as HTMLElement;
         expect([...row.children].map((child) => child.textContent)).toEqual(['View post', 'Retry']);
         expect(screen.getByText('The network is down.').nextElementSibling).toBe(row);
-        // The close button keeps its own place at the toast's end.
-        expect(row.contains(screen.getByRole('button', { name: 'Close' }))).toBe(false);
+        // The close button keeps its own place at the toast's end, centred on the title's line.
+        const close = screen.getByRole('button', { name: 'Close' });
+        expect(row.contains(close)).toBe(false);
+        expect(close.classList).toContain('-my-1');
     });
 
     it('names each toast by its title and describes it by its body, with its status as its type', async () => {

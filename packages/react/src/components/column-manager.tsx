@@ -1,4 +1,5 @@
 import {
+    colorClass,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     orderedColumns,
@@ -25,7 +26,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // How much an arrow key in a column's width field changes it, in pixels.
 const WIDTH_STEP = 16;
@@ -102,7 +103,7 @@ export function ColumnManager({
     const leave = useEffectEvent(flush);
     useEffect(() => () => leave(), []);
     const trigger = (
-        <Button variant="outline" className={className}>
+        <Button variant="outline" className={cn('h-control', controlSurface, className)}>
             {t('table.columns')}
         </Button>
     );
@@ -128,7 +129,12 @@ export function ColumnManager({
     if (managerLayout === 'modal') {
         return (
             <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
-                <Button variant="outline" className={className} aria-haspopup="dialog" onClick={() => change(true)}>
+                <Button
+                    variant="outline"
+                    className={cn('h-control', controlSurface, className)}
+                    aria-haspopup="dialog"
+                    onClick={() => change(true)}
+                >
                     {t('table.columns')}
                 </Button>
                 <ResponsiveDialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
@@ -278,7 +284,12 @@ function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): Reac
             <Button variant="ghost" size="sm" disabled={isDefault} onClick={onReset}>
                 {t('table.layout.reset')}
             </Button>
-            <Button size="sm" disabled={!isChanged} onClick={onApply}>
+            <Button
+                size="sm"
+                className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                disabled={!isChanged}
+                onClick={onApply}
+            >
                 {t('table.layout.apply')}
             </Button>
         </div>

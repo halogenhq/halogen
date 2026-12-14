@@ -132,9 +132,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An action in a link's view is a neutral ghost button, colored and carrying `data-halogen-color` only when the action sets a color.
 - `StatusBadge`, a text column's or entry's badges and the filters form's change count are small rounded rectangles rather than pills, and `StatusBadge` is a plain `span`.
 - The Filters button's count is text after its label, and the selection bar is one control high, so selecting a row moves nothing.
+- Fields and outline buttons sit on the card's fill in light mode and stay transparent in dark, and every button the renderer composes takes the density's control height.
+- A labelled trigger's count follows its label, and only an icon button keeps it on its corner.
+- The selection bar offers the built-in bulk restore and force delete only while a record of the page is deleted, and the bulk delete only while one isn't, as Filament does by the trashed filter.
 - A list's toolbar and pager follow the density's control heights, 44 px on a coarse pointer, and its current page shows as a muted fill in a heavier weight.
 - A table's rows sit on the card under a header without a fill, whose labels are muted, and an unsorted column shows its sort arrows on hover or focus.
 - A list's tabs are line tabs with rectangular counts, and its New button, column manager, saved views and Add filter draw no icon.
+- A row of line tabs starts its selected tab's line at the content's edge, under the label rather than the tab's padding.
+- A list's cards draw their actions a line high on the title's first line, with a coarse pointer's 44 px target in their hit areas, let the badge follow the title's text, centre the meta values on their labels and offer Select page above them.
+- A table leaves its actions column out of a page whose rows show no action, pins the record's title column though another column holds the row's link, and ends a sortable end-aligned header's label at its values, with the arrows before it.
 - `#[halogen::activity_log]` needs an `origin: Option<Json<Origin>>` column; queued runs, exports and imports carry their panel and tenant as `workplace`, so drain the queue before deploying.
 - The HTTP API's list pages link their neighbours with the request's query string.
 - A record action's run checks any version it sends on the locked record, not only an action's that requires one.

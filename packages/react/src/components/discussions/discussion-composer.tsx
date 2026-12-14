@@ -1,4 +1,4 @@
-import type { DiscussionUser } from '@halogenhq/core';
+import { colorClass, type DiscussionUser } from '@halogenhq/core';
 import { mentionedKeys, searchMentionUsers } from '@halogenhq/core/discussions';
 import { matchesShortcut } from '@ui-sdk/core/shortcuts';
 import {
@@ -116,7 +116,12 @@ export function DiscussionComposer({
                         {t('discussions.composer.cancel')}
                     </Button>
                 )}
-                <Button type="submit" size="sm" disabled={sending || value.trim() === ''}>
+                <Button
+                    type="submit"
+                    size="sm"
+                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
+                    disabled={sending || value.trim() === ''}
+                >
                     {submitLabel}
                 </Button>
             </div>

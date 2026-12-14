@@ -127,6 +127,17 @@ describe('the table’s chrome', () => {
         const page = within(table).getByRole('checkbox', { name: t('table.selection.select_page') });
         expect(page.getAttribute('aria-checked')).toBe('mixed');
         expect(page.hasAttribute('data-indeterminate')).toBe(true);
+        // P72: the registry's checkbox drew the mixed state as its check on no fill, as a disabled checked box.
+        expect(page.querySelector('svg')?.classList).toContain('lucide-minus');
+        expect([...page.classList]).toEqual(
+            expect.arrayContaining(['data-indeterminate:bg-primary', 'data-indeterminate:text-primary-foreground']),
+        );
+        // The page's checkbox and a row's are on the card, as a form's are.
+        for (const checkbox of [page, within(first).getByRole('checkbox')])
+            expect([...checkbox.classList]).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
+        fireEvent.click(within(second).getByRole('checkbox'));
+        expect(page.getAttribute('aria-checked')).toBe('true');
+        expect(page.querySelector('svg')?.classList).toContain('lucide-check');
     });
 
     it('shows a row’s state across all of its cells, the pinned ones taking the row’s own surface', () => {
@@ -172,6 +183,15 @@ describe('the table’s chrome', () => {
         expect(heads[1].style.insetInlineStart).toBe('var(--pin-start-1, 0px)');
     });
 
+    it("draws a hairline at a pinned column's edge while columns scroll under it, which a dark card shows", () => {
+        const [, title, , actions] = within(renderTable()).getAllByRole('columnheader');
+        expect(title.classList).toContain('after:border-s');
+        expect(title.classList).toContain('after:border-border');
+        expect(title.classList).toContain('group-data-[scrolled-start]/table:after:opacity-100');
+        expect(actions.classList).toContain('after:border-e');
+        expect(actions.classList).toContain('group-data-[scrolled-end]/table:after:opacity-100');
+    });
+
     it('keeps an end-aligned title to the end of its cell, under its header', () => {
         const table = renderTable(undefined, { columns: [{ ...column('title', 'Title'), alignment: 'end' }] });
         const title = within(table).getByText('Rust in production').closest('td')!.firstElementChild!;
@@ -204,6 +224,22 @@ describe('the table’s chrome', () => {
             .slice(1);
         expect(second.classList).toContain('bg-inset');
         expect(second.classList).not.toContain('hover:bg-inset');
+    });
+
+    // Its pinned edge would otherwise draw an empty strip at the card's end.
+    it('leaves the actions column out of a page whose rows have no action to show, or that has no rows', () => {
+        const heads = (table: HTMLElement) =>
+            within(table)
+                .getAllByRole('columnheader')
+                .map((head) => head.textContent);
+        expect(heads(renderTable(undefined, {}, { recordActions: {} }))).not.toContain(t('table.actions.label'));
+        cleanup();
+
+        const empty = { ...records, data: [], total: 0, from: null, to: null } as unknown as Records;
+        expect(heads(renderTable(undefined, {}, { records: empty }))).not.toContain(t('table.actions.label'));
+        cleanup();
+
+        expect(heads(renderTable())).toContain(t('table.actions.label'));
     });
 
     it('moves the actions before the checkboxes, or between them and the columns', () => {
@@ -254,24 +290,63 @@ describe('cards', () => {
         expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
     });
 
-    it('floats the actions on the first line and keeps the meta on one baseline, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
+    it('floats the actions on the first line and keeps the meta level with its labels, uncut by its pair (UX-037, UX-038, UX-040)', async () => {
         onPhone();
         renderTable(undefined, {
             columns: [
                 { ...column('title', 'Title'), card: 'title' },
                 { ...column('status', 'Status'), card: 'meta' },
+                { ...column('id', 'Pinned'), component: 'IconColumn', boolean: true, card: 'meta' },
             ],
         } as Partial<Resource['table']>);
         const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const actions = within(card)
-            .getByRole('button', { name: t('table.actions.open') })
-            .closest('.float-end');
+        const menu = within(card).getByRole('button', { name: t('table.actions.open') });
+        const actions = menu.closest('.float-end');
         expect(actions).not.toBeNull();
         expect(actions!.nextElementSibling!.className).not.toMatch(/(^|\s)flex(\s|$)/);
-        const meta = within(card).getByRole('definition');
-        expect(meta.closest('dl')!.className).toContain('items-baseline');
+        // The triggers are a line high, centred on the title's line, with a coarse pointer's target in their hit area.
+        expect(actions!.className.split(' ')).toContain('-my-0.5');
+        expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+        expect(menu.className.split(' ')).not.toContain('size-control-sm');
+        const [meta, icon] = within(card).getAllByRole('definition');
+        // P72: a label sits on its value's first line, and centres on a value without text, which has no baseline.
+        expect(meta.closest('dl')!.className.split(' ')).toContain('items-baseline');
+        expect(meta.parentElement!.className.split(' ')).toContain('items-baseline');
+        expect(icon.parentElement!.className.split(' ')).toContain('items-center');
         expect(meta.className).not.toMatch(/(^|\s)(truncate|overflow-hidden)(\s|$)/);
         expect(meta.querySelector('.truncate')?.textContent).toBe('published');
+    });
+
+    // P72: a card's triggers keep a row's glyphs, which the registry's extra small sizes would shrink beside its text.
+    it("keeps the glyphs of a card's triggers a row's in their line-high boxes", async () => {
+        onPhone();
+        renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), card: 'title' }],
+            expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] },
+        } as unknown as Partial<Resource['table']>);
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const toggle = await within(card).findByRole('button', { name: 'Show more of Rust in production' });
+        for (const trigger of [toggle, within(card).getByRole('button', { name: t('table.actions.open') })]) {
+            const classes = trigger.className.split(' ');
+            expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
+            expect(classes.filter((name) => name.endsWith(':size-3'))).toEqual([]);
+        }
+    });
+
+    // A table selects its page from its header's checkbox, which cards have no header to hold.
+    it('selects every card of the page from a labelled checkbox above them', async () => {
+        onPhone();
+        renderTable();
+        const page = await screen.findByRole('checkbox', { name: t('table.selection.select_page') });
+        expect(page.compareDocumentPosition(screen.getByRole('list', { name: 'Posts' }))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        await act(async () => {
+            fireEvent.click(screen.getByText(t('table.selection.select_page')));
+        });
+        for (const row of screen.getAllByRole('checkbox', { name: t('table.selection.select_row') }))
+            expect(row.getAttribute('aria-checked')).toBe('true');
+        expect(page.getAttribute('aria-checked')).toBe('true');
     });
 
     it('lets a badge move under a long title rather than narrow it (UX-039)', async () => {
@@ -287,6 +362,10 @@ describe('cards', () => {
         expect(title.parentElement!.className).toContain('flex-wrap');
         expect(title.className).toContain('wrap-break-word');
         expect(title.className).not.toContain('wrap-anywhere');
+        // The badge shares the line of a title that fits, and starts the next line under one that doesn't, rather than
+        // its end beside the actions.
+        expect(title.className).not.toMatch(/(^|\s)(basis-|grow)/);
+        expect(card.querySelector('[data-column="status"]')!.className).not.toContain('ms-auto');
     });
 
     // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
@@ -360,6 +439,23 @@ describe('table options', () => {
         expect(screen.getByRole('heading', { name: 'Moderation' })).not.toBeNull();
         expect(screen.getByText('What waits for a moderator.')).not.toBeNull();
         expect(within(table).getByRole('columnheader', { name: 'Publishing' }).getAttribute('colspan')).toBe('1');
+        // A column outside a group heads both rows, so the groups' row draws no empty cell over it.
+        const [groups, labels] = within(table).getAllByRole('row');
+        expect(groups.querySelector('td')).toBeNull();
+        expect(within(groups).getByRole('columnheader', { name: 'Title' }).getAttribute('rowspan')).toBe('2');
+        expect(
+            within(labels)
+                .getAllByRole('columnheader')
+                .map((head) => head.textContent),
+        ).toEqual(['Status']);
+        cleanup();
+
+        // Without a group that shows, the header is one row.
+        const ungrouped = renderTable(undefined, {
+            columnGroups: [{ label: 'Publishing', columns: ['published_at'] }],
+        });
+        expect(ungrouped.querySelectorAll('thead tr')).toHaveLength(1);
+        expect(within(ungrouped).queryByRole('columnheader', { name: 'Publishing' })).toBeNull();
         cleanup();
 
         data[1].$color = 'danger';
@@ -417,6 +513,17 @@ describe('table options', () => {
         expect(within(first).getByRole('link', { name: 'Rust in production' }).getAttribute('href')).toBe(
             '/admin/posts?edit=1',
         );
+    });
+
+    it("pins the record's title column where it has no link of its own, and links the row from the next", () => {
+        const table = renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), copyable: true }, column('status', 'Status')],
+        } as Partial<Resource['table']>);
+        const heads = within(table).getAllByRole('columnheader');
+        expect(heads.map((head) => head.textContent).slice(1, 3)).toEqual(['Title', 'Status']);
+        expect(heads[1].dataset.pinned).toBe('start');
+        const [first] = within(table).getAllByRole('row').slice(1);
+        expect(first.querySelector('[data-row-link]')?.textContent).toBe('published');
     });
 
     it('keeps a row’s link in its next column where its title links to a URL of its own', () => {
@@ -634,6 +741,19 @@ describe('the table’s query', () => {
         expect(sort.className).toMatch(/(^|\s)text-sm(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)px-2(\s|$)/);
         expect(sort.className).toMatch(/(^|\s)-ms-2(\s|$)/);
+    });
+
+    it("ends an end-aligned header's label at its values' end, its arrows before it", () => {
+        const columns = [
+            { ...column('title', 'Title'), sortable: true },
+            { ...column('status', 'Status'), sortable: true, alignment: 'end' },
+        ];
+        const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
+        const [, title, status] = within(table).getAllByRole('columnheader');
+        expect(within(status).getByRole('button').className.split(' ')).toEqual(
+            expect.arrayContaining(['-me-2', 'flex-row-reverse']),
+        );
+        expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });
 
     it("numbers no level while the sort's first level has no header to show it (UX-042)", () => {
@@ -1039,11 +1159,49 @@ describe('the selection bar', () => {
         expect(within(bar).getByText('1 selected')).not.toBeNull();
         expect(within(bar).getByRole('button', { name: 'Delete selected' })).not.toBeNull();
         expect(screen.queryByRole('textbox', { name: t('table.search') })).toBeNull();
+        // The bar pads its controls, which take the small height, so they stay inside its edge, and under a coarse
+        // pointer's target, which their hit areas take.
+        const small = (name: string) => {
+            const classes = within(bar).getByRole('button', { name, hidden: true }).className.split(' ');
+            return (
+                classes.some((c) => c.endsWith('-control-sm')) &&
+                classes.includes('relative') &&
+                classes.includes('hit-area')
+            );
+        };
+        expect(small('Delete selected')).toBe(true);
+        expect(small(t('actions.more'))).toBe(true);
+        expect(small(t('table.selection.clear'))).toBe(true);
 
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
         expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
         expect(document.activeElement?.tagName).toBe('CAPTION');
+    });
+
+    // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.
+    it('offers the built-in restore and delete for good only while a record of the page allows them', async () => {
+        const trash = {
+            toolbarActions: ['delete', 'restore', 'force-delete'].map((name) => ({
+                type: 'action',
+                name,
+                isBuiltin: true,
+            })),
+        } as unknown as Partial<Resource['table']>;
+        const names = [t('table.selection.delete'), t('table.selection.restore'), t('table.selection.force_delete')];
+        const offered = () => names.filter((name) => screen.queryByRole('button', { name, hidden: true }) !== null);
+        const table = renderTable(undefined, trash, { bulkActions: { '1': ['delete'], '2': ['delete'] } });
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(offered()).toEqual([names[0]]);
+        cleanup();
+
+        const mixed = renderTable(undefined, trash, {
+            bulkActions: { '1': ['delete'], '2': ['restore', 'force-delete'] },
+        });
+        fireEvent.click(within(within(mixed).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(offered()).toEqual(names);
     });
 
     // A column's own search sits below the toolbar's row, so it stays, and the rows stay where they are.
@@ -1368,18 +1526,46 @@ describe('the list’s quiet chrome', () => {
         const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
         const current = within(pager).getByRole('button', { name: 'Page 2' });
         expect(current.getAttribute('aria-current')).toBe('page');
-        expect(classes(current)).toEqual(expect.arrayContaining(['bg-accent', 'font-semibold', 'text-foreground']));
+        expect(classes(current)).toEqual(
+            expect.arrayContaining(['bg-(--row-hover)', 'font-semibold', 'text-foreground']),
+        );
         expect(classes(current)).not.toContain('bg-primary');
+        expect(classes(current), 'the accent barely shows on the page').not.toContain('bg-accent');
         const other = within(pager).getByRole('button', { name: 'Page 1' });
         expect(other.hasAttribute('aria-current')).toBe(false);
-        expect(classes(other)).not.toContain('bg-accent');
+        expect(classes(other)).not.toContain('bg-(--row-hover)');
         expect(classes(other)).toEqual(expect.arrayContaining(['h-control-sm', 'min-w-control-sm']));
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('h-control-sm');
     });
 
-    // P72 audits 2 and 18: the list's fields show the card under them in dark mode, as a form's do, without the
-    // registry's translucent grey fill.
-    it('draws the searches and the per-page select on the surface under them in dark mode', () => {
+    // P72: the control surface's foreground made Next read as heavy as the current page beside the muted page links.
+    it("keeps the pager's buttons in its muted text, so that the current page alone reads in the foreground", () => {
+        const link = (page: number | null) => ({ url: null, label: String(page), page, active: page === 2 });
+        renderTable(undefined, { extremePaginationLinks: true }, {
+            records: {
+                ...records,
+                current_page: 2,
+                total: 30,
+                last_page: 3,
+                links: [link(null), link(1), link(2), link(3), link(null)],
+            },
+        } as unknown as Partial<ComponentProps<typeof DataTable>>);
+        const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
+        const buttons = within(pager).getAllByRole('button');
+        expect(buttons.length).toBeGreaterThan(5);
+        for (const button of buttons) {
+            const current = button.getAttribute('aria-current') === 'page';
+            expect(classes(button).includes('text-foreground'), button.textContent || button.ariaLabel || '').toBe(
+                current,
+            );
+        }
+        expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('text-muted-foreground');
+        expect(pager.closest('.text-muted-foreground')).not.toBeNull();
+    });
+
+    // P72 audits 2 and 18: the list's fields take the card in light mode, as the outline buttons beside them do, and
+    // show the surface under them in dark mode, as a form's do, without the registry's translucent grey fill.
+    it('draws the searches and the per-page select on the card, and on the surface under them in dark mode', () => {
         renderTable(
             undefined,
             {
@@ -1396,8 +1582,18 @@ describe('the list’s quiet chrome', () => {
             screen.getByRole('textbox', { name: 'Search Status' }),
             screen.getByRole('combobox', { name: t('table.pagination.per_page') }),
         ]) {
-            expect(classes(control)).toContain('dark:bg-transparent');
+            expect(classes(control)).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
             expect(classes(control)).not.toContain('dark:bg-input/30');
+        }
+    });
+
+    it("cuts a search's placeholder with an ellipsis where its field is narrower", () => {
+        renderTable(undefined, {
+            searchable: true,
+            columns: [column('title', 'Title'), { ...column('status', 'Status'), searchableIndividually: true }],
+        } as Partial<Resource['table']>);
+        for (const name of [t('table.search'), 'Search Status']) {
+            expect(classes(screen.getByRole('textbox', { name }))).toContain('text-ellipsis');
         }
     });
 });

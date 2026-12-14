@@ -1,5 +1,6 @@
 import {
     afterRequests,
+    colorClass,
     formatDate,
     type AccessTokenItem,
     type AiAccessState,
@@ -47,7 +48,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { copyText } from '@/lib/clipboard';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
-import { fieldSurface } from '@/components/fields/control-state';
+import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 /** The visits that revoke: they keep the page's scroll and state, and the page's props then show the list without it. */
@@ -156,7 +157,11 @@ function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }
                     <FieldDescription>{t('ai.tokens.description')}</FieldDescription>
                 </div>
                 {state.newToken && (
-                    <Button variant="outline" onClick={() => setCreating(true)}>
+                    <Button
+                        variant="outline"
+                        className={cn('h-control', controlSurface)}
+                        onClick={() => setCreating(true)}
+                    >
                         {t('ai.tokens.new')}
                     </Button>
                 )}
@@ -304,7 +309,6 @@ function Item(props: { icon: ReactNode; title: string; badge?: string; lines: st
     );
 }
 
-/** The confirmation of a Revoke, which deletes `url` and goes back to the page without it. */
 function Revoke(props: { open: boolean; onClose: () => void; title: string; description: string; url: string | null }) {
     const t = useTranslator();
     return (
@@ -315,9 +319,12 @@ function Revoke(props: { open: boolean; onClose: () => void; title: string; desc
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                         variant="destructive"
+                        className="h-control"
                         onClick={() => {
                             const url = props.url;
                             if (url) void afterRequests().then(() => router.delete(url, VISIT));
@@ -510,7 +517,16 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                         <FieldError>{errors.expiresInDays}</FieldError>
                     </FieldSet>
                     <DialogFooter>
-                        <DialogClose render={<Button type="button" variant="outline" disabled={pending} />}>
+                        <DialogClose
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className={cn('h-control', controlSurface)}
+                                    disabled={pending}
+                                />
+                            }
+                        >
                             {t('actions.cancel')}
                         </DialogClose>
                         <SubmitButton pending={pending}>{t('ai.tokens.create')}</SubmitButton>
@@ -545,6 +561,7 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 <Button
                     variant="outline"
                     size="icon"
+                    className={cn('size-control', controlSurface)}
                     aria-label={`${t('ai.copy')} ${label}`}
                     onClick={() => void copyText(value, t)}
                 >
@@ -564,7 +581,9 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
                 {copyable('mcp', t('ai.mcp_url'), created.mcpUrl)}
             </FieldGroup>
             <DialogFooter>
-                <Button onClick={onDone}>{t('ai.tokens.done')}</Button>
+                <Button className={cn('h-control', colorClass('primary', 'solid'))} onClick={onDone}>
+                    {t('ai.tokens.done')}
+                </Button>
             </DialogFooter>
         </>
     );

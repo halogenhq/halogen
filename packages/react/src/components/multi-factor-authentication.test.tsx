@@ -68,6 +68,25 @@ describe('MultiFactorAuthentication', () => {
         expect(screen.getByText('Off')).toBeTruthy();
     });
 
+    it("is a section card as wide as the profile's others, named for the factors it groups", () => {
+        render(<MultiFactorAuthentication state={state()} />);
+        const group = screen.getByRole('group', { name: 'Multi-factor authentication' });
+        const section = group.closest('[data-halogen-section]')!;
+        expect(section.className.split(' ')).toContain('section-card');
+        expect(section.className).not.toContain('max-w-');
+        expect(section.querySelector('h2')!.className.split(' ')).toContain('section-title');
+    });
+
+    it("keeps a factor's icon beside its name on a phone, with its buttons under the text", () => {
+        render(<MultiFactorAuthentication state={state()} />);
+        const row = screen.getByText('Authenticator app').closest('[data-halogen-section] .divide-y > *')!;
+        expect(row.className.split(' ')).not.toContain('flex-col');
+        const [mark, body] = [...row.children];
+        expect(mark.getAttribute('aria-hidden')).toBe('true');
+        expect(body.className.split(' ')).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row']));
+        expect(body.contains(screen.getByRole('button', { name: 'Set up' }))).toBe(true);
+    });
+
     it('leaves out recovery codes that the panel keeps users from replacing', () => {
         render(
             <MultiFactorAuthentication

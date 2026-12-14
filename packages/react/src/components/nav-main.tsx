@@ -4,6 +4,7 @@ import {
     isWriting,
     linkCacheTags,
     matches,
+    mostUrgentBadge,
     type NavigationBadge,
     type NavigationGroup,
     type NavigationItem,
@@ -198,7 +199,7 @@ function NavGroup({
         >
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
-                className="group/label w-full gap-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground pointer-coarse:h-(--nav-item-h)"
+                className="group/label h-nav-item w-full gap-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
                 <span>{group.label}</span>
                 <AliasedIcon
@@ -222,12 +223,13 @@ function NavGroupMenu({ group, path, links }: { group: NavigationGroup; path: st
                         <SidebarMenuButton
                             isActive={items.some((item) => item.active)}
                             tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
+                            className="h-nav-item"
                             render={<DropdownMenuTrigger />}
                         >
                             {group.icon && <Icon name={group.icon} />}
                             <span>{group.label}</span>
                         </SidebarMenuButton>
-                        {items.some((item) => item.badge) && <BadgeDot />}
+                        <BadgeDot badge={mostUrgentBadge(items.flatMap((item) => (item.badge ? [item.badge] : [])))} />
                         <DropdownMenuContent side="inline-end" align="start" className="min-w-48">
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
@@ -281,7 +283,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                         <SidebarMenuButton
                             isActive={item.active || (collapsed && item.childActive)}
                             tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
-                            className={badge && 'pe-8'}
+                            className={cn('h-nav-item', badge && 'pe-8')}
                             render={linkElement(path, item, badge)}
                         >
                             {item.icon}
@@ -292,7 +294,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                                 <SidebarMenuBadge id={badge} className={countTone(item.badge, 'text-sidebar-muted')}>
                                     <BadgeLabel badge={item.badge} />
                                 </SidebarMenuBadge>
-                                <BadgeDot />
+                                <BadgeDot badge={item.badge} />
                             </>
                         )}
                         {item.children.length > 0 && <NavChildren path={path} links={item.children} />}
@@ -364,12 +366,17 @@ export function NavBadge({ badge, id }: { badge: NavigationBadge; id?: string })
     );
 }
 
-// The rail has no room for the count.
-function BadgeDot() {
+// The rail has no room for the count, so a dot in its tone stands for it. It is the rail's only cue, so it keeps the
+// text's shade, which holds 3:1 on the rail where the warning's solid doesn't.
+function BadgeDot({ badge }: { badge: NavigationBadge | undefined }) {
+    if (!badge) return null;
     return (
         <span
             aria-hidden="true"
-            className="pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-primary group-data-[collapsible=icon]:block"
+            className={cn(
+                'pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-current group-data-[collapsible=icon]:block',
+                countTone(badge, 'text-sidebar-muted'),
+            )}
         />
     );
 }

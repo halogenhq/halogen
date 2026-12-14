@@ -8,7 +8,9 @@ import {
     showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { HintActions } from '@/components/fields/form-actions';
+import { ENTRY_LABEL } from '@/components/entries/entry-label';
+import { controlSurface } from '@/components/fields/control-state';
+import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
 import { Button } from '@/components/ui/button';
@@ -29,25 +31,14 @@ type Props = {
     className?: string;
 };
 
-/**
- * A field's label, which `hiddenLabel` leaves to screen readers, then the required mark of a field that the page
- * requires, the `afterLabel` slots, in a live record form the avatars of the others in the field and who saved a value
- * of it that conflicts with the user's, and at the end of its row the field's `hint`, with its color, its icon and the
- * icon's tooltip, and its hint actions. The hint has the id that `hintId` gives, so that the control can be described
- * by it. The label or legend carries its control's id as `data-field-control`, by which the form finds the field that
- * holds the focus. The mark sits outside the label, so the control's name stays the label's words: the asterisk is
- * hidden from assistive technology, which hears "required" from the visually hidden text and the control's own
- * `required`.
- *
- * The heading's row is one label line high whatever it holds: the mark adds no height, and the slots and the hint,
- * whose icons and action buttons may be taller, center on the line rather than grow it, so that the controls of a row
- * of fields start at one height. A row too narrow for its label and its hint, as an inline label's column can be,
- * wraps the hint under the label rather than over the control beside it.
- */
+// The mark sits outside the label, so the control's name stays the label's words. The row is one label line high, so
+// that the controls of a row of fields start at one height, and a hint that doesn't fit beside the label wraps under
+// it, from its start, rather than over the control.
 export function FieldHeading({ component, id, legendId, className }: Props) {
     const { label, hint, hintHtml, hintIcon, hintIconTooltip, hintColor, hiddenLabel, hintActions, afterLabel } =
         component;
-    const labelClass = cn(hiddenLabel && 'sr-only', className);
+    const viewing = useIsViewPage();
+    const labelClass = cn(hiddenLabel && 'sr-only', viewing && ENTRY_LABEL, className);
     const mark = showsRequiredMark(component) && <RequiredMark />;
     const live = useLiveIndicators(id, label);
     const slots = (!!afterLabel?.length || live) && (
@@ -57,8 +48,9 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
         </span>
     );
     const icon = hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />;
+    // An inline label's subgrid places the hint in the control's last column, at its end.
     const note = (hint || hintHtml || hintIcon || !!hintActions?.length) && (
-        <span className="ms-auto flex h-5 items-center gap-2">
+        <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 justify-self-end">
             {(hint || hintHtml || hintIcon) && (
                 <span
                     id={hintId(id)}
@@ -89,8 +81,13 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
                 <FieldLegend
                     id={legendId}
                     variant="label"
-                    // A fieldset colours nothing when it's invalid, where a field colours its label.
-                    className={cn('[[data-invalid=true]>&]:text-destructive', labelClass)}
+                    // A fieldset colours nothing when it's invalid, where a field colours its label. The legend is
+                    // no flex item, so its margin alone sets it as far over the control as a label's gap.
+                    className={cn(
+                        'mb-2 [[data-invalid=true]>&]:text-destructive',
+                        viewing && 'data-[variant=label]:text-xs',
+                        labelClass,
+                    )}
                     data-field-control={id}
                 >
                     {label}
@@ -118,11 +115,13 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
     if (!mark && !slots && !note) return hiddenLabel ? text : <div className={ROW}>{text}</div>;
     return (
         <div className={ROW}>
-            <span className="flex items-baseline">
-                {text}
-                {mark}
+            <span className="flex items-center gap-2">
+                <span className="flex items-baseline">
+                    {text}
+                    {mark}
+                </span>
+                {slots}
             </span>
-            {slots}
             {note}
         </div>
     );
@@ -145,7 +144,7 @@ function useLiveIndicators(id: string, label: string) {
         <>
             <PresenceAvatars members={focused} size="sm" label={t('realtime.in_field', { label })} />
             {conflict && (
-                <Button type="button" variant="outline" size="xs" onClick={live.review}>
+                <Button type="button" variant="outline" size="xs" className={controlSurface} onClick={live.review}>
                     {t('realtime.saved_value', { name })}
                 </Button>
             )}
@@ -153,8 +152,7 @@ function useLiveIndicators(id: string, label: string) {
     );
 }
 
-/** A heading's row, one label line high at least. */
-const ROW = 'flex min-h-5 flex-wrap items-center gap-2';
+const ROW = 'flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1';
 
 const ASTERISK = '*';
 

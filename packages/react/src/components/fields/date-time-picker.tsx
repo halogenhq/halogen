@@ -175,12 +175,6 @@ type CalendarPickerProps = {
     zone: string;
 };
 
-/**
- * A date typed in the page's language or picked in the calendar that the button beside it opens. The calendar opens on
- * the field's `defaultFocusedDate` while it is empty, offers no date out of its bounds or among its `disabledDates`,
- * and closes on a pick unless `closeOnDateSelection` is off. Its prefix and suffix icons sit inside the input, which is
- * the schema's `inputWidth` wide at most.
- */
 function CalendarPicker(props: CalendarPickerProps) {
     const { component, id, label, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
     const t = useTranslator();
@@ -212,7 +206,7 @@ function CalendarPicker(props: CalendarPickerProps) {
                         INPUT,
                         prefixIcon && 'ps-8',
                         suffixIcon ? 'pe-14' : 'pe-9',
-                        controlState({ readOnly: component.readOnly }),
+                        controlState({ readOnly: component.readOnly, disabled }),
                     )}
                 />
                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className={cn(AFFIX, 'end-8')} />}
@@ -248,24 +242,21 @@ export function calendarProps(component: DateTimePicker, zone: string) {
     };
 }
 
-/**
- * The box of a typed input, as the registry's `Input` draws it at its input height, with its focus and invalid rings,
- * so that it lines up with the text inputs and selects of its row.
- */
+// The registry's `Input` box with its focus and invalid rings, so that it lines up with the text inputs and selects of its
+// row.
 export const INPUT =
-    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
+    'h-control w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-(--control-transition) duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:text-muted-foreground';
 
-/**
- * A time input's box, as `INPUT` draws it, around segments as wide as two digits each, which take the focus one by one:
- * the box draws the input's focus ring while one of them has it.
- */
+// Each segment takes the focus in turn, so the box draws the input's ring while one of them has it. A segment is an
+// input, as wide as its `size` unless it sizes to its text: from a 24 px target that holds two tabular digits, the day
+// period, such as PM or CH, takes what it needs. It starts at a stepped time's width, so the two line up in a column.
 export const TIME_BOX = cn(
     INPUT,
-    'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
-    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-segment [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
+    'inline-flex w-fit min-w-field-time shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+    '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:field-sizing-content [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground',
 );
 
-/** The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`. */
+// The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`.
 export const DATE_BOX = 'relative w-full max-w-(--input-width)';
 
 /** The custom property that `DATE_BOX` reads, from the schema's width of the date's input. */
@@ -292,11 +283,7 @@ type TimeControlProps = {
     disabled: boolean;
 };
 
-/**
- * A time of day on the formatting locale's clock: segments that the keyboard types and steps, or with an hours or
- * minutes step, a list of the times the steps allow, which shows a stored time off them too until it changes. A seconds
- * step keeps the segments, and the server checks it.
- */
+// A seconds step keeps the segments rather than list every second, and the server checks it.
 export function TimeControl(props: TimeControlProps) {
     const { component, label, id, value, onChange, onBlur, describedBy, invalid, disabled } = props;
     const t = useTranslator();
@@ -331,8 +318,11 @@ export function TimeControl(props: TimeControlProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
+                    // A definite width, which a range's end counts when it sizes its row, unlike a percentage. It is
+                    // important over the registry's fit, which its merge keeps beside a name it doesn't know, and a
+                    // field's full width for its children.
                     className={cn(
-                        'w-full max-w-field-time tabular-nums dark:hover:bg-transparent',
+                        'w-field-time! max-w-full tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >
@@ -365,7 +355,7 @@ export function TimeControl(props: TimeControlProps) {
             onBlur={onBlur}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className={cn(TIME_BOX, controlState({ readOnly }))}
+            className={cn(TIME_BOX, controlState({ readOnly, disabled }))}
         />
     );
 }
@@ -435,6 +425,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
     const box = cn(
+        'h-control',
         controlState({ readOnly, disabled }),
         withoutTime ? 'max-w-(--input-width)' : 'max-w-field-date-time',
     );

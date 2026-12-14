@@ -136,6 +136,21 @@ describe('PageHeader', () => {
         expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
         expect(screen.getByRole('group', { name: 'Actions' }).parentElement?.className).toBe('page-header-actions');
     });
+
+    it("puts the page's filters under the title's row, across the header", () => {
+        render(
+            <PageHeader
+                title="Dashboard"
+                actions={<button>New post</button>}
+                filters={<form aria-label="Filters" />}
+            />,
+        );
+        const filters = screen.getByRole('form', { name: 'Filters' }).parentElement!;
+        expect(filters.className).toBe('page-header-filters');
+        const row = screen.getByRole('heading', { level: 1 }).closest('.page-header-row')!;
+        expect(filters.previousElementSibling).toBe(row);
+        expect(row.contains(filters)).toBe(false);
+    });
 });
 
 describe('ActionButton', () => {
@@ -150,6 +165,13 @@ describe('ActionButton', () => {
         );
         expect(screen.getByRole('button', { name: 'Publish' }).className).toContain('bg-success');
         expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('border-danger');
+    });
+
+    it('draws an outline on the control surface, as the panel draws its own', () => {
+        render(<ActionButton appearance="outline">Export</ActionButton>);
+        const classes = screen.getByRole('button', { name: 'Export' }).className.split(' ');
+        expect(classes).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent']));
+        expect(classes).not.toContain('bg-background');
     });
 
     it('carries the frozen hooks of its appearance and its colour', () => {
@@ -198,7 +220,10 @@ describe('ResponsiveDialog', () => {
             </ResponsiveDialog>,
         );
         expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('dialog');
-        expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+        // P72: on the line of a snug heading, as a sheet's close is, and 44 px under a coarse pointer.
+        expect([...screen.getByRole('button', { name: 'Close' }).classList]).toEqual(
+            expect.arrayContaining(['absolute', 'end-3', 'top-3', 'hit-area']),
+        );
         cleanup();
 
         windowBelow('40rem');
@@ -266,6 +291,9 @@ describe('SelectionBar', () => {
         expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain(
             'size-control-sm',
         );
+        expect(screen.getByRole('button', { name: 'Select all 40 posts matching' }).className.split(' ')).toEqual(
+            expect.arrayContaining(['relative', 'hit-area', 'h-control-sm']),
+        );
     });
 });
 
@@ -301,8 +329,9 @@ describe('DescriptionList, EmptyState and StickyActionBar', () => {
         expect(screen.getByRole('term').textContent).toBe('Author');
         expect(screen.getByRole('definition').textContent).toBe('Ada');
         expect(screen.getByRole('heading', { name: 'No posts' }).closest('[data-halogen-empty-state]')).not.toBeNull();
-        expect(screen.getByRole('button', { name: 'Save' }).parentElement?.hasAttribute('data-sticky-action-bar')).toBe(
-            true,
-        );
+        // A scroll-state query styles the stuck bar's descendants, so its row is a child of its own.
+        const row = screen.getByRole('button', { name: 'Save' }).parentElement!;
+        expect(row.className.split(' ')).toContain('sticky-action-bar-row');
+        expect(row.parentElement!.hasAttribute('data-sticky-action-bar')).toBe(true);
     });
 });

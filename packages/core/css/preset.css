@@ -25,6 +25,9 @@
 @import './patterns/fused-group.css';
 @import './patterns/fields.css';
 @import './patterns/toast.css';
+@import './patterns/tab-row.css';
+@import './patterns/auth-card.css';
+@import './patterns/command-menu.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -191,12 +194,11 @@
 
     /*
      * Sizes of the fields' and the dialogs' parts: `w-screen-inset` and `max-w-full-inset`, the window's or the
-     * container's width less 1rem on each side, `w-segment`, a time input's segment two digits wide, and `max-h-cropper`,
-     * the image editor's frame, which leaves the dialog its buttons.
+     * container's width less 1rem on each side, and `max-h-cropper`, the image editor's frame, which leaves the dialog
+     * its buttons.
      */
     --spacing-screen-inset: calc(100vw - 2rem);
     --container-full-inset: calc(100% - 2rem);
-    --spacing-segment: calc(2ch + 0.25rem);
     --spacing-cropper: 55dvh;
 
     /* Layers: `z-raised`, `z-sticky`, `z-shell`, `z-overlay` and `z-toast`. */

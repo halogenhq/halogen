@@ -1,6 +1,7 @@
 import { frameDraft, loginLabel, translator, type SharedProps, type AuthLoginProps } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useLayoutEffect, useState } from 'react';
+import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
@@ -8,6 +9,7 @@ import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { cn } from '@/lib/cn';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -71,7 +73,12 @@ export default function Login({ form, url, requestPasswordResetUrl, registration
                 <div className="flex flex-col gap-2">
                     <FieldSeparator>{t('auth.login.or')}</FieldSeparator>
                     {socialProviders.map((provider) => (
-                        <Button key={provider.name} variant="outline" render={<a href={provider.url} />}>
+                        <Button
+                            key={provider.name}
+                            variant="outline"
+                            className={cn('h-control', controlSurface)}
+                            render={<a href={provider.url} />}
+                        >
                             {provider.icon && <Icon name={provider.icon} />}
                             {t('auth.login.continue_with', { provider: provider.label })}
                         </Button>

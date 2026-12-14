@@ -285,17 +285,19 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 					Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
 				table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
 				table.NewQueryTernaryFilter("has_comments").Label("Has comments").QueryFunc(hasComments),
+				// Two narrow number fields fit side by side at every width, a
+				// filter's column included.
 				table.NewQueryFilter("reading_time").Label("Reading time").
 					Schema(func(i *ReadingTime) *form.Form {
 						return form.New(
-							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min"),
-							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min"),
-						).Columns(2)
+							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+						).ResponsiveColumns(schema.NewResponsive(2))
 					}).
 					QueryWithFunc(readingTime).
 					IndicatorsFunc(readingTimeChips),
 			).Tabs(
-				table.NewTab("all"),
+				table.NewTab("all").Icon("list"),
 				// The editors' queue: posts in review that no editor took on
 				// yet.
 				table.NewTab("needs_review").Label("Needs review").Icon("scan-eye").
@@ -390,7 +392,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 		IndexHeaderActions(action.NewResourceAction(SyncPartnerFeed{}), action.NewImportAction()).
 		// The editor publishes, hands over and opens the original of the post
 		// they're reading or editing, as from its row.
-		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewViewAction(), action.NewDeleteAction()).
+		EditHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewDeleteAction()).
 		ViewHeaderActions(publish(posts), action.NewRecordAction(ChangeAuthor{posts: posts}), openOriginal(), action.NewEditAction()).
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("posts.subheading"))
 }
@@ -690,9 +692,9 @@ var nextVersion = db.Raw("lock_version + 1")
 // needn't set both fields by hand. The save publishes it.
 type PublishNow struct{}
 
-// Definition shows the action as a link.
+// Definition labels the action, a button beside the section's heading.
 func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish now").Link()
+	return d.Label("Publish now")
 }
 
 // Authorize lets the staff who publish posts run it.

@@ -1,6 +1,6 @@
 import type { Page, PageProps } from '@inertiajs/core';
 import { translator, type MessageKey, type Translator } from './i18n';
-import type { ErrorProps, Notification, Panel } from './contract.gen';
+import type { ErrorProps, Notification, PageError, Panel } from './contract.gen';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
     403: { title: 'errors.forbidden', description: 'errors.descriptions.forbidden' },
@@ -14,7 +14,6 @@ const statuses: Record<number, { title: MessageKey; description: MessageKey }> =
     503: { title: 'errors.service_unavailable', description: 'errors.descriptions.service_unavailable' },
 };
 
-/** The heading and the human message of an error's status. */
 export function describeError(t: Translator, status: number): { title: string; description: string } {
     const { title, description } = statuses[status] ?? {
         title: 'errors.error',
@@ -23,18 +22,15 @@ export function describeError(t: Translator, status: number): { title: string; d
     return { title: t(title), description: t(description) };
 }
 
-/**
- * The statuses that the server answers before the panel's page sees the request, with a page of its own or none: a
- * method the route doesn't take, a body over its limit, a request that waited too long for another of its session,
- * and one that timed out or came while the application is down for maintenance. The page stays, with what the user
- * entered.
- */
+// A `403` says the policy's message and a `410` what expired, each written for the user; any other status says its own.
+export function errorDescription(t: Translator, { status, message }: PageError): string {
+    return (status === 403 || status === 410) && message ? message : describeError(t, status).description;
+}
+
+// The server answers these before the panel's page sees the request, so the page stays, with what the user entered.
 const refusedBeforePanel = [405, 413, 423, 503];
 
-/**
- * The toast of a visit that the server refused before the panel saw it, in the panel's wording of its status or else
- * Halogen's, or none when the panel leaves such failures to Inertia's error dialog.
- */
+// None when the panel leaves such failures to Inertia's error dialog.
 export function refusalToast(panel: Panel | undefined, t: Translator, status: number): Notification | undefined {
     if (!panel || panel.withoutErrorNotifications || !refusedBeforePanel.includes(status)) return undefined;
     const worded = panel.errorNotifications?.[status];
@@ -47,8 +43,8 @@ export function refusalToast(panel: Panel | undefined, t: Translator, status: nu
 export function refusedWriteToasts({ status, data }: { status: number; data: unknown }, t: Translator): Notification[] {
     const page = typeof data === 'object' && data !== null ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
     if (page.flash?.toasts?.length) return page.flash.toasts;
-    const { title, description } = describeError(page.props?.translations ? translator(page.props) : t, status);
-    const message = page.props?.error?.message;
-    const body = (status === 403 || status === 410) && message ? message : description;
+    const words = page.props?.translations ? translator(page.props) : t;
+    const { title } = describeError(words, status);
+    const body = errorDescription(words, { status, message: page.props?.error?.message ?? '' });
     return [{ status: 'danger', title, body }];
 }

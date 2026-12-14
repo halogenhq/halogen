@@ -17,8 +17,10 @@ import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
+import { controlSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -203,7 +205,12 @@ export function DiscussionSheet({
                 </div>
                 <div className="flex-1 overflow-y-auto p-4">
                     {before && (
-                        <Button variant="outline" size="sm" className="mb-4 w-full" onClick={() => void older()}>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className={cn('h-control-sm mb-4 w-full', controlSurface)}
+                            onClick={() => void older()}
+                        >
                             {t('discussions.load_older')}
                         </Button>
                     )}

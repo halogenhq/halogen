@@ -9,6 +9,7 @@ import { DateFilter } from '@/components/filters/date-filter';
 import { FilterCombobox } from '@/components/filters/filter-combobox';
 import { FilterSelect } from '@/components/filters/filter-select';
 import { FiltersButton } from '@/components/filters/filters-button';
+import { FiltersPanel } from '@/components/filters/table-filters';
 
 afterEach(cleanup);
 
@@ -127,5 +128,38 @@ describe('FiltersButton', () => {
         cleanup();
         render(<FiltersButton values={{}} />);
         expect(screen.getByRole('button', { name: 'Filters' }).querySelector('.filter-count')).toBeNull();
+    });
+});
+
+// P72: the registry fills an open trigger, which an open disclosure's toggle would read as pressed, and in light mode
+// the outline's open fill showed over the card beside the outline buttons of the same row.
+describe('FiltersPanel', () => {
+    it("leaves an open panel's and section's toggles on the surface they show when closed", () => {
+        const featured: Filter = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+        render(
+            <FiltersPanel
+                table={{
+                    filters: [featured],
+                    filtersFormColumns: { default: 1 },
+                    filtersFormSchema: [
+                        { kind: 'section', heading: 'Segment', collapsible: true, filters: ['featured'] },
+                    ],
+                }}
+                layout="aboveContentCollapsible"
+                values={{}}
+                labels={{}}
+                optionsUrl="/admin/subscribers"
+                onApply={() => {}}
+                onReset={() => {}}
+            />,
+        );
+        const panel = screen.getByRole('button', { name: 'Hide filters', expanded: true }).className.split(' ');
+        expect(panel).toEqual(
+            expect.arrayContaining(['bg-card', 'aria-expanded:bg-card', 'dark:aria-expanded:bg-transparent']),
+        );
+        expect(panel).not.toContain('aria-expanded:bg-muted');
+        const section = screen.getByRole('button', { name: 'Segment', expanded: true }).className.split(' ');
+        expect(section).toContain('aria-expanded:bg-transparent');
+        expect(section).not.toContain('aria-expanded:bg-muted');
     });
 });
