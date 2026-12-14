@@ -1,3 +1,5 @@
+//go:build bench
+
 // Package bench measures The Forge in Go at the Rust bench's scales: the
 // subscribers list that the community team works in, at its defaults,
 // searched and sorted, and a page of its readers deleted at once; the posts
@@ -10,7 +12,7 @@
 // latency, the queries it runs, and the size of its response, whole and
 // gzipped:
 //
-//	BENCH_ROWS=10000,1000000 go test ./bench -run '^$' -bench . -benchtime 50x
+//	BENCH_ROWS=10000,1000000 go test -tags bench ./bench -run '^$' -bench . -benchtime 50x
 //
 // A run on PostgreSQL, MySQL or MariaDB names a database whose name holds
 // "bench", which the test client copies for each scale.

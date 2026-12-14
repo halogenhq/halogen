@@ -102,40 +102,14 @@ func TestTheRowsOfferPublishToThoseWhoMayPublish(t *testing.T) {
 	halogentest.AssertBulkActionAllowed(t, editor, "2", "publish-selected")
 }
 
-func TestPublishSelectedRunsOnTheReadyPostsAlone(t *testing.T) {
+// The case actions/bulk-action checks each post's outcome.
+func TestPublishSelectedDispatchesTheRunOfTheReadyPost(t *testing.T) {
 	client := tests.New(t)
-	ctx := client.Context()
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
+	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
 	events := eventtest.New(client)
 
 	halogentest.CallBulkAction(editor.WithoutRedirects(), "/admin/forge/posts", "publish-selected", []string{"1", "2", "4"}, nil).AssertFound()
-	page := editor.Get("/admin/forge/posts").AssertOK()
-	halogentest.AssertOutcome(t, page, "1", schema.OutcomeRejected)
-	if skipped := halogentest.AssertOutcome(t, page, "2", schema.OutcomeRejected); skipped.Reason == nil || *skipped.Reason != "not ready" {
-		t.Errorf("the draft was skipped for %v", skipped.Reason)
-	}
-	halogentest.AssertOutcome(t, page, "4", schema.OutcomeSucceeded)
 	halogentest.AssertActionEvent(t, events, func(e halogen.BulkActionRan) bool { return e.Key == "4" })
-	if post := postWithID(t, ctx, 2); post.Published {
-		t.Error("the run published a draft")
-	}
-}
-
-func TestPublishAtLeavesOutTheSecondsAsThePanelsPickersDo(t *testing.T) {
-	client := tests.New(t)
-	editor := halogentest.ActAsFirst[models.User](t, client.Context(), "role")(client.Client.NewBrowser(), "editor")
-
-	for _, item := range editor.Get("/admin/forge/posts/5/edit").AssertOK().Prop[[]map[string]any]("headerActions") {
-		if item["name"] != "publish" {
-			continue
-		}
-		picker := item["schema"].([]any)[0].(map[string]any)
-		if picker["component"] != "DateTimePicker" || picker["withoutSeconds"] != true {
-			t.Errorf("Publish's modal picks %v", picker)
-		}
-		return
-	}
-	t.Fatal("the edit page offers no Publish")
 }
 
 func TestAnEditorSyncsThePartnerFeedFromTheListsHeader(t *testing.T) {

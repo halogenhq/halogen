@@ -20,14 +20,6 @@ type runs struct{}
 
 func (runs) Authorize(context.Context, *editor, *comment) error { return nil }
 
-type approveSelected struct{ runs }
-
-func (approveSelected) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
-	return d.Optimistic(func(c *comment) *RowPatch { return NewRowPatch().Set(&c.Status, "approved") })
-}
-
-func (approveSelected) Handle(context.Context, *comment, *editor, struct{}) error { return nil }
-
 type pin struct{ runs }
 
 func (pin) Definition(d *Definition[comment, struct{}]) *Definition[comment, struct{}] {
@@ -68,15 +60,7 @@ func (archiveAtomically) Handle(context.Context, *comment, *editor, struct{}) (*
 }
 
 func TestARowShowsAnOptimisticRunsOutcome(t *testing.T) {
-	target := bind.ActionTarget{Model: reflect.TypeFor[comment]()}
-	bulk, err := NewBulkAction[comment, editor, struct{}](approveSelected{}).BindAction(target)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := string(bulk.Action.Schema.Optimistic["status"]); got != `"approved"` {
-		t.Errorf("the selected rows show the status %s", got)
-	}
-	record, err := NewRecordAction[comment, editor, struct{}](pin{}).BindAction(target)
+	record, err := NewRecordAction[comment, editor, struct{}](pin{}).BindAction(bind.ActionTarget{Model: reflect.TypeFor[comment]()})
 	if err != nil {
 		t.Fatal(err)
 	}

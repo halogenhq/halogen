@@ -1,7 +1,9 @@
 // Package panel tests The Forge's panel in Go: a Hanoi newsroom's panel,
 // which speaks the staff member's language, or else the browser's, with the
 // demo's Vietnamese messages, and shows times on Hanoi's clock, or on that of
-// a staff member who works away from it (admin/panel.go).
+// a staff member who works away from it (admin/panel.go). It also tests the
+// security trail's events and the Redirects plugin, and holds fixtures of
+// plugins that the magazine places nowhere.
 package panel
 
 import (

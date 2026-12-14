@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
@@ -58,6 +59,13 @@ func TestAProvidersResultsComeAsAGroupOfTheirOwnAfterTheResources(t *testing.T) 
 	halogentest.AssertGlobalSearchProviderResults(t, groups, "help-center", "Writing a post")
 	halogentest.AssertGlobalSearchProviderResults(t, groups, "unsafe-help", "Safe")
 	help.AssertSearched(t, "post")
+}
+
+func TestAPaletteThatWaitsPastFiveSecondsStopsTheBoot(t *testing.T) {
+	message := boot(t, halogen.NewPanel("admin", everyone()).GlobalSearchDebounce(6*time.Second))
+	if want := "halogen: the admin panel: GlobalSearchDebounce must be between zero and five seconds"; !strings.Contains(message, want) {
+		t.Errorf("the boot error doesn't say %q:\n%s", want, message)
+	}
 }
 
 func TestAPanelRefusesProvidersThatItCantSearchWith(t *testing.T) {

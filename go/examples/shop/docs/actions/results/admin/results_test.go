@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -58,7 +59,7 @@ func TestTheResultsReachTheUser(t *testing.T) {
 	if len(toasts) != 1 || toasts[0].Title != "Order #"+order.Number+" cancelled." {
 		t.Fatalf("unexpected toasts %+v", toasts)
 	}
-	if buttons := toasts[0].Actions; len(buttons) != 1 || buttons[0].URL == nil || !strings.HasSuffix(*buttons[0].URL, "/admin/customers/"+itoa(order.CustomerID)+"/edit") {
+	if buttons := toasts[0].Actions; len(buttons) != 1 || buttons[0].URL == nil || !strings.HasSuffix(*buttons[0].URL, "/admin/customers/"+strconv.FormatInt(order.CustomerID, 10)+"/edit") {
 		t.Fatalf("the toast's buttons are %+v", buttons)
 	}
 

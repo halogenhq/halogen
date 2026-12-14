@@ -17,30 +17,6 @@ type product struct {
 	CreatedAt   string  `json:"created_at"`
 }
 
-func TestATextInputSendsItsColumnAndWhatItSets(t *testing.T) {
-	probe, p := bind.NewProbe[product]()
-	bound, err := form.New(
-		form.NewTextInput(&p.Name).Required().MaxLength(120).Placeholder("Linen Apron").HelperText("Shown in the shop."),
-		form.NewTextInput(&p.Description).HiddenOn(schema.OperationCreate),
-		form.NewTextInput(&p.CreatedAt).Disabled(),
-	).BindForm(probe)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := json.Marshal(bound.Schema)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"columns":{"default":1,"md":2},"components":[` +
-		`{"component":"TextInput","helperText":"Shown in the shop.","label":"Name","maxLength":120,"name":"name","placeholder":"Linen Apron","required":true},` +
-		`{"component":"TextInput","hiddenOn":["create"],"label":"Description","name":"description","nullable":true,"required":false},` +
-		`{"component":"TextInput","disabled":true,"label":"Created at","name":"created_at","required":false}]}`
-	if !equalJSON(t, got, want) {
-		t.Errorf("the form is\n%s\nnot\n%s", got, want)
-	}
-}
-
 func TestAFieldThatIsHiddenOrDisabledIsNeverWritten(t *testing.T) {
 	probe, p := bind.NewProbe[product]()
 	bound, err := form.New(

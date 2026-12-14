@@ -173,7 +173,7 @@ An include's `meta` takes `title` and `preview`, once each. A `preview` holds no
 
 ### Go Shop's samples and scenes
 
-Go Shop's samples are packages under `go/examples/shop/docs/<section>/<page>/`, such as `admin` and `tests`. Each region is marked with `//#region <id>` and `//#endregion <id>`, under the ID of the Rust region it translates. `go vet ./...` and `go test ./...` in Go Shop compile the samples, run their tests and run the smoke cases.
+Go Shop's samples are packages under `go/examples/shop/docs/<section>/<page>/`, such as `admin` and `tests`. Each region is marked with `//#region <id>` and `//#endregion <id>`, under the ID of the Rust region it translates. `go vet ./...` and `go test ./...` in Go Shop compile the samples, run their tests and run the smoke cases. The tests that no page includes run in `tests/samples`, one file for each page.
 
 `tests/scenes/scenes_test.go` compares Go's declarations with the shared JSON in `rust/examples/shop/previews/`.
 
@@ -281,7 +281,7 @@ Rust has a test crate per area in `rust/examples/demo/tests/`, each with its `ma
 | `export.rs` and `import.rs` under `posts/` and `audience/` | Files, rows and background workflows |
 | `pages/dashboard.rs` and `pages/calendar.rs` | Dashboards and shared Calendar handlers |
 
-`assert_resource_smoke` runs for the roles a resource allows, and the other roles' denials are asserted; Go's is `halogentest.AssertResourceSmoke` in `tests/smoke`. A new resource or helper joins the smoke coverage and the README's maps. `install.rs` runs the installer and the generators over fixtures, generating a renderer, a theme and a panel among them. Redirects checks its custom element's notice with `assert_plugin_conforms` across renderers.
+`assert_resource_smoke` runs for the roles a resource allows, and the other roles' denials are asserted; Go's is `halogentest.AssertResourceSmoke` in the Forge's `tests/tenancy/smoke_test.go`. A new resource or helper joins the smoke coverage and the README's maps. `install.rs` runs the installer and the generators over fixtures, generating a renderer, a theme and a panel among them. Redirects checks its custom element's notice with `assert_plugin_conforms` across renderers.
 
 Each Rust area includes `#[path = "../support/mod.rs"] mod support;`, which supplies `forge`, `anvil`, verified staff, the `Masthead` matrix of roles, `ActingAsStaff` on requests, form actions and state, challenge helpers, `draft`, `pending_comment`, `new_post`, query listeners and a failing notification store.
 

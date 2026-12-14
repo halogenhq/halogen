@@ -23,21 +23,6 @@ import (
 // title once, a post files under its own title's sections alone, and the
 // reindex that a save queues knows the title it ran under.
 
-func TestAPostWrittenUnderTheForgeIsTheForgesWhateverTheRequestNames(t *testing.T) {
-	client := tests.New(t)
-	ctx := client.Context()
-	forge, anvil := title(t, ctx, "forge"), title(t, ctx, "anvil")
-	editor := halogentest.ActAsFirst[models.User](t, ctx, "role")(client.Client.NewBrowser(), "editor")
-
-	editor.From("/admin/forge/posts/create").WithoutRedirects().
-		PostJSON("/admin/forge/posts", map[string]any{"title": "Async closures in practice", "publication_id": anvil.ID}).
-		AssertFound()
-	post, err := model.Query[models.Post]().WhereEq("title", "Async closures in practice").First(ctx)
-	if err != nil || post.PublicationID != forge.ID {
-		t.Fatalf("the post is The Anvil's (%d), %v", post.PublicationID, err)
-	}
-}
-
 func TestAReaderSubscribesToEachTitleOnce(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()

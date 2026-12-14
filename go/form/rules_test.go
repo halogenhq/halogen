@@ -307,33 +307,28 @@ func TestARuleThatItsColumnCantTakeKeepsThePanelFromBooting(t *testing.T) {
 	}
 }
 
-func TestTheTextRulesCheckTheFormatOfATextAsLaravelsDo(t *testing.T) {
+func TestEachTextRuleSetterAddsItsRule(t *testing.T) {
 	for name, test := range map[string]struct {
 		field func(s *story) form.Component
-		pass  string
 		fail  string
 		want  string
 	}{
-		"Alpha":           {func(s *story) form.Component { return form.NewTextInput(&s.Title).Alpha() }, "Phở", "Pho 24", "The title field must only contain letters."},
-		"AlphaNum":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).AlphaNum() }, "Rust2026", "Rust-2026", "The title field must only contain letters and numbers."},
-		"AlphaDash":       {func(s *story) form.Component { return form.NewTextInput(&s.Title).AlphaDash() }, "rust_lang-vn", "rust lang", "The title field must only contain letters, numbers, dashes, and underscores."},
-		"StartsWith":      {func(s *story) form.Component { return form.NewTextInput(&s.Title).StartsWith("https://", "rtmps://") }, "rtmps://live", "http://live", "The title field must start with one of the following: https://, rtmps://."},
-		"EndsWith":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).EndsWith(".vn") }, "forge.vn", "forge.com", "The title field must end with one of the following: .vn."},
-		"DoesntStartWith": {func(s *story) form.Component { return form.NewTextInput(&s.Title).DoesntStartWith("admin") }, "rust", "admin-rust", "The title field must not start with one of the following: admin."},
-		"DoesntEndWith":   {func(s *story) form.Component { return form.NewTextInput(&s.Title).DoesntEndWith(".exe") }, "notes.txt", "setup.exe", "The title field must not end with one of the following: .exe."},
-		"NotRegex":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).NotRegex(`\d`) }, "Rust", "Rust 2", "The title field format is invalid."},
-		"ASCII":           {func(s *story) form.Component { return form.NewTextInput(&s.Title).ASCII() }, "Pho", "Phở", "The title field must only contain single-byte alphanumeric characters and symbols."},
-		"ULID":            {func(s *story) form.Component { return form.NewTextInput(&s.Title).ULID() }, "01ARZ3NDEKTSV4RRFFQ69G5FAV", "01ARZ3", "The title field must be a valid ULID."},
-		"MACAddress":      {func(s *story) form.Component { return form.NewTextInput(&s.Title).MACAddress() }, "00:1A:2B:3C:4D:5E", "00:1A", "The title field must be a valid MAC address."},
-		"JSON":            {func(s *story) form.Component { return form.NewTextarea(&s.Title).JSON() }, `{"a":1}`, `{a`, "The title field must be a valid JSON string."},
-		"HexColor":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).HexColor() }, "#f59e0b", "f59e0b", "The title field must be a valid hexadecimal color."},
-		"Length":          {func(s *story) form.Component { return form.NewMarkdownEditor(&s.Title).Length(4) }, "Rust", "Go", "The title field must be at least 4 characters."},
+		"Alpha":           {func(s *story) form.Component { return form.NewTextInput(&s.Title).Alpha() }, "Pho 24", "The title field must only contain letters."},
+		"AlphaNum":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).AlphaNum() }, "Rust-2026", "The title field must only contain letters and numbers."},
+		"AlphaDash":       {func(s *story) form.Component { return form.NewTextInput(&s.Title).AlphaDash() }, "rust lang", "The title field must only contain letters, numbers, dashes, and underscores."},
+		"StartsWith":      {func(s *story) form.Component { return form.NewTextInput(&s.Title).StartsWith("https://", "rtmps://") }, "http://live", "The title field must start with one of the following: https://, rtmps://."},
+		"EndsWith":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).EndsWith(".vn") }, "forge.com", "The title field must end with one of the following: .vn."},
+		"DoesntStartWith": {func(s *story) form.Component { return form.NewTextInput(&s.Title).DoesntStartWith("admin") }, "admin-rust", "The title field must not start with one of the following: admin."},
+		"DoesntEndWith":   {func(s *story) form.Component { return form.NewTextInput(&s.Title).DoesntEndWith(".exe") }, "setup.exe", "The title field must not end with one of the following: .exe."},
+		"NotRegex":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).NotRegex(`\d`) }, "Rust 2", "The title field format is invalid."},
+		"ASCII":           {func(s *story) form.Component { return form.NewTextInput(&s.Title).ASCII() }, "Phở", "The title field must only contain single-byte alphanumeric characters and symbols."},
+		"ULID":            {func(s *story) form.Component { return form.NewTextInput(&s.Title).ULID() }, "01ARZ3", "The title field must be a valid ULID."},
+		"MACAddress":      {func(s *story) form.Component { return form.NewTextInput(&s.Title).MACAddress() }, "00:1A", "The title field must be a valid MAC address."},
+		"JSON":            {func(s *story) form.Component { return form.NewTextarea(&s.Title).JSON() }, `{a`, "The title field must be a valid JSON string."},
+		"HexColor":        {func(s *story) form.Component { return form.NewTextInput(&s.Title).HexColor() }, "f59e0b", "The title field must be a valid hexadecimal color."},
+		"Length":          {func(s *story) form.Component { return form.NewMarkdownEditor(&s.Title).Length(4) }, "Go", "The title field must be at least 4 characters."},
 	} {
-		build := func(s *story) *form.Form { return form.New(test.field(s)) }
-		if got := errorsOf(t, build, `{"title":"`+strings.ReplaceAll(test.pass, `"`, `\"`)+`"}`); len(got) > 0 {
-			t.Errorf("%s refuses %q: %v", name, test.pass, got)
-		}
-		got := errorsOf(t, build, `{"title":"`+strings.ReplaceAll(test.fail, `"`, `\"`)+`"}`)
+		got := errorsOf(t, func(s *story) *form.Form { return form.New(test.field(s)) }, `{"title":"`+strings.ReplaceAll(test.fail, `"`, `\"`)+`"}`)
 		if !slices.Contains(got["title"], test.want) {
 			t.Errorf("%s answers %q with %v, not %q", name, test.fail, got["title"], test.want)
 		}

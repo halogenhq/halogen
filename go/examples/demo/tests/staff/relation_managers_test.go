@@ -1,7 +1,7 @@
-// Package staff tests the managers under a staff record: a writer's Posts,
-// created as theirs and paged without a count, and their Reviews, assigned,
-// read in a modal and released. Each keeps to the posts resource's scope
-// and policy, and authorizes the staff record as its page does.
+// Package staff tests the staff and what they run: the managers under a
+// staff record, a writer's Posts and Reviews, each kept to the posts
+// resource's scope and policy; Change author and the relationship selects of
+// an action's modal; the activity history; and the dashboards.
 package staff
 
 import (

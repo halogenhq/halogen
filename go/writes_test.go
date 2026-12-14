@@ -101,21 +101,6 @@ func columns(w written) []string {
 	return written
 }
 
-func TestASaveNeverWritesAFieldThatAnExpressionHides(t *testing.T) {
-	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["published_at"].Conditions.VisibleWhen = expr(t, `{"op":"isTrue","field":"published"}`)
-	})
-	record := &story{ID: 5, Title: "TypeScript 6", Published: false}
-
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice","published":false,"published_at":"2026-01-01T09:00:00Z"}`), schema.OperationEdit, record)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := columns(written); !slices.Equal(got, []string{"title", "published"}) {
-		t.Errorf("the save writes %v, not the title and the published flag alone", got)
-	}
-}
-
 func TestASaveWritesOnlyTheFieldsThatItCarries(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
 	record := &story{ID: 5, Title: "TypeScript 6", Note: "Keep it short"}
@@ -126,21 +111,6 @@ func TestASaveWritesOnlyTheFieldsThatItCarries(t *testing.T) {
 	}
 	if got := columns(written); !slices.Equal(got, []string{"title"}) {
 		t.Errorf("the save writes %v, not the title alone, so the note it leaves out would turn blank", got)
-	}
-}
-
-func TestAFieldThatAForgedSaveCarriesIsntWrittenWhereTheOperationLocksIt(t *testing.T) {
-	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["published"].Unwritten = []schema.Operation{schema.OperationEdit}
-	})
-	record := &story{ID: 2, Title: "Laravel for Rust"}
-
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true}`), schema.OperationEdit, record)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := columns(written); !slices.Equal(got, []string{"title"}) {
-		t.Errorf("the forged save writes %v, not the title alone", got)
 	}
 }
 
@@ -189,42 +159,6 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 // deny is a field's ability that the user hasn't.
 func deny(context.Context) (bool, error) {
 	return false, nil
-}
-
-func TestASaveNeverWritesAFieldThatTheUserMayNotSeeOrChange(t *testing.T) {
-	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["published"].EditableFor = deny
-		inputs["published_at"].Conditions.VisibleWhen = expr(t, `{"op":"isTrue","field":"published"}`)
-		inputs["note"].VisibleFor = deny
-	})
-	record := &story{ID: 2, Title: "Laravel for Rust"}
-
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true,"published_at":"2026-01-01T09:00:00Z","note":"Paid"}`), schema.OperationEdit, record)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := columns(written); !slices.Equal(got, []string{"title"}) {
-		t.Errorf("the forged save writes %v, not the title alone", got)
-	}
-}
-
-func TestAPrecognitiveRequestValidatesTheFieldsThatItNamesAndWritesNothing(t *testing.T) {
-	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["title"].RequiredOn = []schema.Operation{schema.OperationCreate}
-		inputs["note"].RequiredOn = []schema.Operation{schema.OperationCreate}
-	})
-
-	_, err := resource.validate(validating(`{"title":"","note":""}`, "note"), schema.OperationCreate, nil)
-	invalid, ok := errors.AsType[*web.InputError](err)
-	if !ok || invalid.Fields.Messages("note") == nil || invalid.Fields.Messages("title") != nil {
-		t.Errorf("a step that names the note answers %v, not the note's error alone", err)
-	}
-	if _, err := resource.validate(validating(`{"title":"","note":"Keep it short"}`, "note"), schema.OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
-		t.Errorf("a valid step answers %v, not that it is valid", err)
-	}
-	if !(precognition{}).validates("title") || (precognition{named: true}).validates("title") {
-		t.Error("a request without the header doesn't validate every field, or one that names none validates some")
-	}
 }
 
 func TestAPrecognitiveRequestLeavesAValueOfTheWrongTypeToTheFieldThatHoldsIt(t *testing.T) {

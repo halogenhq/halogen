@@ -1,7 +1,11 @@
 // Package tenancy holds The Forge's titles to their own records, members
 // and background work: an editor of The Forge reaches nothing of The
 // Anvil's, a writer opens The Forge alone, an admin launches a title and
-// edits its profile, and a save's queued work knows its title.
+// edits its profile, and a save's queued work knows its title. It also
+// tests the contributors' portal at /write, walks each resource through its
+// list, pages and writes as the staff who run it, and holds the fixture
+// panels of what the magazine places nowhere: tenants and panels on hosts
+// of their own, and records that a store of their own keeps.
 package tenancy
 
 import (

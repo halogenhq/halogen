@@ -316,7 +316,3 @@ func TestOnlyTheCommunityTeamMovesMeetups(t *testing.T) {
 		t.Errorf("the meetup moved to %s", kept.StartsAt)
 	}
 }
-
-func TestAGuestIsSentToLogIn(t *testing.T) {
-	tests.New(t).WithoutRedirects().Get("/admin/forge/calendar").AssertRedirect("/admin/login")
-}

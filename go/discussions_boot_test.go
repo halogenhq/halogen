@@ -86,3 +86,17 @@ func TestAPanelsDiscussionsAreAPackageOfTheApplication(t *testing.T) {
 		t.Fatalf("the application starts with %v", err)
 	}
 }
+
+func TestTheDiscussionsNameTheirTableAndASearchedColumn(t *testing.T) {
+	for _, store := range []*discussions.Discussions[user]{
+		discussions.New[user](""),
+		discussions.New[user]("halogen_discussion_messages").Search(),
+	} {
+		if _, err := laravel.New(laravel.Options{Packages: []laravel.Package{store}}); err == nil {
+			t.Error("the application starts with discussions that name no table or no searched column")
+		}
+		if store.IsRegistered() {
+			t.Error("discussions that failed to register count as registered")
+		}
+	}
+}
