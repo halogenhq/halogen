@@ -199,7 +199,7 @@ export function recordActionRun(
     // for one that runs on no record, the resource's.
     const url = (action: Action) =>
         (action.inModal && states[action.name]?.url) ||
-        `${action.isResourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`;
+        `${action.resourceAction && resourceUrl ? resourceUrl : recordUrl}/actions/${encodeURIComponent(action.name)}`;
     const run = (action: Action, trigger: HTMLElement | null) => {
         const denial = states[action.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });

@@ -61,7 +61,7 @@ describe('EntryView', () => {
         expect(link.getAttribute('href')).toBe('https://example.com/views');
         expect(link.getAttribute('target')).toBeNull();
         cleanup();
-        render(<EntryView component={{ ...entry, shouldOpenUrlInNewTab: true }} value={42} url="/views" />);
+        render(<EntryView component={{ ...entry, openUrlInNewTab: true }} value={42} url="/views" />);
         expect(screen.getByRole('link', { name: '42' }).getAttribute('target')).toBe('_blank');
     });
 

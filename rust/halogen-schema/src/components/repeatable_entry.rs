@@ -64,8 +64,8 @@ mod tests {
     fn round_trips_with_its_children() {
         let comments = round_trip(BuiltinComponent::RepeatableEntry(RepeatableEntry {
             entry: entry("comments"),
-            columns: Responsive::default().at(ContainerSize::Sm, 2),
-            grid: Responsive::default().at(ContainerSize::Lg, 2),
+            columns: Responsive::default().from(ContainerSize::Sm, 2),
+            grid: Responsive::default().from(ContainerSize::Lg, 2),
             children: vec![
                 TextEntry {
                     entry: entry("body"),

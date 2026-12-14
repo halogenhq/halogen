@@ -56,7 +56,7 @@ pub struct GlobalSearchResultAction {
     pub url: String,
     /// Whether it opens in a new tab.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub should_open_url_in_new_tab: bool,
+    pub open_url_in_new_tab: bool,
 }
 
 #[cfg(test)]
@@ -83,7 +83,7 @@ mod tests {
                     name: "view-on-blog".into(),
                     label: "View on blog".into(),
                     url: "https://forge.example/rust-2".into(),
-                    should_open_url_in_new_tab: true,
+                    open_url_in_new_tab: true,
                 }],
             }],
         };
@@ -100,7 +100,7 @@ mod tests {
                         "name": "view-on-blog",
                         "label": "View on blog",
                         "url": "https://forge.example/rust-2",
-                        "shouldOpenUrlInNewTab": true,
+                        "openUrlInNewTab": true,
                     }],
                 }],
             })

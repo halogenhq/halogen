@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 /**
- * A pair as the field shows it: `stored` when the value held it, whose key `editableKeys: false` keeps, under an `id`
+ * A pair as the field shows it: `stored` when the value held it, whose key `withoutEditingKeys: true` keeps, under an `id`
  * of its own, so that a row keeps its inputs and their focus as the rows before it go.
  */
 type Row = { id: number; key: string; value: string; stored?: boolean };
@@ -28,7 +28,7 @@ let lastRow = 0;
 export function KeyValueField(props: FieldProps<KeyValue>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { keyPlaceholder, valuePlaceholder, readOnly } = component;
-    const { addable = true, deletable = true, editableKeys = true, editableValues = true } = component;
+    const { withoutAdding, withoutDeleting, withoutEditingKeys, withoutEditingValues } = component;
     const t = useTranslator();
     const keyLabel = component.keyLabel ?? t('forms.fields.key_value.key');
     const valueLabel = component.valueLabel ?? t('forms.fields.key_value.value');
@@ -57,10 +57,13 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             value={row.key}
                             placeholder={keyPlaceholder ?? undefined}
                             disabled={disabled}
-                            readOnly={!!readOnly || (!editableKeys && !!row.stored) || undefined}
+                            readOnly={!!readOnly || (!!withoutEditingKeys && !!row.stored) || undefined}
                             className={cn(
                                 'h-control',
-                                controlState({ readOnly: !!readOnly || (!editableKeys && !!row.stored), disabled }),
+                                controlState({
+                                    readOnly: !!readOnly || (!!withoutEditingKeys && !!row.stored),
+                                    disabled,
+                                }),
                             )}
                             onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                             onBlur={onBlur}
@@ -72,10 +75,10 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             value={row.value}
                             placeholder={valuePlaceholder ?? undefined}
                             disabled={disabled}
-                            readOnly={!!readOnly || !editableValues || undefined}
+                            readOnly={!!readOnly || !!withoutEditingValues || undefined}
                             className={cn(
                                 'h-control',
-                                controlState({ readOnly: !!readOnly || !editableValues, disabled }),
+                                controlState({ readOnly: !!readOnly || !!withoutEditingValues, disabled }),
                             )}
                             onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                             onBlur={onBlur}
@@ -83,7 +86,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                             aria-invalid={!!error}
                             aria-describedby={ariaDescribedBy}
                         />
-                        {!locked && deletable && (
+                        {!locked && !withoutDeleting && (
                             <Button
                                 type="button"
                                 variant="ghost"
@@ -97,7 +100,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                         )}
                     </div>
                 ))}
-                {!locked && addable && (
+                {!locked && !withoutAdding && (
                     <Button
                         type="button"
                         variant="outline"

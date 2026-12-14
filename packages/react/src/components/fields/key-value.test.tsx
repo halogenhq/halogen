@@ -38,7 +38,7 @@ describe('KeyValueField', () => {
     });
 
     it('keeps its stored keys and offers no add or delete button when it is locked', () => {
-        const component = { ...base, addable: false, deletable: false, editableKeys: false };
+        const component = { ...base, withoutAdding: true, withoutDeleting: true, withoutEditingKeys: true };
         const { onChange } = controlled({ venue: 'Hall A' }, (props) => (
             <KeyValueField component={component} {...props} />
         ));

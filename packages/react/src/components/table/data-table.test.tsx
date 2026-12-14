@@ -1016,7 +1016,7 @@ describe('the toolbar', () => {
         renderTable(
             undefined,
             {
-                toolbarActions: [{ type: 'action', name: 'export', label: 'Export', isResourceAction: true }],
+                toolbarActions: [{ type: 'action', name: 'export', label: 'Export', resourceAction: true }],
             } as unknown as Partial<Resource['table']>,
             { toolbarStates: { export: {} } },
         );

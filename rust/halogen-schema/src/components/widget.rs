@@ -520,7 +520,7 @@ mod tests {
             v: Version,
             title: "Dashboard".into(),
             url: "/admin".into(),
-            columns: Responsive::from(2),
+            columns: Responsive::new(2),
             ..Dashboard::default()
         };
         assert_eq!(
