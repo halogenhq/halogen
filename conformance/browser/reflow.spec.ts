@@ -739,8 +739,17 @@ test.describe("the panel's details hold (P72)", () => {
             await expect(pages).toHaveAttribute('data-orientation', 'horizontal');
             const content = page.getByRole('group', { name: 'Content', exact: true });
             const [row, form] = [(await pages.boundingBox())!, (await content.boundingBox())!];
+            // The row pulls back by its padding and the first tab's, so the first label starts at the content's edge.
+            const label = await pages
+                .getByRole('tab')
+                .first()
+                .evaluate((tab) => {
+                    const style = getComputedStyle(tab);
+                    const inset = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+                    return tab.getBoundingClientRect().left + inset;
+                });
             expect(row.y + row.height, 'the tabs sit above the form').toBeLessThanOrEqual(form.y);
-            expect(Math.abs(form.x - row.x), 'and the form starts at their left edge').toBeLessThanOrEqual(1);
+            expect(Math.abs(form.x - label), "and the form starts at the first tab's label").toBeLessThanOrEqual(1);
 
             // Audit 10: the description is plain text, and the header's controls share one height and one row.
             const notice = redirectsNotice(page);
