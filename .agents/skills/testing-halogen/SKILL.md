@@ -173,7 +173,7 @@ An include's `meta` takes `title` and `preview`, once each. A `preview` holds no
 
 ### Go Shop's samples and scenes
 
-Go Shop's samples are packages under `go/examples/shop/docs/<section>/<page>/`, such as `admin` and `tests`. Each region is marked with `//#region <id>` and `//#endregion <id>`, under the ID of the Rust region it translates. `go vet ./...` and `go test ./...` in Go Shop compile the samples, run their tests and run the smoke cases.
+Go Shop's samples are packages under `go/examples/shop/docs/<section>/<page>/`, such as `admin` and `tests`. Each region is marked with `//#region <id>` and `//#endregion <id>`, under the ID of the Rust region it translates. `go vet ./...` and `go test ./...` in Go Shop compile the samples, run their tests and run the smoke cases. The tests that no page includes run in `tests/samples`, one file for each page.
 
 `tests/scenes/scenes_test.go` compares Go's declarations with the shared JSON in `rust/examples/shop/previews/`.
 

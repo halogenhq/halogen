@@ -142,7 +142,7 @@ Follow [the include and preview rules](SKILL.md#include-samples-from-shop). Keep
 | Unbuilt API | `samples/roadmap/<section>/<page>.rs` with an unfinished phase on the page |
 | Historic upgrade | `samples/upgrade/0-2.rs`. The newest guide, `upgrade/0-3`, uses compiled files and trybuild. |
 
-Go Shop keeps real code in place, variants in `docs/<section>/<page>/<dir>/` and tests in `_test.go` files. Its `tests/scenes` compares each previewed sample with the corresponding part of Rust Shop's scene. Both stores run the shared smoke cases. Check `go/examples/shop/README.md` and the registered resources for differences. For example, Go Shop registers a Store settings page and leaves out passkeys, client tokens and MCP.
+Go Shop keeps real code in place, variants in `docs/<section>/<page>/<dir>/` and tests in `_test.go` files, the tests that no page includes in `tests/samples`. Its `tests/scenes` compares each previewed sample with the corresponding part of Rust Shop's scene. Both stores run the shared smoke cases. Check `go/examples/shop/README.md` and the registered resources for differences. For example, Go Shop registers a Store settings page and leaves out passkeys, client tokens and MCP.
 
 ## Extend Shop for a page
 

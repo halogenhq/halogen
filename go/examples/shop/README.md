@@ -72,6 +72,7 @@ For a server database, set `DATABASE_URL` to a dedicated test database. Laravel 
 The guide's Go source sits between `//#region <id>` and `//#endregion <id>` markers. The examples that Shop uses directly are in the application, and the variations in `docs/<section>/<page>`. They compile as part of this module, and their tests run the declarations and the requests that the guide describes.
 
 - `tests/scenes` builds the previewed examples and compares each with its part of the scene under `rust/examples/shop/previews`, which both editions use.
+- `tests/samples` runs the examples' tests that no page shows, one file for each page, in one package.
 - The smoke runner in `tests` sends the requests in `conformance/http/smoke` as the seeded member with the case's role and checks the responses against the shared cases.
 - The list tests in `admin` check permissions, saved views, group counts, totals, cell validation, category positions and both of the menu's reorder hooks.
 - The settings test follows the Store cluster to its page and checks both roles.
