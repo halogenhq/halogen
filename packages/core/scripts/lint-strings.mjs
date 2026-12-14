@@ -5,10 +5,12 @@
 //
 // It reads the sources with TypeScript's parser, so it sees text, not types: a string is user-facing when it is text
 // between tags, the value of a naming attribute such as `aria-label`, or a literal that reads as English words, outside
-// a type, a comparison, a `case` or an array that `satisfies` a type, whose elements the type checks as names. A skipped path, a file or a directory, holds text that is localized elsewhere, such
-// as a component registry's English defaults, which callers replace through props. TypeScript checks the keys that the
-// sources look up (`MessageKey`), and each backend checks its own in its tests. Validation messages wait for the
-// editions' translations (laravel-rust's U7), so that a form never mixes languages.
+// a type, a comparison, a `case` or an array that `satisfies` an array of a property's type, such as
+// `readonly BuiltinComponent['component'][]`, whose elements are names. A skipped path, a file or a directory, holds
+// text that is localized elsewhere, such as a component registry's English defaults, which callers replace through
+// props. TypeScript checks the keys that the sources look up (`MessageKey`), and each backend checks its own in its
+// tests. Validation messages wait for the editions' translations (laravel-rust's U7), so that a form never mixes
+// languages.
 import { readFileSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +38,7 @@ const namingAttributes = new Set([
 const prose = /^\s*[A-Z][a-z’']+(?:[\s,.!?…:;—-]+[A-Za-z’']*)*\s*$/;
 const problems = [];
 
-/** The TypeScript files under `directory`, but tests and the skipped paths. */
+// Tests and the skipped paths are left out.
 function sources(directory) {
     return readdirSync(directory, { withFileTypes: true, recursive: true })
         .filter((entry) => entry.isFile() && /\.[cm]?ts(?:x)?$/.test(entry.name) && !/\.test\./.test(entry.name))
@@ -44,10 +46,8 @@ function sources(directory) {
         .filter((file) => !skipped.some((path) => file === path || file.startsWith(`${path}/`)));
 }
 
-/**
- * Whether a literal isn't shown to the user: a type, a module specifier, a value compared against or matched by a
- * `case`, the message of an error thrown for the developer, or a primitive's reason that a slot needs no focus or keys.
- */
+// A literal isn't shown to the user in a type, a module specifier, a value compared against or matched by a `case`, the
+// message of an error thrown for the developer, or a primitive's reason that a slot needs no focus or keys.
 function isExempt(node) {
     for (let current = node.parent; current; current = current.parent) {
         if (ts.isTypeNode(current) || ts.isImportDeclaration(current) || ts.isExportDeclaration(current)) return true;
@@ -67,11 +67,21 @@ function isExempt(node) {
         if (ts.isArrayLiteralExpression(current)) {
             let outer = current.parent;
             while (ts.isAsExpression(outer) || ts.isParenthesizedExpression(outer)) outer = outer.parent;
-            return ts.isSatisfiesExpression(outer);
+            return ts.isSatisfiesExpression(outer) && isArrayOfNames(outer.type);
         }
         if (!ts.isParenthesizedExpression(current)) return false;
     }
     return false;
+}
+
+function isArrayOfNames(type) {
+    const unwrapped = (node) =>
+        ts.isParenthesizedTypeNode(node) ||
+        (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword)
+            ? unwrapped(node.type)
+            : node;
+    const array = unwrapped(type);
+    return ts.isArrayTypeNode(array) && ts.isIndexedAccessTypeNode(unwrapped(array.elementType));
 }
 
 function staticText(node) {
