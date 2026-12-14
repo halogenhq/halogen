@@ -898,7 +898,7 @@ pub(crate) async fn write_row<U: PanelUser>(
     let written = resource
         .imports()
         .ok_or_else(|| laravel::abort(404))?
-        .import_row(user, input, related, panel.database_transactions, imported)
+        .import_row(user, input, related, panel.writes.database_transactions, imported)
         .await?;
     if !written {
         let message = panel.trans("imports.row.no_record", &[]);

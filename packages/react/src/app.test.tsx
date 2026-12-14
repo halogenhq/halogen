@@ -10,12 +10,24 @@ import translations from '@halogenhq/core/lang/en.json';
 import type { CustomPage } from '@/lib/registry';
 import type { LayoutProps } from '@/types';
 
-// The app's entry starts Inertia as it loads: the test takes the options it starts it with.
+// The app's entry starts Inertia as it loads: the test takes the options it starts it with, and the order of its boot.
+const boot = vi.hoisted(() => [] as string[]);
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    createInertiaApp: vi.fn(() => Promise.resolve()),
+    createInertiaApp: vi.fn(() => {
+        boot.push('createInertiaApp');
+        return Promise.resolve();
+    }),
     usePage: vi.fn(),
 }));
+vi.mock('@halogenhq/core', async (original) => {
+    const core = await original<typeof import('@halogenhq/core')>();
+    return {
+        ...core,
+        trackRequests: () => (boot.push('trackRequests'), core.trackRequests()),
+        followPage: () => (boot.push('followPage'), core.followPage()),
+    };
+});
 
 type Resolve = (
     name: string,
@@ -73,6 +85,12 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+});
+
+describe('the app', () => {
+    it('counts the requests and follows the page before Inertia starts', () => {
+        expect(boot).toEqual(['trackRequests', 'followPage', 'createInertiaApp']);
+    });
 });
 
 describe("a host's page", () => {

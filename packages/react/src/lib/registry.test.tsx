@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, CustomFieldProps, FormStore, ResourceRecord } from '@halogenhq/core';
+import type { Component, CustomFieldProps, FormStore, ResourceRecord } from '@halogenhq/core';
 import { registerHalogenComponent, registerHalogenIcon } from '@halogenhq/core/registry';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,9 +38,9 @@ const picker = {
     required: false,
     helperText: 'Where it takes place.',
     props: { center: [21, 105] },
-} as AnyComponent;
+} as Component;
 
-function renderForm(schema: AnyComponent[], record?: ResourceRecord) {
+function renderForm(schema: Component[], record?: ResourceRecord) {
     const store: { current?: FormStore } = {};
     function Form() {
         store.current = useFormStore(schema, record ? 'edit' : 'create', record);
@@ -68,7 +68,7 @@ describe('the host registry', () => {
     });
 
     it('shows a component that no asset module registers as unknown, and says why', () => {
-        renderForm([{ ...picker, component: 'Missing' } as AnyComponent]);
+        renderForm([{ ...picker, component: 'Missing' } as Component]);
         expect(screen.getByRole('alert').textContent).toBe(
             'Unknown component MissingNo asset module registers Missing, since the panel loads none.',
         );
@@ -77,7 +77,7 @@ describe('the host registry', () => {
     it('shows a component whose code fails to load as unknown, and keeps the rest of the form', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         registerHalogenComponent('BrokenPicker', () => Promise.reject(new Error('404')));
-        renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as AnyComponent, picker]);
+        renderForm([{ ...picker, name: 'venue', component: 'BrokenPicker' } as Component, picker]);
 
         expect((await screen.findByRole('alert')).textContent).toContain(
             'The code of BrokenPicker failed to load. Reload the page to try again.',

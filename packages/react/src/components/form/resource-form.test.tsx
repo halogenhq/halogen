@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, Resource } from '@halogenhq/core';
+import type { Component, Resource } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,7 @@ const wizard = [
             { component: 'Step', key: 'cover', label: 'Cover', children: [text('cover_line', 'Cover line')] },
         ],
     },
-] as AnyComponent[];
+] as Component[];
 
 /** An issue resource whose edit form is a wizard, locked or not. */
 function issues(locked: boolean) {

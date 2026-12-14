@@ -118,7 +118,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                 BTreeMap::new(),
                 run.input,
                 &related,
-                panel.database_transactions,
+                panel.writes.database_transactions,
             )
             .await;
         return precognition::respond(validated);
@@ -156,7 +156,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                 BTreeMap::new(),
                 run.input.clone(),
                 &related,
-                panel.database_transactions,
+                panel.writes.database_transactions,
             )
             .await?;
         let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input);
@@ -172,7 +172,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
             versions,
             run.input,
             &related,
-            panel.database_transactions,
+            panel.writes.database_transactions,
         )
         .await?;
     let undo = bulk_undo(&panel, &user, &**resource, &action, &succeeded(&outcome)).await?;

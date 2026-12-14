@@ -12,7 +12,7 @@ import {
     shownComponents,
     shownFields,
     unreachable,
-    type AnyComponent,
+    type Component,
     type BuiltinComponent,
     type ColumnSpan,
     type ContentComponent,
@@ -166,7 +166,7 @@ export function FormRenderer({
 }
 
 /** The components of a repeater's item or a builder's block, in a grid of their own columns, one column each. */
-function renderItems(components: AnyComponent[], columns: grid.PerSize<number>, context: FormContext) {
+function renderItems(components: Component[], columns: grid.PerSize<number>, context: FormContext) {
     return (
         <grid.GridLayout columns={columns}>
             <Items components={components} columns={columns} fallback={1} context={context} />
@@ -184,7 +184,7 @@ function Items({
     flex: row,
     wraps = false,
 }: {
-    components: AnyComponent[];
+    components: Component[];
     columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: FormContext;
@@ -192,7 +192,7 @@ function Items({
     wraps?: boolean;
 }) {
     const { operation, states } = context.store;
-    const place = (component: AnyComponent) =>
+    const place = (component: Component) =>
         wraps
             ? { className: 'min-w-column max-w-full', style: undefined }
             : row
@@ -333,7 +333,7 @@ function Items({
  * are, and each run of the components between them sits in a card of its own, in the form's columns, where a section
  * is drawn flat.
  */
-function Cards({ components, context }: { components: AnyComponent[]; context: FormContext }) {
+function Cards({ components, context }: { components: Component[]; context: FormContext }) {
     return pageCards(components, context.store.operation).map((card, index) =>
         card.framed ? (
             <Items
@@ -374,7 +374,7 @@ function Cards({ components, context }: { components: AnyComponent[]; context: F
 function Layout({ component, context }: { component: LayoutComponent; context: FormContext }) {
     const { operation, errors } = context.store;
     const laidOut = (
-        children: AnyComponent[],
+        children: Component[],
         own: ResponsiveCount | undefined,
         context: FormContext,
         className?: string,
@@ -391,7 +391,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             </grid.GridLayout>
         );
     };
-    const ownColumns = (children: AnyComponent[], columns: ResponsiveCount | undefined, inner = context) => {
+    const ownColumns = (children: Component[], columns: ResponsiveCount | undefined, inner = context) => {
         const all = grid.gridColumns(columns ?? {});
         return (
             <grid.GridLayout columns={all}>
@@ -399,7 +399,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
             </grid.GridLayout>
         );
     };
-    const invalidFields = (children: AnyComponent[]) =>
+    const invalidFields = (children: Component[]) =>
         shownFields(children, operation).filter(({ name }) => hasError(errors, name)).length;
     switch (component.component) {
         case 'Section': {
@@ -458,7 +458,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
                 <Suspense fallback={<LayoutPlaceholder />}>
                     <TabsLayout
                         component={component}
-                        tabs={shownComponents(component.children as AnyComponent[], operation)
+                        tabs={shownComponents(component.children as Component[], operation)
                             .filter(
                                 (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
                                     child.component === 'Tab',
@@ -480,7 +480,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: F
                     <WizardLayout
                         component={component}
                         operation={operation}
-                        steps={shownComponents(component.children as AnyComponent[], operation)
+                        steps={shownComponents(component.children as Component[], operation)
                             .filter(
                                 (child): child is Extract<BuiltinComponent, { component: 'Step' }> =>
                                     child.component === 'Step',
@@ -549,7 +549,7 @@ function isHiddenByConditions(component: LayoutComponent | CustomLayout | Conten
  * Whether the page hides `component` now: a field that its state hides, a layout or a content component that its
  * conditions hide, and a layout every one of whose components hides, so that no empty layout shows.
  */
-function isHidden(component: AnyComponent, store: Shown): boolean {
+function isHidden(component: Component, store: Shown): boolean {
     const { states, submitted, operation } = store;
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
     if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
@@ -564,7 +564,7 @@ function isHidden(component: AnyComponent, store: Shown): boolean {
 }
 
 /** The headings of the sections that show, in the form's order, inside layouts or not. */
-function sectionHeadings(components: AnyComponent[], store: Shown): string[] {
+function sectionHeadings(components: Component[], store: Shown): string[] {
     return shownComponents(components, store.operation).flatMap((component) => {
         if (!isBuiltin(component) || !isLayout(component) || isHidden(component, store)) return [];
         const inner = sectionHeadings(component.children, store);

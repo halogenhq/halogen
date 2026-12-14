@@ -1,3 +1,4 @@
+import { dateRange } from './date-filter';
 import type { Translator } from './i18n';
 import type { CustomFilter, Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './contract.gen';
 
@@ -229,13 +230,6 @@ export function chosenSummary(
     if (chosen.length === 0) return placeholder(filter, t);
     if (chosen.length === 1) return labels[chosen[0]] ?? chosen[0];
     return t('table.filters.selected', { count: chosen.length });
-}
-
-/** The ends of a date filter's value, `from..until`, each empty when the range leaves it open. */
-export function dateRange(value: FilterValue | undefined): [string, string] {
-    if (typeof value !== 'string') return ['', ''];
-    const [from = '', until = ''] = value.split('..');
-    return [from, until];
 }
 
 /** What a filter's chip says it keeps, such as "Status: Draft, Published" or "Created from 2026-01-01". */

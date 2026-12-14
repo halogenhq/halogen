@@ -36,7 +36,7 @@ pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, tenant: Option<&st
         attributes.to_string(),
         tenant,
         locale,
-        panel.translator.version(),
+        panel.localization.translator.version(),
         *RUN,
     )
         .hash(&mut hasher);
@@ -90,7 +90,8 @@ pub(super) fn find<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Found<
 /// that it adds itself.
 pub(super) fn own_item<U>(panel: &AnyPanel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
     panel
-        .navigation_items
+        .navigation
+        .items
         .iter()
         .find(|item| item.registered().is_some_and(|registered| registered.id == id))
 }
@@ -250,10 +251,10 @@ pub(crate) async fn navigation<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: Option<&U>,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
-    if panel.shell.without_navigation || panel.is_outside_tenant() {
+    if panel.navigation.shell.without_navigation || panel.is_outside_tenant() {
         return Ok(Vec::new());
     }
-    if let (Some(build), Some(user)) = (&panel.navigation_with, user) {
+    if let (Some(build), Some(user)) = (&panel.navigation.builder, user) {
         let builder = build(NavigationBuilder::new(), user);
         let mut entries = Vec::new();
         for (group, item) in &builder.items {
@@ -288,13 +289,13 @@ pub(crate) async fn navigation<U: PanelUser>(
         };
         entries.extend(entry);
     }
-    for item in panel.navigation_items.iter().filter(|item| item.registered().is_none()) {
+    for item in panel.navigation.items.iter().filter(|item| item.registered().is_none()) {
         entries.extend(item_entry(panel, user, item).await?);
     }
-    if !panel.navigation_items.iter().any(NavigationItem::is_activity) {
+    if !panel.navigation.items.iter().any(NavigationItem::is_activity) {
         entries.extend(activity_entry(panel, user).await?);
     }
-    Ok(group(&panel.navigation_groups, entries))
+    Ok(group(&panel.navigation.groups, entries))
 }
 
 /// The resources whose records `user` may create, in the panel's order, each with the URL that
@@ -332,7 +333,10 @@ pub(crate) async fn creatable_resources<U: PanelUser>(
 /// Whether the panel has an Activity page that `user` may open, or a guest when `user` is `None`,
 /// whom it is closed to.
 pub(super) async fn can_open_activity<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<bool> {
-    let (Some(ability), Some(user)) = (panel.activity_log.as_ref().and_then(|log| log.page.as_ref()), user) else {
+    let (Some(ability), Some(user)) = (
+        panel.features.activity_log.as_ref().and_then(|log| log.page.as_ref()),
+        user,
+    ) else {
         return Ok(false);
     };
     Ok(ability.check(user).await?.allowed())
@@ -417,10 +421,16 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
 /// a parent, which an item, a resource or a page names, that the item can't nest under (see
 /// [`parent_problem`]), and a cluster member's active icon, which its sub-navigation doesn't show.
 pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
-    let mut problems = panel.shell.problems();
-    let items = &panel.navigation_items;
+    let mut problems = panel.navigation.shell.problems();
+    let items = &panel.navigation.items;
     let activity_items = items.iter().filter(|item| item.is_activity()).count();
-    if activity_items > 0 && panel.activity_log.as_ref().is_none_or(|log| log.page.is_none()) {
+    if activity_items > 0
+        && panel
+            .features
+            .activity_log
+            .as_ref()
+            .is_none_or(|log| log.page.is_none())
+    {
         problems.push(
             "the navigation item `NavigationItem::activity()` leads to the Activity page, which the panel doesn't \
              have: open it with `activity_log_page`"

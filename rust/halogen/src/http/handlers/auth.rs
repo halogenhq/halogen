@@ -48,6 +48,7 @@ pub(crate) struct Credentials {
 /// [`social_login`](Panel::social_login) whose client the application configured.
 pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
     let social_providers: Vec<_> = panel
+        .auth
         .social_login
         .iter()
         .flat_map(|social| social.providers.iter())
@@ -60,9 +61,9 @@ pub(crate) async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User
             form => form::<P>(&panel).to_schema(),
             url => panel.login_url(),
             requestPasswordResetUrl => panel
-                .password_reset
-                .map(|_| panel.url(&format!("/{}", panel.auth_slugs.request_password_reset))),
-            registrationUrl => panel.registration.map(|_| registrations::url(&panel)),
+                .auth.password_reset
+                .map(|_| panel.url(&format!("/{}", panel.auth.slugs.request_password_reset))),
+            registrationUrl => panel.auth.registration.map(|_| registrations::url(&panel)),
             socialProviders => social_providers,
         },
     )
@@ -87,7 +88,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     auth: Auth<P::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
-    let timebox = Timebox::start(panel.timebox);
+    let timebox = Timebox::start(panel.auth.timebox);
     let login_field = <P::User as Authenticatable>::LOGIN_FIELD;
     request.load_input().await?;
     let credentials = request.parse::<Credentials>();
@@ -103,7 +104,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     let ip = request.ip().to_string();
     let buckets = [
         (format!("halogen.login:{}|{ip}", login.to_lowercase()), LOGIN_LIMIT),
-        (format!("halogen.login.ip:{ip}"), panel.login_rate_limit),
+        (format!("halogen.login.ip:{ip}"), panel.auth.login_rate_limit),
     ];
     let path = panel.path.to_string();
     let request = &request;
@@ -124,7 +125,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
             let refusal = match P::authenticate(data, request).await {
                 Err(refusal) => refusal,
                 Ok(()) => match auth.validate(login, &credentials.password).await? {
-                    Some(user) if panel.access.check(&user).await?.allowed() => return Ok(Ok(user)),
+                    Some(user) if panel.access.rule.check(&user).await?.allowed() => return Ok(Ok(user)),
                     _ => InvalidInput::new()
                         .with(login_field, panel.trans("auth.login.failed", &[]))
                         .into(),
@@ -147,7 +148,7 @@ pub(crate) async fn login<P: Login, I: PanelId>(
     rate_limit::clear(&buckets[0].0).await?;
 
     // A user with a second factor on logs in once the challenge passes.
-    if let Some(mfa) = &panel.multi_factor_authentication
+    if let Some(mfa) = &panel.auth.multi_factor_authentication
         && mfa.is_enabled(&user)
     {
         multi_factor_authentication::begin(request.session()?, &panel.path, &user, credentials.remember)?;

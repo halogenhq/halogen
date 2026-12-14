@@ -5,7 +5,7 @@
 //
 // It reads the sources with TypeScript's parser, so it sees text, not types: a string is user-facing when it is text
 // between tags, the value of a naming attribute such as `aria-label`, or a literal that reads as English words, outside
-// a type, a comparison or a `case`. A skipped path, a file or a directory, holds text that is localized elsewhere, such
+// a type, a comparison, a `case` or an array that `satisfies` a type, whose elements the type checks as names. A skipped path, a file or a directory, holds text that is localized elsewhere, such
 // as a component registry's English defaults, which callers replace through props. TypeScript checks the keys that the
 // sources look up (`MessageKey`), and each backend checks its own in its tests. Validation messages wait for the
 // editions' translations (laravel-rust's U7), so that a form never mixes languages.
@@ -63,6 +63,11 @@ function isExempt(node) {
                 ts.SyntaxKind.EqualsEqualsToken,
                 ts.SyntaxKind.ExclamationEqualsToken,
             ].includes(kind);
+        }
+        if (ts.isArrayLiteralExpression(current)) {
+            let outer = current.parent;
+            while (ts.isAsExpression(outer) || ts.isParenthesizedExpression(outer)) outer = outer.parent;
+            return ts.isSatisfiesExpression(outer);
         }
         if (!ts.isParenthesizedExpression(current)) return false;
     }

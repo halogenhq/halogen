@@ -172,7 +172,7 @@ pub(crate) const PATH: &str = "/oauth/authorize";
 
 /// The panel's MCP settings and authorization server, or a `404` when the panel has no OAuth.
 pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &Oauth<U>)> {
-    match (&panel.mcp, &panel.oauth) {
+    match (&panel.ai.mcp, &panel.ai.oauth) {
         (Some(mcp), Some(oauth)) if mcp.has_oauth => Ok((mcp, oauth)),
         _ => Err(laravel::abort(404)),
     }

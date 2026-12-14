@@ -45,7 +45,7 @@ pub(crate) async fn candidates<U: PanelUser>(
     context: &Context,
     search: &str,
 ) -> laravel::Result<Vec<schema::DiscussionUser>> {
-    let Some(discussions) = &panel.discussions else {
+    let Some(discussions) = &panel.features.discussions else {
         return Ok(Vec::new());
     };
     let search: String = search.trim().chars().take(SEARCH_LENGTH).collect();
@@ -69,7 +69,7 @@ pub(crate) async fn readers<U: PanelUser>(
     context: &Context,
     keys: &[Value],
 ) -> laravel::Result<Vec<U>> {
-    let Some(discussions) = &panel.discussions else {
+    let Some(discussions) = &panel.features.discussions else {
         return Ok(Vec::new());
     };
     let keys = distinct(keys, &key_of(author)?);

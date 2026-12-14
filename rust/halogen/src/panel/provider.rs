@@ -35,7 +35,8 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         let mut panel = self.with_plugins(Some(app.config()));
         PluginInstalls::services(&mut panel, app);
         panel
-            .brand_name
+            .branding
+            .name
             .get_or_insert_with(|| app.config().app.name.clone().into());
         app.discover(env!("CARGO_CRATE_NAME"));
         app.views().namespace("halogen", laravel::embed!("resources/views"));
@@ -46,13 +47,13 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         app.instance(Panels::default());
 
         app.instance(CurrentPasswordCheck::<U>::new());
-        if let Some(store) = &panel.database_notifications {
+        if let Some(store) = &panel.notifications.database {
             store.register(app);
         }
-        if panel.broadcasting {
+        if panel.http.broadcasting {
             crate::broadcast::listen(app, &panel);
         }
-        if let Some(log) = &panel.activity_log {
+        if let Some(log) = &panel.features.activity_log {
             let without = panel
                 .resources
                 .iter()
@@ -68,7 +69,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
             return;
         }
         // Every error of a request to the API, a middleware's and the router's included, is a problem.
-        if panel.api.is_some() {
+        if panel.ai.api.is_some() {
             let paths = ApiPaths::of(&panel);
             app.errors()
                 .respond(move |response, error, request| problem::respond(&paths, response, error, request));
@@ -93,13 +94,14 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         // the routes send.
         let mut routed = panel.clone();
         if let Some(connection) = panel
+            .http
             .broadcasting
             .then(|| crate::broadcast::connection(app.config(), &panel.path))
             .flatten()
         {
             let origin = crate::broadcast::websocket_origin(&connection);
-            routed.content_security_policy = Arc::new(
-                ContentSecurityPolicy::clone(&panel.content_security_policy).add(Directive::ConnectSrc, [origin]),
+            routed.http.content_security_policy = Arc::new(
+                ContentSecurityPolicy::clone(&panel.http.content_security_policy).add(Directive::ConnectSrc, [origin]),
             );
         }
         app.routing()

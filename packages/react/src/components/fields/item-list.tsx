@@ -6,7 +6,7 @@ import {
     runTransform,
     shownFields,
     type Alignment,
-    type AnyComponent,
+    type Component,
     type FormAction,
     type FormStore,
     type Translator,
@@ -370,7 +370,7 @@ export function ItemButton({
  */
 export function itemStore(
     store: FormStore,
-    children: AnyComponent[],
+    children: Component[],
     path: string,
     item: Item,
     disabled: boolean,

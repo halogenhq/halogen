@@ -155,7 +155,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                             let shared = fields.iter().any(|field| {
                                 field.name() == upload.field && collaboration::sync::is_collaborative(field)
                             });
-                            if shared && panel.collaboration_drafts.is_some() {
+                            if shared && panel.features.collaboration_drafts.is_some() {
                                 let (_, _, key) =
                                     collaboration::sync::join(&panel, &user, slug, key, &upload.field).await?;
                                 document = Some(key);
@@ -193,9 +193,9 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     };
     laravel::context::add_hidden(FILE_RULES, rules);
     let file: StoreUpload = request.validate().await?;
-    let files = panel.files_disk.as_deref();
+    let files = panel.files.disk.as_deref();
     let keep = async || keep_upload(files, &owner, &target, &upload.field, &file.file, document.clone()).await;
-    let Some(max) = panel.max_pending_upload_bytes else {
+    let Some(max) = panel.files.max_pending_upload_bytes else {
         return Ok(Json(UploadToken { token: keep().await? }));
     };
     // The user's uploads take turns between the count and the write, so that several at once can't

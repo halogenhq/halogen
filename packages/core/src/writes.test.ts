@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
 import { http, HttpNetworkError, HttpResponseError, type HttpRequestConfig, type HttpResponse } from '@inertiajs/core';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     afterRequests,
     afterWrites,
     isRequesting,
     isWriting,
     retryingLockedSession,
+    trackRequests,
     withRecordOrder,
     withRecordPatch,
     withRecordsPatch,
 } from './writes';
+
+beforeAll(() => {
+    trackRequests();
+});
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));

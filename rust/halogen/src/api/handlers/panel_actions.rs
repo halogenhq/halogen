@@ -23,7 +23,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     mut request: Request,
 ) -> laravel::Result<Response> {
     let caller = auth::caller::<U>(&request)?;
-    let api = panel.api.as_ref().ok_or_else(|| laravel::abort(404))?;
+    let api = panel.ai.api.as_ref().ok_or_else(|| laravel::abort(404))?;
     if !api.actions.contains(&action.as_str()) {
         return Err(laravel::abort(404));
     }

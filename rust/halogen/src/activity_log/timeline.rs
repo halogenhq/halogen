@@ -79,7 +79,7 @@ pub(crate) async fn record_props<U: PanelUser>(
     route_key: &str,
     props: Props,
 ) -> laravel::Result<Props> {
-    let (Some(log), Some(timeline)) = (panel.activity_log.as_ref(), resource.activity_log()) else {
+    let (Some(log), Some(timeline)) = (panel.features.activity_log.as_ref(), resource.activity_log()) else {
         return Ok(props);
     };
     let Some(key) = timeline.activity_subject(user, route_key).await? else {

@@ -426,7 +426,7 @@ where
                 RefusalError::AccessDenied,
                 "the assertion's subject matches no user",
             )),
-            Some(user) if !panel.access.check(&user).await?.allowed() => Err(Refusal::new(
+            Some(user) if !panel.access.rule.check(&user).await?.allowed() => Err(Refusal::new(
                 RefusalError::AccessDenied,
                 "the panel denies the assertion's user",
             )),

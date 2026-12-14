@@ -483,7 +483,7 @@ async fn throttle<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context
 }
 
 fn discussions<U>(panel: &AnyPanel<U>) -> laravel::Result<&crate::discussions::Discussions<U>> {
-    panel.discussions.as_ref().ok_or_else(|| laravel::abort(404))
+    panel.features.discussions.as_ref().ok_or_else(|| laravel::abort(404))
 }
 
 fn json(value: impl serde::Serialize) -> laravel::Result<Response> {

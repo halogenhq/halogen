@@ -27,7 +27,8 @@ pub(super) fn assert_plugin_props<U>(plugin: &str, manifest_dir: Option<&str>, p
         return;
     };
     let mut components: Vec<&str> = panel
-        .asset_modules
+        .assets
+        .modules
         .iter()
         .filter(|module| module.plugin == Some(plugin))
         .flat_map(|module| module.components.iter().copied())

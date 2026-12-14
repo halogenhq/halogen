@@ -4,7 +4,7 @@ import {
     isEntry,
     isLayout,
     isPresented,
-    type AnyComponent,
+    type Component,
     type BuiltinComponent,
     type Operation,
 } from '@halogenhq/core';
@@ -56,7 +56,7 @@ export function lazyExport<M extends Record<K, ComponentType<any>>, K extends ke
  * Starts loading the chunk of each component among `components` and their children that renders from a chunk of its
  * own: on a View page, a field that shows its value loads the values' chunk rather than its control's.
  */
-export function preload(components: AnyComponent[], operation: Operation) {
+export function preload(components: Component[], operation: Operation) {
     for (const component of components) {
         if (!isBuiltin(component)) continue;
         if (isEntry(component)) void entryChunk();

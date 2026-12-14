@@ -5,17 +5,16 @@ use std::collections::BTreeMap;
 
 use laravel::http::StatusCode;
 
-use crate::http::PanelUser;
+use crate::Notification;
 use crate::schema::{self, Status};
-use crate::{Notification, Panel, PanelId};
 
 /// The panel's error notifications: on unless
 /// [`without_error_notifications`](Panel::without_error_notifications), with the wording that
 /// [`error_notification`](Panel::error_notification) gives a status.
 #[derive(Debug, Clone)]
 pub(crate) struct ErrorNotifications {
-    enabled: bool,
-    statuses: BTreeMap<u16, schema::ErrorNotification>,
+    pub(crate) enabled: bool,
+    pub(crate) statuses: BTreeMap<u16, schema::ErrorNotification>,
 }
 
 impl Default for ErrorNotifications {
@@ -83,51 +82,6 @@ pub(crate) fn debug_detail(error: &laravel::Error, debug: bool) -> Option<String
         ),
         None => error.to_string(),
     })
-}
-
-impl<U: PanelUser, I: PanelId> Panel<U, I> {
-    /// Words the toast of a request that fails with `status`, in place of Halogen's own, as
-    /// Filament's `registerErrorNotification` does:
-    ///
-    /// ```ignore
-    /// Panel::new(AdminPolicy::view_panel).error_notification(
-    ///     StatusCode::PAYLOAD_TOO_LARGE,
-    ///     "Too large to save",
-    ///     "Attach files under 16 MB.",
-    /// )
-    /// ```
-    ///
-    /// A failed save shows the toast and keeps its form, and so does a request that the server refused
-    /// before the panel saw it, such as a body over the limit (`413`), a method the route doesn't take
-    /// (`405`) or a timeout (`503`). An error with a message of its own for the user, such as a
-    /// policy's denial or `laravel::abort_with(409, "..")`, keeps it.
-    ///
-    /// The panel fails to boot when `status` isn't an error, or is `422`, whose fields show their own
-    /// errors.
-    pub fn error_notification(mut self, status: StatusCode, title: &str, body: &str) -> Self {
-        if !(status.is_client_error() || status.is_server_error()) || status == StatusCode::UNPROCESSABLE_ENTITY {
-            self.checks.problem(format!(
-                "`error_notification({status}, ..)` words no toast: a toast tells of a failed request, other \
-                 than `422`, whose fields show their errors"
-            ));
-        }
-        self.error_notifications.statuses.insert(
-            status.as_u16(),
-            schema::ErrorNotification {
-                title: title.to_owned(),
-                body: Some(body.to_owned()),
-            },
-        );
-        self
-    }
-
-    /// Lets a failed request render as it would without the panel's toasts: a failed save as the
-    /// error page, an expired page as the framework's `403` with its `X-CSRF-Error: token-mismatch`
-    /// header, and a request that the server refused before the panel saw it as Inertia's error dialog.
-    pub fn without_error_notifications(mut self) -> Self {
-        self.error_notifications.enabled = false;
-        self
-    }
 }
 
 #[cfg(test)]

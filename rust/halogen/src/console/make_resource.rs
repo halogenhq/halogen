@@ -9,7 +9,7 @@ use super::project::{Flags, Note, Project, report};
 use super::stub::{self, MANAGED, Relation, RelationManager, Resource};
 use super::stubs::render;
 use super::{edit, make_relation_manager};
-use crate::boot::RESERVED_SLUGS;
+use crate::routes::PANEL_SEGMENTS;
 
 /// Create a Halogen resource for a model, or with `--all`, for every model that has none. With
 /// `--simple`, its list creates and edits the records in modals.
@@ -156,7 +156,7 @@ fn managed_models(base: &Path, models: &[String], path: Option<&Path>) -> BTreeS
 
 /// Whether the slug of `model`'s resource is one of the panel's own paths.
 fn is_reserved(model: &str) -> bool {
-    RESERVED_SLUGS.contains(&slug(model).as_str())
+    PANEL_SEGMENTS.contains(&slug(model).as_str())
 }
 
 fn slug(model: &str) -> String {

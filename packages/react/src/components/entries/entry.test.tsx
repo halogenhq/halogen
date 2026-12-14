@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
+import type { Component, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -313,7 +313,7 @@ describe('an entry’s presentation', () => {
             children: [{ component: 'TextEntry', name: 'minutes', label: 'Minutes' }],
             table: [{ label: 'Minutes', alignment: 'end' }],
         } as unknown as EntryComponent;
-        const rendered: AnyComponent[] = [];
+        const rendered: Component[] = [];
         render(
             <EntryView
                 component={talks}

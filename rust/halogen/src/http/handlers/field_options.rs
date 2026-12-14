@@ -217,12 +217,12 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     let saved = match create_form(&panel, &user, &slug, &field).await? {
         Some(form) => {
             writes
-                .store_with_form(&user, &*form, input, &resources, panel.database_transactions)
+                .store_with_form(&user, &*form, input, &resources, panel.writes.database_transactions)
                 .await
         }
         None => {
             writes
-                .store(&user, input, &resources, panel.database_transactions)
+                .store(&user, input, &resources, panel.writes.database_transactions)
                 .await
         }
     };
@@ -306,7 +306,7 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
             &key,
             input,
             &panel.related_resources(related),
-            panel.database_transactions,
+            panel.writes.database_transactions,
         )
         .await;
     let option = match updated {

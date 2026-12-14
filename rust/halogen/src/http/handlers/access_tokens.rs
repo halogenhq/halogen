@@ -67,7 +67,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Response> {
-    let tokens = panel.access_tokens.clone().ok_or_else(|| laravel::abort(404))?;
+    let tokens = panel.ai.access_tokens.clone().ok_or_else(|| laravel::abort(404))?;
     request.load_input().await?;
     let input: StoreAccessToken = request.validate().await?;
     let offer = Offer::of(&panel, &user).await?;
@@ -104,7 +104,7 @@ pub(crate) async fn destroy<U: PanelUser, I: PanelId>(
     Authenticated(user): Authenticated<U>,
     Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
-    let tokens = panel.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
+    let tokens = panel.ai.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
     tokens.revoke(&user, &user, &id).await?;
     revoked(&panel)
 }
@@ -127,7 +127,7 @@ pub(crate) mod records {
         Authenticated(user): Authenticated<U>,
         Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
     ) -> laravel::Result<Redirect> {
-        let tokens = panel.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
+        let tokens = panel.ai.access_tokens.as_ref().ok_or_else(|| laravel::abort(404))?;
         let resource = &panel.resource_at(&user, &slug).await?;
         let member = account::member(&**resource, &user, &key).await?;
         tokens.revoke(&user, &member, &id).await?;

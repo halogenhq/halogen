@@ -65,7 +65,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
         laravel::context::add_hidden(ACTOR, caller.user.auth_id());
         laravel::context::add_hidden(PANEL, panel.path.clone());
         panel.enter_as(&request, &caller.user);
-        panel.form_defaults.share();
+        panel.layout.form_defaults.share();
         if let Some(members) = panel.tenancy.members() {
             panel.tenancy.routing(panel.root_url(""), &panel.path).enter();
             let has_tenant = request
@@ -77,7 +77,7 @@ impl<U: PanelUser, P: PanelId> Middleware for AuthenticateApi<U, P> {
                     .await?;
             }
         }
-        if let Some(api) = &panel.api {
+        if let Some(api) = &panel.ai.api {
             let writes = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);
             limits::attempt(panel, api, &caller, writes).await?;
         }
@@ -197,7 +197,7 @@ pub(crate) async fn metadata<U: PanelUser, I: PanelId>(
 /// Whether `panel` lets the API's callers in at all: an API that takes no credential is one that
 /// nobody calls, which the boot refuses.
 pub(crate) fn takes_credentials<U>(panel: &AnyPanel<U>) -> bool {
-    panel.access_tokens.is_some()
+    panel.ai.access_tokens.is_some()
 }
 
 #[cfg(test)]

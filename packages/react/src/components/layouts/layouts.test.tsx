@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AnyComponent, FormStore } from '@halogenhq/core';
+import type { Component, FormStore } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -26,7 +26,7 @@ const tabs = [
             },
         ],
     },
-] as AnyComponent[];
+] as Component[];
 
 const wizard = [
     {
@@ -36,12 +36,12 @@ const wizard = [
             { component: 'Step', key: 'comment', label: 'Comment', children: [text('body', 'Body')] },
         ],
     },
-] as AnyComponent[];
+] as Component[];
 
 type Overrides = Partial<Pick<FormStore, 'errors' | 'processing' | 'validate' | 'validating'>>;
 
 /** Renders the form over its store, with `overrides` of the store's state, and the form's buttons for a wizard. */
-function Form({ schema, overrides }: { schema: AnyComponent[]; overrides: Overrides }) {
+function Form({ schema, overrides }: { schema: Component[]; overrides: Overrides }) {
     const store = { ...useFormStore(schema, 'create'), ...overrides };
     return (
         <WizardActions value={{ submit: (label) => <button type="submit">{label ?? 'Create'}</button>, cancel: null }}>
@@ -132,7 +132,7 @@ describe('TabsLayout', () => {
     });
 
     it('lists vertical tabs as vertical, which ArrowDown and ArrowUp move between', async () => {
-        render(<Form schema={[{ ...tabs[0], vertical: true } as AnyComponent]} overrides={{}} />);
+        render(<Form schema={[{ ...tabs[0], vertical: true } as Component]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).toBe('vertical');
         expect(screen.getByRole('tablist').className.split(' ')).not.toContain('tab-row');
         const profile = screen.getByRole('tab', { name: 'Profile' });
@@ -156,7 +156,7 @@ describe('TabsLayout', () => {
                     removeEventListener: () => {},
                 }) as unknown as MediaQueryList,
         );
-        render(<Form schema={[{ ...tabs[0], vertical: true } as AnyComponent]} overrides={{}} />);
+        render(<Form schema={[{ ...tabs[0], vertical: true } as Component]} overrides={{}} />);
         expect((await screen.findByRole('tablist')).getAttribute('aria-orientation')).not.toBe('vertical');
         // A row's first label starts at the card's padding, where the fields under it do.
         expect(screen.getByRole('tablist').className.split(' ')).toContain('tab-row');
@@ -167,7 +167,7 @@ describe('TabsLayout', () => {
     });
 
     it('opens its active tab, and shows a badge or the count of a relationship field beside a label', async () => {
-        const [profile, recovery] = (tabs[0] as { children: AnyComponent[] }).children;
+        const [profile, recovery] = (tabs[0] as { children: Component[] }).children;
         const schema = [
             {
                 component: 'Tabs',
@@ -178,7 +178,7 @@ describe('TabsLayout', () => {
                 ],
             },
             { component: 'Hidden', name: 'beats', default: [1, 2, 3] },
-        ] as AnyComponent[];
+        ] as Component[];
         render(<Form schema={schema} overrides={{}} />);
         expect(await screen.findByRole('tab', { name: 'Profile New' })).not.toBeNull();
         expect(screen.getByRole('tab', { name: 'Recovery 3' }).getAttribute('aria-selected')).toBe('true');
@@ -191,13 +191,13 @@ describe('TabsLayout', () => {
     });
 
     it('leaves out a tab whose every field its conditions hide', async () => {
-        const [profile, recovery] = (tabs[0] as { children: AnyComponent[] }).children;
+        const [profile, recovery] = (tabs[0] as { children: Component[] }).children;
         const schema = [
             {
                 component: 'Tabs',
                 children: [profile, { ...recovery, visibleWhen: { op: 'filled', field: 'name' } }],
             },
-        ] as AnyComponent[];
+        ] as Component[];
         render(<Form schema={schema} overrides={{}} />);
         expect(screen.queryByRole('tab', { name: 'Recovery' })).toBeNull();
         fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Ada' } });
@@ -323,7 +323,7 @@ describe('WizardLayout', () => {
     it('starts on its start step, says which step of how many is open, and names its submit button', async () => {
         render(
             <Form
-                schema={[{ ...wizard[0], startStep: 'comment', submitLabel: 'Post it' } as AnyComponent]}
+                schema={[{ ...wizard[0], startStep: 'comment', submitLabel: 'Post it' } as Component]}
                 overrides={{}}
             />,
         );
@@ -335,7 +335,7 @@ describe('WizardLayout', () => {
     it('opens any step from the row on the pages where it is skippable', async () => {
         render(
             <Form
-                schema={[{ ...wizard[0], skippableOn: ['create'] } as AnyComponent]}
+                schema={[{ ...wizard[0], skippableOn: ['create'] } as Component]}
                 overrides={{ validate: vi.fn() }}
             />,
         );
@@ -361,7 +361,7 @@ describe('WizardLayout', () => {
 
 describe('CalloutView', () => {
     const callout = (extra = {}) =>
-        [{ component: 'Callout', heading: 'Gift order', ...extra }] as unknown as AnyComponent[];
+        [{ component: 'Callout', heading: 'Gift order', ...extra }] as unknown as Component[];
 
     it("keeps its control actions' height when its heading alone is shorter", () => {
         const copy = { name: 'copy-number', label: 'Copy number', requiresConfirmation: false };
@@ -378,7 +378,7 @@ describe('TableOfContents', () => {
         component: 'Section',
         heading,
         children: [text(heading.toLowerCase(), `${heading} note`)],
-    })) as AnyComponent[];
+    })) as Component[];
 
     afterEach(() => {
         vi.unstubAllGlobals();

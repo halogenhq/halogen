@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {
     resolveForm,
-    type AnyComponent,
+    type Component,
     type ResponsiveCount,
     type FormStore,
     type FormStoreValues,
@@ -27,12 +27,12 @@ const components = [
         visibleWhen: published,
         requiredWhen: published,
     },
-] as AnyComponent[];
+] as Component[];
 
 /** Renders the form over its store, and keeps the latest store in `store.current`. */
 function renderForm(
     record?: ResourceRecord,
-    schema: AnyComponent[] = components,
+    schema: Component[] = components,
     columns?: ResponsiveCount,
     draft?: FormStoreValues,
 ) {
@@ -98,7 +98,7 @@ describe('FormRenderer', () => {
             nullable: true,
             toolbarButtons: [['bold', 'link'], ['bulletList']],
             fileAttachmentsAcceptedFileTypes: [],
-        } as AnyComponent;
+        } as Component;
         // The editor reads a list item's text as a paragraph, `<li><p>One</p></li>`.
         const store = renderForm({ description: '<p>Hello</p><ul><li>One</li></ul>' }, [description]);
         await screen.findByRole('textbox', { name: 'Description' });
@@ -133,7 +133,7 @@ describe('FormRenderer', () => {
                 required: false,
                 hiddenWhen: { op: 'filled', field: 'code' },
             },
-        ] as AnyComponent[];
+        ] as Component[];
         renderForm({ code: 'x' }, cycle);
         const code = screen.getByLabelText('Code');
         expect(code.getAttribute('aria-describedby')).toBe('code-error');
@@ -147,7 +147,7 @@ describe('FormRenderer', () => {
             { component: 'Toggle', name: 'pinned', label: 'Pinned', required: false, readOnly: true },
             { component: 'Textarea', name: 'notes', label: 'Notes', required: false, disabledOn: ['edit'] },
             { component: 'TextInput', name: 'title', label: 'Title', required: false, hiddenLabel: true },
-        ] as AnyComponent[];
+        ] as Component[];
         const store = renderForm({ code: 'A1', pinned: true, notes: 'n', title: 'T' }, schema);
         const code = screen.getByLabelText('Code');
         expect([code.hasAttribute('readonly'), code.hasAttribute('disabled')]).toEqual([true, false]);
@@ -163,7 +163,7 @@ describe('FormRenderer', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },
             { component: 'TextInput', name: 'code', label: 'Code', required: false, autofocus: true },
-        ] as AnyComponent[];
+        ] as Component[];
         renderForm(undefined, schema);
         expect(document.activeElement).toBe(screen.getByLabelText('Code'));
     });
@@ -172,7 +172,7 @@ describe('FormRenderer', () => {
         const schema = [
             { component: 'TextInput', name: 'email', label: 'Email', required: false, autofocus: true },
             { component: 'TextInput', name: 'password', label: 'Password', required: false },
-        ] as AnyComponent[];
+        ] as Component[];
         function Form() {
             const store = useFormStore(schema, 'create');
             return <FormRenderer store={store} resourceUrl="/admin/login" autofocus="password" />;
@@ -197,7 +197,7 @@ describe('FormRenderer', () => {
                 required: false,
                 deriveFrom: { field: 'title', using: 'slug' },
             },
-        ] as AnyComponent[];
+        ] as Component[];
         const store = renderForm(undefined, schema);
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello World' } });
         expect(store.current.values.slug).toBe('hello-world');
@@ -226,7 +226,7 @@ describe('FormRenderer', () => {
                 required: false,
                 deriveFrom: { field: 'title', using: 'slug' },
             },
-        ] as AnyComponent[];
+        ] as Component[];
         const store = renderForm(undefined, schema, undefined, { title: 'Web Assembly' });
         expect(store.current.values).toEqual({ title: 'Web Assembly', slug: 'web-assembly' });
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'WASM' } });
@@ -240,7 +240,7 @@ describe('FormRenderer', () => {
         const schema = [
             ...components,
             { component: 'TextEntry', name: 'word_count', label: 'Words', hiddenOn: ['create'] },
-        ] as AnyComponent[];
+        ] as Component[];
         const store = renderForm({ title: 'Hello', published: false, published_at: null, word_count: 3 }, schema);
         expect((await screen.findByRole('group', { name: 'Words' })).textContent).toContain('3');
         // Its label reads as the fields' labels beside it, not as an infolist's small muted one.
@@ -315,7 +315,7 @@ describe('FormRenderer layout', () => {
                     },
                 ],
             },
-        ] as AnyComponent[];
+        ] as Component[];
         renderForm(undefined, schema);
         const grid = item('Title').parentElement!;
         expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
@@ -349,7 +349,7 @@ describe('FormRenderer layout', () => {
                 withoutTime: true,
                 inputWidth: '10rem',
             },
-        ] as AnyComponent[];
+        ] as Component[];
         renderForm(undefined, schema);
         const heading = (label: string) => screen.getByText(label, { selector: 'label' }).closest('div')!;
         // Each heading is a row one label line high at least, which the mark, the hint and its icons never grow.
@@ -377,7 +377,7 @@ describe('FormRenderer layout', () => {
                 inlineLabel: true,
                 children: [{ component: 'TextInput', name: 'email', label: 'Email', required: false }],
             },
-        ] as AnyComponent[];
+        ] as Component[];
         renderForm(undefined, schema);
         // A field drawn in a row, such as a toggle beside its label, keeps its own layout.
         const inline =
@@ -415,10 +415,10 @@ describe("FormRenderer's page template", () => {
             ],
         },
         { component: 'TextInput', name: 'note', label: 'Note', required: false },
-    ] as AnyComponent[];
+    ] as Component[];
 
     /** Renders `schema`'s form as a page's, or in a modal's single column. */
-    function renderIn(place: 'page' | 'modal', schema: AnyComponent[] = sections) {
+    function renderIn(place: 'page' | 'modal', schema: Component[] = sections) {
         function Form() {
             const store = useFormStore(schema, 'create');
             return place === 'page' ? (
@@ -504,7 +504,7 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
                 { component: 'TextInput', name: 'views', label: 'Views', required: false, hiddenOn: ['create'] },
             ],
         },
-    ] as AnyComponent[];
+    ] as Component[];
 
     it("hides a group and its callout while the group's condition fails, keeping them mounted", () => {
         const store = renderForm(undefined, schema);
@@ -532,7 +532,7 @@ describe('FormRenderer groups, fieldsets and callouts', () => {
     it("sets a borderless fieldset's legend as far off its first field as the fieldset's gap", () => {
         const borderless = schema.map((component) =>
             component.component === 'Fieldset' ? { ...component, contained: false } : component,
-        ) as AnyComponent[];
+        ) as Component[];
         renderForm({ published: false, title: 'A', views: 3 }, borderless);
         const stats = screen.getByRole('group', { name: 'Stats' });
         // A legend is no item of the fieldset's flex column, so the gap doesn't reach it.
@@ -556,7 +556,7 @@ describe('FormRenderer on the View page', () => {
                 columns: {},
                 children: [{ component: 'TextInput', name: 'name', label: 'Beat', required: false }],
             },
-        ] as AnyComponent[];
+        ] as Component[];
         function View() {
             const values = { name: 'Bao Le', avatar: null, email_verified_at: null, beats: [] };
             const store = useFormStore(schema, 'view', values);

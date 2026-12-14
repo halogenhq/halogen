@@ -146,7 +146,12 @@ pub(crate) fn prop<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     table: &schema::Table,
 ) -> Prop {
-    let Some(store) = panel.saved_views.clone().filter(|_| !table.without_saved_views) else {
+    let Some(store) = panel
+        .features
+        .saved_views
+        .clone()
+        .filter(|_| !table.without_saved_views)
+    else {
         return inertia::null();
     };
     let (scope, user, resource, table) = (scope(panel), user.clone(), Arc::clone(resource), table.clone());
@@ -172,7 +177,12 @@ pub(crate) async fn default_view<U: PanelUser>(
     table: &schema::Table,
     request: &Request,
 ) -> laravel::Result<Option<Redirect>> {
-    let Some(store) = panel.saved_views.as_deref().filter(|_| !table.without_saved_views) else {
+    let Some(store) = panel
+        .features
+        .saved_views
+        .as_deref()
+        .filter(|_| !table.without_saved_views)
+    else {
         return Ok(None);
     };
     if request.uri().query().is_some_and(|query| !query.is_empty()) || request.header(PARTIAL_COMPONENT).is_some() {
@@ -217,7 +227,11 @@ async fn list<'a, U: PanelUser>(
     user: &U,
     slug: &str,
 ) -> laravel::Result<(&'a dyn UserSavedViews<U>, Arc<dyn Resource<U>>, schema::Table)> {
-    let store = panel.saved_views.as_deref().ok_or_else(|| laravel::abort(404))?;
+    let store = panel
+        .features
+        .saved_views
+        .as_deref()
+        .ok_or_else(|| laravel::abort(404))?;
     let resource = panel.resource_at(user, slug).await?;
     if !resource.authorization().can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));

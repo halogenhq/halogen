@@ -1,6 +1,7 @@
 import { type MessageKey } from '@halogenhq/core';
 import {
     DATE_PRESETS,
+    dateRange,
     joinEnd,
     presetRange,
     splitEnd,
@@ -8,7 +9,6 @@ import {
     todayIn,
     type DatePreset,
 } from '@halogenhq/core/date-filter';
-import { dateRange } from '@halogenhq/core/filters';
 import {
     createDatePickerController,
     DatePicker,

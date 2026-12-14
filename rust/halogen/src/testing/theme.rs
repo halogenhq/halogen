@@ -5,7 +5,7 @@ use palette::Srgb;
 use palette::color_difference::Wcag21RelativeContrast;
 use serde::Deserialize;
 
-use crate::branding::Colors;
+use crate::Colors;
 use crate::csp::ContentSecurityPolicy;
 use crate::schema::Density;
 use crate::theme::{Preset, Sheet};

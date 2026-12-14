@@ -367,7 +367,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
                     run.versions.clone(),
                     run.input.clone(),
                     &related,
-                    panel.database_transactions,
+                    panel.writes.database_transactions,
                 )
                 .await?;
             Outcomes {
@@ -390,7 +390,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
                     run.input.clone(),
                     version.as_deref(),
                     &related,
-                    panel.database_transactions,
+                    panel.writes.database_transactions,
                 )
                 .await;
             let (outcome, toast) = match ran {

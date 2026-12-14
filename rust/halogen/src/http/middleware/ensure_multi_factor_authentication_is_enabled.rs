@@ -18,7 +18,7 @@ pub(crate) struct EnsureMultiFactorAuthenticationIsEnabled<U, P: PanelId = Admin
 
 impl<U: PanelUser, P: PanelId> Middleware for EnsureMultiFactorAuthenticationIsEnabled<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let Some(multi_factor_authentication) = &self.0.multi_factor_authentication else {
+        let Some(multi_factor_authentication) = &self.0.auth.multi_factor_authentication else {
             return Ok(next.run(request).await);
         };
         let Some(user) = request.user::<U>().await? else {

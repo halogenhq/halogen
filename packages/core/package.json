@@ -25,9 +25,7 @@
     ],
     "type": "module",
     "sideEffects": [
-        "./src/toast.ts",
-        "./src/writes.ts",
-        "./dist/*.js"
+        "./css/*.css"
     ],
     "exports": {
         ".": {
@@ -56,8 +54,8 @@
             "import": "./dist/rich-content.js"
         },
         "./discussions": {
-            "@halogenhq/source": "./src/discussions/index.ts",
-            "types": "./dist/discussions/index.d.ts",
+            "@halogenhq/source": "./src/discussions.ts",
+            "types": "./dist/discussions.d.ts",
             "import": "./dist/discussions.js"
         },
         "./chart": {
@@ -131,8 +129,8 @@
             "import": "./dist/number-input.js"
         },
         "./collaboration": {
-            "@halogenhq/source": "./src/collaboration/index.ts",
-            "types": "./dist/collaboration/index.d.ts",
+            "@halogenhq/source": "./src/collaboration.ts",
+            "types": "./dist/collaboration.d.ts",
             "import": "./dist/collaboration.js"
         },
         "./lang/en.json": "./lang/en.json",

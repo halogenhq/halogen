@@ -1,12 +1,44 @@
-// `@halogenhq/core/table`: what a list's table runs over its query, its sort's levels, its groups, its search, its
-// pages, its selection, its query string, its saved views, its summaries and its lazy columns' values, which only the
-// table's chunk loads.
-export * from './saved-views';
-export * from './table-group';
-export * from './table-lazy';
-export * from './table-pagination';
-export * from './table-query';
-export * from './table-search';
-export * from './table-summary';
-export * from './table-selection';
-export * from './table-sort';
+export { type SavedViewBody, savedViewsUrl, viewUrl, viewQuery, activeView, viewGroups } from './saved-views';
+export { type GroupedRows, groupParam, groupRows, joinGroups, groupId, groupTitle } from './table-group';
+export {
+    LAZY,
+    type LazyStates,
+    awaitsLazyState,
+    type LazyStateRows,
+    withLazyStates,
+    withAskedLazyStates,
+    awaitingLazyStates,
+} from './table-lazy';
+export {
+    type PageChange,
+    cappedCount,
+    cappedTotal,
+    recordsTotal,
+    isCursorPaginator,
+    paginationSummary,
+    pageTurn,
+    extremePages,
+    leavesPagesOut,
+    typedPage,
+    shownRecords,
+    withoutCarriedTotal,
+} from './table-pagination';
+export {
+    type ListParams,
+    RECORD_PROPS,
+    ROW_PROPS,
+    TAB,
+    GROUP,
+    LIST_SEARCH,
+    listsTableOrder,
+    querySearches,
+    sameSearches,
+    searchParams,
+    listParams,
+    withoutNamespace,
+    namespaced,
+} from './table-query';
+export { searchPlaceholder, searchDebounce } from './table-search';
+export { summarizers, summaryTexts } from './table-summary';
+export { type TableSelection, rangeKeys, exceptAfter, selectionCount, isOfferedOnPage } from './table-selection';
+export { MAX_SORT_LEVELS, levelParam, sortParam, sortLevels, defaultLevels, sortChoices } from './table-sort';

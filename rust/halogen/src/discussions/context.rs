@@ -96,7 +96,7 @@ pub(crate) async fn record<U: PanelUser>(
     resource: &Arc<dyn Resource<U>>,
     key: DiscussionKey<'_>,
 ) -> laravel::Result<Option<Context>> {
-    let (Some(_), Some(discussions)) = (&panel.discussions, resource.discussions()) else {
+    let (Some(_), Some(discussions)) = (&panel.features.discussions, resource.discussions()) else {
         return Ok(None);
     };
     let Some(record) = discussions.discussion(user, key).await? else {
@@ -146,7 +146,7 @@ async fn page_under<U: PanelUser>(
     page: &dyn AnyPage<U>,
     tenant: String,
 ) -> laravel::Result<Option<Context>> {
-    if panel.discussions.is_none() || !page.has_discussions() || !page.can_access(user).await? {
+    if panel.features.discussions.is_none() || !page.has_discussions() || !page.can_access(user).await? {
         return Ok(None);
     }
     let slug = page.slug();
@@ -243,7 +243,7 @@ async fn discussion<U: PanelUser>(
     panel: &AnyPanel<U>,
     context: Option<Context>,
 ) -> laravel::Result<Option<schema::Discussion>> {
-    let (Some(context), Some(discussions)) = (context, panel.discussions.as_ref()) else {
+    let (Some(context), Some(discussions)) = (context, panel.features.discussions.as_ref()) else {
         return Ok(None);
     };
     let latest = discussions.store.latest(context.as_ref(&panel.path)).await?;

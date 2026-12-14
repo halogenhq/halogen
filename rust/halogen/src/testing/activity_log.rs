@@ -167,6 +167,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
         .and_then(|panels| panels.find::<U>(Some(panel)))
         .unwrap_or_else(|| panic!("the panel `{panel}` isn't registered"));
     let log = panel
+        .features
         .activity_log
         .as_ref()
         .unwrap_or_else(|| panic!("the panel keeps no activity log: call `Panel::activity_log::<S>()`"));

@@ -37,6 +37,59 @@ use crate::rich_content;
 use crate::tenancy::{PARENT, PARENT_KEY};
 use crate::{Panel, Renderer, csp};
 
+/// The first segments of the panel's own paths besides its login pages', whose slugs the panel sets.
+/// A fixed segment beats a resource's or a page's `/{slug}` whatever the method, so a slug among them
+/// would answer the panel's route, or a `405` for another method.
+pub(crate) const PANEL_SEGMENTS: [&str; 23] = [
+    "api",
+    "logout",
+    "auth",
+    "email-change",
+    "impersonation",
+    "uploads",
+    "verify-email",
+    "password",
+    "confirm-password",
+    "database-notifications",
+    "multi-factor-authentication",
+    "queued-runs",
+    "global-search",
+    "mcp",
+    "oauth",
+    "access-tokens",
+    "ai-clients",
+    "locale",
+    "broadcasting",
+    "user-menu",
+    "tenant-menu",
+    "csp-reports",
+    "ready",
+];
+
+/// The path segments under a record that its own routes take, which no page of the record may.
+pub(crate) const RECORD_SEGMENTS: [&str; 8] = [
+    "edit",
+    "columns",
+    "fields",
+    "actions",
+    "relations",
+    "discussion",
+    "access-tokens",
+    "ai-clients",
+];
+
+/// The segments at the root of a panel with tenants besides [`PANEL_SEGMENTS`], which no tenant's
+/// slug may take: the login pages' default slugs, the page that registers a tenant and the web
+/// manifest.
+pub(crate) const TENANT_ROOT_SEGMENTS: [&str; 6] = [
+    "new",
+    "login",
+    "register",
+    "forgot-password",
+    "reset-password",
+    "manifest.webmanifest",
+];
+
 /// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
 /// framework's asset route, which serves a package's files only when no route matches.
 pub(crate) fn assets<R: Renderer>(route: &mut Router) {
@@ -57,7 +110,7 @@ pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel
 /// The panel's routes under its path.
 fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // Outside every middleware that answers on its own, so that the maintenance page, a 419 and a 423 carry it too.
-    let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.content_security_policy), panel.path.clone());
+    let csp = csp::SendContentSecurityPolicy(Arc::clone(&panel.http.content_security_policy), panel.path.clone());
     let mut web = MiddlewareGroup::new()
         .with(compression())
         .with(csp)
@@ -65,7 +118,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(EncryptCookies::except([COOKIE, SCHEME_COOKIE, SIDEBAR_COOKIE]))
         .with(PreventRequestsDuringMaintenance(panel.clone()));
     // Around the session, which is read before the request and written back after it.
-    if let Some(lock) = panel.session_lock {
+    if let Some(lock) = panel.http.session_lock {
         web = web.with(lock);
     }
     let web = web
@@ -75,41 +128,53 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
         .with(RenderMaintenance(panel.clone()))
         .with(PageExpired(panel.clone()))
-        .with(panel.middleware.clone());
+        .with(panel.http.middleware.clone());
     let head = Head::new()
         .exact_title(panel.brand())
         .title_template(format!("%s · {}", panel.brand()))
         .robots([Robots::NoIndex, Robots::NoFollow]);
     let (login, authenticate, guest) = (
-        panel.login,
+        panel.auth.login,
         MiddlewareGroup::new()
             .with(Authenticate(panel.clone()))
-            .with(panel.auth_middleware.clone()),
+            .with(panel.http.auth_middleware.clone()),
         RedirectIfAuthenticated(panel.clone()),
     );
     let pages = panel.pages.clone();
-    let (password_reset, verification, has_profile) =
-        (panel.password_reset, panel.verification, panel.profile.is_some());
-    let (registration, email_change, impersonation) = (panel.registration, panel.email_change, panel.impersonation);
-    let social_login = panel.social_login.as_ref().map(|social| social.routes);
-    let slugs = panel.auth_slugs.clone();
-    let has_database_notifications = panel.database_notifications.is_some();
-    let has_oauth = panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.oauth.is_some();
+    let (password_reset, verification, has_profile) = (
+        panel.auth.password_reset,
+        panel.auth.verification,
+        panel.auth.profile.is_some(),
+    );
+    let (registration, email_change, impersonation) = (
+        panel.auth.registration,
+        panel.auth.email_change,
+        panel.auth.impersonation,
+    );
+    let social_login = panel.auth.social_login.as_ref().map(|social| social.routes);
+    let slugs = panel.auth.slugs.clone();
+    let has_database_notifications = panel.notifications.database.is_some();
+    let has_oauth = panel.ai.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.ai.oauth.is_some();
     let ai = AiRoutes {
-        has_account: panel.mcp.is_some() && (panel.access_tokens.is_some() || has_oauth),
+        has_account: panel.ai.mcp.is_some() && (panel.ai.access_tokens.is_some() || has_oauth),
         has_oauth,
         has_registration: panel
+            .ai
             .mcp
             .as_ref()
             .is_some_and(|mcp| mcp.has_dynamic_client_registration),
     };
-    let has_saved_views = panel.saved_views.is_some();
-    let has_locales = !panel.translator.offered().is_empty();
+    let has_saved_views = panel.features.saved_views.is_some();
+    let has_locales = !panel.localization.translator.offered().is_empty();
     let has_global_search = panel.global_search_schema().is_some();
-    let has_activity_page = panel.activity_log.as_ref().is_some_and(|log| log.page.is_some());
-    let host_routes = panel.routes.clone();
-    let authenticated_routes = panel.authenticated_routes.clone();
-    let channels = panel.broadcasting.then(|| crate::broadcast::channels(panel));
+    let has_activity_page = panel
+        .features
+        .activity_log
+        .as_ref()
+        .is_some_and(|log| log.page.is_some());
+    let host_routes = panel.http.routes.clone();
+    let authenticated_routes = panel.http.authenticated_routes.clone();
+    let channels = panel.http.broadcasting.then(|| crate::broadcast::channels(panel));
     let mut clusters: Vec<&'static str> = panel
         .resources
         .iter()
@@ -132,10 +197,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let panel_routes = authenticate.clone().with(gates.clone());
     // A panel with guest access opens its resources' lists and View pages to guests, whom the gates let
     // through, and whom each page authorizes under the resource's policy.
-    let guest_routes = (panel.guest_access && !panel.tenancy.is_enabled()).then(|| {
+    let guest_routes = (panel.auth.guest_access && !panel.tenancy.is_enabled()).then(|| {
         MiddlewareGroup::new()
             .with(AllowGuests(Authenticate(panel.clone())))
-            .with(panel.auth_middleware.clone())
+            .with(panel.http.auth_middleware.clone())
             .with(gates)
     });
     let tenancy = panel.tenancy.is_enabled().then(|| TenantRoutes {
@@ -150,20 +215,24 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         panel: panel.clone(),
         requires: panel.tenancy.requires_subscription,
         exempt: [
-            panel.profile.map(|profile| profile.page),
+            panel.auth.profile.map(|profile| profile.page),
             panel.tenancy.profile.map(|page| page.page),
         ]
         .into_iter()
         .flatten()
         .collect(),
     });
-    let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
-        app: mfa.app.is_some(),
-        email: mfa.email.is_some(),
-        #[cfg(feature = "passkeys")]
-        passkeys: mfa.passkeys.is_some(),
-        hosted: mfa.hosted.iter().any(|hosted| !hosted.actions.is_empty()),
-    });
+    let multi_factor_authentication = panel
+        .auth
+        .multi_factor_authentication
+        .as_ref()
+        .map(|mfa| MultiFactorRoutes {
+            app: mfa.app.is_some(),
+            email: mfa.email.is_some(),
+            #[cfg(feature = "passkeys")]
+            passkeys: mfa.passkeys.is_some(),
+            hosted: mfa.hosted.iter().any(|hosted| !hosted.actions.is_empty()),
+        });
     // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
     let largest_import = panel
         .resources
@@ -177,14 +246,14 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
     let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
-    if panel.mcp.is_some() {
+    if panel.ai.mcp.is_some() {
         mcp_routes::<U, I>(route, &panel.path, ai);
         tenant_mcp_route::<U, I>(route, panel);
     }
     crate::api::routes::routes::<U, I>(route, panel);
 
     // A probe has no session, and only learns whether the checks pass and the panel isn't down.
-    if panel.has_readiness_route {
+    if panel.http.has_readiness_route {
         route
             .get(&format!("{}/ready", panel.path), crate::console::doctor::ready::<U, I>)
             .middleware(
@@ -200,7 +269,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     }
 
     // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
-    if panel.content_security_policy.reports_to_panel() {
+    if panel.http.content_security_policy.reports_to_panel() {
         route
             .post(&format!("{}{}", panel.path, csp::REPORTS_PATH), csp::store_report)
             .middleware(
@@ -836,3 +905,6 @@ fn record_page_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
         relation_pages::options::<U, I>,
     );
 }
+
+#[cfg(test)]
+mod tests;

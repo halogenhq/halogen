@@ -7,7 +7,7 @@ import {
     placement,
     shownComponents,
     unreachable,
-    type AnyComponent,
+    type Component,
     type BuiltinComponent,
     type ColumnSpan,
     type EntryStates,
@@ -130,7 +130,7 @@ function Items({
     fallback,
     context,
 }: {
-    components: AnyComponent[];
+    components: Component[];
     columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: Context;
@@ -215,12 +215,12 @@ function Items({
  * fieldset in its own, taking one column each by default.
  */
 function Layout({ component, context }: { component: LayoutComponent; context: Context }) {
-    const infolistColumns = (children: AnyComponent[], context: Context) => (
+    const infolistColumns = (children: Component[], context: Context) => (
         <grid.GridLayout columns={context.columns}>
             <Items components={children} columns={context.columns} fallback="full" context={context} />
         </grid.GridLayout>
     );
-    const ownColumns = (children: AnyComponent[], columns: grid.PerSize<number>) => (
+    const ownColumns = (children: Component[], columns: grid.PerSize<number>) => (
         <grid.GridLayout columns={columns}>
             <Items components={children} columns={columns} fallback={1} context={context} />
         </grid.GridLayout>
@@ -269,7 +269,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             return (
                 <TabsLayout
                     component={component}
-                    tabs={(component.children as AnyComponent[])
+                    tabs={(component.children as Component[])
                         .filter(
                             (child): child is Extract<BuiltinComponent, { component: 'Tab' }> =>
                                 child.component === 'Tab',

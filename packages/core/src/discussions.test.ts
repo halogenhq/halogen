@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DiscussionMessage } from '../contract.gen';
+import type { DiscussionMessage } from './contract.gen';
 import {
     draftKey,
     fetchLoaded,
@@ -10,7 +10,7 @@ import {
     readLastSeen,
     threads,
     writeLastSeen,
-} from './index';
+} from './discussions';
 
 function message(id: string, parentId?: string, bodyHtml = `<p>${id}</p>`): DiscussionMessage {
     return { id, parentId, bodyHtml, createdAt: '2026-12-08T10:00:00Z' };

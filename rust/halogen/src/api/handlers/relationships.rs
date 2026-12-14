@@ -43,7 +43,7 @@ pub(crate) async fn store<U: PanelUser>(
     };
     let link = linking(&*manager, &user).await?.ok_or_else(|| laravel::abort(403))?;
     manager
-        .link(&user, link.name(), &keys, &input, panel.database_transactions)
+        .link(&user, link.name(), &keys, &input, panel.writes.database_transactions)
         .await
         .map_err(to_body)?;
     Ok(NoContent.into_response())
@@ -79,7 +79,7 @@ pub(crate) async fn destroy<U: PanelUser>(
         .find(|name| toolbar.iter().chain(&rows).any(|declared| declared == name))
         .ok_or_else(|| laravel::abort(403))?;
     let related = panel.related_resources(&*manager);
-    let transactions = panel.database_transactions;
+    let transactions = panel.writes.database_transactions;
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = match in_toolbar {
