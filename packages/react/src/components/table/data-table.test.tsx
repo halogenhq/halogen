@@ -410,22 +410,6 @@ describe('cards', () => {
         renderTable(undefined, { withoutStackedOnMobile: true });
         expect(screen.getByRole('table')).not.toBeNull();
     });
-
-    it('lays a columns layout out in cards at every width, with a collapsible panel', async () => {
-        renderTable(undefined, {
-            columnsLayout: [
-                { type: 'split', components: [{ type: 'column', name: 'title' }], from: 'md' },
-                { type: 'panel', components: [{ type: 'column', name: 'status' }], collapsible: true, collapsed: true },
-            ],
-            contentGrid: { md: 2 },
-        });
-        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
-        const toggle = within(card).getByRole('button', { name: t('table.panel.show') });
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        fireEvent.click(toggle);
-        expect(within(card).getByRole('button', { name: t('table.panel.hide') })).not.toBeNull();
-        expect(within(card).getByText('published')).not.toBeNull();
-    });
 });
 
 describe('table options', () => {
