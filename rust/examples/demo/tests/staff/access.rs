@@ -2,7 +2,6 @@
 //! The Forge checks. What a role gets of each is the HTTP case `resources/access.json`.
 
 use app::models::User;
-use halogen::testing::prelude::*;
 use halogen::{AbilitySubject, Panel, PanelAbility, PolicyAbility};
 use laravel::testing::prelude::*;
 
