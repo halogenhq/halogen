@@ -1,0 +1,86 @@
+//! Whether a resource's writes run in a database transaction, which the request's or the job's panel
+//! decides at write time, as Filament's pages ask the current panel.
+
+/// Whether the panel of the request or the job wraps its resources' writes in a database
+/// transaction, as [`Panel::database_transactions`](crate::Panel::database_transactions) sets it,
+/// unless `declared`, the resource's `database_transactions = ..`, overrides it. False where the
+/// application has no panel of the users `U`.
+pub async fn database_transactions<U: Send + Sync + 'static>(declared: Option<bool>) -> bool {
+    match declared {
+        Some(enabled) => enabled,
+        None => crate::panel::current::<U>()
+            .await
+            .is_ok_and(|panel| panel.writes.database_transactions),
+    }
+}
+
+/// What a model resource's save writes beside its record's columns, which runs it in a transaction
+/// whatever the panel's setting: a sync or a related record that fails rolls the whole save back,
+/// and the locks of a check last only until the transaction ends.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SaveTransactions {
+    /// The form has a tree, whose check that the record doesn't nest under itself locks rows.
+    pub has_tree: bool,
+    /// The form links records through a `#[belongs_to_many]` field.
+    pub has_links: bool,
+    /// The form has a has-many repeater, whose related records a save writes.
+    pub has_children: bool,
+    /// The resource has `form_locked`, which an update checks again on the locked row.
+    pub has_form_locked: bool,
+}
+
+impl SaveTransactions {
+    /// Whether a create runs in a transaction, where `enabled` tells whether the resource's writes do.
+    pub const fn create(self, enabled: bool) -> bool {
+        enabled || self.has_links || self.has_children
+    }
+
+    /// Whether an update runs in a transaction, where `enabled` tells whether the resource's writes do,
+    /// and `sends_version` whether it carries the version that the edit page read, whose check locks
+    /// the row: without a transaction, two saves from the same version could both pass it.
+    pub const fn update(self, enabled: bool, sends_version: bool) -> bool {
+        self.create(enabled) || sends_version || self.has_tree || self.has_form_locked
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SaveTransactions;
+
+    #[test]
+    fn a_save_follows_the_resources_writes_unless_what_it_writes_needs_a_transaction() {
+        let plain = SaveTransactions::default();
+        assert!(plain.create(true));
+        assert!(plain.update(true, false));
+        assert!(!plain.create(false));
+        assert!(!plain.update(false, false));
+        assert!(plain.update(false, true), "a version check locks the row");
+
+        let tree = SaveTransactions {
+            has_tree: true,
+            ..plain
+        };
+        assert!(!tree.create(false));
+        assert!(tree.update(false, false));
+
+        let locked = SaveTransactions {
+            has_form_locked: true,
+            ..plain
+        };
+        assert!(!locked.create(false));
+        assert!(locked.update(false, false));
+
+        let links = SaveTransactions {
+            has_links: true,
+            ..plain
+        };
+        let children = SaveTransactions {
+            has_children: true,
+            ..plain
+        };
+        for related in [links, children] {
+            assert!(related.create(false));
+            assert!(related.update(false, false));
+        }
+    }
+}

@@ -15,6 +15,7 @@ import (
 
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -450,13 +451,13 @@ func hiddenEntries(ctx context.Context, all []bind.Entry, record any) (map[strin
 	return hidden, nil
 }
 
-// viewEntries gives props, a record's View page, its entries. With an
+// viewEntries gives page, a record's View page, its entries. With an
 // infolist, the record holds its route key, its title attribute and the
 // states of the entries outside lazy sections, the resource prop the
-// infolist as the user sees it on the record, and lazy each lazy section's
-// states as the optional prop lazyEntries.<key>. Without one, the record
-// holds its form's fields and the states of the form's entries.
-func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schema.ResourcesViewProps, lazy inertia.Props) error {
+// infolist as the user sees it on the record, and lazyEntries each lazy
+// section's states as an optional prop under its key. Without one, the
+// record holds its form's fields and the states of the form's entries.
+func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, page *pages.ResourcesView) error {
 	reads, ok := pg.resource.(entryReads)
 	if !ok {
 		return nil
@@ -467,9 +468,9 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schem
 	if err != nil {
 		return err
 	}
-	props.EntryURLs = shown.urls
+	page.EntryURLs = shown.urls
 	if shown.infolist == nil {
-		maps.Copy(props.Record, shown.values)
+		maps.Copy(page.Record, shown.values)
 		return nil
 	}
 	declared, err := pg.resource.Declared(r)
@@ -477,24 +478,24 @@ func (pg *resourcePages[U]) viewEntries(r *web.Request, record any, props *schem
 		return err
 	}
 	declared.Infolist = shown.infolist
-	resourceProp, err := pg.panel.onceSchema(declared)
-	if err != nil {
+	if page.Resource, err = pg.panel.onceSchema(declared); err != nil {
 		return err
 	}
-	lazy["resource"] = resourceProp
 	kept := schema.ResourceRecord{}
 	for _, column := range []string{declared.RecordRouteKeyName, deref(declared.RecordTitleAttribute)} {
-		if value, ok := props.Record[column]; ok && column != "" {
+		if value, ok := page.Record[column]; ok && column != "" {
 			kept[column] = value
 		}
 	}
 	maps.Copy(kept, shown.values)
-	props.Record = kept
+	page.Record = kept
 	// Only the form reads its selects' labels and its file fields' URLs.
-	delete(lazy, "optionLabels")
-	delete(lazy, "fileUrls")
+	page.OptionLabels, page.FileURLs = nil, nil
 	for _, section := range shown.lazy {
-		lazy["lazyEntries."+section] = inertia.Optional(func(ctx context.Context) (schema.EntryStates, error) {
+		if page.LazyEntries == nil {
+			page.LazyEntries = inertia.Props{}
+		}
+		page.LazyEntries[section] = inertia.Optional(func(ctx context.Context) (schema.EntryStates, error) {
 			return reads.lazyEntries(ctx, record, section)
 		})
 	}

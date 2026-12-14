@@ -15,7 +15,7 @@ A product form needs a label, a value and a way to choose a category. Your Rust 
 
 This `form` function takes a `Form<Product>` and returns it with two required fields. Import `Category` as well as `Product` because the select reads its labels from a related model.
 
-::include[../../../rust/examples/shop/src/docs/concepts/schema_and_renderers.rs#concepts/schema-and-renderers/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/src/schema_and_renderers.rs#concepts/schema-and-renderers/1]{meta='title="src/admin/resources/products.rs"'}
 
 `TextInput` binds the SKU to `Product::sku`. Its length limit appears as `maxLength` in the schema. `Select::relationship` binds the stored key to `Product::category_id` and displays `Category::name`. The user searches by name and submits a key.
 

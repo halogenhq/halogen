@@ -18,7 +18,7 @@ Give staff a pending queue above the [orders list](index.md). Count the orders w
 
 In `OrderResource`, `Table::tabs` puts **All** first. Each other tab compares `Order::status` with one `OrderStatus` value. `Icon` supplies the tab symbols and `Color` sets the badge colors.
 
-::include[../../../rust/examples/shop/src/docs/tables/tabs.rs#tables/tabs/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."'}
+::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/1]{meta='title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."'}
 
 Open `?tab=pending` to combine that queue with the current filters and search. Halogen ignores unknown names. Names become sentence-case labels unless you pass text or a catalog key to `Tab::label`. On a nullable column, `Tab::filter` with `None` matches nulls.
 
@@ -32,7 +32,7 @@ A [count limit](large-tables.md#stop-the-count-early) applies to badges too. A c
 
 Import `Is` from `halogen::table` and add this entry to the orders tabs. **To ship** requires a pending or processing order with no shipment time.
 
-::include[../../../rust/examples/shop/src/docs/tables/tabs.rs#tables/tabs/2]
+::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/2]
 
 Every constraint and filter must hold. Alongside `Is::OneOf` and `Is::Null` you can use `NotNull`, `Above`, `AtLeast`, `Below` and `AtMost`.
 
@@ -40,7 +40,7 @@ Every constraint and filter must hold. Alongside `Is::OneOf` and `Is::Null` you 
 
 For an overdue queue, pair `Tab::query("late")` with `#[tab("late")]` on the resource. Boot rejects either half on its own. The tab checks for a missing shipment time. The method keeps open orders placed more than three days ago.
 
-::include[../../../rust/examples/shop/src/docs/tables/tabs.rs#tables/tabs/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/3]{meta='title="src/admin/resources/orders.rs"'}
 
 `late` takes a `Builder<Order>` and a `&User` and returns the restricted builder. The example uses `Timestamp` and `ToSpan` for the cutoff. You can use the user argument for a personal queue.
 
@@ -48,13 +48,13 @@ For an overdue queue, pair `Tab::query("late")` with `#[tab("late")]` on the res
 
 The first tab opens by default. In this `table` function, `Table::default_tab` opens **All** even though **Pending** comes first. An undeclared default fails boot. [Saved views](saved-views.md) keep the selected tab.
 
-::include[../../../rust/examples/shop/src/docs/tables/tabs.rs#tables/tabs/4]{meta='preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."'}
+::include[../../../rust/examples/shop/docs/tables/src/tabs.rs#tables/tabs/4]{meta='preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."'}
 
 ## Test a tab
 
 Create one pending order and one shipped order. This test requests `tab=pending` as a staff member and checks both order numbers against the returned list.
 
-::include[../../../rust/examples/shop/tests/docs/tables/tabs.rs#tables/tabs/5]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables/tests/samples/tabs.rs#tables/tabs/5]{meta='title="tests/orders.rs"'}
 
 For a counted tab, check its entry by name in `tabCounts` under the same scope. [Test tables](../testing/tables.md) covers list requests.
 

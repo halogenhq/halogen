@@ -120,7 +120,7 @@
                         },
                         "itemLabel": "name",
                         "itemNumbers": true,
-                        "truncateItemLabel": false,
+                        "withoutItemLabelTruncation": true,
                         "addActionAlignment": "end",
                         "reorderableWithButtons": true,
                         "requiresDeleteConfirmation": true,
@@ -282,7 +282,7 @@
                 "components": [
                     {
                         "component": "Builder",
-                        "truncateBlockLabel": false,
+                        "withoutBlockLabelTruncation": true,
                         "name": "blocks",
                         "label": "Blocks",
                         "required": false,

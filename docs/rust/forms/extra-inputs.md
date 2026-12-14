@@ -18,7 +18,7 @@ An order form can ask whether to email the customer without adding a column to `
 
 Derive `halogen::Input`, `Serialize` and `Deserialize` on `OrderInput`. Set `input = OrderInput` on `OrderResource`. Its `Form<Order>` can then use `OrderInput::send_confirmation` beside `Order::number` and the customer select.
 
-::include[../../../rust/examples/shop/src/docs/forms/extra_inputs.rs#forms/extra-inputs/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/extra_inputs.rs#forms/extra-inputs/1]{meta='title="src/admin/resources/orders.rs"'}
 
 The toggle starts on and appears only on Create. The resource imports `mail` and `Message` from `laravel::mail`. Its `after_create` queues a message when the user leaves the toggle on and the customer lookup succeeds.
 
@@ -38,7 +38,7 @@ Allow for missing members when expressions or access checks exclude them too. A 
 
 Set `TextInput::confirmed` on the value you want to store. Give the extra member the same name followed by `_confirmation`. In `CustomerResource`, the two inputs bind to `Customer::email` and `CustomerInput::email_confirmation`.
 
-::include[../../../rust/examples/shop/src/docs/forms/extra_inputs.rs#forms/extra-inputs/2]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/extra_inputs.rs#forms/extra-inputs/2]{meta='title="src/admin/resources/customers.rs"'}
 
 A mismatch puts the error on `email` and stops the write. For a password, name the second member `password_confirmation` and use password entry for both fields.
 

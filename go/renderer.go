@@ -1,6 +1,8 @@
 package halogen
 
 import (
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io/fs"
 	"reflect"
@@ -12,42 +14,46 @@ import (
 )
 
 // Renderer draws a panel's pages in the browser from the schema and props
-// that the panel sends: a bundle that a renderer's package embeds, with what
-// the import map and Halogen's generators need to know of it. The
-// application lists the renderer in laravel.Options.Packages, which serves
-// its bundle at /vendor/halogen-<id>/, and a panel chooses it with
-// Panel.Renderer.
+// that the panel sends. The application lists the renderer in
+// laravel.Options.Packages, which serves its bundle at /vendor/halogen-<id>/,
+// and a panel chooses it with Panel.Renderer.
 type Renderer interface {
-	// ID names the renderer, a plain name such as "fixture": its asset
-	// modules' target, and its bundle's vendor namespace, halogen-fixture.
-	ID() string
-	// Package returns its npm package, which a host's theme and asset module
+	// Bundle returns the renderer's built bundle, with what the import map
+	// and Halogen's generators need to know of it.
+	Bundle() RendererBundle
+}
+
+// RendererBundle is a renderer's built bundle, which its package embeds, and
+// what the import map and Halogen's generators need to know of it.
+type RendererBundle struct {
+	// ID names the renderer, a plain name such as "fixture": its bundle's
+	// vendor namespace, halogen-fixture, and the target of its asset modules.
+	ID string
+	// Package is its npm package, which a host's theme and asset module
 	// import, such as @example/fixture-renderer.
-	Package() string
-	// Stylesheet returns the stylesheet that a host's theme imports, a file
-	// of its Package, such as @example/fixture-renderer/app.css.
-	Stylesheet() string
-	// Schema returns the schema version that its bundle renders, the
-	// schema.VersionNumber of the Halogen that built it.
-	Schema() int
-	// Assets returns its built bundle: app.js, app.css, fonts.css, Vite's
-	// manifest.json and an entry of each shared module, Halogen's and its
-	// own, beside the chunks they load.
-	Assets() fs.FS
-	// SharedModules returns its framework's bare specifiers that a host's
-	// asset module imports, beside HalogenModules, and the bundle's entry
-	// that the import map resolves each one to.
-	SharedModules() []SharedModule
-	// Extension returns the file extension of its components and pages,
-	// such as js.
-	Extension() string
-	// Pages returns the directory of its pages' sources as its Vite manifest
-	// keys them, such as src/pages: the page Halogen/Resources/Index is the
+	Package string
+	// Stylesheet is the stylesheet that a host's theme imports, a file of its
+	// Package, such as @example/fixture-renderer/app.css.
+	Stylesheet string
+	// Assets is the built bundle: app.js, app.css, fonts.css, Vite's
+	// manifest.json, version.json with the schema version that
+	// @halogenhq/core built it for, such as {"schema": 1}, and an entry of
+	// each shared module, Halogen's and its own, beside the chunks they load.
+	Assets fs.FS
+	// SharedModules are its framework's bare specifiers that a host's asset
+	// module imports, beside HalogenModules, and the bundle's entry that the
+	// import map resolves each one to.
+	SharedModules []SharedModule
+	// Extension is the file extension of its components and pages, such as
+	// js.
+	Extension string
+	// Pages is the directory of its pages' sources as its Vite manifest keys
+	// them, such as src/pages: the page Halogen/Resources/Index is the
 	// manifest's entry src/pages/Resources/Index.js, which the root view
 	// preloads with the first page.
-	Pages() string
-	// Stubs returns its generator stubs, by the names of StubNames.
-	Stubs() map[string]string
+	Pages string
+	// Stubs are its generator stubs, by the names of StubNames.
+	Stubs map[string]string
 }
 
 // SharedModule is a bare specifier of the panel's import map and the entry
@@ -78,10 +84,58 @@ var StubNames = []string{
 	"theme.css",
 }
 
+// Check returns what keeps the bundle from serving a panel, joined, or nil:
+// an ID that isn't a plain name, no assets, a version.json of another schema
+// version or that doesn't say, a file of the contract or a shared module's
+// entry that the bundle lacks, and a manifest with no entry of app.js.
+// Register refuses a panel whose renderer's bundle fails it, and
+// halogentest.AssertRendererConforms runs it with stricter checks of its own.
+func (b RendererBundle) Check() error {
+	if !bundle.IsPlainName(b.ID) {
+		return fmt.Errorf("the renderer's ID %q isn't a plain name, such as fixture, which its vendor namespace needs", b.ID)
+	}
+	if b.Assets == nil {
+		return fmt.Errorf("the renderer %s's bundle has no assets: build it, and embed the directory that holds it", b.ID)
+	}
+	var problems []error
+	if content, err := fs.ReadFile(b.Assets, bundle.VersionFile); err == nil {
+		var version struct {
+			Schema *int `json:"schema"`
+		}
+		switch err := json.Unmarshal(content, &version); {
+		case err != nil || version.Schema == nil:
+			problems = append(problems, fmt.Errorf("the renderer %s's %s isn't {\"schema\": N}, the schema version that its build writes: rebuild it with the @halogenhq/core of this Halogen", b.ID, bundle.VersionFile))
+		case *version.Schema != schema.VersionNumber:
+			problems = append(problems, fmt.Errorf("the renderer %s was built for schema version %d, but this Halogen's is version %d: update it to a release built for version %d", b.ID, *version.Schema, schema.VersionNumber, schema.VersionNumber))
+		}
+	}
+	var missing []string
+	for _, file := range bundle.Files {
+		if !bundle.HasFile(b.Assets, file) {
+			missing = append(missing, file)
+		}
+	}
+	for _, module := range slices.Concat(HalogenModules, b.SharedModules) {
+		if !bundle.HasFile(b.Assets, module.Entry) {
+			missing = append(missing, module.Entry+", the entry of "+module.Specifier)
+		}
+	}
+	if len(missing) > 0 {
+		problems = append(problems, fmt.Errorf("the renderer %s's bundle has no %s: build it, and embed the directory that holds it", b.ID, strings.Join(missing, ", ")))
+	}
+	if len(problems) == 0 {
+		if _, err := bundle.Read(b.Assets, b.Pages, b.Extension); err != nil {
+			problems = append(problems, fmt.Errorf("the renderer %s: %w", b.ID, err))
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
 // vendorNamespace returns the namespace that the application serves the
-// renderer's bundle under.
-func vendorNamespace(renderer Renderer) string {
-	return "halogen-" + renderer.ID()
+// bundle under.
+func (b RendererBundle) vendorNamespace() string {
+	return "halogen-" + b.ID
 }
 
 // typeName returns the name of value's type without its package or a
@@ -98,37 +152,25 @@ func typeName(value any) string {
 	return kind.Name()
 }
 
-// rendererProblems returns what keeps renderer from serving a panel: an ID
-// that isn't a plain name, another schema version, and a file of the
-// contract or a shared module's entry that its bundle lacks.
-func rendererProblems(renderer Renderer) []error {
-	id, name := renderer.ID(), typeName(renderer)
-	if !bundle.IsPlainName(id) {
-		return []error{fmt.Errorf("the renderer %s's ID %q isn't a plain name, such as fixture, which its vendor namespace needs", name, id)}
+// rendererProblems returns what keeps the panel's renderer from serving it.
+func (p *Panel[U]) rendererProblems() []error {
+	err := p.rendererBundle.Check()
+	if err == nil {
+		return nil
 	}
 	var problems []error
-	if built := renderer.Schema(); built != schema.VersionNumber {
-		problems = append(problems, fmt.Errorf("the renderer %s (%s) was built for schema version %d, but this Halogen's is version %d: update it to a release built for version %d", id, name, built, schema.VersionNumber, schema.VersionNumber))
-	}
-	var missing []string
-	for _, file := range bundle.Files {
-		if !bundle.HasFile(renderer.Assets(), file) {
-			missing = append(missing, file)
-		}
-	}
-	for _, module := range slices.Concat(HalogenModules, renderer.SharedModules()) {
-		if !bundle.HasFile(renderer.Assets(), module.Entry) {
-			missing = append(missing, module.Entry+", the entry of "+module.Specifier)
-		}
-	}
-	if len(missing) > 0 {
-		problems = append(problems, fmt.Errorf("the renderer %s (%s)'s bundle has no %s: build it, and embed the directory that holds it", id, name, strings.Join(missing, ", ")))
-	}
-	if len(problems) == 0 {
-		if _, err := bundle.Read(renderer); err != nil {
-			problems = append(problems, fmt.Errorf("the renderer %s (%s): %w", id, name, err))
-		}
+	for _, problem := range unjoin(err) {
+		problems = append(problems, fmt.Errorf("halogen: the %s panel: %w", p.id, problem))
 	}
 
 	return problems
+}
+
+// unjoin returns the errors that errors.Join joined into err, or err alone.
+func unjoin(err error) []error {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		return joined.Unwrap()
+	}
+
+	return []error{err}
 }

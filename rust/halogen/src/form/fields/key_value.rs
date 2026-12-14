@@ -21,10 +21,10 @@ pub struct KeyValue<M> {
     value_label: Option<String>,
     key_placeholder: Option<String>,
     value_placeholder: Option<String>,
-    addable: bool,
-    deletable: bool,
-    editable_keys: bool,
-    editable_values: bool,
+    without_adding: bool,
+    without_deleting: bool,
+    without_editing_keys: bool,
+    without_editing_values: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -36,10 +36,10 @@ impl<M> std::fmt::Debug for KeyValue<M> {
             .field("value_label", &self.value_label)
             .field("key_placeholder", &self.key_placeholder)
             .field("value_placeholder", &self.value_placeholder)
-            .field("addable", &self.addable)
-            .field("deletable", &self.deletable)
-            .field("editable_keys", &self.editable_keys)
-            .field("editable_values", &self.editable_values)
+            .field("without_adding", &self.without_adding)
+            .field("without_deleting", &self.without_deleting)
+            .field("without_editing_keys", &self.without_editing_keys)
+            .field("without_editing_values", &self.without_editing_values)
             .finish_non_exhaustive()
     }
 }
@@ -60,10 +60,10 @@ impl<M> KeyValue<M> {
             value_label: None,
             key_placeholder: None,
             value_placeholder: None,
-            addable: true,
-            deletable: true,
-            editable_keys: true,
-            editable_values: true,
+            without_adding: false,
+            without_deleting: false,
+            without_editing_keys: false,
+            without_editing_values: false,
             model: PhantomData,
         }
     }
@@ -94,26 +94,26 @@ impl<M> KeyValue<M> {
 
     /// Offers no button that adds a row, so the user edits the rows that are there.
     pub fn without_adding(mut self) -> Self {
-        self.addable = false;
+        self.without_adding = true;
         self
     }
 
     /// Offers no button that deletes a row.
     pub fn without_deleting(mut self) -> Self {
-        self.deletable = false;
+        self.without_deleting = true;
         self
     }
 
     /// Shows the keys of the rows that are there as text the user can't change, as for a fixed set
     /// of properties whose values they fill in.
     pub fn without_editing_keys(mut self) -> Self {
-        self.editable_keys = false;
+        self.without_editing_keys = true;
         self
     }
 
     /// Shows the values as text the user can't change.
     pub fn without_editing_values(mut self) -> Self {
-        self.editable_values = false;
+        self.without_editing_values = true;
         self
     }
 
@@ -124,10 +124,10 @@ impl<M> KeyValue<M> {
             value_label: self.value_label.clone(),
             key_placeholder: self.key_placeholder.clone(),
             value_placeholder: self.value_placeholder.clone(),
-            addable: self.addable,
-            deletable: self.deletable,
-            editable_keys: self.editable_keys,
-            editable_values: self.editable_values,
+            without_adding: self.without_adding,
+            without_deleting: self.without_deleting,
+            without_editing_keys: self.without_editing_keys,
+            without_editing_values: self.without_editing_values,
         }
     }
 }
@@ -169,8 +169,13 @@ mod tests {
             .without_editing_keys()
             .without_editing_values();
         let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&fixed)).unwrap();
-        for lock in ["addable", "deletable", "editableKeys", "editableValues"] {
-            assert_eq!(schema[lock], json!(false), "{lock}");
+        for lock in [
+            "withoutAdding",
+            "withoutDeleting",
+            "withoutEditingKeys",
+            "withoutEditingValues",
+        ] {
+            assert_eq!(schema[lock], json!(true), "{lock}");
         }
     }
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
 	"go.laravel.com/urls"
@@ -18,6 +19,7 @@ import (
 	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -303,7 +305,7 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 		provider = enabled[0]
 	}
 	state := p.mfa.State(user)
-	props := schema.AuthMultiFactorChallengeProps{
+	props := pages.AuthMultiFactorChallenge{
 		Provider: provider, IsLoggedIn: logged, HasRecovery: state.App != nil && state.App.IsEnabled && state.App.RecoveryCodesRemaining > 0,
 		URL: urls.To(r, p.path+challengePath), LoginURL: p.loginURL(r), ResendURL: schema.Null[string](),
 	}
@@ -332,7 +334,7 @@ func (p *Panel[U]) showChallenge(r *web.Request, user *U, enabled []string, logg
 		}
 		props.ResendURL = schema.NewNullable(props.URL + "/codes")
 	}
-	return render(string(schema.PageComponentAuthMultiFactorChallenge), props, nil)
+	return inertia.RenderPage(props)
 }
 
 // factorChallenge returns the challenge of user on the panel, in the

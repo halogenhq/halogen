@@ -18,7 +18,7 @@ Call `index` for the list, `create` for Create, `edit` for Edit and `show` for V
 
 The first test searches for `87301`, a number that no seeded order has, and finds that order alone, without `20417`. Then it opens the order's Edit page.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/1]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/1]{meta='title="tests/orders.rs"'}
 
 Cloning the panel before setting the search keeps that query off the Edit request. The list assertion checks the number column, count and both keys. The Edit assertion checks the component, field and pending status.
 
@@ -52,7 +52,7 @@ The report skips large shared props. Follow a redirect before checking the desti
 
 Build `FormData` with the model's columns. Create Mai as an admin, find her by email and use her ID for the remaining requests. The delete runs `halogen::action::DeleteAction` with empty input.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/3]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/3]{meta='title="tests/customers.rs"'}
 
 `edit_of` fills the form as the Edit page opens it, with the name, email and country that a save requires, and the rename changes the name on it. Use `_section` for a section save, `autosave` for a background save without a success toast and `_another` for another create.
 
@@ -62,7 +62,7 @@ Check the redirects against the user's access and the resource's settings. This 
 
 Categories open in a modal on the list. Expect `?edit=<key>` for Edit or `?create=1` for Create. The example creates **Turntables**, a category that the seed doesn't hold, and renames it **Record players**.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/4]{meta='title="tests/categories.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/4]{meta='title="tests/categories.rs"'}
 
 Check the modal's name at `recordModal.record.name` on Index. Submit both the name and slug, set the list as the referring page and follow the redirect back to it.
 
@@ -70,7 +70,7 @@ Check the modal's name at `recordModal.record.name` on Index. Submit both the na
 
 Send a blank email twice. The first request expects a JSON response with status `422` and an error on `email`. The second uses `submitted_from` to check the redirect back to Create.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/5]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/5]{meta='title="tests/customers.rs"'}
 
 Carry the redirect cookies into the next visit. Check the error on `Customer::email`. Supply a valid country if email should be the only error. To check the JSON error contract as well, use `assert_halogen_invalid(&["email"])`.
 
@@ -82,7 +82,7 @@ The category test calls `assert_notified` to find **Category saved** with `Statu
 
 Keep the version you read from Edit. Change the shipping country from Vietnam to Japan in another write. Submit Thailand with the original version.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/6]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/6]{meta='title="tests/orders.rs"'}
 
 The second write must change the [record version](../resources/stale-saves.md). Follow the redirect and check for Japan at `conflict.theirs.shipping_country`. Fetch the order again to verify that the stale request left the stored country intact.
 
@@ -90,7 +90,7 @@ The second write must change the [record version](../resources/stale-saves.md). 
 
 Pass the order number to `show::<OrderResource>`. When choosing a fixture outside the seed, use that number in the entry assertion too.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/7]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/7]{meta='title="tests/orders.rs"'}
 
 Check the number's state, the shipment time entry and the visible `EditAction`. For a hidden entry, `assert_infolist_entry_hidden` also accepts an entry absent from the user's schema. Check access to the record in a separate request.
 
@@ -112,7 +112,7 @@ Visit an item through the wrong order and check for `404`. To verify the parent'
 
 Build the Create URL inside the panel's `scope`. Halogen uses that scope to resolve the panel and tenant. Pass the customer to `OrderResource::create_url_with` through `Order::customer_id` and open the link as staff.
 
-::include[../../../rust/examples/shop/tests/docs/testing/resources.rs#testing/resources/8]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/resources.rs#testing/resources/8]{meta='title="tests/orders.rs"'}
 
 Check the initial customer selection on Create. The server still checks the customer's key when the user submits the form.
 

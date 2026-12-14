@@ -11,16 +11,18 @@ import {
     type ResourceRecord,
     type TableQuery,
 } from '@halogenhq/core';
-import type {
-    ActionScene,
-    CustomPageScene,
-    FormScene,
-    ListScene,
-    MenuScene,
-    NotificationScene,
-    ResourcePageScene,
-    Scene,
-} from '@halogenhq/conformance';
+import {
+    isScene,
+    sceneKind,
+    type ActionScene,
+    type CustomPageScene,
+    type FormScene,
+    type ListScene,
+    type MenuScene,
+    type NotificationScene,
+    type ResourcePageScene,
+    type Scene,
+} from '@halogenhq/conformance/scene';
 import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Loading, Suspense } from '@/components/suspense';
@@ -82,28 +84,29 @@ export function scenePage(scene: Scene): ScenePage {
         sidebar: {},
     };
     const page: ScenePage = { url: '/admin', props: { panel, auth: { user: null }, translations } };
-    if ('form' in scene && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
-    if ('actions' in scene || 'resourcePage' in scene || 'dashboard' in scene) {
+    if (['action', 'resourcePage', 'dashboard'].includes(sceneKind(scene))) {
         page.props.panel = { ...panel, withoutNavigation: true, withoutTopbar: true, sidebar: { collapsible: 'none' } };
     }
-    if ('resourcePage' in scene) {
+    if (isScene(scene, 'form') && scene.props?.aiAccess) page.props.aiAccess = scene.props.aiAccess;
+    if (isScene(scene, 'resourcePage')) {
         page.url = `/admin/${scene.resource.slug}`;
         Object.assign(page.props, resourcePageProps(scene));
-    } else if ('records' in scene) {
+    }
+    if (isScene(scene, 'list')) {
         page.props.savedViews = scene.props?.savedViews ?? null;
         if (scene.resource.table.headerActions.length > 0) page.props[managerProp('posts')] = listProps(scene).manager;
     }
-    if ('dashboard' in scene) {
+    if (isScene(scene, 'dashboard')) {
         page.url = scene.dashboard.url;
         Object.assign(page.props, { dashboard: scene.dashboard, filters: {}, filterErrors: {}, optionLabels: null });
     }
-    if ('data' in scene) {
+    if (isScene(scene, 'widgets') || isScene(scene, 'dashboard')) {
         for (const [name, data] of Object.entries(scene.data)) page.props[`widget:${name}`] = data;
     }
-    if ('menu' in scene) Object.assign(page.props, menuProps(scene, page.props.panel as typeof panel));
-    const renderHooks = 'renderHooks' in scene ? scene.renderHooks : 'props' in scene && scene.props?.renderHooks;
+    if (isScene(scene, 'menu')) Object.assign(page.props, menuProps(scene, page.props.panel as typeof panel));
+    const renderHooks = isScene(scene, 'renderHook') ? scene.renderHooks : 'props' in scene && scene.props?.renderHooks;
     if (renderHooks) page.props.panel = { ...(page.props.panel as typeof panel), renderHooks };
-    if ('page' in scene) page.url = scene.page.url;
+    if (isScene(scene, 'customPage')) page.url = scene.page.url;
     return page;
 }
 
@@ -123,12 +126,12 @@ function shownAction(view?: ActionView) {
 
 /** Draws `scene` on the page that `scenePage` gives it. */
 export function SceneView({ scene }: { scene: Scene }) {
-    if ('toasts' in scene) return <Toasts scene={scene} />;
-    if ('menu' in scene) return <Menu scene={scene} />;
-    if ('actions' in scene) return <ActionPage scene={scene} />;
-    if ('resourcePage' in scene) return <ResourcePage scene={scene} />;
-    if ('form' in scene) return <FormPage scene={scene} />;
-    if ('infolist' in scene) {
+    if (isScene(scene, 'notification')) return <Toasts scene={scene} />;
+    if (isScene(scene, 'menu')) return <Menu scene={scene} />;
+    if (isScene(scene, 'action')) return <ActionPage scene={scene} />;
+    if (isScene(scene, 'resourcePage')) return <ResourcePage scene={scene} />;
+    if (isScene(scene, 'form')) return <FormPage scene={scene} />;
+    if (isScene(scene, 'infolist')) {
         return (
             <InfolistRenderer
                 infolist={scene.infolist}
@@ -139,10 +142,10 @@ export function SceneView({ scene }: { scene: Scene }) {
             />
         );
     }
-    if ('resource' in scene) return <ListPage scene={scene} />;
-    if ('widgets' in scene) return <Widgets widgets={scene.widgets} />;
-    if ('dashboard' in scene) return <DashboardView />;
-    if ('renderHooks' in scene) return <RenderHook hook={scene.hook} />;
+    if (isScene(scene, 'list')) return <ListPage scene={scene} />;
+    if (isScene(scene, 'widgets')) return <Widgets widgets={scene.widgets} />;
+    if (isScene(scene, 'dashboard')) return <DashboardView />;
+    if (isScene(scene, 'renderHook')) return <RenderHook hook={scene.hook} />;
     return <CustomPage scene={scene} />;
 }
 
@@ -215,12 +218,12 @@ function listProps({ resource, records, props }: ListScene) {
     );
     const bulkActions: BulkActionNames = each(() =>
         actionsOf(resource.table.toolbarActions)
-            .filter((action) => !action.isResourceAction)
+            .filter((action) => !action.resourceAction)
             .map((action) => action.name),
     );
     const toolbarStates = Object.fromEntries(
         actionsOf(resource.table.toolbarActions)
-            .filter((action) => action.isResourceAction)
+            .filter((action) => action.resourceAction)
             .map((action) => [action.name, {}]),
     );
     const query: TableQuery = {

@@ -1,4 +1,5 @@
 import {
+    isObject,
     errorId,
     initialValues,
     MAX_WIDTHS,
@@ -65,8 +66,8 @@ type Props = FieldProps<Builder> & {
  * blocks, where it adds the block picked. The picker shows each type's icon, under its group's heading, in the
  * builder's `blockPickerColumns` and up to its `blockPickerWidth`, filters them as the user types when `searchable`,
  * and no longer offers a type once the list holds its `maxItems`. A block's heading is its type's label and, unless
- * `blockNumbers` is off, its position, after its type's icon with `blockIcons`, on one line unless
- * `truncateBlockLabel` is off. With `blockPreviews`, a block shows its values as a View page would until the user
+ * `withoutBlockNumbers` is set, its position, after its type's icon with `blockIcons`, on one line unless
+ * `withoutBlockLabelTruncation` is set. With `blockPreviews`, a block shows its values as a View page would until the user
  * edits it. A block's fields evaluate their conditions over its `data`, and show the server's errors under their
  * path, such as `content.1.data.title`. A block of a type that the builder doesn't declare shows no fields.
  */
@@ -100,7 +101,7 @@ export function BuilderField(props: Props) {
     const addLabel = addActionLabel ?? t('forms.fields.repeater.add', { label });
     const nameOf = (item: Block) => blocks.find(({ name }) => name === item.type)?.label ?? String(item.type ?? '');
     const headingOf = (index: number) =>
-        component.blockNumbers === false
+        component.withoutBlockNumbers
             ? nameOf(items[index])
             : t('forms.fields.builder.item', { label: nameOf(items[index]), position: index + 1 });
     /** What adds a block at `index`: `trigger` showing `face`, which adds the one type, or opens the picker. */
@@ -125,12 +126,12 @@ export function BuilderField(props: Props) {
                 const path = `${component.name}.${index}`;
                 const block = blocks.find(({ name }) => name === item.type);
                 const heading = headingOf(index);
-                const data = isItem(item.data) ? item.data : {};
+                const data = isObject(item.data) ? item.data : {};
                 const invalid = Object.keys(store.errors).some((name) => name === path || name.startsWith(`${path}.`));
                 // A block that fails validation shows its form, where its errors are.
                 const previewing = !!component.blockPreviews && !editing.has(key) && !invalid;
                 const siblings = items.flatMap((other, at) =>
-                    at !== index && other.type === item.type && isItem(other.data) ? [other.data] : [],
+                    at !== index && other.type === item.type && isObject(other.data) ? [other.data] : [],
                 );
                 const blockStore =
                     block &&
@@ -158,7 +159,7 @@ export function BuilderField(props: Props) {
                             }
                             collapsible={!!component.collapsible}
                             collapsed={!!component.collapsed && initial.has(key)}
-                            truncate={component.truncateBlockLabel !== false}
+                            truncate={!component.withoutBlockLabelTruncation}
                             invalid={invalid}
                             error={store.errors[path]}
                             errorId={errorId(`${id}.${index}`)}
@@ -371,8 +372,4 @@ export function blockGroups(blocks: BuilderBlock[]): { heading?: string; blocks:
         group.blocks.push(block);
     }
     return groups.filter((group) => group.blocks.length > 0);
-}
-
-function isItem(value: unknown): value is Item {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

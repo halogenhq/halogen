@@ -24,7 +24,7 @@ fn opens(notification: &halogen::schema::Notification, post: &Post) -> bool {
             .url
             .as_deref()
             .is_some_and(|url| url.ends_with(&edit))
-        && notification.actions[0].should_mark_as_read
+        && notification.actions[0].mark_as_read
 }
 
 #[laravel::test]
@@ -226,7 +226,7 @@ fn reviews(notification: &halogen::schema::Notification, post: &Post) -> bool {
     notification.actions.get(1).is_some_and(|action| {
         action.label == "Review now"
             && action.url.as_deref().is_some_and(|url| url.ends_with(&review))
-            && action.should_mark_as_read
+            && action.mark_as_read
     })
 }
 

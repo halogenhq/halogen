@@ -2,6 +2,9 @@ import type { FormDataConvertible, UseFormSubmitOptions } from '@inertiajs/core'
 import { isBuiltin, isContent, isCustomField, isCustomLayout, isEntry, isLayout, type FormField } from './components';
 import { derive, derivedFrom } from './derive';
 import { resolveFields, type FieldState } from './expr';
+import { readDigits } from './format';
+import { isObject, sameJson } from './json';
+import { isBlankText } from './whitespace';
 import type {
     ColorPicker,
     Component,
@@ -212,8 +215,8 @@ export function mergeConflict(
         if (their === undefined) continue;
         merged.base[field.name] = their;
         const [was, own] = [base[field.name], mine[field.name]];
-        if (same(their, was) || same(their, own)) continue;
-        if (same(own, was)) {
+        if (sameJson(their, was) || sameJson(their, own)) continue;
+        if (sameJson(own, was)) {
             merged.values[field.name] = their;
         } else {
             merged.conflicts.push({ field, mine: own, theirs: their });
@@ -244,11 +247,11 @@ export function mergeSaved(
         const their = initialValue(field, theirs[field.name]);
         if (their === undefined) continue;
         const [was, then, now] = [base[field.name], snapshot[field.name], latest[field.name]];
-        if (same(their, was)) continue;
-        if (same(then, was) && same(now, then)) {
+        if (sameJson(their, was)) continue;
+        if (sameJson(then, was) && sameJson(now, then)) {
             merged.base[field.name] = their;
             merged.values[field.name] = their;
-        } else if (same(now, their)) {
+        } else if (sameJson(now, their)) {
             merged.base[field.name] = their;
         } else {
             merged.conflicts.push({ field, mine: now, theirs: their });
@@ -287,7 +290,7 @@ export function keepEdits(
 ): FormStoreValues {
     const merged = mergeConflict(fields, base, latest, saved).values;
     for (const name of only) {
-        if (name in values && same(latest[name], mine[name])) merged[name] = values[name];
+        if (name in values && sameJson(latest[name], mine[name])) merged[name] = values[name];
     }
     return merged;
 }
@@ -304,14 +307,9 @@ export function keepLater(
 ): FormStoreValues {
     const kept = { ...saved };
     for (const { name } of fields) {
-        if (name in latest && !same(latest[name], mine[name])) kept[name] = latest[name];
+        if (name in latest && !sameJson(latest[name], mine[name])) kept[name] = latest[name];
     }
     return kept;
-}
-
-/** Whether two values are the same JSON. */
-function same(a: unknown, b: unknown) {
-    return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /**
@@ -497,7 +495,7 @@ export function followers(fields: FormField[], values: FormStoreValues): Set<str
             .filter(
                 (field) =>
                     field.deriveFrom &&
-                    same(
+                    sameJson(
                         initialValue(field, derive(field.deriveFrom.using, values[field.deriveFrom.field], values)),
                         values[field.name],
                     ),
@@ -605,7 +603,7 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
         case 'TextInput':
             if (component.type === 'number') {
                 if (typeof value === 'number') return value;
-                return typeof value === 'string' ? numberValue(value) : null;
+                return typeof value === 'string' ? readDigits(value) : null;
             }
             return textValue(component, component.type === 'password' || value == null ? '' : String(value));
         case 'Textarea':
@@ -674,24 +672,9 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
     }
 }
 
-function isObject(value: unknown): value is Record<string, FormDataConvertible> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /** The value of a text: `null` for an empty text of a nullable column, so that clearing it stores no value. */
 export function textValue(component: TextInput | Textarea | ColorPicker | OneTimeCodeInput, text: string) {
     return component.nullable && text === '' ? null : text;
-}
-
-/**
- * The value of a number input's text: a number, or `null` when it is empty. Text that isn't a number, or an integer
- * that a double can't hold exactly, stays as typed, so that the server checks or decodes it exactly.
- */
-export function numberValue(text: string): number | string | null {
-    const trimmed = text.trim();
-    if (trimmed === '') return null;
-    const number = Number(trimmed);
-    return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number)) ? number : text;
 }
 
 /**
@@ -715,7 +698,7 @@ export function chosenOptionLabel(
  */
 export function siblingChoices(values: unknown[], own: unknown): string[] {
     const keys = (value: unknown) =>
-        (Array.isArray(value) ? value : [value]).map(optionKey).filter((key) => key !== '');
+        (Array.isArray(value) ? value : [value]).map(optionKey).filter((key) => !isBlankText(key));
     const mine = new Set(keys(own));
     return [...new Set(values.flatMap(keys))].filter((key) => !mine.has(key));
 }

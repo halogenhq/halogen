@@ -16,7 +16,7 @@ Connect your [broadcasting panel](../realtime/set-up.md) to Reverb and verify th
 
 Call `broadcasting()` on the panel that serves the live pages. This `panel()` function uses `AdminPolicy::view_panel` and the React renderer.
 
-::include[../../../rust/examples/shop/src/docs/deployment/realtime.rs#deployment/realtime/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/deployment/src/realtime.rs#deployment/realtime/1]{meta='title="src/admin/mod.rs"'}
 
 The panel supplies connection metadata to the browser. Configure the publishing connection and a worker to deliver the events.
 

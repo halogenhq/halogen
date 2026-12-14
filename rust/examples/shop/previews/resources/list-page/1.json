@@ -96,7 +96,7 @@
             "icon": "circle-x",
             "requiresConfirmation": true,
             "modalWidth": "md",
-            "isResourceAction": true
+            "resourceAction": true
         }
     ],
     "props": {

@@ -18,7 +18,7 @@ Hide archived products from staff across the panel, including at bookmarked reco
 
 In `ProductResource::query`, use `Builder::when` to exclude `ProductStatus::Archived` for anyone who isn't an admin. Return the builder without running it.
 
-::include[../../../rust/examples/shop/src/docs/resources/scoping.rs#resources/scoping/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/scoping.rs#resources/scoping/1]{meta='title="src/admin/resources/products.rs"'}
 
 This synchronous hook receives the tenant's query on a tenant panel. Keep that builder so the tenant restriction survives. A staff member who opens an archived product gets `404`.
 
@@ -32,7 +32,7 @@ The related resource scopes relationship options, manager rows, attach pickers a
 
 Count products with fewer than ten units by starting with `ProductResource::scoped_query(user)?`. The `running_out` helper then adds the stock condition and awaits the count.
 
-::include[../../../rust/examples/shop/src/docs/resources/scoping.rs#resources/scoping/2]{meta='title="src/admin/stock.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/scoping.rs#resources/scoping/2]{meta='title="src/admin/stock.rs"'}
 
 `Product::query()` starts outside the resource. Calling the hook directly adds only its own predicate. The resource helper also applies tenant ownership and excludes trashed rows. In a tenant panel, jobs and commands must identify a tenant before calling it.
 

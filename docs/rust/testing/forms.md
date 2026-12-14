@@ -16,7 +16,7 @@ Test a form as the user who fills it out. Open the [resource page](resources.md)
 
 Visit Create as an admin. Shop's product form should include the SKU and category fields and show the featured toggle. Check the SKU's rules on the field itself.
 
-::include[../../../rust/examples/shop/tests/docs/testing/forms.rs#testing/forms/1]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/forms.rs#testing/forms/1]{meta='title="tests/products.rs"'}
 
 `form_field("sku")` returns the field props. The test reads `required` and `maxLength` to check the 32-character limit. Check initial values on Create and stored values on Edit.
 
@@ -36,7 +36,7 @@ A denied write returns `403`. A missing hook, missing field or unreachable recor
 
 Create Mai and Sam with `create!`. As staff, search for `mai` on the order form's `customer_id` select. The test imports `SelectOption` from `halogen::schema` to compare the full result with one option.
 
-::include[../../../rust/examples/shop/tests/docs/testing/forms.rs#testing/forms/2]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/forms.rs#testing/forms/2]{meta='title="tests/orders.rs"'}
 
 The value is Mai's ID as a string. The label is her name. Both the related resource's scope and the tenant restrict the choices.
 
@@ -52,7 +52,7 @@ Check the related resource's policy, validation and hooks. A successful submissi
 
 Fake the public disk. Upload an 800 by 800 image from `Attachment::fake_image` with `edit_upload`. Use the product slug in both requests and carry the upload cookies into the save.
 
-::include[../../../rust/examples/shop/tests/docs/testing/forms.rs#testing/forms/3]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/forms.rs#testing/forms/3]{meta='title="tests/products.rs"'}
 
 `assert_upload_token()` supplies the token for the `laravel::db::Json` list. The example sends the images field alone. For Shop's full Edit form, include the product's name, slug, SKU, price and category in the update too. After saving, read the stored path, check its `products/` prefix and look for the file on the fake disk.
 

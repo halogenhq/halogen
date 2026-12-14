@@ -49,7 +49,7 @@ pub struct DateTimePicker<M, V> {
     /// The steps of the time, which the steps' rule shares, as the picker's later modifiers set them
     /// too.
     steps: Arc<Steps>,
-    close_on_date_selection: Option<bool>,
+    without_closing_on_date_selection: bool,
     default_focused_date: Option<civil::Date>,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -62,7 +62,10 @@ impl<M, V> std::fmt::Debug for DateTimePicker<M, V> {
             .field("without_timezone", &self.without_timezone)
             .field("seconds", &self.seconds)
             .field("native", &self.native)
-            .field("close_on_date_selection", &self.close_on_date_selection)
+            .field(
+                "without_closing_on_date_selection",
+                &self.without_closing_on_date_selection,
+            )
             .finish_non_exhaustive()
     }
 }
@@ -118,7 +121,7 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
             first_day_of_week: None,
             disabled_dates: Vec::new(),
             steps: Arc::default(),
-            close_on_date_selection: None,
+            without_closing_on_date_selection: false,
             default_focused_date: None,
             model: PhantomData,
         }
@@ -348,7 +351,7 @@ impl<M, V> DateTimePicker<M, V> {
     /// Keeps the calendar open once a date is picked, where picking a date closes it by default: the
     /// time has an input of its own beside the date's, so the calendar has nothing more to pick.
     pub fn without_closing_on_date_selection(mut self) -> Self {
-        self.close_on_date_selection = Some(false);
+        self.without_closing_on_date_selection = true;
         self
     }
 
@@ -394,7 +397,7 @@ impl<M, V> DateTimePicker<M, V> {
             hours_step: self.steps.get(Unit::Hours),
             minutes_step: self.steps.get(Unit::Minutes),
             seconds_step: self.steps.get(Unit::Seconds),
-            close_on_date_selection: self.close_on_date_selection,
+            without_closing_on_date_selection: self.without_closing_on_date_selection,
             default_focused_date: self.default_focused_date.map(|date| date.to_string()),
         }
     }
@@ -1059,7 +1062,7 @@ mod tests {
             (&picker["native"], &picker["firstDayOfWeek"]),
             (&json!(true), &json!(1))
         );
-        assert_eq!(picker["closeOnDateSelection"], json!(false));
+        assert_eq!(picker["withoutClosingOnDateSelection"], json!(true));
         assert_eq!(picker["defaultFocusedDate"], json!("2026-09-01"));
         let plain = schema(DateTimePicker::new(Post::PUBLISHED_AT));
         for absent in [
@@ -1067,7 +1070,7 @@ mod tests {
             "firstDayOfWeek",
             "disabledDates",
             "minutesStep",
-            "closeOnDateSelection",
+            "withoutClosingOnDateSelection",
         ] {
             assert!(plain.get(absent).is_none(), "{absent}");
         }

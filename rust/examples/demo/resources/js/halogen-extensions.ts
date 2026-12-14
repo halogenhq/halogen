@@ -1,6 +1,7 @@
 // The demo's asset module (`Panel::asset_module`), which registers its components and its page with the panel.
-// `npm run build:halogen` builds it into `public/build/halogen-extensions.js` with the panel's modules left external
-// (`vite.halogen.config.ts`), and the page's import map resolves `@halogenhq/core/registry` to the panel's own registry.
+// `npm run build:halogen` builds it into `public/build/halogen-extensions/extensions.js`, with its Vite manifest and the
+// panel's modules left external (`vite.halogen.config.ts`), and the page's import map resolves
+// `@halogenhq/core/registry` to the panel's own registry.
 // Its registrations import nothing of a framework: each component and page goes by its loader, which the panel's
 // renderer loads the first time a page shows it. The components are typed by the `.schema.d.ts` files that
 // `npm run types:halogen` generates from the `.schema.json` beside them, and their utilities are in the demo's theme,

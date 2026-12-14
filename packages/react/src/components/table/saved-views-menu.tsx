@@ -1,4 +1,4 @@
-import { colorClass, type SavedView, type SavedViews, type TableLayout } from '@halogenhq/core';
+import { isBlankText, colorClass, type SavedView, type SavedViews, type TableLayout } from '@halogenhq/core';
 import { activeView, savedViewsUrl, viewGroups, viewQuery, viewUrl, type SavedViewBody } from '@halogenhq/core/table';
 import { router, usePage } from '@inertiajs/react';
 import { LoaderCircleIcon } from 'lucide-react';
@@ -239,7 +239,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
-        if (!name.trim() || requesting || processing) return;
+        if (isBlankText(name) || requesting || processing) return;
         setProcessing(true);
         const failed = await onSubmit(renaming ? { name } : { name, isDefault, shared: canShare && shared });
         setProcessing(false);
@@ -316,7 +316,7 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         <Button
                             type="submit"
                             className={cn('h-control', colorClass('primary', 'solid'))}
-                            disabled={!name.trim() || requesting || processing}
+                            disabled={isBlankText(name) || requesting || processing}
                             aria-busy={processing || undefined}
                         >
                             {processing && <LoaderCircleIcon className="animate-spin" />}

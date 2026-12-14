@@ -53,7 +53,7 @@ type navigationTarget struct {
 // in the panel's order: the resources, the dashboards, the pages and the
 // custom pages, each cluster's in place of its first member's, and no
 // nested resource's, which its parent record's pages lead to.
-func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []PanelPage[U], customPages []*RegisteredPage[U]) []navigationTarget {
+func (s *panelShell[U]) targets(base string, resources []AnyResource, pages []PanelPage[U], customPages []*CustomPage[U]) []navigationTarget {
 	var targets []navigationTarget
 	var clusters []*Cluster
 	// clustered adds, in place of a member's item, its cluster's, once.

@@ -20,7 +20,7 @@ Set `Panel::brand_name` for the browser title and the logo's accessible label. I
 
 This version uses the application name. It imports `ThemeColor` for the browser chrome and `Colors` for the panel accent.
 
-::include[../../../rust/examples/shop/src/docs/panels/branding.rs#panels/branding/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/1]{meta='title="src/admin/mod.rs"'}
 
 | Method | Default | Where users see it |
 |---|---|---|
@@ -41,7 +41,7 @@ Shop sets the logo height to `1.75rem` and uses a separate mark on the icon rail
 
 Use `Font` to pair each family with its stylesheet. Shop uses Lexend for text and IBM Plex Mono for code.
 
-::include[../../../rust/examples/shop/src/docs/panels/branding.rs#panels/branding/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/2]{meta='title="src/admin/mod.rs"'}
 
 Use `serif_font` for serif text. Omit `url` for fonts supplied by the system or your [theme](../extending/themes.md). Each family keeps system fallbacks. Empty or invalid family names panic during construction. Allow external stylesheets, fonts and images in the [Content Security Policy](../deployment/csp.md).
 
@@ -49,7 +49,7 @@ Use `serif_font` for serif text. Omit `url` for fonts supplied by the system or 
 
 Shop pairs a dark starting theme with compact controls. Import `ThemeMode` and `Density` from `halogen` to set both on the same builder.
 
-::include[../../../rust/examples/shop/src/docs/panels/branding.rs#panels/branding/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/3]{meta='title="src/admin/mod.rs"'}
 
 The default is `ThemeMode::System`. Users can select **Light**, **Dark** or **System** in the user menu. Call `without_theme_switcher()` to hide the choice. Use `without_dark_mode()` to require light mode or `force_dark_mode()` to require dark mode.
 

@@ -646,7 +646,7 @@ impl TableQuery {
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
     ///   `filter[]`, which sets none.
-    pub fn with_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
+    pub fn apply_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
         let by_relevance = table.search_mode.orders_by_relevance()
             && self.search.as_deref().is_some_and(|search| !search.trim().is_empty());
         if self.sort.is_empty() && !by_relevance {

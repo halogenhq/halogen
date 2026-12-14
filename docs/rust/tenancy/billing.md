@@ -25,7 +25,7 @@ Implement `BillingProvider<Store>` on `Subscriptions`. The async `billing` metho
 
 Import `crate::billing::Subscriptions` in the panel module. Register the provider after `tenant::<Store>()` and call `requires_tenant_subscription()` to apply the check by default.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/billing.rs#tenancy/billing/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/billing.rs#tenancy/billing/2]{meta='title="src/admin/mod.rs"'}
 
 The [tenant menu](tenant-pages.md#switch-tenants-from-the-tenant-menu) links **Billing** to `{panel}/{tenant}/billing`. Change the last segment with `tenant_billing_route_slug`. Inertia follows the portal redirect with a full document visit.
 
@@ -39,7 +39,7 @@ Billing, logout, account routes, the user and store profiles and tenant menu act
 
 Keep Categories open to unsubscribed stores with `requires_tenant_subscription = false`. The simple resource also declares `without_tenant_scope` to share category records across stores. Its form and table both use `Category::name`.
 
-::include[../../../rust/examples/shop/src/docs/tenancy/billing.rs#tenancy/billing/3]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/tenancy/src/billing.rs#tenancy/billing/3]{meta='title="src/admin/resources/categories.rs"'}
 
 Set the argument to `true` to require a subscription when the panel default leaves access open. Schema pages take the same argument. Custom pages set `REQUIRES_TENANT_SUBSCRIPTION`. Record pages follow their resource.
 

@@ -33,7 +33,7 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
     let table = table(&panel, &*log.store, &user).await?;
     let schema_table = table.to_schema();
     let query_string = request.uri().query().unwrap_or_default();
-    let query = TableQuery::parse(query_string).with_defaults(&schema_table, query_string);
+    let query = TableQuery::parse(query_string).apply_defaults(&schema_table, query_string);
     let asked = SourceQuery::new(&table, &query);
     let source = ActivitySource {
         panel: panel.erased(),

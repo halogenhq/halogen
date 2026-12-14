@@ -18,13 +18,13 @@ Choose the point in the [value lifecycle](form-state.md) where a change belongs.
 
 Use `TextInput::derive_from` to suggest a slug as the user enters a product name. `ProductResource` imports `Derive` from `halogen::form`. It checks the resulting slug for presence, length and uniqueness.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/1]{meta='title="src/admin/resources/products.rs"'}
 
 `Derive::Slug` lowercases text and joins word runs with dashes. It keeps letters, marks and digits across scripts, so `Café Crème` gives `café-crème`. Text inputs and textareas also support `Copy`, `Lowercase`, `Uppercase` and `Trim`. These run in the browser.
 
 For several sources, use `derive_from_template`. The `Form<ListingInput>` below adds the destination. Include inputs for `brand` and `name` alongside it. Their tuple order puts the brand first.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/2]{meta='title="src/admin/resources/products.rs"'}
 
 Supply one `{}` per source. Escape literal braces with `{{` and `}}`. A count mismatch stops boot.
 
@@ -32,7 +32,7 @@ Supply one `{}` per source. Escape literal braces with `{{` and `}}`. A count mi
 
 Text inputs, textareas and tags trim by default. Halogen removes listed characters first. On `Customer::phone`, parentheses, dashes and spaces disappear before the 32-character check.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/3]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/3]{meta='title="src/admin/resources/customers.rs"'}
 
 A field can override the panel's trim setting. Passwords retain spaces.
 
@@ -40,13 +40,13 @@ A field can override the panel's trim setting. Passwords retain spaces.
 
 `TextInput::dehydrate_state_with` takes and returns `halogen::json::Value`. This email callback lowercases a string before the uniqueness check. Other JSON values pass through for the field to check.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/4]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/4]{meta='title="src/admin/resources/customers.rs"'}
 
 ## Change the value before it's written
 
 For a change that should follow validation, use `mutate_dehydrated_state_with`. This customer form checks the name's length before it joins words with a single space.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/5]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/5]{meta='title="src/admin/resources/customers.rs"'}
 
 The callback receives a decoded `String`. Its result goes to the model setter, or to resource hooks for an extra input. Keep changes that could invalidate a rule before validation.
 
@@ -54,13 +54,13 @@ The callback receives a decoded `String`. Its result goes to the model setter, o
 
 Use `after_state_hydrated` for a typed conversion during fill. This product form uppercases the SKU on load. The hook also runs on Create defaults.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/6]{meta='title="src/admin/resources/products.rs"'}
 
 On Edit and View, `format_state_with` receives JSON after hydration. It skips Create defaults. When the control uses different units, pair formatting with a reverse conversion.
 
 `ParcelInput` declares an `f64` weight. The formatter divides grams by 1,000 for the **kg** input. The dehydration callback multiplies by 1,000 before validation.
 
-::include[../../../rust/examples/shop/src/docs/forms/transforming_values.rs#forms/transforming-values/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/transforming_values.rs#forms/transforming-values/7]{meta='title="src/admin/resources/products.rs"'}
 
 ## The order of the steps
 

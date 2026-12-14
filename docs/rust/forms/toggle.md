@@ -18,7 +18,7 @@ filament: Toggle
 
 `ProductResource` places the switch after the category tree. Its helper text tells users that featured products appear on the store's home page.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form with its name, slug, SKU, price and category, and the Featured toggle switched on under its helper text."'}
 
 **Binds to:** a `bool` value.
 
@@ -66,7 +66,7 @@ Create starts off and writes `false` for an omitted writable switch unless you s
 
 Replace the featured toggle with this declaration to start every product on the home page.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default)
 
@@ -74,7 +74,7 @@ Replace the featured toggle with this declaration to start every product on the 
 
 Import `User` from `crate::models`. This callback starts the switch on for admins only.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with)
 
@@ -92,7 +92,7 @@ Set the two appearances independently. The form still submits a boolean.
 
 Pair `Icon::Star` with `Icon::StarOff` so the symbol changes when the user turns **Featured** off.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/5]{meta='preview="A Featured toggle switched on with a star icon in its thumb, for the Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/5]{meta='preview="A Featured toggle switched on with a star icon in its thumb, for the Aria Wireless Headphones."'}
 
 [`off_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_icon)
 
@@ -106,7 +106,7 @@ Pair `Icon::Star` with `Icon::StarOff` so the symbol changes when the user turns
 
 The inactive colour defaults to `Color::Gray`. This pair uses success for on and danger for off.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/6]{meta='preview="A Featured toggle switched on in green, for the Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/6]{meta='preview="A Featured toggle switched on in green, for the Aria Wireless Headphones."'}
 
 [`off_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_color)
 
@@ -114,7 +114,7 @@ The inactive colour defaults to `Color::Gray`. This pair uses success for on and
 
 By default the label sits beside the switch. This `Form<Product>` puts it above **Featured**.
 
-::include[../../../rust/examples/shop/src/docs/forms/toggle.rs#forms/toggle/7]{meta='preview="A Featured label above a switch that is on."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/toggle.rs#forms/toggle/7]{meta='preview="A Featured label above a switch that is on."'}
 
 [`without_inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.without_inline)
 
@@ -138,7 +138,7 @@ Choose one rule. Applying both stops boot.
 
 The [test](../testing/forms.md) updates a product by slug as an admin. After the redirect, it reloads by ID and checks that `featured` is true.
 
-::include[../../../rust/examples/shop/tests/docs/forms/toggle.rs#forms/toggle/8]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/toggle.rs#forms/toggle/8]{meta='title="tests/products.rs"'}
 
 ## See also
 

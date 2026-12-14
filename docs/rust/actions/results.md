@@ -31,7 +31,7 @@ A result describes the outcome. Returning a danger toast alone doesn't roll back
 
 `CancelOrder` saves the cancelled status and builds a URL to the customer's edit page. Pass a persistent `Notification` to `ActionResult::success` so **Open customer** remains available while the user reads the message.
 
-::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/1]{meta='title="src/admin/actions/cancel_order.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/results.rs#actions/results/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 The example allows the action. Use your cancellation policy in `authorize`. The same [notification options](../notifications/reference.md) control the body, duration and buttons across delivery methods.
 
@@ -39,7 +39,7 @@ The example allows the action. Use your cancellation policy in `authorize`. The 
 
 A button can also start another action. The `payment_cleared` function sends a toast directly and offers **Mark as shipped** for the paid order.
 
-::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/2]{meta='title="src/payments.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/results.rs#actions/results/2]{meta='title="src/payments.rs"'}
 
 `NotificationAction::run::<OrderResource, MarkAsShipped>` uses the order number to build the action URL. The server checks shipping access when the user presses the button. `close` dismisses the notification.
 
@@ -53,7 +53,7 @@ Build panel destinations with the resource URL helpers. When returning to a list
 
 Declare `downloads()` on a record action. `DownloadPackingSlip` loads the order's lines, looks up a SKU for each and returns a `laravel::http::Download` named for the order.
 
-::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/3]{meta='title="src/admin/actions/download_packing_slip.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/results.rs#actions/results/3]{meta='title="src/admin/actions/download_packing_slip.rs"'}
 
 This example builds the text in memory and allows the run. Apply your order policy and use a CSV writer for values that may contain separators, quotes or line breaks.
 
@@ -63,7 +63,7 @@ The first request gets a short-lived link tied to the user and resource. Followi
 
 When a charge succeeds but the carrier can't print a label, report each step separately. `label_refused` returns a warning and attaches the carrier's reason to the unfinished step.
 
-::include[../../../rust/examples/shop/src/docs/actions/results.rs#actions/results/4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/results.rs#actions/results/4]{meta='title="src/admin/actions/ship_with_carrier.rs"'}
 
 A retry should resume with the label. Keep enough state in your application to avoid charging the card twice.
 

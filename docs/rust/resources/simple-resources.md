@@ -18,7 +18,7 @@ Keep users on the category list while they add a category or rename one. Generat
 
 Add `simple` to `CategoryResource`. The form derives the slug from the name and excludes the current category from its parent picker. The list shows both name and slug.
 
-::include[../../../rust/examples/shop/src/docs/resources/simple_resources.rs#resources/simple-resources/1]{meta='title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and its headphones slug, with a New category button."'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/simple_resources.rs#resources/simple-resources/1]{meta='title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and its headphones slug, with a New category button."'}
 
 The create button, **Edit** and a row click open modals. View keeps its page. Separate Create and Edit paths return `404`.
 
@@ -49,7 +49,7 @@ Declaring `create_header_actions` or `edit_header_actions` fails compilation. Re
 
 To edit a name in a side panel, configure `EditAction` with `slide_over()` and `modal_width(Width::Large)`. The row keeps **Delete** beside it.
 
-::include[../../../rust/examples/shop/src/docs/resources/simple_resources.rs#resources/simple-resources/2]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/simple_resources.rs#resources/simple-resources/2]{meta='title="src/admin/resources/categories.rs"'}
 
 The [modal layout](../actions/modals.md) leaves authorization and saving unchanged.
 
@@ -57,7 +57,7 @@ The [modal layout](../actions/modals.md) leaves authorization and saving unchang
 
 By default, **Create & create another** clears the fields for the next entry. Replace the resource's `table` method with this version to remove that choice.
 
-::include[../../../rust/examples/shop/src/docs/resources/simple_resources.rs#resources/simple-resources/3]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/simple_resources.rs#resources/simple-resources/3]{meta='title="src/admin/resources/categories.rs"'}
 
 To customize an edit, use [`EditAction::save_with`](replacing-writes.md). Validation, hooks and version checks still run. Test both direct URLs and denied submissions.
 

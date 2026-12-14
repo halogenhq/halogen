@@ -18,7 +18,7 @@ Tell users what their request did on the next panel page. Return feedback from a
 
 Implement `Action<OrderResource>` for `MarkAsShipped`. The action checks `OrderPolicy::ship`, updates the status and shipment time, then returns the order number in a success toast.
 
-::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/toasts.rs#notifications/toasts/1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 Use `ActionResult::danger` for a failure or `ActionResult::notify` for a complete notification. Standard resource writes already confirm **Created.** and **Saved.**
 
@@ -26,7 +26,7 @@ Use `ActionResult::danger` for a failure or `ActionResult::notify` for a complet
 
 In `ProductResource::after_save`, call `Notification::send` when an active product has zero stock. Keep the required name rule on your product form.
 
-::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/toasts.rs#notifications/toasts/2]{meta='title="src/admin/resources/products.rs"'}
 
 The warning appears alongside the save confirmation. Each successful send appends to the request's `toasts` array in order. An unsafe action URL returns an error before the message joins the array.
 
@@ -36,7 +36,7 @@ A visible toast needs an Inertia request leading to a page. For work in a job, c
 
 Move the toast region to the top center with `Panel::notifications_position`.
 
-::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/toasts.rs#notifications/toasts/3]{meta='title="src/admin/mod.rs"'}
 
 Choose `TopStart`, `TopCenter`, `TopEnd`, `BottomStart`, `BottomCenter` or the default `BottomEnd`. Start and end follow writing direction. Alignment applies from the `sm` breakpoint. Bottom positions leave space for sticky form actions.
 
@@ -46,7 +46,7 @@ The localized **Notifications** region announces danger messages immediately. Ot
 
 Give a `413` response an upload-specific message with `Panel::error_notification`. Match the wording to your actual file limit.
 
-::include[../../../rust/examples/shop/src/docs/notifications/toasts.rs#notifications/toasts/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/toasts.rs#notifications/toasts/4]{meta='title="src/admin/mod.rs"'}
 
 The setting changes the message only. Failed saves keep input. Validation errors appear beside fields. Policy denials keep their reasons. Server failures use configured or generic text. Debug mode can add a source location.
 

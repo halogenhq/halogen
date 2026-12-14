@@ -168,7 +168,7 @@ func (s *Step) Columns(columns int) *Step {
 // ResponsiveColumns lays the step's components out in columns that follow
 // the container's size.
 func (s *Step) ResponsiveColumns(columns schema.Responsive[int]) *Step {
-	s.columns = &columns
+	s.columns = new(grid.Counts(columns))
 
 	return s
 }

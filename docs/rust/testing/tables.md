@@ -16,7 +16,7 @@ Start with a [list request](resources.md#open-a-page). Check membership by route
 
 Build the query before `index::<ProductResource>()`. The test gives its products a category of their own, which keeps the seed's products out of the list: two active headphones and a draft, since Shop's factory makes a product active.
 
-::include[../../../rust/examples/shop/tests/docs/testing/tables.rs#testing/tables/1]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/tables.rs#testing/tables/1]{meta='title="tests/products.rs"'}
 
 The slug assertions check membership. Reading `records.data.0.name` checks that Solo sorts before Aria. An explicit sort keeps the test independent of search relevance. Call `load_table().await` before checking rows on a lazy list.
 
@@ -72,7 +72,7 @@ Views start private. Sharing requires permission. Expect `422` for names outside
 
 `LateParcel` uses the tracking number as its key. `CarrierReport` implements `TableSource<User>`. Its `records` method applies stable sorts in reverse priority order, then slices the result by offset and page size.
 
-::include[../../../rust/examples/shop/tests/docs/testing/tables.rs#testing/tables/3]{meta='title="tests/late_parcels.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/tables.rs#testing/tables/3]{meta='title="tests/late_parcels.rs"'}
 
 `source_problems` checks that the source supports the table. The test then requests two pages of two rows. All three parcels are three days late. Sorting by tracking number within the tie keeps each parcel on exactly one page.
 

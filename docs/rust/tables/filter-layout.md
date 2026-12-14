@@ -18,7 +18,7 @@ Keep occasional filters behind a button and put daily filters beside the records
 
 `Table::filters_layout` defaults to `FiltersLayout::Dropdown`. This products resource spells it out for a status select and a category relationship filter. The button's badge counts active filters.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/1]{meta='title="src/admin/resources/products.rs"'}
 
 The popover keeps controls out of the search and action row. Phones open a bottom sheet.
 
@@ -26,7 +26,7 @@ The popover keeps controls out of the search and action row. Phones open a botto
 
 In `OrderResource`, `BeforeContentCollapsible` opens an aside before the orders. Users can select several statuses, search customers, set placement dates and check shipment status.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Use `AfterContent` for an aside on the other side. Both asides have a **Filters** landmark. `AboveContent` and `BelowContent` put controls inline. The two asides and the upper layout have collapsible variants. They start open and offer **Hide filters** and **Show filters**. Choose `Modal` for a dialog.
 
@@ -42,13 +42,13 @@ Inline choices apply immediately. Typed input in a query builder or custom form 
 
 In this `table` function, `Table::defer_filters` gives the inline order filters the same **Apply** step. Use `without_deferred_filters()` to apply even popup changes immediately.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/3]
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/3]
 
 ## Arrange the filters in columns
 
 `Table::filters_form_columns` accepts a numeric maximum or responsive settings. This orders table starts with one column, switches to two at `Sm` and allows four at `Lg`.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/4]
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/4]
 
 The automatic grid fits up to four `14rem` columns. Popovers, sheets and asides use one column and modals use two. Query builders span the grid. Labels sit above controls except on switches and checkboxes.
 
@@ -56,7 +56,7 @@ The automatic grid fits up to four `14rem` columns. Popovers, sheets and asides 
 
 `Table::filters_form_width` defaults to `Width::Small` for a popover and `Width::Large` for a modal, within the window. The orders table uses `Width::ThreeExtraLarge` and limits the scrolling area to `70vh`.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/5]
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/5]
 
 `filters_form_max_height` requires a positive length in `px`, `rem`, `em`, `vh`, `dvh` or `svh`. Invalid lengths panic during construction.
 
@@ -64,7 +64,7 @@ The automatic grid fits up to four `14rem` columns. Popovers, sheets and asides 
 
 In `ProductResource`, `filters_form_schema` puts status, category and featured in a three-column `FiltersGrid`. A collapsible **Inventory** section holds `low_stock`. The matching `#[filter("low_stock")]` method keeps products with fewer than ten units.
 
-::include[../../../rust/examples/shop/src/docs/tables/filter_layout.rs#tables/filter-layout/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/filter_layout.rs#tables/filter-layout/6]{meta='title="src/admin/resources/products.rs"'}
 
 A tuple can mix up to eight parts. Use arrays or vectors for a single kind. `FiltersSection` accepts a heading, description and column count. Unplaced filters follow the layout. Empty parts disappear.
 

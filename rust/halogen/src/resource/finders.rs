@@ -1,14 +1,28 @@
-//! What a resource reads of its model's records whatever the model: their route keys, their keys
-//! and whether a query finds each of some keys.
+//! What a resource reads of its model's records whatever the model: their JSON, their route keys,
+//! their keys, the record of a key, the page of a relationship's options and whether a query finds
+//! each of some keys.
 
+use std::any::type_name;
 use std::collections::HashSet;
 
 use laravel::db::{self, Builder};
 use laravel::model::Model;
-use serde_json::Value;
+use laravel::pagination::Paginator;
+use serde::Serialize;
+use serde_json::{Map, Value};
 
-use super::parse_key;
+use super::{RecordOptions, parse_key};
+use crate::form::input::to_wire;
 use crate::table::option_text;
+
+/// `record` as the wire holds it.
+///
+/// # Errors
+///
+/// Fails when the record doesn't serialize.
+pub fn record_json<M: Serialize>(record: &M) -> laravel::Result<Value> {
+    Ok(to_wire(serde_json::to_value(record)?))
+}
 
 /// The route key of a record of `M`'s JSON, which URLs and a bulk action's selection name it by.
 ///
@@ -19,6 +33,86 @@ pub fn route_key<M: Model>(record: &Value) -> laravel::Result<String> {
     let name = M::META.route_key;
     option_text(&record[name])
         .ok_or_else(|| laravel::Error::msg(format!("a `{}` record serializes no route key `{name}`", M::META.name)))
+}
+
+/// The route keys of `records`, as URLs and a bulk action's selection name them.
+///
+/// # Errors
+///
+/// As [`route_key`] fails.
+pub fn route_keys<M: Model + Serialize>(records: &[M]) -> laravel::Result<Vec<String>> {
+    records
+        .iter()
+        .map(|record| route_key::<M>(&record_json(record)?))
+        .collect()
+}
+
+/// `records` as the options of a relationship, labelled as `options` labels them.
+///
+/// # Errors
+///
+/// Fails when a record doesn't serialize.
+pub fn select_options<M: Model + Serialize>(
+    records: &[M],
+    options: &RecordOptions,
+) -> laravel::Result<Vec<crate::schema::SelectOption>> {
+    let key = M::META.key.name();
+    records
+        .iter()
+        .map(|record| Ok(options.option(record, &record_json(record)?, key)))
+        .collect()
+}
+
+/// The first record of `query`.
+///
+/// # Errors
+///
+/// Fails when the query fails.
+pub async fn first_record<M: Model>(query: Builder<M>) -> laravel::Result<Option<M>> {
+    query.first().await
+}
+
+/// The record of `query` whose key is `key`.
+///
+/// # Errors
+///
+/// Fails when the query fails.
+pub async fn find_record<M: Model>(query: Builder<M>, key: M::Key) -> laravel::Result<Option<M>> {
+    query.find(key).await
+}
+
+/// The page of `query`'s records that `options` asks for, with their total.
+///
+/// # Errors
+///
+/// Fails when the query fails.
+pub async fn offered_page<M: Model>(query: &Builder<M>, options: &RecordOptions) -> laravel::Result<Paginator<M>> {
+    query.paginate(options.limit()).page(options.page()).await
+}
+
+/// The columns of `M` that a create must set.
+pub fn required_columns<M: Model>() -> Vec<&'static str> {
+    M::META
+        .columns
+        .iter()
+        .filter(|column| column.required)
+        .map(|column| column.name)
+        .collect()
+}
+
+/// `json`, a record of `M` or the projection of one, as the object of its attributes.
+///
+/// # Errors
+///
+/// A `500` that names `M` when the record serializes as anything but an object.
+pub fn record_object<M: ?Sized>(json: Value) -> laravel::Result<Map<String, Value>> {
+    match json {
+        Value::Object(attributes) => Ok(attributes),
+        _ => Err(laravel::Error::msg(format!(
+            "a record of `{}` serializes as something other than an object of its attributes",
+            type_name::<M>()
+        ))),
+    }
 }
 
 /// The key of `record`, which a `unique` rule ignores on edit.
@@ -65,4 +159,19 @@ pub async fn finds_every_key<M: Model>(query: Builder<M>, keys: &[String]) -> la
         .count()
         .await?;
     Ok(found == count)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::record_object;
+
+    #[test]
+    fn a_record_is_the_object_of_its_attributes_or_an_error_that_names_its_type() {
+        let attributes = record_object::<String>(json!({ "id": 7 })).unwrap();
+        assert_eq!(attributes["id"], 7);
+        let error = record_object::<String>(json!("seven")).unwrap_err();
+        assert!(error.to_string().contains("alloc::string::String"), "{error}");
+    }
 }

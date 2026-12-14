@@ -8,7 +8,8 @@ use crate::args::Args;
 
 /// The transactions' code.
 pub(super) struct Transactions {
-    /// Whether the writes run in a transaction: the panel's setting, or the resource's own.
+    /// Whether the writes run in a transaction: the panel's setting, read at write time, or the
+    /// resource's own.
     pub(super) database: TokenStream,
     /// Whether a create runs in a transaction.
     pub(super) store: TokenStream,
@@ -36,7 +37,7 @@ pub(super) struct Writes {
 }
 
 impl Transactions {
-    pub(super) fn of(args: &Args, writes: Writes) -> Self {
+    pub(super) fn of(args: &Args, user: &syn::Path, writes: Writes) -> Self {
         let Writes {
             version_check,
             has_tree,
@@ -44,52 +45,22 @@ impl Transactions {
             has_children,
             has_form_locked,
         } = writes;
-        let database_transactions = match args.database_transactions {
-            Some(enabled) => quote!({
-                let _ = database_transactions;
-                #enabled
-            }),
-            None => quote!(database_transactions),
+        let declared = match args.database_transactions {
+            Some(enabled) => quote!(::core::option::Option::Some(#enabled)),
+            None => quote!(::core::option::Option::None),
         };
-        // A save that sends a version always runs in a transaction, even with the panel's transactions
-        // off, since the row's lock lasts only until the transaction ends: without one, two saves from
-        // the same version could both pass the check.
-        let update_transactions = if version_check {
-            quote!(#database_transactions || version.is_some())
-        } else {
-            database_transactions.clone()
+        let database_transactions = quote!(::halogen::macro_support::database_transactions::<#user>(#declared).await);
+        let saves = quote! {
+            ::halogen::macro_support::SaveTransactions {
+                has_tree: #has_tree,
+                has_links: #has_links,
+                has_children: #has_children,
+                has_form_locked: #has_form_locked,
+            }
         };
-        // A save that links records through a `#[belongs_to_many]` field, or writes those of a has-many
-        // repeater, always runs in a transaction too, so that a sync or a related record that fails
-        // rolls the whole write back. An update with a tree does as well, since the locks of its check
-        // that the record doesn't nest under itself last only until the transaction ends.
-        let update_transactions = match has_tree {
-            true => quote!({
-                let _ = #update_transactions;
-                true
-            }),
-            false => update_transactions,
-        };
-        let (store_transactions, update_transactions) = if !has_links && !has_children {
-            let update_transactions = match has_form_locked {
-                true => quote!({
-                    let _ = #update_transactions;
-                    true
-                }),
-                false => update_transactions,
-            };
-            (database_transactions.clone(), update_transactions)
-        } else {
-            (
-                quote!({
-                    let _ = #database_transactions;
-                    true
-                }),
-                quote!({
-                    let _ = #update_transactions;
-                    true
-                }),
-            )
+        let sends_version = match version_check {
+            true => quote!(version.is_some()),
+            false => quote!(false),
         };
         // The keys of the related records that an update's version check saw and locked, which its
         // has-many repeaters' items pair with.
@@ -115,9 +86,9 @@ impl Transactions {
         });
         let lock_versioned = (!has_form_locked).then(|| lock_record.clone());
         Self {
+            store: quote!((#saves).create(#database_transactions)),
+            update: quote!((#saves).update(#database_transactions, #sends_version)),
             database: database_transactions,
-            store: store_transactions,
-            update: update_transactions,
             declare_checked,
             check_form_locked,
             lock_versioned,

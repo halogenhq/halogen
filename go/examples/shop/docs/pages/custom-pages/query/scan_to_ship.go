@@ -70,6 +70,6 @@ func (ScanToShip) Props(ctx context.Context, _ *models.User, query ScanQuery) (S
 //#endregion pages/custom-pages/2
 
 // ScanToShipPage registers the station.
-func ScanToShipPage() *halogen.RegisteredPage[models.User] {
+func ScanToShipPage() *halogen.CustomPage[models.User] {
 	return halogen.NewCustomPage(ScanToShip{})
 }

@@ -33,12 +33,14 @@ describe('table query', () => {
 
     it('counts a blank search as none', () => {
         expect(sameSearches({ '': '' }, {})).toBe(true);
+        expect(sameSearches({ '': '\u0085', name: ' ' }, {})).toBe(true);
+        expect(sameSearches({ '': '\ufeff' }, {})).toBe(false);
         expect(sameSearches({ '': 'rust', email: '' }, { '': 'rust' })).toBe(true);
         expect(sameSearches({ '': 'rust' }, { '': 'go' })).toBe(false);
     });
 
     it("writes the list's search and each column's, a blank one sending none", () => {
-        expect(searchParams({ '': 'rust', email: '' })).toEqual({
+        expect(searchParams({ '': 'rust', email: '\u0085' })).toEqual({
             search: 'rust',
             'search_columns[email]': undefined,
         });
@@ -86,6 +88,7 @@ describe('listsTableOrder', () => {
     it("holds for a list in the table's default sort, without a search, filter, tab, group or sort of the user's", () => {
         expect(listsTableOrder(sorted, sections)).toBe(true);
         expect(listsTableOrder(query, sections)).toBe(true);
+        expect(listsTableOrder({ ...query, search: '\u0085', searchColumns: { name: ' ' } }, sections)).toBe(true);
         expect(listsTableOrder({ ...sorted, search: '', filters: { status: '', tags: [] } }, sections)).toBe(true);
         const changes: Partial<TableQuery>[] = [
             { search: 'news' },

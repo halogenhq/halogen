@@ -21,7 +21,7 @@ Add **Storefront** and **Help center** together, then give **Cancel unpaid order
 
 The same module defines `CancelUnpaidOrders` and implements `UserMenuAction<User>`. It takes no input. Its definition asks for confirmation before the handler cancels pending orders placed more than seven days ago.
 
-::include[../../../rust/examples/shop/src/docs/panels/user_menu.rs#panels/user-menu/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/user_menu.rs#panels/user-menu/1]{meta='title="src/admin/mod.rs"'}
 
 The handler returns the count in a success message. `authorize` checks for an admin when building the menu and again on submission. A denial returns `403` before `handle` runs. The action posts to `{panel}/user-menu/actions/cancel-unpaid-orders`. Duplicate action IDs fail boot.
 
@@ -33,7 +33,7 @@ A menu action has no record. Its modal can't use resource-dependent relationship
 
 Register a Spanish translation for `resources.created` and offer English and Spanish through [`Panel::locales`](languages.md#offer-a-choice-of-languages).
 
-::include[../../../rust/examples/shop/src/docs/panels/user_menu.rs#panels/user-menu/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/user_menu.rs#panels/user-menu/2]{meta='title="src/admin/mod.rs"'}
 
 With multiple locales, **Language** lists each language in its own words and marks the active choice. Each item's `lang` attribute helps screen readers pronounce the name. A single locale hides the group.
 
@@ -43,7 +43,7 @@ A choice sends `PUT {panel}/locale`. The page changes language while keeping the
 
 Import `HasLabel` to include the role label beside the user's name. Both callbacks take `&User`. The first returns a `String`. The second returns an `Option<String>` pointing to a PNG named after the user ID.
 
-::include[../../../rust/examples/shop/src/docs/panels/user_menu.rs#panels/user-menu/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/user_menu.rs#panels/user-menu/3]{meta='title="src/admin/mod.rs"'}
 
 By default, the menu reads `name` and `avatar_url` and falls back to the login and initials. Allow the image origin in the panel's [Content Security Policy](../deployment/csp.md).
 

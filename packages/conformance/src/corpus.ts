@@ -1,24 +1,11 @@
 import { LUCIDE_VERSION, VERSION } from '@halogenhq/core';
 import { fireEvent, waitFor } from '@testing-library/dom';
 import { describe, expect, it } from 'vitest';
-import { find, stage, type Query, type RoleQuery } from './harness';
+import type { CorpusCase } from './case.gen';
+import { find, stage } from './harness';
 import { hookProblems, missingHooks } from './hooks';
 import { layoutProblems } from './layout';
-import type { DashboardScene, FormScene, InfolistScene, ListScene, Mount, WidgetsScene } from './scene';
-
-/**
- * A case of the schema corpus (D31): a form, an infolist, a list page, a dashboard's widgets or a dashboard's page that
- * the builders produced, what to click on it, and what it must then show.
- */
-export type CorpusCase = {
-    name: string;
-    expect: Query[];
-    /**
-     * What to click before the expectations, the first element each query finds, in turn: an action's trigger, or a
-     * row's menu and then its item.
-     */
-    click?: RoleQuery | RoleQuery[];
-} & (FormScene | InfolistScene | ListScene | WidgetsScene | DashboardScene);
+import type { Mount } from './scene';
 
 type Corpus = { description: string; cases: CorpusCase[] };
 

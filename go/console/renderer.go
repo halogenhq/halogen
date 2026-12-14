@@ -88,7 +88,7 @@ func renderStub(stub string, values map[string]string) string {
 // component.field.js.stub, and {name}.stub for the others.
 func rendererStubFile(renderer halogen.Renderer, name string) string {
 	if strings.HasPrefix(name, "component.") || strings.HasPrefix(name, "page.") {
-		return name + "." + renderer.Extension() + ".stub"
+		return name + "." + renderer.Bundle().Extension + ".stub"
 	}
 
 	return name + ".stub"
@@ -104,9 +104,9 @@ func rendererStub(base string, renderer halogen.Renderer, name string) (string, 
 	if !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	stub, ok := renderer.Stubs()[name]
+	stub, ok := renderer.Bundle().Stubs[name]
 	if !ok {
-		return "", fmt.Errorf("the renderer %s has no %s stub", renderer.ID(), name)
+		return "", fmt.Errorf("the renderer %s has no %s stub", renderer.Bundle().ID, name)
 	}
 
 	return stub, nil
@@ -131,7 +131,7 @@ func neutralStub(base, name string, values map[string]string) (string, error) {
 // and the scripts that run it, which the renderer's extensions.vite.config
 // stub fills in.
 type moduleBuild struct {
-	entry, outDir, fileName, chunks, buildScript, watchScript string
+	entry, outDir, fileName, buildScript, watchScript string
 }
 
 // viteConfig returns the renderer's Vite configuration of build, with the
@@ -143,7 +143,7 @@ func viteConfig(base string, renderer halogen.Renderer, build moduleBuild) (stri
 		return "", err
 	}
 	var external []string
-	for _, module := range append(append([]halogen.SharedModule{}, halogen.HalogenModules...), renderer.SharedModules()...) {
+	for _, module := range append(append([]halogen.SharedModule{}, halogen.HalogenModules...), renderer.Bundle().SharedModules...) {
 		external = append(external, "'"+module.Specifier+"'")
 	}
 
@@ -152,7 +152,6 @@ func viteConfig(base string, renderer halogen.Renderer, build moduleBuild) (stri
 		"entry":        build.entry,
 		"out_dir":      build.outDir,
 		"file_name":    build.fileName,
-		"chunks":       build.chunks,
 		"build_script": build.buildScript,
 		"watch_script": build.watchScript,
 	}), nil
@@ -187,12 +186,14 @@ func importedPackages(source string) []string {
 }
 
 // The host's asset modules: the renderer's, which Vite builds from
-// extensionsEntry with viteConfigFile into extensionsURL, and the
+// extensionsEntry with viteConfigFile into extensionsDir, a build directory
+// of its own with its manifest, and loads at extensionsURL, and the
 // custom-element module, a plain ES module that needs no build.
 const (
 	extensionsEntry = "resources/js/halogen-extensions.ts"
 	viteConfigFile  = "vite.halogen.config.ts"
-	extensionsURL   = "/build/halogen-extensions.js"
+	extensionsDir   = "public/build/halogen-extensions"
+	extensionsURL   = "/build/halogen-extensions/extensions.js"
 	elementsEntry   = "public/halogen/elements.js"
 	elementsURL     = "/halogen/elements.js"
 	packageManifest = "package.json"
@@ -211,7 +212,7 @@ func (m assetModule) file(directory, kebab string) string {
 		return path.Join("public/halogen", directory, kebab+".js")
 	}
 
-	return path.Join("resources/js/halogen", directory, kebab+"."+m.renderer.Extension())
+	return path.Join("resources/js/halogen", directory, kebab+"."+m.renderer.Bundle().Extension)
 }
 
 // registration is what a generated component or page is to its asset
@@ -358,9 +359,8 @@ func (m assetModule) create(c *console.Console, base string) (string, error) {
 	}
 	config, err := viteConfig(base, m.renderer, moduleBuild{
 		entry:       extensionsEntry,
-		outDir:      "public/build",
-		fileName:    "halogen-extensions.js",
-		chunks:      "halogen/[name].js",
+		outDir:      extensionsDir,
+		fileName:    "extensions.js",
 		buildScript: "build:halogen",
 		watchScript: "watch:halogen",
 	})
@@ -377,7 +377,7 @@ func (m assetModule) create(c *console.Console, base string) (string, error) {
 	if err := addScripts(c, base, [][2]string{{"build:halogen", build}, {"watch:halogen", build + " --watch"}}); err != nil {
 		return "", err
 	}
-	packages := append([]string{m.renderer.Package()}, importedPackages(config)...)
+	packages := append([]string{m.renderer.Bundle().Package}, importedPackages(config)...)
 	c.Infof("Install the renderer's package and the build's, then build the module: `npm install --save-dev %s && npm run build:halogen`.", strings.Join(packages, " "))
 
 	return "// Registers the application's components and pages with the panel, which loads the built module with\n" +

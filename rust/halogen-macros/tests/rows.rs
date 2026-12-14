@@ -1,4 +1,4 @@
-//! The row structs that `#[halogen::resource]` generates for its pages (D11).
+//! The attributes that `#[halogen::resource]` declares that its pages receive of a record (D11).
 
 #[path = "ui/support/mod.rs"]
 mod support;
@@ -119,6 +119,11 @@ fn keys(row: Value) -> Vec<String> {
     keys
 }
 
+/// The attributes of `record` that a page receives, of `keys`, the resource's, as `names` asks.
+fn projected(record: Value, keys: &[&str], names: &[String]) -> Value {
+    Value::Object(halogen::macro_support::project(record, keys.iter().copied(), names))
+}
+
 /// Every attribute of a record: a list that would let any field through.
 fn every_attribute(record: &Value) -> Vec<String> {
     record
@@ -132,30 +137,30 @@ fn every_attribute(record: &Value) -> Vec<String> {
 #[test]
 fn a_list_row_has_exactly_the_route_key_the_title_and_the_shown_columns() {
     let posts = PostResource::new();
-    let row = serde_json::to_value(PostIndexRow::new(post(), &posts.index_attributes)).unwrap();
+    let row = projected(post(), PostResource::INDEX_KEYS, &posts.index_attributes);
     assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
 
-    // The struct has no field for any other attribute, whatever the page asks for.
-    let row = serde_json::to_value(PostIndexRow::new(post(), &every_attribute(&post()))).unwrap();
+    // The resource declares no other attribute, whatever the page asks for.
+    let row = projected(post(), PostResource::INDEX_KEYS, &every_attribute(&post()));
     assert_eq!(row, json!({ "id": 1, "title": "Hello", "published_at": null }));
 }
 
 #[test]
 fn a_list_row_leaves_out_a_column_that_the_built_table_does_not_show() {
     let posts = ConditionalColumnResource::new();
-    let row = serde_json::to_value(ConditionalColumnIndexRow::new(post(), &posts.index_attributes)).unwrap();
+    let row = projected(post(), ConditionalColumnResource::INDEX_KEYS, &posts.index_attributes);
     assert_eq!(row, json!({ "id": 1, "title": "Hello" }));
 }
 
 #[test]
 fn an_edit_record_has_exactly_the_attributes_that_the_form_fields_show() {
     let posts = PostResource::new();
-    let record = serde_json::to_value(PostEditRecord::new(post(), &posts.edit_attributes)).unwrap();
+    let record = projected(post(), PostResource::EDIT_KEYS, &posts.edit_attributes);
     assert_eq!(keys(record), ["body", "id", "title", "user_id"]);
 
-    // The struct has no field for any other attribute, whatever the page asks for, such as the
-    // entries' names, whose values the form adds.
-    let record = serde_json::to_value(PostEditRecord::new(post(), &every_attribute(&post()))).unwrap();
+    // The resource declares no other attribute, whatever the page asks for, such as the entries'
+    // names, whose values the form adds.
+    let record = projected(post(), PostResource::EDIT_KEYS, &every_attribute(&post()));
     assert_eq!(keys(record), ["body", "id", "title", "user_id"]);
 }
 
@@ -163,9 +168,9 @@ fn an_edit_record_has_exactly_the_attributes_that_the_form_fields_show() {
 fn an_edit_record_has_no_password() {
     let users = UserResource::new();
     let user = json!({ "id": 1, "name": "Ann", "password": "$2y$12$hash" });
-    let record = serde_json::to_value(UserEditRecord::new(user.clone(), &users.edit_attributes)).unwrap();
+    let record = projected(user.clone(), UserResource::EDIT_KEYS, &users.edit_attributes);
     assert_eq!(record, json!({ "id": 1, "name": "Ann" }));
-    let row = serde_json::to_value(UserIndexRow::new(user, &users.index_attributes)).unwrap();
+    let row = projected(user, UserResource::INDEX_KEYS, &users.index_attributes);
     assert_eq!(row, json!({ "id": 1, "name": "Ann" }));
 }
 
@@ -173,16 +178,20 @@ fn an_edit_record_has_no_password() {
 fn a_row_has_the_model_route_key() {
     let categories = CategoryResource::new();
     let category = json!({ "id": 7, "name": "News", "slug": "news", "status": "draft" });
-    let row = serde_json::to_value(CategoryIndexRow::new(category.clone(), &categories.index_attributes)).unwrap();
+    let row = projected(
+        category.clone(),
+        CategoryResource::INDEX_KEYS,
+        &categories.index_attributes,
+    );
     assert_eq!(row, json!({ "slug": "news", "name": "News" }));
-    let record = serde_json::to_value(CategoryEditRecord::new(category, &categories.edit_attributes)).unwrap();
+    let record = projected(category, CategoryResource::EDIT_KEYS, &categories.edit_attributes);
     assert_eq!(record, json!({ "slug": "news", "name": "News" }));
 }
 
 #[test]
 fn a_row_leaves_out_what_the_model_does_not_serialize() {
     let posts = PostResource::new();
-    let row = serde_json::to_value(PostIndexRow::new(json!({ "id": 1 }), &posts.index_attributes)).unwrap();
+    let row = projected(json!({ "id": 1 }), PostResource::INDEX_KEYS, &posts.index_attributes);
     assert_eq!(row, json!({ "id": 1 }));
 }
 
@@ -262,7 +271,7 @@ impl ArticleResource {
 }
 
 #[test]
-fn relation_columns_are_named_after_their_relations_and_have_row_fields() {
+fn relation_columns_are_named_after_their_relations_and_reach_the_list() {
     let articles = ArticleResource::new();
     assert_eq!(
         articles.index_attributes,
@@ -291,10 +300,14 @@ fn relation_columns_are_named_after_their_relations_and_have_row_fields() {
         "replies_sum_votes": 7,
         "replies_avg_rating": null,
     });
-    let mut row = ArticleIndexRow::new(record.clone(), &every_attribute(&record));
-    row.states = serde_json::Map::from_iter([("shouted".to_owned(), json!("HELLO"))]);
+    let mut row = halogen::macro_support::project(
+        record.clone(),
+        ArticleResource::INDEX_KEYS.iter().copied(),
+        &every_attribute(&record),
+    );
+    row.insert("shouted".to_owned(), json!("HELLO"));
     assert_eq!(
-        serde_json::to_value(row).unwrap(),
+        Value::Object(row),
         json!({
             "id": 1,
             "title": "Hello",

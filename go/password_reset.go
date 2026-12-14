@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
 	"go.laravel.com/mail"
 	"go.laravel.com/rate"
 	"go.laravel.com/routing"
@@ -17,12 +18,8 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
-)
-
-const (
-	pageRequestPasswordReset = "Halogen/Auth/RequestPasswordReset"
-	pageResetPassword        = "Halogen/Auth/ResetPassword"
 )
 
 // passwordResetLimit is how many reset links one address asks for, and how
@@ -123,11 +120,11 @@ func (p *Panel[U]) showRequestPasswordReset(r *web.Request) *web.Response {
 	login := p.loginInputSchema(r)
 	login.Autofocus = new(true)
 
-	return render(pageRequestPasswordReset, schema.AuthRequestPasswordResetProps{
+	return inertia.RenderPage(pages.AuthRequestPasswordReset{
 		Form:     accountForm(p.account.requestPasswordReset, authForm(login)),
 		URL:      urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
 		LoginURL: p.loginURL(r),
-	}, nil)
+	})
 }
 
 // sendResetLink emails a link to the reset page to the user who logs in
@@ -221,14 +218,14 @@ func (p *Panel[U]) showResetPassword(r *web.Request) *web.Response {
 	password := p.newPasswordSchema(r, "password", "auth.password_reset.reset.fields.password")
 	password.Autofocus = new(true)
 
-	return render(pageResetPassword, schema.AuthResetPasswordProps{
+	return inertia.RenderPage(pages.AuthResetPassword{
 		Form:                    accountForm(p.account.resetPassword, authForm(field, password, p.newPasswordSchema(r, "password_confirmation", "auth.password_reset.reset.fields.password_confirmation"))),
 		URL:                     urls.To(r, p.path+"/"+p.resetPasswordSlug()),
 		Token:                   token,
 		Login:                   login,
 		IsExpired:               !valid,
 		RequestPasswordResetURL: urls.To(r, p.path+"/"+p.requestPasswordResetSlug()),
-	}, nil)
+	})
 }
 
 // newPassword is the form that sets a new password through a link.

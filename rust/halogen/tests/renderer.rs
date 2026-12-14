@@ -1,10 +1,10 @@
 //! The renderer contract, through a fixture renderer over a static bundle: a panel boots with it,
 //! serves its bundle under its namespace, links its files from the root view with a preload of the
 //! first page's chunks, and resolves the import map to Halogen's neutral specifiers and the
-//! fixture's alone; the framework's debug page of
-//! a server error takes the panel's policy with the rest; and the boot fails, naming the cause,
-//! without a renderer, with one of another schema version, and with a bundle that lacks a file of
-//! the contract.
+//! fixture's alone, beside the chunks of the host's embedded asset module from its Vite manifest; the
+//! framework's debug page of a server error takes the panel's policy with the rest; and the boot
+//! fails, naming the cause, without a renderer, with a bundle whose `version.json` is of another
+//! schema version, and with a bundle that lacks a file of the contract.
 
 use halogen::testing::assert_panel_boots;
 use halogen::{AssetModule, Panel, Renderer, any_user, schema};
@@ -17,7 +17,8 @@ pub mod support;
 use support::renderer::Fixture;
 use support::{User, boot_report};
 
-/// A panel drawn by the fixture, with a host's asset module, whose page has the import map.
+/// A panel drawn by the fixture, with a host's asset module that Vite built, whose page has the
+/// import map.
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -100,7 +101,11 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
     let map = &html[start + html[start..].find('>').unwrap() + 1..];
     let map: Map<String, Value> = serde_json::from_str(&map[..map.find("</script>").unwrap()]).unwrap();
     let imports = map["imports"].as_object().expect("the imports");
-    let mut specifiers: Vec<&str> = imports.keys().map(String::as_str).collect();
+    let mut specifiers: Vec<&str> = imports
+        .keys()
+        .map(String::as_str)
+        .filter(|specifier| !specifier.starts_with("http://"))
+        .collect();
     specifiers.sort_unstable();
     assert_eq!(
         specifiers,
@@ -123,6 +128,38 @@ async fn the_import_map_has_halogens_specifiers_and_the_renderers_alone(app: App
             "{specifier}: {url}"
         );
     }
+}
+
+#[laravel::test(app = create)]
+async fn an_embedded_modules_chunks_load_at_their_hashes_from_its_manifest(app: Application) {
+    let html = app.get("/admin/login").await.assert_ok().text();
+    let start = html.find(r#"<script type="importmap""#).expect("an import map");
+    let map = &html[start + html[start..].find('>').unwrap() + 1..];
+    let map: Map<String, Value> = serde_json::from_str(&map[..map.find("</script>").unwrap()]).unwrap();
+    let imports = map["imports"].as_object().expect("the imports");
+    // The chunk that the module imports and the page's chunk that it loads with `import()`, each at
+    // the hash that the vendor route caches for good.
+    for chunk in ["shared-B1x2.js", "reports-C3y4.js"] {
+        let url = format!("http://localhost/vendor/extensions/{chunk}");
+        let versioned = imports[&url]
+            .as_str()
+            .unwrap_or_else(|| panic!("no entry of {chunk}: {map:?}"));
+        assert!(versioned.starts_with(&format!("{url}?id=")), "{versioned}");
+        app.get(versioned)
+            .await
+            .assert_ok()
+            .assert_header_contains("cache-control", "immutable");
+    }
+    assert!(!imports.contains_key("http://localhost/vendor/extensions/manifest.json"));
+    // The module, then the chunk that it imports statically.
+    let module = html
+        .find(r#"<link rel="modulepreload" href="http://localhost/vendor/extensions/extensions.js?id="#)
+        .expect("the module's preload");
+    let shared = html
+        .find(r#"<link rel="modulepreload" href="http://localhost/vendor/extensions/shared-B1x2.js?id="#)
+        .expect("the static import's preload");
+    assert!(module < shared, "{html}");
+    assert!(!html.contains(r#"<link rel="modulepreload" href="http://localhost/vendor/extensions/reports"#));
 }
 
 #[laravel::test(app = debugging)]
@@ -175,7 +212,7 @@ fn a_panel_without_a_renderer_fails_the_boot() {
     );
 }
 
-/// The fixture, built for the next schema version.
+/// The fixture, whose bundle is a `version.json` of schema version 0 alone.
 struct Stale;
 
 impl Renderer for Stale {
@@ -183,10 +220,9 @@ impl Renderer for Stale {
     const PATH: &'static str = "support::renderer::Stale";
     const PACKAGE: &'static str = Fixture::PACKAGE;
     const STYLESHEET: &'static str = Fixture::STYLESHEET;
-    const SCHEMA: u32 = schema::VERSION + 1;
-    const ASSETS: Embedded = Fixture::ASSETS;
-    const DIST: &'static str = Fixture::DIST;
-    const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;
+    const ASSETS: Embedded = laravel::embed!("tests/support/renderer/stale");
+    const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/stale");
+    const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[];
     const EXTENSION: &'static str = Fixture::EXTENSION;
     const PAGES: &'static str = Fixture::PAGES;
     const STUBS: &'static [(&'static str, &'static str)] = Fixture::STUBS;
@@ -197,8 +233,7 @@ fn a_renderer_of_another_schema_version_fails_the_boot() {
     let report = boot_report(&Panel::new(any_user::<User>).renderer::<Stale>());
     assert!(
         report.contains(&format!(
-            "- the renderer `stale` (Stale) was built for schema version {}, but this Halogen's is version {}",
-            schema::VERSION + 1,
+            "- the renderer `stale` (Stale) was built for schema version 0, but this Halogen's is version {}",
             schema::VERSION,
         )),
         "{report}"
@@ -213,7 +248,6 @@ impl Renderer for Unbuilt {
     const PATH: &'static str = "support::renderer::Unbuilt";
     const PACKAGE: &'static str = Fixture::PACKAGE;
     const STYLESHEET: &'static str = Fixture::STYLESHEET;
-    const SCHEMA: u32 = schema::VERSION;
     const ASSETS: Embedded = laravel::embed!("tests/support/renderer/dist/runtime");
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/dist/runtime");
     const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[];
@@ -228,7 +262,7 @@ fn a_bundle_without_a_contract_file_fails_the_boot() {
     assert!(
         report.contains(
             "- the renderer `unbuilt` (Unbuilt)'s bundle has no `app.js`, `app.css`, `fonts.css`, `manifest.json`, \
-             `runtime/halogen-core.js`, the entry of `@halogenhq/core`, "
+             `version.json`, `runtime/halogen-core.js`, the entry of `@halogenhq/core`, "
         ),
         "{report}"
     );

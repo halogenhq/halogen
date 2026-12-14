@@ -18,7 +18,7 @@ filament: TimePicker
 
 In `OrderResource`, `Order::deliver_after` records when the customer can receive a parcel. Import `laravel::time::civil` to set delivery hours from 08:00 through 20:00 in half-hour steps.
 
-::include[../../../rust/examples/shop/src/docs/forms/time_picker.rs#forms/time-picker/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in a Deliver after time picker set to 18:30."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/time_picker.rs#forms/time-picker/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form ending in a Deliver after time picker set to 18:30."'}
 
 **Binds to:** `civil::Time` and `Option<civil::Time>`.
 
@@ -65,7 +65,7 @@ Create starts with the field default. Edit shows the saved time.
 
 This order field starts at 17:00. `TimePicker::default` also supplies that time when Create omits the writable field.
 
-::include[../../../rust/examples/shop/src/docs/forms/time_picker.rs#forms/time-picker/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/time_picker.rs#forms/time-picker/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default)
 
@@ -79,7 +79,7 @@ This order field starts at 17:00. `TimePicker::default` also supplies that time 
 
 `without_seconds` limits the delivery input to hours and minutes and writes zero seconds.
 
-::include[../../../rust/examples/shop/src/docs/forms/time_picker.rs#forms/time-picker/4]{meta='preview="A Deliver after picker holding 06:30 PM, with hour, minute and AM or PM segments and no seconds."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/time_picker.rs#forms/time-picker/4]{meta='preview="A Deliver after picker holding 06:30 PM, with hour, minute and AM or PM segments and no seconds."'}
 
 [`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.without_seconds)
 
@@ -87,7 +87,7 @@ This order field starts at 17:00. `TimePicker::default` also supplies that time 
 
 Use `seconds` on the field to override a panel that hides seconds.
 
-::include[../../../rust/examples/shop/src/docs/forms/time_picker.rs#forms/time-picker/5]{meta='preview="A Deliver after picker with hour, minute, second and AM or PM segments holding 06:30:00 PM."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/time_picker.rs#forms/time-picker/5]{meta='preview="A Deliver after picker with hour, minute, second and AM or PM segments holding 06:30:00 PM."'}
 
 [`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.seconds)
 
@@ -111,7 +111,7 @@ The control offers times inside the limits. The server checks them again on save
 
 Use `minutes_step` to list whole-minute values divisible by the step. This order field offers quarter-hour intervals. Steps outside 1 to 59 stop boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/time_picker.rs#forms/time-picker/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/time_picker.rs#forms/time-picker/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.minutes_step)
 
@@ -119,7 +119,7 @@ Use `minutes_step` to list whole-minute values divisible by the step. This order
 
 `native` uses the browser's time control. This version hides seconds. The browser receives bounds without the stepped list, and the server still enforces any steps.
 
-::include[../../../rust/examples/shop/src/docs/forms/time_picker.rs#forms/time-picker/7]{meta='preview="A native Deliver after time input holding 18:30."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/time_picker.rs#forms/time-picker/7]{meta='preview="A native Deliver after time input holding 18:30."'}
 
 [`native` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.native)
 
@@ -127,7 +127,7 @@ Use `minutes_step` to list whole-minute values divisible by the step. This order
 
 With the opening bounds on the registered order form, this [test](../testing/forms.md) submits 22:00 as staff. It expects a redirect back to Edit with a `deliver_after` error.
 
-::include[../../../rust/examples/shop/tests/docs/forms/time_picker.rs#forms/time-picker/8]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/time_picker.rs#forms/time-picker/8]{meta='title="tests/orders.rs"'}
 
 ## See also
 

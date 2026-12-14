@@ -3,12 +3,22 @@
 use std::fmt;
 
 use laravel::db::{self, Condition, Expr};
-use laravel::model::Column;
+use laravel::model::{Column, Model};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::model_database::is_null;
 use crate::table::Constraint;
+
+/// The column `name` of `M`, named with its table, as the list's joins need.
+pub fn qualified<M: Model>(name: &str) -> String {
+    format!("{}.{name}", M::META.table)
+}
+
+/// The column `name` of `M` in SQL, named with its table.
+pub fn column<M: Model>(name: &str) -> Expr {
+    db::col(qualified::<M>(name))
+}
 
 /// What a resource's table filters by: its model's columns, its values bound by the columns'
 /// types, and its relations.

@@ -48,7 +48,7 @@
                         "4xl": 4
                     },
                     "filtersFormWidth": "sm",
-                    "isLazyLoaded": true
+                    "lazyLoaded": true
                 }
             },
             "records": [

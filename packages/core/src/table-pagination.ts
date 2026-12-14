@@ -1,3 +1,5 @@
+import { plainNumber } from './format';
+import { trim } from './whitespace';
 import type { Translator } from './i18n';
 import type { CursorPaginator, PaginatorLink, Records, ResourceRecord } from './contract.gen';
 
@@ -106,7 +108,7 @@ export function leavesPagesOut(links: PaginatorLink[]): boolean {
 
 /** The page that `text`, typed into the pager, names among the `lastPage` pages, or null for none of them. */
 export function typedPage(text: string, lastPage: number): number | null {
-    const page = Number(text.trim());
+    const page = plainNumber(trim(text));
     return Number.isInteger(page) && page >= 1 && page <= lastPage ? page : null;
 }
 

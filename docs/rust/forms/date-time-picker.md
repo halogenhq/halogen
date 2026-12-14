@@ -18,7 +18,7 @@ Use `DateTimePicker` for an instant or a local date and time. Use `DatePicker` w
 
 `OrderResource::form` requires the order time to precede the server clock. Shipment may occur at the same time or later. The table sorts by the time the order was placed.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number, customer, total and shipping country, and the Placed at and Shipped at pickers filled in."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with its number, customer, total and shipping country, and the Placed at and Shipped at pickers filled in."'}
 
 **Binds to:** `Timestamp`, `civil::DateTime`, `civil::Date` and their nullable forms.
 
@@ -75,7 +75,7 @@ See [Field basics](field-basics.md) for shared settings and [Validation rules](v
 
 `DatePicker::new` builds a `DateTimePicker` with `without_time`. Use it for `Customer::birthday` in the customer form. The coupon depends on a day, so the user never enters a time.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/3]{meta='preview="A Birthday date picker holding April 12, 1988, with the helper text The shop sends a coupon on the day under it."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/3]{meta='preview="A Birthday date picker holding April 12, 1988, with the helper text The shop sends a coupon on the day under it."'}
 
 [`DatePicker` on docs.rs](https://docs.rs/halogen/latest/halogen/form/enum.DatePicker.html)
 
@@ -87,7 +87,7 @@ Create uses the field default when a writable input is missing. Edit reads the r
 
 In a product form, start the sale on 26 November 2027. With time entry off, supply a `civil::Date`.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default)
 
@@ -95,7 +95,7 @@ In a product form, start the sale on 26 November 2027. With time entry off, supp
 
 In the order form, `default_with` receives `&User`. This callback ignores the user and reads `Timestamp::now()` for a phone order. Return a value the column can decode.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_with)
 
@@ -125,7 +125,7 @@ Instants display in the request zone with an offset and submit as UTC RFC 3339. 
 
 Set `timezone` on the shipment field to use the warehouse's Chicago time for every user. The submitted instant stays in UTC.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/6]{meta='preview="A Shipped at picker showing November 15, 2026 at 10:05 in Chicago time, with the GMT-6 offset beside it."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/6]{meta='preview="A Shipped at picker showing November 15, 2026 at 10:05 in Chicago time, with the GMT-6 offset beside it."'}
 
 An invalid IANA name, a repeated zone or a zone on a civil column stops boot.
 
@@ -139,7 +139,7 @@ The picker guides selection and the server checks the same bounds on save.
 
 `min_date` includes the given day. This order field accepts 1 March 2024 onward. Instants use the picker zone, except day-only instants use UTC. The latest minimum wins.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/7]{meta='title="src/admin/resources/products.rs"'}
 
 [`min_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.min_date)
 
@@ -153,7 +153,7 @@ The picker guides selection and the server checks the same bounds on save.
 
 In a product form, `after_date(Date::Now)` requires the sale to start after the instant of validation. Use `Date::Today` for a later calendar day in the picker zone.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/8]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/8]{meta='title="src/admin/resources/products.rs"'}
 
 [`after_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after_date)
 
@@ -173,7 +173,7 @@ The order form uses `before_date(Date::Now)` to reject future orders and equalit
 
 To allow a sale to start and end together, put both pickers on the product form and apply `after_or_equal` to the end.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/9]{meta='title="src/admin/resources/products.rs"'}
 
 [`after_or_equal` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after_or_equal)
 
@@ -193,7 +193,7 @@ Use `before` on the start when it must strictly precede the other field.
 
 The shipment calendar crosses out two holidays. The server rejects either date. Further `disabled_dates` calls add exclusions.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/10]{meta='title="src/admin/resources/products.rs"'}
 
 [`disabled_dates` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.disabled_dates)
 
@@ -211,7 +211,7 @@ The server checks each time component for divisibility by its step. A step outsi
 
 Set `minutes_step` between 1 and 59. A step of 15 offers sale starts on the quarter hour.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/11]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/11]{meta='title="src/admin/resources/products.rs"'}
 
 [`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.minutes_step)
 
@@ -229,7 +229,7 @@ Adjust navigation without changing the dates the form accepts.
 
 `first_day_of_week` overrides the request locale. This order calendar starts each week on Monday.
 
-::include[../../../rust/examples/shop/src/docs/forms/date_time_picker.rs#forms/date-time-picker/12]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/date_time_picker.rs#forms/date-time-picker/12]{meta='title="src/admin/resources/products.rs"'}
 
 [`first_day_of_week` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.first_day_of_week)
 
@@ -267,7 +267,7 @@ The calendar closes when the user picks a day. `without_closing_on_date_selectio
 
 With the opening `before_date` rule registered, this [test](../testing/forms.md) builds an order as staff. `ToSpan` supplies `24.hours()` for a placement time one day ahead. The test expects an error on `placed_at`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/date_time_picker.rs#forms/date-time-picker/13]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/date_time_picker.rs#forms/date-time-picker/13]{meta='title="tests/orders.rs"'}
 
 ## See also
 

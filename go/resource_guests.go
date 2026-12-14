@@ -8,15 +8,16 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
-// guestForm gives lazy, a guest's View page of record, the resource's form
+// guestForm gives page, a guest's View page of record, the resource's form
 // in place of an infolist, which the page shows read-only, with no action,
 // the labels of the records that its relationship selects hold of the
 // related resources whose policies let a guest list them, and its files'
 // URLs.
-func (pg *resourcePages[U]) guestForm(r *web.Request, record any, lazy inertia.Props) error {
+func (pg *resourcePages[U]) guestForm(r *web.Request, record any, page *pages.ResourcesView) error {
 	shown, err := pg.resource.Declared(r)
 	if err != nil {
 		return err
@@ -28,17 +29,15 @@ func (pg *resourcePages[U]) guestForm(r *web.Request, record any, lazy inertia.P
 			return err
 		}
 	}
-	resourceProp, err := pg.panel.onceSchema(shown)
-	if err != nil {
+	if page.Resource, err = pg.panel.onceSchema(shown); err != nil {
 		return err
 	}
-	lazy["resource"] = resourceProp
 	attributes, err := pg.resource.Attributes(r, record)
 	if err != nil {
 		return err
 	}
-	lazy["fileUrls"] = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
-	lazy["optionLabels"] = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
+	page.FileURLs = inertia.Lazy(func(ctx context.Context) (schema.FileURLs, error) { return pg.fileURLs(ctx, attributes, true) })
+	page.OptionLabels = inertia.Lazy(func(context.Context) (schema.OptionLabels, error) {
 		guarded, ok := pg.resource.(interface {
 			guestOptionLabels(ctx context.Context, record any, lists func(model reflect.Type) (bool, error)) (schema.OptionLabels, error)
 		})

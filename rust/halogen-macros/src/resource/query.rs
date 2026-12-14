@@ -178,7 +178,8 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
             }
             let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) =
                 columns.iter().partition(|name| is_text_column(name) && table.is_search_folded(name));
-            let mut branches: ::std::vec::Vec<::laravel::db::Condition> = full_text_match(table, &texts, &terms)?.into_iter().collect();
+            let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
+                ::halogen::macro_support::full_text_match(table, &texts, &terms)?.into_iter().collect();
             if !others.is_empty() {
                 let mut each_term = ::std::vec::Vec::new();
                 for term in &terms {
@@ -191,67 +192,6 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
                 branches.push(::laravel::db::all(each_term));
             }
             ::core::result::Result::Ok(builder.filter(::laravel::db::any(branches)))
-        }
-
-        /// The condition that the text `columns` hold every one of `terms` in their full-text
-        /// index: `db::search` on Postgres, MySQL and MariaDB, and on SQLite, which it doesn't
-        /// run on (U30), the FTS5 table whose rows are the model's by key, filtered to `columns`,
-        /// so that a column of the index withheld from the user matches nothing. `None` when
-        /// there is no column or no word to look for.
-        fn full_text_match(
-            table: &::halogen::table::Table<ResourceModel>,
-            columns: &[&str],
-            terms: &[::std::string::String],
-        ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
-            use ::laravel::db::{Driver, raw, AssertSqlSafe};
-            if columns.is_empty() {
-                return ::core::result::Result::Ok(::core::option::Option::None);
-            }
-            let connection = connection()?;
-            let driver = connection.driver();
-            if driver != Driver::Sqlite {
-                return ::core::result::Result::Ok(full_text_search(table, columns, terms, driver).map(::core::convert::Into::into));
-            }
-            let words = ::halogen::macro_support::fts5_query(columns, terms);
-            if words.is_empty() {
-                return ::core::result::Result::Ok(::core::option::Option::None);
-            }
-            let meta = <ResourceModel as ::laravel::model::Model>::META;
-            let fts = quote_column(driver, &::halogen::macro_support::fts_table(meta.table));
-            let words = connection.escape(words.as_str())?;
-            let key = quote_column(driver, &qualified(meta.key.name()));
-            let matches = raw!(AssertSqlSafe(::std::format!(
-                "{key} in (select rowid from {fts} where {fts} match {})",
-                words.as_str(),
-            )));
-            ::core::result::Result::Ok(::core::option::Option::Some(matches.into()))
-        }
-
-        /// The `db::search` of `terms` in the text `columns` on Postgres, MySQL and MariaDB, in
-        /// the table's text search configuration on Postgres. `None` on SQLite, and when MySQL's
-        /// index holds none of the words.
-        fn full_text_search(
-            table: &::halogen::table::Table<ResourceModel>,
-            columns: &[&str],
-            terms: &[::std::string::String],
-            driver: ::laravel::db::Driver,
-        ) -> ::core::option::Option<::laravel::db::Search> {
-            let columns = columns.iter().map(|name| qualified(name));
-            match driver {
-                ::laravel::db::Driver::Postgres => {
-                    let words = ::halogen::macro_support::postgres_full_text_query(terms);
-                    let search = ::laravel::db::search(columns, words).websearch();
-                    ::core::option::Option::Some(match table.full_text_language() {
-                        ::core::option::Option::Some(language) => search.language(language),
-                        ::core::option::Option::None => search,
-                    })
-                }
-                ::laravel::db::Driver::MySql | ::laravel::db::Driver::MariaDb => {
-                    let words = ::halogen::macro_support::mysql_full_text_query(terms);
-                    (!words.is_empty()).then(|| ::laravel::db::search(columns, words).boolean())
-                }
-                ::laravel::db::Driver::Sqlite => ::core::option::Option::None,
-            }
         }
 
         /// How a full-text search of `search` in the table's folded text columns ranks the
@@ -284,7 +224,7 @@ pub(super) fn queries(declaration: &Declaration, marks: &Marks) -> TokenStream {
             let driver = connection.driver();
             let meta = <ResourceModel as ::laravel::model::Model>::META;
             if driver != Driver::Sqlite {
-                let relevance = full_text_search(table, texts, &terms, driver).map(|search| Relevance {
+                let relevance = ::halogen::macro_support::full_text_search(table, texts, &terms, driver).map(|search| Relevance {
                     scored: connection
                         .table(meta.table)
                         .select((

@@ -1,6 +1,7 @@
 // Package bundle reads a renderer's built bundle as a panel serves it: the
 // files that every bundle builds, its content hash, and Vite's manifest of
-// its chunks, from which the root view preloads the first page.
+// its chunks, from which the root view preloads the first page. Its
+// Manifest is the one that the asset modules and the test kit read too.
 package bundle
 
 import (
@@ -18,18 +19,15 @@ import (
 // Entry is the bundle's entry, which the root view loads.
 const Entry = "app.js"
 
-// Files are the files that every renderer's bundle builds, by these names:
-// the script that boots the panel, its stylesheet, the fonts' stylesheet and
-// Vite's manifest of every chunk.
-var Files = []string{Entry, "app.css", "fonts.css", "manifest.json"}
+// VersionFile is the bundle's file that declares the schema version it
+// renders, {"schema": 1}, which its build writes from @halogenhq/core's
+// VERSION.
+const VersionFile = "version.json"
 
-// Source is a renderer as its bundle is read: the bundle's files, and where
-// its manifest keys the pages' sources, such as a halogen.Renderer.
-type Source interface {
-	Assets() fs.FS
-	Pages() string
-	Extension() string
-}
+// Files are the files that every renderer's bundle builds, by these names:
+// the script that boots the panel, its stylesheet, the fonts' stylesheet,
+// Vite's manifest of every chunk and the schema version.
+var Files = []string{Entry, "app.css", "fonts.css", "manifest.json", VersionFile}
 
 // IsPlainName reports whether name is a plain name, such as redirects, which
 // a renderer's ID and an asset module's namespace must be: letters, digits,
@@ -58,51 +56,106 @@ func ContentHash(content []byte) string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-// PageEntry returns the key of Vite's manifest of the page component of
-// renderer, such as src/pages/Resources/Index.js for Halogen/Resources/Index,
-// and false for a page outside Halogen's.
-func PageEntry(renderer Source, component string) (string, bool) {
+// PageEntry returns the key of Vite's manifest of the page component of a
+// renderer whose pages are in pages with the file extension extension, such
+// as src/pages/Resources/Index.js for Halogen/Resources/Index, and false for
+// a page outside Halogen's.
+func PageEntry(pages, extension, component string) (string, bool) {
 	name, ok := strings.CutPrefix(component, "Halogen/")
 	if !ok {
 		return "", false
 	}
 
-	return renderer.Pages() + "/" + name + "." + renderer.Extension(), true
+	return pages + "/" + name + "." + extension, true
 }
 
-// chunk is a chunk of Vite's build manifest, with what Vite's backend
-// integration guide reads of it to preload a page.
-type chunk struct {
-	File    string   `json:"file"`
-	IsEntry bool     `json:"isEntry"`
-	Imports []string `json:"imports"`
+// Chunk is a chunk of a Vite manifest, with what Vite's backend integration
+// guide reads of it: its file, whether it is an entry, and the chunks that it
+// imports, statically and with import().
+type Chunk struct {
+	File           string   `json:"file"`
+	IsEntry        bool     `json:"isEntry"`
+	Imports        []string `json:"imports"`
+	DynamicImports []string `json:"dynamicImports"`
+}
+
+// Manifest is a Vite manifest, by the key of each chunk: an entry's source
+// path, such as src/pages/Resources/Index.js, or _ and a shared chunk's file
+// name.
+type Manifest map[string]Chunk
+
+// Imported appends the file of each chunk that chunk imports, directly or
+// through another chunk, to files, each once: its static imports, and with
+// dynamic, those it loads with import() too. An entry, the script's or a
+// shared module's, loads at its versioned URL, so it isn't one of them.
+func (m Manifest) Imported(chunk Chunk, dynamic bool, files *[]string) {
+	imports := chunk.Imports
+	if dynamic {
+		imports = slices.Concat(chunk.Imports, chunk.DynamicImports)
+	}
+	for _, name := range imports {
+		imported, ok := m[name]
+		if !ok || imported.IsEntry || slices.Contains(*files, imported.File) {
+			continue
+		}
+		*files = append(*files, imported.File)
+		m.Imported(imported, dynamic, files)
+	}
+}
+
+// Unresolved returns the first key that chunk imports, statically or with
+// import(), directly or through a chunk that Imported follows, and that m
+// has no chunk of, or "" when m has each.
+func (m Manifest) Unresolved(chunk Chunk) string {
+	seen := map[string]bool{}
+	pending := []Chunk{chunk}
+	for len(pending) > 0 {
+		next := pending[0]
+		pending = pending[1:]
+		for _, name := range slices.Concat(next.Imports, next.DynamicImports) {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			imported, ok := m[name]
+			if !ok {
+				return name
+			}
+			if !imported.IsEntry {
+				pending = append(pending, imported)
+			}
+		}
+	}
+
+	return ""
 }
 
 // Bundle is a renderer's bundle as the panel reads it once, when it
 // registers: its content hash and its Vite manifest, by each chunk's key.
 type Bundle struct {
-	renderer Source
-	hash     string
-	manifest map[string]chunk
-	entry    chunk
+	pages, extension string
+	hash             string
+	manifest         Manifest
+	entry            Chunk
 }
 
-// Read reads renderer's bundle: the hash of its files, and its manifest with
-// the entry that boots the panel.
-func Read(renderer Source) (*Bundle, error) {
+// Read reads the bundle assets of a renderer whose pages are in pages with
+// the file extension extension: the hash of its files, and its manifest
+// with the entry that boots the panel.
+func Read(assets fs.FS, pages, extension string) (*Bundle, error) {
 	hash := sha256.New()
 	for _, name := range Files {
-		content, err := fs.ReadFile(renderer.Assets(), name)
+		content, err := fs.ReadFile(assets, name)
 		if err != nil {
 			return nil, fmt.Errorf("its bundle has no %s: %w", name, err)
 		}
 		hash.Write(content)
 	}
-	content, err := fs.ReadFile(renderer.Assets(), "manifest.json")
+	content, err := fs.ReadFile(assets, "manifest.json")
 	if err != nil {
 		return nil, fmt.Errorf("its bundle has no manifest.json: %w", err)
 	}
-	read := &Bundle{renderer: renderer, hash: hex.EncodeToString(hash.Sum(nil))[:16]}
+	read := &Bundle{pages: pages, extension: extension, hash: hex.EncodeToString(hash.Sum(nil))[:16]}
 	if err := json.Unmarshal(content, &read.manifest); err != nil {
 		return nil, fmt.Errorf("its manifest.json isn't a Vite manifest: %w", err)
 	}
@@ -129,11 +182,11 @@ func (b *Bundle) Hash() string {
 // the user, and neither does a host's page, whose chunks its own build holds.
 func (b *Bundle) Preloads(component string) []string {
 	var files []string
-	b.imported(b.entry, &files)
+	b.manifest.Imported(b.entry, false, &files)
 	if component == string(schema.PageComponentError) {
 		return files
 	}
-	key, ok := PageEntry(b.renderer, component)
+	key, ok := PageEntry(b.pages, b.extension, component)
 	if !ok {
 		return files
 	}
@@ -142,22 +195,7 @@ func (b *Bundle) Preloads(component string) []string {
 		return files
 	}
 	files = append(files, page.File)
-	b.imported(page, &files)
+	b.manifest.Imported(page, false, &files)
 
 	return files
-}
-
-// imported adds the file of each chunk that chunk imports, directly or
-// through another chunk, to files, each once. A chunk that it imports
-// dynamically loads later, and an entry, the script's or a shared module's,
-// loads at its versioned URL; neither is one of them.
-func (b *Bundle) imported(chunk chunk, files *[]string) {
-	for _, name := range chunk.Imports {
-		imported, ok := b.manifest[name]
-		if !ok || imported.IsEntry || slices.Contains(*files, imported.File) {
-			continue
-		}
-		*files = append(*files, imported.File)
-		b.imported(imported, files)
-	}
 }

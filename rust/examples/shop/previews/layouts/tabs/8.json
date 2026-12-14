@@ -47,7 +47,7 @@
                                 "columns": {
                                     "default": 1
                                 },
-                                "reorderable": false
+                                "withoutReordering": true
                             }
                         ],
                         "key": "items",

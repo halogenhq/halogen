@@ -76,7 +76,7 @@ For `Customer::addresses`, write a [repeater](../forms/repeater.md) with the fie
 
 If the report omits registration, add `.resource::<CustomerResource>()` to your panel, beside its renderer and other settings.
 
-::include[../../../rust/examples/shop/src/docs/resources/create_a_resource.rs#resources/create-a-resource/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/create_a_resource.rs#resources/create-a-resource/4]{meta='title="src/admin/mod.rs"'}
 
 Open `/admin/customers`. If boot fails, check the report for an invalid slug or a route another resource owns. See [Resource definition](definition.md) for the defaults.
 

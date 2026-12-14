@@ -25,7 +25,7 @@ Import `middleware`, `Request`, `Next` and `Response` from `laravel::http`. The 
 
 Export `add_server_timing` from `crate::http::middleware`. Pass the function to `Panel::middleware` in `panel()`.
 
-::include[../../../rust/examples/shop/src/docs/panels/middleware.rs#panels/middleware/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/middleware.rs#panels/middleware/2]{meta='title="src/admin/mod.rs"'}
 
 Each call adds a layer inside the panel's session, locale, appearance, Inertia, CSRF and [Content Security Policy](../deployment/csp.md) handling. Your function can read the nonce with `laravel::view::csp_nonce()`. The timer measures only the work downstream of the function.
 
@@ -41,7 +41,7 @@ Choose the earliest point where your code has the information it needs.
 
 For different cache rules, import `laravel::http::middleware::CacheHeaders`. This version of `panel()` registers a private revalidation rule on the base stack and a private `no_store` rule on the authenticated stack.
 
-::include[../../../rust/examples/shop/src/docs/panels/middleware.rs#panels/middleware/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/middleware.rs#panels/middleware/3]{meta='title="src/admin/mod.rs"'}
 
 Email verification and second-factor checks follow `auth_middleware`. With [guest access](../users-and-access/guest-access.md), that middleware also runs on public lists and View pages. Allow for a missing user there. The subscription check follows `tenant_middleware`.
 

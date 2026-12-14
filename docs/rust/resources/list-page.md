@@ -19,7 +19,7 @@ Start with the team's most frequent tasks on the [orders list](create-a-resource
 
 Add `CancelUnpaidOrders` to `index_header_actions`. It implements `ResourceAction<OrderResource>`, so it can run without a selected order. After confirmation it cancels pending orders older than 14 days and reports how many it changed.
 
-::include[../../../rust/examples/shop/src/docs/resources/list_page.rs#resources/list-page/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with Cancel unpaid orders and New order buttons in its header, a search field and three order numbers."'}
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with Cancel unpaid orders and New order buttons in its header, a search field and three order numbers."'}
 
 The action queries the whole store through `Order::query()`. For orders restricted by user or tenant, start the handler's query with [`OrderResource::scoped_query`](scoping.md) and the acting user.
 
@@ -31,7 +31,7 @@ The header method replaces default import and export placement. Add `add_import(
 
 Place `OrdersByStatus` between the page heading and the table. Import the widget from `crate::admin::widgets` and restrict its registration to `WidgetPage::Index`.
 
-::include[../../../rust/examples/shop/src/docs/resources/list_page.rs#resources/list-page/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Users can read rows while [deferred widgets](widgets.md) load. For a summary after the rows, register it in `footer_widgets`.
 
@@ -39,7 +39,7 @@ Users can read rows while [deferred widgets](widgets.md) load. For a summary aft
 
 Use `Table::tabs` to offer three views of the same list. **All** keeps every accessible order. **Pending** and **Shipped** each apply one status condition.
 
-::include[../../../rust/examples/shop/src/docs/resources/list_page.rs#resources/list-page/3]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."'}
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/3]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."'}
 
 The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without changing their access scope. See [tab badges](../tables/tabs.md) to add the counts.
 
@@ -47,7 +47,7 @@ The URL keeps the selected tab in `?tab=pending`. Users can switch tabs without 
 
 In `OrderResource::table`, give a store awaiting its first sale a message that explains when orders appear.
 
-::include[../../../rust/examples/shop/src/docs/resources/list_page.rs#resources/list-page/4]
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/4]
 
 To offer a header action there, call `empty_state_action::<A>()`. When a search or filter excludes every row, users see a separate message with reset controls.
 
@@ -55,7 +55,7 @@ To offer a header action there, call `empty_state_action::<A>()`. When a search 
 
 The page heading defaults to the navigation label. A top-level list omits the breadcrumb that would repeat it. For a wide table, import `halogen::Width` and use this attribute on `impl OrderResource`.
 
-::include[../../../rust/examples/shop/src/docs/resources/list_page.rs#resources/list-page/5]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/5]{meta='title="src/admin/resources/orders.rs"'}
 
 The page places tabs after header widgets and the toolbar above the rows. Selecting rows brings up a count and bulk actions in the toolbar. Pagination follows the records. The [table layout](../tables/layout.md) switches to cards based on container width.
 
@@ -63,7 +63,7 @@ The page places tabs after header widgets and the toolbar above the rows. Select
 
 Use `Panel::resources_with` to add **Flag for an admin** and a toggleable **Changes** column after each resource's own actions and columns. The closure runs once per resource at boot after plugin registration. It reads `ResourceIdentity` to skip nested resources and returns the updated `ResourceAdditions`.
 
-::include[../../../rust/examples/shop/src/docs/resources/list_page.rs#resources/list-page/6]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/resources/src/list_page.rs#resources/list-page/6]{meta='title="src/admin/mod.rs"'}
 
 The row action uses View access. Its handler receives the slug and route key through the resource identity and key arguments. It sends each admin a [database notification](../notifications/database.md).
 

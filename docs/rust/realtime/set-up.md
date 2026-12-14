@@ -17,7 +17,7 @@ Connect Shop to Reverb so a committed change in one browser can refresh another.
 
 Call `Panel::broadcasting` on each panel that should publish changes. Shop's `panel` function returns a `Panel<User>` with the React renderer and `AdminPolicy::view_panel`.
 
-::include[../../../rust/examples/shop/src/docs/realtime/set_up.rs#realtime/set-up/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/set_up.rs#realtime/set-up/1]{meta='title="src/admin/mod.rs"'}
 
 After a write commits, `RecordsChanged` identifies the panel, tenant, resource, primary key and actor. It also indicates deletion. Browsers reload under their own access rules. For writes outside the panel, [publish an event or poll](live-data.md).
 
@@ -81,7 +81,7 @@ Insert the tenant's URL segment after the panel segment. `POST {panel}/{tenant}/
 
 Call `tell_shipped` from the shipping action with the order and the admin who took it. The async function builds a success notification with the order number and returns the result of `broadcast(admin)`.
 
-::include[../../../rust/examples/shop/src/docs/realtime/set_up.rs#realtime/set-up/5]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/set_up.rs#realtime/set-up/5]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 A closed tab misses the broadcast. Add [database delivery](../notifications/broadcast.md) if the message needs to wait for the recipient.
 

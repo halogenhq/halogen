@@ -19,7 +19,7 @@ Give order items their own [resource pages](index.md) under each order. The orde
 
 Declare both resources and the item policy together. Add `OrderItemResource` after View and Edit in `OrderResource::record_sub_navigation`. On the child, pair `parent = OrderResource` with `parent_relationship = OrderItem::order`.
 
-::include[../../../rust/examples/shop/src/docs/resources/nested_resources.rs#resources/nested-resources/1]{meta='title="src/admin/resources/order_items.rs"'}
+::include[../../../rust/examples/shop/docs/resources-structure/src/nested_resources.rs#resources/nested-resources/1]{meta='title="src/admin/resources/order_items.rs"'}
 
 Register both resources on the panel. The relationship must belong to the child model or compilation fails. Users need access to the order and the item's `view_any` to see **Items**.
 

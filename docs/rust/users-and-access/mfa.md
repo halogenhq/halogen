@@ -19,7 +19,7 @@ Challenge users after their password and require selected roles to enroll a seco
 
 Shop's team can choose an authenticator app with recovery codes, emailed codes or passkeys. To make enrollment mandatory for admins, define `SecurityPolicy::requires_multi_factor_authentication` and pass it to `required_for`. Keep the renderer when applying these registrations to your panel.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/1]{meta='title="src/admin/mod.rs"'}
 
 Use `required()` to cover everyone. Omit both requirements to make enrollment optional. A missing profile or duplicate provider ID fails boot.
 
@@ -27,7 +27,7 @@ Use `required()` to cover everyone. Omit both requirements to make enrollment op
 
 Derive the storage traits for the providers you offer. This `User` model imports `Encrypted` for secrets and `Json` for passkeys. Keep your mail address conversion for email delivery and your `is_admin` method for the enrollment rule.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/2]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/2]{meta='title="src/models/user.rs"'}
 
 | Provider | Derive | Fields |
 |---|---|---|
@@ -40,7 +40,7 @@ Keep the secret, last step, recovery codes and passkeys out of serialized user d
 
 The migration's `migrate` function alters `users` through the supplied transaction. The email flag defaults to false. The other four columns allow nulls.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/3]{meta='title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/3]{meta='title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.rs"'}
 
 ## Complete challenges and enrollment
 
@@ -54,7 +54,7 @@ A user required to enroll who has no active provider goes to `{panel}/multi-fact
 
 Pass `app_codes()` to `MultiFactorAuthentication::app` to show **Shop admin** as the issuer and issue ten recovery codes.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/4]{meta='title="src/admin/mod.rs"'}
 
 The app uses six-digit SHA-1 TOTP codes with 30-second periods. Halogen accepts one period on either side and conditionally stores the accepted step. Concurrent submissions can't spend the same step twice.
 
@@ -102,7 +102,7 @@ Buttons post to `{panel}/multi-factor-authentication/{provider}/actions/{action}
 
 Authorize the recovery action before calling `reset_second_factors(&mut User)`. This async helper clears the app secret and recovery codes, disables email authentication and empties the passkey list.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/mfa.rs#users-and-access/mfa/5]{meta='title="src/admin/actions/reset_second_factors.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/5]{meta='title="src/admin/actions/reset_second_factors.rs"'}
 
 For a custom provider, call its `disable` method. During impersonation the actor's challenge covers the target. Recent password confirmation stays tied to each user.
 
@@ -110,7 +110,7 @@ For a custom provider, call its `disable` method. During impersonation the actor
 
 Fake mail and enable email authentication for Olivia. The test submits her password, opens the challenge to trigger delivery and submits the mailed code. Both challenge requests carry the login cookies.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/mfa.rs#users-and-access/mfa/6]{meta='title="tests/multi_factor_authentication.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/mfa.rs#users-and-access/mfa/6]{meta='title="tests/multi_factor_authentication.rs"'}
 
 The final Orders request uses `acting_as`, which bypasses login. It supplies the passed challenge explicitly with `with_multi_factor_challenge_passed`.
 

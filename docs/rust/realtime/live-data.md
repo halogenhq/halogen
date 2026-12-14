@@ -20,7 +20,7 @@ The default **3 updated · Refresh** control lets users finish reading or select
 
 This `OrderResource` edits the order number and lists it beside a status badge. Staff can search the number while the list follows other people's saves.
 
-::include[../../../rust/examples/shop/src/docs/realtime/live_data.rs#realtime/live-data/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/live_data.rs#realtime/live-data/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Each reload reapplies the viewer's policy, scope and column visibility. The list keeps its search, filters, sort and page. Infinite lists restart at the first page because Inertia merges their rows.
 
@@ -34,7 +34,7 @@ Dispatch `OrderPlaced { order_id: order.id }.dispatch().await?` when checkout sa
 
 In the order resource's `table` method, import `crate::events::OrderPlaced`. Give `Table::live_on_channel` the event type and channel without the `private-` prefix.
 
-::include[../../../rust/examples/shop/tests/docs/realtime/live_data.rs#realtime/live-data/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/tests/samples/live_data.rs#realtime/live-data/3]{meta='title="src/admin/resources/orders.rs"'}
 
 This table counts each event as one change behind **Refresh**. Add `auto_refresh` for immediate reloads. The resource's navigation badge and widgets following orders also refresh.
 
@@ -65,7 +65,7 @@ OrderResource's list follows the channel `orders.{tenant}.{tenant}`, which holds
 
 To check stock every 30 seconds, import `std::time::Duration` and set `poll` on the product table. Include `polling_toggle` so the user can pause the timer.
 
-::include[../../../rust/examples/shop/src/docs/realtime/live_data.rs#realtime/live-data/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/live_data.rs#realtime/live-data/5]{meta='title="src/admin/resources/products.rs"'}
 
 The browser remembers the pause per user. A toggle without polling fails the boot check. Each tick runs a request and a list query, so weigh the query cost against how long a count can wait.
 
@@ -75,7 +75,7 @@ A list with configured broadcasting uses its channels exclusively. Halogen leave
 
 `ShopDashboard` implements `PanelPage` at the panel root and `Dashboard` with no filters. Import the three widgets from `crate::admin::widgets`. Mark the overview and status chart as live for `Order`.
 
-::include[../../../rust/examples/shop/src/docs/realtime/live_data.rs#realtime/live-data/6]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/live_data.rs#realtime/live-data/6]{meta='title="src/admin/dashboard.rs"'}
 
 `ShopOverview` loads eagerly. It and `OrdersByStatus` reload on order writes and the events the orders list follows. `RevenuePerWeek` has no live source in this declaration. Halogen doesn't infer dependencies from queries.
 
@@ -85,7 +85,7 @@ A table widget follows its resource automatically. A live widget uses its pollin
 
 Define `navigation_badge` on `OrderResource`. The async method takes `&User` and counts pending orders through `Self::scoped_query`. A positive count gets a warning badge. Zero returns `None`.
 
-::include[../../../rust/examples/shop/src/docs/realtime/live_data.rs#realtime/live-data/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/live_data.rs#realtime/live-data/7]{meta='title="src/admin/resources/orders.rs"'}
 
 An unscoped count could reveal orders the viewer can't read. The badge follows the resource channel and the list's application events.
 

@@ -25,7 +25,7 @@ Edit starts with the record values the user may see. A password stays out of tha
 
 A field's `after_state_hydrated` callback receives a typed value. On the product form, the callback below uppercases the SKU as Halogen fills the text input.
 
-::include[../../../rust/examples/shop/src/docs/forms/form_state.rs#forms/form-state/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/form_state.rs#forms/form-state/1]{meta='title="src/admin/resources/products.rs"'}
 
 Typed hydration also applies to Create defaults. On Edit and View, `format_state_with` runs next and works with JSON. It skips Create defaults. Multiple callbacks at one stage run in declaration order.
 

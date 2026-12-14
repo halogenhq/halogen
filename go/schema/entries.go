@@ -29,9 +29,9 @@ type EntryBase struct {
 	Name string `json:"name"`
 	// Placeholder is text shown when the entry has no value, as on the create page.
 	Placeholder *string `json:"placeholder,omitzero"`
-	// ShouldOpenURLInNewTab is whether the entry's URL, when the record gives it one, opens in a new
+	// OpenURLInNewTab is whether the entry's URL, when the record gives it one, opens in a new
 	// tab.
-	ShouldOpenURLInNewTab *bool `json:"shouldOpenUrlInNewTab,omitzero"`
+	OpenURLInNewTab *bool `json:"openUrlInNewTab,omitzero"`
 	// SuffixAction is the action whose button follows the value.
 	SuffixAction *EntryAction `json:"suffixAction,omitzero"`
 	// Tooltip is text shown on hover or focus of the value.

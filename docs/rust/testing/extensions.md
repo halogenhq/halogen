@@ -17,7 +17,7 @@ Start with the contract your extension implements. A plain Rust test can check a
 
 Import Shop's `StockAlerts`, its `User` model and `halogen_react::React`. Give `assert_plugin_conforms` those types in user, plugin, renderer order.
 
-::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/1]{meta='title="tests/stock_alerts_plugin.rs"'}
 
 The helper builds the default plugin in an Admin panel without tenants. It checks schema versions, asset registrations and panel boot. It also reads resource and render hook schemas back into the types the renderer expects. Run it for each supported renderer.
 
@@ -29,7 +29,7 @@ Use [a panel boot test](smoke-tests.md#check-that-the-panel-boots) for configure
 
 Build the panel yourself when the plugin relies on a particular ID, resource or page. Here `Suppliers` implements `PanelId`. The test passes a panel at `/suppliers` to `assert_plugin_conforms_in`.
 
-::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/2]{meta='title="tests/maintenance_banner.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/2]{meta='title="tests/maintenance_banner.rs"'}
 
 `MaintenanceBanner` accepts any `P: PanelId`. Shop's `StockAlerts` implements `Plugin<User>` for Admin alone. To check tenant ownership too, add `tenant::<T>()` and register the resources the plugin expects. The boot check reports resources without ownership.
 
@@ -49,7 +49,7 @@ The builder sets up testing, a session guard and an isolated in-memory database.
 
 Register `StockStepper` on a product form and put its schema in the indicated file. With `contract-checks` enabled, read the file as text and pass the panel, component name and schema to `assert_custom_props`.
 
-::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/4]{meta='title="tests/components.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/4]{meta='title="tests/components.rs"'}
 
 The assertion checks static props on resources, schema pages and render hooks, including plugin contributions. An unused component fails too. Passing a string for an integer step produces this diagnostic.
 
@@ -64,7 +64,7 @@ Generate the component's TypeScript types from the same schema with `json2ts`. T
 
 Derive `halogen::Row` for a rate card and mark `service` as its key. The `fixtures` function describes three visible services, a search with one match, a sort on `zone` and one inaccessible key.
 
-::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/6]{meta='title="tests/rate_cards.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/6]{meta='title="tests/rate_cards.rs"'}
 
 Populate the service fake with those rows. Give two the same zone to exercise the key tiebreaker. Call `assert_store_conforms::<S, User>(&app, fixtures(&admin)).await?` to check two-row pages, totals, search, sorting and direct lookups.
 
@@ -74,7 +74,7 @@ For a writable store supply create and update data. Expect `Stored::Stale` for a
 
 Import the renderer type and call the fully qualified assertion in a plain test.
 
-::include[../../../rust/examples/shop/tests/docs/testing/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/extensions.rs#testing/extensions/7]{meta='title="tests/contract.rs"'}
 
 The check covers the renderer ID, schema version, bundle, manifest, shared modules, generator stubs and stylesheet package path. It doesn't read the npm package. For a theme, `assert_theme_conforms::<T, R>()` checks stylesheet sources, tokens and contrast across modes and densities.
 

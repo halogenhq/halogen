@@ -52,13 +52,13 @@ A version protects against an accidental overwrite when the client supplies it. 
 
 This `OrderResource` uses `OrderPolicy` and identifies orders by number. The form requires that number and the list makes it searchable. The async `before_delete` hook takes the order and user and checks the order's status before deletion.
 
-::include[../../../rust/examples/shop/src/docs/concepts/writes.rs#concepts/writes/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/src/writes.rs#concepts/writes/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Only pending and processing orders pass `is_open()`. For other states the hook returns an error with status `409`. Keep the rest of the required Create fields in your full resource.
 
 [Write events](../reference/events.md#write-events) let other application code observe a change. A listener can inspect the actor, resource, primary key and changed fields. This listener imports `RecordUpdated`, Laravel for Rust's `Event` and `listener`, and the two models it needs to restore stock.
 
-::include[../../../rust/examples/shop/tests/docs/concepts/writes.rs#concepts/writes/2]{meta='title="src/listeners.rs"'}
+::include[../../../rust/examples/shop/docs/concepts/tests/samples/writes.rs#concepts/writes/2]{meta='title="src/listeners.rs"'}
 
 `restock_cancelled_order` checks the resource and the change to cancelled. It uses the numeric event key to find the order's items. For each product it can still find, it increments stock by the item's quantity.
 

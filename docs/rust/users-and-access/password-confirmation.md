@@ -17,7 +17,7 @@ Require an admin to confirm their identity before cancelling an open order. Star
 
 `CancelOrder` implements `Action<OrderResource>` with no input. Its definition asks for consent on each run with `requires_confirmation()`. It also calls `requires_password_confirmation()` to check how recently the user proved their identity.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/password_confirmation.rs#users-and-access/password-confirmation/1]{meta='title="src/admin/actions/cancel_order.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/password_confirmation.rs#users-and-access/password-confirmation/1]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 Register the action in the resource's record actions. Only an admin can cancel a pending or processing order. The handler saves `OrderStatus::Cancelled` and returns the order number in a success message.
 
@@ -29,7 +29,7 @@ Success returns users to the originating page. A record action opened from a lis
 
 The default window is three hours. To shorten it to 15 minutes, import `laravel::time::ToSpan` and add `Panel::password_confirmation` to the builder with your renderer.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/password_confirmation.rs#users-and-access/password-confirmation/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/password_confirmation.rs#users-and-access/password-confirmation/2]{meta='title="src/admin/mod.rs"'}
 
 Use a positive fixed span. Months, years and nonpositive durations panic during construction. The session stores the user key and confirmation time, so [impersonation](impersonation.md) doesn't transfer the actor's confirmation.
 
@@ -43,7 +43,7 @@ Each user and IP pair gets five wrong answers per minute. The shared [IP login l
 
 Fake events and post Olivia's password as the signed-in user. The test checks the redirect to `/admin` and matches the actor on `PasswordConfirmed`.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/password_confirmation.rs#users-and-access/password-confirmation/3]{meta='title="tests/accounts.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/password_confirmation.rs#users-and-access/password-confirmation/3]{meta='title="tests/accounts.rs"'}
 
 For a separate test of `CancelOrder`, supply `with_password_confirmed(&user)`. Advance the clock past the timeout and check that a refused run leaves the order unchanged.
 

@@ -28,7 +28,7 @@ func reviews(n schema.Notification, post models.Post) bool {
 
 	return open.URL != nil && strings.HasSuffix(*open.URL, "/admin/forge/posts/"+key+"/edit") &&
 		review.Label == "Review now" && review.URL != nil && strings.HasSuffix(*review.URL, "/admin/forge/posts?action=publish&record="+key) &&
-		review.ShouldMarkAsRead != nil && *review.ShouldMarkAsRead
+		review.MarkAsRead != nil && *review.MarkAsRead
 }
 
 func TestTheReviewerThatANewPostNamesIsNotified(t *testing.T) {

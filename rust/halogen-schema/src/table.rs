@@ -114,7 +114,7 @@ pub struct Table {
     /// Whether the list loads its records after its page, which paints the table's frame and
     /// placeholders of its rows at once, for a table whose query is slow.
     #[serde(default, skip_serializing_if = "components::is_false")]
-    pub is_lazy_loaded: bool,
+    pub lazy_loaded: bool,
     /// Whether the list offers no Views menu, though the panel keeps saved views.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_saved_views: bool,
@@ -253,7 +253,7 @@ pub struct ExportColumn {
     pub label: String,
     /// Whether the dialog starts with the column checked.
     #[serde(default, skip_serializing_if = "components::is_false")]
-    pub is_selected: bool,
+    pub selected: bool,
 }
 
 /// A column that an import writes, which the dialog maps to a column of the file.
@@ -267,7 +267,7 @@ pub struct ImportColumn {
     pub label: String,
     /// Whether the import needs a column of the file for it.
     #[serde(default, skip_serializing_if = "components::is_false")]
-    pub is_mapping_required: bool,
+    pub required_mapping: bool,
     /// More headers that the dialog maps to the column, beside its label and name, ignoring case.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guesses: Vec<String>,

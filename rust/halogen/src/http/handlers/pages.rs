@@ -63,7 +63,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         title,
         subheading: P::subheading(&user, mounted.as_ref()),
         form,
-        has_submit: P::HAS_SUBMIT && submit_denial.is_none(),
+        submit: P::HAS_SUBMIT && submit_denial.is_none(),
         submit_label: P::submit_label(&user, mounted.as_ref()),
         submit_denial,
         header_actions: page_header.actions,
@@ -331,8 +331,8 @@ pub(crate) mod record {
             true => denial(P::authorize_submit(user, &record).await?),
             false => None,
         };
-        let has_submit = P::HAS_SUBMIT && submit_denial.is_none();
-        let operation = match has_submit {
+        let submit = P::HAS_SUBMIT && submit_denial.is_none();
+        let operation = match submit {
             true => Operation::Edit,
             false => Operation::View,
         };
@@ -342,7 +342,7 @@ pub(crate) mod record {
             title: P::heading(user, &record, &data),
             subheading: None,
             form,
-            has_submit,
+            submit,
             submit_label: None,
             submit_denial,
             header_actions: Vec::new(),
@@ -353,7 +353,7 @@ pub(crate) mod record {
             true => None,
             false => Some(form_option_labels(panel, user, page.form(), &shown).await?),
         };
-        if let (true, Some(version)) = (has_submit, version) {
+        if let (true, Some(version)) = (submit, version) {
             shown.insert("version".into(), version);
         }
         let mut props = Props::new()

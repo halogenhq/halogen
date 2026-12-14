@@ -19,7 +19,7 @@ The panel server uses `rmcp` to serve records. The [local tools for coding agent
 
 Set up [personal access tokens](access.md) first. In `panel`, register `AccessToken` and the resources for orders, customers, products and categories. Pass `Mcp::new()` to `Panel::mcp`.
 
-::include[../../../rust/examples/shop/src/docs/integrations/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
 Clients send Streamable HTTP requests to `POST /admin/mcp`. Each request requires a bearer token. A browser session alone won't authenticate it. For [OAuth](oauth.md), register its store and use `Mcp::new().oauth()`. The boot check requires a credential source.
 
@@ -79,7 +79,7 @@ Clients advertising `io.modelcontextprotocol/tasks` can poll a [queued action](.
 
 The default budget is 120 tool calls per minute, including up to 30 writes and actions. Halogen counts each credential and each user across credentials. To lower the write limit, pass the result of this `mcp` function to `Panel::mcp`.
 
-::include[../../../rust/examples/shop/src/docs/integrations/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 
 `Mcp::write_rate_limit` sets 20 writes or actions per minute here. `Mcp::rate_limit` controls the total. A refusal gives `retryAfter` in seconds. The `halogen.mcp` span names the tool and resource without recording arguments or rows. The activity log identifies the user and client.
 

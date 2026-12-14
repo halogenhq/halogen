@@ -18,7 +18,7 @@ Put an email link beside a customer or send the team to a filtered list. Choose 
 
 Build two `UrlAction<Customer>` values. `email` uses the customer's email address. `new_order` asks `OrderResource` for a creation URL with the customer and shipping country filled in.
 
-::include[../../../rust/examples/shop/src/docs/actions/url_actions.rs#actions/url-actions/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/url_actions.rs#actions/url-actions/1]{meta='title="src/admin/resources/customers.rs"'}
 
 The `record_actions` function puts **Email** on the row and the order link in the menu. The label supplies the kebab-case ID. Following the link opens the destination without running an action handler. The order form still authorizes and validates the save.
 
@@ -37,7 +37,7 @@ Use a relative path or an `http`, `https`, `mailto` or `tel` URL. An unsafe sche
 
 Pass a link to `add_url` in a row, group or Edit or View header. To place it right beside a value, give the entry a `suffix_url_action`.
 
-::include[../../../rust/examples/shop/src/docs/actions/url_actions.rs#actions/url-actions/2]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/url_actions.rs#actions/url-actions/2]{meta='title="src/admin/resources/customers.rs"'}
 
 Here `entry()` returns a `TextEntry<Customer, String>` with the email link after the address. Use the shared trigger options to set size, icon or tooltip. An icon-only link keeps its accessible label.
 
@@ -45,7 +45,7 @@ Here `entry()` returns a `TextEntry<Customer, String>` with the email link after
 
 `visible_for` accepts an ability that takes the user alone. In `add_product`, pass `ProductPolicy::create` to restrict the link and use the category to prefill the form.
 
-::include[../../../rust/examples/shop/src/docs/actions/url_actions.rs#actions/url-actions/3]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/url_actions.rs#actions/url-actions/3]{meta='title="src/admin/resources/categories.rs"'}
 
 Only admins see **Add product** in Shop. The destination checks `create` again. Use the panel's user type for the ability. A mismatch fails boot on resource actions and returns `500` in an entry or global search result.
 
@@ -57,7 +57,7 @@ the URL action `add-product`'s `visible_for` checks a `app::models::customer::Cu
 
 For a header without a target record, use `ResourceUrlAction<ProductResource>`. Its URL callback receives the user. `ListUrl` sets the draft filter and `count_badge_with` counts drafts in the user's scoped query.
 
-::include[../../../rust/examples/shop/src/docs/actions/url_actions.rs#actions/url-actions/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/url_actions.rs#actions/url-actions/5]{meta='title="src/admin/resources/products.rs"'}
 
 `index_header_actions` adds **Drafts** with `add_resource_url`. The link stays visible to admins when the count reaches zero. Returning `None` removes the badge. A per-request badge replaces a fixed `count_badge`.
 

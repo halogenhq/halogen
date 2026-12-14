@@ -289,7 +289,7 @@ struct SheetColumn<M> {
     table: Format,
     is_protected: bool,
     /// Whether the dialog checks the column before the user changes anything.
-    is_selected: bool,
+    selected: bool,
     /// The table's column, when its value is what it computes from the record.
     computed: Option<Arc<dyn TableColumn<M>>>,
     state: Option<StateFn<M>>,
@@ -302,9 +302,9 @@ struct SheetColumn<M> {
 
 impl<M: 'static> Sheet<M> {
     /// The columns of `table`, as `user` sees them, with `overrides` applied. An image column has no
-    /// text to write, so it is left out. `is_selected` says whether the dialog starts with the columns
+    /// text to write, so it is left out. `selected` says whether the dialog starts with the columns
     /// checked: a column that the table hides until the user shows it starts unchecked either way.
-    pub(crate) fn new(table: &Table<M>, overrides: &[ExportColumn<M>], is_selected: bool) -> Self {
+    pub(crate) fn new(table: &Table<M>, overrides: &[ExportColumn<M>], selected: bool) -> Self {
         let mut columns: Vec<SheetColumn<M>> = table
             .shown_columns()
             .filter_map(|column| {
@@ -315,7 +315,7 @@ impl<M: 'static> Sheet<M> {
                     label: table.label(schema.label),
                     table,
                     is_protected: true,
-                    is_selected: is_selected && !schema.toggled_hidden_by_default,
+                    selected: selected && !schema.toggled_hidden_by_default,
                     computed: column.column().is_computed().then(|| Arc::clone(column)),
                     state: None,
                     format: None,
@@ -336,7 +336,7 @@ impl<M: 'static> Sheet<M> {
                         label: label_for(column.name),
                         table: Format::Raw,
                         is_protected: true,
-                        is_selected,
+                        selected,
                         computed: None,
                         state: None,
                         format: None,
@@ -377,7 +377,7 @@ impl<M: 'static> Sheet<M> {
                 self.columns
                     .retain(|column| names.iter().any(|name| name == column.name));
             }
-            None => self.columns.retain(|column| column.is_selected),
+            None => self.columns.retain(|column| column.selected),
         }
         match self.columns.is_empty() {
             true => Err(None),
@@ -397,7 +397,7 @@ impl<M: 'static> Sheet<M> {
             .map(|column| schema::ExportColumn {
                 name: column.name.to_owned(),
                 label: column.label.clone(),
-                is_selected: column.is_selected,
+                selected: column.selected,
             })
             .collect()
     }
@@ -809,7 +809,7 @@ mod tests {
         );
         assert_eq!(sheet().select(Some(&[])).err(), Some(None));
         assert_eq!(Sheet::new(&table, &[], false).select(None).err(), Some(None));
-        let offered: Vec<bool> = sheet().to_schema().iter().map(|column| column.is_selected).collect();
+        let offered: Vec<bool> = sheet().to_schema().iter().map(|column| column.selected).collect();
         assert_eq!(offered, [true, false, true]);
     }
 

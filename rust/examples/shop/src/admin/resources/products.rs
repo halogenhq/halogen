@@ -97,7 +97,7 @@ impl ProductResource {
                         .disk("public")
                         .directory("manuals")
                         .accepted_file_types(["application/pdf"])
-                        .max_size_kb(20_480)
+                        .max_size(20_480)
                         .store_file_names_in(Product::manual_name)
                         .downloadable(),
                     Hidden::new(Product::manual_name),

@@ -21,7 +21,7 @@
                 },
                 "name": "slug",
                 "label": "Store page",
-                "shouldOpenUrlInNewTab": true
+                "openUrlInNewTab": true
             },
             {
                 "component": "TextEntry",

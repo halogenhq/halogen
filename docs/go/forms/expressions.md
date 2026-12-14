@@ -1,6 +1,6 @@
 ---
 title: Show, hide and disable fields
-description: Show, hide, require or disable controls with expressions evaluated over the same form values in the browser and on the server.
+description: Express form rules with field references.
 type: how-to
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: Conditional fields
 ---
 
-Show, hide, require or disable controls with expressions evaluated over the same form values in the browser and on the server.
+Use an expression when a field’s visibility, availability or requirement depends on another value in the form. The browser and server evaluate the same expression.
 
 Before you start, declare the referenced fields in the form. A decision that depends on the user belongs to a field's `VisibleFor` and `EditableFor` abilities, not to an expression over the form's values.
 
@@ -31,7 +31,7 @@ Use `VisibleWhen` with `form.Field(&o.Status)` to reveal a field when another va
 | `Eq(value)`, `IsIn(values...)` | Any | Equality or membership; lists match any item |
 | `Filled()`, `Blank()` | Any | Presence or absence of content |
 | `IsTrue()` | `bool` | Boolean true |
-| `Gt`, `Gte`, `Lt`, `Lte`, and `GtField`, `GteField`, `LtField`, `LteField` | Numbers and dates | Ordered comparison with a value or another field |
+| `GT`, `GTE`, `LT`, `LTE`, and `GTField`, `GTEField`, `LTField`, `LTEField` | Numbers and dates | Ordered comparison with a value or another field |
 | `Contains(text)`, `StartsWith(text)` | Text | Case-sensitive text match |
 | `CountGt(n)` | Lists | More than the supplied item count |
 

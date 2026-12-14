@@ -17,7 +17,7 @@ Implement the write itself when an order needs a store-assigned number or deleti
 
 `OrderResource::create_record` consumes validated `FormData<Order>` and returns the order saved by `create!`. The form collects the customer, total, destination and placement time. The helper supplies the number.
 
-::include[../../../rust/examples/shop/src/docs/resources/replacing_writes.rs#resources/replacing-writes/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Your function must supply every required column. The boot check leaves that responsibility to `create_record`.
 
@@ -35,7 +35,7 @@ Implement only the operations you need. Each function can be async.
 
 This `delete_record` uses `update!` to replace the name and email and clear the phone. The row remains available to orders that reference it.
 
-::include[../../../rust/examples/shop/src/docs/resources/replacing_writes.rs#resources/replacing-writes/2]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/2]{meta='title="src/admin/resources/customers.rs"'}
 
 Other columns, including addresses, remain intact. Review every stored field before using this pattern for personal data removal.
 
@@ -53,7 +53,7 @@ For column-owned records, the data includes the current tenant key. Returning an
 
 To change only the row menu's **Delete** operation, pass `Self::erase` to `DeleteAction::delete_with`. This version keeps the standard **Edit** action.
 
-::include[../../../rust/examples/shop/src/docs/resources/replacing_writes.rs#resources/replacing-writes/3]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/replacing_writes.rs#resources/replacing-writes/3]{meta='title="src/admin/resources/customers.rs"'}
 
 The callbacks take the same arguments as their resource counterparts. Other placements and import rows keep their resource behavior.
 

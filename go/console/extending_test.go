@@ -16,7 +16,7 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 		AssertErrorOutputContains("Added build:halogen and watch:halogen to the scripts of package.json.").
 		AssertErrorOutputContains("`npm install --save-dev @halogenhq/fixture vite && npm run build:halogen`").
 		AssertErrorOutputContains("Registered MapPicker in `resources/js/halogen-extensions.ts`.").
-		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions.js\").Components(\"MapPicker\"))`").
+		AssertErrorOutputContains("`.AssetModules(halogen.NewAssetModule(halogentest.New(), \"/build/halogen-extensions/extensions.js\").Components(\"MapPicker\"))`").
 		AssertErrorOutputContains("Use it as `MapPicker(&p.Field)`.")
 	assertHolds(t, read(t, base, "admin/map_picker.go"),
 		`"halogenhq.dev/halogen/form"`,
@@ -27,8 +27,9 @@ func TestMakeComponentWritesEachKindForTheRendererOrAsACustomElement(t *testing.
 	assertHolds(t, read(t, base, "resources/js/halogen/components/map-picker.js"), "The control of the `MapPicker` field.")
 	assertHolds(t, read(t, base, "vite.halogen.config.ts"),
 		"external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@halogenhq/fixture']",
-		"outDir: 'public/build'",
-		"fileName: () => 'halogen-extensions.js'",
+		"outDir: 'public/build/halogen-extensions'",
+		"fileName: () => 'extensions.js'",
+		"manifest: 'manifest.json'",
 	)
 	assertHolds(t, read(t, base, "package.json"), `"build:halogen": "vite build --config vite.halogen.config.ts"`, `"watch:halogen": "vite build --config vite.halogen.config.ts --watch"`)
 
@@ -232,7 +233,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 	client.Command("make:halogen-page Settings --form").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/settings.go"), "type Settings struct {", "SubmitFunc(func(context.Context, *models.User, Settings) (*halogen.Notification, error) {")
 	assertHolds(t, read(t, base, "admin/settings_test.go"),
-		`AssertProp("page.hasSubmit", true)`,
+		`AssertProp("page.submit", true)`,
 		`AssertProp("record.title", "Settings")`,
 		`PatchJSON("/admin/settings", map[string]any{"title": "Settings"})`,
 		`halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Saved.")`,

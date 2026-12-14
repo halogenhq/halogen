@@ -36,16 +36,16 @@ const (
 // that its modal collects. Each resource's policy decides who sees and runs
 // it, through its Ability, and an Authorize of its own may deny more:
 //
-//	func (SyncTranslations) Authorize(ctx context.Context, user *models.User, resource string) error
+//	func (SyncTranslations) Authorize(ctx context.Context, user *models.User, slug string) error
 //
 // Each method receives the resource by its slug, such as "posts".
 type PanelResource[U, I any] interface {
 	// Definition sets how the action shows and what its modal collects.
 	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
-	// Handle runs the action on the resource whose slug is resource, with
+	// Handle runs the action on the resource identified by slug, with
 	// the modal's validated input. No record is locked for it, so it opens a
 	// transaction of its own when its writes need one.
-	Handle(ctx context.Context, user *U, resource string, input I) (*Result, error)
+	Handle(ctx context.Context, user *U, slug string, input I) (*Result, error)
 }
 
 // PanelRecord is an action on each row of the lists of the resources that
@@ -56,8 +56,8 @@ type PanelRecord[U, I any] interface {
 	// Definition sets how the action shows and what its modal collects.
 	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
 	// Handle runs the action on the record whose route key is key, of the
-	// resource whose slug is resource, with the modal's validated input.
-	Handle(ctx context.Context, user *U, resource, key string, input I) (*Result, error)
+	// resource identified by slug, with the modal's validated input.
+	Handle(ctx context.Context, user *U, slug, key string, input I) (*Result, error)
 }
 
 // PanelBulk is an action on the selected rows of the lists of the resources
@@ -68,9 +68,9 @@ type PanelBulk[U, I any] interface {
 	// for every record.
 	Definition(d *Definition[struct{}, I]) *Definition[struct{}, I]
 	// Handle runs the action on the record whose route key is key, of the
-	// resource whose slug is resource. It returns Skip or Fail to tell why it
+	// resource identified by slug. It returns Skip or Fail to tell why it
 	// didn't run on the record.
-	Handle(ctx context.Context, user *U, resource, key string, input I) error
+	Handle(ctx context.Context, user *U, slug, key string, input I) error
 }
 
 // PanelResourceAction is a PanelResource that a panel adds to its
@@ -115,10 +115,10 @@ func (a *PanelResourceAction[U, I]) BindAction(target bind.ActionTarget) (bind.A
 	a.bindLabel(bound)
 	a.modal.apply(&bound.Schema)
 	bound.Kind = bind.ActionPage
-	bound.Schema.IsResourceAction = new(true)
+	bound.Schema.ResourceAction = new(true)
 	bound.Ability = string(a.ability)
 	if own, ok := a.action.(interface {
-		Authorize(ctx context.Context, user *U, resource string) error
+		Authorize(ctx context.Context, user *U, slug string) error
 	}); ok {
 		bound.Authorize = func(ctx context.Context, _ any) error { return own.Authorize(ctx, auth.User[U](ctx), resource.Slug) }
 	}

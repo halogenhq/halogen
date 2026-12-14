@@ -249,7 +249,7 @@ laravel halogen:doctor --strict
 
 The default exit status is `0` for advisory findings. With `--strict`, any finding gives `1`. An inspection error fails either mode. Shop enforces a clean report by invoking the strict command through the test application.
 
-::include[../../../rust/examples/shop/tests/docs/reference/commands.rs#reference/commands/17]{meta='title="tests/doctor.rs"'}
+::include[../../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/17]{meta='title="tests/doctor.rs"'}
 
 Use `--json` for one document on standard output. Each entry in `panels` contains `id`, `findings`, `plugins` and `resources`. The top-level `problems` counts findings. The [doctor guide](../deployment/doctor.md) explains how to resolve them.
 
@@ -263,7 +263,7 @@ laravel halogen:prune
 
 For hourly cleanup, import `laravel::schedule::{self, Schedule}` in `src/schedule.rs` and register the command in the function marked `#[schedule::tasks]`. Monitor the scheduler for failed runs.
 
-::include[../../../rust/examples/shop/tests/docs/reference/commands.rs#reference/commands/19]{meta='title="src/schedule.rs"'}
+::include[../../../rust/examples/shop/docs/reference/tests/samples/commands.rs#reference/commands/19]{meta='title="src/schedule.rs"'}
 
 | Data | When cleanup removes it |
 |---|---|

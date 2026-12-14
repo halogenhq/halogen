@@ -45,7 +45,7 @@ Choose the access rule and add the resources to the generated panel. The page ge
 
 Import `crate::warehouse::Warehouse` in the admin panel and add **Packing table** to Sales. The item's `url_with` callback uses the same destination as the warehouse's `home_url_with` callback.
 
-::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/4]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/multiple_panels.rs#panels/multiple-panels/4]{meta='title="src/admin/mod.rs"'}
 
 `OrderResource::url_in::<Warehouse>(ResourcePage::Index)` checks the identity type at compilation. Register Orders in the destination panel so the link resolves. A resource's plain `url` targets `Admin`. Built-in save redirects stay in the serving panel.
 
@@ -55,7 +55,7 @@ The container holds each panel separately. Inject `Panel<User, Warehouse>` when 
 
 To move the warehouse to the root of its own host, replace the beginning of the builder. Continue with the renderer and resource registrations after `path`.
 
-::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/5]{meta='title="src/warehouse/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/multiple_panels.rs#panels/multiple-panels/5]{meta='title="src/warehouse/mod.rs"'}
 
 Pass a host to `domain`. A scheme or path fails the boot check.
 
@@ -69,7 +69,7 @@ Cross-origin links load a full document. Configure trusted hosts and the session
 
 Use `page_with` for a panel-specific registration of `ShippingRatesPage`. The warehouse uses the slug `rates` and the label **Rates** and removes the usual navigation group.
 
-::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/7]{meta='title="src/warehouse/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/multiple_panels.rs#panels/multiple-panels/7]{meta='title="src/warehouse/mod.rs"'}
 
 The page keeps its policy in both panels. Use `custom_page_with` for a [custom page](../pages/custom-pages.md). A home dashboard can't share the panel root with a destination set by `home_url` or `home_url_with`.
 
@@ -77,7 +77,7 @@ The page keeps its policy in both panels. Use `custom_page_with` for a [custom p
 
 Use `halogen::is_panel` in shared code to identify the panel that served a request or dispatched a job. The `shipped_message(&Order) -> String` helper adds the shipping country in its warehouse branch.
 
-::include[../../../rust/examples/shop/src/docs/panels/multiple_panels.rs#panels/multiple-panels/8]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/multiple_panels.rs#panels/multiple-panels/8]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 When using the warehouse module above, import its `crate::warehouse::Warehouse` in place of the helper's local type and `PanelId` implementation. The check compares the Rust types. Giving two different types the same `ID` won't make the warehouse branch run.
 

@@ -5,8 +5,9 @@ export default defineConfig({
     publicDir: false,
     build: {
         outDir: '{{ out_dir }}',
-        emptyOutDir: false,
+        emptyOutDir: true,
+        manifest: 'manifest.json',
         lib: { entry: '{{ entry }}', formats: ['es'], fileName: () => '{{ file_name }}' },
-        rolldownOptions: { external: [{{ external }}], output: { chunkFileNames: '{{ chunks }}' } },
+        rolldownOptions: { external: [{{ external }}] },
     },
 });

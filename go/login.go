@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/grid"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -31,11 +32,6 @@ import (
 // and the address's whatever the login, at the panel's LoginRateLimit, and
 // an attempt over either is refused on the login field with the seconds to
 // wait, whatever its password, so that the form stays.
-
-const (
-	pageLogin     = "Halogen/Auth/Login"
-	pageDashboard = "Halogen/Dashboard"
-)
 
 // loginLimit is how many failed logins a login may make from an address,
 // as Laravel's login throttle allows, and an address whatever the login,
@@ -62,13 +58,13 @@ func (p *Panel[U]) LoginRateLimit(limit rate.Limit) *Panel[U] {
 
 // showLogin answers the login page.
 func (p *Panel[U]) showLogin(r *web.Request) *web.Response {
-	return render(pageLogin, schema.AuthLoginProps{
+	return inertia.RenderPage(pages.AuthLogin{
 		Form:                    accountForm(p.account.login, p.loginForm(r)),
 		URL:                     p.loginURL(r),
 		RequestPasswordResetURL: p.requestPasswordResetURL(r),
 		RegistrationURL:         p.RegistrationURL(r),
 		SocialProviders:         p.SocialProviders(r),
-	}, nil)
+	})
 }
 
 // requestPasswordResetURL returns the page that asks for a reset link, in a

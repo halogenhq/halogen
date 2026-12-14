@@ -1,14 +1,13 @@
-use serde_json::{Map, Value};
-
-use crate::plugin::{SHARED_MODULES, is_plain_name};
-use crate::renderer::{BUNDLE, STUBS, page_entry};
+use crate::Renderer;
+use crate::plugin::SHARED_MODULES;
+use crate::renderer::{Manifest, PanelRenderer, STUBS, page_entry};
 use crate::schema::PageComponent;
-use crate::{Renderer, schema};
 
-/// Asserts that the renderer `R` keeps the renderer contract: its ID is a plain name, it was built
-/// for this Halogen's [`schema::VERSION`], its bundle holds `app.js`, `app.css`, `fonts.css` and a
-/// Vite manifest that parses, every shared module's entry, Halogen's and its own, is a file of the
-/// bundle and an entry of the manifest, every page of [`PageComponent::ALL`] is an entry of the
+/// Asserts that the renderer `R` keeps the renderer contract: the panel's boot check of it passes,
+/// so its ID is a plain name, its bundle holds `app.js`, `app.css`, `fonts.css`, Vite's
+/// `manifest.json`, a `version.json` of this Halogen's [`schema::VERSION`](crate::schema::VERSION) and
+/// every shared module's entry, Halogen's and its own; and beyond the boot, its manifest parses and
+/// lists every shared module's entry, every page of [`PageComponent::ALL`] is an entry of the
 /// manifest under [`Renderer::PAGES`] whose file is in the bundle, it has a stub of each of the
 /// contract's names, and its stylesheet is a file of its npm package.
 ///
@@ -24,48 +23,32 @@ use crate::{Renderer, schema};
 /// With every way that the renderer breaks the contract.
 #[track_caller]
 pub fn assert_renderer_conforms<R: Renderer>() {
-    let mut problems = Vec::new();
-    if !is_plain_name(R::ID) {
-        problems.push(format!("its ID `{}` isn't a plain name, such as `fixture`", R::ID));
-    }
-    if R::SCHEMA != schema::VERSION {
-        problems.push(format!(
-            "it was built for schema version {}, but this Halogen's is version {}",
-            R::SCHEMA,
-            schema::VERSION
-        ));
-    }
-    for file in BUNDLE.into_iter().filter(|file| R::ASSETS.get(file).is_none()) {
-        problems.push(format!("its bundle has no `{file}`"));
-    }
-    let manifest: Option<Map<String, Value>> = R::ASSETS
-        .get("manifest.json")
-        .and_then(|manifest| serde_json::from_slice(manifest).ok());
-    if manifest.is_none() && R::ASSETS.get("manifest.json").is_some() {
+    let mut problems = PanelRenderer::of::<R>().problems();
+    let file = R::ASSETS.get("manifest.json");
+    let manifest: Option<Manifest> = file.and_then(|manifest| serde_json::from_slice(manifest).ok());
+    if file.is_some() && manifest.is_none() {
         problems.push("its `manifest.json` isn't a Vite manifest".to_owned());
     }
-    let entries: Vec<&str> = manifest
-        .iter()
-        .flat_map(Map::values)
-        .filter(|chunk| chunk["isEntry"] == Value::Bool(true))
-        .filter_map(|chunk| chunk["file"].as_str())
-        .collect();
-    for (specifier, entry) in SHARED_MODULES.into_iter().chain(R::SHARED_MODULES.iter().copied()) {
-        if R::ASSETS.get(entry).is_none() {
-            problems.push(format!("its bundle has no `{entry}`, the entry of `{specifier}`"));
-        } else if manifest.is_some() && !entries.contains(&entry) {
-            problems.push(format!("its manifest has no entry `{entry}`, of `{specifier}`"));
+    if let Some(manifest) = &manifest {
+        let entries: Vec<&str> = manifest
+            .values()
+            .filter(|chunk| chunk.is_entry)
+            .map(|chunk| chunk.file.as_str())
+            .collect();
+        for (specifier, entry) in SHARED_MODULES.into_iter().chain(R::SHARED_MODULES.iter().copied()) {
+            if R::ASSETS.get(entry).is_some() && !entries.contains(&entry) {
+                problems.push(format!("its manifest has no entry `{entry}`, of `{specifier}`"));
+            }
         }
-    }
-    for page in PageComponent::ALL.into_iter().filter(|_| manifest.is_some()) {
-        let key = page_entry(R::PAGES, R::EXTENSION, page.as_str()).expect("one of Halogen's pages");
-        match manifest.as_ref().and_then(|manifest| manifest.get(&key)) {
-            None => problems.push(format!("its manifest has no entry `{key}`, of the page `{page}`")),
-            Some(chunk) => {
-                let file = chunk["file"].as_str().unwrap_or_default();
-                if R::ASSETS.get(file).is_none() {
-                    problems.push(format!("its bundle has no `{file}`, the chunk of the page `{page}`"));
-                }
+        for page in PageComponent::ALL {
+            let key = page_entry(R::PAGES, R::EXTENSION, page.as_str()).expect("one of Halogen's pages");
+            match manifest.get(&key) {
+                None => problems.push(format!("its manifest has no entry `{key}`, of the page `{page}`")),
+                Some(chunk) if R::ASSETS.get(&chunk.file).is_none() => problems.push(format!(
+                    "its bundle has no `{}`, the chunk of the page `{page}`",
+                    chunk.file
+                )),
+                Some(_) => {}
             }
         }
     }
@@ -100,6 +83,7 @@ mod tests {
 
     use super::*;
     use crate::renderer::fixture::Fixture;
+    use crate::schema;
 
     #[test]
     fn the_fixture_conforms() {
@@ -114,7 +98,6 @@ mod tests {
         const PATH: &'static str = "support::renderer::Broken";
         const PACKAGE: &'static str = Fixture::PACKAGE;
         const STYLESHEET: &'static str = "@example/elsewhere/app.css";
-        const SCHEMA: u32 = schema::VERSION + 1;
         const ASSETS: Embedded = laravel::embed!("tests/support/renderer/dist/runtime");
         const DIST: &'static str = Fixture::DIST;
         const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;
@@ -128,16 +111,42 @@ mod tests {
         let panic = catch_unwind(assert_renderer_conforms::<Broken>).expect_err("the renderer doesn't conform");
         let report = panic.downcast::<String>().expect("the report");
         for problem in [
-            format!("- it was built for schema version {}", schema::VERSION + 1),
-            "- its bundle has no `app.js`".to_owned(),
-            "- its bundle has no `manifest.json`".to_owned(),
-            "- its bundle has no `runtime/fixture.js`, the entry of `@halogenhq/fixture`".to_owned(),
-            "- it has no `component.field` stub".to_owned(),
-            "- it has no `theme.css` stub".to_owned(),
-            "- its stylesheet `@example/elsewhere/app.css` isn't a file of its package `@halogenhq/fixture`".to_owned(),
+            "- the renderer `broken` (Broken)'s bundle has no `app.js`, `app.css`, `fonts.css`, `manifest.json`, \
+             `version.json`, `runtime/halogen-core.js`, the entry of `@halogenhq/core`, ",
+            "`runtime/fixture.js`, the entry of `@halogenhq/fixture`: build it",
+            "- it has no `component.field` stub",
+            "- it has no `theme.css` stub",
+            "- its stylesheet `@example/elsewhere/app.css` isn't a file of its package `@halogenhq/fixture`",
         ] {
-            assert!(report.contains(&problem), "{problem}\n{report}");
+            assert!(report.contains(problem), "{problem}\n{report}");
         }
+    }
+
+    /// The fixture, built for schema version 0.
+    struct Stale;
+
+    impl Renderer for Stale {
+        const ID: &'static str = "stale";
+        const PATH: &'static str = "support::renderer::Stale";
+        const PACKAGE: &'static str = Fixture::PACKAGE;
+        const STYLESHEET: &'static str = Fixture::STYLESHEET;
+        const ASSETS: Embedded = laravel::embed!("tests/support/renderer/stale");
+        const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/renderer/stale");
+        const SHARED_MODULES: &'static [(&'static str, &'static str)] = &[];
+        const EXTENSION: &'static str = Fixture::EXTENSION;
+        const PAGES: &'static str = Fixture::PAGES;
+        const STUBS: &'static [(&'static str, &'static str)] = Fixture::STUBS;
+    }
+
+    #[test]
+    fn a_renderer_of_another_schema_version_fails_naming_both_versions() {
+        let panic = catch_unwind(assert_renderer_conforms::<Stale>).expect_err("the renderer doesn't conform");
+        let report = panic.downcast::<String>().expect("the report");
+        let problem = format!(
+            "- the renderer `stale` (Stale) was built for schema version 0, but this Halogen's is version {}",
+            schema::VERSION
+        );
+        assert!(report.contains(&problem), "{problem}\n{report}");
     }
 
     /// The fixture, whose pages are elsewhere than its manifest keys them.
@@ -148,7 +157,6 @@ mod tests {
         const PATH: &'static str = "support::renderer::Misplaced";
         const PACKAGE: &'static str = Fixture::PACKAGE;
         const STYLESHEET: &'static str = Fixture::STYLESHEET;
-        const SCHEMA: u32 = schema::VERSION;
         const ASSETS: Embedded = Fixture::ASSETS;
         const DIST: &'static str = Fixture::DIST;
         const SHARED_MODULES: &'static [(&'static str, &'static str)] = Fixture::SHARED_MODULES;

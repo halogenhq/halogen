@@ -1,0 +1,41 @@
+{
+  "resources/js/halogen-extensions.ts": {
+    "file": "extensions.js",
+    "name": "halogen-extensions",
+    "src": "resources/js/halogen-extensions.ts",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/halogen/components/location.tsx",
+      "resources/js/halogen/components/map-picker.tsx",
+      "resources/js/halogen/components/next-meetup.tsx",
+      "resources/js/halogen/pages/calendar.tsx"
+    ]
+  },
+  "resources/js/halogen/components/location.tsx": {
+    "file": "location-aY2HUQ0U.js",
+    "name": "location",
+    "src": "resources/js/halogen/components/location.tsx",
+    "isDynamicEntry": true
+  },
+  "resources/js/halogen/components/map-picker.tsx": {
+    "file": "map-picker-BcQVpTgX.js",
+    "name": "map-picker",
+    "src": "resources/js/halogen/components/map-picker.tsx",
+    "isDynamicEntry": true
+  },
+  "resources/js/halogen/components/next-meetup.tsx": {
+    "file": "next-meetup-DVTO2Z5c.js",
+    "name": "next-meetup",
+    "src": "resources/js/halogen/components/next-meetup.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/halogen/components/location.tsx"
+    ]
+  },
+  "resources/js/halogen/pages/calendar.tsx": {
+    "file": "calendar-CoGzhWkF.js",
+    "name": "calendar",
+    "src": "resources/js/halogen/pages/calendar.tsx",
+    "isDynamicEntry": true
+  }
+}

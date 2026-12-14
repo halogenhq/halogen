@@ -66,7 +66,6 @@ mod discussions;
 mod email_change;
 mod events;
 mod form_action;
-mod form_data;
 mod form_state;
 mod global_search;
 mod http_case;
@@ -114,7 +113,6 @@ pub use self::discussions::{
 pub use self::email_change::EmailChangeLinks;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
-pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::global_search::{
     AssertableGlobalSearch, AssertsGlobalSearch, FakeGlobalSearchProvider, SearchedResource,
@@ -143,6 +141,7 @@ pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
 pub use self::theme::assert_theme_conforms;
 pub use self::widgets::{WidgetData, dashboard_schema};
+pub use crate::form::{FormData, IntoInput};
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
 /// and broadcast fakes their Halogen methods, the forms' typed input, the messages of discussions,

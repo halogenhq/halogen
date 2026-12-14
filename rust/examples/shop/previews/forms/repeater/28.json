@@ -45,7 +45,7 @@
                     "default": 1
                 },
                 "addActionLabel": "Add item",
-                "reorderable": false,
+                "withoutReordering": true,
                 "table": [
                     {
                         "label": "Product",

@@ -1,6 +1,6 @@
 ---
 title: Validation rules
-description: Look up field validation methods, typed arguments, rule names and error messages before choosing constraints for a form.
+description: Find the typed arguments and default messages for validation rules.
 type: reference
 related:
   - forms/validation
@@ -13,7 +13,7 @@ prerequisites:
 filament: Validation
 ---
 
-Look up a field method by the constraint you need. The server checks every applicable rule. Controls can also guide entry with matching browser constraints.
+Choose a rule by the value you need to check. Halogen runs each applicable rule on the server, including constraints the browser also enforces.
 
 ## Reading the rule tables
 
@@ -177,8 +177,8 @@ Hour steps accept 1 to 23. Minute and second steps accept 1 to 59. Other values 
 | Field option | Arguments | Check and error |
 |---|---|---|
 | `accepted_file_types` | MIME types, wildcards or extensions | The content must match. The :attribute field must be a file of type: :values. |
-| `min_size_kb` | `u32`, in 1,024-byte units | The :attribute field must be at least :min kilobytes. |
-| `max_size_kb` | `u32`, in 1,024-byte units | The :attribute field must not be greater than :max kilobytes. |
+| `min_size` | `u32`, in 1,024-byte units | The :attribute field must be at least :min kilobytes. |
+| `max_size` | `u32`, in 1,024-byte units | The :attribute field must not be greater than :max kilobytes. |
 | `image` | None | The file's content must be a supported image. |
 | `image_dimensions` | `ImageDimensions` | Pixel bounds. Each error names the bound it breaks. |
 | `image_aspect_ratio` | `AspectRatio` | A ratio within one pixel of rounding. The error names the ratio. |
@@ -192,7 +192,7 @@ A current-password check uses one of five guesses per user per minute. Precognit
 
 Pass a `RuleKind` and text to `validation_message`. In the product form, this SKU input uses **stock code** for `:attribute` and 32 for `:max`. The override affects the maximum-length error alone.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation_rules.rs#forms/validation-rules/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation_rules.rs#forms/validation-rules/1]{meta='title="src/admin/resources/products.rs"'}
 
 For an exact length you can override both `MinLength` and `MaxLength`. Other kinds include `Unique`, `Required`, `Regex`, `Exists` and `Confirmed`.
 

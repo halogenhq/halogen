@@ -19,7 +19,7 @@ Use `Option<&User>` in `CatalogPolicy::view_any` and `view`. The first allows ev
 
 `CatalogResource::query` applies the same restriction to the list. The resource declares a form for editors, an infolist for View and a table for the list. The final `panel()` registers the resource with `guest_access()` enabled.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/guest_access.rs#users-and-access/guest-access/1]{meta='title="src/admin/resources/catalog.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/guest_access.rs#users-and-access/guest-access/1]{meta='title="src/admin/resources/catalog.rs"'}
 
 For a guest, a policy accepting `Option<&User>` runs with `None`. One requiring `&User` denies access without running. That's why the write methods can call `user.is_admin()` directly. Query, filter, search and tab hooks that require a user yield no records for guests.
 
@@ -51,7 +51,7 @@ Serve the public catalog from a separate panel without tenants. Require a signed
 
 Check a protected list first. The test calls `index::<OrderResource>()` without `acting_as` and asserts a redirect to `/admin/login`.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/guest_access.rs#users-and-access/guest-access/3]{meta='title="tests/catalog.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/guest_access.rs#users-and-access/guest-access/3]{meta='title="tests/catalog.rs"'}
 
 On a panel with guest access enabled, also request `index::<CatalogResource>()` and assert success. Check that inactive products return `404`, restricted values stay out of the props and writes require login.
 

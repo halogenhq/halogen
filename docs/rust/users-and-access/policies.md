@@ -19,7 +19,7 @@ Halogen checks an ability when a user requests the operation it protects. A dire
 
 Import `policy` and `Access` from `laravel::auth`. In `OrderPolicy`, listing and creation take `&User`. Updating, deleting and shipping also take the stored `&Order`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/policies.rs#users-and-access/policies/1]{meta='title="src/models/order.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/1]{meta='title="src/models/order.rs"'}
 
 This policy allows the team to list, create and update orders. Only admins can delete. The application-specific `ship` method allows pending and processing orders. Call it explicitly from an action or field rule.
 

@@ -20,7 +20,7 @@ func Test{{.Page}}Opens(t *testing.T) {
 		AssertInertia("Halogen/Pages/Show").
 		AssertProp("page.title", "{{.Title}}"){{if .Fields}}.
 		AssertProp("page.form.components.0.name", "title"){{end}}{{if .Submits}}.
-		AssertProp("page.hasSubmit", true).
+		AssertProp("page.submit", true).
 		AssertProp("record.title", "{{.Title}}"){{end}}
 	// The page's props, flash and errors, against the contract.
 	halogentest.ReadFormPage(t, page)

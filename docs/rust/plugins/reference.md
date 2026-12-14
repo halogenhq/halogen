@@ -33,7 +33,7 @@ The plugin type must be `Send + Sync + 'static`. `U` identifies the user type an
 
 Only `register` needs a method implementation. `CatalogLinks` uses it to add a **Storefront** link. `CatalogLinksConfig` supplies the URL. The `panel` function chooses `Department::Catalog` as the navigation group.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/1]{meta='title="src/admin/plugins/catalog_links.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/1]{meta='title="src/admin/plugins/catalog_links.rs"'}
 
 ## Identity [#id]
 
@@ -63,7 +63,7 @@ In a handler, page, render hook or job, `halogen::plugin::<P>().await?` returns 
 
 This variation of `CatalogLinks` registers an authenticated route. Its `group` handler returns the configured group's label or an empty string when the value has no group.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/2]{meta='title="src/admin/plugins/catalog_links.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/2]{meta='title="src/admin/plugins/catalog_links.rs"'}
 
 The lookup fails if the request's panel lacks the plugin. Outside a panel request it fails if no panel has it.
 
@@ -75,7 +75,7 @@ the panel `halogen::Admin@app::models::User` has no plugin `CatalogLinks`
 
 Derive `laravel::config::Section` for deployment settings. `StockAlertsConfig` reads an integer from `STOCK_ALERTS_THRESHOLD` and defaults to ten units.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/4]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/4]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 `register` and `boot` receive a reference to the section. A handler extracts `Section<StockAlertsConfig>`. Use `()` for a plugin without deployment settings.
 
@@ -87,7 +87,7 @@ The panel provider calls `config` before the application's config files and `ser
 
 This `MaintenanceBanner` implementation shows both installation hooks. `config` discovers `MaintenanceBannerConfig` in the crate. `services` registers the crate's migrations and discovers its other services. Here `register` returns the panel unchanged.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/5]{meta='title="packages/halogen-maintenance-banner/src/lib.rs"'}
 
 `app.discover` includes listeners and commands. Register individual listeners with `app.events().listen` or `listen_at_dispatch`. The application's `migrate` command runs migrations in filename order. See [Laravel for Rust packages](https://laravel.com/rust/docs/0.x/packages) for the registrar's other methods.
 
@@ -121,7 +121,7 @@ Some setters combine contributions in order. Others let a single owner choose th
 
 `SupplierCatalog` adds the **Catalog** group and a link to the supplier. It also allows the supplier's product images through `Directive::ImgSrc`.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/7]{meta='title="src/admin/plugins/supplier_catalog.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/7]{meta='title="src/admin/plugins/supplier_catalog.rs"'}
 
 Shop already gives **Catalog** the `Store` icon, so the group keeps its icon and position. On a panel without that group, the plugin adds it with `Package`.
 
@@ -152,11 +152,11 @@ Remove the panel's color declaration to accept the plugin's colors, or use the p
 
 This `StockAlerts` variant registers `OutOfStock`. Its async `content` scopes the product query to the viewer and counts active products with zero stock. The result is a `StatsOverviewWidget` with one stat.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/9]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/9]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 A home dashboard that declares the same widget keeps it once in its own position. To exclude it, bring the plugin's `OutOfStock` type into scope in `src/admin/dashboard.rs`. This `ShopDashboard` loads the overview eagerly, adds two charts and excludes the plugin widget.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/10]{meta='title="src/admin/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/10]{meta='title="src/admin/dashboard.rs"'}
 
 A dashboard with a nonempty slug gets none of the panel's widgets. Without a home dashboard, those widgets appear nowhere. The panel rejects duplicate registrations, `on` placement on a resource page and name collisions between different widget types.
 
@@ -173,7 +173,7 @@ Custom widgets also need a component in the plugin's loaded manifest. See [Build
 
 After the panel passes its boot check, `boot` sees the complete panel and resolved configuration. Use the [`StockAlertsConfig` section](#config) with this version of `StockAlerts`. It rejects tenant panels because its query counts the entire catalog. It also rejects thresholds under one.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/12]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/12]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 Returning an error stops startup. The panel's `on_boot` callbacks follow plugin boots and receive the same `AnyPanel`. Load data specific to a user or request during that request.
 
@@ -202,7 +202,7 @@ Set a custom ID immediately after `Panel::new`. Registration binds plugins to th
 
 This `panel` function registers `GET /stock-alerts/status` relative to the panel path. The async handler returns `ok`. Keep your renderer selection on the panel when adding these routes.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/14]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/14]{meta='title="src/admin/mod.rs"'}
 
 Fixed routes take precedence over resource slugs. Handlers must authorize their own operations. These routes sit outside the tenant group. Use a tenant page for tenant-owned data.
 
@@ -222,7 +222,7 @@ Halogen checks and versions local files by content. External URLs need an allowe
 
 Use `U: PanelUser` and `P: PanelId` when the plugin needs no application-specific abilities. `StatusLink` registers a navigation item that opens the shop's status site in a separate tab.
 
-::include[../../../rust/examples/shop/src/docs/plugins/reference.rs#plugins/reference/15]{meta='title="src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/plugins/src/reference.rs#plugins/reference/15]{meta='title="src/lib.rs"'}
 
 For a plugin restricted to one user and panel ID, implement `Plugin<User, Write>` and select `Write` before registration.
 

@@ -28,7 +28,7 @@ laravel make:halogen-component StockStepper --element
 
 Implement `CustomField` for `StockStepper`. The `COMPONENT` constant gives the registry name. `StockStepperProps::step` tells the element how far each press moves the count. The count itself is an `i32`.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_elements.rs#extending/custom-elements/2]{meta='title="src/admin/components/stock_stepper.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_elements.rs#extending/custom-elements/2]{meta='title="src/admin/components/stock_stepper.rs"'}
 
 Bind the stepper to `Product::stock` in the [resource form](custom-components.md#bind-the-field-to-a-column). For a nullable column, keep `Value` as the inner type. The same authorization and validation rules apply to changes sent by the element.
 
@@ -65,7 +65,7 @@ Test representative props with `assert_custom_props`. Include absent and null va
 
 The panel uses `halogen_react::React` to render pages. Its `/halogen/elements.js` entry targets `halogen::CustomElements` so the element can also run with other renderers.
 
-::include[../../../rust/examples/shop/src/docs/extending/custom_elements.rs#extending/custom-elements/5]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/custom_elements.rs#extending/custom-elements/5]{meta='title="src/admin/mod.rs"'}
 
 Match `StockStepper` in the manifest and the browser registration. The registration maps that name to a lowercase HTML tag with a hyphen. The [element contract](../../shared/element-contract.md) specifies properties, events, focus and disabled state.
 

@@ -186,7 +186,7 @@ function opensModal(action: Action) {
         action.schema?.length ||
         action.modalContent ||
         action.extraFooterActions?.length ||
-        action.hasRecordModal,
+        action.recordModal,
     );
 }
 

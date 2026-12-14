@@ -18,11 +18,11 @@ Let staff request a password reset by email from [login](login.md). Configure ma
 
 Add `Panel::password_reset` to your panel alongside the renderer. Users get a **Forgot password?** link on the login form.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/password_reset.rs#users-and-access/password-reset/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/password_reset.rs#users-and-access/password-reset/1]{meta='title="src/admin/mod.rs"'}
 
 The user model supplies the mail recipient. This example derives `Authenticatable` and `MustVerifyEmail`, skips the password and remember token during serialization, and implements `From<&User> for Address`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/password_reset.rs#users-and-access/password-reset/2]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/password_reset.rs#users-and-access/password-reset/2]{meta='title="src/models/user.rs"'}
 
 Laravel for Rust queues `ResetPasswordEmail` to the user's email address with their name. The token belongs to the login value. Keep that value unchanged throughout the reset.
 

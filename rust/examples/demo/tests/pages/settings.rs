@@ -58,7 +58,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
         .component("Halogen/Pages/Show")
         .equals("page.slug", "website/settings")
         .equals("page.title", "Settings")
-        .equals("page.hasSubmit", true)
+        .equals("page.submit", true)
         .equals("page.form.components.0.component", "Section")
         .equals("page.form.components.0.inlineLabel", true)
         // A settings page reads down its headings, each beside its fields.
@@ -222,7 +222,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .await
             .assert_ok()
             .assert_halogen()
-            .missing("page.hasSubmit")
+            .missing("page.submit")
             .equals("page.submitDenial", "Only editors change the settings.")
             .equals("record.site_name", "The Forge")
             .assert_page_action_disabled::<PurgeCache>(Some("Only editors change the settings."))

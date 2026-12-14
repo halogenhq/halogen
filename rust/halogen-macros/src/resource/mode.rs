@@ -575,7 +575,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let mut actions = resource.record_actions.states(user, model).await?;
             if resource.record_actions.requires_version() {
                 if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.with_version(&mut actions, version);
+                    resource.record_actions.set_version(&mut actions, version);
                 }
             }
             states.insert(key.clone(), actions);
@@ -592,7 +592,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let mut action_states = actions.states(user, model).await?;
             if actions.requires_version() {
                 if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    actions.with_version(&mut action_states, version);
+                    actions.set_version(&mut action_states, version);
                 }
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
@@ -648,11 +648,9 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             if let ::core::option::Option::Some(replica) = action.replica() {
                 // The copy is created as the create page creates a record, from the values of the
                 // record's edit page, with the create's own transaction and `RecordCreated`.
-                let Value::Object(values) = edit_record(self, &record)? else {
-                    return ::core::result::Result::Err(::laravel::abort(500));
-                };
+                let values = ::halogen::macro_support::record_object::<ResourceModel>(edit_record(self, &record)?)?;
                 let input = replica.input(values, &record);
-                let saved = self.store_input(&self.form, user, input, related, database_transactions, ::core::option::Option::None, ::core::option::Option::None).await?;
+                let saved = self.store_input(&self.form, user, input, related, ::core::option::Option::None, ::core::option::Option::None).await?;
                 return ::halogen::macro_support::replicated(self, saved).await;
             }
             let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);

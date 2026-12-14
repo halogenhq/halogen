@@ -2,13 +2,6 @@
 // it is an entry of its own, which the panel's shell leaves out.
 import type { Chart, Interval, StatComparison } from './contract.gen';
 
-/**
- * The attribute that marks the labels of a chart's category axis, the dates of a trend or the names of a partition's
- * groups, part of the renderer contract like the other `data-halogen-*` hooks: every renderer puts it on each label
- * that it draws, so that a host's theme, or a screenshot's stylesheet that hides the day's dates, finds them.
- */
-export const CHART_LABELS_HOOK = 'data-halogen-chart-labels';
-
 /** Whether `chart` has no value to draw: no labels, or no dataset with a value or a point. */
 export function isChartEmpty(chart: Chart): boolean {
     const points = chart.type === 'scatter' || chart.type === 'bubble';

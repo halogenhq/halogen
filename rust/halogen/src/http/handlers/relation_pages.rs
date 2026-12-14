@@ -155,7 +155,7 @@ async fn relation_page<U: PanelUser>(
     let owner = resource.authorization().owner(user, ResourcePage::View(key)).await?;
     related_resource(panel, user, manager.related_model()).await?;
     enter_record_page(&**resource, &owner);
-    let title = manager.label();
+    let title = manager.title();
     let breadcrumbs = record_breadcrumbs(panel, &**resource, &owner, key, title.clone())?;
     let slug = relation_slug(name);
     let items = sub_navigation(panel, user, &**resource, &owner, key, ActivePage::Slug(&slug)).await?;

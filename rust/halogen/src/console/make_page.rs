@@ -398,7 +398,7 @@ mod tests {
         assert!(
             without_layout(&admin).contains(
                 ".resource::<resources::UserResource>().custom_page::<pages::SalesReportsPage>().asset_module(\
-                 halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions.js\").pages([\
+                 halogen::AssetModule::new::<support::renderer::Fixture>(\"/build/halogen-extensions/extensions.js\").pages([\
                  pages::SalesReportsPage::COMPONENT]))}"
             ),
             "{admin}"

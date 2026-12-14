@@ -1,4 +1,5 @@
 import {
+    sameJson,
     colorClass,
     type CustomFilterProps,
     type ResponsiveCount,
@@ -109,10 +110,9 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
     const t = useTranslator();
     const [draft, setDraft] = useState(values);
     const [added, setAdded] = useState<string[]>([]);
-    const applied = JSON.stringify(values);
-    const [seen, setSeen] = useState(applied);
-    if (applied !== seen) {
-        setSeen(applied);
+    const [seen, setSeen] = useState(values);
+    if (!sameJson(values, seen)) {
+        setSeen(values);
         setDraft(values);
     }
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);

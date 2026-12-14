@@ -31,7 +31,6 @@ impl Renderer for React {
     const PATH: &'static str = "halogen_react::React";
     const PACKAGE: &'static str = "@halogenhq/react";
     const STYLESHEET: &'static str = "@halogenhq/react/app.css";
-    const SCHEMA: u32 = halogen::schema::VERSION;
     const ASSETS: Embedded = laravel::embed!("dist");
     const DIST: &'static str = concat!(env!("CARGO_MANIFEST_DIR"), "/dist");
     // UI SDK isn't among them: a host composes the primitives that `@halogenhq/react` exports, which run on the

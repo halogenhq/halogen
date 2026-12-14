@@ -18,7 +18,7 @@ filament: ColorColumn
 
 In `ProductResource::table`, put `Product::colors` beside the searchable name. The **Comes in** column lets users copy the whole list and wraps the swatches to fit the cell.
 
-::include[../../../rust/examples/shop/src/docs/tables/color_column.rs#tables/color-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products, each name beside swatches of the colors it comes in."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/color_column.rs#tables/color-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products, each name beside swatches of the colors it comes in."'}
 
 **Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>` and their `Option` forms.
 
@@ -94,7 +94,7 @@ error[E0277]: a search can't look in a column of type `std::option::Option<larav
 
 The [list test](../testing/tables.md) creates a product with two hex values in `laravel::db::Json`. It expects the first returned record's `colors` to contain both strings in order. The browser draws the swatches from those strings.
 
-::include[../../../rust/examples/shop/tests/docs/tables/color_column.rs#tables/color-column/4]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/color_column.rs#tables/color-column/4]{meta='title="tests/products.rs"'}
 
 When other products share the list, narrow the query to the fixture before asserting on row zero.
 
