@@ -1,9 +1,9 @@
 name: full
 
 # The whole matrix, which nightly.yml runs on main each day and ci.yml on each push to a release branch (D73): both
-# Forges, both Shops and the Redirects plugin on every engine that Halogen supports (D41), each framework's latest
-# release and its 0.x branch, the browser suite on every engine with WebKit, a new application's first install, and
-# the web's links in the docs.
+# Forges, Rust Shop, Go Shop's smoke cases and the Redirects plugin on every engine that Halogen supports (D41), each
+# framework's latest release and its 0.x branch, the browser suite on every engine with WebKit, a new application's
+# first install, and the web's links in the docs.
 
 on:
   workflow_call:
@@ -140,7 +140,8 @@ jobs:
         with:
           name: full-copies
       - uses: ./.github/actions/setup-go
-      - run: go test ./...
+      # ci.yml's go-test runs Go Shop's whole suite on SQLite and PostgreSQL, so each engine here takes its smoke cases.
+      - run: go test ./tests/smoke
         working-directory: go/examples/shop
       - run: go test ./...
         working-directory: go/examples/demo
