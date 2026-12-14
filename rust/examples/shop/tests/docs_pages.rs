@@ -1076,6 +1076,34 @@ fn every_region_of_shop_is_included_by_its_page() {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
+/// A test that a page shows runs: Shop's library builds no tests, so a region that holds
+/// one is a file of an integration target under `tests/`.
+#[test]
+fn every_test_sample_is_in_a_test_target() {
+    let library = shop_dir().join("src");
+    let mut problems = Vec::new();
+    for file in files(&library, "rs") {
+        let source = fs::read_to_string(&file).unwrap();
+        for region in regions(&source) {
+            let open = format!("//#region {region}");
+            let close = format!("//#endregion {region}");
+            let sample = source
+                .lines()
+                .skip_while(|line| line.trim() != open)
+                .take_while(|line| line.trim() != close);
+            if sample.map(str::trim).any(|line| {
+                line.starts_with("#[test]") || line.starts_with("#[laravel::test")
+            }) {
+                problems.push(format!(
+                    "{}: the region `{region}` holds a test, which runs only from a file of tests/",
+                    relative(&file)
+                ));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
 /// A Go page includes regions of Go Shop under the IDs that its Rust page includes, so
 /// the editions' samples line up, and every region of Go Shop carries such an ID.
 #[test]

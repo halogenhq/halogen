@@ -1,8 +1,18 @@
-//! The samples of docs/rust/extending/renderer-integration.md.
+//! The samples of docs/rust/extending/renderer-integration.md: a renderer's crate over
+//! the bundle in `tests/fixtures/svelte/dist`, with a template of each contract name.
 
-pub mod declare_renderer {
-    const BUNDLE: laravel::embed::Embedded = laravel::embed!("public");
-    const TEMPLATES: &[(&str, &str)] = &[];
+mod svelte_halogen {
+    const BUNDLE: laravel::embed::Embedded =
+        laravel::embed!("tests/fixtures/svelte/dist");
+    const TEMPLATES: &[(&str, &str)] = &[
+        ("component.field", ""),
+        ("component.column", ""),
+        ("component.entry", ""),
+        ("page.custom", ""),
+        ("extensions.vite.config", ""),
+        ("theme.css", ""),
+    ];
+
     //#region extending/renderer-integration/1
     use halogen::Renderer;
     use laravel::embed::Embedded;
@@ -26,13 +36,16 @@ pub mod declare_renderer {
         const PAGES: &'static str = "src/pages";
         const STUBS: &'static [(&'static str, &'static str)] = TEMPLATES;
     }
-
-    #[cfg(test)]
-    mod tests {
-        #[test]
-        fn the_svelte_renderer_conforms() {
-            halogen::testing::assert_renderer_conforms::<super::Svelte>();
-        }
-    }
     //#endregion extending/renderer-integration/1
+}
+
+mod conforms {
+    use super::svelte_halogen;
+
+    //#region extending/renderer-integration/2
+    #[test]
+    fn the_svelte_renderer_conforms() {
+        halogen::testing::assert_renderer_conforms::<svelte_halogen::Svelte>();
+    }
+    //#endregion extending/renderer-integration/2
 }

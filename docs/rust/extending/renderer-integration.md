@@ -21,9 +21,9 @@ Put the built frontend in the crate's `dist/` directory. Include `app.js`, `app.
 
 Implement `halogen::Renderer` for the type your application will select. This example uses `Svelte`. Define `BUNDLE` as an `Embedded` constant with `laravel::embed!("dist")` and `TEMPLATES` as a slice of [template name and source pairs](#stubs) in the crate.
 
-::include[../../../rust/examples/shop/src/docs/extending/renderer_integration.rs#extending/renderer-integration/1]{meta='title="crate/src/lib.rs"'}
+::include[../../../rust/examples/shop/tests/docs/extending/renderer_integration.rs#extending/renderer-integration/1]{meta='title="crate/src/lib.rs"'}
 
-The implementation connects the frontend's filenames to the server. The test calls `assert_renderer_conforms` on that same type.
+The implementation connects the frontend's filenames to the server.
 
 | Constant | Purpose |
 |---|---|
@@ -66,7 +66,11 @@ Add the crate as a dependency. Import `svelte_halogen::Svelte` and select `Panel
 
 ## Check both packages
 
-Run `the_svelte_renderer_conforms` against the packaged files. It checks the ID, schema version, stylesheet package path and six template names. It also checks the required assets, shared entries and each built-in page's manifest key and chunk. A missing entry identifies the page.
+Give the crate an integration test that calls `assert_renderer_conforms` on the type it declares, so that the test reads the files that the package embeds:
+
+::include[../../../rust/examples/shop/tests/docs/extending/renderer_integration.rs#extending/renderer-integration/2]{meta='title="crate/tests/conforms.rs"'}
+
+It checks the ID, schema version, stylesheet package path and six template names. It also checks the required assets, shared entries and each built-in page's manifest key and chunk. A missing entry identifies the page:
 
 ```text
 the renderer `svelte` doesn't conform:
