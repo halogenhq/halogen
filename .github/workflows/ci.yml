@@ -29,7 +29,6 @@ jobs:
       frontend: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.frontend.outputs.frontend == 'true' }}
       rust: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.rust == 'true' }}
       cargo: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.cargo == 'true' }}
-      crates: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.crates == 'true' }}
       go: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.go == 'true' }}
       gomod: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.gomod == 'true' }}
       docs: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.docs == 'true' }}
@@ -66,16 +65,6 @@ jobs:
               - 'package-lock.json'
             cargo:
               - 'rust/**'
-            crates:
-              - 'rust/Cargo.toml'
-              - 'rust/Cargo.lock'
-              - 'rust/rust-toolchain.toml'
-              - 'rust/halogen/**'
-              - 'rust/halogen-macros/**'
-              - 'rust/halogen-schema/**'
-              - 'rust/halogen-react/**'
-              - 'rust/examples/shop/**'
-              - 'rust/examples/demo/plugins/**'
             gomod:
               - 'go/**'
             go:
@@ -167,7 +156,7 @@ jobs:
       matrix:
         include:
           - name: the crates
-            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react
+            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react -p halogen-redirects
             doc: true
             postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/halogen
@@ -179,11 +168,6 @@ jobs:
             packages: -p halogen-demo
             postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/halogen
-          # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
-          - name: The Forge on SQLite
-            packages: -p halogen-demo
-            url: sqlite:///tmp/halogen.sqlite?mode=rwc
-            threads: 1
     services:
       postgres:
         image: ${{ matrix.postgres || '' }}
@@ -197,7 +181,6 @@ jobs:
     env:
       DATABASE_URL: ${{ matrix.url }}
       PACKAGES: ${{ matrix.packages }}
-      THREADS: ${{ matrix.threads }}
     defaults:
       run:
         working-directory: rust
@@ -215,58 +198,34 @@ jobs:
           tool: cargo-nextest@0.9.152
           fallback: none
       # trybuild's compile-fail cases run here too, on the toolchain that rust-toolchain.toml pins.
-      - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
+      - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast
       - if: matrix.doc
         run: cargo test $PACKAGES --doc --profile ci --locked
 
-  # The oldest toolchain that the published crates' `rust-version` promises.
-  msrv:
+  go-lint:
     needs: changes
-    if: needs.changes.outputs.cargo == 'true'
+    if: needs.changes.outputs.gomod == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-rust
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-hack@0.6.48
-          fallback: none
-      - run: >-
-          cargo hack check --rust-version --workspace --workspace-behavior=cargo --all-targets --locked
-          --exclude halogen-demo --exclude halogen-shop --exclude halogen-redirects
-
-  go-lint:
-    name: go-lint (${{ matrix.module }})
-    needs: changes
-    if: needs.changes.outputs.gomod == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [go, go/examples/shop, go/examples/demo, go/examples/demo/plugins/redirects]
-    defaults:
-      run:
-        working-directory: ${{ matrix.module }}
+    env:
+      MODULES: go go/examples/shop go/examples/demo go/examples/demo/plugins/redirects
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-go
-      - run: test -z "$(gofmt -l .)"
-      - run: go mod tidy -diff
-      - run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...
-      - run: go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...
+      - run: test -z "$(gofmt -l go)"
+      - run: for module in $MODULES; do (cd "$module" && go mod tidy -diff) || exit 1; done
+      - run: >-
+          for module in $MODULES; do
+          (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" golangci-lint run ./...) || exit 1;
+          done
+      - run: >-
+          for module in $MODULES; do
+          (cd "$module" && go tool -modfile="$GITHUB_WORKSPACE/go/tools/go.mod" govulncheck ./...) || exit 1;
+          done
 
   # The module's tests, and Shop's smoke cases and The Forge's and its Redirects plugin's tests on each engine.
   go-test:
@@ -350,97 +309,6 @@ jobs:
 
   # The crate that `make:halogen-plugin --crate --migration --element` writes from Shop's console, outside the
   # workspace, on this commit's halogen and halogen-react: what `halogenhq/plugin-template` holds for a fixed name.
-  plugin-template:
-    needs: [changes, frontend]
-    if: needs.changes.outputs.crates == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    env:
-      DB_CONNECTION: sqlite
-      DATABASE_URL: 'sqlite::memory:'
-      PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: plugin-template
-      - working-directory: rust/examples/shop
-        run: |
-          cp .env.example .env
-          cargo run --locked --no-default-features --features sqlite -- key:generate
-          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
-          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
-      # The generator formats the crate with the settings of the application it runs in, Shop's.
-      - run: cp rust/examples/shop/rustfmt.toml rust/rust-toolchain.toml plugin-template/
-      - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
-        working-directory: plugin-template
-      - run: cargo fmt --all --check
-        working-directory: plugin-template
-      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
-        working-directory: plugin-template
-      - run: cargo test --config "$PATCH"
-        working-directory: plugin-template
-
-  # The Go module that `make:halogen-plugin --module --migration --element` writes from Go Shop's console, outside
-  # Shop, on this commit's module: what `halogenhq/plugin-template`'s `go/` holds for a fixed name.
-  go-plugin-template:
-    needs: [changes, frontend]
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    env:
-      DATABASE_URL: 'sqlite::memory:'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-go
-      - working-directory: go/examples/shop
-        run: |
-          go run . make:halogen-plugin Example --module --migration --element --repository github.com/halogenhq/halogen-example
-          mv packages/halogen-example "$GITHUB_WORKSPACE/go-plugin-template"
-      - working-directory: go-plugin-template/go
-        run: |
-          go mod edit -replace "halogenhq.dev/halogen=$GITHUB_WORKSPACE/go"
-          go mod tidy
-      - run: test -z "$(gofmt -l .)"
-        working-directory: go-plugin-template/go
-      - run: go vet ./...
-        working-directory: go-plugin-template/go
-      - run: go test ./...
-        working-directory: go-plugin-template/go
-
-  # The Redirects plugin as a plugin crate's own CI checks it: alone, with the driver that it leaves to the application,
-  # and its tests on the plugin harness's in-memory SQLite, a database per test. `rust-test` runs them on PostgreSQL.
-  redirects:
-    needs: [changes, frontend]
-    if: needs.changes.outputs.crates == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: redirects
-      - run: cargo clippy -p halogen-redirects --all-targets --locked --features laravel-rust/database-sqlite -- -D warnings
-      - run: cargo test -p halogen-redirects --profile ci --locked
-
   e2e:
     needs: frontend
     if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e')
@@ -463,13 +331,9 @@ jobs:
       - frontend
       - rust-lint
       - rust-test
-      - msrv
       - go-lint
       - go-test
       - docs
-      - plugin-template
-      - go-plugin-template
-      - redirects
       - e2e
       - full
     runs-on: ubuntu-slim
@@ -479,6 +343,5 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           allowed-skips: >-
-            frontend, rust-lint, rust-test, msrv, go-lint, go-test, docs, plugin-template,
-            go-plugin-template, redirects, e2e, full
+            frontend, rust-lint, rust-test, go-lint, go-test, docs, e2e, full
           jobs: ${{ toJSON(needs) }}

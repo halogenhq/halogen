@@ -320,3 +320,95 @@ jobs:
             --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
             'docs/**/*.md' README.md rust/halogen/README.md rust/halogen-react/README.md rust/examples/demo/README.md
             rust/examples/shop/README.md go/examples/shop/README.md
+
+  # The oldest toolchain that the published crates' `rust-version` promises.
+  msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-hack@0.6.48
+          fallback: none
+      - run: >-
+          cargo hack check --rust-version --workspace --workspace-behavior=cargo --all-targets --locked
+          --exclude halogen-demo --exclude halogen-shop --exclude halogen-redirects
+
+  plugin-template:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      DB_CONNECTION: sqlite
+      DATABASE_URL: 'sqlite::memory:'
+      PATCH: patch.crates-io.halogen.path='${{ github.workspace }}/rust/halogen'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: full-copies
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: plugin-template
+      - working-directory: rust/examples/shop
+        run: |
+          cp .env.example .env
+          cargo run --locked --no-default-features --features sqlite -- key:generate
+          cargo run --locked --no-default-features --features sqlite -- make:halogen-plugin Example --crate --migration --element
+          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-template"
+      # The generator formats the crate with the settings of the application it runs in, Shop's.
+      - run: cp rust/examples/shop/rustfmt.toml rust/rust-toolchain.toml plugin-template/
+      - run: cargo add --dev halogen-react --path "$GITHUB_WORKSPACE/rust/halogen-react" --config "$PATCH"
+        working-directory: plugin-template
+      - run: cargo fmt --all --check
+        working-directory: plugin-template
+      - run: cargo clippy --all-targets --features laravel-rust/database-sqlite --config "$PATCH" -- -D warnings
+        working-directory: plugin-template
+      - run: cargo test --config "$PATCH"
+        working-directory: plugin-template
+
+  # The Go module that `make:halogen-plugin --module --migration --element` writes from Go Shop's console, outside
+  # Shop, on this commit's module: what `halogenhq/plugin-template`'s `go/` holds for a fixed name.
+  go-plugin-template:
+    needs: copies
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: 'sqlite::memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: full-copies
+      - uses: ./.github/actions/setup-go
+      - working-directory: go/examples/shop
+        run: |
+          go run . make:halogen-plugin Example --module --migration --element --repository github.com/halogenhq/halogen-example
+          mv packages/halogen-example "$GITHUB_WORKSPACE/go-plugin-template"
+      - working-directory: go-plugin-template/go
+        run: |
+          go mod edit -replace "halogenhq.dev/halogen=$GITHUB_WORKSPACE/go"
+          go mod tidy
+      - run: test -z "$(gofmt -l .)"
+        working-directory: go-plugin-template/go
+      - run: go vet ./...
+        working-directory: go-plugin-template/go
+      - run: go test ./...
+        working-directory: go-plugin-template/go
