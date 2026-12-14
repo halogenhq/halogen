@@ -1,0 +1,27 @@
+name: Build the copies
+description: Builds the npm workspaces, copies the bundle, the catalogs and the stubs into both backends, and uploads them.
+inputs:
+  name:
+    description: The artifact's name.
+    default: copies
+runs:
+  using: composite
+  steps:
+    - uses: $/.github/actions/setup-node
+    - shell: bash
+      run: npm ci
+    - shell: bash
+      run: npm run copies
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: |
+          rust/halogen-react/dist
+          rust/halogen/resources/lang/en.json
+          rust/examples/demo/public/build
+          go/react/dist
+          go/react/stubs
+          go/lang/en.json
+          go/examples/demo/resources/lang/halogen
+        if-no-files-found: error
+        retention-days: 7
