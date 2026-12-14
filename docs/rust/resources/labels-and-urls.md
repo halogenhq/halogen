@@ -13,21 +13,23 @@ prerequisites:
 filament: Resource navigation
 ---
 
-Give a [registered resource](create-a-resource.md) the words your team uses. You can name a group of records, title one record and choose its [route](../reference/routes.md) independently.
+A [registered resource](create-a-resource.md) speaks in the words your team uses. The name of its records, the title of one record and its [route](../reference/routes.md) are each set on their own.
 
 ## Set the record labels
 
-Present users as **Team** at `/admin/team`. The resource calls one user a team member and uses their name as the title. Its `TeamPolicy` limits management to admins and prevents them from deleting themselves.
+Shop lists its users as **Team** at `/admin/team`. One user is a team member, titled by their name, and `TeamPolicy` lets admins manage the team but never delete themselves.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/1]{meta='title="src/admin/resources/team.rs"'}
 
-Halogen uses model labels in page headings, buttons, palette commands and messages. A literal `model_label` supplies the plural unless you set it. The plural supplies the navigation label unless you set that too.
+The model labels word page headings, buttons, palette commands and messages. A literal `model_label` gives the plural unless you set `plural_model_label`, and the plural gives the navigation label unless you set that as well.
 
-A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) such as `ShopText::TeamMember` resolves per request. Supply the plural explicitly for a translated singular and the navigation label for a translated plural. Missing the plural fails compilation.
+A [catalog key](../panels/languages.md#label-your-own-fields-from-a-catalog) such as `ShopText::TeamMember` is translated on each request, so nothing can be derived from it. A translated singular needs its plural, and a translated plural needs its navigation label. Leaving out the plural fails to compile:
 
 ```text
 a model label from a catalog derives no plural: give `plural_model_label` too
 ```
+
+Without labels, the model's name gives all of them.
 
 | Model | Derived slug | Singular | Navigation |
 |---|---|---|---|
@@ -35,93 +37,101 @@ a model label from a catalog derives no plural: give `plural_model_label` too
 | `OrderItem` | `order-items` | order item | Order Items |
 | `Category` | `categories` | category | Categories |
 
-Words split before capitals following lowercase letters and at acronym boundaries. Digits stay with the preceding word. The last word takes its English plural. `Person` gives `people` and `Media` stays `media`. Both `HTTPLog` and `HttpLog` give `http-logs`. Set explicit labels to keep **HTTP** capitalized.
+The name splits into words before a capital that follows a lowercase letter, and at the end of an acronym. A digit stays with the word before it. The last word takes its English plural, so `Person` gives `people` and `Media` stays `media`. `HTTPLog` and `HttpLog` both give `http-logs`; set the labels yourself to keep **HTTP** in capitals.
 
 ## Arrange navigation
 
+The resource's arguments place its item in the sidebar.
+
 | Argument | Controls |
 |---|---|
-| `navigation_icon`, `navigation_active_icon` | Icons at rest and while active |
-| `navigation_group` | Labelled group on the panel |
-| `navigation_sort` | Lower positions first, ties in registration order |
-| `navigation_parent_item` | Resource above this item |
-| `navigation = false` | Omit the item while keeping the routes |
+| `navigation_icon`, `navigation_active_icon` | The icon at rest and while active |
+| `navigation_group` | The labelled group of the panel it sits in |
+| `navigation_sort` | Its position: lower comes first, and a tie keeps registration order |
+| `navigation_parent_item` | The resource it sits under |
+| `navigation = false` | No item, with the routes kept |
 
-Place categories under products in `Department::Catalog`. The folder opens when the item is active.
+Shop puts categories under products in `Department::Catalog`. The parent opens while its child's page is active.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/3]{meta='title="src/admin/resources/categories.rs"'}
 
-The [navigation](../panels/navigation.md) shows the item to users with `view_any`. Hiding it leaves route authorization in force.
+The [navigation](../panels/navigation.md) shows the item to a user whose policy allows `view_any`. Hiding the item doesn't touch its routes, which the policy still authorizes.
 
 ## Count work on the item [#show-a-badge-on-the-item]
 
-Count processing orders in `navigation_badge`. Start with `Self::scoped_query(user)?` so the count includes only orders the user can reach. A positive count gets a warning badge. Zero returns `None`.
+The orders item counts the processing orders in `navigation_badge`. It starts from `Self::scoped_query(user)?`, so the count takes in only the orders that user can reach. A count above zero shows as a warning badge, and zero returns `None`, which shows none.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/4]{meta='title="src/admin/resources/orders.rs"'}
 
-Badges load after the page. A cluster displays them in its sub-navigation. A [nested badge](nested-resources.md#count-records-on-the-parents-sub-navigation) takes the parent too and appears under that record.
+Badges load after the page does. In a cluster, they show in its sub-navigation. A [nested resource's badge](nested-resources.md#count-records-on-the-parents-sub-navigation) takes the parent record as well and shows under it.
 
 ## Name individual records
 
-`record_title_attribute` chooses the title column and the column pickers search. Without it, the route key supplies the title. Keep the order number searchable while adding the customer's name to the displayed title with `record_title`.
+`record_title_attribute` names the column that titles a record and that the column pickers search. Without it, the route key titles the record. An order stays searchable by its number while `record_title` adds the customer's name to the title it shows.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/5]{meta='title="src/admin/resources/orders.rs"'}
 
-The synchronous title function reads the customer loaded by `query`. When a save returns an order without loaded relations, `try_loaded()` gives `None` and the toast uses the number alone.
+The title function is synchronous and reads the customer that `query` loads. A save can hand back an order whose relations aren't loaded: `try_loaded()` then gives `None`, and the toast names the order by its number.
 
-Record titles also appear in headings, browser tabs, breadcrumbs, confirmations and bulk results. Relation managers use the related resource's title. Declaring `record_title` on a manager fails compilation.
+A record's title also shows in headings, browser tabs, breadcrumbs, confirmations and bulk results. A relation manager titles its records with the related resource's title, and a `record_title` on a manager fails to compile.
 
 ## Word the page headings
 
-By default, catalog messages such as `resources.pages.create.title` combine the resource labels and record title. Use `page_heading` to add a shipping reminder on List and a different message on Edit for shipped orders.
+Each page's heading comes from a catalog message, such as `resources.pages.create.title`, over the resource's labels and the record's title. `page_heading` words it yourself: here the list reminds the team when orders ship, and a shipped order's edit page says that it has left.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
 
+The hook returns a `PageHeading`, and each field it sets replaces one part of the page.
+
 | Field of `PageHeading` | Effect |
 |---|---|
-| `title` | Sets the browser title and supplies the heading unless overridden |
-| `heading` | Sets the visible page heading |
-| `subheading` | Adds a line below the heading |
-| `breadcrumb` | Changes the [last breadcrumb](../panels/breadcrumbs.md) |
+| `title` | The browser title, and the heading unless `heading` is set |
+| `heading` | The visible heading |
+| `subheading` | A line below the heading |
+| `breadcrumb` | The [last breadcrumb](../panels/breadcrumbs.md) |
 
-Leave a field `None` for its default. The hook takes a `ResourcePage`, the same type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`. It runs on each visit, takes the user and can be async. A manager has no page of its own and can't declare it.
+A field left `None` keeps its default. The hook takes the page as a `ResourcePage`, the type that [typed links](linking.md) name: `Index`, `Create`, `Edit(&record)` or `View(&record)`. A hook that takes a `RecordLessPage` instead words the list and the create page alone. It runs on every visit, takes the user and may be async. A relation manager has no page of its own, so it can't declare one.
 
 ## Register a resource twice [#register-a-configured-resource]
 
-Give the same orders table two routes. `OrderList::All` is the default. `OrderList::Packing` lists processing orders at `packing-queue` and omits creation. Implement `ResourceConfiguration` for the enum and name it in the resource attribute.
+One orders table serves two routes. `OrderList::All` is the default, and `OrderList::Packing` lists the processing orders at `packing-queue`, with no create page. The enum implements `ResourceConfiguration`, and the resource attribute names it.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/7]{meta='title="src/admin/resources/orders.rs"'}
 
+Each method of the configuration overrides one part of the resource for its registration.
+
 | Configuration method | Default |
 |---|---|
-| `slug` | Resource's URL segment |
-| `model_label`, `plural_model_label` | Resource's singular and plural |
-| `navigation_label` | Resource's navigation label |
-| `has_create_page` | `true`. With `false`, List omits creation and Create and Store return `404`. |
+| `slug` | The resource's URL segment |
+| `model_label`, `plural_model_label` | The resource's singular and plural |
+| `navigation_label` | The resource's navigation label |
+| `has_create_page` | `true`. With `false`, the list offers no creation, and Create and Store answer `404`. |
 
-Both `query` and `page_heading` can take the configuration third. Bring `OrderList` and `OrderResource` into scope in the panel module. Register the default with `resource` and the packing queue with `configured_resource`.
+`query` and `page_heading` may take the configuration as their third argument. The panel's module brings `OrderList` and `OrderResource` into scope, registers the default with `resource` and the packing queue with `configured_resource`.
 
 ::include[../../../rust/examples/shop/src/docs/resources/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 
-`packing_queue` uses `configured_url` for that registration's list. Use `configured_url_in::<P>` for another panel. Ordinary `url` and `scoped_query` use the default configuration.
+`packing_queue` links to that registration's list with `configured_url`, and `configured_url_in::<P>` does the same in another panel. `url` and `scoped_query` use the default configuration.
 
-Each registration has its own routes and navigation item. Saves stay within that registration. All share the form, table and infolist. Type-based navigation and relationship links use the first registration. Global search uses it too, so each record appears once.
+Each registration has routes and a navigation item of its own, and a save stays in the registration it came from. The form, table and infolist are shared. Navigation by type and relationship links go to the first registration, and so does global search, which shows each record once.
 
 ## Choose valid route segments
 
-Use lowercase ASCII letters and digits separated by single dashes. The macro checks derived and explicit slugs. Give a non-ASCII name an explicit slug. Boot checks configured slugs and rejects duplicate paths.
+A slug is lowercase ASCII letters and digits, joined by single dashes. The macro checks both derived and explicit slugs, so a name in another script needs an explicit one. The boot check covers configured slugs and refuses two registrations on one path.
 
-The model key supplies the record segment. Products use slugs and orders use numbers. A key that can't be parsed returns `404`. Use [typed links](linking.md) to include tenant and cluster prefixes.
+A record's segment is its model's route key: products use their slugs and orders their numbers. A key that doesn't parse answers `404`. [Typed links](linking.md) add the tenant's and the cluster's prefixes.
 
-Relation groups and URL, client and notification actions derive separate keys from their labels. For example, **View on blog** gives `view-on-blog`.
+Relation groups and URL, client and notification actions take keys of their own from their labels, so **View on blog** gives `view-on-blog`.
 
 ## Avoid reserved paths [#avoid-the-panels-own-paths]
 
-Fixed routes take precedence even for methods they don't accept. To prevent a request reaching the wrong route or returning `405`, the panel rejects collisions at boot.
+The panel's fixed routes win over a resource's, even for a method they don't accept. A resource on one of their paths would reach the wrong route or answer `405`, so the boot check refuses it:
 
 ```text
 CustomerResource's slug `uploads` is one of the panel's own paths, whose routes would shadow it: give it another
 ```
+
+These first segments are taken.
 
 | Area | Reserved first segments |
 |---|---|
@@ -129,21 +139,21 @@ CustomerResource's slug `uploads` is one of the panel's own paths, whose routes 
 | Panel endpoints | `uploads`, `database-notifications`, `queued-runs`, `global-search`, `locale`, `user-menu`, `tenant-menu`, `broadcasting`, `csp-reports`, `ready` |
 | Integrations | `api`, `mcp`, `oauth`, `access-tokens`, `ai-clients` |
 
-Account pages use their configured paths, by default `login`, `register`, `forgot-password` and `reset-password`. Activity and billing reserve their paths when enabled. A home dashboard uses `actions` and `fields`. Check tenant slugs with [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md), which also reserves `new` and `manifest.webmanifest`.
+The account pages take their configured paths, `login`, `register`, `forgot-password` and `reset-password` by default. The activity log and billing take theirs once enabled, and a home dashboard takes `actions` and `fields`. [`tenancy::is_reserved_slug`](../tenancy/tenant-pages.md) checks a tenant's slug against these, and against `new` and `manifest.webmanifest` too.
 
-Under a record, avoid `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients`. Nested resources also exclude `create`.
+Below a record, `edit`, `columns`, `fields`, `actions`, `relations`, `discussion`, `access-tokens` and `ai-clients` are taken, and a nested resource can't use `create` either.
 
-Boot checks names supplied at runtime, including store slugs the macro can't resolve.
+The boot check also covers names that only exist at run time, such as a store's slug, which the macro can't see:
 
 ```text
 ReportsPage's slug `Http_Logs` isn't in kebab case, lowercase ASCII letters and digits joined by dashes: give it one that is
 ```
 
-Use `http-logs` for that path.
+`http-logs` fixes that one.
 
 ## Join a cluster [#put-the-resource-in-a-cluster]
 
-Set `cluster = SettingsCluster` to inherit the [cluster's](../panels/clusters.md) path, breadcrumb and navigation. Configured registrations use the prefix too. A nested resource belongs under its parent and accepts neither a cluster nor a configuration.
+`cluster = SettingsCluster` puts the resource in the [cluster](../panels/clusters.md), whose path, breadcrumb and navigation it takes. Configured registrations take the cluster's prefix too. A nested resource lives under its parent, so it takes neither a cluster nor a configuration.
 
 ## See also
 

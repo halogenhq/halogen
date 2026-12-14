@@ -11,19 +11,19 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Package a renderer as a Rust crate so a panel can serve its pages and generate matching extensions. Start with a working frontend that follows [Write a renderer](../../shared/write-a-renderer.md) and the [renderer contract](../../shared/renderer-contract.md).
+A renderer reaches a panel as a Rust crate: the crate embeds the built frontend, names its files for the server and carries the templates that the generators write extensions from. Build the frontend first, by [Write a renderer](../../shared/write-a-renderer.md) and the [renderer contract](../../shared/renderer-contract.md). This page packages it as `svelte-halogen`, whose type is `Svelte`.
 
 ## Prepare the bundle
 
-Put the built frontend in the crate's `dist/` directory. Include `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`. Copy the shared runtime entries, each page chunk and all their imports. Check that the Cargo package contains the complete directory.
+Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`, the shared runtime entries, one chunk per page and every file those import. Run `cargo package --list` and check that the whole directory is in the package.
 
 ## Declare the renderer
 
-Implement `halogen::Renderer` for the type your application will select. This example uses `Svelte`. Define `BUNDLE` as an `Embedded` constant with `laravel::embed!("dist")` and `TEMPLATES` as a slice of [template name and source pairs](#stubs) in the crate.
+Implement `halogen::Renderer` for the type that applications select. The crate defines two constants beside it: `BUNDLE`, the `Embedded` files of `laravel::embed!("dist")`, and `TEMPLATES`, a slice of [template names and sources](#stubs).
 
 ::include[../../../rust/examples/shop/tests/docs/extending/renderer_integration.rs#extending/renderer-integration/1]{meta='title="crate/src/lib.rs"'}
 
-The implementation connects the frontend's filenames to the server.
+Each constant tells the server where the frontend keeps one of its parts.
 
 | Constant | Purpose |
 |---|---|
@@ -38,46 +38,46 @@ The implementation connects the frontend's filenames to the server.
 | `PAGES` | The directory of its pages' sources, as the manifest keys them |
 | `STUBS` | The generator templates, by the contract's names |
 
-With `ID` set to `svelte` the files appear under `/vendor/halogen-svelte/`. With `APP_DEBUG` enabled, the panel reads `DIST` while the directory exists. A frontend build can refresh those files without a Rust rebuild.
+The panel serves the files under `/vendor/halogen-svelte/`, from the `ID` of `svelte`. With `APP_DEBUG` on, it reads them from `DIST` while that directory exists, so a frontend build shows without a Rust rebuild.
 
 ## Preload the first page
 
-The root view looks up `app.js` and the requested page in the manifest. For `Halogen/Resources/Index` it strips `Halogen/`, prepends `PAGES` and appends the extension. The resulting key is `src/pages/Resources/Index.svelte`. Give every page its own lazy import so the manifest contains that key.
+The root view finds `app.js` and the requested page in the manifest. For `Halogen/Resources/Index` it drops `Halogen/`, puts `PAGES` in front and the extension after, which gives the key `src/pages/Resources/Index.svelte`. Import every page lazily on its own, so that the manifest has a key for each.
 
-Before the script, the view emits `<link rel="modulepreload">` tags with the response's CSP nonce. It preloads imports of `app.js`, then the page chunk and its imports. The application script and shared entries load through their versioned URLs.
+Before the script, the view writes `<link rel="modulepreload">` tags that carry the response's CSP nonce: the imports of `app.js` first, then the page's chunk and its imports. The application script and the shared entries load from their versioned URLs.
 
-Halogen caches the manifest per renderer. Debug mode reads it on every initial page load.
+Halogen caches each renderer's manifest. In debug mode it reads the manifest again on every first page load.
 
 ## Supply shared entries
 
-Build manifest entries for `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`. Add the two entries in `SHARED_MODULES` for `svelte` and `@inertiajs/svelte`.
+Give the manifest an entry for each of `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`. `SHARED_MODULES` adds the renderer's own two, `svelte` and `@inertiajs/svelte`.
 
-Application extensions leave those imports external. The import map then directs every component to the same runtime and registry. See the [asset module contract](../../shared/asset-module-contract.md).
+An application's extensions keep those imports external, and the import map points them at the same files, so every component shares one runtime and one registry. The [asset module contract](../../shared/asset-module-contract.md) has the details.
 
 ## Supply generator templates [#stubs]
 
-Supply six source templates in `TEMPLATES`. Name them `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. `EXTENSION` determines the suffix of generated component files.
+`TEMPLATES` holds six source templates, named `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Generated component files take the suffix of `EXTENSION`.
 
-Use the frontend package's public imports and build options. Applications can [override the generator templates](generators.md).
+Write the templates against the frontend package's public imports and build options. An application can [override any of them](generators.md).
 
 ## Register the renderer on a panel
 
-Add the crate as a dependency. Import `svelte_halogen::Svelte` and select `Panel::renderer::<Svelte>()`. Use the same type for renderer-specific asset modules. Each panel selects one renderer and can also load custom elements.
+An application adds the crate as a dependency, imports `svelte_halogen::Svelte` and selects it with `Panel::renderer::<Svelte>()`. Its asset modules for this renderer name the same type. A panel has one renderer, and custom elements load beside it.
 
 ## Check both packages
 
-Give the crate an integration test that calls `assert_renderer_conforms` on the type it declares, so that the test reads the files that the package embeds:
+Give the crate an integration test that calls `assert_renderer_conforms` with its type. The test reads the files the package embeds.
 
 ::include[../../../rust/examples/shop/tests/docs/extending/renderer_integration.rs#extending/renderer-integration/2]{meta='title="crate/tests/conforms.rs"'}
 
-It checks the ID, schema version, stylesheet package path and six template names. It also checks the required assets, shared entries and each built-in page's manifest key and chunk. A missing entry identifies the page:
+The assertion checks the ID, the schema version, the stylesheet's place in its package and the six template names. It checks the required assets and shared entries too, and that every built-in page has its manifest key and chunk. A missing entry names its page:
 
 ```text
 the renderer `svelte` doesn't conform:
 - its manifest has no entry `src/pages/Resources/Index.svelte`, of the page `Halogen/Resources/Index`
 ```
 
-Run `@halogenhq/conformance` in the frontend's CI at the release matching `@halogenhq/core` and the crate. It exercises the schema corpus, custom elements and CSS hooks in the browser. The Rust test only inspects the package.
+The Rust test reads the package and nothing else. In the frontend's CI, run `@halogenhq/conformance` at the release that matches `@halogenhq/core` and the crate. It draws the schema corpus, custom elements and CSS hooks in a browser.
 
 ## See also
 

@@ -14,21 +14,21 @@ filament: Resource
 roadmap: [P55, P59]
 ---
 
-`#[halogen::resource]` defines a [resource](index.md) and implements the traits the panel uses to build pages, authorize requests and work with records.
+`#[halogen::resource]` declares a [resource](index.md): it implements the traits through which the panel builds its pages, authorizes each request and reads and writes its records.
 
 ## Usage
 
-Put the attribute on `impl OrderResource`. This declaration searches by number or customer name, tracks edits with `Order::lock_version` and places orders first in Sales. The form edits the number and customer. The list sorts and searches by number.
+The attribute goes on `impl OrderResource`. This declaration finds orders by number or customer name, versions each edit with `Order::lock_version` and puts orders first in Sales. Its form edits the number and the customer, and its list sorts and searches by number.
 
 ::include[../../../rust/examples/shop/src/docs/resources/definition.rs#resources/definition/1]{meta='title="src/admin/resources/orders.rs" preview="An Orders list that spans the whole width of the page, with a New order button, a search field and a sortable Number column."'}
 
-The macro declares the struct. Register it with `Panel::resource::<OrderResource>()`. The panel builds the schemas and collects configuration errors at boot.
+The macro declares the struct too. `Panel::resource::<OrderResource>()` registers it, and the panel builds its schemas and collects its configuration errors at boot.
 
-**Binds to** a Laravel for Rust model's columns and relations or a record store's `Row`.
+**Binds to** a Laravel for Rust model's columns and relations, or a record store's `Row`.
 
-**Compiles only on** the selected model or row, with columns that meet each component's bounds and a policy that supplies the required methods.
+**Compiles only on** that model or row, with columns that meet each component's bounds and a policy that has the methods its pages need.
 
-The macro checks method names too. For example, a misspelled validation hook gives this diagnostic.
+The macro checks the names of the functions it reads as well. A misspelled validation hook gives:
 
 ```text
 `rule` isn't a function that the resource reads: did you mean `rules`?
@@ -50,59 +50,59 @@ The macro checks method names too. For example, a misspelled validation hook giv
 | [Search](#search) | `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms` | Off until configured, ten results, position zero, table term splitting |
 | [Hierarchy](#hierarchy-and-tenancy) | `cluster`, `parent`, `parent_relationship`, `tenant`, `tenant_ownership_relationship`, `without_tenant_scope`, `requires_tenant_subscription` | No parent or cluster, subscription follows panel |
 
-Write flags such as `simple` alone. Boolean arguments such as `view = true` take a value. The macro rejects duplicates and lists accepted names for an unknown argument.
+A flag such as `simple` stands alone, and a boolean argument such as `view = true` takes its value. The macro refuses an argument given twice, and for an unknown one it lists the names it accepts.
 
 ### Record source
 
-A `#[model]` already supplies typed columns. For other data, set `store` to a container-resolved [record store](record-stores.md).
+A `#[model]` brings its typed columns. For data that no model holds, `store` names a [record store](record-stores.md), which the container resolves.
 
 ### Policy and user
 
-The enabled operations determine which methods the [policy](authorization.md) must implement. Set `user` to change the type passed to policy methods and hooks.
+The operations the resource offers decide which methods its [policy](authorization.md) implements. `user` sets the type that the policy's methods and the hooks take.
 
 ### Names
 
-The [naming rule](../reference/routes.md) splits the declared name into words. `OrderItem` gives **order item**, **Order Items** and `order-items`. `OauthClient` gives `oauth-clients`. Override labels in singular, plural and navigation order.
+The [naming rule](../reference/routes.md) splits the declared name into words: `OrderItem` gives **order item**, **Order Items** and `order-items`, and `OauthClient` gives `oauth-clients`. The label arguments override the singular, the plural and the navigation label.
 
-The macro checks declared and derived model slugs. Supply a valid slug for a non-ASCII name. Boot checks kebab case and collisions, including runtime values.
+The macro checks declared slugs and those derived from the model, so a name in another script needs a slug of its own. The boot check covers kebab case and collisions, values that only exist at run time included.
 
 ### Navigation
 
-Supply typed icons and groups. A parent item names another resource. An active item inherits its normal icon unless overridden. Lower sort positions come first. Unsorted items follow in registration order. `navigation = false` leaves routes active. See [navigation and badges](labels-and-urls.md).
+Icons and groups are typed. A parent item names another resource. The active icon is the resting one unless set. Lower sort positions come first, and unsorted items follow in registration order. `navigation = false` hides the item and keeps its routes. [Navigation and badges](labels-and-urls.md) has the details.
 
 ### Page shape
 
-Use [`simple`](simple-resources.md) for modal [Create](create-page.md) and [Edit](edit-page.md) forms without page headers. Set `view = true` for a separate [View](view-page.md) ability. Override page width with `max_content_width` or move actions below the form with `without_sticky_form_actions`.
+[`simple`](simple-resources.md) creates and edits records in modals of the list, which have no page header, in place of the [Create](create-page.md) and [Edit](edit-page.md) pages. `view = true` gives the [View](view-page.md) page an ability of its own. `max_content_width` sets the pages' width, and `without_sticky_form_actions` puts the form's actions below it.
 
 ### Record identity
 
-`record_title_attribute` selects a title and picker search column. A [record title function](labels-and-urls.md#name-individual-records) can compose the display text. Choose an integer counter with `version` for [concurrent edits](stale-saves.md). It conflicts with `without_version_check`.
+`record_title_attribute` names the column that titles a record and that pickers search. A [record title function](labels-and-urls.md#name-individual-records) composes the title it shows. `version` names an integer counter that guards [concurrent edits](stale-saves.md), and it can't be combined with `without_version_check`.
 
 ### Registrations
 
-Implement `ResourceConfiguration` and `Default` for the configuration type. Each value can change the slug, labels and creation access. `Panel::resource` uses the default. Add [other registrations](labels-and-urls.md#register-a-configured-resource) with `Panel::configured_resource`. Nested and store resources reject configurations.
+A configuration type implements `ResourceConfiguration` and `Default`, and each value may change the slug, the labels and whether records can be created. `Panel::resource` registers the default, and `Panel::configured_resource` [each other value](labels-and-urls.md#register-a-configured-resource). Nested resources and store resources take no configuration.
 
 ### Write behaviour
 
-Override the panel transaction preference with `database_transactions`. Required atomic checks still run in a transaction. `autosave` takes an idle `Duration`. `input` names extra typed data. [Soft deletes](soft-deletes.md) require a nullable timestamp and both recovery and permanent deletion abilities.
+`database_transactions` overrides the panel's choice of whether writes run in a transaction; a check that has to be atomic runs in one either way. `autosave` takes the idle `Duration` after which a form saves itself. `input` names a typed value that the create and save hooks take beside the form's data. [Soft deletes](soft-deletes.md) need a nullable timestamp column and the abilities to restore and to delete for good.
 
 ### Data exposure
 
-Review [data exposure](../concepts/security.md) before using `without_projection`, which serializes full records. `without_activity_log` omits [activity](activity-log.md) and the timeline. Enable record discussions with `discussions`.
+`without_projection` serializes whole records, so read [data exposure](../concepts/security.md) before you set it. `without_activity_log` leaves the resource out of the [activity log](activity-log.md) and its timeline. `discussions` turns on record discussions.
 
 ### Search
 
-Declare columns or pairs of a belongs-to relation and a related column. [Global search](global-search.md) requires attributes before tuning and a positive result limit. Its synchronous hooks build queries or read loaded data.
+Searchable attributes are columns, or pairs of a belongs-to relation and a column of the related model. [Global search](global-search.md) needs its attributes before any other search argument, and a result limit above zero. Its hooks are synchronous: they build queries or read data already loaded.
 
 ### Hierarchy and tenancy
 
-A [cluster](../panels/clusters.md) adds a prefix and sub-navigation. [Nesting](nested-resources.md) requires a parent and relationship. It excludes simple mode, trash, clusters and configurations.
+A [cluster](../panels/clusters.md) adds its prefix and its sub-navigation. A [nested resource](nested-resources.md) names its parent and the relationship to it, and can't be simple, trash its records, join a cluster or take a configuration.
 
-Declare tenant type and ownership together. Use `without_tenant_scope` for shared records. See [billing](../tenancy/billing.md) for subscription checks.
+`tenant` and the ownership relationship go together. `without_tenant_scope` shares the records between every tenant. [Billing](../tenancy/billing.md) covers the subscription check.
 
 ## Functions
 
-Implement `form` and `table` synchronously. In the signatures below, `M` is the model or row and `U` the user. Only configured resources can take `&C` as a third argument.
+The macro reads the functions below by name. `form` and `table` are synchronous. In the signatures, `M` is the model or row and `U` the user, and only a configured resource's functions may take `&C` third.
 
 ### Page content and access
 
@@ -121,7 +121,7 @@ Implement `form` and `table` synchronously. In the signatures below, `M` is the 
 | `record_title` | `&M -> String` |
 | `page_heading` | `ResourcePage<'_, M>`, user and optional configuration return `laravel::Result<PageHeading>` |
 
-Badge, heading and lock checks can be async. Use `#[filter]`, `#[ternary]`, `#[tab]`, `#[search]` and `#[sort]` for named [table queries](../tables/index.md).
+The badge, the heading and the form lock may be async. `#[filter]`, `#[ternary]`, `#[tab]`, `#[search]` and `#[sort]` name the [table's queries](../tables/index.md).
 
 ### Writes and feedback
 
@@ -139,11 +139,11 @@ Badge, heading and lock checks can be async. Use `#[filter]`, `#[ternary]`, `#[t
 | `create_page_redirect`, `edit_page_redirect` | Saved record | `ResourcePage` |
 | `created_notification`, `saved_notification` | Saved record | `Option<Notification>` |
 
-[Hooks](lifecycle-hooks.md) and [replacement writes](replacing-writes.md) wrap results in `laravel::Result` and can be async. Redirects and notifications return directly. Create and save hooks can take declared extra input immediately before the user.
+[Hooks](lifecycle-hooks.md) and [replacement writes](replacing-writes.md) return `laravel::Result` and may be async. Redirects and notifications return their value as it is. A create or save hook may take the declared extra input right before the user.
 
 ### Action placement
 
-Each method takes and returns the named builder. Custom placements replace the [default actions](../actions/placing-actions.md).
+Each method takes and returns the builder it names, and a placement you write replaces its [default actions](../actions/placing-actions.md).
 
 | Method | Builder | Default |
 |---|---|---|
@@ -168,19 +168,19 @@ Each method takes and returns the named builder. Custom placements replace the [
 | `lenses`, `#[lens]` | Alternate tables and their queries |
 | `mcp`, `api` | Client access declarations |
 
-Import `halogen::mcp::McpAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Put both methods inside the attributed resource implementation that registers the action.
+Client access takes `halogen::mcp::McpAccess`, `halogen::api::ApiAccess` and `crate::admin::actions::MarkAsShipped`. Both methods go in the resource's attributed implementation, which registers the action.
 
 ::include[../../../rust/examples/shop/samples/roadmap/resources/definition.rs#resources/definition/3]{meta='title="src/admin/resources/orders.rs"'}
 
-Both clients can read orders without notes. Only the [MCP client](../integrations/mcp-server.md) gets the shipping action. The [HTTP API](../integrations/http-api.md) exposes nothing by default.
+Both clients read orders without their notes, and only the [MCP client](../integrations/mcp-server.md) may run the shipping action. The [HTTP API](../integrations/http-api.md) exposes nothing until a resource says so.
 
 ## Capability traits and generated helpers
 
-`Resource<U>` groups identity, navigation, schema, reads, authorization and actions. Optional capabilities return `None` when unavailable. They cover writes, imports, exports, search, tenancy, activity and discussions.
+`Resource<U>` hands the panel the resource's identity, navigation, schema, reads, authorization and actions. Its optional capabilities, writes, imports, exports, search, tenancy, activity and discussions, return `None` where the resource lacks them.
 
-Use [typed links](linking.md) through `url`, `url_in::<P>`, `create_url_with` and `action_url::<A>`. Configured resources add `with_configuration`, `configured_url` and `configured_url_in::<P>`. Start application queries with `scoped_query`.
+The macro generates [typed links](linking.md): `url`, `url_in::<P>`, `create_url_with` and `action_url::<A>`. A configured resource adds `with_configuration`, `configured_url` and `configured_url_in::<P>`. An application's own queries start from `scoped_query`.
 
-`ModelResource` exposes typed create, update and export checks. Import workflows and jobs live in your application crate. Store resources support form, table, infolist, rules, actions and page opt-outs. Boot verifies the store supports the exposed operations.
+`ModelResource` exposes the typed create, update and export checks. Import workflows and their jobs live in your application's crate. A store resource takes a form, a table, an infolist, rules, actions and page opt-outs, and the boot check makes sure its store offers every operation its pages expose.
 
 ## Compile errors
 
@@ -190,7 +190,7 @@ Use [typed links](linking.md) through `url`, `url_in::<P>`, `create_url_with` an
 missing `model`: expected `#[halogen::resource(model = Post, policy = PostPolicy)]`
 ```
 
-Declare exactly one source and name its policy.
+Name one source, `model` or `store`, and the policy.
 
 ### Invalid model type
 
@@ -198,7 +198,7 @@ Declare exactly one source and name its policy.
 error[E0277]: the trait bound `Draft: Model` is not satisfied
 ```
 
-Use a type with a Laravel for Rust `#[model]` declaration.
+Name a type that Laravel for Rust's `#[model]` declares.
 
 ### Untyped icon
 
@@ -206,7 +206,7 @@ Use a type with a Laravel for Rust `#[model]` declaration.
 `navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Users`
 ```
 
-Pass an icon variant such as `Icon::Users`.
+Pass a variant of `Icon`, such as `Icon::Users`.
 
 ### Missing parent relationship
 
@@ -222,7 +222,7 @@ Set `parent_relationship` to the child's belongs-to relation.
 a nested resource deletes its records for good: remove `soft_deletes`
 ```
 
-Drop `soft_deletes` or use a top-level resource for recoverable records.
+Remove `soft_deletes`, or make the resource top-level to keep its records recoverable.
 
 ### Nested modal mode
 
@@ -230,7 +230,7 @@ Drop `soft_deletes` or use a top-level resource for recoverable records.
 a nested resource's records have their own create and edit pages: remove `simple`
 ```
 
-Drop `simple` to keep the child's full pages.
+Remove `simple`, which keeps the child's own pages.
 
 ### Nested configuration
 
@@ -238,7 +238,7 @@ Drop `simple` to keep the child's full pages.
 a nested resource lives under its parent record's pages, which the panel registers once: remove `configuration`
 ```
 
-Keep one child registration under its parent.
+Register the child once, under its parent.
 
 ### Page header in modals
 
@@ -246,7 +246,7 @@ Keep one child registration under its parent.
 a simple resource creates and edits its records in its list's modals, which have no header, so it has no `edit_header_actions`: remove it, or remove `simple` to give the records their own pages
 ```
 
-Use row actions for modal editing or switch to full pages.
+Put the actions on the rows to keep the modals, or remove `simple` for full pages.
 
 ### Third argument without a configuration
 
@@ -254,7 +254,7 @@ Use row actions for modal editing or switch to full pages.
 `query` takes the resource's configuration third, which needs `#[halogen::resource(.., configuration = Shelf)]`: `fn query(query: Builder<Order>, user: &User, shelf: &Shelf) -> Builder<Order>`
 ```
 
-Match the third parameter to the declared configuration or omit it. The same rule applies to `page_heading`.
+Give the third parameter the declared configuration's type, or leave it out. `page_heading` follows the same rule.
 
 ### Conflicting version settings
 
@@ -262,7 +262,7 @@ Match the third parameter to the declared configuration or omit it. The same rul
 `version` names the column that versions the records, which `without_version_check` doesn't check: remove one of them
 ```
 
-Keep `version` for counter checks. Remove it if opting out.
+Keep `version` to check a counter, or remove it to opt out.
 
 ### Conflicting tenant settings
 
@@ -270,7 +270,7 @@ Keep `version` for counter checks. Remove it if opting out.
 `without_tenant_scope` shares the records between every tenant, which `tenant` gives each record one of: remove one of them
 ```
 
-Remove the sharing flag for tenant-owned records. For shared records, omit the ownership declaration.
+Records that a tenant owns keep `tenant` and drop the sharing flag. Shared records keep the flag and drop the ownership.
 
 ### Foreign model column
 
@@ -278,11 +278,11 @@ Remove the sharing flag for tenant-owned records. For shared records, omit the o
 `record_title_attribute` takes a column of `Order`, such as `record_title_attribute = Order::title`
 ```
 
-Choose a column on the resource model, such as `Order::number`.
+Name a column of the resource's model, such as `Order::number`.
 
 ## Testing
 
-Start with [smoke tests](../testing/smoke-tests.md) for enabled pages and writes. Add focused assertions for each role, out-of-scope keys and stale versions.
+Start with [smoke tests](../testing/smoke-tests.md), which cover the pages and writes the resource offers. Then assert what each role may do, that keys out of scope are refused and that a stale version is caught.
 
 ## See also
 
