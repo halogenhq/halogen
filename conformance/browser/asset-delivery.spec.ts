@@ -126,7 +126,7 @@ test("the host's asset module shares the panel's modules and registry", async ({
         }
     });
     expect(registered, "the host's registry is the one where the asset module registered").toContain(
-        'registered already',
+        'Another module already registered Calendar',
     );
 });
 

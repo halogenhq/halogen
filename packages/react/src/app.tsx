@@ -1,4 +1,5 @@
 import {
+    isObject,
     cspNonce,
     followPage,
     hasToasts,
@@ -68,7 +69,7 @@ router.on('flash', ({ detail: { flash } }) => {
 // An action over its rate limit answers 429 with the toast that tells when to try again: the page stays and shows it,
 // rather than the error page that the response renders.
 router.on('httpException', ({ detail: { response } }) => {
-    const flash = typeof response.data === 'object' ? (response.data as Partial<Page>).flash : undefined;
+    const flash = isObject(response.data) ? (response.data as Partial<Page>).flash : undefined;
     const refusal = refusalToast(current.panel, translator(current), response.status);
     const notifications = response.status === 429 && flash?.toasts?.length ? flash.toasts : refusal ? [refusal] : [];
     if (notifications.length === 0) return;

@@ -1,5 +1,6 @@
 import type { Page, PageProps } from '@inertiajs/core';
 import { translator, type MessageKey, type Translator } from './i18n';
+import { isObject } from './json';
 import type { ErrorProps, Flash, Notification, PageError, Panel } from './contract.gen';
 
 const statuses: Record<number, { title: MessageKey; description: MessageKey }> = {
@@ -41,7 +42,7 @@ export function refusalToast(panel: Panel | undefined, t: Translator, status: nu
 
 // Inertia omits the once catalog when the page already holds it.
 export function refusedWriteToasts({ status, data }: { status: number; data: unknown }, t: Translator): Notification[] {
-    const page = typeof data === 'object' && data !== null ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
+    const page = isObject(data) ? (data as Partial<Page<ErrorProps & PageProps>>) : {};
     const flash = page.flash as Flash | undefined;
     if (flash?.toasts?.length) return flash.toasts;
     const words = page.props?.translations ? translator(page.props) : t;

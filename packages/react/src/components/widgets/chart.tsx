@@ -3,6 +3,7 @@ import {
     CHART_LABELS_HOOK,
     chartColor,
     formatNumber,
+    trim,
     type Chart,
     type ChartDataset,
     type Curve,
@@ -81,9 +82,11 @@ export function ChartWidget({ data, name, prop, heading }: Props) {
                             className={disclosureToggle}
                             aria-expanded={open}
                             onClick={() => setOpen(!open)}
-                            aria-label={t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', {
-                                heading: heading ?? '',
-                            }).trim()}
+                            aria-label={trim(
+                                t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', {
+                                    heading: heading ?? '',
+                                }),
+                            )}
                         >
                             <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : undefined} />
                         </Button>
@@ -139,7 +142,7 @@ function Filter({ data, name, prop, heading }: Props) {
     return (
         <Select items={items} value={picked ?? filter.value} onValueChange={pick}>
             <SelectTrigger
-                aria-label={t('widgets.chart.filter', { heading: heading ?? '' }).trim()}
+                aria-label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
                 size="sm"
                 className={cn('w-auto min-w-36', fieldSurface)}
             >

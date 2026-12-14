@@ -24,5 +24,5 @@ export function isOtherOrigin(url: string, base: string): boolean {
 }
 
 function normalize(text: string): string {
-    return foldSearch(text).replace(/\s+/g, '');
+    return foldSearch(text).replace(/\p{White_Space}+/gu, '');
 }

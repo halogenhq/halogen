@@ -1,4 +1,10 @@
-import type { MessageKey, QueryBuilderProps, QueryConstraint, SelectOption } from '@halogenhq/core';
+import {
+    sameJson,
+    type MessageKey,
+    type QueryBuilderProps,
+    type QueryConstraint,
+    type SelectOption,
+} from '@halogenhq/core';
 import {
     canAddRule,
     canNest,
@@ -111,19 +117,17 @@ export function QueryBuilderFilter({ filter, value, onChange, labelId }: FilterP
     const builder = builderOf(filter);
     const [group, setGroup] = useState(() => readGroup(value));
     // What the builder last sent, so that the value coming back from the list keeps the rules still being written.
-    const sent = useRef(JSON.stringify(value));
-    const incoming = JSON.stringify(value);
-    const [seen, setSeen] = useState(incoming);
-    if (incoming !== seen) {
-        setSeen(incoming);
-        if (incoming !== sent.current) setGroup(readGroup(value));
+    const sent = useRef(value);
+    const [seen, setSeen] = useState(value);
+    if (!sameJson(value, seen)) {
+        setSeen(value);
+        if (!sameJson(value, sent.current)) setGroup(readGroup(value));
     }
     const update = (next: Group) => {
         setGroup(next);
         const written = writeGroup(completeRules(next, builder.constraints));
-        const text = JSON.stringify(written);
-        if (text === sent.current) return;
-        sent.current = text;
+        if (sameJson(written, sent.current)) return;
+        sent.current = written;
         onChange(written);
     };
 

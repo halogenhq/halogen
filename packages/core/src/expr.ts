@@ -1,3 +1,5 @@
+import { isObject } from './json';
+import { isBlankText } from './whitespace';
 import type { Expr, FieldBase, Operand } from './contract.gen';
 
 /**
@@ -170,18 +172,11 @@ function equals(a: unknown, b: unknown): boolean {
     return a === b;
 }
 
-/** Unicode's White_Space, which Rust's `str::trim` also strips. JavaScript's `trim` differs on U+0085 and U+FEFF. */
-const BLANK = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/;
-
 /** Laravel's `filled`: not `null`, whitespace, an empty list or an empty object. */
 function filled(value: unknown) {
     if (value === null || value === undefined) return false;
-    if (typeof value === 'string') return !BLANK.test(value);
+    if (typeof value === 'string') return !isBlankText(value);
     if (Array.isArray(value)) return value.length > 0;
     if (isObject(value)) return Object.keys(value).length > 0;
     return true;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

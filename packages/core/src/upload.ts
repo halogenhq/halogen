@@ -1,6 +1,7 @@
 // `@halogenhq/core/upload`: what a file field, a rich editor's attachments and an action's modal upload, and how. Only
 // a renderer's form controls and modals import it, so it is an entry of its own, which the panel's shell leaves out.
 import { http, HttpResponseError } from '@inertiajs/core';
+import { isObject } from './json';
 import { afterWrites } from './writes';
 
 /**
@@ -96,8 +97,8 @@ export function uploadError(failure: unknown): string | undefined {
  */
 export function storedFileName(names: unknown, path: string): string | undefined {
     if (typeof names === 'string') return names === '' ? undefined : names;
-    if (names === null || typeof names !== 'object' || Array.isArray(names)) return undefined;
-    const name = (names as Record<string, unknown>)[path];
+    if (!isObject(names)) return undefined;
+    const name = names[path];
     return typeof name === 'string' ? name : undefined;
 }
 

@@ -1,4 +1,4 @@
-import { readStorage, userStorageKey, writeStorage } from '@halogenhq/core';
+import { readJson, userStorageKey, writeJson } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { useIsRequesting } from '@/lib/writes';
@@ -30,7 +30,7 @@ export function useQueryKey(
     const first = fallback && keys.includes(fallback) ? fallback : keys[0];
     const [open, setOpen] = useState(() => {
         const key = new URL(url ?? window.location.href, window.location.origin).searchParams.get(name);
-        const stored = storageKey && readStorage(storageKey);
+        const stored = storageKey && readJson(storageKey, 'text');
         return [key, stored].find((candidate) => candidate != null && keys.includes(candidate)) ?? first;
     });
     // A key that is gone, such as a tab whose fields a condition now hides, falls back to the first.
@@ -43,7 +43,7 @@ export function useQueryKey(
         // A partial reload already in flight would put the URL it started from back over the tab's.
         if (requesting || written.current === current) return;
         written.current = current;
-        if (storageKey) writeStorage(storageKey, current);
+        if (storageKey) writeJson(storageKey, current, 'text');
         const next = new URL(window.location.href);
         next.searchParams.set(name, current);
         router.replace({

@@ -1,4 +1,5 @@
 import {
+    isBlankText,
     errorId,
     initialValues,
     shownFields,
@@ -472,5 +473,5 @@ function SimpleItem({
 /** The item's `itemLabel` value, unless it has none yet. */
 function itemLabelOf(item: Item, itemLabel: string | null | undefined) {
     const value = itemLabel ? item[itemLabel] : undefined;
-    return (typeof value === 'string' && value.trim() !== '') || typeof value === 'number' ? String(value) : undefined;
+    return (typeof value === 'string' && !isBlankText(value)) || typeof value === 'number' ? String(value) : undefined;
 }

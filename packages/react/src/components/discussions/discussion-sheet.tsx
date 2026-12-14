@@ -1,7 +1,7 @@
 import type { Discussion, DiscussionMessage as Message, DiscussionUser } from '@halogenhq/core';
 import {
     deleteMessage,
-    draftKey,
+    discussionDraftKey,
     editMessage,
     fetchLoaded,
     fetchThread,
@@ -45,7 +45,7 @@ export function DiscussionSheet({
     const [before, setBefore] = useState<string | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [status, setStatus] = useState('');
-    const [draft, setDraft] = useRemember('', draftKey(url));
+    const [draft, setDraft] = useRemember('', discussionDraftKey(url));
     const [replyTo, setReplyTo] = useState<string | null>(null);
     const [reply, setReply] = useState('');
     const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
