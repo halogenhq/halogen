@@ -42,10 +42,7 @@ pub(crate) async fn store<U: PanelUser>(
         Some(_) => return Err(InvalidInput::new().with("input", "The input must be an object.").into()),
     };
     let link = linking(&*manager, &user).await?.ok_or_else(|| laravel::abort(403))?;
-    manager
-        .link(&user, link.name(), &keys, &input, panel.writes.database_transactions)
-        .await
-        .map_err(to_body)?;
+    manager.link(&user, link.name(), &keys, &input).await.map_err(to_body)?;
     Ok(NoContent.into_response())
 }
 
@@ -79,30 +76,19 @@ pub(crate) async fn destroy<U: PanelUser>(
         .find(|name| toolbar.iter().chain(&rows).any(|declared| declared == name))
         .ok_or_else(|| laravel::abort(403))?;
     let related = panel.related_resources(&*manager);
-    let transactions = panel.writes.database_transactions;
     let actions = manager.actions();
     let in_toolbar = toolbar.iter().any(|declared| declared == unlink);
     let records = match in_toolbar {
         true => {
             let outcome = actions
-                .run_bulk_action(
-                    &user,
-                    unlink,
-                    &keys,
-                    BTreeMap::new(),
-                    Map::new(),
-                    &related,
-                    transactions,
-                )
+                .run_bulk_action(&user, unlink, &keys, BTreeMap::new(), Map::new(), &related)
                 .await?;
             outcome.to_schema().records
         }
         false => {
             let mut outcome = BulkOutcome::new(&keys);
             for key in &keys {
-                let ran = actions
-                    .run_action(&user, key, unlink, Map::new(), None, &related, transactions)
-                    .await;
+                let ran = actions.run_action(&user, key, unlink, Map::new(), None, &related).await;
                 let record = match ran {
                     Ok(_) => RecordOutcome::Succeeded,
                     Err(error) if error.status().is_client_error() => RecordOutcome::Rejected(Some(error.to_string())),

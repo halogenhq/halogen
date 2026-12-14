@@ -163,7 +163,6 @@ pub trait BoundRelation<U>: Resource<U> {
         action: &'a str,
         keys: &'a [String],
         input: &'a Map<String, Value>,
-        database_transactions: bool,
     ) -> BoxFuture<'a, ()>;
 
     /// The records that the header action named `action` may link, at most

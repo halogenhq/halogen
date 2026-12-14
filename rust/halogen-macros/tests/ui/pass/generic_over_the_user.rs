@@ -208,6 +208,9 @@ impl board::BoardUser for support::User {
     }
 }
 
+fn implements<R: halogen::ModelResource<User = support::User>>() {}
+
 fn main() {
+    implements::<board::BoardResource<support::User>>();
     let _ = halogen::Panel::<support::User>::new(halogen::any_user).plugin::<board::Boards>();
 }

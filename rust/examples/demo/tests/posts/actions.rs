@@ -928,7 +928,7 @@ async fn run_handover(user: &User, post: &Post, action: &str, input: Value) -> l
     let staff = StaffResource::new();
     let related: [(&str, &dyn Resource<User>); 1] = [("user_id", &staff)];
     HandedPostResource::new()
-        .run_action(user, &post.id.to_string(), action, input, None, &related, true)
+        .run_action(user, &post.id.to_string(), action, input, None, &related)
         .await
 }
 
@@ -1068,7 +1068,6 @@ async fn a_record_action_checks_the_record_again_once_it_holds_its_lock(_app: Ap
             Map::new(),
             None,
             &[],
-            true,
         )
         .await;
     assert_eq!(ran.err().map(|error| error.status().as_u16()), Some(403));
@@ -1089,7 +1088,6 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
             Default::default(),
             Map::new(),
             &[],
-            true,
         )
         .await?;
     assert_eq!(outcome.records().len(), 1);

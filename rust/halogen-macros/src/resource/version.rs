@@ -174,9 +174,7 @@ impl Version {
                     let current = version_of(&record, &theirs);
                     if current != *version {
                         #link_theirs
-                        let Value::Object(theirs) = theirs else {
-                            return ::core::result::Result::Err(::laravel::abort(500));
-                        };
+                        let theirs = ::halogen::macro_support::record_object::<ResourceModel>(theirs)?;
                         return ::core::result::Result::Ok(::halogen::macro_support::Update::Conflict(::halogen::schema::Conflict {
                             theirs,
                             version: current,
