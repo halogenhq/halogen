@@ -79,7 +79,7 @@ use crate::boot::short_name;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::panel::attribute;
 use crate::panel::{AnyPanel, Panels, current_name};
-use crate::renderer::{Imports, Manifest, PanelRenderer, imported};
+use crate::renderer::{Imports, Manifest, PanelRenderer, imported, unresolved};
 use crate::resource::BoxFuture;
 use crate::{Admin, Panel, PanelId};
 
@@ -297,7 +297,8 @@ struct ModuleFiles {
 impl ModuleFiles {
     /// Reads the module at `entry`, a path that `read` reads: one file, or with a Vite manifest
     /// beside it, the file and the chunks that the manifest's entry of it loads. Fails, with what the
-    /// manifest lacks, when the manifest isn't Vite's or has no entry whose file is the module's.
+    /// manifest lacks, when the manifest isn't Vite's, or has no entry whose file is the module's or
+    /// no chunk of a key that the module loads.
     fn read(entry: &str, read: impl Fn(&str) -> Option<Vec<u8>>) -> Result<Self, String> {
         let Some(module) = read(entry) else {
             return Ok(Self::default());
@@ -319,6 +320,11 @@ impl ModuleFiles {
             .values()
             .find(|chunk| chunk.is_entry && chunk.file == file)
             .ok_or_else(|| format!("has a `{MODULE_MANIFEST}` beside it with no entry whose file is `{file}`"))?;
+        if let Some(key) = unresolved(&chunks, own) {
+            return Err(format!(
+                "has a `{MODULE_MANIFEST}` beside it with no chunk `{key}`, which the module loads"
+            ));
+        }
         let (mut loaded, mut preloads) = (Vec::new(), Vec::new());
         imported(&chunks, own, Imports::All, &mut loaded);
         imported(&chunks, own, Imports::Static, &mut preloads);
@@ -327,6 +333,14 @@ impl ModuleFiles {
             chunks: loaded.iter().map(|file| path(file)).collect(),
             preloads: preloads.iter().map(|file| path(file)).collect(),
         })
+    }
+
+    /// The problem of the first of the module's chunks that `exists` doesn't find.
+    fn missing_chunk(&self, exists: impl Fn(&str) -> bool) -> Option<String> {
+        let chunk = self.chunks.iter().find(|chunk| !exists(chunk.as_str()))?;
+        Some(format!(
+            "has a `{MODULE_MANIFEST}` beside it that lists `{chunk}`, which isn't there"
+        ))
     }
 }
 
@@ -428,7 +442,8 @@ impl AssetModule {
     /// [`CustomElements`](crate::CustomElements), with an empty manifest: a file of the application's
     /// `public` directory, such as `/build/halogen-extensions/extensions.js`. The panel reads the file
     /// and the Vite manifest beside it, once, or with `APP_DEBUG` on each request, and fails to boot
-    /// when there is no file, or when the manifest has no entry of it.
+    /// when there is no file, or when the manifest has no entry of it or names a chunk that isn't
+    /// there.
     ///
     /// ```ignore
     /// AssetModule::new::<MyRenderer>("/build/halogen-extensions/extensions.js")
@@ -450,7 +465,7 @@ impl AssetModule {
     ///
     /// The panel fails to boot when `namespace` isn't a plain name, such as `redirects`, or is
     /// Halogen's own, `halogen` or a renderer's `halogen-{id}`, when `files` has no `path`, and when
-    /// the manifest beside it has no entry of it.
+    /// the manifest beside it has no entry of it or names a chunk that `files` lacks.
     pub fn embedded<T: ModuleTarget>(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
         Self::of(T::target(), Source::Embedded { namespace, files, path })
     }
@@ -524,8 +539,8 @@ impl AssetModule {
     }
 
     /// What keeps the module from loading, which the panel's builder notes: a URL that isn't a path
-    /// of the public directory, or an embedded bundle that the panel can't serve or whose manifest
-    /// has no entry of the module.
+    /// of the public directory, or an embedded bundle that the panel can't serve, whose manifest has
+    /// no entry of the module, or that lacks a chunk that the manifest lists.
     pub(crate) fn problems(&self) -> Vec<String> {
         match &self.source {
             Source::Public { url, .. }
@@ -548,13 +563,21 @@ impl AssetModule {
             Source::Embedded { namespace, files, path } if files.get(path).is_none() => vec![format!(
                 "the embedded asset module `{namespace}/{path}` isn't in its bundle: embed the directory that holds it"
             )],
-            Source::Embedded { .. } => self.read_files().err().into_iter().collect(),
+            Source::Embedded { files, .. } => match self.read_files() {
+                Ok(read) => read
+                    .missing_chunk(|chunk| files.get(chunk).is_some())
+                    .map(|problem| self.manifest_problem(&problem))
+                    .into_iter()
+                    .collect(),
+                Err(problem) => vec![problem],
+            },
             Source::Public { .. } => Vec::new(),
         }
     }
 
     /// The problem of a module of the public directory whose file `app`'s public directory doesn't
-    /// have, or whose manifest has no entry of it, which the boot reports.
+    /// have, whose manifest has no entry of it, or a chunk of whose manifest isn't there, which the
+    /// boot reports.
     pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
         let Source::Public { url, .. } = &self.source else {
             return None;
@@ -566,11 +589,13 @@ impl AssetModule {
                 path.display(),
             ));
         }
-        ModuleFiles::read(url.trim_start_matches('/'), |path| {
+        let problem = match ModuleFiles::read(url.trim_start_matches('/'), |path| {
             std::fs::read(app.public_path(path)).ok()
-        })
-        .err()
-        .map(|problem| self.manifest_problem(&problem))
+        }) {
+            Ok(read) => read.missing_chunk(|chunk| app.public_path(chunk).is_file())?,
+            Err(problem) => problem,
+        };
+        Some(self.manifest_problem(&problem))
     }
 
     /// The boot's problem of a module whose manifest is `problem`.
@@ -1898,5 +1923,28 @@ mod tests {
                 .problems()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn an_incomplete_build_fails_the_boot() {
+        let unlisted = MANIFEST.replace(
+            r#""_tiles-C3y4.js": { "file": "tiles-C3y4.js", "name": "tiles", "imports": ["_shared-B1x2.js"] },"#,
+            "",
+        );
+        let unlisted: &'static str = unlisted.leak();
+        assert_eq!(
+            ModuleFiles::read("build/extensions/extensions.js", built(unlisted, "")),
+            Err("has a `manifest.json` beside it with no chunk `_tiles-C3y4.js`, which the module loads".to_owned())
+        );
+
+        let files = ModuleFiles::read("build/extensions/extensions.js", built(MANIFEST, "")).unwrap();
+        assert_eq!(
+            files.missing_chunk(|chunk| chunk != "build/extensions/tiles-C3y4.js"),
+            Some(
+                "has a `manifest.json` beside it that lists `build/extensions/tiles-C3y4.js`, which isn't there"
+                    .to_owned()
+            )
+        );
+        assert_eq!(files.missing_chunk(|_| true), None);
     }
 }

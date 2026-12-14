@@ -44,8 +44,9 @@ type Module struct {
 // Read reads the module at entry of files: one file, or with a Vite
 // manifest beside it, the file and the chunks that the manifest's entry of
 // it loads. It fails when the module's file can't be read, and, with what
-// the manifest lacks, when the manifest isn't Vite's or has no entry whose
-// file is the module's.
+// the manifest lacks, when the manifest isn't Vite's, has no entry whose
+// file is the module's or no chunk of a key that the module loads, or names
+// a chunk that files doesn't hold.
 func Read(files fs.FS, entry string) (Module, error) {
 	content, err := fs.ReadFile(files, entry)
 	if err != nil {
@@ -67,11 +68,17 @@ func Read(files fs.FS, entry string) (Module, error) {
 		if !chunk.IsEntry || chunk.File != file {
 			continue
 		}
+		if key := manifest.Unresolved(chunk); key != "" {
+			return Module{}, fmt.Errorf("has a %s beside it with no chunk %s, which the module loads", ManifestFile, key)
+		}
 		var chunks, preloads []string
 		manifest.Imported(chunk, true, &chunks)
 		manifest.Imported(chunk, false, &preloads)
 		for i := range chunks {
 			chunks[i] = directory + chunks[i]
+			if !bundle.HasFile(files, chunks[i]) {
+				return Module{}, fmt.Errorf("has a %s beside it that lists %s, which isn't there", ManifestFile, chunks[i])
+			}
 		}
 		for i := range preloads {
 			preloads[i] = directory + preloads[i]

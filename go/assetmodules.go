@@ -80,7 +80,7 @@ type AssetModule struct {
 // components are written for target: the panel's renderer, by its value or
 // its RendererID, or CustomElements{}. The panel fails to boot when the
 // public directory has no file there, and when the manifest beside it has no
-// entry of it.
+// entry of it or names a chunk that isn't there.
 func NewAssetModule(target ModuleTarget, url string) *AssetModule {
 	return &AssetModule{target: target, url: url}
 }
@@ -93,7 +93,7 @@ func NewAssetModule(target ModuleTarget, url string) *AssetModule {
 // chunks by relative paths. The panel fails to boot when namespace isn't a
 // plain name of its own, outside Halogen's halogen and its renderers'
 // halogen-<id>, when files has no path, and when the manifest beside it has
-// no entry of it.
+// no entry of it or names a chunk that files lacks.
 func NewEmbeddedAssetModule(target ModuleTarget, namespace string, files fs.FS, path string) *AssetModule {
 	return &AssetModule{target: target, namespace: namespace, files: files, path: path}
 }
@@ -225,7 +225,8 @@ func (m *AssetModule) targetName() string {
 
 // problems returns what keeps the module from loading: a URL that isn't a
 // path of the public directory, or an embedded bundle that the panel can't
-// serve or whose manifest has no entry of the module.
+// serve, whose manifest has no entry of the module, or that lacks a chunk
+// that the manifest lists.
 func (m *AssetModule) problems() []error {
 	switch {
 	case m.target == nil:
@@ -265,7 +266,7 @@ func (m *AssetModule) manifestProblem(err error) error {
 // read reads the module's version and chunks from public, the
 // application's public directory, or its bundle, and fails when the
 // module's file or a stylesheet of the public directory isn't there, or its
-// manifest has no entry of it.
+// manifest has no entry of it or names a chunk that isn't there.
 func (m *AssetModule) read(public string) error {
 	files := m.files
 	entry := m.path

@@ -5,7 +5,7 @@
 //! Vite manifest, and resolves the import map's specifiers to its entries; its boot checks that the
 //! bundle holds every file of the contract and was built for this Halogen's schema version.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use laravel::embed::Embedded;
@@ -379,6 +379,27 @@ pub(crate) fn imported(manifest: &Manifest, chunk: &Chunk, imports: Imports, fil
         files.push(imported_chunk.file.clone());
         imported(manifest, imported_chunk, imports, files);
     }
+}
+
+/// The first key that `chunk` imports, statically or with `import()`, directly or through a chunk
+/// that [`imported`] follows, and that `manifest` has no chunk of.
+pub(crate) fn unresolved<'a>(manifest: &'a Manifest, chunk: &'a Chunk) -> Option<&'a str> {
+    let mut seen = Vec::new();
+    let mut pending = VecDeque::from([chunk]);
+    while let Some(next) = pending.pop_front() {
+        for name in next.imports.iter().chain(&next.dynamic_imports) {
+            if seen.contains(&name) {
+                continue;
+            }
+            seen.push(name);
+            match manifest.get(name) {
+                None => return Some(name.as_str()),
+                Some(imported_chunk) if !imported_chunk.is_entry => pending.push_back(imported_chunk),
+                Some(_) => {}
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

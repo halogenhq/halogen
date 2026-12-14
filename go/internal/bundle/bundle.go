@@ -103,6 +103,33 @@ func (m Manifest) Imported(chunk Chunk, dynamic bool, files *[]string) {
 	}
 }
 
+// Unresolved returns the first key that chunk imports, statically or with
+// import(), directly or through a chunk that Imported follows, and that m
+// has no chunk of, or "" when m has each.
+func (m Manifest) Unresolved(chunk Chunk) string {
+	seen := map[string]bool{}
+	pending := []Chunk{chunk}
+	for len(pending) > 0 {
+		next := pending[0]
+		pending = pending[1:]
+		for _, name := range slices.Concat(next.Imports, next.DynamicImports) {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			imported, ok := m[name]
+			if !ok {
+				return name
+			}
+			if !imported.IsEntry {
+				pending = append(pending, imported)
+			}
+		}
+	}
+
+	return ""
+}
+
 // Bundle is a renderer's bundle as the panel reads it once, when it
 // registers: its content hash and its Vite manifest, by each chunk's key.
 type Bundle struct {

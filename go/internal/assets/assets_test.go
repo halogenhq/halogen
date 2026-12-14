@@ -2,6 +2,7 @@ package assets
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -16,14 +17,19 @@ const manifest = `{
   "resources/js/halogen/map.ts": { "file": "map-E7w8.js", "name": "map", "src": "resources/js/halogen/map.ts", "isDynamicEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["_tiles-C3y4.js"] }
 }`
 
-// built returns the files of a module that Vite built into build/extensions with the manifest described, and of a
-// hand-written one in redirects.
+// built returns the files of a module that Vite built into build/extensions with the manifest described, beside the
+// chunks of manifest and the Calendar's chunk of a later build, and of a hand-written one in redirects.
 func built(described, module string) fstest.MapFS {
-	return fstest.MapFS{
+	files := fstest.MapFS{
 		"build/extensions/extensions.js": {Data: []byte(module)},
 		"build/extensions/manifest.json": {Data: []byte(described)},
 		"redirects/redirects.js":         {Data: []byte("import './redirects-notice.js';")},
 	}
+	for _, chunk := range []string{"shared-B1x2.js", "tiles-C3y4.js", "calendar-D5z6.js", "map-E7w8.js", "calendar-F9v0.js"} {
+		files["build/extensions/"+chunk] = &fstest.MapFile{Data: []byte("export {};")}
+	}
+
+	return files
 }
 
 func TestAModulesManifestNamesEachChunkItLoadsOnceUnderItsDirectory(t *testing.T) {
@@ -80,5 +86,19 @@ func TestAManifestWithoutTheModulesEntryFails(t *testing.T) {
 	_, err = Read(built("[]", ""), "build/extensions/extensions.js")
 	if want := "has a manifest.json beside it that isn't a Vite manifest"; err == nil || err.Error() != want {
 		t.Errorf("the module of an unreadable manifest fails with %v, not %q", err, want)
+	}
+}
+
+func TestAnIncompleteBuildFails(t *testing.T) {
+	files := built(manifest, "")
+	delete(files, "build/extensions/tiles-C3y4.js")
+	_, err := Read(files, "build/extensions/extensions.js")
+	if want := "has a manifest.json beside it that lists build/extensions/tiles-C3y4.js, which isn't there"; err == nil || err.Error() != want {
+		t.Errorf("the module of a missing chunk fails with %v, not %q", err, want)
+	}
+	unlisted := strings.Replace(manifest, `"_tiles-C3y4.js": { "file": "tiles-C3y4.js", "name": "tiles", "imports": ["_shared-B1x2.js"] },`, "", 1)
+	_, err = Read(built(unlisted, ""), "build/extensions/extensions.js")
+	if want := "has a manifest.json beside it with no chunk _tiles-C3y4.js, which the module loads"; err == nil || err.Error() != want {
+		t.Errorf("the module of a chunk that its manifest lacks fails with %v, not %q", err, want)
 	}
 }
