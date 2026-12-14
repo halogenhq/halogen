@@ -339,7 +339,7 @@ fn source(kind: &str, trigger: &Trigger) -> String {
 fn url_schema(name: &str, trigger: &Trigger, open_url_in_new_tab: bool) -> schema::Action {
     let mut action = schema::Action {
         name: name.to_owned(),
-        open_url_in_new_tab: open_url_in_new_tab,
+        open_url_in_new_tab,
         ..schema::Action::default()
     };
     let label = trigger.label.as_ref().map(Label::text);
