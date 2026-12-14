@@ -1,28 +1,23 @@
 name: build
 
-# The build output that the repository keeps, so that a clone builds with no Node and the crates on crates.io and the
-# Go module carry what they embed: the renderer's bundle, which packages/react builds into its own dist/panel and
-# halogen-react and halogenhq.dev/halogen/react embed from their copies in rust/halogen-react/dist and go/react/dist; the
-# catalog, packages/core/lang/en.json, which halogen and halogenhq.dev/halogen/lang embed from their copies in
-# rust/halogen/resources/lang/en.json and go/lang/en.json; and The Forge's theme and asset module under
-# rust/examples/demo/public/build.
-# Pull requests leave it out. After a push to main that changes what it's built from, or what The Forge's binary is
-# built from, this workflow builds it from main's latest commit and commits it as halogen-bot. The commit's message
-# carries `[skip ci]`, so it starts neither this workflow nor any other. The demo workflow deploys The Forge once this
-# one completes, so the demo always runs on its commit's build output.
+# The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
+# they embed (`npm run copies`): the renderer's bundle, the catalog, the generators' stubs, The Forge's catalogs and
+# its theme and asset module. Pull requests leave them out. After a push to main that changes what they or The Forge's
+# binary are built from, this workflow builds them from main's latest commit and commits them as Halogen Bot, with
+# `[skip ci]`; deploy.yml then deploys The Forge. A push that races a merge fails, and the merge's own run builds next.
 
 on:
   push:
     branches: [main]
     paths:
       - contract/**
-      - packages/core/**
-      - packages/react/**
+      - packages/**
       - package.json
       - package-lock.json
       - .node-version
       - rust/Cargo.toml
       - rust/Cargo.lock
+      - rust/rust-toolchain.toml
       - rust/halogen/**
       - rust/halogen-macros/**
       - rust/halogen-react/**
@@ -31,82 +26,45 @@ on:
       - .github/workflows/build.yml
   workflow_dispatch:
 
-# halogen-bot's token checks out and pushes; the GITHUB_TOKEN needs nothing.
 permissions: {}
 
-# One build at a time. A run that waits gives way to a newer one, which builds the same latest commit of main.
 concurrency:
-  group: build-output
+  group: build
+  queue: max
 
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Halogen Bot's token checks out and pushes; the GITHUB_TOKEN needs nothing.
+    permissions: {}
     steps:
-      - id: app-token
+      - id: bot
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.HALOGEN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.HALOGEN_BOT_PRIVATE_KEY }}
           permission-contents: write
-      - id: bot-user
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: echo "id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+          token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] the job pushes with it
+      - uses: ./.github/actions/halogen-bot
         with:
-          node-version-file: .node-version
-          cache: npm
+          token: ${{ steps.bot.outputs.token }}
+          app-slug: ${{ steps.bot.outputs.app-slug }}
+      - uses: ./.github/actions/setup-node
       - run: npm ci
-      # Every workspace's build, the React renderer's panel into packages/react/dist/panel among them.
-      - run: npm run build
-      # A published crate or Go module holds no file outside its directory, so each backend embeds copies of the bundle,
-      # the catalog and the contract, and the check below holds every copy to its source.
-      - name: Copy the panel's bundle and the catalog into the crates and the Go module
-        run: |
-          rm -rf rust/halogen-react/dist go/react/dist
-          cp -R packages/react/dist/panel rust/halogen-react/dist
-          cp -R packages/react/dist/panel go/react/dist
-          cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
-          cp packages/core/lang/en.json go/lang/en.json
-      - name: Check that each backend's copies are their sources
-        run: |
-          diff -r packages/react/dist/panel rust/halogen-react/dist
-          diff -r packages/react/dist/panel go/react/dist
-          diff packages/core/lang/en.json rust/halogen/resources/lang/en.json
-          diff packages/core/lang/en.json go/lang/en.json
-          diff -r contract/v1 rust/halogen-schema/contract/v1
-          diff -r contract/v1 go/schema/contract/v1
-      # The demo's theme compiles the renderer's stylesheet with the demo's components, and its asset module bundles
-      # them. The asset module's build keeps its directory, which holds the theme too, so a chunk that the sources no
-      # longer make would stay behind: both build into an empty public/build, which holds nothing else.
-      - run: rm -rf public/build && npm run build:theme && npm run build:halogen
-        working-directory: rust/examples/demo
-      - name: Commit the build output
-        env:
-          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          BOT_ID: ${{ steps.bot-user.outputs.id }}
-        run: |
-          output=(rust/halogen-react/dist rust/halogen/resources/lang/en.json go/react/dist go/lang/en.json rust/examples/demo/public/build)
-          if [ -z "$(git status --porcelain -- "${output[@]}")" ]; then
-            echo "The build output already matches main's sources."
+      - run: npm run copies
+      - run: npm run copies:check
+      - run: |
+          copies=(rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist
+            go/react/stubs go/lang/en.json go/examples/demo/resources/lang/halogen)
+          git add --all -- "${copies[@]}"
+          if git diff --cached --quiet; then
+            echo "The copies already match main's sources."
             exit 0
           fi
-          git config user.name "${APP_SLUG}[bot]"
-          git config user.email "${BOT_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
-          git add --all -- "${output[@]}"
-          git commit --quiet -m "Build the renderer's dist, the catalog's copy and the demo's theme" \
-            -m "Built from $(git rev-parse HEAD)." -m "[skip ci]"
-          # A merge that lands while this builds moves main on: the commit goes on top of it, and when that merge
-          # changed the sources too, its own run builds them next.
-          for _ in 1 2 3; do
-            git push origin HEAD:main && exit 0
-            git fetch --depth=1 origin main
-            git rebase --onto FETCH_HEAD HEAD~1
-          done
-          exit 1
+          git commit --quiet -m "build: copy the bundle, the catalogs and the stubs" -m "Built from $(git rev-parse HEAD)." -m "[skip ci]"
+          git push origin HEAD:main

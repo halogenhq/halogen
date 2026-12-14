@@ -73,7 +73,9 @@ const blankTiles = (context: BrowserContext) =>
         route.fulfill({ contentType: 'image/png', body: BLANK_TILE }),
     );
 
-export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: string; renderer: string }>({
+export type RendererOptions = { renderer: string };
+
+export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: string } & RendererOptions>({
     tiles: [
         async ({ browser, context }, use) => {
             const route = (context: BrowserContext) => void blankTiles(context);
@@ -107,9 +109,8 @@ export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: strin
     ],
     // A suffix for the records a test creates, so that the scenarios share one seed.
     run: async ({}, use) => use(Date.now().toString(36)),
-    // The ID of the renderer that draws the panel, which names the test's project and the renderer's bundle path,
-    // `/vendor/halogen-{renderer}/`.
-    renderer: async ({}, use, testInfo) => use(testInfo.project.name),
+    // The renderer's ID, which names its bundle's path, `/vendor/halogen-{renderer}/`.
+    renderer: ['', { option: true }],
 });
 
 /** The panel's second step of a login, for staff with a second factor. */

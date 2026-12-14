@@ -17,8 +17,8 @@
 // writer fees, which are masked, a stat compared with its previous period, whose window counts back from the moment of
 // the request across the seed's days, the posts' weekly chart, whose weeks start on Mondays, and a chart's dates, which
 // `visual.css` hides; the daily charts count back from the day of the run and stay. The screenshots come first in the
-// run, on the seed as it is, and change nothing. Each renderer has its own baselines in each browser, under its
-// project's name, and `npx playwright test --project=react visual --update-snapshots` writes React's again in both.
+// run, on the seed as it is, and change nothing. Each renderer has its own baselines in each browser, under its ID, and
+// the `update snapshots` label on a pull request retakes them in CI, in Playwright's image.
 import { fileURLToPath } from 'node:url';
 
 import type { Locator, Page } from '@playwright/test';

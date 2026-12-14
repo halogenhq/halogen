@@ -1,0 +1,3 @@
+# laravel-rust from its 0.x branch, which full.yml's framework leg passes to Cargo with `--config`.
+[patch.crates-io]
+laravel-rust = { git = "https://github.com/laravel/rust-framework", branch = "0.x" }

@@ -36,12 +36,12 @@ Both editions read `contract/v1` and the data under `conformance/`: the presence
 | Preview scenes | Shop's scene mapping, committed JSON, the React frame and Go's comparison with the same scene IDs | `cargo test -p halogen-shop --test docs_previews`, `npm test --workspace @halogenhq/react -- previews`, `go test ./tests/scenes` in Go Shop |
 | Domain behavior | Each Forge's `tests/<area>` with an explicit `DATABASE_URL` for the engine under test | `cargo test -p halogen-demo` or add `--test posts`, and `go test ./...` or `go test ./tests/posts` in Go Forge |
 | Frontend | Vitest in Node for core and jsdom for the renderer, plus each workspace's TypeScript checks and page-map proofs | `npm test` and `npm run types:check` |
-| Static checks | Framework boundaries, unused dependencies, generated props, formatting, lint and Go analysis | `npm run check`, `cargo machete`, `go vet ./...`, `go tool -modfile=tools/go.mod golangci-lint run ./...` and `go tool -modfile=tools/go.mod govulncheck ./...` |
+| Static checks | Framework boundaries, unused dependencies, dependency rules, generated props, formatting, lint and Go analysis | `npm run check`, `cargo machete`, `cargo deny check`, `go tool -modfile=tools/go.mod golangci-lint run ./...` (govet among its linters) and `go tool -modfile=tools/go.mod govulncheck ./...` |
 | Browser and database behavior | Both Forges on PostgreSQL, MySQL, MariaDB and SQLite, with Chromium and WebKit coverage as described under [Browser scenarios](#browser-scenarios) | `npx playwright test` in `conformance/browser` |
 
 `npm run check` reads the bundle in `packages/react/dist/panel`, so build first. The root check runs the neutrality gate, Knip and `props:check`, which regenerates the `.schema.d.ts` files of the demo, Redirects and Shop with json2ts and fails on a difference, and then each workspace's check. Those cover formatting, lint, strings, the absence of agent attributes and replaced libraries, registry files, values and browser selectors, with neither Cargo nor Go. The root `types:check`, `test` and `build` run each workspace's script of the same name.
 
-`cargo install cargo-machete --locked` installs cargo-machete, whose version CI pins. `rust/Cargo.toml`'s `[workspace.metadata.cargo-machete.renamed]` table tells it that `laravel` is the library of `laravel-rust`. Go keeps its tools in `go/tools/go.mod` and `go/tools/go.sum`, and `go get -tool -modfile=tools/go.mod <module>@<version>` updates one.
+CI installs cargo-machete, cargo-deny, cargo-nextest and cargo-hack at pinned versions with taiki-e/install-action, and `cargo install <tool> --locked` installs one locally. `rust/Cargo.toml`'s `[workspace.metadata.cargo-machete.renamed]` table tells cargo-machete that `laravel` is the library of `laravel-rust`, and `rust/deny.toml` holds the licences, sources and advisories of the workspace and the bans of halogen's own graph: no database driver and no renderer. Go keeps its tools in `go/tools/go.mod` and `go/tools/go.sum`, and `go get -tool -modfile=tools/go.mod <module>@<version>` updates one; `go/.golangci.yml` serves the module and the three example modules.
 
 ### Review generated output
 
@@ -58,81 +58,43 @@ done
 
 A released corpus checksum never changes. v1 grows by a file of its own, whose checksum is appended to `conformance/corpus/v1.sha256` and which gets its [parity case](#builder-parity), as chart widgets, upload handling, filter forms and layouts, list items and modes, saved views, table pagination and queries, and resource names did.
 
-Review trybuild's diagnostics on the toolchain of the minimum Rust leg in `.github/workflows/tests.yml`, with the committed `rust/Cargo.lock`, and use `TRYBUILD=overwrite` there alone. Keep the compiler's and the framework's wording, even when a move changes only a source path. The other legs set `HALOGEN_SKIP_COMPILE_FAIL=1`.
+Trybuild's expected diagnostics hold the compiler's and the framework's wording, so they come from the toolchain that `rust/rust-toolchain.toml` pins and the committed `rust/Cargo.lock`: bless them there alone with `TRYBUILD=overwrite`, and keep the wording even when a move changes only a source path. The compile-fail tests are `ui_compile_fail` in both crates' `tests/ui.rs`, beside their `ui_pass`, and Shop's `compile_fail`; the full matrix's framework legs leave them out with a nextest filter.
 
 ### Build output
 
-Tests use the bundle and catalog built from the sources under test.
+Tests use the bundle, the catalogs and the stubs built from the sources under test. `npm run copies` builds every npm workspace and writes the copies that each backend embeds or serves:
 
 | Source | Rust copy | Go copy |
 |---|---|---|
 | `packages/react/dist/panel` | `rust/halogen-react/dist` | `go/react/dist` |
 | `packages/core/lang/en.json` | `rust/halogen/resources/lang/en.json` | `go/lang/en.json` |
+| `rust/halogen-react/stubs` | | `go/react/stubs` |
+| `rust/examples/demo/resources/lang/halogen` | | `go/examples/demo/resources/lang/halogen` |
 
-The fifth output is `rust/examples/demo/public/build`: `halogen/theme.css` from `build:theme`, and the asset module `halogen-extensions.js` with its `halogen/*.js` chunks from `build:halogen`. CI alone commits these five outputs, so agent branches and pull requests never carry them.
+The demo's `build` writes `rust/examples/demo/public/build` into an empty directory: `halogen/theme.css` from `build:theme`, and the asset module `halogen-extensions.js` with its `halogen/*.js` chunks from `build:halogen`; the Go Forge's `public/build` links to it. CI alone commits these copies, so agent branches and pull requests never carry them. `npm run copies:check` compares each copy with its source, the contract's two copies included, which a contract change commits itself.
 
 #### Local tests
 
-After `npm ci`, build core, the renderer and the demo's frontend at the repository's root, into empty output directories: Vite keeps the theme through the asset build, and it would keep obsolete chunks as well.
-
-```shell
-npm run build
-rm -rf rust/halogen-react/dist go/react/dist
-cp -R packages/react/dist/panel rust/halogen-react/dist
-cp -R packages/react/dist/panel go/react/dist
-cp packages/core/lang/en.json rust/halogen/resources/lang/en.json
-cp packages/core/lang/en.json go/lang/en.json
-rm -rf rust/examples/demo/public/build
-npm --prefix rust/examples/demo run build:theme
-npm --prefix rust/examples/demo run build:halogen
-npm run check
-```
-
-A Go change whose frontend sources are unchanged can use the committed Rust copies. Clear the destination first, so that the files land in `dist` itself.
-
-```shell
-rm -rf go/react/dist
-cp -R rust/halogen-react/dist go/react/dist
-cp rust/halogen/resources/lang/en.json go/lang/en.json
-```
-
-The Rust binary embeds the bundle when it builds, and `APP_DEBUG=true` makes it read the bundle from disk instead. `npm run watch --workspace @halogenhq/react` writes into `rust/halogen-react/dist`. Keep the outputs through the feature and browser tests, then restore the copies and clean up added chunks right before committing, as `.claude/workflows/halogen-phase.js` does.
-
-```shell
-git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build go/react/dist go/lang/en.json
-git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build go/react/dist go/lang/en.json
-```
+After `npm ci`, run `npm run copies` and `npm run check` at the repository's root. The Rust binary embeds the bundle when it builds, and `APP_DEBUG=true` makes it read the bundle from disk instead; `npm run watch --workspace @halogenhq/react` writes into `rust/halogen-react/dist`. Keep the copies through the feature and browser tests, then put the committed ones back right before committing with `npm run copies:restore`, which also removes added chunks.
 
 #### What CI tests
 
-Every required check of `tests`, `assets` and `bench` runs on the pull request's latest commit (D8). Job names tell workflows and matrix legs apart, such as `bench frontend`, `demo on MySQL 8.4` and `e2e on SQLite`. A path filter can leave a required check pending.
+CI (D73) runs `.github/workflows/ci.yml` on each pull request and each push to `main` or a release branch, and its `ci` job, which needs every other job, is the only required check (D72). A `changes` job reads the areas that a pull request changes against its merge base, and each job runs only for its areas; a push, and a change to CI itself, runs them all.
 
-The `frontend` jobs of `.github/workflows/tests.yml` and `.github/workflows/bench.yml` run `npm ci` and `npm run build`, copy the bundle and the catalog into both backends, clear the demo's build directory and build its theme and asset module. The jobs after them replace the committed outputs with that commit's artifacts.
+- `frontend` runs `npm ci` and `npm run copies` once and uploads the copies as the `copies` artifact, which every backend job below downloads in place of the committed ones. It then runs `copies:check`, holds the Redirects plugin's stylesheet to its sources, and runs `npm run check`, `types:check`, `npm test` and size-limit.
+- `rust-lint` runs rustfmt, clippy on the workspace and on halogen without its default features, cargo-machete, the API docs with `-D warnings`, cargo-deny and `cargo package` of the published crates.
+- `rust-test` builds and runs the tests of one package group per leg with cargo-nextest in the `ci` profile, which drops debug info, since one build of the whole workspace's tests outgrows a hosted runner: the crates with the Redirects plugin and their doctests, Shop with its docs samples, and The Forge, each on PostgreSQL 18. trybuild's cases run on the toolchain that `rust-toolchain.toml` pins. `--no-fail-fast` lets every test finish, so read the final list.
+- `go-lint` runs gofmt, `go mod tidy -diff`, golangci-lint and govulncheck over the four Go modules in one job. `go-test` runs the module's tests, and Shop's smoke cases and The Forge's and Redirects' tests on SQLite and on PostgreSQL 18.
+- `docs` checks the links offline with lychee and runs `docs_pages`.
+- `e2e` runs the browser suite when the pull request carries the `e2e` label, as described under [Browser scenarios](#browser-scenarios).
 
-| Artifact | Contents | Consumers |
-|---|---|---|
-| `frontend-build` | Rust bundle and catalog plus the demo build | `rust`, `databases`, `plugin-template`, `skeleton`, `e2e`, `mcp-authorization-server` and `bench` |
-| `go-copies` | Go bundle and catalog | `go`, `go-databases`, `go-plugin-template`, the Go legs of `e2e` and `go-bench` |
+`.github/workflows/full.yml` runs the full matrix nightly (`nightly.yml`) and on each push to a release branch: The Forge's, Shop's and Redirects' tests of both editions on PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3 and SQLite, one package's tests at a time, with one test thread on SQLite (U31); each framework's latest release, when it is newer than the lock file's or `go.mod`'s, and its `0.x` branch, whose failures don't fail the run; the browser suite on every engine with WebKit; the published crates on their `rust-version` with cargo-hack; the plugin crate and Go module that each Shop's `make:halogen-plugin` writes, tested outside the host on SQLite; the skeleton of laravel-rust's floor with Halogen installed and a resource generated; `npm audit`; and the docs' links on the web.
 
-The tests workflow compares each copy with its source, both copies of the contract included. It sets `CARGO_PROFILE_DEV_DEBUG=line-tables-only`, which keeps locations in backtraces while it lowers the linker's memory and disk use.
-
-- `rust` tests laravel-rust's minimum, its latest release and its `0.x` branch. `databases` runs The Forge's feature tests on PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite. With `--no-fail-fast`, the other binaries finish after one fails, so read the final list of failed targets.
-- `go` needs no Node. For Laravel for Go's minimum in `go/go.mod`, its latest tag and its `0.x` branch, it selects one version of the dependency across the modules. It runs vet, golangci-lint, govulncheck and the tests on Halogen, then vet and the tests on Shop, The Forge and Redirects, with SQLite and with separate PostgreSQL 18 databases. `go-databases` covers the other PostgreSQL releases and the MySQL and MariaDB matrix above on each framework leg.
-- `plugin-template` and `go-plugin-template` generate a plugin with a migration and an element from each Shop's console and test it outside the host on SQLite. The Rust crate is checked with Shop's `rustfmt.toml`, whose settings the generator formats it with, and its package contents are checked too. The Go module is checked with gofmt and vet.
-- `e2e` runs both Forges on PostgreSQL 18, MySQL 8.4, MariaDB 11.8 and SQLite. The arm64 runners install Chromium's headless shell, and the matching Linux image supplies both browsers for the screenshots and WebKit for the layout checks. Every engine shares one set of baselines. A failed leg uploads `e2e-traces-<n>`, where `<n>` is its zero-based matrix index.
-- `assets` runs `npm audit`, builds before `npm run check`, then runs `npm run types:check`, `npm test` and size-limit. The copy comparisons belong to `tests`.
-
-The benchmark workflow runs on every pull request, every push to `main` and on manual dispatch. The Rust benchmark covers the four engines of the browser matrix at 10,000 and 1,000,000 rows and uploads `bench-<engine>` JSON. The Go benchmark covers PostgreSQL 18 and SQLite.
-
-On a pull request, `.github/scripts/bench-baseline.sh` searches the last 50 completed runs on `main` for the latest complete report of a push or dispatch whose job for that engine passed. It checks the engine, the bundle, the row counts, the cases and the failures before it sets `BENCH_BASELINE`. Without a baseline the leg fails, unless `bench-without-baseline` allows an engine's first report. The `accept-bench-regression` label allows an intended regression, and the next qualifying report on `main` becomes the baseline.
+The bench (`.github/workflows/bench.yml`) runs weekly and by hand, at 10,000 rows unless a dispatch names other scales. Each engine's Rust report is compared with the previous passing report of that engine, which dawidd6/action-download-artifact fetches, and a regression past `report.rs`'s tolerances fails the run; a dispatch without the comparison makes the next baseline after an intended cost. The Rust reports and the Go numbers are the run's artifacts.
 
 #### What CI commits
 
-On a push to `main`, `.github/workflows/build.yml` watches `contract/**`, `packages/core/**`, `packages/react/**`, `package.json`, `package-lock.json`, `.node-version`, `rust/Cargo.toml`, `rust/Cargo.lock`, the four Rust crates, `rust/examples/demo/**` and the workflow itself. The Rust inputs count even when the frontend is unchanged.
-
-The `halogen-bot` GitHub App checks out the latest `main`. The job builds and checks the bundle, the catalog and the contract's copies, and builds the theme and the asset module into an empty `public/build`. When the five outputs change, `halogen-bot[bot]` commits and pushes them with the app's token and `[skip ci]`, so that no other run starts.
-
-A successful build on `main` deploys [demo.halogenhq.dev](https://demo.halogenhq.dev) through `.github/workflows/demo.yml`, whether or not it committed outputs; any other result skips the deploy. Both workflows also run by hand on `main`. The [documentation site](https://halogenhq.dev) deploys by hand, outside this repository.
+On a push to `main` that changes the copies' sources or The Forge's binary, `.github/workflows/build.yml` runs `npm run copies` and `copies:check` on main's latest commit and commits the copies as Halogen Bot with `[skip ci]`; runs queue in order, and a push that races a merge fails while the merge's own run builds next. A successful build deploys [demo.halogenhq.dev](https://demo.halogenhq.dev) through `.github/workflows/deploy.yml`. Both workflows also run by hand on `main`. The [documentation site](https://halogenhq.dev) deploys by hand, outside this repository.
 
 ### Design tokens
 
@@ -377,21 +339,23 @@ Assert `global_search` by role with its typed assertions; `acting_as` supplies t
 
 ## Browser scenarios
 
-Playwright runs in `conformance/browser/`. The Forge's README covers the setup, and a change to the frontend's inputs needs [the frontend built](#build-output). `backend.ts` picks the application's directory, console binary, catalogs and excluded scenarios by `HALOGEN_BACKEND`.
+Playwright runs in `conformance/browser/`. The Forge's README covers the setup, and a change to the frontend's inputs needs [the copies built](#build-output). `backend.ts` picks the application's directory, console binary, catalogs and excluded scenarios by `HALOGEN_BACKEND`.
 
 - For `rust`, the default, run `cargo build -p halogen-demo` in `rust/` with the engine's flags from [Context and deterministic records](#context-and-deterministic-records). The console is under `rust/target/debug` or `CARGO_TARGET_DIR/debug`. SQLite takes a file with `?mode=rwc&journal_mode=wal`.
 - For `go`, run `go build` in `go/examples/demo`, whose `demo` binary serves all four engines. CI gives Go a plain SQLite file URL. This backend excludes the scenarios of AI access, OAuth consent and the profile's AI card.
 
 Set the app's `APP_KEY`, an explicit private `DATABASE_URL` and a free `E2E_PORT` from 8001 up. Without the key a request can answer 400. Without the database variable the config refuses to start a server, because `migrate:fresh --seed --force` empties the database. The config starts Reverb at `REVERB_PORT` or 2000 ports above the app, runs a sync queue without Node on `PATH` and logs emailed links to `SERVER_LOG`. `BASE_URL` points at a running, freshly seeded server that has its own Reverb and the matching log.
 
-Start Docker. Each renderer takes the next app port and has four projects named by its ID. The config starts `run-server` 1000 ports above the base port in the Linux image that matches the installed Playwright, whose arm64 build Apple silicon and CI use for the baselines.
+The screenshots come from Playwright's Linux image of the installed release, whose arm64 build Apple silicon and CI's arm64 runners both run. CI runs the whole suite inside the image. A local run needs Docker: the config starts `run-server` from the image 1000 ports above the base port, and the projects that need the image connect to it. Each renderer takes the next app port and has four projects, named after its ID and run in this order:
 
-1. Run `visual.spec.ts` in the image's Chromium on the untouched seed.
-2. Run the same visuals in the image's WebKit.
-3. Run the other scenarios in local Chromium.
-4. Run `reflow.spec.ts`, `accessibility.spec.ts` and `joined-controls.spec.ts` in the image's WebKit.
+1. `react-visual-chromium` runs `visual.spec.ts` in the image's Chromium on the untouched seed.
+2. `react-visual-webkit` runs the same visuals in the image's WebKit.
+3. `react-chromium` runs the other scenarios in Chromium, local outside CI.
+4. `react-webkit` runs `reflow.spec.ts`, `accessibility.spec.ts` and `joined-controls.spec.ts` in the image's WebKit.
 
-`--project=react` selects every React project without swallowing the file arguments after it, and adding `visual.spec.ts` runs both browsers' visuals. A renderer's own cases are tagged `@react`, and foreign tags are excluded. Vendor paths come from the renderer fixture. Untagged behaviour, axe, public hooks and custom elements hold for every renderer.
+`--project` takes names and `*` patterns, such as `--project='*-chromium'` for both Chromium projects, and a project sets its renderer through the `renderer` option, which names the vendor paths. A renderer's own cases are tagged `@react`, and foreign tags are excluded. Untagged behaviour, axe, public hooks and custom elements hold for every renderer.
+
+CI's `e2e.yml` builds each Forge once on arm64, the Rust Forge with every engine's driver, and runs the suite in four shards a leg, each with its own Forge and database, in the image. A pull request labelled `e2e` runs both Forges on PostgreSQL in Chromium, visuals included. The full matrix runs both on PostgreSQL, MySQL, MariaDB and SQLite, with the visuals and WebKit's projects on PostgreSQL alone, since they don't depend on the engine. The shards' blob reports merge into one HTML report, `playwright-report`, each test tagged with its backend and engine.
 
 Every engine and browser keeps the same expectations. Accept a collation difference that an engine defines, as `posts-table.spec.ts` does for alphabetical order. Branch on `browserName` where a browser takes other steps, as the toast scene grants WebKit `clipboard-read` alone, since the click writes without `clipboard-write`. With `isMobile` and `hasTouch`, coarse-pointer targets reach the same 44px.
 
@@ -414,7 +378,7 @@ The seed's dates follow the day of the run, so time-dependent content is hidden 
 
 Overlays are captured without the pages behind them, in UTC and en-US, with reduced motion and a CSP bypass for `visual.css`. `csp.spec.ts` checks the enforced policy.
 
-Chromium's baselines live under `__screenshots__/{projectName}/` and WebKit's under `__screenshots__/{projectName}-webkit/`, shared by every engine. Look at the expected, actual and diff images first. Only once a change of appearance is verified as intended, run `npx playwright test --project=react visual --update-snapshots` in `conformance/browser`, review each changed image against the feature and run again without updating. A refactor passes with the baselines unchanged.
+Chromium's baselines live under `__screenshots__/{renderer}/` and WebKit's under `__screenshots__/{renderer}-webkit/`, shared by every engine and backend. Look at the expected, actual and diff images first. Only once a change of appearance is verified as intended, add the `update snapshots` label to the pull request: CI retakes the screenshots that differ in the image, with `--update-snapshots=changed`, and Halogen Bot commits the baselines to the branch and removes the label. Review each changed image against the feature in the commit. A refactor passes with the baselines unchanged, and no baseline comes from a developer's machine.
 
 ### Layout and accessibility
 
@@ -430,7 +394,7 @@ Import `test`, `expect`, login, finders, density and the `audit` helpers from `s
 
 `audit` refuses WCAG 2.2 A and AA violations at every impact level, target size included. A call site excludes a rule only where another check covers it, as the dashboard does with measured targets. Create pages through `browser.newContext`, so that axe can open another page, and scroll lazy charts, managers and View entries into view before waiting on them.
 
-Read `test-results` beside the fixtures' output for the expected, actual and diff images, and run `npx playwright show-trace <trace.zip>` for a retained trace. On CI, download the failed leg's `e2e-traces-<n>` artifact by its zero-based matrix index.
+Read `test-results` beside the fixtures' output for the expected, actual and diff images, and run `npx playwright show-trace <trace.zip>` for a retained trace. On CI, a failed shard uploads `traces-<backend>-<engine>-<shard>`, and the run's `playwright-report` holds every shard's results.
 
 ## Finish the authorized lane
 
@@ -438,12 +402,8 @@ Stop only the processes you started. Never modify or serve `~/Workspaces/laravel
 
 Match each check to its behaviour: pure logic, compile-time bounds, shared HTTP answers, permitted and denied requests, invalid input and package rules with no place in The Forge, each at its layer. An owned resource gets its isolation, ownership and smoke coverage, and a shared opt-out is documented. Async work has its fake's assertion and its write origin checked, and pages their typed helpers. Parity declarations and both known-missing lists stay true.
 
-A wire change runs the three contract suites. Review generated sources, snapshots, scenes and intended visuals together with their inputs. Check the renderers and the semantic browser scenarios on the engines a change touches, and rewrite the pages and maps it affects whole. Docs run `docs_pages` and the Shop targets that hold the affected samples, Go pages Go Shop's vet, tests and scene checks, and a preview change a reviewed generation, a clean rerun of `docs_previews` and the renderer's previews test. Work on prose alone runs the documentation checks that cover it.
+A wire change needs the three contract suites. Review generated sources, snapshots, scenes and intended visuals together with their inputs, and rewrite the pages and maps a change affects whole. Docs need `docs_pages` and the Shop targets that hold the affected samples, Go pages Go Shop's tests and scene checks, and a preview change a reviewed generation, a clean rerun of `docs_previews` and the renderer's previews test. Work on prose alone needs the documentation checks that cover it.
 
-For a full verification, prepare the embedded outputs and run these from each toolchain's root.
+The suites run in CI, not on the maintainer's machine (D72): run the targeted checks of the files you change, such as `cargo fmt --all`, `gofmt -l .`, a workspace's `oxfmt` and `oxlint`, or one test, and let the pull request's `ci` run the rest. Label the pull request `e2e` when it changes what the browser suite covers, and `update snapshots` when its look changes on purpose. The nightly full matrix covers every engine, both browsers and each framework release.
 
-- Rust, with `CARGO_PROFILE_DEV_DEBUG=line-tables-only` as in CI: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast` and `cargo machete`.
-- Go: `gofmt -l .`, `go vet ./...`, the lint and vulnerability tools above and `go test ./...`, then vet and the tests of each example and of the Redirects module on their own, on SQLite and PostgreSQL.
-- At the repository's root: `npm run build`, `npm run check`, `npm run types:check` and `npm test`, with the budgets and browser checks that apply. CI covers all four engines and both browsers.
-
-Restore the outputs that CI owns after the last browser check. The contract and its copies, generated types, the corpus, role snapshots, scenes and reviewed baselines are committed with the sources that need them.
+Restore the copies that CI owns with `npm run copies:restore` after the last local check that needed them. The contract and its copies, generated types, the corpus, role snapshots, scenes and reviewed baselines are committed with the sources that need them.

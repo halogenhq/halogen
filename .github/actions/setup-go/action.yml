@@ -1,0 +1,11 @@
+name: Set up Go
+description: Installs the Go release that go/go.mod names and restores the modules and the build cache of every go.sum.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go/go.mod
+        # go.mod names no patch, and an older cached one fails govulncheck on the standard library.
+        check-latest: true
+        cache-dependency-path: go/**/go.sum

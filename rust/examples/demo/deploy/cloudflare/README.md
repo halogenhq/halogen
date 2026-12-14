@@ -15,7 +15,7 @@ A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the reque
 
 ## Deploying
 
-The `demo` workflow (`.github/workflows/demo.yml`) deploys main's latest commit each time the `build` workflow completes on main. `build` runs on every push that changes the crates, The Forge or the frontend it embeds, and commits the renderer's bundle and the demo's theme first, so the deploy always builds on that commit's output. A newer run cancels one in progress.
+The `deploy` workflow (`.github/workflows/deploy.yml`) deploys main's latest commit each time the `build` workflow completes on main. `build` runs on every push that changes the crates, The Forge or the frontend it embeds, and commits the renderer's bundle and the demo's theme first, so the deploy always builds on that commit's output. Deploys queue and run one at a time, in order.
 
 The workflow:
 
