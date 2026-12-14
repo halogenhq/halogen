@@ -633,6 +633,16 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('draws a disabled date and time as a disabled text input, muted on the surface under them', () => {
+        controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
+        for (const control of [screen.getByLabelText('Title'), screen.getByRole('group', { name: 'Time of Title' })]) {
+            expect(control.className.split(' ')).toEqual(
+                expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']),
+            );
+            expect(control.className.split(' ')).not.toContain('bg-card');
+        }
+    });
+
     it('shows a value written elsewhere', () => {
         const { set } = controlled(new Date(local).toISOString(), (props) => (
             <DateTimePickerField component={native} {...props} />
@@ -1721,6 +1731,38 @@ describe('DateRangePickerField', () => {
         fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
         expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
         expect(writes.start).not.toHaveBeenCalled();
+    });
+
+    // P72: the ends kept the registry's page grey beside a row of fields on the card.
+    it("draws each end's date as a field draws its control: on the card, dashed when read-only, muted when disabled", () => {
+        const look = (readOnly: boolean, disabled: boolean) => {
+            const props = (component: typeof starts | typeof ends, id: string) => ({
+                component: { ...component, readOnly },
+                value: null,
+                onChange: () => {},
+                id,
+                disabled,
+            });
+            render(
+                <DateRangePickerField
+                    component={range}
+                    start={props(starts, 'starts_at')}
+                    end={props(ends, 'ends_at')}
+                />,
+            );
+            const classes = ['Starts at', 'Ends at'].map((label) => screen.getByLabelText(label).className.split(' '));
+            cleanup();
+            return classes;
+        };
+        for (const end of look(false, false)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'text-foreground']));
+            expect(end).not.toContain('bg-transparent');
+        }
+        for (const end of look(true, false))
+            expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
+        for (const end of look(false, true)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']));
+        }
     });
 
     it('clears both ends when either date is cleared', () => {

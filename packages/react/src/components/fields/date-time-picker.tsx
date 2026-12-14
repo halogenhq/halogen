@@ -175,12 +175,6 @@ type CalendarPickerProps = {
     zone: string;
 };
 
-/**
- * A date typed in the page's language or picked in the calendar that the button beside it opens. The calendar opens on
- * the field's `defaultFocusedDate` while it is empty, offers no date out of its bounds or among its `disabledDates`,
- * and closes on a pick unless `closeOnDateSelection` is off. Its prefix and suffix icons sit inside the input, which is
- * the schema's `inputWidth` wide at most.
- */
 function CalendarPicker(props: CalendarPickerProps) {
     const { component, id, label, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
     const t = useTranslator();
@@ -212,7 +206,7 @@ function CalendarPicker(props: CalendarPickerProps) {
                         INPUT,
                         prefixIcon && 'ps-8',
                         suffixIcon ? 'pe-14' : 'pe-9',
-                        controlState({ readOnly: component.readOnly }),
+                        controlState({ readOnly: component.readOnly, disabled }),
                     )}
                 />
                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className={cn(AFFIX, 'end-8')} />}
@@ -289,11 +283,7 @@ type TimeControlProps = {
     disabled: boolean;
 };
 
-/**
- * A time of day on the formatting locale's clock: segments that the keyboard types and steps, or with an hours or
- * minutes step, a list of the times the steps allow, which shows a stored time off them too until it changes. A seconds
- * step keeps the segments, and the server checks it.
- */
+// A seconds step keeps the segments rather than list every second, and the server checks it.
 export function TimeControl(props: TimeControlProps) {
     const { component, label, id, value, onChange, onBlur, describedBy, invalid, disabled } = props;
     const t = useTranslator();
@@ -363,7 +353,7 @@ export function TimeControl(props: TimeControlProps) {
             onBlur={onBlur}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className={cn(TIME_BOX, controlState({ readOnly }))}
+            className={cn(TIME_BOX, controlState({ readOnly, disabled }))}
         />
     );
 }
