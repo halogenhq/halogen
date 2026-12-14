@@ -59,12 +59,7 @@ export type CorpusScene = FormScene | InfolistScene | ListScene | WidgetsScene |
  * via the `definition` "PreviewScene".
  */
 export type PreviewScene =
-    | RenderHookScene
-    | CustomPageScene
-    | ActionScene
-    | MenuScene
-    | ResourcePageScene
-    | NotificationScene;
+    RenderHookScene | CustomPageScene | ActionScene | MenuScene | ResourcePageScene | NotificationScene;
 /**
  * What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not, a control by its label, or a text, its own or the panel's; or an element that carries one of the renderer contract's `data-halogen-*` hooks, with `text` as its whole text, where the hook itself is what the case checks.
  *
