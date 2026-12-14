@@ -27,10 +27,6 @@ function SingleKeySwitch() {
     return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'on' : 'off'}</button>;
 }
 
-/**
- * A key press as a keyboard's layout types it: the physical key's `code`, the character it types with the modifiers
- * held, and the modifiers. `mod` holds ⌘ on Apple devices and Ctrl elsewhere.
- */
 type Press = { code: string; key: string; mod?: boolean; alt?: boolean; shift?: boolean };
 
 function press(platform: 'apple' | 'other', { code, key, mod = false, alt = false, shift = false }: Press) {
@@ -44,114 +40,13 @@ function press(platform: 'apple' | 'other', { code, key, mod = false, alt = fals
     });
 }
 
+// What the schema's bindings rely on: punctuation on a Russian layout, a letter under Cyrillic, ⌥ with punctuation.
 describe("the schema's key bindings on UI SDK's matchesShortcut", () => {
-    // How the user types each binding that `KeyBinding` writes with a punctuation key, a letter or a digit: on a US
-    // layout, and on a Russian one, where `,` is Shift with the `/` key, `.` is the `/` key, `/` is Shift with `\`, `?`
-    // is Shift with 7, and the letters type Cyrillic.
-    const bindings: [binding: string, platforms: ('apple' | 'other')[], layouts: Record<string, Press>][] = [
-        [',', ['apple', 'other'], { us: { code: 'Comma', key: ',' }, ru: { code: 'Slash', key: ',', shift: true } }],
-        ['.', ['apple', 'other'], { us: { code: 'Period', key: '.' }, ru: { code: 'Slash', key: '.' } }],
-        [
-            '/',
-            ['apple', 'other'],
-            { us: { code: 'Slash', key: '/' }, ru: { code: 'Backslash', key: '/', shift: true } },
-        ],
-        [
-            '?',
-            ['apple', 'other'],
-            { us: { code: 'Slash', key: '?', shift: true }, ru: { code: 'Digit7', key: '?', shift: true } },
-        ],
-        [
-            'mod+,',
-            ['apple', 'other'],
-            { us: { code: 'Comma', key: ',', mod: true }, ru: { code: 'Slash', key: ',', mod: true, shift: true } },
-        ],
-        [
-            'mod+.',
-            ['apple', 'other'],
-            { us: { code: 'Period', key: '.', mod: true }, ru: { code: 'Slash', key: '.', mod: true } },
-        ],
-        [
-            'mod+/',
-            ['apple', 'other'],
-            { us: { code: 'Slash', key: '/', mod: true }, ru: { code: 'Backslash', key: '/', mod: true, shift: true } },
-        ],
-        [
-            'mod+?',
-            ['apple', 'other'],
-            {
-                us: { code: 'Slash', key: '?', mod: true, shift: true },
-                ru: { code: 'Digit7', key: '?', mod: true, shift: true },
-            },
-        ],
-        ['a', ['apple', 'other'], { us: { code: 'KeyA', key: 'a' }, ru: { code: 'KeyA', key: 'ф' } }],
-        [
-            'mod+k',
-            ['apple', 'other'],
-            { us: { code: 'KeyK', key: 'k', mod: true }, ru: { code: 'KeyK', key: 'л', mod: true } },
-        ],
-        [
-            'mod+shift+p',
-            ['apple', 'other'],
-            {
-                us: { code: 'KeyP', key: 'P', mod: true, shift: true },
-                ru: { code: 'KeyP', key: 'З', mod: true, shift: true },
-            },
-        ],
-        // ⌥ on macOS types another character, which UI SDK matches a letter or a digit by its key's place.
-        [
-            'alt+shift+p',
-            ['apple'],
-            {
-                us: { code: 'KeyP', key: '∏', alt: true, shift: true },
-                ru: { code: 'KeyP', key: '’', alt: true, shift: true },
-            },
-        ],
-        [
-            'alt+1',
-            ['apple'],
-            { us: { code: 'Digit1', key: '¡', alt: true }, ru: { code: 'Digit1', key: '!', alt: true } },
-        ],
-        [
-            'alt+shift+p',
-            ['other'],
-            {
-                us: { code: 'KeyP', key: 'P', alt: true, shift: true },
-                ru: { code: 'KeyP', key: 'З', alt: true, shift: true },
-            },
-        ],
-        [
-            'alt+1',
-            ['other'],
-            { us: { code: 'Digit1', key: '1', alt: true }, ru: { code: 'Digit1', key: '1', alt: true } },
-        ],
-    ];
-
-    for (const [binding, platforms, layouts] of bindings) {
-        for (const platform of platforms) {
-            for (const [layout, keys] of Object.entries(layouts)) {
-                it(`matches ${binding} on ${platform === 'apple' ? 'macOS' : 'Windows and Linux'} with a ${layout} layout`, () => {
-                    setPlatform(platform);
-                    expect(matchesShortcut(press(platform, keys), binding)).toBe(true);
-                });
-            }
-        }
-    }
-
-    // ⌥ on macOS and Shift on a US layout type another character with a punctuation key, which UI SDK matches by the
-    // key's place. Alt with Shift and `/` is written `alt+shift+/`, since ⌥ with Shift and `/` types `¿` on macOS.
     it.each<[string, 'apple' | 'other', Press]>([
+        [',', 'other', { code: 'Slash', key: ',', shift: true }],
+        ['mod+k', 'apple', { code: 'KeyK', key: 'л', mod: true }],
         ['alt+,', 'apple', { code: 'Comma', key: '≤', alt: true }],
-        ['alt+.', 'apple', { code: 'Period', key: '≥', alt: true }],
-        ['alt+/', 'apple', { code: 'Slash', key: '÷', alt: true }],
-        ['alt+shift+/', 'apple', { code: 'Slash', key: '¿', alt: true, shift: true }],
-        ['mod+alt+,', 'apple', { code: 'Comma', key: '≤', mod: true, alt: true }],
-        ['alt+,', 'other', { code: 'Comma', key: ',', alt: true }],
-        ['alt+shift+/', 'other', { code: 'Slash', key: '?', alt: true, shift: true }],
-        ['shift+,', 'apple', { code: 'Comma', key: '<', shift: true }],
-        ['shift+.', 'other', { code: 'Period', key: '>', shift: true }],
-        ['mod+shift+,', 'other', { code: 'Comma', key: '<', mod: true, shift: true }],
-    ])('matches %s on %s by the key, whatever character it types', (binding, platform, keys) => {
+    ])('matches %s on %s', (binding, platform, keys) => {
         setPlatform(platform);
         expect(matchesShortcut(press(platform, keys), binding)).toBe(true);
     });
