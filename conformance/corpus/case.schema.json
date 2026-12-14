@@ -1,0 +1,709 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Halogen conformance cases",
+    "description": "The cases of the conformance suites, as their files hold them: a case of the schema corpus, `CorpusCase`, each item of a corpus file's `cases`, which the contract's suites validate in every language, and the scenes that a renderer renders, those of the corpus and those that the element suite and the docs' previews render.",
+    "$defs": {
+        "ActionScene": {
+            "description": "The header of `record`'s page, or of the resource's list without one, with `actions`, each of which the user may run, just after a click on the trigger of the action `open`: its modal or its confirmation shows when it has one. The actions run on the record, or on no record from the list.",
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/schema.schema.json#/$defs/ActionItem",
+                        "tsType": "ActionItem"
+                    }
+                },
+                "open": {
+                    "description": "The name of the action whose trigger the scene clicks.",
+                    "type": "string"
+                },
+                "resource": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Resource",
+                    "tsType": "Resource",
+                    "description": "The resource whose page the header is."
+                },
+                "record": {
+                    "$ref": "../../contract/v1/records.schema.json#/$defs/ResourceRecord",
+                    "tsType": "ResourceRecord",
+                    "description": "The record that the actions run on."
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "actions",
+                "open",
+                "resource"
+            ]
+        },
+        "CorpusCase": {
+            "description": "A case of the schema corpus (D31), each item of a corpus file's `cases`: a form, an infolist, a list page, a dashboard's widgets or a dashboard's page that the builders produce, what to click on it, and what it must then show.",
+            "allOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "description": "What the case's test is called.",
+                            "type": "string"
+                        },
+                        "expect": {
+                            "description": "What the page must show once the clicks are done.",
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/Query"
+                            }
+                        },
+                        "click": {
+                            "description": "What to click before the expectations, the first element each query finds, in turn: an action's trigger, or a row's menu and then its item.",
+                            "anyOf": [
+                                {
+                                    "$ref": "#/$defs/RoleQuery"
+                                },
+                                {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/$defs/RoleQuery"
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "name",
+                        "expect"
+                    ]
+                },
+                {
+                    "$ref": "#/$defs/CorpusScene"
+                }
+            ],
+            "unevaluatedProperties": false
+        },
+        "CorpusScene": {
+            "description": "A scene that the corpus renders: a form, an infolist, a list, a dashboard's widgets or a dashboard's page.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/FormScene"
+                },
+                {
+                    "$ref": "#/$defs/InfolistScene"
+                },
+                {
+                    "$ref": "#/$defs/ListScene"
+                },
+                {
+                    "$ref": "#/$defs/WidgetsScene"
+                },
+                {
+                    "$ref": "#/$defs/DashboardScene"
+                }
+            ]
+        },
+        "CustomPageScene": {
+            "description": "A custom page of the panel, `component` as the server's `CustomPage` names it, at `url`, in the panel's layout, with its title, its content's width, its `Props` and the header actions that the user may see, which run at `{url}/actions/{name}`.",
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "object",
+                    "properties": {
+                        "component": {
+                            "type": "string"
+                        },
+                        "url": {
+                            "type": "string"
+                        },
+                        "props": {
+                            "type": "object",
+                            "properties": {
+                                "title": {
+                                    "type": "string"
+                                },
+                                "maxContentWidth": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "../../contract/v1/schema.schema.json#/$defs/Width",
+                                            "tsType": "Width"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+                                "props": {},
+                                "headerActions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "../../contract/v1/schema.schema.json#/$defs/ActionItem",
+                                        "tsType": "ActionItem"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "title",
+                                "props",
+                                "headerActions"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "component",
+                        "url",
+                        "props"
+                    ]
+                }
+            },
+            "required": [
+                "page"
+            ]
+        },
+        "DashboardScene": {
+            "description": "A dashboard's whole page at its `url`, with no filter applied: its title, its filters above its widgets or behind its header's button, and its widgets in its columns, with each one's data by its name, as the page's `widget:{name}` props carry it.",
+            "type": "object",
+            "properties": {
+                "dashboard": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Dashboard",
+                    "tsType": "Dashboard",
+                    "description": "The dashboard, with its widgets."
+                },
+                "data": {
+                    "description": "Each widget's data, by its name, its kind's own.",
+                    "type": "object",
+                    "tsType": "Record<string, unknown>"
+                }
+            },
+            "required": [
+                "dashboard",
+                "data"
+            ]
+        },
+        "FormScene": {
+            "description": "A resource's form, on the page of `operation`, over `record`.",
+            "type": "object",
+            "properties": {
+                "form": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Form",
+                    "tsType": "Form",
+                    "description": "The form, as the resource's schema holds it."
+                },
+                "operation": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Operation",
+                    "tsType": "Operation",
+                    "description": "The page that shows the form."
+                },
+                "record": {
+                    "$ref": "../../contract/v1/records.schema.json#/$defs/ResourceRecord",
+                    "tsType": "ResourceRecord",
+                    "description": "The record that the form shows, as the page receives it."
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "form",
+                "operation",
+                "record"
+            ]
+        },
+        "InfolistScene": {
+            "description": "A record's infolist, as its View page shows it.",
+            "type": "object",
+            "properties": {
+                "infolist": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Infolist",
+                    "tsType": "Infolist",
+                    "description": "The infolist, as the resource's schema holds it."
+                },
+                "record": {
+                    "$ref": "../../contract/v1/records.schema.json#/$defs/ResourceRecord",
+                    "tsType": "ResourceRecord",
+                    "description": "The record, with the states of its entries."
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "infolist",
+                "record"
+            ]
+        },
+        "ListScene": {
+            "description": "A resource's list page over `records`, each of which allows everything: every ability, every record action and every bulk action, and the user may run each of the toolbar's actions that run on no record. A table with header actions is a relation manager's, which its owner's page shows.",
+            "type": "object",
+            "properties": {
+                "resource": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Resource",
+                    "tsType": "Resource",
+                    "description": "The resource, with its table."
+                },
+                "records": {
+                    "description": "The records of the list's page.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/records.schema.json#/$defs/ResourceRecord",
+                        "tsType": "ResourceRecord"
+                    }
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "resource",
+                "records"
+            ]
+        },
+        "MenuScene": {
+            "description": "The user menu of a logged-in user, with a group of links, or the tenant menu of the user's tenant, with an item and no switcher, each where the top bar places it, closed until its trigger opens it.",
+            "type": "object",
+            "properties": {
+                "menu": {
+                    "enum": [
+                        "user",
+                        "tenant"
+                    ]
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "menu"
+            ]
+        },
+        "Message": {
+            "description": "A name in the panel's own words, such as a built-in action's: the key of its message in Halogen's catalog, which hosts translate by that key, so that a frozen corpus doesn't hold a renderer's wording.",
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "tsType": "MessageKey"
+                },
+                "replace": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "message"
+            ],
+            "additionalProperties": false
+        },
+        "NotificationScene": {
+            "description": "The toasts of the notifications that a request sent, in their order, as the page's flash `toasts` carries them to the page that the request leads to.",
+            "type": "object",
+            "properties": {
+                "toasts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/schema.schema.json#/$defs/Notification",
+                        "tsType": "Notification"
+                    }
+                }
+            },
+            "required": [
+                "toasts"
+            ]
+        },
+        "PreviewScene": {
+            "description": "A scene outside the corpus, which the element suite and the docs' previews render: a render hook's components, a custom page, an action's modal, the user and tenant menus, a resource's whole page and a notification's toasts.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/RenderHookScene"
+                },
+                {
+                    "$ref": "#/$defs/CustomPageScene"
+                },
+                {
+                    "$ref": "#/$defs/ActionScene"
+                },
+                {
+                    "$ref": "#/$defs/MenuScene"
+                },
+                {
+                    "$ref": "#/$defs/ResourcePageScene"
+                },
+                {
+                    "$ref": "#/$defs/NotificationScene"
+                }
+            ]
+        },
+        "Query": {
+            "description": "What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not, a control by its label, or a text, its own or the panel's; or an element that carries one of the renderer contract's `data-halogen-*` hooks, with `text` as its whole text, where the hook itself is what the case checks.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/RoleQuery"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "label": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "label"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "text": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "$ref": "#/$defs/Message"
+                                }
+                            ]
+                        }
+                    },
+                    "required": [
+                        "text"
+                    ],
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "hook": {
+                            "type": "string",
+                            "pattern": "^data-halogen-",
+                            "tsType": "`data-halogen-${string}`"
+                        },
+                        "text": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "hook",
+                        "text"
+                    ],
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "RenderHookScene": {
+            "description": "The panel's components of the render hook `hook`, as its shared `panel.renderHooks` lists them.",
+            "type": "object",
+            "properties": {
+                "hook": {
+                    "$ref": "../../contract/v1/shared.schema.json#/$defs/RenderHook",
+                    "tsType": "RenderHook",
+                    "description": "The place that the scene renders."
+                },
+                "renderHooks": {
+                    "description": "The panel's components of render hooks.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/shared.schema.json#/$defs/RenderHookComponent",
+                        "tsType": "RenderHookComponent"
+                    }
+                }
+            },
+            "required": [
+                "hook",
+                "renderHooks"
+            ]
+        },
+        "ResourcePageScene": {
+            "description": "A resource's whole page, without the panel's navigation: its list over `records`, which creates and edits in a modal for a `simple` resource, or its create, edit or View page of `record`, as the page receives it, with the actions in the page's header. The records allow everything, as a `ListScene`'s do.",
+            "type": "object",
+            "properties": {
+                "resourcePage": {
+                    "enum": [
+                        "index",
+                        "create",
+                        "edit",
+                        "view"
+                    ]
+                },
+                "resource": {
+                    "$ref": "../../contract/v1/schema.schema.json#/$defs/Resource",
+                    "tsType": "Resource",
+                    "description": "The resource, with its form, its table and its infolist."
+                },
+                "simple": {
+                    "type": "boolean"
+                },
+                "records": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/records.schema.json#/$defs/ResourceRecord",
+                        "tsType": "ResourceRecord"
+                    }
+                },
+                "record": {
+                    "$ref": "../../contract/v1/records.schema.json#/$defs/ResourceRecord",
+                    "tsType": "ResourceRecord",
+                    "description": "The record of a create, edit or View page."
+                },
+                "headerActions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/schema.schema.json#/$defs/ActionItem",
+                        "tsType": "ActionItem"
+                    }
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "resourcePage",
+                "resource",
+                "headerActions"
+            ]
+        },
+        "RoleQuery": {
+            "description": "A query by role, with the element's accessible name or not, which is what a case clicks.",
+            "type": "object",
+            "properties": {
+                "role": {
+                    "type": "string"
+                },
+                "name": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "$ref": "#/$defs/Message"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "role"
+            ],
+            "additionalProperties": false
+        },
+        "Scene": {
+            "description": "What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: a scene of the corpus, or one that the element suite and the docs' previews render.",
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/CorpusScene"
+                },
+                {
+                    "$ref": "#/$defs/PreviewScene"
+                }
+            ]
+        },
+        "SceneProps": {
+            "description": "The page's props beside a scene's schema, each a prop of the page that holds the scene, with the shape that the page's props give it: the entries' URLs, the labels of the options that a select shows, the errors of a failed save, what the form's actions that run on the server are for the user, and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first page and the page size, the groups of its records, the summaries of its columns, the values of its lazy columns by route key, how many records each tab with a badge keeps, the numbered page that its records are, without its `data`, when they aren't all the records on one page, whether its search engine found more records than the list reads, and the user's saved views of it with whether they may share theirs; for a form that places the user's AI access, its state; and the render hooks' components that the panel shares, which render in the places of the parts that the scene draws.",
+            "type": "object",
+            "properties": {
+                "aiAccess": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/PagesShowProps/allOf/1/properties/aiAccess",
+                    "tsType": "AiAccessState",
+                    "description": "The user's AI access, which a form's `AiAccess` component shows."
+                },
+                "entryUrls": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesViewProps/allOf/1/properties/entryUrls",
+                    "tsType": "Record<string, string>",
+                    "description": "The URLs that the entries link to, by name."
+                },
+                "optionLabels": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesEditProps/allOf/1/properties/optionLabels",
+                    "tsType": "OptionLabels",
+                    "description": "The labels of the records that the relationship fields have chosen."
+                },
+                "errors": {
+                    "$ref": "../../contract/v1/errors.schema.json#/$defs/ValidationErrors",
+                    "tsType": "ValidationErrors",
+                    "description": "The errors of a save that failed validation, by field."
+                },
+                "formActions": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesEditProps/allOf/1/properties/formActions",
+                    "tsType": "Record<string, RecordActionState>",
+                    "description": "What each of the form's actions that run on the server is for the user, by name."
+                },
+                "live": {
+                    "description": "Where a live field sends the form's state, which no page prop holds: the form's own endpoint.",
+                    "type": "object",
+                    "properties": {
+                        "url": {
+                            "type": "string"
+                        },
+                        "action": {
+                            "enum": [
+                                "create",
+                                "update"
+                            ]
+                        },
+                        "key": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "url"
+                    ],
+                    "additionalProperties": false,
+                    "tsType": "LiveEndpoint"
+                },
+                "query": {
+                    "description": "What the list's query sets over its first page, with nothing searched, grouped or filtered, each as the page's query holds it.",
+                    "type": "object",
+                    "properties": {
+                        "search": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/search"
+                        },
+                        "searchColumns": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/searchColumns"
+                        },
+                        "sort": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/sort"
+                        },
+                        "group": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/group"
+                        },
+                        "page": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/page"
+                        },
+                        "cursor": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/cursor"
+                        },
+                        "perPage": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/perPage"
+                        },
+                        "filters": {
+                            "$ref": "../../contract/v1/query.schema.json#/$defs/TableQuery/properties/filters"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "tsType": "Partial<TableQuery>"
+                },
+                "groups": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/groups",
+                    "tsType": "RecordGroup[]",
+                    "description": "The groups of the page's records, in order."
+                },
+                "summaries": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/summaries",
+                    "tsType": "TableSummaries",
+                    "description": "The summaries of the columns that summarize their values."
+                },
+                "lazyStates": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/lazyStates",
+                    "tsType": "NonNullable<ResourcesIndexProps['lazyStates']>",
+                    "description": "The values of the table's lazy columns, by the route key of each record and then by column name."
+                },
+                "tabCounts": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/tabCounts",
+                    "tsType": "Record<string, number>",
+                    "description": "How many records each tab with a badge keeps, by name."
+                },
+                "paginator": {
+                    "description": "The numbered page that the records are, without its `data`, which the scene's records are, as the page's paginator holds it.",
+                    "type": "object",
+                    "properties": {
+                        "current_page": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/current_page"
+                        },
+                        "first_page_url": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/first_page_url"
+                        },
+                        "from": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/from"
+                        },
+                        "last_page": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/last_page"
+                        },
+                        "last_page_url": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/last_page_url"
+                        },
+                        "links": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/links"
+                        },
+                        "next_page_url": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/next_page_url"
+                        },
+                        "path": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/path"
+                        },
+                        "per_page": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/per_page"
+                        },
+                        "prev_page_url": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/prev_page_url"
+                        },
+                        "to": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/to"
+                        },
+                        "total": {
+                            "$ref": "../../contract/v1/paginator.schema.json#/$defs/Paginator/properties/total"
+                        }
+                    },
+                    "required": [
+                        "current_page",
+                        "first_page_url",
+                        "from",
+                        "last_page",
+                        "last_page_url",
+                        "links",
+                        "next_page_url",
+                        "path",
+                        "per_page",
+                        "prev_page_url",
+                        "to",
+                        "total"
+                    ],
+                    "additionalProperties": false,
+                    "tsType": "Omit<Paginator, 'data'>"
+                },
+                "searchCapped": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/searchCapped",
+                    "tsType": "boolean",
+                    "description": "Whether the search engine found more records than the list reads of it."
+                },
+                "savedViews": {
+                    "$ref": "../../contract/v1/pages.schema.json#/$defs/ResourcesIndexProps/allOf/1/properties/savedViews",
+                    "tsType": "SavedViews",
+                    "description": "The user's views of the list and those that others share."
+                },
+                "renderHooks": {
+                    "description": "The render hooks' components that the panel shares, which render in the places of the parts that the scene draws.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/shared.schema.json#/$defs/RenderHookComponent",
+                        "tsType": "RenderHookComponent"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "WidgetsScene": {
+            "description": "A dashboard's widgets, with each one's data by its name, as the page's `widget:{name}` props carry it.",
+            "type": "object",
+            "properties": {
+                "widgets": {
+                    "description": "The widgets, in their order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "../../contract/v1/schema.schema.json#/$defs/Widget",
+                        "tsType": "Widget"
+                    }
+                },
+                "data": {
+                    "description": "Each widget's data, by its name, its kind's own.",
+                    "type": "object",
+                    "tsType": "Record<string, unknown>"
+                },
+                "props": {
+                    "$ref": "#/$defs/SceneProps"
+                }
+            },
+            "required": [
+                "widgets",
+                "data"
+            ]
+        }
+    }
+}
