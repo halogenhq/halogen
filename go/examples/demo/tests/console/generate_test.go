@@ -12,6 +12,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
@@ -69,7 +70,7 @@ func TestMakeResourceWritesItsOptionsAndTheManagersOfItsRelations(t *testing.T) 
 	}
 	panel := halogen.NewPanel[models.User]("admin", func(context.Context, *models.User) error { return nil }).Renderer(halogentest.NewFixtureRenderer())
 	client := laraveltest.New(t, laravel.Options{
-		Drivers:    []db.Driver{sqlite.Driver, postgres.Driver},
+		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: []db.Migration{{Name: "0001_create_authors_table", Run: migration}},
 		Commands:   console.Commands(panel),
 	}, laraveltest.Env(map[string]string{"APP_BASE_PATH": base, "DATABASE_URL": cmp.Or(os.Getenv("DATABASE_URL"), "sqlite::memory:")}), laraveltest.RefreshDatabase)
