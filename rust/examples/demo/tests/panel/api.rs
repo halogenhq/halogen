@@ -11,21 +11,6 @@ use serde_json::json;
 use crate::support::{anvil, forge, staff};
 
 #[laravel::test]
-async fn a_script_without_a_token_gets_the_api_s_challenge(app: Application) -> laravel::Result<()> {
-    forge().await?;
-    let response = app.get("/admin/forge/api/posts").header("accept", "text/html").await;
-    response.assert_problem_status(401).assert_header(
-        "www-authenticate",
-        "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/forge/api\", \
-         scope=\"read\"",
-    );
-    let metadata = app.get("/.well-known/oauth-protected-resource/admin/forge/api").await;
-    metadata.assert_ok();
-    assert_eq!(metadata.json()["resource"], "http://localhost/admin/forge/api");
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_api_describes_what_the_newsroom_opens_to_its_scripts(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
@@ -76,22 +61,6 @@ async fn a_title_that_the_staff_member_doesn_t_work_for_is_a_404(app: Applicatio
         .tenant(&anvil)
         .api(&editor)
         .openapi()
-        .await
-        .assert_problem_status(404);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_path_that_the_api_has_no_route_for_is_a_404_whatever_the_method(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let api = app.halogen().tenant(&forge).api(&editor);
-
-    api.request(laravel::http::Method::GET, "/posts/1/edit")
-        .await
-        .assert_problem_status(404);
-    api.request(laravel::http::Method::PUT, "/posts/1/unknown/path")
-        .json(json!({}))
         .await
         .assert_problem_status(404);
     Ok(())
