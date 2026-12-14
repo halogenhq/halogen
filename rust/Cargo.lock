@@ -2076,6 +2076,310 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-shop-docs-actions"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-concepts"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-deployment"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-extending"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "halogen-shop-docs-forms"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-forms-fields"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-forms-rich-fields"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-getting-started"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-infolists"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-integrations"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-layouts"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-notifications"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-pages"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-panels"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-plugins"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-realtime"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-reference"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-resources"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-resources-data"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-resources-structure"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-tables"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-tables-columns"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-tables-filters"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-tenancy"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+]
+
+[[package]]
+name = "halogen-shop-docs-testing"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "halogen-shop-docs-extending",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-tutorial"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-upgrade"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-users-and-access"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
+name = "halogen-shop-docs-widgets"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "halogen-shop",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
