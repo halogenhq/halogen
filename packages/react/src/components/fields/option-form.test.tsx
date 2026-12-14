@@ -7,7 +7,7 @@ import { OptionFormDialog } from '@/components/fields/option-form';
 
 // The form renderer stands in as a record of what the modal gives it, which its file fields upload with.
 const rendered = vi.hoisted(() => vi.fn((_props: Record<string, unknown>) => null));
-vi.mock('@/components/form-renderer', () => ({ FormRenderer: rendered }));
+vi.mock('@/components/form/form-renderer', () => ({ FormRenderer: rendered }));
 
 afterEach(() => {
     cleanup();

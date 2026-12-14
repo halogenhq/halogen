@@ -4,7 +4,7 @@ import translations from '@halogenhq/core/lang/en.json';
 import { http, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 
 afterEach(() => {

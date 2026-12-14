@@ -3,7 +3,7 @@ import type { AnyComponent, FormStore, ResourceRecord, Translator } from '@halog
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { itemStore } from '@/components/fields/item-list';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 
 afterEach(cleanup);

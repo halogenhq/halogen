@@ -11,7 +11,7 @@ import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FormRenderer } from '@/components/form-renderer';
+import { FormRenderer } from '@/components/form/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 import * as toasts from '@/lib/toast';
 
