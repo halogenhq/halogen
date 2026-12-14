@@ -30,7 +30,7 @@ IDs join lowercase words with dashes. Labels use spaces. Resource plurals includ
 
 Import `Application` and `ApplicationBuilder` in `src/app.rs`. In your existing `configure` function, add `crate::admin::panel()` to the providers.
 
-::include[../../../rust/examples/shop/src/docs/reference/routes.rs#reference/routes/1]{meta='title="src/app.rs"'}
+::include[../../../rust/examples/shop/docs/reference/src/routes.rs#reference/routes/1]{meta='title="src/app.rs"'}
 
 The provider mounts its routes through `routing().routes()`. Keep the application's `web()` group on its own routes. Nesting that group around the panel adds a second Inertia middleware. Disagreement over the asset version can turn every Inertia visit into a `409`.
 
@@ -67,7 +67,7 @@ Call `url()` on a schema or custom page for Admin. Use `url_in::<P>()` for anoth
 
 Pass `ResourcePage::Index` to the resource's `url` method for a list. For a record, supply its route key. Shop's `edit_order` takes `&Order` and returns `laravel::Result<String>` so the caller can propagate a URL error.
 
-::include[../../../rust/examples/shop/src/docs/reference/routes.rs#reference/routes/2]{meta='title="src/admin/links.rs"'}
+::include[../../../rust/examples/shop/docs/reference/src/routes.rs#reference/routes/2]{meta='title="src/admin/links.rs"'}
 
 `ResourcePage::Edit` takes the order number here. Build the link inside a request or the test panel's `scope`.
 

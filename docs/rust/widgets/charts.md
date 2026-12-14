@@ -43,7 +43,7 @@ By default, the chart loads its data and drawing code when it comes into view. C
 
 Pass a `ChartType` to `ChartWidget::new` or use a named constructor. `line`, `bar` and `area` plot one value per label. Import `ChartWidget` and `Dataset` from `halogen::widgets` to build this three-day bar chart.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/2]{meta='preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."'}
 
 `pie`, `doughnut` and `polar_area` draw the first series with a slice per label. Polar areas use equal angles and vary the radius. `OrdersByStatus` builds a doughnut by counting orders placed in the last 30 days for each status.
 
@@ -51,13 +51,13 @@ Pass a `ChartType` to `ChartWidget::new` or use a named constructor. `line`, `ba
 
 `radar` draws a spoke per label and a polygon per series. For `scatter`, pass `(x, y)` pairs to `Dataset::points`. These points pair each product's price with units sold. For `bubble`, pass `(x, y, size)` triples to `Dataset::bubbles`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/4]{meta='preview="A scatter chart of two products, one priced at 49 with 120 units sold and one at 199 with 31."'}
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/4]{meta='preview="A scatter chart of two products, one priced at 49 with 120 units sold and one at 199 with 31."'}
 
 ## Category data
 
 Supply labels once and add each dataset in matching order. Here October's 210 orders and nine returns occupy the first position in their respective series.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/5]{meta='preview="A line chart from Oct to Dec with a blue Orders line that climbs from 210 to 301, a red Returns line along the bottom, and a legend."'}
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/5]{meta='preview="A line chart from Oct to Dec with a blue Orders line that climbs from 210 to 301, a red Returns line along the bottom, and a legend."'}
 
 `Dataset::color` overrides the palette for one series. Adding a trend or partition replaces the chart's labels as it adds a dataset.
 
@@ -65,7 +65,7 @@ Supply labels once and add each dataset in matching order. Here October's 210 or
 
 In the widget's async `content` method, count customer signups by month. `Trend::count` takes the scoped builder and the date column. For `sum`, `avg`, `min` or `max`, also pass the numeric column.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/6]
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/6]
 
 | Method | Range |
 |---|---|
@@ -80,13 +80,13 @@ For decimal averages, Halogen combines sums and counts before dividing. A weekly
 
 Keep the range identical across series. This loop runs one eight-week query for Germany and one for France.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/7]
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/7]
 
 ## Partitions
 
 `UnitsByProduct` groups scoped order items by product key, sums their quantities and joins products for their names. Horizontal bars leave room for longer names.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/8]{meta='title="src/admin/widgets/units_by_product.rs"'}
 
 `Partition::count` needs only the builder and foreign key. Numeric aggregates also need a value column. Groups sort by label and exclude rows without a related record. Decimal averages use each group's sum and count.
 
@@ -100,7 +100,7 @@ Call `stacked()` to add the series vertically within each category. Use `horizon
 
 `y_axis` applies a `NumberFormat` to ticks, tooltips and table values. This helper sets compact USD amounts. Add a dataset to supply the values.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/9]
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/9]
 
 The format also accepts decimal places, a divisor and a locale. `ChartWidget::locale` sets a BCP 47 tag for dates and values. A number format's locale takes precedence for numbers. Invalid tag syntax panics during construction.
 
@@ -108,7 +108,7 @@ The format also accepts decimal places, a divisor and a locale. `ChartWidget::lo
 
 Lines and areas default to `Curve::Linear`. Pass `Curve::Smooth` or `Curve::Step` to `curve` to change the joins. Limit a line drawing to 240 pixels with `max_height`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/10]
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/10]
 
 `collapsible()` lets users fold the drawing and table while retaining the heading and controls.
 
@@ -116,13 +116,13 @@ Lines and areas default to `Curve::Linear`. Pass `Curve::Smooth` or `Curve::Step
 
 Supply labels and a series of values, or at least one coordinate point. Zero is a value. An empty chart says **No data to show.** Give it a more specific heading, description and icon with `EmptyState`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/11]{meta='preview="An empty chart card with a box icon, the heading Nothing sold yet and the line Units show here once an order holds the product."'}
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/11]{meta='preview="An empty chart card with a box icon, the heading Nothing sold yet and the line Units show here once an order holds the product."'}
 
 ## Chart filters
 
 Read the selected `Period` with `context.chart_filter` and pass it to `filter`. This version totals all scoped orders, including cancelled ones. It switches between 13 weekly and 12 monthly buckets.
 
-::include[../../../rust/examples/shop/src/docs/widgets/charts.rs#widgets/charts/12]{meta='title="src/admin/widgets/revenue.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/charts.rs#widgets/charts/12]{meta='title="src/admin/widgets/revenue.rs"'}
 
 Use a unit enum with the label, options, default and serde derives shown above. The URL stores the serde value as `revenue[filter]=year`. Missing or unknown values select the default quarter. A selection reloads the chart after pending writes finish.
 
@@ -130,7 +130,7 @@ Use a unit enum with the label, options, default and serde derives shown above. 
 
 Request the home dashboard as an admin and load `RevenuePerWeek` with `widget_data`. The test checks that the returned `schema::Chart` has 16 labels.
 
-::include[../../../rust/examples/shop/tests/docs/widgets/charts.rs#widgets/charts/13]{meta='title="tests/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/tests/samples/charts.rs#widgets/charts/13]{meta='title="tests/dashboard.rs"'}
 
 For a filtered chart, also check the interval and dataset values for each choice.
 

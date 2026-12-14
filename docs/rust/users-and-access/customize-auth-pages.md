@@ -19,11 +19,11 @@ Add a team notice, rearrange fields or validate extra input while keeping the pa
 
 In `src/admin/login.rs`, implement `halogen::auth::Login` for `TeamLogin`. Set `User` to Shop's model and `Data` to `()`. The `form` method places an informational `Callout` above the supplied `LoginFields<()>`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/1]{meta='title="src/admin/login.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/1]{meta='title="src/admin/login.rs"'}
 
 Declare `mod login` in `src/admin/mod.rs`. Register `login::TeamLogin` with `Panel::login` on the builder that selects your renderer.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/2]{meta='title="src/admin/mod.rs"'}
 
 The form starts with one column and accepts [layout components](../layouts/compose.md). The panel still checks credentials, admission and failure limits.
 
@@ -31,7 +31,7 @@ The form starts with one column and accepts [layout components](../layouts/compo
 
 Destructure `LoginFields` into `login`, `password` and `remember`. Put the first two in **Your account** with a hint about the invitation address. Leave **Remember me** below the section.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/3]{meta='title="src/admin/login.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/3]{meta='title="src/admin/login.rs"'}
 
 Keep both login and password in the form. The panel uses the login value after dehydration for account lookup and the throttle key. Normalizing it changes both.
 
@@ -39,7 +39,7 @@ Keep both login and password in the form. The panel uses the login value after d
 
 Use the async `authenticate` hook for checks that need the request. This implementation accepts the two addresses in `SHOP_NETWORK` and attaches an `InvalidInput` error to `email` for other addresses.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/4]{meta='title="src/admin/login.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/4]{meta='title="src/admin/login.rs"'}
 
 Use your own office and warehouse addresses and configure trusted proxies before relying on `request.ip()`. The hook runs after field validation and before password verification. A refusal counts as a failed login. The request has yet to prove the user's identity.
 
@@ -47,7 +47,7 @@ Use your own office and warehouse addresses and configure trusted proxies before
 
 For a required acknowledgement, derive `Input`, `Serialize` and `Deserialize` on `TeamAccount`. Set `Data = TeamAccount` so both `Form` and `LoginFields` use that type.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/5]{meta='title="src/admin/login.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/5]{meta='title="src/admin/login.rs"'}
 
 The checkbox binds to `acknowledges_team_account`. Its `accepted()` rule runs alongside the supplied field rules. Credentials and panel admission still have to pass.
 
@@ -55,7 +55,7 @@ The checkbox binds to `acknowledges_team_account`. Its `accepted()` rule runs al
 
 Define both page types in the reset module. `ForgotPassword` implements `RequestPasswordReset` and adds a notice above the login. `NewPassword` implements `ResetPassword` and adds help text between the login and password confirmation.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/customize_auth_pages.rs#users-and-access/customize-auth-pages/6]{meta='title="src/admin/password_reset.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/customize_auth_pages.rs#users-and-access/customize-auth-pages/6]{meta='title="src/admin/password_reset.rs"'}
 
 Use the final `password_reset_pages::<ForgotPassword, NewPassword>()` call on your panel with its renderer. Each page can declare extra `Data` and an `authenticate` hook.
 

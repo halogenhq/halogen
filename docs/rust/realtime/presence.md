@@ -17,7 +17,7 @@ Show staff who else has an order open and keep their unsaved work when a colleag
 
 Use `Panel::user_name_with` to show the editor's name and role together. The closure takes `&User`. Import `HasLabel` for `user.role.label()`.
 
-::include[../../../rust/examples/shop/src/docs/realtime/presence.rs#realtime/presence/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/realtime/src/presence.rs#realtime/presence/1]{meta='title="src/admin/mod.rs"'}
 
 **Also here** shows the other editors' names and avatars. Set `user_avatar_with` to supply the image. Members authorized for the scoped record receive each participant's key, display name and avatar URL.
 

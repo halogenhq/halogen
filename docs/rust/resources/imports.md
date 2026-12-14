@@ -53,7 +53,7 @@ A mapped header can still contain blank cells. Require values through field rule
 
 A supplier price list should only change existing products. Match SKUs, convert `1.299,50` to `1299.50` and accept **Available** or **Qty** for stock.
 
-::include[../../../rust/examples/shop/src/docs/resources/imports.rs#resources/imports/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/imports.rs#resources/imports/2]{meta='title="src/admin/resources/products.rs"'}
 
 `header_offset(2)` skips two nonblank rows before the headers. Halogen looks up the converted, dehydrated key inside the resource scope. With `update_only()`, an unmatched row fails. Otherwise it creates a record. Supply trusted creation values with `fill_on_create`.
 

@@ -19,7 +19,7 @@ A relationship select displays related records by title and accepts keys within 
 
 Register the customer resource alongside `OrderResource`. Its customers supply the choices for `Order::customer_id`. The order form displays `Customer::name` and requires a selection.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with a Customer select on Ethan Carter, the customer the order belongs to."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form with a Customer select on Ethan Carter, the customer the order belongs to."'}
 
 **Binds to:** a foreign key for `Select::relationship` or `Select::tree`, or a `#[belongs_to_many]` relation for `Select::belongs_to_many`.
 
@@ -67,7 +67,7 @@ A missing relation or related resource stops boot. A user without listing access
 
 In the order form, pass the foreign key first and the related title second. The server searches by customer name and checks the submitted key against the same scope.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/3]{meta='title="src/admin/resources/orders.rs"'}
 
 [`Select::relationship` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.relationship)
 
@@ -75,7 +75,7 @@ In the order form, pass the foreign key first and the related title second. The 
 
 `ProductResource` uses a tree for one category and `Select::belongs_to_many` for up to ten tags. The tag field preloads choices by `Tag::name`.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A form for the Aria Wireless Headphones with a Category tree select on Headphones and a Tags select holding Wireless, Noise cancelling, Bestseller and Travel."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/4]{meta='title="src/admin/resources/products.rs" preview="A form for the Aria Wireless Headphones with a Category tree select on Headphones and a Tags select holding Wireless, Noise cancelling, Bestseller and Travel."'}
 
 The save synchronizes the join table inside the transaction. Only the selected tags remain attached. A repeated key counts once.
 
@@ -85,7 +85,7 @@ The save synchronizes the join table inside the transaction. Only the selected t
 
 Add `Category::parent_id` as the third argument to [show a tree](tree-selects.md). The picker loads up to 1,000 scoped records. A missing ancestor hides its entire branch.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/5]{meta='preview="A required Category tree select on Headphones, for the Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/5]{meta='preview="A required Category tree select on Headphones, for the Aria Wireless Headphones."'}
 
 [`Select::tree` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.tree)
 
@@ -103,7 +103,7 @@ Narrow the query to control which keys a save accepts. Format each result separa
 
 The order phone line serves Canada. `query_with` takes the scoped query and `&User`. This callback restricts both the results and valid selections to customers in Canada.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/6]{meta='title="src/admin/resources/orders.rs"'}
 
 [`query_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.query_with)
 
@@ -111,7 +111,7 @@ The order phone line serves Canada. `query_with` takes the scoped query and `&Us
 
 `searchable_columns` replaces the title-only search. Include both name and email to keep name matching while adding email lookup.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/7]{meta='title="src/admin/resources/orders.rs"'}
 
 [`searchable_columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searchable_columns)
 
@@ -119,7 +119,7 @@ The order phone line serves Canada. `query_with` takes the scoped query and `&Us
 
 `option_label_with` takes `&Customer` and combines name and email for the menu and selection. Formatting doesn't change the search columns.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/8]{meta='title="src/admin/resources/orders.rs"'}
 
 A [remote search](select.md#search_results_with) uses an async callback over a value instead.
 
@@ -129,7 +129,7 @@ A [remote search](select.md#search_results_with) uses an async callback over a v
 
 Keep the name as the title and return `Some` with the customer's email for a second line. Return `None` to omit it.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/9]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/9]{meta='title="src/admin/resources/orders.rs"'}
 
 [`option_description_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_description_with)
 
@@ -137,7 +137,7 @@ Keep the name as the title and return `Some` with the customer's email for a sec
 
 On a product form, build a storage URL from the category image path. `None` leaves the option without an image.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/10]{meta='title="src/admin/resources/products.rs"'}
 
 [`option_image_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_image_with)
 
@@ -151,7 +151,7 @@ On a product form, build a storage URL from the category image path. `None` leav
 
 `ignore_record` excludes the current category from its own parent choices. A tree also omits its descendants. The save walks the proposed parent's ancestors to reject cycles.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/11]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/11]{meta='title="src/admin/resources/categories.rs"'}
 
 [`ignore_record` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.ignore_record)
 
@@ -169,7 +169,7 @@ The related resource authorizes each modal and saves through its rules, hooks an
 
 Add `create_option_form` to the tag select. Users with create access can add a tag in a modal. A successful save selects the tag.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/12]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/12]{meta='title="src/admin/resources/products.rs"'}
 
 [`create_option_form` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.create_option_form)
 
@@ -177,7 +177,7 @@ Add `create_option_form` to the tag select. Users with create access can add a t
 
 `create_option_form_with` takes a closure over `Form<Customer>`. This order form asks callers for name, email and country and leaves the phone number for later.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/13]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/13]{meta='title="src/admin/resources/orders.rs"'}
 
 Boot rejects fields outside the related resource's form and omissions that leave a required column without a value.
 
@@ -187,7 +187,7 @@ Boot rejects fields outside the related resource's form and omissions that leave
 
 Pair creation with `edit_option_form`. The related policy checks `update` on the selected customer. The modal excludes private fields and the select refreshes its label after save.
 
-::include[../../../rust/examples/shop/src/docs/forms/relationship_select.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/relationship_select.rs#forms/relationship-select/14]{meta='title="src/admin/resources/orders.rs"'}
 
 [`edit_option_form` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.edit_option_form)
 
@@ -205,7 +205,7 @@ On the order form, `table_select::<CustomerResource>()` names the table for the 
 
 Enable tag creation on the registered product resource. This [test](../testing/forms.md) submits **Wireless** through `create_option` as staff and as an admin. It checks the denial, the admin's redirect and the stored tag. A staff search for `wire` then checks the first option's label.
 
-::include[../../../rust/examples/shop/tests/docs/forms/relationship_select.rs#forms/relationship-select/16]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/relationship_select.rs#forms/relationship-select/16]{meta='title="tests/products.rs"'}
 
 ## See also
 

@@ -17,7 +17,7 @@ Use a tree to pick a category by its place in the catalogue. Register the catego
 
 `Select::tree` takes the key to write, the column to display and the column that links each choice to its parent. In `CategoryResource`, `Category::parent_id` fills both key roles. The compiler checks the key types.
 
-::include[../../../rust/examples/shop/src/docs/forms/tree_selects.rs#forms/tree-selects/1]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/tree_selects.rs#forms/tree-selects/1]{meta='title="src/admin/resources/categories.rs"'}
 
 The simple resource edits categories in a modal. `ignore_record` removes the category being edited and its descendants. Clearing **Parent** makes the category a root.
 
@@ -25,7 +25,7 @@ The simple resource edits categories in a modal. `ignore_record` removes the cat
 
 On `ProductResource`, change the first argument to `Product::category_id`. Keep the title and parent on `Category`. A product must have a category, so the picker is required.
 
-::include[../../../rust/examples/shop/src/docs/forms/tree_selects.rs#forms/tree-selects/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/tree_selects.rs#forms/tree-selects/2]{meta='title="src/admin/resources/products.rs"'}
 
 ## Know what the tree shows
 
@@ -33,7 +33,7 @@ The category resource's listing policy and query scope limit the tree. `query_wi
 
 The path to the selected node opens automatically. Replace the product picker with this field to open every branch.
 
-::include[../../../rust/examples/shop/src/docs/forms/tree_selects.rs#forms/tree-selects/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/tree_selects.rs#forms/tree-selects/3]{meta='title="src/admin/resources/products.rs"'}
 
 ## Know what the server refuses
 

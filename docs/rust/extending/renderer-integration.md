@@ -21,7 +21,7 @@ Build the frontend into the crate's `dist/` directory. It holds `app.js`, `app.c
 
 Implement `halogen::Renderer` for the type that applications select. The crate defines two constants beside it: `BUNDLE`, the `Embedded` files of `laravel::embed!("dist")`, and `TEMPLATES`, a slice of [template names and sources](#stubs).
 
-::include[../../../rust/examples/shop/tests/docs/extending/renderer_integration.rs#extending/renderer-integration/1]{meta='title="crate/src/lib.rs"'}
+::include[../../../rust/examples/shop/docs/extending/tests/samples/renderer_integration.rs#extending/renderer-integration/1]{meta='title="crate/src/lib.rs"'}
 
 Each constant tells the server where the frontend keeps one of its parts.
 
@@ -68,7 +68,7 @@ An application adds the crate as a dependency, imports `svelte_halogen::Svelte` 
 
 Give the crate an integration test that calls `assert_renderer_conforms` with its type. The test reads the files the package embeds.
 
-::include[../../../rust/examples/shop/tests/docs/extending/renderer_integration.rs#extending/renderer-integration/2]{meta='title="crate/tests/conforms.rs"'}
+::include[../../../rust/examples/shop/docs/extending/tests/samples/renderer_integration.rs#extending/renderer-integration/2]{meta='title="crate/tests/conforms.rs"'}
 
 The assertion checks the ID, the schema version, the stylesheet's place in its package and the six template names. It checks the required assets and shared entries too, and that every built-in page has its manifest key and chunk. A missing entry names its page:
 

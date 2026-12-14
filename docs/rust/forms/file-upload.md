@@ -18,7 +18,7 @@ filament: FileUpload
 
 `ProductResource` groups photos and a manual in **Media**. The grid holds up to eight images. The team can drag a photo into first place to choose the cover. The second field accepts one PDF and keeps its original name in `Product::manual_name`.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/1]{meta='title="src/admin/resources/products.rs"'}
 
 The drop zone shows progress for each file. The form waits for uploads to finish before saving. The manual's 20,480 KB field limit also needs a [multipart request limit](#max_size_kb) large enough for the file and form data.
 
@@ -108,7 +108,7 @@ Choose where the disk stores files and how the panel links to them. [Store uploa
 
 The `public` disk uses public links by default. Set `FileVisibility::Public` explicitly for a bucket serving store images. `FileVisibility::Private` uses signed links that expire after 30 minutes.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`visibility` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.visibility)
 
@@ -132,7 +132,7 @@ The browser applies EXIF orientation before cropping and resizing JPEG, PNG and 
 
 In a category form, use `image_editor` for a banner. The user can crop, rotate or flip the image before upload. **Cancel** skips that file. This field requires a 16:9 crop at least 1,200 pixels wide and scales widths above 2,400 down to 2,400.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/4]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/4]{meta='title="src/admin/resources/products.rs"'}
 
 [`image_editor` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.image_editor)
 
@@ -232,7 +232,7 @@ The field normally inserts a file first. Use `append_files` to keep the current 
 
 This product field appends photos and lets the team move them with buttons. `max_parallel_uploads(2)` runs two transfers at a time. The rest wait for a slot.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`max_parallel_uploads` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.max_parallel_uploads)
 
@@ -286,7 +286,7 @@ Edit and View display the record's files. Display settings don't expand the set 
 
 `file_name_with` receives only the last segment of the original name. Halogen also keeps only the last segment of its result. A random directory per file prevents collisions. This manual field lowercases the name and replaces spaces with dashes.
 
-::include[../../../rust/examples/shop/src/docs/forms/file_upload.rs#forms/file-upload/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/file_upload.rs#forms/file-upload/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`file_name_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FileUpload.html#method.file_name_with)
 
@@ -294,7 +294,7 @@ Edit and View display the record's files. Display settings don't expand the set 
 
 With the manual upload registered, this [test](../testing/forms.md) submits a path the product never held. It checks the error on `manual`, reloads the product and verifies that the column remains empty.
 
-::include[../../../rust/examples/shop/tests/docs/forms/file_upload.rs#forms/file-upload/7]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/file_upload.rs#forms/file-upload/7]{meta='title="tests/products.rs"'}
 
 For schema and record pages, see [Test pages, dashboards and widgets](../testing/pages-and-widgets.md).
 

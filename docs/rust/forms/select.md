@@ -18,7 +18,7 @@ filament: Select
 
 `CustomerResource::form` uses two selects. Country searches the five names in `COUNTRIES` and requires one. Newsletters accepts several values. Import `HasOptions` and `HasDescription` for the enum's labels and explanations.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a searchable country select on United States and a multiple select of newsletters with two chosen."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a searchable country select on United States and a multiple select of newsletters with two chosen."'}
 
 **Binds to:** a scalar such as a string, number or enum, or a list such as `Json<Vec<String>>`. Either can be nullable.
 
@@ -90,7 +90,7 @@ Use a single source. Each value must decode as the column type or the type of a 
 
 Give `Select::options` ordered value and label pairs. The order form can offer three statuses with labels describing what happens next.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/3]{meta='preview="A Status select showing With the carrier for the shipped order."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/3]{meta='preview="A Status select showing With the carrier for the shipped order."'}
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options)
 
@@ -98,7 +98,7 @@ Give `Select::options` ordered value and label pairs. The order form can offer t
 
 To offer every status, use `enum_options`. The enum's declaration order and `HasLabel` determine the menu. The stored value follows its serde name.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/4]{meta='preview="A Status select showing Shipped, the label the order status enum gives order 10263."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/4]{meta='preview="A Status select showing Shipped, the label the order status enum gives order 10263."'}
 
 [`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.enum_options)
 
@@ -106,7 +106,7 @@ To offer every status, use `enum_options`. The enum's declaration order and `Has
 
 Group the customer countries under **North America** and **Europe**. A value must be unique across groups. Ungrouped options come first.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/5]{meta='title="src/admin/resources/customers.rs"'}
 
 [`option_groups` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_groups)
 
@@ -114,7 +114,7 @@ Group the customer countries under **North America** and **Europe**. A value mus
 
 `boolean` offers **Yes** and **No** for `Product::featured`. The catalog supplies `values.true` and `values.false` in the request locale.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/6]{meta='preview="A Featured select showing Yes for the Aria Wireless Headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/6]{meta='preview="A Featured select showing Yes for the Aria Wireless Headphones."'}
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.boolean)
 
@@ -128,7 +128,7 @@ Group the customer countries under **North America** and **Europe**. A value mus
 
 `search_results_with` sends the search text to an async function on the server. Here `countries_matching` searches eight names without regard to case and limits results to 50 pairs. `shipping_country` resolves one selected value.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/7]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/7]{meta='title="src/admin/resources/orders.rs"'}
 
 A remote search needs `option_label_with`. Omitting it, declaring static options too or disabling individual options stops boot.
 
@@ -138,7 +138,7 @@ A remote search needs `option_label_with`. Omitting it, declaring static options
 
 Edit resolves the stored value before the user searches. On save, the same callback must return `Some(label)` or the field fails validation. This order form keeps the country value and prints its label in capitals.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/8]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/8]{meta='title="src/admin/resources/orders.rs"'}
 
 For a relationship, the [label callback](relationship-select.md#option_label_with) takes the related record.
 
@@ -148,7 +148,7 @@ For a relationship, the [label callback](relationship-select.md#option_label_wit
 
 Start the customer form with `Newsletter::NewArrivals` selected. An omitted writable selection gets that default on Create. Edit reads the existing list.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/9]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/9]{meta='title="src/admin/resources/customers.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default)
 
@@ -156,7 +156,7 @@ Start the customer form with `Newsletter::NewArrivals` selected. An omitted writ
 
 Import `User` alongside `OrderStatus`. The callback starts admins at Processing and staff at Pending. An incompatible result causes a server error.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/10]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/10]{meta='title="src/admin/resources/orders.rs"'}
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.default_with)
 
@@ -168,7 +168,7 @@ A list column accepts several choices. By default, a submission over 500 items r
 
 This customer form uses `multiple` to make the list of subscriptions explicit. The type of `Customer::newsletters` already permits several values.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/11]{meta='preview="A Newsletters select holding New arrivals and Offers."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/11]{meta='preview="A Newsletters select holding New arrivals and Offers."'}
 
 [`multiple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.multiple)
 
@@ -182,7 +182,7 @@ This customer form uses `multiple` to make the list of subscriptions explicit. T
 
 This newsletter field accepts one or two choices when filled. The control stops offering additions at two and the server rejects a longer list.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/12]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/12]{meta='title="src/admin/resources/customers.rs"'}
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items)
 
@@ -190,7 +190,7 @@ This newsletter field accepts one or two choices when filled. The control stops 
 
 `reorderable` shows the selected newsletters below the input with movement buttons. Saving keeps the chosen order. A many-to-many join table has no such order.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/13]{meta='preview="A Newsletters select holding New arrivals and Offers, listed again below in order with move up and move down buttons."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/13]{meta='preview="A Newsletters select holding New arrivals and Offers, listed again below in order with move up and move down buttons."'}
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.reorderable)
 
@@ -220,7 +220,7 @@ Static options filter in the browser. Relationships and remote callbacks search 
 
 `searchable` lets the user filter the opening form's `COUNTRIES` by label.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/14]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/14]{meta='title="src/admin/resources/customers.rs"'}
 
 [`searchable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searchable)
 
@@ -228,7 +228,7 @@ Static options filter in the browser. Relationships and remote callbacks search 
 
 In an order form, import `std::time::Duration` and use `search_debounce` to wait half a second after typing before looking up customers.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/15]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/15]{meta='title="src/admin/resources/orders.rs"'}
 
 [`search_debounce` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_debounce)
 
@@ -240,7 +240,7 @@ Declare choices first. An icon or description for an unknown option stops boot.
 
 `Newsletter::descriptions` adds supporting text below each matching subscription label.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/16]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/16]{meta='title="src/admin/resources/customers.rs"'}
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.descriptions)
 
@@ -248,7 +248,7 @@ Declare choices first. An icon or description for an unknown option stops boot.
 
 Import `HasIcon` to display `OrderStatus::icons` before the status labels.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/17]{meta='title="src/admin/resources/orders.rs"'}
 
 [`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.icons)
 
@@ -256,7 +256,7 @@ Import `HasIcon` to display `OrderStatus::icons` before the status labels.
 
 Reserve delivery confirmation for the carrier. `disabled_options_with` checks each serialized status as `&str`. A match leaves the choice visible but prevents selection and submission.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/18]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/18]{meta='title="src/admin/resources/orders.rs"'}
 
 [`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disabled_options_with)
 
@@ -280,7 +280,7 @@ Override the catalog wording on a single select to tell the user what to do next
 
 If a lookup finds no customer, use `no_search_results_message` to direct the team to **Customers**.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/19]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/19]{meta='title="src/admin/resources/orders.rs"'}
 
 [`no_search_results_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.no_search_results_message)
 
@@ -310,7 +310,7 @@ Presentation settings leave the stored values intact.
 
 The menu normally opens below and moves above if space runs out. Choose `SelectPosition::Top` for this country menu or `Bottom` for the opposite side.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/20]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/20]{meta='title="src/admin/resources/customers.rs"'}
 
 [`position` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.position)
 
@@ -324,7 +324,7 @@ Long labels wrap by default. `without_option_label_wrapping` truncates them to o
 
 This customer form labels the numeric choices with a **Discount** prefix. The form writes the selected number.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/21]{meta='preview="A Discount select showing 10 with Discount text before the control."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/21]{meta='preview="A Discount select showing 10 with Discount text before the control."'}
 
 [`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix)
 
@@ -332,7 +332,7 @@ This customer form labels the numeric choices with a **Discount** prefix. The fo
 
 Place **% off** after the same choices to show the unit.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/22]{meta='preview="A Discount select on 10 with a % off add-on after it."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/22]{meta='preview="A Discount select on 10 with a % off add-on after it."'}
 
 [`suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix)
 
@@ -340,7 +340,7 @@ Place **% off** after the same choices to show the unit.
 
 `prefix_icon` draws `halogen::Icon::Truck` before the order status and after any leading text.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/23]{meta='preview="A Status select showing Shipped with a truck icon before the control."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/23]{meta='preview="A Status select showing Shipped with a truck icon before the control."'}
 
 [`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix_icon)
 
@@ -348,7 +348,7 @@ Place **% off** after the same choices to show the unit.
 
 `suffix_icon` puts the truck after the status and before any trailing text.
 
-::include[../../../rust/examples/shop/src/docs/forms/select.rs#forms/select/24]{meta='preview="A Status select showing Shipped with a truck icon after the control."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/24]{meta='preview="A Status select showing Shipped with a truck icon after the control."'}
 
 [`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix_icon)
 
@@ -356,7 +356,7 @@ Place **% off** after the same choices to show the unit.
 
 With the five-country select on the registered resource, this [test](../testing/forms.md) submits **Atlantis** as staff. It checks the `country` error and confirms that no customer with that email was created.
 
-::include[../../../rust/examples/shop/tests/docs/forms/select.rs#forms/select/25]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/select.rs#forms/select/25]{meta='title="tests/customers.rs"'}
 
 ## See also
 

@@ -19,7 +19,7 @@ Use a `Section` for a heading and controls, a `Fieldset` for a legend or a `Grou
 
 In `OrderResource::form`, split the work between **Order** and **Status**. The first section gives its fields two columns and lets notes take a full row. The second uses `OrderStatus` for a single column of buttons above the shipment date.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/1]{meta='title="src/admin/resources/orders.rs" preview="An order’s form in two sections: Order, with its fields in two columns, and Status, with the status as a column of buttons on Shipped and the shipped date."'}
 
 **Binds to:** The child fields or entries. Grouping them leaves their values on `Order`. The resource uses `OrderPolicy` and makes the order number searchable.
 
@@ -76,7 +76,7 @@ These `Form<Customer>` variations use the same email and phone fields. Choose th
 
 `Section::description` explains why the shop needs contact details. The text sits between **Contact** and its inputs.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/2]{meta='preview="A Contact section with a description above Ethan Carter’s Email and Phone inputs."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/2]{meta='preview="A Contact section with a description above Ethan Carter’s Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.description).
 
@@ -84,7 +84,7 @@ These `Form<Customer>` variations use the same email and phone fields. Choose th
 
 `Section::icon` places `halogen::Icon::Mail` before **Contact**. Keep the heading meaningful on its own.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/3]{meta='preview="A Contact section with a mail icon before its heading above Email and Phone inputs."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/3]{meta='preview="A Contact section with a mail icon before its heading above Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.icon).
 
@@ -92,7 +92,7 @@ These `Form<Customer>` variations use the same email and phone fields. Choose th
 
 Use this section in the customer form's `components` tuple. `Section::aside` puts the heading and description beside the fields at 48rem of section width. Below that they sit above the fields.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/4]
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/4]
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.aside).
 
@@ -100,7 +100,7 @@ Use this section in the customer form's `components` tuple. `Section::aside` put
 
 `Section::compact` reduces the padding around **Contact** and the gaps between its fields.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/5]{meta='preview="A Contact section with compact spacing around Ethan Carter’s Email and Phone inputs."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/5]{meta='preview="A Contact section with compact spacing around Ethan Carter’s Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.compact).
 
@@ -108,7 +108,7 @@ Use this section in the customer form's `components` tuple. `Section::aside` put
 
 `Section::secondary` gives **Contact** an inset background. Use it for supporting information outside another card.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/6]{meta='preview="A Contact section on an inset surface containing Ethan Carter’s Email and Phone inputs."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/6]{meta='preview="A Contact section on an inset surface containing Ethan Carter’s Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.secondary).
 
@@ -116,7 +116,7 @@ Use this section in the customer form's `components` tuple. `Section::aside` put
 
 `Section::collapsible` adds a toggle and opens **Contact** by default. Folding the section leaves email and phone in the submission.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/7]{meta='preview="An expanded Contact section with a collapse button above Email and Phone inputs."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/7]{meta='preview="An expanded Contact section with a collapse button above Email and Phone inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsible).
 
@@ -124,7 +124,7 @@ Use this section in the customer form's `components` tuple. `Section::aside` put
 
 `Section::collapsed` starts with only the heading and toggle visible. If validation fails on email or phone, the section opens to reveal the error.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/8]{meta='preview="A collapsed Contact section showing only its heading and expand button, its Email and Phone fields folded away."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/8]{meta='preview="A collapsed Contact section showing only its heading and expand button, its Email and Phone fields folded away."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.collapsed).
 
@@ -146,19 +146,19 @@ For a View page, pass `InfolistActions<M>`. Use `add::<A>()` for a resource acti
 
 Place this fieldset in the customer form to give the two inputs a common legend. Email remains required and unique. Phone accepts up to 32 characters.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/9]{meta='preview="A Contact fieldset framing Ethan Carter’s Email and Phone inputs side by side under its legend."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/9]{meta='preview="A Contact fieldset framing Ethan Carter’s Email and Phone inputs side by side under its legend."'}
 
 ### Borderless fieldset [#without_border]
 
 `Fieldset::without_border` keeps **Contact** as the legend and removes the line around the fields.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/10]{meta='preview="A Contact legend above Email and Phone inputs without an enclosing fieldset border."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/10]{meta='preview="A Contact legend above Email and Phone inputs without an enclosing fieldset border."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Fieldset.html#method.without_border).
 
 When the group needs only a condition, use `Group`. This order form keeps the status selector visible. Selecting **Shipped** reveals the required shipment date.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/11]{meta='preview="A Shipped status select above a required Shipped at picker."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/11]{meta='preview="A Shipped status select above a required Shipped at picker."'}
 
 ### Fixed aside [#without_grow]
 
@@ -172,7 +172,7 @@ Use `Section::without_grow` as in **Status**, or `Group::without_grow` for an un
 
 A section inherits the form's grid and full-row spans. A fieldset fits up to two columns and a group starts with one. Calling `Section::columns` gives each child a span of one. These two inputs share a row when space allows.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/12]{meta='preview="A Contact section with Ethan Carter’s Email and Phone inputs in two columns."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/12]{meta='preview="A Contact section with Ethan Carter’s Email and Phone inputs in two columns."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.columns).
 
@@ -180,7 +180,7 @@ A section inherits the form's grid and full-row spans. A fieldset fits up to two
 
 With `Section::inline_label`, each contact field puts its label beside the input at 24rem of field width. Narrower fields keep it above.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/13]{meta='preview="A Contact section with Email and Phone labels beside their inputs."'}
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/13]{meta='preview="A Contact section with Email and Phone labels beside their inputs."'}
 
 [API](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.inline_label).
 
@@ -204,7 +204,7 @@ In an infolist, combine `visible_for` with a `visible_with` closure over the rec
 
 `Section::footer_actions` accepts form actions or a section save. To save the status independently on Edit, use this **Status** section in the order form. Import `SaveSectionAction` from `halogen::action`.
 
-::include[../../../rust/examples/shop/src/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/14]
+::include[../../../rust/examples/shop/docs/layouts/src/section_and_fieldset.rs#layouts/section-and-fieldset/14]
 
 The resource checks update access. Only the submitted section's fields take part in validation and the write. An invalid total elsewhere in the form won't block a status change.
 
@@ -230,7 +230,7 @@ On an infolist, `Section::lazy` requests the section's entries when it scrolls i
 
 `the_status_saves_alone` acts as staff and sends only `Order::status` to the order's update route. `_section=1` selects a partial save. The test checks the redirect back to Edit and reads the stored status by ID.
 
-::include[../../../rust/examples/shop/tests/docs/layouts/section_and_fieldset.rs#layouts/section-and-fieldset/16]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/layouts/tests/samples/section_and_fieldset.rs#layouts/section-and-fieldset/16]{meta='title="tests/orders.rs"'}
 
 Use a browser test for the footer button and for sections that open on validation errors.
 

@@ -18,7 +18,7 @@ filament: SelectFilter
 
 In `ProductResource`, let staff pick several statuses and one category. Import `HasOptions` to read `ProductStatus::options()`. The list accepts any selected status and requires the chosen category too.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/1]{meta='title="src/admin/resources/products.rs"'}
 
 **Binds to:** a model column with a serializable form input, or a relation with a searchable text title.
 
@@ -67,7 +67,7 @@ For names, labels and visibility, see [Filter basics](filter-basics.md).
 
 Pass `SelectFilter::options` pairs in display order. This order filter offers two statuses. It labels pending orders **Waiting for payment** and processing orders **Packing**.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/3]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/3]
 
 The list ignores URL values outside the declared set. Without an explicit set, it accepts values that decode as the column's type. Use serializable scalar keys. An incompatible choice fails boot with ``the option `{value}` of the `{name}` filter isn't a value of its column``.
 
@@ -77,7 +77,7 @@ The list ignores URL values outside the declared set. Without an explicit set, i
 
 Use `enum_options()` in the products filter tuple to offer every status in declaration order. `HasOptions` supplies the pairs using each variant's `HasLabel`. An optional enum can supply choices too.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/4]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/4]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.enum_options)
 
@@ -97,7 +97,7 @@ Use `enum_options()` in the products filter tuple to offer every status in decla
 
 On a categories table, `has_empty_option()` lets users find categories without a parent. The query value `__empty` selects records with no value or related record.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/5]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/5]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.has_empty_option)
 
@@ -117,7 +117,7 @@ On a categories table, `has_empty_option()` lets users find categories without a
 
 For orders, supply pending and processing as the initial selection. The default applies when the URL sets no filters. A single choice serializes as text, a number or a boolean. A multiple default takes a list.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/6]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/6]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.default)
 
@@ -135,7 +135,7 @@ By default the page includes up to 50 records ordered by title. Larger sets use 
 
 Add `preload()` to a searchable customer filter to include the first 50 customers on the orders page before the user types.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/7]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/7]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.preload)
 
@@ -143,7 +143,7 @@ Add `preload()` to a searchable customer filter to include the first 50 customer
 
 `query_with` receives the scoped query and the panel user. In the products table, **Shelf** offers only categories with a parent.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/8]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/8]
 
 The restriction applies to initial choices, searches and selected labels. A key outside it matches nothing even in a hand-written URL. A user type different from the panel's returns `500`.
 
@@ -153,7 +153,7 @@ The restriction applies to initial choices, searches and selected labels. A key 
 
 On orders, `option_label_with` receives a `&Customer`. Append the email to distinguish customers with the same name. Search and ordering still use `Customer::name`.
 
-::include[../../../rust/examples/shop/src/docs/tables/select_filter.rs#tables/select-filter/9]
+::include[../../../rust/examples/shop/docs/tables-filters/src/select_filter.rs#tables/select-filter/9]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.SelectFilter.html#method.option_label_with)
 
@@ -161,7 +161,7 @@ On orders, `option_label_with` receives a `&Customer`. Append the email to disti
 
 The [table test](../testing/tables.md) creates a draft and an active product in one category. As staff, it combines `filter` on the typed status with `filter_relationship` on the category ID. It checks the count and both slugs.
 
-::include[../../../rust/examples/shop/tests/docs/tables/select_filter.rs#tables/select-filter/10]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/select_filter.rs#tables/select-filter/10]{meta='title="tests/products.rs"'}
 
 Also check a key outside the allowed choices to verify that the filter respects the user's scope.
 

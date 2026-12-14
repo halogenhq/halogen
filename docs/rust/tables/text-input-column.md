@@ -18,7 +18,7 @@ filament: TextInputColumn
 
 In `ProductResource`, use `TextInput` for the stock field and `TextInputColumn` for the cell. The form rejects negative values. The table gives the input `8rem` and shows the same **units** suffix.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a stock input in each row, followed by units."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a stock input in each row, followed by units."'}
 
 Press `Enter` or leave the input to save a change. `Escape` restores the loaded value. Clearing a nullable input writes `null`.
 
@@ -75,7 +75,7 @@ See [Column basics](column-basics.md) for widths and labels.
 
 Add this entry to the customer table to request an email input. Put the email validation rule on the form's matching field so the server checks the address.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/4]
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/4]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.email)
 
@@ -83,7 +83,7 @@ Add this entry to the customer table to request an email input. Put the email va
 
 Import `halogen::schema::InputMode`. On the optional phone column, `InputMode::Tel` requests a telephone keyboard. The form still decides which numbers to accept.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/5]{meta='preview="A Phone column of inputs, one holding +1 415 555 0142 and the other empty with No phone as its placeholder."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/5]{meta='preview="A Phone column of inputs, one holding +1 415 555 0142 and the other empty with No phone as its placeholder."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.input_mode)
 
@@ -91,7 +91,7 @@ Import `halogen::schema::InputMode`. On the optional phone column, `InputMode::T
 
 Use `step` on the product stock column to increment or decrement by ten. Supply a step of the column's numeric type, including a decimal for a decimal amount.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/6]
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/6]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.step)
 
@@ -107,7 +107,7 @@ Use `step` on the product stock column to increment or decrement by ten. Supply 
 
 Use `prefix` to place a dollar sign before the product price. The `9rem` input submits the amount alone.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/7]{meta='preview="A Price column of inputs with a $ prefix, holding 249.00 and 129.00."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/7]{meta='preview="A Price column of inputs with a $ prefix, holding 249.00 and 129.00."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix)
 
@@ -127,7 +127,7 @@ The stock example uses `suffix` for **units**. The text stays outside the submit
 
 Import `Color` and `Icon` from `halogen`. On the customer email column, `suffix_icon` puts a mail icon after the address and before any suffix.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/8]{meta='preview="An Email column of inputs holding both customers’ addresses, each ending in a gray mail icon."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/8]{meta='preview="An Email column of inputs holding both customers’ addresses, each ending in a gray mail icon."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix_icon)
 
@@ -155,7 +155,7 @@ The input normally shows the pending edit and restores the stored value on failu
 
 Keep the last stock count visible for archived products. Import `ProductStatus` and give `disabled_with` a closure over `&Product`.
 
-::include[../../../rust/examples/shop/src/docs/tables/text_input_column.rs#tables/text-input-column/9]
+::include[../../../rust/examples/shop/docs/tables-columns/src/text_input_column.rs#tables/text-input-column/9]
 
 Halogen checks the closure again inside the transaction. Writes to a disabled cell return `403`. See [read-only cells](editable-cells.md#where-cells-stay-read-only).
 
@@ -179,7 +179,7 @@ Halogen checks the closure again inside the transaction. Writes to a disabled ce
 
 With the stock cell on the registered `ProductResource`, send `-3` through `update_column` as an admin. The test checks the error on `stock` and fetches the product again to verify that the count remains 12.
 
-::include[../../../rust/examples/shop/tests/docs/tables/text_input_column.rs#tables/text-input-column/10]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/text_input_column.rs#tables/text-input-column/10]{meta='title="tests/products.rs"'}
 
 Also [test](../testing/tables.md) an allowed value, a policy denial and a stale version.
 

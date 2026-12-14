@@ -19,7 +19,7 @@ Give staff a page where they can read the store settings and admins can save cha
 
 Define `StoreSettings` as the input for `SettingsPage`. The Store section collects a name and support email. Shipping accepts an optional free shipping threshold. Both `mount` and `submit` use `Setting::current()` to work with the same settings row.
 
-::include[../../../rust/examples/shop/src/docs/pages/schema_pages.rs#pages/schema-pages/1]{meta='title="src/admin/pages/settings.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/1]{meta='title="src/admin/pages/settings.rs"'}
 
 Register `.page::<SettingsPage>()`. Dropping the `Page` suffix gives **Settings** at `/admin/settings`. Use `SettingsPage::url()` to include tenant context or `url_in::<P>()` to target another panel.
 
@@ -47,7 +47,7 @@ When panel transactions are enabled, each submit or header action runs in a tran
 
 Use `ReceiveStockPage` to enter a product at the warehouse. The `Arrival` input holds its name, SKU, category and price. The page checks `ProductPolicy::create` and derives a slug from the name when saving.
 
-::include[../../../rust/examples/shop/src/docs/pages/schema_pages.rs#pages/schema-pages/2]{meta='title="src/admin/pages/receive_stock.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/2]{meta='title="src/admin/pages/receive_stock.rs"'}
 
 The [category select](../forms/relationship-select.md) gets choices from `GET /admin/receive-stock/fields/category_id/options`. Search uses `?search=`. [Dependent options](../forms/dependent-options.md) send parent values in `?parent=`. The category resource checks `view_any` and restricts both choices and submitted keys to its scope.
 
@@ -71,7 +71,7 @@ Replace `unique()` with a column-specific check. Keep option creation and editin
 
 For a report without input fields, return `Form<()>` unchanged. `LowStockPage` uses `PageTable::resource` with a product table widget to show names, SKUs and stock below ten, lowest first.
 
-::include[../../../rust/examples/shop/src/docs/pages/schema_pages.rs#pages/schema-pages/4]{meta='title="src/admin/pages/low_stock.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/4]{meta='title="src/admin/pages/low_stock.rs"'}
 
 The widget inherits resource scope, actions and record links. Here both the page and the table require `ProductPolicy::view_any`. On a page with broader access, users denied the table can still open the rest of the page.
 
@@ -87,7 +87,7 @@ Use `PageTable::source` for a [table source](../tables/custom-data.md). Boot che
 
 This shorter settings page shows a store name field and registers `ClearCache`. The file implements `PageAction<SettingsPage>` with no input and a confirmation before flushing the cache.
 
-::include[../../../rust/examples/shop/src/docs/pages/schema_pages.rs#pages/schema-pages/6]{meta='title="src/admin/pages/settings.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/6]{meta='title="src/admin/pages/settings.rs"'}
 
 The `clear-cache` endpoint checks page access and the action's own admin check. Staff see no button and a direct request returns `403`.
 
@@ -97,7 +97,7 @@ Use `Widgets<User>` in `header_widgets` or `footer_widgets` with `add::<W>()` fo
 
 Add these three methods to the first `SettingsPage`. The heading uses the mounted store name when available. Staff see instructions to ask an admin, and admins see **Save the settings**.
 
-::include[../../../rust/examples/shop/src/docs/pages/schema_pages.rs#pages/schema-pages/7]{meta='title="src/admin/pages/settings.rs"'}
+::include[../../../rust/examples/shop/docs/pages/src/schema_pages.rs#pages/schema-pages/7]{meta='title="src/admin/pages/settings.rs"'}
 
 The heading also changes the browser title. Use `navigation_label` for the sidebar. A wizard can label the final step's button separately.
 

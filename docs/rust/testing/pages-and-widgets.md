@@ -17,7 +17,7 @@ Use [both testing preludes](set-up.md#import-the-preludes) to visit a page as ea
 
 Import `ShopDashboard` from `app::admin::dashboard` and its three widgets from `app::admin::widgets`. Open the dashboard as staff with `page::<ShopDashboard>()`. The test checks the home URL, two visible widgets and the first stat's label.
 
-::include[../../../rust/examples/shop/tests/docs/testing/pages_and_widgets.rs#testing/pages-and-widgets/1]{meta='title="tests/dashboard.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/pages_and_widgets.rs#testing/pages-and-widgets/1]{meta='title="tests/dashboard.rs"'}
 
 `widget_data::<W>().await` loads deferred or lazy props before returning the typed data. The chart counts every order placed in the last 30 days, the seed's among them, so the test reads the counts before it creates the orders and checks what each status gained.
 
@@ -41,7 +41,7 @@ Open a schema page with `page::<P>()` and check `Halogen/Pages/Show`. For a refu
 
 For validation, use the page's data type. Shop imports `Profile` and `ProfilePage` together. The test keeps the staff member's email and submits a blank name from the profile URL.
 
-::include[../../../rust/examples/shop/tests/docs/testing/pages_and_widgets.rs#testing/pages-and-widgets/2]{meta='title="tests/profile.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/pages_and_widgets.rs#testing/pages-and-widgets/2]{meta='title="tests/profile.rs"'}
 
 Carry the redirect cookies back to the profile. Selecting `schema_page::<ProfilePage>()` lets Rust check that `Profile::name` belongs to the page. The test checks the error and the absence of a toast.
 

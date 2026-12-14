@@ -18,7 +18,7 @@ Let admins investigate what staff can see by opening the panel as a colleague. S
 
 Implement `HasImpersonation` on `User`. This model defines Admin and Staff roles. Its `is_admin` helper supplies the actor rule, and `find_for_impersonation` reloads an account by its `i64` key.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/impersonation.rs#users-and-access/impersonation/1]{meta='title="src/models/user.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/impersonation.rs#users-and-access/impersonation/1]{meta='title="src/models/user.rs"'}
 
 By default, `can_impersonate` returns false and `can_be_impersonated` returns its inverse. Overriding the first method here lets admins act as staff and protects admins from impersonation.
 
@@ -26,7 +26,7 @@ By default, `can_impersonate` returns false and `can_be_impersonated` returns it
 
 Use Shop's full `User` model, including its `name` field, for the team list. `TeamPolicy` limits management to admins, disables creation and prevents self-deletion. `TeamResource` puts `ImpersonateAction` beside `EditAction`. The final `panel()` enables the feature and registers the resource.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/impersonation.rs#users-and-access/impersonation/2]{meta='title="src/admin/resources/team.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/impersonation.rs#users-and-access/impersonation/2]{meta='title="src/admin/resources/team.rs"'}
 
 The start endpoint reloads the target and checks the actor, target eligibility and target admission. Registering the action without enabling the feature fails boot.
 
@@ -46,7 +46,7 @@ The actor's second-factor check covers the target's challenge. Password confirma
 
 On a panel with Orders and impersonation enabled, fake events and create an admin and a staff member. Use `acting_as(&sam)` with `impersonated_by(&olivia)` to start the test inside the acting session.
 
-::include[../../../rust/examples/shop/tests/docs/users_and_access/impersonation.rs#users-and-access/impersonation/4]{meta='title="tests/impersonation.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/tests/samples/impersonation.rs#users-and-access/impersonation/4]{meta='title="tests/impersonation.rs"'}
 
 The test opens Orders and sends `DELETE /admin/impersonation`. It checks the home redirect, cleared impersonation state and both IDs on `ImpersonationStopped`.
 

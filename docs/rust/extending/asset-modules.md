@@ -28,7 +28,7 @@ Register an `AssetModule` on the panel to load a browser entry and check the nam
 
 This `panel` function returns a `Panel<User>` guarded by `AdminPolicy::view_panel`. The React entry supplies three stock components and the **Restock** page. A separate custom element entry supplies `LoginHelp`.
 
-::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
 Start each entry path with `/` and omit query strings and fragments. The boot check looks for the entry under `public`. Deploy its imported chunks alongside it. An unreadable import contributes nothing to the version and fails when the browser requests it.
 
@@ -36,7 +36,7 @@ Start each entry path with `/` and omit query strings and fragments. The boot ch
 
 Package the Stock Alerts files with `laravel::embed!`. The `module` function returns an `AssetModule` that serves `StockAlertsNotice` and its CSS under `/vendor/stock-alerts/`.
 
-::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/2]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 Keep imports relative to the entry. Include both `stock-alerts.js` and `stock-alerts.css` in the embedded directory. Choose a plain namespace. Halogen reserves `halogen` and names beginning with `halogen-`.
 
@@ -85,7 +85,7 @@ Halogen selects modules separately for each plugin. If the plugin supports the p
 
 For this variant of `StockAlerts`, build a second entry at `dist/react/stock-alerts.js` before embedding the directory. `Plugin<User>::register` adds both targets for the same notice.
 
-::include[../../../rust/examples/shop/src/docs/extending/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
+::include[../../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/5]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 A React panel loads only `react/stock-alerts.js`. Other renderers load `stock-alerts.js` with its stylesheet. The selected modules must cover every component the plugin uses. Halogen won't fill a missing name from the other target or from the application's modules.
 

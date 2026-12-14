@@ -29,7 +29,7 @@ Unknown accounts, incorrect passwords and denied admission all produce **These c
 
 The default allows five failures per minute per IP address. To allow ten, import `laravel::rate_limit::Limit` and pass `Limit::per_minute(10)` to `Panel::login_rate_limit`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/login.rs#users-and-access/login/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/1]{meta='title="src/admin/mod.rs"'}
 
 A separate limit allows five failures per minute for each login and IP pair. A refusal by a custom authentication check counts against both limits. Success clears the pair's failures and leaves the address count intact.
 
@@ -41,7 +41,7 @@ A lookup that finds no account can finish before a password check would. To redu
 
 To set an 800 millisecond budget, import `laravel::time::ToSpan` and pass the span to `Panel::timebox`.
 
-::include[../../../rust/examples/shop/src/docs/users_and_access/login.rs#users-and-access/login/2]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/users-and-access/src/login.rs#users-and-access/login/2]{meta='title="src/admin/mod.rs"'}
 
 Measure a full password check and its queries on your servers. Choose a budget above the slowest attempt. Success and failure both wait out the budget. An overrun returns when the work finishes and logs `Panel request overran its timebox` with the budget and elapsed time.
 

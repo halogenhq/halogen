@@ -18,7 +18,7 @@ Use resource hooks to refuse a deletion, compute a field value or clean up after
 
 In `CustomerResource::before_delete`, count the customer's pending and processing orders. If any remain, return a `409` with the count and tell the user how to proceed.
 
-::include[../../../rust/examples/shop/src/docs/resources/lifecycle_hooks.rs#resources/lifecycle-hooks/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/1]{meta='title="src/admin/resources/customers.rs"'}
 
 The refusal stops deletion and shows a danger toast. A bulk deletion can skip that customer and continue. A client error during a form submission preserves the input.
 
@@ -32,7 +32,7 @@ The refusal stops deletion and shows a danger toast. A bulk deletion can skip th
 
 `after_create` and `after_save` receive the saved record and the user. `after_delete` receives a copy of the deleted record and the user. This product resource uses `laravel::storage` to delete each image from the public disk.
 
-::include[../../../rust/examples/shop/src/docs/resources/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/2]{meta='title="src/admin/resources/products.rs"'}
 
 A database rollback can't restore a file. Defer deletion until commit if the write can still fail. If you support restoring products, keep their images until permanent deletion.
 
@@ -40,7 +40,7 @@ A database rollback can't restore a file. Defer deletion until commit if the wri
 
 Use `mutate_before_create` and `mutate_before_save` to pass the same `&mut FormData<Order>` to `stamp_shipment`. The save hook also receives the stored order.
 
-::include[../../../rust/examples/shop/src/docs/resources/lifecycle_hooks.rs#resources/lifecycle-hooks/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/3]{meta='title="src/admin/resources/orders.rs"'}
 
 The helper sets a shipment time only for a shipped order with an explicitly empty time. `Some(None)` means the user supplied an empty optional value. An outer `None` means the field was absent.
 
@@ -50,7 +50,7 @@ The helper sets a shipment time only for a shipped order with an explicitly empt
 
 For shipped or delivered orders with no shipment time, `mutate_before_fill` displays the placement time in the picker.
 
-::include[../../../rust/examples/shop/src/docs/resources/lifecycle_hooks.rs#resources/lifecycle-hooks/4]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/4]{meta='title="src/admin/resources/orders.rs"'}
 
 Filling the form leaves storage untouched. The value appears on Edit, in simple edit modals and on View when it displays the form. An editor can change it before saving.
 

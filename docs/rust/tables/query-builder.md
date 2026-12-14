@@ -18,7 +18,7 @@ filament: QueryBuilder
 
 Give `OrderResource` a **Segment** filter. The list displays the order number, but staff can build rules on the shipping country, order total, status, placement and shipment dates, and order items. `HasOptions` supplies the status choices.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_builder.rs#tables/query-builder/1]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_builder.rs#tables/query-builder/1]{meta='title="src/admin/resources/orders.rs"'}
 
 Rules in a group must all match. An **or** block accepts a record when at least one of its groups matches.
 
@@ -70,7 +70,7 @@ Use the [shared filter options](filter-basics.md) to name and position the edito
 
 `max_depth` counts the top level as one. A limit of one excludes **or** blocks. This status filter accepts ten rules in all and allows one level of **or** blocks.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_builder.rs#tables/query-builder/3]
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_builder.rs#tables/query-builder/3]
 
 An invalid depth panics with `a query builder nests from 1 to 5 levels`.
 
@@ -86,7 +86,7 @@ Each constraint supplies operators suited to its type. The inverse of an operato
 
 For a customer email, use `TextOperator` to offer a domain suffix or an exact address, in that order. An empty operator list or a null check on required text fails at construction.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_builder.rs#tables/query-builder/4]
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_builder.rs#tables/query-builder/4]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.TextConstraint.html)
 
@@ -106,7 +106,7 @@ Use `DateOperator` for comparisons before, on or after a day, or within a month 
 
 For the products list, give `Product::featured` the label **On the home page**. `BooleanConstraint` tests a required boolean for true. Its inverse finds false values.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_builder.rs#tables/query-builder/5]
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_builder.rs#tables/query-builder/5]
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.BooleanConstraint.html)
 
@@ -138,7 +138,7 @@ Unfinished rules stay in the editor. Halogen removes withheld constraints before
 
 On a registered orders resource with the **Segment** filter, pass the numbered tree to `filter_named`. The test uses `is_filled.inverse` on `shipped_at`. It expects the waiting order and excludes the order with a shipment timestamp.
 
-::include[../../../rust/examples/shop/tests/docs/tables/query_builder.rs#tables/query-builder/7]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/query_builder.rs#tables/query-builder/7]{meta='title="tests/orders.rs"'}
 
 Also [test](../testing/tables.md) a nested group and a malformed rule alongside a valid rule. Check that the invalid tree leaves the list unrestricted by this filter.
 

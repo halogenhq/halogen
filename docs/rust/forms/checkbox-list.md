@@ -18,7 +18,7 @@ filament: CheckboxList
 
 `CustomerResource` offers the newsletter choices in two columns. Import `HasDescription` to show the explanation of each subscription. `bulk_toggleable` lets users change the whole selection.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a checkbox list of newsletters in two columns, two of the three checked, each with its description."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/1]{meta='title="src/admin/resources/customers.rs" preview="A customer’s form with a checkbox list of newsletters in two columns, two of the three checked, each with its description."'}
 
 **Binds to:** a typed list such as `Option<Json<Vec<Newsletter>>>` or a many-to-many relation.
 
@@ -70,7 +70,7 @@ Use one source of values and labels. Each checked box contributes a value to the
 
 Limit the newsletter list to arrivals and offers by supplying two ordered pairs. Repeated sources, duplicate keys and values incompatible with the item type stop boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/3]{meta='preview="A Newsletters checkbox list with two boxes, What’s new this week and Sales and coupons, both checked."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/3]{meta='preview="A Newsletters checkbox list with two boxes, What’s new this week and Sales and coupons, both checked."'}
 
 [`options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.options)
 
@@ -78,7 +78,7 @@ Limit the newsletter list to arrivals and offers by supplying two ordered pairs.
 
 `enum_options` includes every `Newsletter` in declaration order. `HasOptions` supplies the choices and `HasLabel` their labels. Stored values use serde names.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/4]{meta='preview="A Newsletters checkbox list of the enum’s three options, with New arrivals and Offers checked and Back in stock unchecked."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/4]{meta='preview="A Newsletters checkbox list of the enum’s three options, with New arrivals and Offers checked and Back in stock unchecked."'}
 
 [`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.enum_options)
 
@@ -86,7 +86,7 @@ Limit the newsletter list to arrivals and offers by supplying two ordered pairs.
 
 Start Create with arrivals and stock notifications checked. `default` also supplies the list if the request omits a writable field. Edit uses the stored subscriptions.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/5]{meta='title="src/admin/resources/products.rs"'}
 
 [`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default)
 
@@ -104,7 +104,7 @@ Keep explanations and availability rules beside the choices they describe.
 
 Call `descriptions` after `enum_options`. `Newsletter::descriptions` places text under each matching label. An unknown value stops boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/6]{meta='preview="A Newsletters checkbox list with a line of description under each of New arrivals, Offers and Back in stock."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/6]{meta='preview="A Newsletters checkbox list with a line of description under each of New arrivals, Offers and Back in stock."'}
 
 [`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.descriptions)
 
@@ -112,7 +112,7 @@ Call `descriptions` after `enum_options`. `Newsletter::descriptions` places text
 
 Keep stock notifications visible but reserve them for the store's wishlist. The predicate checks the serialized name `back_in_stock`. The server rejects that selection too.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/7]{meta='preview="A Newsletters checkbox list with New arrivals and Offers checked and the Back in stock box greyed out and disabled."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/7]{meta='preview="A Newsletters checkbox list with New arrivals and Offers checked and the Back in stock box greyed out and disabled."'}
 
 [`disabled_options_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.disabled_options_with)
 
@@ -130,7 +130,7 @@ Set selection counts for users and a separate processing limit for the server.
 
 This field accepts up to two newsletters. After two selections the control prevents another and the server refuses longer lists.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/8]{meta='preview="A Newsletters checkbox list with New arrivals and Offers checked and Back in stock greyed out, since two is the most it takes."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/8]{meta='preview="A Newsletters checkbox list with New arrivals and Offers checked and Back in stock greyed out, since two is the most it takes."'}
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.max_items)
 
@@ -154,7 +154,7 @@ Choose the space and search controls to match the number of choices.
 
 Use `Responsive` to start in one column and switch to three at `ContainerSize::Md`. A numeric count adapts to leave at least 14 rem per column.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/9]{meta='preview="A Newsletters checkbox list laid out in three columns, with New arrivals and Offers checked and Back in stock unchecked."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/9]{meta='preview="A Newsletters checkbox list laid out in three columns, with New arrivals and Offers checked and Back in stock unchecked."'}
 
 [`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.columns)
 
@@ -180,7 +180,7 @@ Use `Responsive` to start in one column and switch to three at `ContainerSize::M
 
 Use `CheckboxList::belongs_to_many` on the product form for `Product::tags`. The field displays the first 50 scoped tags by name in three searchable columns. Saving synchronizes the checked keys in the transaction.
 
-::include[../../../rust/examples/shop/src/docs/forms/checkbox_list.rs#forms/checkbox-list/10]{meta='preview="A Tags checkbox list in three columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked for the headphones."'}
+::include[../../../rust/examples/shop/docs/forms-fields/src/checkbox_list.rs#forms/checkbox-list/10]{meta='preview="A Tags checkbox list in three columns under a search box, with Wireless, Noise cancelling, Bestseller and Travel checked for the headphones."'}
 
 For searches beyond those records, use a [relationship select](relationship-select.md).
 
@@ -190,7 +190,7 @@ For searches beyond those records, use a [relationship select](relationship-sele
 
 Register the newsletter field on `CustomerResource`. This [test](../testing/forms.md) creates a customer as staff, finds the record by email and checks that the JSON list contains only `Newsletter::Offers`.
 
-::include[../../../rust/examples/shop/tests/docs/forms/checkbox_list.rs#forms/checkbox-list/11]{meta='title="tests/customers.rs"'}
+::include[../../../rust/examples/shop/docs/forms-fields/tests/samples/checkbox_list.rs#forms/checkbox-list/11]{meta='title="tests/customers.rs"'}
 
 ## See also
 

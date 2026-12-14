@@ -18,7 +18,7 @@ filament: CheckboxColumn
 
 In `ProductResource`, bind both `halogen::form::Checkbox` and `halogen::table::CheckboxColumn` to `Product::featured`. The table shows **Featured** beside the searchable product name. Changing the box saves through the form field.
 
-::include[../../../rust/examples/shop/src/docs/tables/checkbox_column.rs#tables/checkbox-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a Featured column of checkboxes, the first one checked."'}
+::include[../../../rust/examples/shop/docs/tables-columns/src/checkbox_column.rs#tables/checkbox-column/1]{meta='title="src/admin/resources/products.rs" preview="A list of products with a Featured column of checkboxes, the first one checked."'}
 
 **Binds to:** a non-null `bool`.
 
@@ -44,7 +44,7 @@ Use [Column basics](column-basics.md) for the header and layout options.
 
 The box normally reflects the pending edit. A failed request restores the saved check mark. To keep the saved state visible throughout the request, replace the featured column in `table.columns` with this one.
 
-::include[../../../rust/examples/shop/src/docs/tables/checkbox_column.rs#tables/checkbox-column/3]
+::include[../../../rust/examples/shop/docs/tables-columns/src/checkbox_column.rs#tables/checkbox-column/3]
 
 `without_optimistic()` keeps the same field validation and record update policy.
 
@@ -54,7 +54,7 @@ The box normally reflects the pending edit. A failed request restores the saved 
 
 Import `ProductStatus` alongside `Product`. This `disabled_with` closure receives a `&Product` and locks the checkbox on drafts. It leaves the stored value visible.
 
-::include[../../../rust/examples/shop/src/docs/tables/checkbox_column.rs#tables/checkbox-column/4]
+::include[../../../rust/examples/shop/docs/tables-columns/src/checkbox_column.rs#tables/checkbox-column/4]
 
 Halogen repeats the check on the record inside the transaction. Attempting to change a disabled cell returns `403`. See [read-only cells](editable-cells.md#where-cells-stay-read-only) for other restrictions.
 
@@ -72,7 +72,7 @@ Call `CheckboxColumn::sortable` to order by the stored flag through the header o
 
 With the checkbox on the registered `ProductResource`, send `update_column` as staff using the product slug. The test expects `403` and then reads the product by ID to check that it remains unfeatured.
 
-::include[../../../rust/examples/shop/tests/docs/tables/checkbox_column.rs#tables/checkbox-column/5]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-columns/tests/samples/checkbox_column.rs#tables/checkbox-column/5]{meta='title="tests/products.rs"'}
 
 Also [test an allowed write](../testing/tables.md) and a stale row version.
 

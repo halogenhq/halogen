@@ -19,7 +19,7 @@ Show a stock warning while an admin has the panel open. If they also need it aft
 
 Enable database notifications and broadcasting on each panel that should receive live messages.
 
-::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/broadcast.rs#notifications/broadcast/1]{meta='title="src/admin/mod.rs"'}
 
 The unread count subscribes the page to `halogen-user.{key}`. The panel middleware protects the channel authorization route, such as `POST /admin/broadcasting/auth`. Only the matching user can subscribe.
 
@@ -27,11 +27,11 @@ The unread count subscribes the page to `halogen-user.{key}`. The panel middlewa
 
 Call `tell_low_stock` when stock reaches five units or fewer. It builds a link from the product slug, stores a clone for the admin and broadcasts the original through the default connection and queue.
 
-::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/2]{meta='title="src/admin/stock.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/broadcast.rs#notifications/broadcast/2]{meta='title="src/admin/stock.rs"'}
 
 For Pulse Sport Earbuds with five units left, the connected page shows this warning.
 
-::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/3]{meta='preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
+::include[../../../rust/examples/shop/docs/notifications/src/broadcast.rs#notifications/broadcast/3]{meta='preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."'}
 
 A live event refreshes the unread count once any pending write finishes. Storing first lets the refresh include this message. If the broadcast fails, the stored copy remains.
 
@@ -41,11 +41,11 @@ Each connected panel receives the event. A closed page misses the toast. **Resto
 
 `Notification::broadcast` takes one recipient. In `announce_sold_out`, query users with `Role::Admin` and send a clone to each private channel.
 
-::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/4]{meta='title="src/admin/stock.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/src/broadcast.rs#notifications/broadcast/4]{meta='title="src/admin/stock.rs"'}
 
 The sold-out message uses the product name as part of the title and sets `Status::Danger`.
 
-::include[../../../rust/examples/shop/src/docs/notifications/broadcast.rs#notifications/broadcast/5]{meta='preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."'}
+::include[../../../rust/examples/shop/docs/notifications/src/broadcast.rs#notifications/broadcast/5]{meta='preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."'}
 
 Staff receive nothing from this loop. Unlike the low-stock helper, it leaves no message in the bell.
 
@@ -59,7 +59,7 @@ With `BROADCAST_CONNECTION=log`, the worker logs the event. Browser delivery nee
 
 Use `broadcast::fake()` to check dispatch without Reverb. This test file defines the announcement helper and calls it with a factory product. The assertion matches both admin and title.
 
-::include[../../../rust/examples/shop/tests/docs/notifications/broadcast.rs#notifications/broadcast/6]{meta='title="tests/stock.rs"'}
+::include[../../../rust/examples/shop/docs/notifications/tests/samples/broadcast.rs#notifications/broadcast/6]{meta='title="tests/stock.rs"'}
 
 Also check that a staff user stays outside the audience. Test database delivery separately when using both channels.
 

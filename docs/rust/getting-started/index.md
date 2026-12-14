@@ -19,7 +19,7 @@ In Shop, staff find orders by number or customer and mark them as shipped. Admin
 
 A resource describes how the team works with one kind of record. Here `CustomerResource` names the model, its policy and the column to use for record titles.
 
-::include[../../../rust/examples/shop/src/docs/getting_started/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/getting-started/src/index.rs#getting-started/index/1]{meta='title="src/admin/resources/customers.rs"'}
 
 The form asks for a name, a unique email address and a country. The table shows each email under the customer's name. Users can search by name and sort by name or order count.
 

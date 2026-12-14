@@ -18,7 +18,7 @@ filament: Filter
 
 Give the products table a **Low stock** switch. `QueryFilter` names the condition `low_stock`. The matching method takes a `Builder<Product>`, a `&User` and a `&FilterValue`. It keeps products with fewer than ten units.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_filter.rs#tables/query-filter/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_filter.rs#tables/query-filter/1]{meta='title="src/admin/resources/products.rs"'}
 
 **Binds to:** a resource method marked `#[filter]` with the filter's name. A filter form supplies its own input type.
 
@@ -66,7 +66,7 @@ An on/off filter uses a checkbox by default. `QueryFilter::toggle` draws the **L
 
 `QueryFilter::default` turns the switch on when the URL sets no filters. In `OrderResource` the **To ship** switch calls `open`. It accepts pending and processing orders.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_filter.rs#tables/query-filter/4]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_filter.rs#tables/query-filter/4]{meta='title="src/admin/resources/orders.rs" preview="Orders 10264 and 10265 under a Filters button that counts one active filter, and a To ship chip beside Reset."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/table/struct.QueryFilter.html#method.default)
 
@@ -76,7 +76,7 @@ An on/off filter uses a checkbox by default. `QueryFilter::toggle` draws the **L
 
 For a price range, derive `halogen::Input`, `Serialize` and `Deserialize` on `PriceRange`. Both bounds are optional `Decimal` values. `QueryFilter::schema` builds a two-column `Form<PriceRange>` and sets a minimum of zero on each field.
 
-::include[../../../rust/examples/shop/src/docs/tables/query_filter.rs#tables/query-filter/5]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/src/query_filter.rs#tables/query-filter/5]{meta='title="src/admin/resources/products.rs"'}
 
 The URL carries `filter[price][min]` and `filter[price][max]`. The method receives a validated `&PriceRange` and applies each supplied bound inclusively. Empty or invalid input leaves the query unchanged. A form filter can't use `toggle` or `default`.
 
@@ -94,7 +94,7 @@ Use `removable()` to clear the whole filter. Without a callback, the indicator u
 
 On a `ProductResource` that declares `low_stock`, send `filter_named("low_stock", true)`. This admin request should include the product with three units and exclude the one with forty.
 
-::include[../../../rust/examples/shop/tests/docs/tables/query_filter.rs#tables/query-filter/6]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/tables-filters/tests/samples/query_filter.rs#tables/query-filter/6]{meta='title="tests/products.rs"'}
 
 For the price form, send an object with `min` or `max` and check the results at each boundary. Include invalid input in your [table tests](../testing/tables.md).
 

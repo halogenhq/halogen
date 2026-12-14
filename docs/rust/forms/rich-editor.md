@@ -18,7 +18,7 @@ filament: RichEditor
 
 Import `RichEditor` and `RichEditorTool` from `halogen::form`. In `ProductResource::form`, bring the tool variants into scope and place the editor below the category select. The three groups handle inline formatting, headings and lists, and undo and redo.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in a rich text description, with bold text and a bulleted list under the editor’s toolbar."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/1]{meta='title="src/admin/resources/products.rs" preview="A product’s form ending in a rich text description, with bold text and a bulleted list under the editor’s toolbar."'}
 
 **Binds to:** `String`, `serde_json::Value` or a nullable form of either type.
 
@@ -77,7 +77,7 @@ The renderer loads the editor on first use. The default toolbar offers common ma
 
 `RichEditor::toolbar_buttons` takes groups in order. To shorten the product toolbar, keep bold, italic and link commands together and put the two list commands in a second group.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/3]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/3]{meta='title="src/admin/resources/products.rs"'}
 
 [`RichEditor::toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.toolbar_buttons)
 
@@ -85,7 +85,7 @@ The renderer loads the editor on first use. The default toolbar offers common ma
 
 Use `ToolbarItem` to mix buttons and menus. `ToolbarButtonGroup` puts H2 and H3 under **Heading**. `textual_buttons` shows their labels. The active tool supplies the icon unless you override it with `icon`.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/4]{meta='preview="A Description rich editor over the Aria headphones’ text, its toolbar holding Bold, Italic and a heading dropdown."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/4]{meta='preview="A Description rich editor over the Aria headphones’ text, its toolbar holding Bold, Italic and a heading dropdown."'}
 
 [`ToolbarButtonGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToolbarButtonGroup.html)
 
@@ -93,7 +93,7 @@ Use `ToolbarItem` to mix buttons and menus. `ToolbarButtonGroup` puts H2 and H3 
 
 To keep most default tools, pass only the exclusions to `without_toolbar_buttons`. This product field removes subscript and superscript. The method also removes tools inside menus and drops empty menus.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/5]{meta='preview="A Description rich editor with the default toolbar, without subscript and superscript, over the Aria headphones’ text and bullet list."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/5]{meta='preview="A Description rich editor with the default toolbar, without subscript and superscript, over the Aria headphones’ text and bullet list."'}
 
 [`without_toolbar_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.without_toolbar_buttons)
 
@@ -101,7 +101,7 @@ To keep most default tools, pass only the exclusions to `without_toolbar_buttons
 
 `floating_toolbars` maps a `RichEditorNode` to tools near the cursor. In a table, the user can insert a row, delete one or toggle the header row. The innermost matching node takes precedence.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/6]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/6]{meta='title="src/admin/resources/products.rs"'}
 
 [`floating_toolbars` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.floating_toolbars)
 
@@ -125,7 +125,7 @@ The default palette has localized names for red, orange, amber, green, teal, blu
 
 Include `RichEditorTool::TextColor` so the editor retains colours. Supply one `TextColor` per choice. These entries give **Brand** and **Sale** separate light and dark colours. The content stores their keys. Invalid keys or CSS colours stop boot.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/7]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/7]{meta='title="src/admin/resources/products.rs"'}
 
 [`TextColor` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextColor.html)
 
@@ -145,7 +145,7 @@ Use CSS lengths to fit the editor into its section.
 
 The description below grows from `16rem` to `40rem`. After that, the text scrolls inside the editor.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/8]{meta='preview="A Description rich editor 16rem tall, with empty room under the Aria headphones’ text and bullet list."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/8]{meta='preview="A Description rich editor 16rem tall, with empty room under the Aria headphones’ text and bullet list."'}
 
 [`max_height` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.RichEditor.html#method.max_height)
 
@@ -155,7 +155,7 @@ With attachments enabled, `data-id` holds a session upload token or an image pat
 
 For a public product page, store description images on the public disk. This field lets the team resize JPEG, PNG and WebP images up to 4,096 KB.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/9]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/9]{meta='title="src/admin/resources/products.rs"'}
 
 ### Attachment disk [#file_attachments_disk]
 
@@ -201,13 +201,13 @@ A block stores typed settings. A mention records a key and label at insertion. A
 
 A product card can suggest another item in the catalogue. Derive `halogen::Input` and the serde traits on `ProductCard`. Its `CustomBlock` implementation supplies a stable ID, a label and a package icon.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/10]{meta='title="src/admin/blocks/product_card.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/10]{meta='title="src/admin/blocks/product_card.rs"'}
 
 The async `form` queries active products in name order and builds a searchable select. `render` looks up the chosen ID and passes the name and price to the `blocks.product-card` view. A missing product gives empty HTML. Escape interpolated values in the view because Halogen trusts the returned HTML.
 
 On the product description field, add the `CustomBlocks` tool and register `ProductCard`.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/11]{meta='preview="A Description rich editor whose toolbar holds Bold, Italic, Link and an insert block menu, over the Aria headphones’ text."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/11]{meta='preview="A Description rich editor whose toolbar holds Bold, Italic, Link and an insert block menu, over the Aria headphones’ text."'}
 
 The save drops unknown types and invalid configurations. Block forms exclude uniqueness rules, uploads, relationship fields and field abilities. Resource routes authorize insertion and previews. Action modals and schema pages have no block or mention routes.
 
@@ -219,7 +219,7 @@ The save drops unknown types and invalid configurations. Block forms exclude uni
 
 In `Form<Order>`, attach `Mentions` from `halogen::rich_content` to `Order::notes`. Type `@` to search products by name or SKU. Choosing a result inserts its name and keeps the product key and insertion-time label.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/12]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/12]{meta='title="src/admin/resources/products.rs"'}
 
 The product resource's scope and `view_any` control the search. A missing resource or denied listing gives `403`.
 
@@ -231,7 +231,7 @@ The product resource's scope and `view_any` control the search. A missing resour
 
 `OrderEmail` has a required subject and a rich message. `CustomerTag` derives `HasLabel` and `HasOptions`. Its two variants serialize to `first_name` and `order_number`, the string keys the editor needs for substitutions.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/13]{meta='preview="An empty order email form with a Subject input and a Message rich editor whose toolbar ends in a merge tags menu."'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/13]{meta='preview="An empty order email form with a Subject input and a Message rich editor whose toolbar ends in a merge tags menu."'}
 
 Type `{{` or open the merge tags menu to insert a placeholder. The save preserves declared tags and converts unknown ones to visible text.
 
@@ -241,7 +241,7 @@ Type `{{` or open the merge tags menu to insert a placeholder. The save preserve
 
 `Callouts` implements `RichEditorPlugin` for boxed notes. It allows the HTML element `aside` with `data-tone` and the JSON node `callout` with `tone`. The product form registers the extension on `Product::description`.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/14]{meta='title="src/admin/resources/products.rs"'}
 
 Register the corresponding lazy loader in an [asset module](../extending/asset-modules.md) and supply the same plugin when rendering. URL attributes still follow the link restrictions.
 
@@ -257,7 +257,7 @@ Register the corresponding lazy loader in an [asset module](../extending/asset-m
 
 Add `collaborative` to the description. With Reverb and draft storage configured, users with update and field access can join the Yjs draft.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/15]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/15]{meta='title="src/admin/resources/products.rs"'}
 
 A denied join, missing broadcasting or placement in a repeater or builder leaves an ordinary editor.
 
@@ -269,7 +269,7 @@ Pass HTML, JSON or nullable content to `rich_content::render`. Configure the edi
 
 The async `message` function takes `&str`, `&Customer` and `&Order`. It extracts the first name, resolves both tags through `merge_tags_with` and awaits `to_html` for a `laravel::Result<Html>`.
 
-::include[../../../rust/examples/shop/src/docs/forms/rich_editor.rs#forms/rich-editor/16]{meta='title="src/store/emails.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor.rs#forms/rich-editor/16]{meta='title="src/store/emails.rs"'}
 
 The renderer escapes replacement text. Unresolved placeholders remain visible.
 
@@ -279,7 +279,7 @@ The renderer escapes replacement text. Unresolved placeholders remain visible.
 
 This [test](../testing/forms.md) updates a product by slug as an admin. It sends a paragraph followed by a script, checks the Edit redirect and asserts that only the paragraph remains in the database.
 
-::include[../../../rust/examples/shop/tests/docs/forms/rich_editor.rs#forms/rich-editor/17]{meta='title="tests/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms-rich-fields/tests/samples/rich_editor.rs#forms/rich-editor/17]{meta='title="tests/products.rs"'}
 
 ## See also
 

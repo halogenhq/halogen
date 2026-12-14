@@ -192,7 +192,7 @@ A current-password check uses one of five guesses per user per minute. Precognit
 
 Pass a `RuleKind` and text to `validation_message`. In the product form, this SKU input uses **stock code** for `:attribute` and 32 for `:max`. The override affects the maximum-length error alone.
 
-::include[../../../rust/examples/shop/src/docs/forms/validation_rules.rs#forms/validation-rules/1]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/forms/src/validation_rules.rs#forms/validation-rules/1]{meta='title="src/admin/resources/products.rs"'}
 
 For an exact length you can override both `MinLength` and `MaxLength`. Other kinds include `Unique`, `Required`, `Regex`, `Exists` and `Confirmed`.
 

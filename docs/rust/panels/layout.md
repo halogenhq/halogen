@@ -18,7 +18,7 @@ Set a common width for [panel](index.md) pages and give wide tables more room wh
 
 Shop's `panel()` uses `Width::SixExtraLarge` for content and `Width::Medium` for account cards. It also sets an 18rem sidebar that docks at `ScreenSize::Md`. Add these options to the builder that registers your renderer.
 
-::include[../../../rust/examples/shop/src/docs/panels/layout.rs#panels/layout/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/layout.rs#panels/layout/1]{meta='title="src/admin/mod.rs"'}
 
 The panel centers the content and lets the top bar fill the window. `Panel::max_content_width` defaults to `SevenExtraLarge`. `Panel::simple_page_max_content_width` defaults to `Small`.
 
@@ -35,7 +35,7 @@ The panel centers the content and lets the top bar fill the window. `Panel::max_
 
 Set `max_content_width = Width::Full` on `OrderResource` to remove the cap on its pages. The resource uses `Order::number` for its required input, table column and record title.
 
-::include[../../../rust/examples/shop/src/docs/panels/layout.rs#panels/layout/2]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/layout.rs#panels/layout/2]{meta='title="src/admin/resources/orders.rs"'}
 
 Schema and record pages take the same macro argument. Custom pages set `MAX_CONTENT_WIDTH`. An inner card can still limit the width available at a [grid breakpoint](../layouts/grid-and-flex.md#container-sizes).
 

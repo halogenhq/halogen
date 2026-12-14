@@ -18,7 +18,7 @@ Use `TableWidget<R>` to bring a resource's table to a [dashboard](dashboards.md)
 
 In `OrdersToPack`, return a `TableWidget<OrderResource>` from `content`. Select the processing tab by default, show the oldest orders first and enable the resource's row actions.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/1]{meta='title="src/admin/widgets/orders_to_pack.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/1]{meta='title="src/admin/widgets/orders_to_pack.rs"'}
 
 Search, sort, tabs, filters and pagination use the widget's name in the URL. For example, `orders-to-pack[page]=2` loads the second page by refreshing this widget's prop. The table spans the grid by default.
 
@@ -53,13 +53,13 @@ Start with `TableWidget::<R>::new()` for the resource's columns and controls. Ro
 
 Select the order number, total and placement date with a tuple. A column hidden from the user stays hidden.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/2]
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/2]
 
 ### Query narrowing
 
 Use `query_with` for a condition that applies across tabs. This example imports `laravel::numeric::Decimal` for a threshold of 500 and includes orders at or above it.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/3]
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/3]
 
 The closure receives a scoped builder. Capture owned values for predicates that depend on widget context. The user's search and filters apply within the result.
 
@@ -67,7 +67,7 @@ The closure receives a scoped builder. Capture owned values for predicates that 
 
 Pass `halogen::table::TAB` as the filter name to start on pending orders.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/4]
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/4]
 
 A tab in the URL overrides the default tab alone. An explicit set of filters replaces all non-tab defaults together. Clearing filters sends an empty `filter[]` to keep those defaults off. Sorting, searching and paging preserve them.
 
@@ -75,7 +75,7 @@ A tab in the URL overrides the default tab alone. An explicit set of filters rep
 
 Choose a sortable column. Descending totals put the largest orders first until the user selects a different sort.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/5]
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/5]
 
 ## Pagination
 
@@ -83,7 +83,7 @@ Choose a sortable column. Descending totals put the largest orders first until t
 
 Set `per_page` to a size offered by the resource, typically 10, 25, 50 or 100. This widget starts at ten rows.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/6]
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/6]
 
 The URL can select another offered size. An unsupported configured size panics at load time even with a valid URL override. Cursor and infinite-scroll tables use previous and next controls inside widgets.
 
@@ -91,7 +91,7 @@ The URL can select another offered size. An unsupported configured size panics a
 
 To show the five latest orders without a pager, sort newest first and apply `limit(5)`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/table_widgets.rs#widgets/table-widgets/7]
+::include[../../../rust/examples/shop/docs/widgets/src/table_widgets.rs#widgets/table-widgets/7]
 
 Use `without_pagination()` alone to show the first page at the effective page size. A limit takes precedence. Neither option requests the full result set.
 
@@ -105,7 +105,7 @@ After the run, the dashboard refreshes the widget and `navigationBadges`. It kee
 
 Check [widget placement](../testing/pages-and-widgets.md) separately because table widgets have no typed `widget_data` accessor. Test the processing tab through the orders list as staff. Create one processing order and one pending order.
 
-::include[../../../rust/examples/shop/tests/docs/widgets/table_widgets.rs#widgets/table-widgets/8]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/tests/samples/table_widgets.rs#widgets/table-widgets/8]{meta='title="tests/orders.rs"'}
 
 [Table assertions](../testing/tables.md) compare route keys. The ID arguments shown here assume ID-based routes. For Shop, use `paid.number` and `pending.number`. Keep the processing order on the page under test.
 

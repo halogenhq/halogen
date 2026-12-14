@@ -19,7 +19,7 @@ When a save fails, keep the form open and tell the user what to change. A failed
 
 Shop gives a `413` response the title **Too large to save** and asks the user to resize the photo. Import `StatusCode` from `laravel::http` and pass the status, title and body to `Panel::error_notification`.
 
-::include[../../../rust/examples/shop/src/docs/panels/errors.rs#panels/errors/1]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/errors.rs#panels/errors/1]{meta='title="src/admin/mod.rs"'}
 
 This changes the message only. Match the 8 MB advice to the limits your application enforces. The toast also covers requests the server rejects before the handler runs, including `405`, `413` and `503`.
 
@@ -43,7 +43,7 @@ Users who can enter the panel see an error page with navigation, a home link and
 
 Guests and users denied panel access see a standalone page. To suggest whom to contact, override `errors.descriptions.forbidden` in the English catalog on the panel builder.
 
-::include[../../../rust/examples/shop/src/docs/panels/errors.rs#panels/errors/3]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/panels/src/errors.rs#panels/errors/3]{meta='title="src/admin/mod.rs"'}
 
 The description applies when the denial supplies no message. The [catalog reference](../../shared/catalog.md) lists the other error keys.
 

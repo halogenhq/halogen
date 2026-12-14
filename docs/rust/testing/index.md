@@ -28,7 +28,7 @@ flowchart LR
 
 Shop's **Pending** tab should exclude shipped orders even when their numbers match the search. Import both testing preludes and use `create!` to give two orders the same number prefix. The factory supplies the pending status for the first order.
 
-::include[../../../rust/examples/shop/tests/docs/testing/index.rs#testing/index/2]{meta='title="tests/orders.rs"'}
+::include[../../../rust/examples/shop/docs/testing/tests/samples/index.rs#testing/index/2]{meta='title="tests/orders.rs"'}
 
 `acting_as` sends the request as a staff member. The test checks the number column on `OrderResource`, then counts the rows and checks both route keys. A count of one alone would pass if the tab returned the shipped order instead.
 

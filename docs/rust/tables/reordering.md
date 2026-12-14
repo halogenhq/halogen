@@ -18,7 +18,7 @@ Let admins arrange the store menu by dragging categories. Give `Category` an int
 
 In `CategoryResource`, call `Table::without_pagination` so the list can show the complete order. Sort by `Category::position` alone and give `Table::reorderable` the same column.
 
-::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/1]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/1]{meta='title="src/admin/resources/categories.rs"'}
 
 **Binds to:** `i16`, `i32` or `i64`. Shop uses `i32`. A text position fails compilation with “can't keep an order in a column of type `String`”.
 
@@ -30,7 +30,7 @@ Dropping a row sends all route keys in display order to `POST /admin/categories/
 
 Add `reorder` to the category policy. It takes `&User` alone and returns the `Access` decision from `keeps_catalog`. A missing ability fails compilation. The compiler suggests `pub fn reorder(user: &User)`.
 
-::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/2]{meta='title="src/models/category.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/2]{meta='title="src/models/category.rs"'}
 
 Users denied by the policy or restricted to a [read-only table](layout.md#make-a-table-read-only-for-some-users) see no reorder button. Their requests return `403`.
 
@@ -38,7 +38,7 @@ Users denied by the policy or restricted to a [read-only table](layout.md#make-a
 
 For a ranking, set both the default sort and `Table::reorder_direction` to `SortDirection::Desc`. This `table` function gives the first category the number of categories and the last category position 1.
 
-::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/3]
+::include[../../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/3]
 
 ## What the panel checks at boot
 
@@ -73,13 +73,13 @@ Use `before_reorder` or `after_reorder` on the resource. Both receive the ordere
 
 Here `after_reorder` receives `&[Category]` with the saved positions. It sends a notification naming the category that opens the menu if the list has a first record.
 
-::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/4]{meta='title="src/admin/resources/categories.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/4]{meta='title="src/admin/resources/categories.rs"'}
 
 ## Show the same order on the store
 
 In the storefront, return `laravel::Result<Vec<Category>>` from `menu`. Order the query by ascending position to match the first resource declaration.
 
-::include[../../../rust/examples/shop/src/docs/tables/reordering.rs#tables/reordering/5]{meta='title="src/http/menu.rs"'}
+::include[../../../rust/examples/shop/docs/tables/src/reordering.rs#tables/reordering/5]{meta='title="src/http/menu.rs"'}
 
 ## Test reordering
 

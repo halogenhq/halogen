@@ -30,7 +30,7 @@ The default grid fits two columns when each has at least 14 rem. Stats overviews
 
 Import `Columns`, `ContainerSize` and `Responsive` from `halogen::widgets`. Add this method to the dashboard to switch from one column to three at `Xl3`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/2]
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/2]
 
 The dashboard container determines the breakpoint. Adjust individual registrations with `column_span`, `column_span_full` or `visible_from`.
 
@@ -38,7 +38,7 @@ The dashboard container determines the breakpoint. Adjust individual registratio
 
 Register `ReportsDashboard` beside the home dashboard. Its slug and title give admins **Reports** at `/admin/reports`. It reuses both charts in the Sales group.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/3]{meta='title="src/admin/reports.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/3]{meta='title="src/admin/reports.rs"'}
 
 Without `authorize`, all panel users can open the dashboard. A denial removes its navigation and palette entries and returns `403` on a direct visit. To omit only the navigation item, set `SHOULD_REGISTER_NAVIGATION = false`.
 
@@ -48,15 +48,15 @@ To move Reports into an [Insights cluster](../panels/clusters.md), set `PanelPag
 
 Define `ReportFilters` once for the dashboard and its widgets. Both dates and the category are optional. `days()` defaults to 30 days ending today and caps the start at the end date.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/4]{meta='title="src/admin/reports.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/4]{meta='title="src/admin/reports.rs"'}
 
 This reports variant shows how the types fit together. It declares the inputs, two widgets and a two-column filter form. Both widget bodies return empty line charts. Keep the earlier `authorize` method if reports should stay private.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/5]{meta='title="src/admin/reports.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/5]{meta='title="src/admin/reports.rs"'}
 
 For a populated revenue chart, use this `DailyRevenue` implementation. It reads the dates through `context.filters()`, excludes cancelled orders and plots daily totals as bars. Share the dashboard's `ReportFilters` type across modules. The category selection is available for the stock query.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/6]{meta='title="src/admin/widgets/daily_revenue.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/6]{meta='title="src/admin/widgets/daily_revenue.rs"'}
 
 The URL carries values such as `filters[from]=2026-11-01`. Invalid values show field errors and widgets receive defaults. Category options follow the related resource's policy and scope.
 
@@ -68,11 +68,11 @@ Set `SHOULD_PERSIST_FILTERS = true` to remember values per user and tenant. URL 
 
 This version of Reports has no widgets. It registers `CancelUnpaidOrders` and implements `PageAction<ReportsDashboard>` in the same file. After an admin confirms, the handler cancels pending orders older than seven days and reports the count.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/7]{meta='title="src/admin/reports.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/7]{meta='title="src/admin/reports.rs"'}
 
 The handler queries all orders. For a scoped panel, apply your [resource scope](../resources/scoping.md) before updating. If you already have a dashboard, add the action to its existing `header_actions` builder.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/8]{meta='title="src/admin/reports.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/8]{meta='title="src/admin/reports.rs"'}
 
 Requests to `/admin/reports/actions/{action}` check the dashboard and action abilities. Boot rejects empty labels and duplicate key bindings.
 
@@ -80,7 +80,7 @@ Requests to `/admin/reports/actions/{action}` check the dashboard and action abi
 
 To open the orders list at home, omit the empty-slug dashboard. On the panel that registers `OrderResource`, resolve its Index URL in `home_url_with`.
 
-::include[../../../rust/examples/shop/src/docs/widgets/dashboards.rs#widgets/dashboards/9]{meta='title="src/admin/mod.rs"'}
+::include[../../../rust/examples/shop/docs/widgets/src/dashboards.rs#widgets/dashboards/9]{meta='title="src/admin/mod.rs"'}
 
 The closure receives the user and the typed URL follows the tenant. Use `home_url` for a fixed destination. Without either setting or a home dashboard, the panel shows links to accessible pages.
 

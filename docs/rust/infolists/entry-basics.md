@@ -19,7 +19,7 @@ Every entry in an [infolist](index.md) can describe a value, place it in the gri
 
 Build an `Infolist<Product>` with two columns. The product name spans the row. The slug links to the storefront and has a separate **Preview** action. Only users who pass `ProductPolicy::view_cost` receive the supplier's price.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/1]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones over a two-column grid: Store page aria-wireless-headphones, inline Price $249.00, inline Cost $118.50 with a helper line, and Stock 25 aligned right."'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/1]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones over a two-column grid: Store page aria-wireless-headphones, inline Price $249.00, inline Cost $118.50 with a helper line, and Stock 25 aligned right."'}
 
 **Binds to:** Values an entry reads from a column, computes from a record or loads through a relation.
 
@@ -57,7 +57,7 @@ The examples below use `TextEntry`. The same settings apply to the other entry b
 
 `label` accepts literal wording or a catalog key. The default turns the column name into sentence case. In the product components, give the stock code an explicit label to keep its capitals.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/2]{meta='title="src/admin/resources/products.rs" preview="An entry labelled SKU showing the headphones’ stock-keeping unit, AUD-1001."'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/2]{meta='title="src/admin/resources/products.rs" preview="An entry labelled SKU showing the headphones’ stock-keeping unit, AUD-1001."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.label)
 
@@ -79,7 +79,7 @@ Use `hidden_label()` for a value that identifies itself visually, such as the pr
 
 Use `placeholder` for a missing value. In this order infolist, an absent `shipped_at` displays **Not shipped yet** in muted text. The timestamp stays empty.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/3]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.placeholder)
 
@@ -107,7 +107,7 @@ Import `Alignment` from `halogen::entries`. Choose `Start`, `Center` or `End`. V
 
 Use `column_span` with a number or a `Responsive` setting. Outer entries fill the grid by default. Entries inside grids and repeated items start at one column. This product infolist gives the name two columns and the price one.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/4]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones spans two columns beside Price $249.00 in a three-column grid."'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/4]{meta='title="src/admin/resources/products.rs" preview="Aria Wireless Headphones spans two columns beside Price $249.00 in a three-column grid."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_span)
 
@@ -121,7 +121,7 @@ Use `column_span` with a number or a `Responsive` setting. Outer entries fill th
 
 Set `column_start` to reserve space before a value. This three-column infolist leaves the first column free, starts the name in the second and puts the SKU in the third.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/5]{meta='title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones starts in column two, with SKU AUD-1001 in column three."'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/5]{meta='title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones starts in column two, with SKU AUD-1001 in column three."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.column_start)
 
@@ -129,7 +129,7 @@ Set `column_start` to reserve space before a value. This three-column infolist l
 
 A negative `column_order` moves an entry before unordered components. A positive value moves it after them. In this function the SKU comes first in the declaration, but the name appears first visually.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/6]{meta='title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones appears before SKU AUD-1001."'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/6]{meta='title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones appears before SKU AUD-1001."'}
 
 Use `Responsive` to vary the order by width. Keep the source order meaningful for keyboard and screen reader users.
 
@@ -141,7 +141,7 @@ Use `Responsive` to vary the order by width. Keep the source order meaningful fo
 
 In a customer infolist, turn the email address into a `mailto` link. The callback receives `&Customer` and can return a URL or `None`.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/7]{meta='title="src/admin/resources/customers.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/7]{meta='title="src/admin/resources/customers.rs"'}
 
 Panel destinations use Inertia. Other links use ordinary navigation. Relative paths and the schemes `http`, `https`, `mailto` and `tel` are allowed. An absent or rejected URL leaves plain text.
 
@@ -159,7 +159,7 @@ Chain `open_url_in_new_tab()` on the entry to keep the View page open. In [Usage
 
 Import `halogen::form::Operation`. Use `hidden_on` to omit the entry and its state from Create, Edit or View. Repeat the call for additional exclusions. An order has no creation time while the user is creating it.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/8]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/8]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.hidden_on)
 
@@ -177,11 +177,11 @@ The server checks access before sending the entry and its state. Route keys and 
 
 Define a policy ability that takes only the user. Add `view_cost` to your product policy alongside the existing methods.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/9]{meta='title="src/models/product.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/9]{meta='title="src/models/product.rs"'}
 
 Pass the method to `visible_for` on the cost entry in the product infolist. The View page and record modal omit the entry and its value for staff.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/10]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/10]{meta='title="src/admin/resources/products.rs"'}
 
 Putting that entry in a form fails boot. Use a surrounding layout's access rule there.
 
@@ -195,7 +195,7 @@ the `cost` entry's `visible_for`, `visible_with` and suffix action apply on the 
 
 Use `visible_with` for a decision that depends on the record. In the order infolist, omit the shipment entry entirely until `shipped_at` has a value. Use a [placeholder](#placeholder) if the team needs to see that it hasn't shipped.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/12]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/12]{meta='title="src/admin/resources/orders.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.TextEntry.html#method.visible_with)
 
@@ -205,7 +205,7 @@ Use `visible_with` for a decision that depends on the record. In the order infol
 
 Put **Mark as shipped** beside the status badge. Import the action from `crate::admin::actions` and pass its type to `suffix_action`. The button keeps its authorization, confirmation and input.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/13]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/13]{meta='title="src/admin/resources/orders.rs"'}
 
 Register it in `record_actions` or `view_header_actions` too. Without that registration, the View request returns `500`.
 
@@ -233,7 +233,7 @@ Arrange entries with [Section, Fieldset and Group](../layouts/section-and-fields
 
 `Infolist::columns` defaults to two columns. Numeric counts allow at least 14rem per column. Use `Responsive` for explicit breakpoints. This function fits name, SKU and stock across three columns when space permits.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/16]{meta='title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones, SKU AUD-1001 and Stock 25 occupy a three-column grid."'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/16]{meta='title="src/admin/resources/products.rs" preview="Name Aria Wireless Headphones, SKU AUD-1001 and Stock 25 occupy a three-column grid."'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/entries/struct.Infolist.html#method.columns)
 
@@ -241,7 +241,7 @@ Arrange entries with [Section, Fieldset and Group](../layouts/section-and-fields
 
 `Section::lazy()` requests values when the section enters view. This product infolist sends the name first. The collapsible **Search engines** section loads keyword badges and structured data under `lazyEntries.search-engines`.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/17]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/17]{meta='title="src/admin/resources/products.rs"'}
 
 Nested lazy sections load independently. Modal infolists and repeatable items reject lazy sections at boot.
 
@@ -257,7 +257,7 @@ Give a Section, Fieldset, Group, Grid, Flex, Tabs or individual tab a `visible_f
 
 Combine `visible_for` and `visible_with` when access depends on both user and product. This **Purchasing** section requires permission to read cost and a product with a cost. If either check fails, the page receives neither the cost nor the computed margin.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/18]{meta='title="src/admin/resources/products.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/18]{meta='title="src/admin/resources/products.rs"'}
 
 [API reference](https://docs.rs/halogen/latest/halogen/form/struct.Section.html#method.visible_with)
 
@@ -265,7 +265,7 @@ Combine `visible_for` and `visible_with` when access depends on both user and pr
 
 Pass `InfolistActions` to `Section::header_actions`. This order infolist offers shipping beside the section heading and shows the shipment time and country below it.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/19]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/19]{meta='title="src/admin/resources/orders.rs"'}
 
 Use `add_url` for a link with its own URL. A hidden section takes its actions with it. A typed action follows its registered visibility and disabled state. A missing registration fails the View request.
 
@@ -281,7 +281,7 @@ A form can display stored or computed text, icons, colours, code, key-value maps
 
 The order form below edits the number. On Edit, it also shows the creation time with an absolute timestamp in the tooltip.
 
-::include[../../../rust/examples/shop/src/docs/infolists/entry_basics.rs#infolists/entry-basics/21]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/src/entry_basics.rs#infolists/entry-basics/21]{meta='title="src/admin/resources/orders.rs"'}
 
 Relationships, aggregates, repeated items and images need View loading. Form entries also reject entry-level abilities, record predicates and suffix actions.
 
@@ -289,7 +289,7 @@ Relationships, aggregates, repeated items and images need View loading. Form ent
 
 In a [View test](../testing/resources.md), check both the entry and its data. This test reads the same product as an admin and as staff. The admin receives the decimal cost as `"118.50"`. Staff see the price, but the cost entry and `record.cost` are absent.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/entry_basics.rs#infolists/entry-basics/22]{meta='title="tests/product_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/entry_basics.rs#infolists/entry-basics/22]{meta='title="tests/product_view.rs"'}
 
 Use `assert_infolist_entry_state` for eager values. For a lazy section, request the optional prop with `reload_only` and compare the nested path with `equals`, as in the [structured data test](code-entry.md#testing).
 

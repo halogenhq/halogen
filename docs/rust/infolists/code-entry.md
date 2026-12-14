@@ -18,7 +18,7 @@ filament: CodeEntry
 
 Import `CodeEntry` and `Infolist` from `halogen::entries` and `Language` from `halogen::form`. This product infolist gives structured data the full grid width and displays **None** when the value is empty.
 
-::include[../../../rust/examples/shop/src/docs/infolists/code_entry.rs#infolists/code-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s structured data as highlighted JSON-LD with a copy button."'}
+::include[../../../rust/examples/shop/docs/infolists/src/code_entry.rs#infolists/code-entry/1]{meta='title="src/admin/resources/products.rs" preview="A product’s structured data as highlighted JSON-LD with a copy button."'}
 
 **Binds to:** A serializable model column. Strings keep their original text. Other values appear as indented JSON.
 
@@ -51,7 +51,7 @@ Use [entry options](entry-basics.md) for the label, placeholder and column span.
 
 Shop places this value in a lazy **Search engines** section. The [View test](../testing/resources.md) stores the string `{}`, opens the product by slug and requests only `lazyEntries.search-engines`. It compares the value before the browser applies highlighting.
 
-::include[../../../rust/examples/shop/tests/docs/infolists/code_entry.rs#infolists/code-entry/2]{meta='title="tests/product_view.rs"'}
+::include[../../../rust/examples/shop/docs/infolists/tests/samples/code_entry.rs#infolists/code-entry/2]{meta='title="tests/product_view.rs"'}
 
 ## See also
 

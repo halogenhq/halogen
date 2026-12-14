@@ -29,7 +29,7 @@ The [generator](../reference/commands.md) writes a module and a test and prints 
 
 Derive `Action` on `CancelOrder` to get the ID `cancel-order` and the label **Cancel order**. Implement `Action<OrderResource>` to tie the handler to this resource's user and model.
 
-::include[../../../rust/examples/shop/src/docs/actions/write_an_action.rs#actions/write-an-action/2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
+::include[../../../rust/examples/shop/docs/actions/src/write_an_action.rs#actions/write-an-action/2]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."'}
 
 `Input = ()` leaves the confirmation free of fields. `definition` explains what cancellation means and limits the trigger to open orders. `authorize` converts the Boolean result of `OrderPolicy::update` to `Access`. A policy that returns `Access` directly can supply a denial reason.
 
@@ -39,7 +39,7 @@ Derive `Action` on `CancelOrder` to get the ID `cancel-order` and the label **Ca
 
 Export `CancelOrder` from `crate::admin::actions` and bring it into scope beside `MarkAsShipped`. This function spells out `Actions<OrderResource>` on both sides so you can see which resource owns the menu.
 
-::include[../../../rust/examples/shop/src/docs/actions/write_an_action.rs#actions/write-an-action/3]{meta='title="src/admin/resources/orders.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/write_an_action.rs#actions/write-an-action/3]{meta='title="src/admin/resources/orders.rs"'}
 
 Put the function in the resource implementation, where you can use `Actions<Self>` and omit the import of `OrderResource` itself. Declaring `record_actions` replaces the defaults. The group keeps **Edit** and **Delete** alongside cancellation. Shipping stays outside the menu.
 
@@ -53,7 +53,7 @@ With write transactions enabled, Halogen reloads and locks the order, then check
 
 To share the implementation, bind `R` to `ModelResource<Model = Order, User = User>`. This variant keeps the open-order check and returns a fixed message. Add `requires_confirmation` to its definition if you want the same review step.
 
-::include[../../../rust/examples/shop/src/docs/actions/write_an_action.rs#actions/write-an-action/4]{meta='title="src/admin/actions/cancel_order.rs"'}
+::include[../../../rust/examples/shop/docs/actions/src/write_an_action.rs#actions/write-an-action/4]{meta='title="src/admin/actions/cancel_order.rs"'}
 
 Register the action on each resource where it belongs. The resource type in a test picks the endpoint to exercise.
 
@@ -61,7 +61,7 @@ Register the action on each resource where it belongs. The resource type in a te
 
 Shop's test calls `MarkAsShipped` as staff. It passes the order number as the route key, follows the redirect to the list and checks the exact success title.
 
-::include[../../../rust/examples/shop/tests/docs/actions/write_an_action.rs#actions/write-an-action/5]{meta='title="tests/mark_as_shipped_action.rs"'}
+::include[../../../rust/examples/shop/docs/actions/tests/samples/write_an_action.rs#actions/write-an-action/5]{meta='title="tests/mark_as_shipped_action.rs"'}
 
 For cancellation, use `call_action::<OrderResource, CancelOrder>` and expect the cancellation title. Also try a closed order and verify the status stays unchanged. [Test actions](../testing/actions.md) covers refusal and modal errors.
 
