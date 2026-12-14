@@ -645,17 +645,12 @@ mod tests {
     }
 
     fn fixtures() -> StoreFixtures<'static, (), Note> {
-        let mut created = FormData::new();
-        created.set(Note::title, "Closures");
-        created.set(Note::words, 80);
-        let mut retitled = FormData::new();
-        retitled.set(Note::title, "Traits and generics");
         StoreFixtures::new(&(), [1, 2, 3])
             .search("t", [1, 2])
             .sort(Note::words)
             .outside(500)
-            .create(created)
-            .update(2, retitled)
+            .create(FormData::new().set(Note::title, "Closures").set(Note::words, 80))
+            .update(2, FormData::new().set(Note::title, "Traits and generics"))
     }
 
     #[laravel::test(app = conforming)]
