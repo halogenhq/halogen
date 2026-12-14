@@ -777,6 +777,24 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo +"$MSRV" check --workspace --all-targets --locked
 
+  # The links of the docs and the READMEs (lychee.toml): on each run the files they name, the repository's own GitHub URLs
+  # read from this checkout, and on the daily run the web's too. The site writes custom heading IDs that lychee can't
+  # read, so rust/examples/shop/tests/docs_pages.rs checks the anchors.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --config lychee.toml
+            ${{ github.event_name != 'schedule' && '--offline' || '' }}
+            --remap 'https://github.com/halogenhq/halogen/blob/main file://${{ github.workspace }}'
+            --remap 'https://github.com/halogenhq/halogen/tree/main file://${{ github.workspace }}'
+            'docs/**/*.md' README.md rust/halogen/README.md rust/halogen-react/README.md rust/examples/demo/README.md
+            rust/examples/shop/README.md go/examples/shop/README.md
+
   # Advisories, yanked releases, licenses and sources of the committed rust/Cargo.lock (rust/deny.toml). The daily run catches
   # an advisory published after the last change.
   deny:
