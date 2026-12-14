@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 )
 
 func TestADocumentsChannelNamesThePanelTheResourceTheRecordAndTheField(t *testing.T) {
@@ -168,9 +169,9 @@ func imagesOf(t *testing.T, state []byte) [][3]string {
 
 func TestASaveSettlesTheAttachmentsItStoredInTheDraft(t *testing.T) {
 	state := article(t, "token-a", "attachments/kept.png", "token-b")
-	attachments := map[string]attachment{
-		"token-a": {path: "posts/a.png", url: "https://cdn.test/posts/a.png"},
-		"token-b": {path: "posts/b.png"},
+	attachments := map[string]upload.Attachment{
+		"token-a": {Path: "posts/a.png", URL: "https://cdn.test/posts/a.png"},
+		"token-b": {Path: "posts/b.png"},
 	}
 	update, err := settledImages(state, attachments)
 	if err != nil || update == nil {
@@ -194,7 +195,7 @@ func TestASaveSettlesTheAttachmentsItStoredInTheDraft(t *testing.T) {
 }
 
 func TestADraftWithoutTheSavesTokensIsLeftAsItIs(t *testing.T) {
-	attachments := map[string]attachment{"token-a": {path: "posts/a.png"}}
+	attachments := map[string]upload.Attachment{"token-a": {Path: "posts/a.png"}}
 	if update, err := settledImages(article(t, "attachments/kept.png"), attachments); err != nil || update != nil {
 		t.Errorf("a draft without the save's tokens settles with %v", err)
 	}
@@ -248,17 +249,17 @@ func TestADraftThatCantBeSettledKeepsTheUploadsOfItsTokens(t *testing.T) {
 		"store-failed":      {drafts: &heldDraft{failure: errors.New("the drafts' table is gone")}},
 		"overtaken-each-go": {drafts: &heldDraft{overtaken: true}},
 	} {
-		upload := storedFile{storage: disk, path: files.TemporaryDirectory + "/" + name + ".png"}
-		if err := disk.Use(ctx).Put(ctx, upload.path, []byte("png")); err != nil {
+		waiting := upload.File{Storage: disk, Path: files.TemporaryDirectory + "/" + name + ".png"}
+		if err := disk.Use(ctx).Put(ctx, waiting.Path, []byte("png")); err != nil {
 			t.Fatal(err)
 		}
 		test.drafts.draft = Draft{State: article(t, "token-a"), Version: 1}
 		panel := &Panel[storyUser]{path: "/admin"}
 		panel.collaboration.drafts = test.drafts
-		attached := &attachedDocuments{
-			key:       "42",
-			documents: map[string]map[string]attachment{"content": {"token-a": {path: "posts/a.png"}}},
-			waiting:   map[string]storedFile{"token-a": upload},
+		attached := &upload.Attached{
+			Key:       "42",
+			Documents: map[string]map[string]upload.Attachment{"content": {"token-a": {Path: "posts/a.png"}}},
+			Waiting:   map[string]upload.File{"token-a": waiting},
 		}
 
 		panel.settleAttachments(ctx, "posts", attached)
@@ -266,7 +267,7 @@ func TestADraftThatCantBeSettledKeepsTheUploadsOfItsTokens(t *testing.T) {
 		if test.drafts.failure != nil {
 			client.AssertReported(test.drafts.failure)
 		}
-		if waits, _ := disk.Use(ctx).Exists(ctx, upload.path); waits == test.settles {
+		if waits, _ := disk.Use(ctx).Exists(ctx, waiting.Path); waits == test.settles {
 			t.Errorf("%s: the upload waits %v", name, waits)
 		}
 		want := "token-a"

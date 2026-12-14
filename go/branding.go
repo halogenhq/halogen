@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/palette"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -275,7 +276,7 @@ var builtinColors = []string{"primary", "gray", "success", "warning", "danger", 
 // further colors beside the six, which builders name as custom:<name>.
 type Colors struct {
 	names    []string
-	palettes []palette
+	palettes []palette.Palette
 	problems []error
 }
 
@@ -318,7 +319,7 @@ func (c *Colors) Register(name, color string) *Colors {
 }
 
 func (c *Colors) set(token, color string) *Colors {
-	brand, ok := parseBrandColor(color)
+	derived, ok := palette.Of(color)
 	if !ok {
 		c.problems = append(c.problems, fmt.Errorf("%q isn't a brand color: give an opaque CSS color, such as #1447e6, royalblue, rgb(20 71 230) or oklch(0.505 0.2 268)", color))
 		return c
@@ -326,7 +327,7 @@ func (c *Colors) set(token, color string) *Colors {
 	if i := slices.Index(c.names, token); i >= 0 {
 		c.names, c.palettes = slices.Delete(c.names, i, i+1), slices.Delete(c.palettes, i, i+1)
 	}
-	c.names, c.palettes = append(c.names, token), append(c.palettes, derivePalette(brand))
+	c.names, c.palettes = append(c.names, token), append(c.palettes, derived)
 
 	return c
 }
@@ -336,20 +337,7 @@ func (c *Colors) set(token, color string) *Colors {
 func (c *Colors) declarations(dark bool) []string {
 	var tokens []string
 	for i, name := range c.names {
-		shades := c.palettes[i].light
-		if dark {
-			shades = c.palettes[i].dark
-		}
-		tokens = append(tokens,
-			"--"+name+":"+shades.solid.String(),
-			"--"+name+"-foreground:"+shades.foreground.String(),
-			"--"+name+"-hover:"+shades.hover.String(),
-			"--"+name+"-subtle:"+shades.subtle.String(),
-			"--"+name+"-text:"+shades.text.String(),
-		)
-		if name == "primary" {
-			tokens = append(tokens, "--ring:"+shades.ring.String(), "--chart-1:"+shades.chart.String())
-		}
+		tokens = append(tokens, c.palettes[i].Declarations(name, dark)...)
 	}
 
 	return tokens
@@ -594,7 +582,7 @@ func (p *Panel[U]) rootViewData(r *web.Request) {
 	inertia.ViewData(r, "stylesheets", p.stylesheetLinks(append(p.themeLinks(r), stylesheets...)))
 	inertia.ViewData(r, "branding", p.look.head(r, p.path, dark))
 	inertia.ViewData(r, "preloads", func(component string) []string {
-		files := p.assets.bundle.preloads(component)
+		files := p.assets.bundle.Preloads(component)
 		links := make([]string, len(files))
 		for i, file := range files {
 			// The URL that the entry's own import resolves to, with no ?id=,

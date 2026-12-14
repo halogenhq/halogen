@@ -19,7 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
-	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -446,28 +446,6 @@ func invalidUpdate() error {
 	return web.Errorf(http.StatusUnprocessableEntity, "The update isn't a Yjs update.")
 }
 
-// attachment is an attachment of a collaborative document that a save
-// stored: its path, and the URL that shows it, the file's public URL or, on
-// a private disk, a signed URL that expires, empty without one.
-type attachment struct {
-	path string
-	url  string
-}
-
-// attachedDocuments is what a save of a record settles in its
-// collaborative documents' drafts: the record's primary key, whose
-// documents hold their uploads, the attachments that the save stored, by
-// field and then by token, and the uploads that they were, by token, which
-// wait until the drafts hold their stored paths.
-type attachedDocuments struct {
-	key       string
-	documents map[string]map[string]attachment
-	waiting   map[string]storedFile
-}
-
-// attachedKey is the context key of the attachments that a save settles.
-type attachedKey struct{}
-
 // uploadDocument returns the primary key of the record whose collaborative
 // document an upload for field is, "" for any other upload: the document of
 // a record's collaborative editor holds its uploads, which any of its
@@ -485,38 +463,6 @@ func (p *Panel[U]) uploadDocument(r *web.Request, sent uploadRequest, field bind
 	return document.Key, err
 }
 
-// holds reports whether the save may take token: one that the
-// collaborative document of the record that it saves holds, or else one
-// that its session uploaded.
-func (s *settling) holds(token files.Token) bool {
-	if token.Document != "" {
-		return s.attached != nil && s.attached.key != "" && token.Document == s.attached.key
-	}
-
-	return s.session != "" && token.Session == s.session
-}
-
-// attach records the upload that id stood for, which the save stored at
-// destination, when the collaborative document of the field at path holds
-// it, with the URL that shows it.
-func (s *settling) attach(upload *files.Upload, path, id, destination string) {
-	token, ok := files.Read(s.req, id)
-	if !ok || token.Document == "" || s.attached == nil || token.Document != s.attached.key {
-		return
-	}
-	stored := attachment{path: destination}
-	if url, err := upload.Storage.URL(s.req, destination); err == nil {
-		stored.url = url
-	}
-	if s.attached.documents == nil {
-		s.attached.documents = map[string]map[string]attachment{}
-	}
-	if s.attached.documents[path] == nil {
-		s.attached.documents[path] = map[string]attachment{}
-	}
-	s.attached.documents[path][id] = stored
-}
-
 // settleAttachments puts the attachments that a save of the record of the
 // resource slug stored in its collaborative fields' drafts: each image that
 // holds one of their tokens holds its path and its URL instead, and the
@@ -526,11 +472,11 @@ func (s *settling) attach(upload *files.Upload, path, id, destination string) {
 // draft that can't be settled, as when its store fails or other updates
 // keep overtaking it, is reported, as the save stands, and its uploads stay
 // with it, so that the next save takes its tokens again.
-func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached *attachedDocuments) {
+func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached *upload.Attached) {
 	unsettled := map[string]bool{}
-	if p.collaboration.drafts != nil && attached.key != "" {
-		for field, attachments := range attached.documents {
-			document := Document{Panel: p.path, Resource: slug, Key: attached.key, Field: field}
+	if p.collaboration.drafts != nil && attached.Key != "" {
+		for field, attachments := range attached.Documents {
+			document := Document{Panel: p.path, Resource: slug, Key: attached.Key, Field: field}
 			update, err := settleDraft(ctx, p.collaboration.drafts, document, attachments)
 			switch {
 			case err != nil:
@@ -543,9 +489,9 @@ func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached 
 			}
 		}
 	}
-	for token, upload := range attached.waiting {
+	for token, waiting := range attached.Waiting {
 		if !unsettled[token] {
-			deleteAll(ctx, []storedFile{upload})
+			upload.DeleteAll(ctx, []upload.File{waiting})
 		}
 	}
 }
@@ -553,7 +499,7 @@ func (p *Panel[U]) settleAttachments(ctx context.Context, slug string, attached 
 // settleDraft puts attachments in the document's draft, again over a draft
 // that another update changed since it was read, and returns the update that
 // did it: none when the draft is gone or holds none of their tokens.
-func settleDraft(ctx context.Context, drafts CollaborationDraftStore, document Document, attachments map[string]attachment) ([]byte, error) {
+func settleDraft(ctx context.Context, drafts CollaborationDraftStore, document Document, attachments map[string]upload.Attachment) ([]byte, error) {
 	for range mergeAttempts {
 		draft, err := drafts.Find(ctx, document)
 		if err != nil || draft == nil {
@@ -583,7 +529,7 @@ func settleDraft(ctx context.Context, drafts CollaborationDraftStore, document D
 // state whose id is the token of one of attachments hold the attachment's
 // path in its id, and its URL in its src, or no src without one: none when
 // no image holds one of the tokens.
-func settledImages(state []byte, attachments map[string]attachment) ([]byte, error) {
+func settledImages(state []byte, attachments map[string]upload.Attachment) ([]byte, error) {
 	doc := crdt.New()
 	if err := crdt.ApplyUpdateV1(doc, state, nil); err != nil {
 		return nil, err
@@ -602,9 +548,9 @@ func settledImages(state []byte, attachments map[string]attachment) ([]byte, err
 				continue
 			}
 			settled = true
-			image.SetAttribute(txn, "id", stored.path)
-			if stored.url != "" {
-				image.SetAttribute(txn, "src", stored.url)
+			image.SetAttribute(txn, "id", stored.Path)
+			if stored.URL != "" {
+				image.SetAttribute(txn, "src", stored.URL)
 			} else {
 				image.DeleteAttribute(txn, "src")
 			}

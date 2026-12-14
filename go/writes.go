@@ -24,6 +24,7 @@ import (
 
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -60,7 +61,7 @@ func (r *Resource[M, U]) Store(req *web.Request) (any, error) {
 	}
 
 	var record any
-	err := inWriteTransaction(req, func(ctx context.Context) error {
+	err := upload.InWriteTransaction(req, func(ctx context.Context) error {
 		var err error
 		record, err = r.store(req.WithContext(ctx))
 		return err
@@ -80,7 +81,7 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = stored.settle(req, err) }()
+	defer func() { err = stored.Settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -114,10 +115,10 @@ func (r *Resource[M, U]) store(req *web.Request) (_ any, err error) {
 		if err := model.Create(req, record); err != nil {
 			return nil, err
 		}
-		stored.hold(req)
+		stored.Hold(req)
 	} else {
 		// A replaced create may write before it fails.
-		stored.hold(req)
+		stored.Hold(req)
 		created, err := r.createRecord(req, record)
 		if err != nil {
 			return nil, err
@@ -208,7 +209,7 @@ func (r *Resource[M, U]) Update(req *web.Request, record any) error {
 		return r.update(req, record.(*M))
 	}
 
-	return inWriteTransaction(req, func(ctx context.Context) error {
+	return upload.InWriteTransaction(req, func(ctx context.Context) error {
 		req := req.WithContext(ctx)
 		if !locks {
 			return r.update(req, record.(*M))
@@ -280,7 +281,7 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = stored.settle(req, err) }()
+	defer func() { err = stored.Settle(req, err) }()
 	if r.mutateBeforeSave != nil {
 		data, values := r.formData(&written, schema.OperationEdit)
 		if err := r.mutateBeforeSave(req, data, record); err != nil {
@@ -323,7 +324,7 @@ func (r *Resource[M, U]) update(req *web.Request, record *M) (err error) {
 	if err := r.save(req, record, values); err != nil {
 		return err
 	}
-	stored.hold(req)
+	stored.Hold(req)
 	if r.afterSave != nil {
 		if err := r.afterSave(req, record); err != nil {
 			return err

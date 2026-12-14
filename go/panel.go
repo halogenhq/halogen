@@ -18,6 +18,7 @@ import (
 
 	factors "halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/layout"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/savedviews"
@@ -310,7 +311,7 @@ func (p *Panel[U]) Register(app *laravel.Registrar) error {
 		app.Listeners(append(p.recordListeners(), p.importListeners()...)...)
 	}
 	app.Views(p.viewNamespace(), files)
-	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": shellOf} })
+	app.ViewFuncs(func(context.Context) template.FuncMap { return template.FuncMap{"halogenShell": layout.Of} })
 	app.Middleware(func(m *laravel.Middleware) { p.web = m })
 	app.Bare(func(route *routing.Router, _ *config.Config) { p.routes(route) })
 	p.listenForActivity(app)

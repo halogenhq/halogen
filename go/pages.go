@@ -22,6 +22,8 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/bundle"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/widgets"
 )
@@ -780,8 +782,8 @@ func (pg *resourcePages[U]) update(r *web.Request) *web.Response {
 	if _, ok := precognitionOf(r); ok {
 		return validateOnly(r, writes, func(r *web.Request) error { return writes.Update(r, record) })
 	}
-	attached := &attachedDocuments{}
-	r = r.WithContext(context.WithValue(r.Context(), attachedKey{}, attached))
+	ctx, attached := upload.WithAttached(r.Context())
+	r = r.WithContext(ctx)
 	err = trace.write(pg.withEditWrite(r), func(r *web.Request) error {
 		return pg.transaction(r, func(r *web.Request) error { return writes.Update(r, record) })
 	})
@@ -863,7 +865,7 @@ func (pg *resourcePages[U]) transaction(r *web.Request, write func(r *web.Reques
 		return write(r)
 	}
 
-	return inWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
+	return upload.InWriteTransaction(r, func(ctx context.Context) error { return write(r.WithContext(ctx)) })
 }
 
 // schemaProp returns the resource's schema as the user sees it as a once
@@ -975,7 +977,7 @@ func (p *Panel[U]) onceSchema(declared schema.Resource) (*inertia.Prop, error) {
 		return nil, err
 	}
 
-	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + contentHash(encoded)), nil
+	return inertia.Once(declared).As("halogen.schema." + declared.Slug + "." + bundle.ContentHash(encoded)), nil
 }
 
 // writes returns the resource's writes when the user may do ability with

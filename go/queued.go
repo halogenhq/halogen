@@ -26,6 +26,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -147,7 +148,7 @@ func isQueued(action *bind.Action) bool {
 // queuedProblem returns why action can't run on the queue in place, or "".
 // A job has no session, which the uploads of a modal belong to.
 func queuedProblem(action *bind.Action) string {
-	if isQueued(action) && slices.ContainsFunc(action.Inputs, takesUploads) {
+	if isQueued(action) && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 		return "which runs on the queue, whose jobs have no session for the files that its modal uploads: drop its Queued or its file fields"
 	}
 

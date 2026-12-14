@@ -29,6 +29,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/safeurl"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -471,7 +472,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 	var result *bind.Result
 	handle := func(r *web.Request, current any) error {
 		// The action may write the stored files before it fails.
-		stored.hold(r)
+		stored.Hold(r)
 		var err error
 		before := snapshotOf(pg.resource, current)
 		if result, err = action.Handle(r, current, input); err != nil {
@@ -482,7 +483,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 	if action.Downloads {
 		current := record
 		if requiresVersion(action) {
-			err = inWriteTransaction(r, func(ctx context.Context) error {
+			err = upload.InWriteTransaction(r, func(ctx context.Context) error {
 				var err error
 				current, err = pg.current(r.WithContext(ctx), action, record, r.URL.Query())
 				return err
@@ -500,7 +501,7 @@ func (pg *resourcePages[U]) run(r *web.Request, action *bind.Action, key string,
 			return handle(r, current)
 		})
 	}
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return nil, pg.actionFailed(r, err)
 	}
 
@@ -663,9 +664,9 @@ func (pg *resourcePages[U]) resourceAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	// The action may write the stored files before it fails.
-	stored.hold(r)
+	stored.Hold(r)
 	result, err := action.Handle(r, nil, input)
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 
@@ -729,7 +730,7 @@ func (pg *resourcePages[U]) runTransaction(r *web.Request, locks bool, run func(
 		return pg.transaction(r, run)
 	}
 
-	return inWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return upload.InWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }
 
 // current returns the record that a run of action runs on: record, or for
@@ -1004,10 +1005,10 @@ func (pg *resourcePages[U]) runAtomic(r *web.Request, trace trace, action *bind.
 	outcomes := make([]schema.RecordOutcome, 0, len(keys))
 	failed := ""
 	err := trace.write(r, func(r *web.Request) error {
-		return inWriteTransaction(r, func(ctx context.Context) error {
+		return upload.InWriteTransaction(r, func(ctx context.Context) error {
 			run := r.WithContext(ctx)
 			for _, key := range keys {
-				err := inWriteTransaction(run, func(ctx context.Context) error {
+				err := upload.InWriteTransaction(run, func(ctx context.Context) error {
 					return pg.runOn(run.WithContext(ctx), action, key, versions, input)
 				})
 				outcome := pg.outcomeOf(run, key, err)

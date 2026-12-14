@@ -29,6 +29,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -458,14 +459,14 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 	}
 	switch {
 	case row != nil:
-		err = inWriteTransaction(ctx, func(ctx context.Context) error {
+		err = upload.InWriteTransaction(ctx, func(ctx context.Context) error {
 			if err := write(ctx); err != nil {
 				return err
 			}
 			return db.Table(importedRowsTable).Insert(ctx, db.Values{"import_id": row.importID, "line": row.line})
 		})
 	case r.databaseTransactions(p.databaseTransactions):
-		err = inWriteTransaction(ctx, write)
+		err = upload.InWriteTransaction(ctx, write)
 	default:
 		err = write(ctx)
 	}

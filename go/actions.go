@@ -15,6 +15,7 @@ import (
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -278,7 +279,7 @@ func keyBindingClashes(page string, actions []schema.Action, taken map[string]st
 // uploadProblem says why action's modal can't upload files, or "" when it
 // can: a bulk run takes no uploads, only a record or header action's does.
 func uploadProblem(action *bind.Action) string {
-	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, takesUploads) {
+	if action.Kind == bind.ActionBulk && slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 		return "whose modal uploads files: a bulk action takes no uploads, only a record or header action does"
 	}
 
@@ -296,7 +297,7 @@ func (r *Resource[M, U]) managedProblems() error {
 			if action.Builtin == bind.BuiltinReplicate {
 				problems = append(problems, errors.New("its rows hold the Replicate action, which copies a record through its resource's create: show it on the related resource's own pages"))
 			}
-			if slices.ContainsFunc(action.Inputs, takesUploads) {
+			if slices.ContainsFunc(action.Inputs, upload.TakesUploads) {
 				problems = append(problems, fmt.Errorf("its %s action's modal uploads files, which a relation manager's actions take none of: run it from the related resource's own pages", action.Schema.Name))
 			}
 		}

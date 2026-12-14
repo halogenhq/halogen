@@ -13,6 +13,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -78,7 +80,7 @@ func (r *Resource[M, U]) reorder(req *web.Request) (bool, error) {
 	}
 	keys := input.Keys
 	changed := false
-	err = inWriteTransaction(req, func(ctx context.Context) error {
+	err = upload.InWriteTransaction(req, func(ctx context.Context) error {
 		found, err := r.scoped(ctx).WhereIn(r.routeKey, keys).LockForUpdate().Get(ctx)
 		if err != nil {
 			return err

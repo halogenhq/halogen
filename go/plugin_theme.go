@@ -3,15 +3,15 @@ package halogen
 import (
 	"fmt"
 	"io/fs"
-	"runtime"
 	"slices"
 	"strings"
-	"weak"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/view"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/assets"
+	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -89,9 +89,9 @@ func (p *Panel[U]) themeProblems() []error {
 	var problems []error
 	for _, theme := range p.presets {
 		switch {
-		case !IsPlainName(theme.id) || theme.id == "halogen" || strings.HasPrefix(theme.id, "halogen-"):
+		case !bundle.IsPlainName(theme.id) || theme.id == "halogen" || strings.HasPrefix(theme.id, "halogen-"):
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %q isn't a plain name of its own, such as soft-theme: name it after its module, outside Halogen's halogen and its renderers' halogen-<id>", p.id, theme.id))
-		case theme.files == nil || !hasFile(theme.files, themeStylesheet):
+		case theme.files == nil || !bundle.HasFile(theme.files, themeStylesheet):
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s has no %s among its files: embed the directory that holds it", p.id, theme.id, themeStylesheet))
 		case slices.ContainsFunc(p.look.modules, func(module *AssetModule) bool { return module.isEmbedded() && module.namespace == theme.id }):
 			problems = append(problems, fmt.Errorf("halogen: the %s panel's theme %s takes the namespace of an asset module: give one of them another", p.id, theme.id))
@@ -113,14 +113,8 @@ func (p *Panel[U]) registerThemes(app *laravel.Registrar) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("halogen: the %s panel's theme %s: %w", p.id, theme.id, err)
 		}
-		hashes = append(hashes, contentHash(content))
-		key := servedNamespace{app: weak.Make(app), namespace: theme.id}
-		if owner, taken := servedNamespaces.LoadOrStore(key, "theme"); !taken || owner != "theme" {
-			if !taken {
-				runtime.AddCleanup(app, func(key servedNamespace) { servedNamespaces.Delete(key) }, key)
-			}
-			app.Assets(theme.id, theme.files)
-		}
+		hashes = append(hashes, bundle.ContentHash(content))
+		assets.Serve(app, theme.id, "theme", theme.files)
 		if theme.colors != nil {
 			colors = append(colors, theme.colors)
 		}

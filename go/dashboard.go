@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/grid"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -281,7 +282,7 @@ func (d *Dashboard[U, F]) boot() error {
 				problems = append(problems, fmt.Errorf("its filters can't have the unique rule of %s, which needs a table", input.Field.Column))
 			case input.StateUpdated != nil:
 				problems = append(problems, fmt.Errorf("its filters can't have the AfterStateUpdated of %s, which only a resource's form runs", input.Field.Column))
-			case takesUploads(input):
+			case upload.TakesUploads(input):
 				problems = append(problems, fmt.Errorf("its filters can't upload files, as %s does", input.Field.Column))
 			}
 		}
@@ -690,9 +691,9 @@ func (d *Dashboard[U, F]) runAction(r *web.Request, panel *Panel[U]) *web.Respon
 		return web.Fail(err)
 	}
 	// The action may write the stored files before it fails.
-	stored.hold(r)
+	stored.Hold(r)
 	result, err := action.Handle(r, nil, input)
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return pg.actionFailed(r, err)
 	}
 

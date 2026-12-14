@@ -16,6 +16,7 @@ import (
 
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/bundle"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/navigation"
 	"halogenhq.dev/halogen/schema"
@@ -447,7 +448,7 @@ func (p *Panel[U]) navigationKey(r *web.Request, user *U, catalog string) (strin
 		return "", err
 	}
 
-	return contentHash(parts), nil
+	return bundle.ContentHash(parts), nil
 }
 
 // propsOf returns panel as props, whose members the panel's once props join.

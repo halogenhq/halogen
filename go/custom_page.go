@@ -19,6 +19,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -542,11 +543,11 @@ func runHeaderAction[U auth.Authenticatable](p *Panel[U], r *web.Request, bound 
 	var result *bind.Result
 	err = inPanelTransaction(p, r, func(r *web.Request) error {
 		// The action may write the stored files before it fails.
-		stored.hold(r)
+		stored.Hold(r)
 		result, err = action.Handle(r, nil, input)
 		return err
 	})
-	if err = stored.settle(r, err); err != nil {
+	if err = stored.Settle(r, err); err != nil {
 		return pages.actionFailed(r, err)
 	}
 
@@ -586,5 +587,5 @@ func inPanelTransaction[U auth.Authenticatable](p *Panel[U], r *web.Request, run
 		return run(r)
 	}
 
-	return inWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
+	return upload.InWriteTransaction(r, func(ctx context.Context) error { return run(r.WithContext(ctx)) })
 }

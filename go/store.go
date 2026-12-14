@@ -262,7 +262,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = uploads.settle(req, err) }()
+	defer func() { err = uploads.Settle(req, err) }()
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
@@ -287,7 +287,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if record == nil {
 		return nil, fmt.Errorf("halogen: the %s resource's store created no record", r.labels.Slug)
 	}
-	uploads.hold(req)
+	uploads.Hold(req)
 	if r.afterCreate != nil {
 		if err := r.afterCreate(req, record); err != nil {
 			return nil, err
@@ -340,7 +340,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = uploads.settle(req, err) }()
+	defer func() { err = uploads.Settle(req, err) }()
 	data, values := r.formData(&written, schema.OperationEdit)
 	if r.mutateBeforeSave != nil {
 		if err := r.mutateBeforeSave(req, data, stored); err != nil {
@@ -373,7 +373,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 	if saved.Stale {
 		return r.storedConflict(req, saved.Record)
 	}
-	uploads.hold(req)
+	uploads.Hold(req)
 	*stored = *saved.Record
 	if r.afterSave != nil {
 		if err := r.afterSave(req, stored); err != nil {

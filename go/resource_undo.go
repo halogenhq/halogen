@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -248,9 +249,9 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 		return web.NoContent()
 	}
 	var restored, kept, refused int
-	err = inWriteTransaction(r, func(ctx context.Context) error {
+	err = upload.InWriteTransaction(r, func(ctx context.Context) error {
 		for _, patch := range pending.Records {
-			err := inWriteTransaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
+			err := upload.InWriteTransaction(ctx, func(ctx context.Context) error { return pg.putBack(ctx, patch) })
 			switch {
 			case err == nil:
 				restored++

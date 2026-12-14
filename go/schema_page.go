@@ -24,6 +24,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/internal/validate"
 	"halogenhq.dev/halogen/schema"
 )
@@ -463,7 +464,7 @@ func (pg *Page[D, U]) show(p *Panel[U], r *web.Request) *web.Response {
 		if err := pg.showEntries(r, data, record, props.EntryURLs, pg.operation(true, denial == nil)); err != nil {
 			return web.Fail(err)
 		}
-		if props.FileURLs, err = fileURLsOf(r, pg.inputs, record, true); err != nil {
+		if props.FileURLs, err = upload.FileURLs(r, pg.inputs, record, true); err != nil {
 			return web.Fail(err)
 		}
 		if pg.versions != nil && *page.HasSubmit {
@@ -638,18 +639,18 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 				return err
 			}
 		}
-		names := func(column string) (bind.Input, bool) { return inputAt(pg.inputs, column, operation) }
-		settled, _, err := storeForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
+		names := func(column string) (bind.Input, bool) { return upload.InputAt(pg.inputs, column, operation) }
+		settled, _, err := upload.StoreForm(r, files.PageTarget(pagePath(r, pg.path())), pg.inputs, names, reflect.ValueOf(&input), stored)
 		if err != nil {
 			return err
 		}
 		// The submit may write the stored files before it fails.
-		settled.hold(r)
+		settled.Hold(r)
 		notification, err = pg.submit(r, auth.User[U](r), input)
-		return settled.settle(r, err)
+		return settled.Settle(r, err)
 	}
 	if p.databaseTransactions || versioned && pg.versions.inDatabase(r) {
-		err = inWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
+		err = upload.InWriteTransaction(r, func(ctx context.Context) error { return submit(r.WithContext(ctx)) })
 	} else {
 		err = submit(r)
 	}
@@ -716,7 +717,7 @@ func (pg *Page[D, U]) uploadField(ctx context.Context, path string) (bind.Input,
 		return bind.Input{}, err
 	}
 
-	return uploadFieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
+	return upload.FieldAt(ctx, pg.inputs, path, pg.operation(data != nil, true))
 }
 
 // throttledToast sends the toast of a request over its limit, which tells
