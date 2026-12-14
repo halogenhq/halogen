@@ -714,13 +714,13 @@ async fn make_halogen_exporter_and_importer_add_to_a_resource() {
 /// writing into the skeleton that `Skeleton::new("tables")` makes.
 fn with_tables() -> Application {
     let base = std::env::temp_dir().join(format!("halogen-skeleton-tables-{}", std::process::id()));
-    for file in [
-        "public/build/halogen-extensions/extensions.js",
-        "public/build/halogen-extensions/manifest.json",
-        "public/build/halogen/theme.css",
-    ] {
-        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(file);
-        let target = base.join(file);
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    // The asset module's chunks too, since the panel refuses a manifest that lists a chunk that isn't there.
+    let extensions = fs::read_dir(root.join("public/build/halogen-extensions"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path());
+    for source in extensions.chain([root.join("public/build/halogen/theme.css")]) {
+        let target = base.join(source.strip_prefix(&root).unwrap());
         fs::create_dir_all(target.parent().unwrap()).unwrap();
         fs::copy(source, target).unwrap();
     }
