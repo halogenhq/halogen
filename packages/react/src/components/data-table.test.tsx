@@ -1519,6 +1519,31 @@ describe('the list’s quiet chrome', () => {
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('h-control-sm');
     });
 
+    // P72: the control surface's foreground made Next read as heavy as the current page beside the muted page links.
+    it("keeps the pager's buttons in its muted text, so that the current page alone reads in the foreground", () => {
+        const link = (page: number | null) => ({ url: null, label: String(page), page, active: page === 2 });
+        renderTable(undefined, { extremePaginationLinks: true }, {
+            records: {
+                ...records,
+                current_page: 2,
+                total: 30,
+                last_page: 3,
+                links: [link(null), link(1), link(2), link(3), link(null)],
+            },
+        } as unknown as Partial<ComponentProps<typeof DataTable>>);
+        const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
+        const buttons = within(pager).getAllByRole('button');
+        expect(buttons.length).toBeGreaterThan(5);
+        for (const button of buttons) {
+            const current = button.getAttribute('aria-current') === 'page';
+            expect(classes(button).includes('text-foreground'), button.textContent || button.ariaLabel || '').toBe(
+                current,
+            );
+        }
+        expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('text-muted-foreground');
+        expect(pager.closest('.text-muted-foreground')).not.toBeNull();
+    });
+
     // P72 audits 2 and 18: the list's fields take the card in light mode, as the outline buttons beside them do, and
     // show the surface under them in dark mode, as a form's do, without the registry's translucent grey fill.
     it('draws the searches and the per-page select on the card, and on the surface under them in dark mode', () => {
