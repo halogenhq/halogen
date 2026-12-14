@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // replicates is a resource that copies a record through its create, as the
@@ -60,14 +61,14 @@ func (r *Resource[M, U]) replicate(req *web.Request, action *bind.Action, record
 	copied := *source
 	var inputs []bind.Input
 	for _, input := range r.inputs {
-		if input.Writes(OperationCreate) && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
+		if input.Writes(schema.OperationCreate) && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)
 		}
 	}
 	copyValue := reflect.ValueOf(&copied).Elem()
 	if mutate, ok := action.Mutate.(func(*FormData[M], *M)); ok {
 		data := newFormData(&copied, inputs, func(column string) (bind.Input, bool) {
-			input, ok := r.input(column, OperationCreate)
+			input, ok := r.input(column, schema.OperationCreate)
 			return input, ok && input.Link == nil
 		})
 		mutate(data, source)

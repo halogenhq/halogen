@@ -20,7 +20,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
@@ -34,7 +33,7 @@ import (
 type carrier = form.Entry
 
 // operations is the pages that an entry shows on, or not.
-var operations = []halogen.Operation{halogen.OperationCreate, halogen.OperationEdit, halogen.OperationView}
+var operations = []schema.Operation{schema.OperationCreate, schema.OperationEdit, schema.OperationView}
 
 // source is where an entry's value comes from.
 type source int
@@ -72,8 +71,8 @@ type entry[C any] struct {
 	labelKey        *i18n.Label
 	hiddenLabel     bool
 	inlineLabel     bool
-	hiddenOn        []halogen.Operation
-	visibleOn       []halogen.Operation
+	hiddenOn        []schema.Operation
+	visibleOn       []schema.Operation
 	visibleFor      func(ctx context.Context) (bool, error)
 	visible         func(record any) bool
 	visibleModel    reflect.Type
@@ -148,14 +147,14 @@ func (e *entry[C]) InlineLabel() C {
 }
 
 // HiddenOn leaves the entry out of the pages of operations.
-func (e *entry[C]) HiddenOn(operations ...halogen.Operation) C {
+func (e *entry[C]) HiddenOn(operations ...schema.Operation) C {
 	e.hiddenOn = append(e.hiddenOn, operations...)
 
 	return e.self
 }
 
 // VisibleOn shows the entry only on the pages of operations.
-func (e *entry[C]) VisibleOn(operations ...halogen.Operation) C {
+func (e *entry[C]) VisibleOn(operations ...schema.Operation) C {
 	e.visibleOn = append(e.visibleOn, operations...)
 
 	return e.self

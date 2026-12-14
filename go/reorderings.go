@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+	"halogenhq.dev/halogen/schema"
 )
 
 // reorderHooks are the hooks that run around a reorder, over the records
@@ -180,7 +181,7 @@ func (pg *resourcePages[U]) reorderings(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if changed {
-		if err := NewNotification(pg.panel.trans(r, "table.reorder.changed", nil)).Status(StatusDanger).Send(r); err != nil {
+		if err := NewNotification(pg.panel.trans(r, "table.reorder.changed", nil)).Status(schema.StatusDanger).Send(r); err != nil {
 			return web.Fail(fmt.Errorf("halogen: the reorder's toast: %w", err))
 		}
 	}

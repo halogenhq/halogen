@@ -167,7 +167,7 @@ func (d *Definition[M, I]) RateLimit(limit rate.Limit) *Definition[M, I] {
 //	d.RateLimit(rate.PerDay(3)).RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
 //		return halogen.NewNotification("Three test emails a day").
 //			Body(fmt.Sprintf("Send the next one in %d hours.", int(math.Ceil(wait.Hours())))).
-//			Status(halogen.StatusWarning)
+//			Status(schema.StatusWarning)
 //	})
 func (d *Definition[M, I]) RateLimitedNotificationFunc(notification func(wait time.Duration) *halogen.Notification) *Definition[M, I] {
 	d.rateLimited = notification

@@ -19,7 +19,7 @@ import (
 // captcha's token, or struct{} for nothing:
 //
 //	halogen.NewAccountPage[struct{}]().Form(func(*struct{}) *form.Form {
-//		return form.New(form.NewCallout("For The Forge's staff").Status(halogen.StatusInfo))
+//		return form.New(form.NewCallout("For The Forge's staff").Status(schema.StatusInfo))
 //	})
 type AccountPage[D any] struct {
 	form         func(probe *bind.Probe, p *D) (bind.Form, error)

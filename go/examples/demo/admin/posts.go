@@ -115,7 +115,7 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				// leave the writing column a readable measure.
 				form.NewFlex().From(schema.ContainerSize3XL).Schema(
 					form.NewSection("Content").Schema(
-						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(halogen.OperationCreate).ReadOnly(),
+						form.NewSelect(&p.UserID).Relationship(&p.User, "name").Label("Author").HiddenOn(schema.OperationCreate).ReadOnly(),
 						form.NewTextInput(&p.Title).Required().MaxLength(255).Autofocus(),
 						form.NewGrid().Schema(
 							form.NewToggleButtons(&p.Stage).
@@ -187,8 +187,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 							MinValue(0).
 							HelperText("What the magazine pays a freelance writer.").
 							VisibleFor(policies.ViewFee),
-						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(halogen.OperationCreate),
-						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(halogen.OperationCreate),
+						entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime().HiddenOn(schema.OperationCreate),
+						entries.NewComputedTextEntry("word_count", words).Label("Words").HiddenOn(schema.OperationCreate),
 					),
 					form.NewGroup().WithoutGrow().Schema(
 						form.NewSection("Publishing").
@@ -415,7 +415,7 @@ func savedPost(ctx context.Context, posts *halogen.Resource[models.Post, models.
 	if post.Published {
 		body = post.Title + " is live: readers see this version now."
 	}
-	toast := halogen.NewNotification("Post saved").Status(halogen.StatusSuccess).Body(body)
+	toast := halogen.NewNotification("Post saved").Status(schema.StatusSuccess).Body(body)
 	if view, err := posts.ViewURL(ctx, post); err == nil {
 		toast.Actions(halogen.NewNotificationAction("View").URL(view))
 	}
@@ -563,7 +563,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 		if err != nil {
 			return nil, err
 		}
-		published.Status(halogen.StatusSuccess).Icon("send")
+		published.Status(schema.StatusSuccess).Icon("send")
 		if err := published.SendToDatabase(ctx, author); err != nil {
 			return nil, err
 		}
@@ -577,7 +577,7 @@ func (p Publish) Handle(ctx context.Context, post *models.Post, user *models.Use
 	}
 
 	return action.Notify(halogen.NewNotification("Published.").
-		Status(halogen.StatusSuccess).
+		Status(schema.StatusSuccess).
 		Body(post.Title).
 		Persistent().
 		Actions(halogen.NewNotificationAction("View post").URL(view))), nil
@@ -593,7 +593,7 @@ func openThePost(ctx context.Context, posts *halogen.Resource[models.Post, model
 
 	return notification.
 		Body(post.Title).
-		Status(halogen.StatusInfo).
+		Status(schema.StatusInfo).
 		Icon("newspaper").
 		Actions(halogen.NewNotificationAction("Open the post").URL(edit).MarkAsRead()), nil
 }

@@ -16,10 +16,10 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // meetup is a meetup's columns that the pickers and the slider write.
@@ -112,7 +112,7 @@ func meetupErrors(t *testing.T, build func(m *meetup) *form.Form, body string) m
 	scratch := reflect.ValueOf(new(meetup))
 	var rules []validation.FieldRules
 	for _, input := range bound.Inputs {
-		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: input.RulesOn(halogen.OperationCreate, false), label: input.Attribute})
+		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: input.RulesOn(schema.OperationCreate, false), label: input.Attribute})
 	}
 	request := httptest.NewRequest("POST", "/meetups", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -175,7 +175,7 @@ func TestAPickersSecondsFollowThePanelUnlessItOrItsStepsSay(t *testing.T) {
 			form.NewDateTimePicker(&m.StartsAt),
 			form.NewDateTimePicker(&m.EndsAt).Seconds(),
 			form.NewDateTimePicker(&m.DoorsAt).MinutesStep(15),
-			form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).Label("When").HiddenOn(halogen.OperationCreate, halogen.OperationEdit),
+			form.NewDateRangePicker(&m.StartsAt, &m.EndsAt).Label("When").HiddenOn(schema.OperationCreate, schema.OperationEdit),
 		)
 	})
 	withoutSeconds := bind.WithFormDefaults(context.Background(), bind.FormDefaults{WithoutSeconds: true})

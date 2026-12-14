@@ -7,7 +7,6 @@ import (
 
 	"go.laravel.com/db"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest"
@@ -84,9 +83,9 @@ func richEditor(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("the full toolbar", halogen.OperationEdit, full, map[string]any{"content": "<p>Rust in <strong>production</strong>.</p>"},
+		formCase("the full toolbar", schema.OperationEdit, full, map[string]any{"content": "<p>Rust in <strong>production</strong>.</p>"},
 			role("textbox", "Content"), roleNamed("button", "forms.fields.editor.bold")),
-		formCase("a toolbar of its own, without links", halogen.OperationCreate, own, map[string]any{},
+		formCase("a toolbar of its own, without links", schema.OperationCreate, own, map[string]any{},
 			role("textbox", "Excerpt"), roleNamed("button", "forms.fields.editor.bold")),
 	}
 }
@@ -106,7 +105,7 @@ func richEditorTools(t testing.TB) []any {
 			MaxHeight("40rem"))
 	})
 
-	return []any{formCase("dropdowns, colors, tables and sections, with a floating toolbar in tables", halogen.OperationEdit, tools, map[string]any{
+	return []any{formCase("dropdowns, colors, tables and sections, with a floating toolbar in tables", schema.OperationEdit, tools, map[string]any{
 		"content": `<h2>Benchmarks</h2><table><tbody><tr><th><p>Crate</p></th><th><p>Requests/s</p></th></tr><tr><td><p>axum</p></td><td><p>210k</p></td></tr></tbody></table><details><summary>Why Rust?</summary><div data-type="detailsContent"><p>Speed and safety.</p></div></details>`,
 	}, role("textbox", "Content"), role("button", "Heading"), roleNamed("button", "forms.fields.editor.text_color"), roleNamed("button", "forms.fields.editor.table"))}
 }
@@ -126,7 +125,7 @@ func richEditorContent(t testing.TB) []any {
 			MergeTags(schema.MergeTag{Name: "first_name", Label: "First name"}))
 	})
 
-	return []any{formCase("custom blocks, mentions and merge tags", halogen.OperationEdit, content, map[string]any{
+	return []any{formCase("custom blocks, mentions and merge tags", schema.OperationEdit, content, map[string]any{
 		"content": `<p>Hi <span data-type="mergeTag" data-id="first_name">{{ First name }}</span>, ask <span data-type="mention" data-id="1" data-label="Ann" data-mention-suggestion-char="@">@Ann</span>.</p>`,
 	}, role("textbox", "Content"), roleNamed("button", "forms.fields.editor.custom_blocks"), roleNamed("button", "forms.fields.editor.merge_tags"))}
 }
@@ -140,9 +139,9 @@ func markdownEditor(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("the full toolbar", halogen.OperationEdit, full, map[string]any{"body": "Great **post**."},
+		formCase("the full toolbar", schema.OperationEdit, full, map[string]any{"body": "Great **post**."},
 			role("textbox", "Body"), roleNamed("button", "forms.fields.editor.bold")),
-		formCase("a toolbar of its own and a default", halogen.OperationCreate, own, map[string]any{},
+		formCase("a toolbar of its own and a default", schema.OperationCreate, own, map[string]any{},
 			role("textbox", "Body"), roleNamed("button", "forms.fields.editor.bold")),
 	}
 }
@@ -159,7 +158,7 @@ func markdownEditorAttachments(t testing.TB) []any {
 			MaxHeight("24rem"))
 	})
 
-	return []any{formCase("attached images and heights", halogen.OperationEdit, attached, map[string]any{
+	return []any{formCase("attached images and heights", schema.OperationEdit, attached, map[string]any{
 		"body": "See ![the error](https://forge.test/storage/comments/error.png).",
 	}, role("textbox", "Body"), roleNamed("button", "forms.fields.editor.attach_files"))}
 }
@@ -195,9 +194,9 @@ func repeater(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("items with their own form, labelled by a field, that can be cloned and collapsed", halogen.OperationEdit, cards, credits,
+		formCase("items with their own form, labelled by a field, that can be cloned and collapsed", schema.OperationEdit, cards, credits,
 			role("textbox", "Name"), role("combobox", "Role"), role("button", "Add a credit")),
-		formCase("items that can't be added, deleted or reordered, collapsed", halogen.OperationEdit, fixed, credits, text("Ada Lovelace")),
+		formCase("items that can't be added, deleted or reordered, collapsed", schema.OperationEdit, fixed, credits, text("Ada Lovelace")),
 	}
 }
 
@@ -231,10 +230,10 @@ func builder(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("blocks of two kinds, collapsed", halogen.OperationEdit, blocks,
+		formCase("blocks of two kinds, collapsed", schema.OperationEdit, blocks,
 			map[string]any{"blocks": []any{map[string]any{"type": "quote", "data": map[string]any{"text": "Ship it.", "source": nil}}}},
 			role("textbox", "Text"), role("button", "Add a block")),
-		formCase("blocks that can't be added, deleted or reordered", halogen.OperationEdit, fixed,
+		formCase("blocks that can't be added, deleted or reordered", schema.OperationEdit, fixed,
 			map[string]any{"blocks": []any{map[string]any{"type": "figure", "data": map[string]any{"caption": "The team at RustConf"}}}},
 			role("textbox", "Caption")),
 	}
@@ -267,13 +266,13 @@ func listItems(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("a block picker of icons in groups and columns, searchable, with one quote at most", halogen.OperationEdit, picker,
+		formCase("a block picker of icons in groups and columns, searchable, with one quote at most", schema.OperationEdit, picker,
 			map[string]any{"blocks": []any{map[string]any{"type": "quote", "data": map[string]any{"text": "Ship it."}}}},
 			role("textbox", "Text"), role("button", "Add a block")),
-		formCase("blocks that show a preview until the user edits them", halogen.OperationEdit, previews,
+		formCase("blocks that show a preview until the user edits them", schema.OperationEdit, previews,
 			map[string]any{"blocks": []any{map[string]any{"type": "figure", "data": map[string]any{"caption": "The team at RustConf"}}}},
 			text("The team at RustConf")),
-		formCase("items whose role options that another item chose can't be chosen", halogen.OperationEdit, siblings,
+		formCase("items whose role options that another item chose can't be chosen", schema.OperationEdit, siblings,
 			map[string]any{"credits": []any{map[string]any{"name": "Ada Lovelace", "role": "edit"}, map[string]any{"name": "Grace Hopper", "role": nil}}},
 			role("textbox", "Name"), role("combobox", "Role")),
 	}
@@ -344,21 +343,21 @@ func listModes(t testing.TB) []any {
 	})
 
 	return []any{
-		formCase("compact items in the rows of a table, under columns that head their fields", halogen.OperationEdit, table, credits,
+		formCase("compact items in the rows of a table, under columns that head their fields", schema.OperationEdit, table, credits,
 			role("columnheader", "Role"), role("button", "Reorder Grace Hopper"), role("textbox", "Name")),
-		clicking(formCase("numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own", halogen.OperationEdit, cards, credits,
+		clicking(formCase("numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own", schema.OperationEdit, cards, credits,
 			role("group", "2. Grace Hopper"), role("button", "Move 2. Grace Hopper up"), role("button", "Copy name"), role("alertdialog", "Delete 1. Ada Lovelace?")),
 			role("button", "Delete 1. Ada Lovelace")),
-		formCase("items of one field each, with a button between two that adds one there", halogen.OperationEdit, simple, credits,
+		formCase("items of one field each, with a button between two that adds one there", schema.OperationEdit, simple, credits,
 			role("group", "Ada Lovelace"), role("button", "Insert after Ada Lovelace")),
-		formCase("a new record that starts with two items", halogen.OperationCreate, started, map[string]any{}, role("group", "Item 2")),
-		formCase("blocks with a button between two, deleted once confirmed", halogen.OperationEdit, blocks,
+		formCase("a new record that starts with two items", schema.OperationCreate, started, map[string]any{}, role("group", "Item 2")),
+		formCase("blocks with a button between two, deleted once confirmed", schema.OperationEdit, blocks,
 			map[string]any{"blocks": []any{
 				map[string]any{"type": "quote", "data": map[string]any{"text": "Ship it."}},
 				map[string]any{"type": "quote", "data": map[string]any{"text": "Then fix it."}},
 			}},
 			role("button", "Reorder Quote 2"), role("button", "Move Quote 2 up"), role("button", "Insert after Quote 1")),
-		formCase("files and tags that the user reorders by handle and by buttons", halogen.OperationEdit, reordered,
+		formCase("files and tags that the user reorders by handle and by buttons", schema.OperationEdit, reordered,
 			map[string]any{"gallery": []any{"a.png", "b.png"}, "tags": []any{"rust", "web"}},
 			role("button", "Reorder b.png"), role("button", "Move b.png up"), role("button", "Reorder web"), role("button", "Move web back")),
 	}

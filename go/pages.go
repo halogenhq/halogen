@@ -612,7 +612,7 @@ func (pg *resourcePages[U]) show(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
-	if props.Heading, err = pg.recordHeading(r, OperationView, record); err != nil {
+	if props.Heading, err = pg.recordHeading(r, schema.OperationView, record); err != nil {
 		return web.Fail(err)
 	}
 	if err := pg.viewEntries(r, record, &props, lazy); err != nil {
@@ -710,7 +710,7 @@ func (pg *resourcePages[U]) edit(r *web.Request) *web.Response {
 		RelationManagers:         tabs,
 		RelationManagersCombined: pg.isCombined(),
 	}
-	if page.Heading, err = pg.recordHeading(r, OperationEdit, record); err != nil {
+	if page.Heading, err = pg.recordHeading(r, schema.OperationEdit, record); err != nil {
 		return web.Fail(err)
 	}
 	live, presence, err := pg.panel.liveRecord(r, pg.resource, record, attributes)
@@ -843,7 +843,7 @@ func (pg *resourcePages[U]) failed(r *web.Request, err error) *web.Response {
 		seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": seconds})).
-			Status(StatusDanger).
+			Status(schema.StatusDanger).
 			send(r)
 		return web.Back()
 	}
@@ -1086,7 +1086,7 @@ func (pg *resourcePages[U]) savedToast(r *web.Request, record any, created bool)
 		message = "resources.notifications.created"
 	}
 	labels := pg.resource.Labels().In(r)
-	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(StatusSuccess)
+	toast := NewNotification(upperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
 	if hooks != nil {
 		title, err := hooks.recordTitle(record)
 		if err != nil {

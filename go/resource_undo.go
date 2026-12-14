@@ -86,7 +86,7 @@ func keepUndo(ctx context.Context, key string, changes []FieldChange) error {
 func (r *Resource[M, U]) checksVersion() bool { return !r.withoutVersionCheck }
 
 func (pg *resourcePages[U]) deletedToast(r *web.Request, key string) error {
-	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(StatusSuccess)
+	toast := NewNotification(pg.panel.trans(r, "resources.deleted", nil)).Status(schema.StatusSuccess)
 	return pg.offerUndo(r, toast, []string{key}, true, pg.manager == nil)
 }
 
@@ -162,7 +162,7 @@ func sendOriginal(ctx context.Context, toast *Notification) error {
 
 func (pg *resourcePages[U]) sendUndo(r *web.Request, toast *Notification, name, label, location string) error {
 	if toast == nil {
-		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(StatusSuccess)
+		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(schema.StatusSuccess)
 	}
 	return toast.Persistent().Actions(NewNotificationAction(name).Label(label).RunURL(location).Close()).Send(r)
 }
@@ -267,11 +267,11 @@ func (pg *resourcePages[U]) undo(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	title, status := "actions.undo.undone", StatusSuccess
+	title, status := "actions.undo.undone", schema.StatusSuccess
 	if restored == 0 {
-		title, status = "actions.undo.nothing", StatusDanger
+		title, status = "actions.undo.nothing", schema.StatusDanger
 	} else if kept+refused > 0 {
-		status = StatusWarning
+		status = schema.StatusWarning
 	}
 	toast := NewNotification(pg.panel.trans(r, title, nil)).Status(status)
 	var lines []string

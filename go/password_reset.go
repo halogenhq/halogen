@@ -151,7 +151,7 @@ func (p *Panel[U]) sendResetLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	NewNotification(p.trans(r, "auth.password_reset.request.sent", nil)).Status(StatusSuccess).send(r)
+	NewNotification(p.trans(r, "auth.password_reset.request.sent", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()
 }
@@ -286,7 +286,7 @@ func (p *Panel[U]) resetPassword(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	dispatch(r, PasswordReset{Panel: p.path, Actor: (*user).AuthIdentifier(), IP: r.IP()})
-	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(StatusSuccess).send(r)
+	NewNotification(p.trans(r, "auth.password_reset.reset.done", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Redirect(p.loginURL(r))
 }

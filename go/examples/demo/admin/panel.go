@@ -77,7 +77,7 @@ func Panel() *halogen.Panel[models.User] {
 		Colors(halogen.NewColors().Primary("#1447e6")).
 		// The way home in the sidebar wears the anvil of the magazine's
 		// logo, in the line of the panel's other icons.
-		Icons(map[halogen.IconAlias]schema.Icon{halogen.IconAliasDashboardNavigationItem: "anvil"}).
+		Icons(map[schema.IconAlias]schema.Icon{schema.IconAliasDashboardNavigationItem: "anvil"}).
 		DatabaseTransactions().
 		// Browsers revalidate the panel's pages, and keep no copy of a
 		// staff member's.

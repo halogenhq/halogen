@@ -769,7 +769,7 @@ func (pg *resourcePages[U]) actionFailed(r *web.Request, err error) *web.Respons
 	if status < http.StatusBadRequest || status >= http.StatusInternalServerError || slices.Contains(kept, status) {
 		return web.Fail(err)
 	}
-	NewNotification(web.PublicMessage(r, err)).Status(StatusDanger).send(r)
+	NewNotification(web.PublicMessage(r, err)).Status(schema.StatusDanger).send(r)
 
 	return web.Back()
 }
@@ -847,7 +847,7 @@ func (p *Panel[U]) toastOf(ctx context.Context, result *bind.Result) *Notificati
 		lines = append(lines, p.trans(ctx, "actions.partial.incomplete", map[string]string{"steps": list(result.Partial.Incomplete)}))
 	}
 
-	return toast.Body(strings.Join(lines, " ")).Status(StatusWarning)
+	return toast.Body(strings.Join(lines, " ")).Status(schema.StatusWarning)
 }
 
 // throttle counts a run against limit under scope, for the user: a run over
@@ -868,7 +868,7 @@ func (pg *resourcePages[U]) throttle(r *web.Request, limit *bind.RateLimit, scop
 		seconds := max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)
 		NewNotification(pg.panel.trans(r, "actions.throttled.title", nil)).
 			Body(pg.panel.trans(r, "actions.throttled.body", map[string]string{"seconds": strconv.FormatInt(int64(seconds), 10)})).
-			Status(StatusDanger).
+			Status(schema.StatusDanger).
 			send(r)
 	}
 
@@ -924,7 +924,7 @@ func (pg *resourcePages[U]) bulkAction(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if run.All && requiresVersion(action) {
-		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(StatusDanger).send(r)
+		NewNotification(pg.panel.trans(r, "bulk_actions.requires_selection", nil)).Status(schema.StatusDanger).send(r)
 		return web.Back()
 	}
 	keys, err := pg.selected(r, run, isQueued(action))
@@ -1073,7 +1073,7 @@ func (pg *resourcePages[U]) selected(r *web.Request, run bulkRun, queued bool) (
 	}
 	if !fits {
 		NewNotification(pg.panel.trans(r, "bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})).
-			Status(StatusDanger).
+			Status(schema.StatusDanger).
 			send(r)
 		return nil, nil
 	}
@@ -1228,12 +1228,12 @@ func (p *Panel[U]) bulkSummary(ctx context.Context, label string, deletes bool, 
 	if skipped > 0 {
 		key += "_and_skipped"
 	}
-	status := StatusSuccess
+	status := schema.StatusSuccess
 	switch {
 	case skipped > 0 && succeeded == 0:
-		status = StatusDanger
+		status = schema.StatusDanger
 	case skipped > 0:
-		status = StatusWarning
+		status = schema.StatusWarning
 	}
 	title := p.trans(ctx, key, replace)
 	switch {

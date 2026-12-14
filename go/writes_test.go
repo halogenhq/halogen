@@ -106,7 +106,7 @@ func TestASaveNeverWritesAFieldThatAnExpressionHides(t *testing.T) {
 	})
 	record := &story{ID: 5, Title: "TypeScript 6", Published: false}
 
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice","published":false,"published_at":"2026-01-01T09:00:00Z"}`), OperationEdit, record)
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice","published":false,"published_at":"2026-01-01T09:00:00Z"}`), schema.OperationEdit, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestASaveWritesOnlyTheFieldsThatItCarries(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
 	record := &story{ID: 5, Title: "TypeScript 6", Note: "Keep it short"}
 
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`), OperationEdit, record)
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`), schema.OperationEdit, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,11 +130,11 @@ func TestASaveWritesOnlyTheFieldsThatItCarries(t *testing.T) {
 
 func TestAFieldThatAForgedSaveCarriesIsntWrittenWhereTheOperationLocksIt(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["published"].Unwritten = []schema.Operation{OperationEdit}
+		inputs["published"].Unwritten = []schema.Operation{schema.OperationEdit}
 	})
 	record := &story{ID: 2, Title: "Laravel for Rust"}
 
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true}`), OperationEdit, record)
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true}`), schema.OperationEdit, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,10 +146,10 @@ func TestAFieldThatAForgedSaveCarriesIsntWrittenWhereTheOperationLocksIt(t *test
 func TestACreateWritesTheDefaultOfAFieldThatItLeavesOut(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["note"].Default = jsontext.Value(`"Keep it short"`)
-		inputs["note"].RequiredOn = []schema.Operation{OperationCreate}
+		inputs["note"].RequiredOn = []schema.Operation{schema.OperationCreate}
 	})
 
-	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), OperationCreate, nil)
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), schema.OperationCreate, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestAnExpressionRequiresAFieldOnTheServer(t *testing.T) {
 		inputs["published_at"].Conditions.RequiredWhen = expr(t, `{"op":"isTrue","field":"published"}`)
 	})
 
-	_, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","published":true}`), OperationCreate, nil)
+	_, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","published":true}`), schema.OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || invalid.Fields.Messages("published_at") == nil {
 		t.Errorf("a published story without its date answers %v, not an error on published_at", err)
@@ -178,7 +178,7 @@ func TestExpressionsThatNeverSettleFailOnTheirFields(t *testing.T) {
 		inputs["title"].Conditions.HiddenWhen = expr(t, `{"op":"filled","field":"title"}`)
 	})
 
-	_, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), OperationCreate, nil)
+	_, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), schema.OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || !slices.Contains(invalid.Fields.Messages("title"), "The title field's expressions never settle.") {
 		t.Errorf("a title hidden while it is filled answers %v, not that its expressions never settle", err)
@@ -198,7 +198,7 @@ func TestASaveNeverWritesAFieldThatTheUserMayNotSeeOrChange(t *testing.T) {
 	})
 	record := &story{ID: 2, Title: "Laravel for Rust"}
 
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true,"published_at":"2026-01-01T09:00:00Z","note":"Paid"}`), OperationEdit, record)
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"Laravel for Rust at work","published":true,"published_at":"2026-01-01T09:00:00Z","note":"Paid"}`), schema.OperationEdit, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,16 +209,16 @@ func TestASaveNeverWritesAFieldThatTheUserMayNotSeeOrChange(t *testing.T) {
 
 func TestAPrecognitiveRequestValidatesTheFieldsThatItNamesAndWritesNothing(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["title"].RequiredOn = []schema.Operation{OperationCreate}
-		inputs["note"].RequiredOn = []schema.Operation{OperationCreate}
+		inputs["title"].RequiredOn = []schema.Operation{schema.OperationCreate}
+		inputs["note"].RequiredOn = []schema.Operation{schema.OperationCreate}
 	})
 
-	_, err := resource.validate(validating(`{"title":"","note":""}`, "note"), OperationCreate, nil)
+	_, err := resource.validate(validating(`{"title":"","note":""}`, "note"), schema.OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || invalid.Fields.Messages("note") == nil || invalid.Fields.Messages("title") != nil {
 		t.Errorf("a step that names the note answers %v, not the note's error alone", err)
 	}
-	if _, err := resource.validate(validating(`{"title":"","note":"Keep it short"}`, "note"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
+	if _, err := resource.validate(validating(`{"title":"","note":"Keep it short"}`, "note"), schema.OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a valid step answers %v, not that it is valid", err)
 	}
 	if !(precognition{}).validates("title") || (precognition{named: true}).validates("title") {
@@ -230,10 +230,10 @@ func TestAPrecognitiveRequestLeavesAValueOfTheWrongTypeToTheFieldThatHoldsIt(t *
 	resource := stories(t, func(map[string]*bind.Input) {})
 	body := `{"title":"Rust 1.92","published":"maybe"}`
 
-	if _, err := resource.validate(validating(body, "title"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
+	if _, err := resource.validate(validating(body, "title"), schema.OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a valid title beside an unnamed flag of the wrong type answers %v, not that it is valid", err)
 	}
-	_, err := resource.validate(validating(body, "published"), OperationCreate, nil)
+	_, err := resource.validate(validating(body, "published"), schema.OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || invalid.Fields.Messages("published") == nil || invalid.Fields.Messages("title") != nil {
 		t.Errorf("a step that names the flag answers %v, not the flag's error alone", err)
@@ -242,12 +242,12 @@ func TestAPrecognitiveRequestLeavesAValueOfTheWrongTypeToTheFieldThatHoldsIt(t *
 
 func TestAValidationMessageReplacesItsRulesMessageAndNamesTheAttribute(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["title"].RequiredOn = []schema.Operation{OperationCreate}
+		inputs["title"].RequiredOn = []schema.Operation{schema.OperationCreate}
 		inputs["title"].Attribute = "headline"
 		inputs["title"].Messages = map[string]string{"required": "Give the story a :attribute."}
 	})
 
-	_, err := resource.validate(submit(http.MethodPost, `{"title":""}`), OperationCreate, nil)
+	_, err := resource.validate(submit(http.MethodPost, `{"title":""}`), schema.OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || !slices.Equal(invalid.Fields.Messages("title"), []string{"Give the story a headline."}) {
 		t.Errorf("a blank title answers %v, not its own message", err)
@@ -277,7 +277,7 @@ func TestADependentSelectChoosesAmongTheOptionsOfItsParentsValues(t *testing.T) 
 		`{"title":"Go","note":"Long"}`:   false,
 		`{"title":"Elixir","note":null}`: true,
 	} {
-		_, err := resource.validate(submit(http.MethodPatch, body), OperationEdit, record)
+		_, err := resource.validate(submit(http.MethodPatch, body), schema.OperationEdit, record)
 		invalid, ok := errors.AsType[*web.InputError](err)
 		switch {
 		case valid && err != nil:
@@ -320,18 +320,18 @@ func TestADependentMultipleSelectChoosesEachValueAmongItsParentsOptions(t *testi
 		body      string
 		valid     bool
 	}{
-		{OperationCreate, `{"title":"Rust","note":["Traits","Async"]}`, true},
-		{OperationCreate, `{"title":"Rust","note":["Traits","Goroutines"]}`, false},
-		{OperationCreate, `{"title":"Go","note":[]}`, true},
-		{OperationEdit, `{"note":["Traits"]}`, true},
-		{OperationEdit, `{"note":["Async","Goroutines"]}`, false},
-		{OperationEdit, `{"title":"Go"}`, false},
-		{OperationEdit, `{"title":"Go","note":["Goroutines"]}`, true},
-		{OperationEdit, `{"title":"Go","note":[]}`, true},
+		{schema.OperationCreate, `{"title":"Rust","note":["Traits","Async"]}`, true},
+		{schema.OperationCreate, `{"title":"Rust","note":["Traits","Goroutines"]}`, false},
+		{schema.OperationCreate, `{"title":"Go","note":[]}`, true},
+		{schema.OperationEdit, `{"note":["Traits"]}`, true},
+		{schema.OperationEdit, `{"note":["Async","Goroutines"]}`, false},
+		{schema.OperationEdit, `{"title":"Go"}`, false},
+		{schema.OperationEdit, `{"title":"Go","note":["Goroutines"]}`, true},
+		{schema.OperationEdit, `{"title":"Go","note":[]}`, true},
 	} {
 		var stored *story
 		method := http.MethodPost
-		if test.operation == OperationEdit {
+		if test.operation == schema.OperationEdit {
 			stored, method = record, http.MethodPatch
 		}
 		_, err := resource.validate(submit(method, test.body), test.operation, stored)
@@ -350,7 +350,7 @@ func TestACreateWritesTheDefaultThatItsFunctionGivesTheRequest(t *testing.T) {
 		inputs["note"].DefaultFunc = func(context.Context) (jsontext.Value, error) { return jsontext.Value(`"Written for you"`), nil }
 	})
 
-	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), OperationCreate, nil)
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92"}`), schema.OperationCreate, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +365,7 @@ func TestAComputedDefaultSettlesTheExpressionsThatReadIt(t *testing.T) {
 		inputs["published_at"].Conditions.VisibleWhen = expr(t, `{"op":"isTrue","field":"published"}`)
 	})
 
-	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","published_at":"2026-01-01T09:00:00Z"}`), OperationCreate, nil)
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","published_at":"2026-01-01T09:00:00Z"}`), schema.OperationCreate, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
 		inputs["published_at"].Link = &bind.Link{Relation: "editors"}
 	})
 
-	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","note":["short","sharp"],"published_at":["3","5"]}`), OperationCreate, nil)
+	written, err := resource.validate(submit(http.MethodPost, `{"title":"Rust 1.92","note":["short","sharp"],"published_at":["3","5"]}`), schema.OperationCreate, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,12 +402,12 @@ func TestASaveBindsAFieldAsItsValueAndWritesItsColumnFromIt(t *testing.T) {
 
 func TestAHookWritesWhatItSetsOfTheFormsFieldsAlone(t *testing.T) {
 	resource := stories(t, func(map[string]*bind.Input) {})
-	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6"}`), OperationEdit, &story{ID: 5})
+	written, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6"}`), schema.OperationEdit, &story{ID: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	data := resource.formData(&written, OperationEdit)
+	data := resource.formData(&written, schema.OperationEdit)
 	record := data.Record()
 	if title, ok := data.Get(&record.Title); !ok || title != "TypeScript 6" {
 		t.Errorf("the hook reads the title as %q (%v), not the request's", title, ok)
@@ -446,7 +446,7 @@ func TestTheRulesOfAColumnRunOnItsFieldWithTheRecord(t *testing.T) {
 	}
 	record := &story{ID: 5, Title: "TypeScript 6"}
 
-	_, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 7"}`), OperationEdit, record)
+	_, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 7"}`), schema.OperationEdit, record)
 	if invalid, ok := errors.AsType[*web.InputError](err); !ok || len(invalid.Fields.Messages("title")) == 0 {
 		t.Errorf("a title that the column's rules refuse saves with %v", err)
 	}
@@ -457,7 +457,7 @@ func TestTheRulesOfAColumnRunOnItsFieldWithTheRecord(t *testing.T) {
 
 func TestASaveOfALockedFormFailsBeforeItValidates(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["title"].RequiredOn = []schema.Operation{OperationEdit}
+		inputs["title"].RequiredOn = []schema.Operation{schema.OperationEdit}
 	})
 	resource.formLocked = func(_ context.Context, record *story) (string, error) {
 		if record.Published {
@@ -501,14 +501,14 @@ func TestAFormThatItsRecordDisablesWritesNothingAndShowsLocked(t *testing.T) {
 	resource.declared.Form.Components = []schema.Component{{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"title"`)}}}
 	body := `{"title":"TypeScript 6 in practice","published":false}`
 
-	written, err := resource.validate(submit(http.MethodPatch, body), OperationEdit, &story{ID: 5, Published: true})
+	written, err := resource.validate(submit(http.MethodPatch, body), schema.OperationEdit, &story{ID: 5, Published: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := columns(written); len(got) > 0 {
 		t.Errorf("a save of a published story writes %v", got)
 	}
-	written, err = resource.validate(submit(http.MethodPatch, body), OperationEdit, &story{ID: 5})
+	written, err = resource.validate(submit(http.MethodPatch, body), schema.OperationEdit, &story{ID: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -561,7 +561,7 @@ func TestACurrentPasswordIsCheckedOnlyOnceTheInputIsValidAndNeverOnAPrecognitive
 	resource := stories(t, func(inputs map[string]*bind.Input) {
 		inputs["note"].CurrentPassword = true
 	})
-	if _, err := resource.validate(validating(`{"note":"secret"}`, "note"), OperationEdit, &story{ID: 5}); !errors.Is(err, errPrecognitionValid) {
+	if _, err := resource.validate(validating(`{"note":"secret"}`, "note"), schema.OperationEdit, &story{ID: 5}); !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a precognitive request answers %v", err)
 	}
 }
@@ -576,7 +576,7 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 		}
 	})
 	request := submit(http.MethodPost, `{"title":" Rust ","note":" kept "}`)
-	validate.Clean(request, resource.inputs, OperationCreate, "")
+	validate.Clean(request, resource.inputs, schema.OperationCreate, "")
 	input, err := request.Bind[map[string]any]()
 	if err != nil {
 		t.Fatal(err)
@@ -586,7 +586,7 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 	}
 	request = submit(http.MethodPost, `{"title":" Rust "}`)
 	request = request.WithContext(bind.WithFormDefaults(request.Context(), bind.FormDefaults{WithoutTrim: true}))
-	validate.Clean(request, resource.inputs, OperationCreate, "")
+	validate.Clean(request, resource.inputs, schema.OperationCreate, "")
 	if input, err = request.Bind[map[string]any](); err != nil || input["title"] != " Rust " {
 		t.Errorf("a panel without trim's request holds %v (%v)", input, err)
 	}
@@ -594,15 +594,15 @@ func TestEachTextOfAListIsCleanedForTheRequest(t *testing.T) {
 
 func TestASectionsSaveValidatesAndWritesTheFieldsItSendsAlone(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["note"].RequiredOn = []schema.Operation{OperationEdit}
+		inputs["note"].RequiredOn = []schema.Operation{schema.OperationEdit}
 	})
 	record := &story{ID: 5, Title: "TypeScript 6"}
-	if _, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`), OperationEdit, record); web.StatusOf(err) != http.StatusUnprocessableEntity {
+	if _, err := resource.validate(submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`), schema.OperationEdit, record); web.StatusOf(err) != http.StatusUnprocessableEntity {
 		t.Fatalf("a whole save without its note answers %v, not a 422", err)
 	}
 	request := submit(http.MethodPatch, `{"title":"TypeScript 6 in practice"}`)
 	request = request.WithContext(context.WithValue(request.Context(), sectionKey{}, true))
-	written, err := resource.validate(request, OperationEdit, record)
+	written, err := resource.validate(request, schema.OperationEdit, record)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -633,7 +633,7 @@ func TestASavedRecordGoesToThePageItsPanelNamesThatTheUserMayOpen(t *testing.T) 
 
 func TestACreatePagesURLFillsTheFieldsThatACreateWritesWithValuesOfTheirTypes(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["note"].Unwritten = []schema.Operation{OperationCreate}
+		inputs["note"].Unwritten = []schema.Operation{schema.OperationCreate}
 	})
 	field := func(name string) schema.Component {
 		return schema.Component{Component: "TextInput", Props: map[string]jsontext.Value{"name": jsontext.Value(`"` + name + `"`)}}

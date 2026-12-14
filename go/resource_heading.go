@@ -31,7 +31,7 @@ func (r *Resource[M, U]) PageHeadingFunc(heading func(context.Context, RecordLes
 // page, for OperationView, for the user, each part that the returned
 // heading sets, such as a shipped order's subheading. It runs on every
 // visit to the page.
-func (r *Resource[M, U]) RecordHeadingFunc(heading func(ctx context.Context, operation Operation, user *U, record *M) (schema.PageHeading, error)) *Resource[M, U] {
+func (r *Resource[M, U]) RecordHeadingFunc(heading func(ctx context.Context, operation schema.Operation, user *U, record *M) (schema.PageHeading, error)) *Resource[M, U] {
 	r.recordHeading = heading
 	return r
 }
@@ -43,7 +43,7 @@ func (r *Resource[M, U]) pageHeading(ctx context.Context, page RecordLessPage) (
 	return heading(r.heading(ctx, page, auth.User[U](ctx)))
 }
 
-func (r *Resource[M, U]) recordPageHeading(ctx context.Context, operation Operation, record any) (*schema.PageHeading, error) {
+func (r *Resource[M, U]) recordPageHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
 	if r.recordHeading == nil {
 		return nil, nil
 	}
@@ -70,9 +70,9 @@ func (pg *resourcePages[U]) heading(ctx context.Context, page RecordLessPage) (*
 
 // recordHeading returns the heading of record's page of operation, edit or
 // View, as the resource's RecordHeadingFunc words it.
-func (pg *resourcePages[U]) recordHeading(ctx context.Context, operation Operation, record any) (*schema.PageHeading, error) {
+func (pg *resourcePages[U]) recordHeading(ctx context.Context, operation schema.Operation, record any) (*schema.PageHeading, error) {
 	if source, ok := pg.resource.(interface {
-		recordPageHeading(context.Context, Operation, any) (*schema.PageHeading, error)
+		recordPageHeading(context.Context, schema.Operation, any) (*schema.PageHeading, error)
 	}); ok {
 		return source.recordPageHeading(ctx, operation, record)
 	}

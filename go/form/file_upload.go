@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/schema"
@@ -94,9 +93,21 @@ func (f *FileUpload) Directory(directory string) *FileUpload {
 	return f
 }
 
+// FileVisibility is who may download a stored file: anyone with its URL, or
+// only the holders of a signed URL that expires.
+type FileVisibility string
+
+// The visibilities of a file.
+const (
+	// FileVisibilityPublic is a file at a URL that anyone may open.
+	FileVisibilityPublic FileVisibility = files.Public
+	// FileVisibilityPrivate is a file at a signed URL that lasts 30 minutes.
+	FileVisibilityPrivate FileVisibility = files.Private
+)
+
 // Visibility sets whether the previews use the files' public URLs, or
 // signed URLs that last 30 minutes.
-func (f *FileUpload) Visibility(visibility halogen.FileVisibility) *FileUpload {
+func (f *FileUpload) Visibility(visibility FileVisibility) *FileUpload {
 	f.upload.Storage.Visibility = string(visibility)
 
 	return f

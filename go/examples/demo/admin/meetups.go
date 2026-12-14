@@ -74,7 +74,7 @@ func Meetups() *halogen.Resource[models.Meetup, models.User] {
 					LinkProtocols("webcal").
 					FileAttachmentsDisk("public").
 					FileAttachmentsDirectory("meetups").
-					FileAttachmentsVisibility(halogen.FileVisibilityPublic).
+					FileAttachmentsVisibility(form.FileVisibilityPublic).
 					ColumnSpanFull(),
 				// The event page offers each deck under the name its speaker
 				// gave it.
@@ -129,7 +129,7 @@ func speakers(m *models.Meetup) *form.Repeater {
 					Avatar().
 					Disk("public").
 					Directory("speakers").
-					Visibility(halogen.FileVisibilityPublic).
+					Visibility(form.FileVisibilityPublic).
 					MaxSize(1024),
 			}
 		}).

@@ -230,7 +230,7 @@ func (pg *resourcePages[U]) mayShareViews(r *web.Request, list viewedList) error
 
 // viewDone goes back with the toast of key once a view is written.
 func (pg *resourcePages[U]) viewDone(r *web.Request, key string) *web.Response {
-	if err := NewNotification(pg.panel.trans(r, key, nil)).Status(StatusSuccess).Send(r); err != nil {
+	if err := NewNotification(pg.panel.trans(r, key, nil)).Status(schema.StatusSuccess).Send(r); err != nil {
 		return web.Fail(err)
 	}
 

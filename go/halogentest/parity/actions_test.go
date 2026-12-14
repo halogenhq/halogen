@@ -334,7 +334,7 @@ func optimisticActions(t testing.TB) []any {
 
 func formActions(t testing.TB) []any {
 	return []any{withProps(
-		formCase("actions beside a field's hint, inside its input's box and in a row among the form's components, which the browser runs alone or the server runs on the form's state", halogen.OperationCreate,
+		formCase("actions beside a field's hint, inside its input's box and in a row among the form's components, which the browser runs alone or the server runs on the form's state", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTextInput(&p.Title).HintAction(action.NewFormAction(ShortenTitle{})),
@@ -353,7 +353,7 @@ func formActions(t testing.TB) []any {
 }
 
 func sectionActions(t testing.TB) []any {
-	return []any{formCase("a section that saves alone on the edit page", halogen.OperationEdit,
+	return []any{formCase("a section that saves alone on the edit page", schema.OperationEdit,
 		formOf(t, func(p *post) *form.Form {
 			return form.New(form.NewSection("Search").
 				FooterActions(action.NewSaveSectionAction()).
@@ -369,7 +369,7 @@ func sectionActions(t testing.TB) []any {
 func layoutOptionsWithActions(t testing.TB) []any {
 	others := layoutOptions(t)
 	flex := withProps(
-		formCase("a main column beside an aside in a Flex row, with fused fields and a section's header action", halogen.OperationEdit,
+		formCase("a main column beside an aside in a Flex row, with fused fields and a section's header action", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewFlex().From(schema.ContainerSize4XL).Schema(
 					form.NewGroup().Schema(
@@ -398,7 +398,7 @@ func layoutOptionsWithActions(t testing.TB) []any {
 		map[string]any{"formActions": map[string]any{"check-links": map[string]any{}}},
 	)
 	content := withProps(
-		formCase("content among a form's components: a placeholder, text, an icon, an image, a list and a callout's actions", halogen.OperationCreate,
+		formCase("content among a form's components: a placeholder, text, an icon, an image, a list and a callout's actions", schema.OperationCreate,
 			formOf(t, func(*post) *form.Form {
 				return form.New(
 					form.NewEmptyState("No sources yet").Icon("inbox").Description("Sources show here once the post cites some."),
@@ -409,7 +409,7 @@ func layoutOptionsWithActions(t testing.TB) []any {
 					form.NewUnorderedList("Pick the date", "Check the cover"),
 					form.NewCallout("Links").
 						Description("Check them before publishing.").
-						Status(halogen.StatusInfo).
+						Status(schema.StatusInfo).
 						ControlActions(action.NewFormAction(ShortenTitle{})).
 						FooterActions(action.NewFormAction(CheckLinks{})),
 				)

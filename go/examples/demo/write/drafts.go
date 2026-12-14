@@ -71,7 +71,7 @@ func Drafts() *halogen.Resource[models.Post, models.User] {
 					Icons(stageIcons()).
 					Default(models.StagePitch).
 					Grouped().
-					HiddenOn(halogen.OperationEdit),
+					HiddenOn(schema.OperationEdit),
 				form.NewTextarea(&p.Excerpt).Label(Words.Label(PortalExcerpt)).Rows(3).Autosize().MaxLength(500),
 				// The article's images stay on the private disk beside those
 				// that the editors attach in /admin.

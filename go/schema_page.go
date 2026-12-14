@@ -381,15 +381,15 @@ func (pg *Page[D, U]) routes(p *Panel[U], route *routing.Router) {
 // operation returns the operation of the page's form: a page that submits
 // for the user edits the data that its mount gave, or creates it from its
 // fields' defaults, and one that doesn't shows it read-only.
-func (pg *Page[D, U]) operation(mounted, submits bool) Operation {
+func (pg *Page[D, U]) operation(mounted, submits bool) schema.Operation {
 	switch {
 	case pg.submit == nil || !submits:
-		return OperationView
+		return schema.OperationView
 	case mounted:
-		return OperationEdit
+		return schema.OperationEdit
 	}
 
-	return OperationCreate
+	return schema.OperationCreate
 }
 
 // mounted returns the data that the page's mount gives the user on ctx, or
@@ -663,7 +663,7 @@ func (pg *Page[D, U]) update(p *Panel[U], r *web.Request) *web.Response {
 		p.askVerificationLink(r)
 	}
 	if notification == nil {
-		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(StatusSuccess)
+		notification = NewNotification(p.trans(r, "resources.saved", nil)).Status(schema.StatusSuccess)
 	}
 	if err := notification.Send(r); err != nil {
 		return web.Fail(err)
@@ -724,7 +724,7 @@ func (p *Panel[U]) throttledToast(ctx context.Context, tooMany *rate.TooManyAtte
 	seconds := strconv.FormatInt(int64(max((tooMany.RetryAfter+time.Second-1)/time.Second, 1)), 10)
 	NewNotification(p.trans(ctx, "actions.throttled.title", nil)).
 		Body(p.trans(ctx, "actions.throttled.body", map[string]string{"seconds": seconds})).
-		Status(StatusDanger).
+		Status(schema.StatusDanger).
 		send(ctx)
 }
 

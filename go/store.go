@@ -253,7 +253,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if !ok {
 		return nil, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	written, err := r.validate(req, OperationCreate, nil)
+	written, err := r.validate(req, schema.OperationCreate, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +265,7 @@ func (r *Resource[M, U]) createStored(req *web.Request) (_ any, err error) {
 	if err := r.fillOnCreate(req, &written); err != nil {
 		return nil, err
 	}
-	data := r.formData(&written, OperationCreate)
+	data := r.formData(&written, schema.OperationCreate)
 	if r.mutateBeforeCreate != nil {
 		if err := r.mutateBeforeCreate(req, data); err != nil {
 			return nil, err
@@ -331,7 +331,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 			return err
 		}
 	}
-	written, err := r.validate(req, OperationEdit, stored)
+	written, err := r.validate(req, schema.OperationEdit, stored)
 	if err != nil {
 		return err
 	}
@@ -340,7 +340,7 @@ func (r *Resource[M, U]) updateStored(req *web.Request, stored *M) (err error) {
 		return err
 	}
 	defer func() { err = uploads.settle(req, err) }()
-	data := r.formData(&written, OperationEdit)
+	data := r.formData(&written, schema.OperationEdit)
 	if r.mutateBeforeSave != nil {
 		if err := r.mutateBeforeSave(req, data, stored); err != nil {
 			return err

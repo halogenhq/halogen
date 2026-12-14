@@ -182,10 +182,10 @@ func (pg *resourcePages[U]) recoverRecord(r *web.Request, a *bind.Action, record
 		return web.Fail(err)
 	}
 	if a.Builtin == bind.BuiltinForceDelete {
-		NewNotification(pg.panel.trans(r, "resources.force_deleted", nil)).Status(StatusSuccess).send(r)
+		NewNotification(pg.panel.trans(r, "resources.force_deleted", nil)).Status(schema.StatusSuccess).send(r)
 		return pg.redirect(r, "index", "")
 	}
-	NewNotification(pg.panel.trans(r, "resources.restored", nil)).Status(StatusSuccess).send(r)
+	NewNotification(pg.panel.trans(r, "resources.restored", nil)).Status(schema.StatusSuccess).send(r)
 	return web.Back()
 }
 

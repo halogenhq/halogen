@@ -235,7 +235,7 @@ func TestMakePageWritesEachKindOfPage(t *testing.T) {
 		`AssertProp("page.hasSubmit", true)`,
 		`AssertProp("record.title", "Settings")`,
 		`PatchJSON("/admin/settings", map[string]any{"title": "Settings"})`,
-		`halogentest.AssertNotified(t, saved, halogen.StatusSuccess, "Saved.")`,
+		`halogentest.AssertNotified(t, saved, schema.StatusSuccess, "Saved.")`,
 	)
 	client.Command("make:halogen-page Status --read-only").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/status.go"), "form.New(entries.NewTextEntry(&p.Title))")
@@ -280,7 +280,7 @@ func TestMakeActionWritesEachKindWithTheTestThatRunsIt(t *testing.T) {
 		`list := "/admin/blog-posts"`,
 		`halogentest.CallAction(client.ActingAs(&user).From(list).Client, list+"/"+fmt.Sprint(key), "publish", nil).AssertOK()`,
 		`key, err := model.RouteKey(&record, "")`,
-		`halogentest.AssertNotified(t, ran, halogen.StatusSuccess, "Done.")`,
+		`halogentest.AssertNotified(t, ran, schema.StatusSuccess, "Done.")`,
 	)
 	client.Command("make:halogen-action ArchiveSelected --model BlogPost --bulk").AssertSuccessful()
 	assertHolds(t, read(t, base, "admin/archive_selected_test.go"),

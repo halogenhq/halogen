@@ -33,18 +33,6 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-// FileVisibility is who may download a stored file: anyone with its URL, or
-// only the holders of a signed URL that expires.
-type FileVisibility string
-
-// The visibilities of a file.
-const (
-	// FileVisibilityPublic is a file at a URL that anyone may open.
-	FileVisibilityPublic FileVisibility = files.Public
-	// FileVisibilityPrivate is a file at a signed URL that lasts 30 minutes.
-	FileVisibilityPrivate FileVisibility = files.Private
-)
-
 // uploadLimit is how many files a user may upload a minute in a panel.
 var uploadLimit = rate.PerMinute(60)
 
@@ -174,7 +162,7 @@ type resourceUploads interface {
 	// uploadField returns the file field at path that the user on ctx may
 	// write on operation's page, or a 404 when path names none, and a 403
 	// when the user may not write it.
-	uploadField(ctx context.Context, path string, operation Operation) (bind.Input, error)
+	uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error)
 	// fileURLs returns the URLs of the files that attributes, a record as
 	// the user sees it, holds in its file fields and in those of its lists'
 	// items: a private file's only when canView.
@@ -375,7 +363,7 @@ func formUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (
 	if !ok {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
 	}
-	operation := OperationCreate
+	operation := schema.OperationCreate
 	if sent.Record != "" {
 		record, err := resource.Find(r, sent.Record)
 		if err != nil {
@@ -384,7 +372,7 @@ func formUploadField(r *web.Request, resource AnyResource, sent uploadRequest) (
 		if err := resource.Authorize(r, schema.RecordAbilityUpdate, record); err != nil {
 			return bind.Input{}, err
 		}
-		operation = OperationEdit
+		operation = schema.OperationEdit
 	} else if err := resource.AuthorizeCreate(r); err != nil {
 		return bind.Input{}, err
 	}
@@ -423,7 +411,7 @@ func (p *Panel[U]) actionUploadField(r *web.Request, resource AnyResource, sent 
 		return bind.Input{}, err
 	}
 
-	return uploadFieldAt(r, action.Inputs, sent.Field, OperationCreate)
+	return uploadFieldAt(r, action.Inputs, sent.Field, schema.OperationCreate)
 }
 
 // resourceBySlug returns the panel's resource whose slug is slug, or nil.
@@ -437,7 +425,7 @@ func (p *Panel[U]) resourceBySlug(slug string) AnyResource {
 	return nil
 }
 
-func (r *Resource[M, U]) uploadField(ctx context.Context, path string, operation Operation) (bind.Input, error) {
+func (r *Resource[M, U]) uploadField(ctx context.Context, path string, operation schema.Operation) (bind.Input, error) {
 	return uploadFieldAt(ctx, r.inputs, path, operation)
 }
 
@@ -447,7 +435,7 @@ func (r *Resource[M, U]) uploadField(ctx context.Context, path string, operation
 // user on ctx may write on operation's page: a 404 when path names no such
 // field, and a 403 when the user may not change it, or the list that holds
 // it.
-func uploadFieldAt(ctx context.Context, inputs []bind.Input, path string, operation Operation) (bind.Input, error) {
+func uploadFieldAt(ctx context.Context, inputs []bind.Input, path string, operation schema.Operation) (bind.Input, error) {
 	owner, field, ok := locateField(inputs, path, operation)
 	if !ok || field.Upload == nil {
 		return bind.Input{}, web.Errorf(http.StatusNotFound, "Not Found")
@@ -467,7 +455,7 @@ func uploadFieldAt(ctx context.Context, inputs []bind.Input, path string, operat
 // their lists: a field of the form's own, or one of a repeater's items,
 // list.field, or of a builder's blocks of one type, list.block.field, and
 // the form's own field that holds it.
-func locateField(inputs []bind.Input, path string, operation Operation) (owner, field bind.Input, found bool) {
+func locateField(inputs []bind.Input, path string, operation schema.Operation) (owner, field bind.Input, found bool) {
 	head, rest, nested := strings.Cut(path, ".")
 	owner, found = inputAt(inputs, head, operation)
 	field = owner
@@ -494,7 +482,7 @@ func locateField(inputs []bind.Input, path string, operation Operation) (owner, 
 
 // inputAt returns the field of inputs whose column is column, the one that
 // operation writes when two share it.
-func inputAt(inputs []bind.Input, column string, operation Operation) (bind.Input, bool) {
+func inputAt(inputs []bind.Input, column string, operation schema.Operation) (bind.Input, bool) {
 	found, ok := bind.Input{}, false
 	for _, input := range inputs {
 		if input.Field.Column != column {
@@ -767,7 +755,7 @@ func (r *Resource[M, U]) storeFiles(req *web.Request, written *written, record *
 		}
 		attached.key = fmt.Sprint(key)
 	}
-	names := func(column string) (bind.Input, bool) { return r.input(column, OperationEdit) }
+	names := func(column string) (bind.Input, bool) { return r.input(column, schema.OperationEdit) }
 	settled, inputs, err := storeForm(req, files.ResourceTarget(r.labels.Slug), written.inputs, names, written.scratch, stored)
 	written.inputs = inputs
 
@@ -867,7 +855,7 @@ func storeForm(req *web.Request, target files.Target, written []bind.Input, name
 		return nil, written, err
 	}
 	for column, value := range values {
-		input, ok := inputAt(written, column, OperationCreate)
+		input, ok := inputAt(written, column, schema.OperationCreate)
 		if !ok {
 			if input, ok = names(column); !ok {
 				deleteAll(req, settled.stored)

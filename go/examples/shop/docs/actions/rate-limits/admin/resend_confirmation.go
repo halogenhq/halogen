@@ -18,6 +18,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -34,7 +35,7 @@ func (ResendConfirmation) Definition(d *action.Definition[models.Order, struct{}
 		RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
 			return halogen.NewNotification("Three confirmations an hour").
 				Body(fmt.Sprintf("Resend this one in %d minutes.", int(math.Ceil(wait.Minutes())))).
-				Status(halogen.StatusWarning)
+				Status(schema.StatusWarning)
 		})
 }
 

@@ -8,9 +8,9 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/validation"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/i18n"
+	"halogenhq.dev/halogen/schema"
 )
 
 func TestAPickerWithoutAZoneBoundsItsDaysInTheRequestsZone(t *testing.T) {
@@ -24,7 +24,7 @@ func TestAPickerWithoutAZoneBoundsItsDaysInTheRequestsZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := bound.Inputs[0].RulesOn(halogen.OperationCreate, false)
+	rules := bound.Inputs[0].RulesOn(schema.OperationCreate, false)
 	bounds := rules[len(rules)-2:]
 	hanoi, err := i18n.LoadZone("Asia/Ho_Chi_Minh")
 	if err != nil {
@@ -70,7 +70,7 @@ func TestAPickerWithoutAZoneChecksItsDisabledDaysAndStepsInTheRequestsZone(t *te
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, rule := range bound.Inputs[0].RulesOn(halogen.OperationCreate, false) {
+		for _, rule := range bound.Inputs[0].RulesOn(schema.OperationCreate, false) {
 			if rule.Validate(ctx, validation.Field{Path: "published_at", Value: instant, Present: true}) != nil {
 				return false
 			}

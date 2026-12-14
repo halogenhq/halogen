@@ -3,6 +3,7 @@ package admin
 import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/table"
 
 	"shop/models"
@@ -45,7 +46,7 @@ func Products() *halogen.Resource[models.Product, models.User] {
 				form.NewTextInput(&p.Stock).MinValue(0).Default(0).Suffix("units"),
 				form.NewCallout("Running low").
 					Description("Fewer than 10 units are left. Reorder before they run out.").
-					Status(halogen.StatusWarning).
+					Status(schema.StatusWarning).
 					VisibleWhen(form.Field(&p.Stock).Lt(10)),
 				form.NewGroup().
 					VisibleWhen(form.Field(&p.Status).Eq(models.ProductStatusActive)).

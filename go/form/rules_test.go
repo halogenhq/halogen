@@ -14,9 +14,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // fieldRules are an input's rules as the validator takes them.
@@ -42,7 +42,7 @@ func errorsOf(t *testing.T, build func(s *story) *form.Form, body string) map[st
 	scratch := reflect.ValueOf(new(story))
 	var rules []validation.FieldRules
 	for _, input := range bound.Inputs {
-		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: input.RulesOn(halogen.OperationCreate, false), label: input.Attribute})
+		rules = append(rules, fieldRules{field: input.Field.In(scratch), rules: input.RulesOn(schema.OperationCreate, false), label: input.Attribute})
 	}
 	request := httptest.NewRequest("POST", "/stories", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")

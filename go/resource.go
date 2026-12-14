@@ -155,7 +155,7 @@ type Resource[M any, U auth.Authenticatable] struct {
 	// table.
 	records       *recordStore[M, U]
 	heading       func(context.Context, RecordLessPage, *U) (schema.PageHeading, error)
-	recordHeading func(context.Context, Operation, *U, *M) (schema.PageHeading, error)
+	recordHeading func(context.Context, schema.Operation, *U, *M) (schema.PageHeading, error)
 	// titleFunc words each record's title in place of its title attribute.
 	titleFunc func(record *M) string
 	// pluralSet and navigationSet are whether the host set the plural and
@@ -679,7 +679,7 @@ func (r *Resource[M, U]) fillForm(ctx context.Context, form schema.Form, fill ma
 	for _, input := range r.inputs {
 		column := input.Field.Column
 		value, ok := fill[column]
-		if !ok || !input.Writes(OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
+		if !ok || !input.Writes(schema.OperationCreate) || input.FillOnCreate != nil || access.IsLocked(column) {
 			continue
 		}
 		if decoded, ok := fillValue(input.WireType(), value); ok {
@@ -805,8 +805,8 @@ func (r *Resource[M, U]) ViewURL(ctx context.Context, record *M) (string, error)
 // item of a list.
 func (r *Resource[M, U]) fillQuery(fill []func(data *FormData[M])) (url.Values, error) {
 	data := newFormData(new(M), nil, func(column string) (bind.Input, bool) {
-		input, ok := r.input(column, OperationCreate)
-		return input, ok && input.Writes(OperationCreate) && input.FillOnCreate == nil
+		input, ok := r.input(column, schema.OperationCreate)
+		return input, ok && input.Writes(schema.OperationCreate) && input.FillOnCreate == nil
 	})
 	for _, set := range fill {
 		set(data)

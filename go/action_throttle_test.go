@@ -17,6 +17,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/action"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/schema"
 )
 
 // testEmail sends a test email, once a minute, which limit sets.
@@ -42,7 +43,7 @@ func onceAMinute(d *action.Definition[struct{}, struct{}]) *action.Definition[st
 		RateLimitedNotificationFunc(func(wait time.Duration) *halogen.Notification {
 			return halogen.NewNotification("One test email a minute").
 				Body(fmt.Sprintf("Send the next one in %d seconds.", int(math.Ceil(wait.Seconds())))).
-				Status(halogen.StatusWarning)
+				Status(schema.StatusWarning)
 		})
 }
 

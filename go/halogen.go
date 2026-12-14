@@ -24,28 +24,3 @@
 // The Go edition is untagged until it matches the Rust edition. Start with
 // https://halogenhq.dev/go/docs/main/getting-started/installation.
 package halogen
-
-import "halogenhq.dev/halogen/schema"
-
-// Operation is the page a form is on, for setters such as RequiredOn and
-// HiddenOn: its create page, its edit page, or the View page, which shows it
-// read-only.
-type Operation = schema.Operation
-
-// The pages a form is on.
-const (
-	OperationCreate = schema.OperationCreate
-	OperationEdit   = schema.OperationEdit
-	OperationView   = schema.OperationView
-)
-
-// Status is how a toast reads: its color and icon.
-type Status = schema.Status
-
-// The ways a toast reads.
-const (
-	StatusSuccess = schema.StatusSuccess
-	StatusWarning = schema.StatusWarning
-	StatusDanger  = schema.StatusDanger
-	StatusInfo    = schema.StatusInfo
-)

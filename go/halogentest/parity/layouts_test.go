@@ -3,7 +3,6 @@ package parity
 import (
 	"testing"
 
-	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/schema"
@@ -15,7 +14,7 @@ func init() {
 
 func formLayouts(t testing.TB) []any {
 	return []any{
-		formCase("a section with a description, and one collapsed", halogen.OperationCreate,
+		formCase("a section with a description, and one collapsed", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewSection("Publishing").
@@ -30,7 +29,7 @@ func formLayouts(t testing.TB) []any {
 			none,
 			role("heading", "Publishing"), text("When readers see the post."), role("switch", "Published"), role("button", "Search"),
 		),
-		formCase("a grid and a group in their own columns", halogen.OperationCreate,
+		formCase("a grid and a group in their own columns", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewGrid().Columns(3).ColumnSpanFull().Schema(
@@ -47,7 +46,7 @@ func formLayouts(t testing.TB) []any {
 			none,
 			role("textbox", "Title"), role("textbox", "Slug"),
 		),
-		formCase("a fieldset, and one without its border", halogen.OperationCreate,
+		formCase("a fieldset, and one without its border", schema.OperationCreate,
 			formOf(t, func(s *staff) *form.Form {
 				return form.New(
 					form.NewFieldset("Contact").
@@ -61,13 +60,13 @@ func formLayouts(t testing.TB) []any {
 			none,
 			role("group", "Contact"), role("group", "Profile"), role("textbox", "Email"),
 		),
-		formCase("callouts of each status, with a color and an icon of their own", halogen.OperationCreate,
+		formCase("callouts of each status, with a color and an icon of their own", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
-					form.NewCallout("Embargoed").Description("Don't share it before Monday.").Status(halogen.StatusWarning),
-					form.NewCallout("Published").Status(halogen.StatusSuccess),
-					form.NewCallout("Rejected").Status(halogen.StatusDanger),
-					form.NewCallout("Syndicated").Description("Edit it at the source.").Status(halogen.StatusInfo),
+					form.NewCallout("Embargoed").Description("Don't share it before Monday.").Status(schema.StatusWarning),
+					form.NewCallout("Published").Status(schema.StatusSuccess),
+					form.NewCallout("Rejected").Status(schema.StatusDanger),
+					form.NewCallout("Syndicated").Description("Edit it at the source.").Status(schema.StatusInfo),
 					form.NewCallout("Sponsored").
 						Color(schema.ColorPrimary).
 						Icon("megaphone").
@@ -77,7 +76,7 @@ func formLayouts(t testing.TB) []any {
 			none,
 			text("Embargoed"), text("Don't share it before Monday."), text("Published"), text("Rejected"), text("Syndicated"),
 		),
-		formCase("tabs with icons, and vertical tabs", halogen.OperationCreate,
+		formCase("tabs with icons, and vertical tabs", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewTabs().
@@ -92,7 +91,7 @@ func formLayouts(t testing.TB) []any {
 			role("tab", "Content"), role("tab", "Search"), role("tab", "Money"), role("textbox", "Title"),
 		),
 		withProps(
-			formCase("tabs that mark the fields of a failed save", halogen.OperationEdit,
+			formCase("tabs that mark the fields of a failed save", schema.OperationEdit,
 				formOf(t, func(p *post) *form.Form {
 					return form.New(form.NewTabs().
 						Tab(form.NewTab("Content").Schema(form.NewTextInput(&p.Title))).
@@ -103,7 +102,7 @@ func formLayouts(t testing.TB) []any {
 			),
 			map[string]any{"errors": map[string]any{"keywords": "The keywords may not be greater than 5 items."}},
 		),
-		formCase("a wizard's steps with their descriptions and icons", halogen.OperationCreate,
+		formCase("a wizard's steps with their descriptions and icons", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewWizard().
 					Step(form.NewStep("Draft").
@@ -115,7 +114,7 @@ func formLayouts(t testing.TB) []any {
 			none,
 			text("Draft"), text("What the post says."), text("Publish"), role("textbox", "Title"), roleNamed("button", "forms.wizard.next"),
 		),
-		formCase("entries in a form, on the edit page", halogen.OperationEdit,
+		formCase("entries in a form, on the edit page", schema.OperationEdit,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(entries.NewTextEntry(&p.CreatedAt).Label("Created").DateTime(), form.NewTextInput(&p.Title))
 			}),
@@ -130,7 +129,7 @@ func formLayouts(t testing.TB) []any {
 // places among them.
 func layoutOptions(t testing.TB) []any {
 	return []any{
-		formCase("a section beside its heading, with columns of its own", halogen.OperationCreate,
+		formCase("a section beside its heading, with columns of its own", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewSection("Money").
 					Description("What the post costs.").
@@ -141,7 +140,7 @@ func layoutOptions(t testing.TB) []any {
 			none,
 			role("heading", "Money"), text("What the post costs."), label("Fee"),
 		),
-		formCase("tabs with badges and their own columns, which start on their second tab without a container", halogen.OperationCreate,
+		formCase("tabs with badges and their own columns, which start on their second tab without a container", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewTabs().
 					ActiveTab(2).
@@ -159,7 +158,7 @@ func layoutOptions(t testing.TB) []any {
 			none,
 			role("tab", "Content New"), role("tab", "Credits 0"), role("textbox", "Keywords"),
 		),
-		formCase("a wizard whose steps the user may skip to, on its second step", halogen.OperationCreate,
+		formCase("a wizard whose steps the user may skip to, on its second step", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(form.NewWizard().
 					Skippable().
@@ -173,7 +172,7 @@ func layoutOptions(t testing.TB) []any {
 			none,
 			text("Draft"), text("Promote"), role("switch", "Published"), roleNamed("button", "forms.wizard.next"),
 		),
-		formCase("a form with a table of contents, at its own width", halogen.OperationCreate,
+		formCase("a form with a table of contents, at its own width", schema.OperationCreate,
 			formOf(t, func(p *post) *form.Form {
 				return form.New(
 					form.NewSection("Content").Schema(form.NewTextInput(&p.Title)),

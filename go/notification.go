@@ -20,7 +20,7 @@ import (
 // request leads to, such as after a save that redirects, or a notification
 // that they keep in the panel's notifications until they remove it:
 //
-//	halogen.NewNotification("Saved.").Status(halogen.StatusSuccess).Send(r)
+//	halogen.NewNotification("Saved.").Status(schema.StatusSuccess).Send(r)
 //
 //	halogen.NewNotification("Export ready").
 //		Icon("download").
@@ -37,7 +37,7 @@ type Notification struct {
 // NewNotification returns a notification titled title, an information unless
 // Status sets otherwise.
 func NewNotification(title string) *Notification {
-	return &Notification{toast: schema.Notification{Title: title, Status: StatusInfo}}
+	return &Notification{toast: schema.Notification{Title: title, Status: schema.StatusInfo}}
 }
 
 // Body sets the text under the title, as it is written.
@@ -61,7 +61,7 @@ func (n *Notification) MarkdownBody(source string) *Notification {
 
 // Status sets how the notification reads: a success, a warning, a danger or
 // an information, which gives its color and icon.
-func (n *Notification) Status(status Status) *Notification {
+func (n *Notification) Status(status schema.Status) *Notification {
 	n.toast.Status = status
 
 	return n

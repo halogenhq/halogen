@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/notification"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 )
@@ -20,7 +21,7 @@ type OrderCancelled struct {
 // Messages returns the message that user's notifications keep.
 func (n OrderCancelled) Messages(user *models.User) (notification.Messages, error) {
 	return halogen.NewNotification("Order #" + n.Order.Number + " was cancelled").
-		Status(halogen.StatusDanger).
+		Status(schema.StatusDanger).
 		Messages(user)
 }
 
@@ -30,7 +31,7 @@ func (n OrderCancelled) Messages(user *models.User) (notification.Messages, erro
 
 // CancelledNotification is order #10263's notice, as the bell stores it.
 func CancelledNotification() *halogen.Notification {
-	return halogen.NewNotification("Order #10263 was cancelled").Status(halogen.StatusDanger)
+	return halogen.NewNotification("Order #10263 was cancelled").Status(schema.StatusDanger)
 }
 
 //#endregion notifications/database/9

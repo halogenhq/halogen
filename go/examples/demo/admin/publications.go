@@ -12,6 +12,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 
 	"demo/models"
@@ -86,7 +87,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 				form.NewTextInput(&p.Tagline).MaxLength(255).
 					HelperText("The line under the title on the website's masthead."),
 				form.NewFileUpload(&p.Logo).Image().Disk("public").Directory("publications").
-					Visibility(halogen.FileVisibilityPublic).MaxSize(512),
+					Visibility(form.FileVisibilityPublic).MaxSize(512),
 				form.NewColorPicker(&p.Color).Label("Accent").
 					HelperText("The title's accent on the website."),
 			)
@@ -107,7 +108,7 @@ func EditPublicationProfile() *halogen.Page[PublicationProfile, models.User] {
 			if err := model.Update(ctx, &publication, values); err != nil {
 				return nil, err
 			}
-			return halogen.NewNotification("Publication saved.").Status(halogen.StatusSuccess), nil
+			return halogen.NewNotification("Publication saved.").Status(schema.StatusSuccess), nil
 		})
 }
 

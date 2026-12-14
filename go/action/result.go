@@ -11,6 +11,7 @@ import (
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/schema"
 )
 
 // Result is what an action's run leads to: its toast, and the page it goes
@@ -30,13 +31,13 @@ type Result struct {
 // Success returns a run's result whose toast is a success titled title, as
 // in Success("Published.").
 func Success(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title).Status(halogen.StatusSuccess)}
+	return &Result{notification: halogen.NewNotification(title).Status(schema.StatusSuccess)}
 }
 
 // Danger returns a run's result whose toast is a danger titled title, for a
 // run that did nothing that the user asked for.
 func Danger(title string) *Result {
-	return &Result{notification: halogen.NewNotification(title).Status(halogen.StatusDanger)}
+	return &Result{notification: halogen.NewNotification(title).Status(schema.StatusDanger)}
 }
 
 // Notify returns a run's result whose toast is notification, with the

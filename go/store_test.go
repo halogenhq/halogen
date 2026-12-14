@@ -215,7 +215,7 @@ func TestAStoreResourcesBulkActionRunsOnEachRecordAsTheListShowedIt(t *testing.T
 	}
 
 	stale := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=2%3A2048", map[string]any{}).AssertOK()
-	halogentest.AssertNotified(t, stale, halogen.StatusDanger, "The clipping changed since you opened it.")
+	halogentest.AssertNotified(t, stale, schema.StatusDanger, "The clipping changed since you opened it.")
 	current := editor.From("/admin/clippings").PostJSON("/admin/clippings/hue.png/actions/star?version=3%3A2048", map[string]any{}).AssertOK()
 	halogentest.AssertNotNotified(t, current)
 }
@@ -371,8 +371,8 @@ func TestAStoreResourcesRecordsCarryTheirTitleAndTheirPagesTheirHeadings(t *test
 	panel := halogen.NewPanel("admin", func(context.Context, *staffer) error { return nil }).Renderer(renderer).
 		Resources(clippingResource(store).WithoutCreatePage().RecordActions(action.NewEditAction()).EditHeaderActions().
 			RecordTitleFunc(func(c *clipping) string { return "Clipping " + c.Name + " of " + c.Note }).
-			RecordHeadingFunc(func(_ context.Context, operation halogen.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
-				if operation == halogen.OperationView {
+			RecordHeadingFunc(func(_ context.Context, operation schema.Operation, _ *staffer, c *clipping) (schema.PageHeading, error) {
+				if operation == schema.OperationView {
 					return schema.PageHeading{Subheading: new("Seen in " + c.Note), Breadcrumb: new("Seen")}, nil
 				}
 				return schema.PageHeading{}, nil

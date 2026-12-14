@@ -45,17 +45,17 @@ func TestAPrecognitiveRequestValidatesTheFieldsOfItsHeaders(t *testing.T) {
 
 func TestAWizardsStepIsValidatedAloneByTheFieldsThatItNames(t *testing.T) {
 	resource := stories(t, func(inputs map[string]*bind.Input) {
-		inputs["title"].RequiredOn = []Operation{OperationCreate}
-		inputs["note"].RequiredOn = []Operation{OperationCreate}
+		inputs["title"].RequiredOn = []schema.Operation{schema.OperationCreate}
+		inputs["note"].RequiredOn = []schema.Operation{schema.OperationCreate}
 	})
 	// The first step holds the title and the published flag, and the
 	// second the note, which the user hasn't reached.
-	_, err := resource.validate(validating(`{"title":"","note":""}`, "title", "published"), OperationCreate, nil)
+	_, err := resource.validate(validating(`{"title":"","note":""}`, "title", "published"), schema.OperationCreate, nil)
 	invalid, ok := errors.AsType[*web.InputError](err)
 	if !ok || len(invalid.Fields) != 1 || invalid.Fields[0].Field != "title" {
 		t.Errorf("the first step answers %v, not the title's error alone", err)
 	}
-	if _, err := resource.validate(validating(`{"title":"Rust","note":""}`, "title", "published"), OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
+	if _, err := resource.validate(validating(`{"title":"Rust","note":""}`, "title", "published"), schema.OperationCreate, nil); !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a valid first step answers %v", err)
 	}
 }
@@ -70,7 +70,7 @@ func TestAWizardStepsAfterValidationRunsWhenItsFieldsAloneValidate(t *testing.T)
 		return schema.FormStatePatch{State: map[string]jsontext.Value{"note": jsontext.Value(`"Keep it short"`), "published": jsontext.Value(`true`)}}, nil
 	}}}
 
-	_, err := resource.validate(validating(`{"title":"Rust 2026","note":""}`, "title"), OperationCreate, nil)
+	_, err := resource.validate(validating(`{"title":"Rust 2026","note":""}`, "title"), schema.OperationCreate, nil)
 	step, ok := errors.AsType[*stepValidated](err)
 	if !ok || !errors.Is(err, errPrecognitionValid) {
 		t.Fatalf("the step's validation answers %v", err)
@@ -86,7 +86,7 @@ func TestAWizardStepsAfterValidationRunsWhenItsFieldsAloneValidate(t *testing.T)
 		t.Errorf("the header is %s, not %s", header, want)
 	}
 
-	_, err = resource.validate(validating(`{"title":"Rust 2026","note":""}`, "title", "note"), OperationCreate, nil)
+	_, err = resource.validate(validating(`{"title":"Rust 2026","note":""}`, "title", "note"), schema.OperationCreate, nil)
 	if _, ran := errors.AsType[*stepValidated](err); ran || !errors.Is(err, errPrecognitionValid) {
 		t.Errorf("a request that validates more than the step answers %v", err)
 	}

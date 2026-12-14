@@ -386,7 +386,7 @@ func itemOptionValues(inputs []bind.Input, record schema.ResourceRecord, path st
 		}
 		return nil
 	}
-	list, ok := inputAt(inputs, column, OperationEdit)
+	list, ok := inputAt(inputs, column, schema.OperationEdit)
 	if !ok || list.Items == nil {
 		return nil
 	}

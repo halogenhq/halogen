@@ -162,7 +162,7 @@ func (r *Resource[M, U]) storeImport(p *Panel[U], req *web.Request) *web.Respons
 	dispatch(req, ImportStarted{Panel: p.path, Resource: slug, Actor: auth.ID(req), Rows: run.Rows})
 	NewNotification(p.trans(req, "imports.queued.title", nil)).
 		Body(p.transChoice(req, "imports.queued.body", run.Rows)).
-		Status(StatusInfo).
+		Status(schema.StatusInfo).
 		send(req)
 
 	return web.Back()
@@ -483,7 +483,7 @@ func (r *Resource[M, U]) writeImported(ctx context.Context, p *Panel[U], input m
 // of value, as its record holds it, such as an address lowercased, which
 // the import finds its record by.
 func (r *Resource[M, U]) writtenValue(ctx context.Context, column string, value jsontext.Value) (any, error) {
-	field, ok := r.input(column, OperationCreate)
+	field, ok := r.input(column, schema.OperationCreate)
 	var state any
 	if err := json.Unmarshal(value, &state); err != nil || !ok {
 		return state, err
@@ -634,7 +634,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 		failures = append(failures, failed...)
 	}
 	written := run.Rows - len(failures)
-	notification := NewNotification(p.trans(ctx, "imports.completed.title", nil)).Status(StatusSuccess)
+	notification := NewNotification(p.trans(ctx, "imports.completed.title", nil)).Status(schema.StatusSuccess)
 	body := p.transChoice(ctx, "imports.completed.body", written)
 	if failed := len(failures); failed > 0 {
 		if err := disk.Put(ctx, importFailuresFile(run.Origin, run.ID), r.failuresCSV(ctx, p, run, failures)); err != nil {
@@ -645,7 +645,7 @@ func (r *Resource[M, U]) finishImport(ctx context.Context, p *Panel[U], run *que
 			return err
 		}
 		body += " " + p.transChoice(ctx, "imports.completed.failed", failed)
-		notification.Status(StatusWarning).Actions(NewNotificationAction(p.trans(ctx, "imports.completed.download_failures", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
+		notification.Status(schema.StatusWarning).Actions(NewNotificationAction(p.trans(ctx, "imports.completed.download_failures", nil)).URL(link).OpenURLInNewTab().MarkAsRead())
 	}
 	if err := p.notifyQueued(ctx, notification.Body(body)); err != nil {
 		return err

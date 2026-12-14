@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/schema"
 	"halogenhq.dev/halogen/tenancy"
 )
 
@@ -161,7 +162,7 @@ func (p *Panel[U]) subscriptionGate(required func(r *web.Request) bool) web.Midd
 		if r.ExpectsJSON() {
 			return web.Fail(web.Errorf(http.StatusPaymentRequired, "%s", message))
 		}
-		if err := NewNotification(message).Status(StatusWarning).Send(r); err != nil {
+		if err := NewNotification(message).Status(schema.StatusWarning).Send(r); err != nil {
 			return web.Fail(err)
 		}
 		url, err := p.tenantURL(r, current.Segment, "/"+p.billingSlug())

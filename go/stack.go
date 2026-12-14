@@ -25,6 +25,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/tenant"
 	"halogenhq.dev/halogen/internal/validate"
+	"halogenhq.dev/halogen/schema"
 )
 
 // The panel's routes run Halogen's own middleware stack, never the
@@ -161,7 +162,7 @@ func (p *Panel[U]) expirePage(csrf web.Middleware) func(r *web.Request, next web
 			return res
 		}
 		if r.Header.Get("X-Inertia") != "" && r.Header.Get("Precognition") == "" && !p.errorNotifications.disabled {
-			NewNotification(p.trans(r, "errors.expired", nil)).Status(StatusDanger).send(r)
+			NewNotification(p.trans(r, "errors.expired", nil)).Status(schema.StatusDanger).send(r)
 
 			return web.Back()
 		}

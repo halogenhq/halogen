@@ -10,6 +10,7 @@ import (
 
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
+	"halogenhq.dev/halogen/schema"
 )
 
 // headerActionUploads is a page whose header actions' modals take uploads:
@@ -70,7 +71,7 @@ func headerActionUploadField[U auth.Authenticatable](r *web.Request, p *Panel[U]
 		return bind.Input{}, err
 	}
 
-	return uploadFieldAt(r, action.Inputs, path, OperationCreate)
+	return uploadFieldAt(r, action.Inputs, path, schema.OperationCreate)
 }
 
 // modalInputs returns the fields of the modals of the actions of items.
@@ -115,7 +116,7 @@ func storeActionFiles(r *web.Request, target files.Target, action *bind.Action, 
 	}
 	value := reflect.New(reflect.TypeOf(input))
 	value.Elem().Set(reflect.ValueOf(input))
-	names := func(column string) (bind.Input, bool) { return inputAt(action.Inputs, column, OperationCreate) }
+	names := func(column string) (bind.Input, bool) { return inputAt(action.Inputs, column, schema.OperationCreate) }
 	settled, _, err := storeForm(r, target, action.Inputs, names, value, nil)
 	if err != nil {
 		return nil, nil, err

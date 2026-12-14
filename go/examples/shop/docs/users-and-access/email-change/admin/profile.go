@@ -13,6 +13,7 @@ import (
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/auth"
 	"halogenhq.dev/halogen/form"
+	"halogenhq.dev/halogen/schema"
 
 	"shop/models"
 	"shop/policies"
@@ -65,7 +66,7 @@ func saveProfile(ctx context.Context, user *models.User, profile Profile) (*halo
 	if err := model.Update(ctx, user, db.Values{"name": profile.Name}); err != nil {
 		return nil, err
 	}
-	return halogen.NewNotification("Profile saved.").Status(halogen.StatusSuccess), nil
+	return halogen.NewNotification("Profile saved.").Status(schema.StatusSuccess), nil
 }
 
 //#endregion users-and-access/email-change/3

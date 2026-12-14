@@ -244,7 +244,7 @@ func (p *Panel[U]) challenge(r *web.Request) *web.Response {
 		}
 		if expired {
 			factors.Forget(r)
-			NewNotification(p.trans(r, "auth.multi_factor.challenge.expired", nil)).Status(StatusWarning).send(r)
+			NewNotification(p.trans(r, "auth.multi_factor.challenge.expired", nil)).Status(schema.StatusWarning).send(r)
 		}
 		if user == nil {
 			return web.Redirect(p.loginURL(r))
