@@ -4,6 +4,8 @@ import { router, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { TenantMenuPlaceholder } from '@/components/app-sidebar';
@@ -247,7 +249,8 @@ describe('the sidebar', () => {
         expect(link.getAttribute('aria-describedby')).toBe(comments.id);
     });
 
-    it("dots a count on the rail in its colour's solid, and a group's menu in its most urgent count's", () => {
+    // P72: the warning's solid is a fill beside its label, 1.9:1 on the rail, where the dot is the only cue (WCAG 1.4.11).
+    it("dots a count on the rail in a tone that holds 3:1 on it, and a group's menu in its most urgent count's", () => {
         const badges = {
             '/admin/posts': { label: '12' },
             '/admin/categories': { label: '2', color: 'danger' },
@@ -261,9 +264,26 @@ describe('the sidebar', () => {
         const [posts, comments] = dots(flat.container);
         for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
         expect(posts).toContain('text-sidebar-muted');
-        expect(comments.split(' '), "a mark in the warning's amber, not its text's brown").toContain('text-warning');
-        expect(comments).not.toContain('text-warning-text');
         expect(`${posts} ${comments}`).not.toContain('bg-primary');
+        const css = (path: string) => readFileSync(join(process.cwd(), '../core/css', path), 'utf8');
+        const rail = /--sidebar:\s*var\(--([\w-]+)\)/.exec(css('tokens.css'))?.[1];
+        const { rules } = JSON.parse(css('contrast.json')) as {
+            rules: { ratio: number; opacity?: number; modes?: string[]; pairs: [string, string][] }[];
+        };
+        for (const dot of [posts, comments]) {
+            const tone = dot
+                .split(' ')
+                .find((name) => /^text-[\w-]+$/.test(name))!
+                .slice('text-'.length);
+            const held = rules.some(
+                (rule) =>
+                    rule.ratio >= 3 &&
+                    !rule.opacity &&
+                    !rule.modes &&
+                    rule.pairs.some(([fore, back]) => fore === tone && (back === 'sidebar' || back === rail)),
+            );
+            expect(held, `${tone} on the rail`).toBe(true);
+        }
         cleanup();
 
         const menu = renderLayout(
@@ -277,7 +297,7 @@ describe('the sidebar', () => {
         );
         const [group] = dots(menu.container);
         expect(dots(menu.container)).toHaveLength(1);
-        expect(group.split(' ')).toContain('text-danger');
+        expect(group.split(' ')).toContain('text-danger-text');
     });
 
     it("visits a page of the panel in place, by its path or the application's absolute URL, and leaves for another site", () => {

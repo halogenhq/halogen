@@ -309,7 +309,6 @@ function Item(props: { icon: ReactNode; title: string; badge?: string; lines: st
     );
 }
 
-/** The confirmation of a Revoke, which deletes `url` and goes back to the page without it. */
 function Revoke(props: { open: boolean; onClose: () => void; title: string; description: string; url: string | null }) {
     const t = useTranslator();
     return (
@@ -320,9 +319,12 @@ function Revoke(props: { open: boolean; onClose: () => void; title: string; desc
                     <AlertDialogDescription>{props.description}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('actions.cancel')}
+                    </AlertDialogCancel>
                     <AlertDialogAction
                         variant="destructive"
+                        className="h-control"
                         onClick={() => {
                             const url = props.url;
                             if (url) void afterRequests().then(() => router.delete(url, VISIT));

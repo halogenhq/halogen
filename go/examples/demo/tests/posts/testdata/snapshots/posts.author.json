@@ -1092,6 +1092,9 @@
           },
           "components": [
             {
+              "columnSpan": {
+                "default": 1
+              },
               "component": "TextInput",
               "inputMode": "numeric",
               "label": "From",
@@ -1103,6 +1106,9 @@
               "type": "number"
             },
             {
+              "columnSpan": {
+                "default": 1
+              },
               "component": "TextInput",
               "inputMode": "numeric",
               "label": "To",

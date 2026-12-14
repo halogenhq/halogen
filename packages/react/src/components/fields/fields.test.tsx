@@ -633,6 +633,16 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('draws a disabled date and time as a disabled text input, muted on the surface under them', () => {
+        controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
+        for (const control of [screen.getByLabelText('Title'), screen.getByRole('group', { name: 'Time of Title' })]) {
+            expect(control.className.split(' ')).toEqual(
+                expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']),
+            );
+            expect(control.className.split(' ')).not.toContain('bg-card');
+        }
+    });
+
     it('shows a value written elsewhere', () => {
         const { set } = controlled(new Date(local).toISOString(), (props) => (
             <DateTimePickerField component={native} {...props} />
@@ -1625,10 +1635,18 @@ describe('TimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith('18:31');
     });
 
+    // P72: the registry's merge keeps its fit beside a width it doesn't know, which sorts before it, and a field gives
+    // its children its full width, so the time's width took neither until it was important.
+    it("takes the time's width as an important utility, over the registry's fit and its field's full width", () => {
+        controlled(null, (props) => <TimePickerField component={{ ...base, minutesStep: 30 }} {...props} />);
+        const trigger = screen.getByLabelText('Title');
+        expect([...trigger.classList]).toEqual(expect.arrayContaining(['w-field-time!', 'max-w-full']));
+        expect([...trigger.classList]).not.toContain('w-field-time');
+    });
+
     it('lists the times its steps allow within its bounds', async () => {
         const component = { ...base, minutesStep: 30, minTime: '09:00:00', maxTime: '11:00:00' };
         const { onChange } = controlled(null, (props) => <TimePickerField component={component} {...props} />);
-        expect(screen.getByLabelText('Title').classList).toContain('w-field-time');
         fireEvent.click(screen.getByLabelText('Title'));
         const times = await screen.findAllByRole('option');
         expect(times.map((option) => option.textContent?.replace(/\s/g, ' '))).toEqual([
@@ -1721,6 +1739,38 @@ describe('DateRangePickerField', () => {
         fireEvent.click(await screen.findByRole('option', { name: /^03:45\sPM$/ }));
         expect(writes.end).toHaveBeenLastCalledWith('2027-03-04T15:45:00.000Z');
         expect(writes.start).not.toHaveBeenCalled();
+    });
+
+    // P72: the ends kept the registry's page grey beside a row of fields on the card.
+    it("draws each end's date as a field draws its control: on the card, dashed when read-only, muted when disabled", () => {
+        const look = (readOnly: boolean, disabled: boolean) => {
+            const props = (component: typeof starts | typeof ends, id: string) => ({
+                component: { ...component, readOnly },
+                value: null,
+                onChange: () => {},
+                id,
+                disabled,
+            });
+            render(
+                <DateRangePickerField
+                    component={range}
+                    start={props(starts, 'starts_at')}
+                    end={props(ends, 'ends_at')}
+                />,
+            );
+            const classes = ['Starts at', 'Ends at'].map((label) => screen.getByLabelText(label).className.split(' '));
+            cleanup();
+            return classes;
+        };
+        for (const end of look(false, false)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-card', 'dark:bg-transparent', 'text-foreground']));
+            expect(end).not.toContain('bg-transparent');
+        }
+        for (const end of look(true, false))
+            expect(end).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent!']));
+        for (const end of look(false, true)) {
+            expect(end).toEqual(expect.arrayContaining(['bg-transparent!', 'text-muted-foreground', 'opacity-100!']));
+        }
     });
 
     it('clears both ends when either date is cleared', () => {
@@ -2083,6 +2133,11 @@ describe('FileUploadField', () => {
         ));
         const tray = screen.getByRole('button', { name: 'Remove me.png' }).parentElement!;
         expect(tray.className.split(' ')).toEqual(expect.arrayContaining(['absolute', '-end-1', '-bottom-1']));
+        // P72: on the page's grey, the tray read as a hole in the portrait beside the drop zone's Replace on the card.
+        expect(tray.className.split(' ')).toEqual(
+            expect.arrayContaining(['bg-card', 'in-data-halogen-modal:bg-popover', 'in-data-halogen-sheet:bg-popover']),
+        );
+        expect(tray.className.split(' ')).not.toContain('bg-background');
         const portrait = tray.closest('li')!;
         expect(portrait.className.split(' ')).toContain('relative');
         expect(portrait.closest('ul')!.parentElement!.className.split(' ')).toContain('items-center');

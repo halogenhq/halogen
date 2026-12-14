@@ -59,4 +59,8 @@
     & :is([data-slot='input'], [data-slot='input-group']) {
         @apply max-w-none;
     }
+    /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */
+    & [data-slot='select-trigger'] {
+        @apply min-w-full;
+    }
 }

@@ -131,7 +131,7 @@ function ConfirmationModal(props: ModalProps) {
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className={alignment.footer}>
-                    <AlertDialogCancel disabled={processing} className="h-control">
+                    <AlertDialogCancel disabled={processing} className={cn('h-control', controlSurface)}>
                         {t('actions.cancel')}
                     </AlertDialogCancel>
                     <AlertDialogAction
@@ -281,8 +281,10 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.modal.unsaved.keep')}</AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" onClick={onDiscard}>
+                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
+                        {t('actions.modal.unsaved.keep')}
+                    </AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" className="h-control" onClick={onDiscard}>
                         {t('actions.modal.unsaved.discard')}
                     </AlertDialogAction>
                 </AlertDialogFooter>

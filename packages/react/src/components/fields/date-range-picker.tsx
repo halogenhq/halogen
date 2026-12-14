@@ -21,6 +21,7 @@ import {
     zoneNote,
     type Parts,
 } from '@/components/fields/date-time-picker';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
@@ -32,15 +33,8 @@ import { useTranslator } from '@/lib/i18n';
 /** One end of a range: the picker of its column, with the props that write the column. */
 export type RangeEnd = FieldProps<DateTimePicker>;
 
-/**
- * A range from a start to an end, which one calendar picks: its first day, then its last. Each end has an input of its
- * own, labelled by its column and as wide as its `inputWidth` at most, with the button that opens the calendar inside it
- * and a time beside it unless the range picks dates only, and writes its column as a date and time picker does. The
- * calendar opens under the range's row, from either end's button. The range is whole or empty: the calendar sets both
- * ends, and clearing either date clears both. A date typed at one end alone writes nothing, so once the input is left
- * the other end says that it is empty. The ends wrap where the column is narrow, and the zone's offset follows the end's
- * time on its row.
- */
+// One calendar picks both ends, so a range is whole or empty: a date typed at one end alone writes nothing, and once its
+// input is left the other end says that it is empty.
 export function DateRangePickerField({
     component,
     start,
@@ -70,6 +64,8 @@ export function DateRangePickerField({
     const lone = typed.shown === shown && range === null && typed.start !== typed.end;
     const note = () => setTyped({ shown, start: !!inputs.current.start?.value, end: !!inputs.current.end?.value });
     const focused = start.component.defaultFocusedDate;
+    const disabled = start.disabled && end.disabled;
+    const readOnly = start.component.readOnly ?? undefined;
     const ends = [
         { field: start, parts: startParts, change: changeStart, isEnd: false },
         { field: end, parts: endParts, change: changeEnd, isEnd: true },
@@ -97,8 +93,8 @@ export function DateRangePickerField({
                 }}
                 {...calendarProps(start.component, zone)}
                 defaultMonth={(startParts.date ?? focused)?.slice(0, 7)}
-                disabled={start.disabled && end.disabled}
-                readOnly={start.component.readOnly ?? undefined}
+                disabled={disabled}
+                readOnly={readOnly}
                 controller={controller}
             >
                 <div ref={setRow} className="flex flex-wrap items-start gap-x-3 gap-y-2">
@@ -139,7 +135,7 @@ export function DateRangePickerField({
                                             onKeyDown={(event) => event.key === 'Enter' && note()}
                                             aria-invalid={!!error}
                                             aria-describedby={describedBy}
-                                            className={cn(INPUT, 'pe-9')}
+                                            className={cn(INPUT, 'pe-9', controlState({ readOnly, disabled }))}
                                         />
                                         {isEnd ? (
                                             // The picker's trigger is one part, the start's; the end's opens it too.

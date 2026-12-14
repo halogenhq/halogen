@@ -34,8 +34,9 @@ type Props = {
     onChange: (changes: PaginationChanges) => void;
 };
 
-// The pager is a band of its own at the density's small control height. A page turned brings the table's top into view
-// and the focus to its caption, so that a long page doesn't open at its bottom.
+// The pager is a band of its own at the density's small control height. Its buttons keep its muted text, as its page
+// links do, so that the current page alone reads in the foreground. A page turned brings the table's top into view and
+// the focus to its caption, so that a long page doesn't open at its bottom.
 export function DataTablePagination({ records, table, searchCapped = false, onChange }: Props) {
     const t = useTranslator();
     const items = table.paginationPageOptions.map((size) => ({
@@ -126,7 +127,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
-                                    className={cn('size-control-sm', controlSurface)}
+                                    className={cn('size-control-sm', controlSurface, 'text-muted-foreground')}
                                     aria-label={t('table.pagination.first')}
                                     disabled={!extremes.first}
                                     onClick={() => extremes.first && turn(extremes.first)}
@@ -137,7 +138,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className={cn('h-control-sm', controlSurface)}
+                                className={cn('h-control-sm', controlSurface, 'text-muted-foreground')}
                                 disabled={!previous}
                                 onClick={() => previous && turn(previous)}
                             >
@@ -165,7 +166,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className={cn('h-control-sm', controlSurface)}
+                                className={cn('h-control-sm', controlSurface, 'text-muted-foreground')}
                                 disabled={!next}
                                 onClick={() => next && turn(next)}
                             >
@@ -176,7 +177,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 <Button
                                     variant="outline"
                                     size="icon-sm"
-                                    className={cn('size-control-sm', controlSurface)}
+                                    className={cn('size-control-sm', controlSurface, 'text-muted-foreground')}
                                     aria-label={t('table.pagination.last')}
                                     disabled={!extremes.last}
                                     onClick={() => extremes.last && turn(extremes.last)}

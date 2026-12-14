@@ -724,12 +724,14 @@ impl PostResource {
                                 .label("From")
                                 .integer()
                                 .min_value(1)
-                                .suffix("min"),
+                                .suffix("min")
+                                .column_span(1),
                             TextInput::new(ReadingTime::max)
                                 .label("To")
                                 .integer()
                                 .min_value(1)
-                                .suffix("min"),
+                                .suffix("min")
+                                .column_span(1),
                         ))
                     })
                     .indicators_with(|input: &ReadingTime| {
