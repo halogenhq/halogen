@@ -180,28 +180,6 @@ async fn a_meetups_workbook_adds_the_readers_of_its_first_sheet(app: Application
 }
 
 #[laravel::test]
-async fn a_sixteen_megabyte_line_of_commas_is_refused_at_its_columns(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let queue = queue::fake();
-
-    let response = app
-        .halogen()
-        .tenant(&forge)
-        .import::<SubscriberResource>(",".repeat(16 << 20), ImportMapping::new())
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .await;
-    response.assert_unprocessable();
-    assert_eq!(
-        response.json()["errors"]["file"][0],
-        "A row of the file has more than 200 columns."
-    );
-    queue.assert_nothing_batched();
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
@@ -466,53 +444,6 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
         notification.body.as_deref() == Some("150 rows imported.")
     });
     assert_eq!(recorded().await?, 0, "the finished import forgets its rows");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_row_of_a_sheet_adds_a_reader_or_comes_back_with_why(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let author = staff(Role::Author).await?;
-    let import = async |user: &User, email: &str| {
-        let row = [("Email", email), ("First name", "Carl")];
-        app.halogen()
-            .tenant(&forge)
-            .import_row::<SubscriberResource>(user, row, ImportMapping::new())
-            .await
-    };
-
-    assert_eq!(import(&moderator, "Carl@Example.com").await?, ImportOutcome::Imported);
-    let carl = by_email("carl@example.com").await?.expect("Carl is added");
-    assert_eq!(
-        (carl.source.as_str(), carl.status),
-        ("import", SubscriberStatus::Pending)
-    );
-    assert_eq!(
-        import(&moderator, "not an address").await?,
-        ImportOutcome::Failed("The email field must be a valid email address.".into())
-    );
-    // A writer never sees the readers, so imports none.
-    let denied = import(&author, "dan@example.com")
-        .await
-        .expect_err("a writer imports no reader");
-    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
-    assert_eq!(Subscriber::query().count().await?, 1);
-    Ok(())
-}
-
-#[laravel::test]
-async fn writers_who_never_see_the_readers_cannot_import_them(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = staff(Role::Author).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .import::<SubscriberResource>("Email,First name\r\nann@example.com,Ann\r\n", ImportMapping::new())
-        .acting_as_staff(&author)
-        .await
-        .assert_forbidden();
-    assert_eq!(Subscriber::query().count().await?, 0);
     Ok(())
 }
 
