@@ -55,20 +55,20 @@ mod check_plugin_panel_own {
 }
 
 mod check_custom_components_props {
+    //#region testing/extensions/4
     use app::docs::extending::custom_components::bind_field_column::ProductResource;
     use app::models::User;
     use app::policies::AdminPolicy;
     use halogen::Panel;
+    use halogen::testing::assert_custom_props;
     use halogen_react::React;
 
-    // The custom components page's product form, which binds the stepper to the stock.
+    /// The shop's panel with the product form whose stepper binds the stock.
     fn panel() -> Panel<User> {
         Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .resource::<ProductResource>()
     }
-    //#region testing/extensions/4
-    use halogen::testing::assert_custom_props;
 
     #[test]
     fn the_stock_stepper_receives_what_its_schema_describes() {
