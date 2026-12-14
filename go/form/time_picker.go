@@ -2,6 +2,8 @@ package form
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -15,8 +17,7 @@ import (
 )
 
 // TimePicker is a field that picks a time of day, which its column holds as
-// text, HH:MM:SS, as Laravel for Go reads a time column, and which no time
-// zone shifts.
+// text, HH:MM:SS, and which no time zone shifts.
 type TimePicker struct {
 	field[*TimePicker]
 
@@ -141,8 +142,29 @@ func (t *TimePicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	}
 	setFlags(map[**bool]bool{&picker.Native: t.native, &picker.WithoutSeconds: !t.steps.showsSeconds(t.seconds != nil && !*t.seconds)})
 	component, err := schema.ComponentOf(schema.BuiltinComponent{TimePicker: picker})
+	input := resolved.input
+	input.Format = formatClock
 
-	return component, []bind.Input{resolved.input}, errors.Join(err, kindOf(resolved.field.Column, resolved.field.Type, reflect.String, "a time picker writes text"))
+	return component, []bind.Input{input}, errors.Join(err, kindOf(resolved.field.Column, resolved.field.Type, reflect.String, "a time picker writes text"))
+}
+
+// formatClock writes a time column's value as HH:MM:SS, which the picker
+// shows and its rule takes. MySQL and MariaDB read the column with its
+// fractional seconds, as 18:30:00.000000.
+func formatClock(stored jsontext.Value) (jsontext.Value, error) {
+	var at *string
+	if len(stored) == 0 {
+		return nil, nil
+	}
+	if err := json.Unmarshal(stored, &at); err != nil || at == nil {
+		return stored, err
+	}
+	read, ok := momentOf(*at, time.UTC)
+	if !ok || read.hasDay {
+		return stored, nil
+	}
+
+	return json.Marshal(read.clock.Format(clockLayouts[0]))
 }
 
 // timeBound is the rule that a time of day is at or after at, or at or
