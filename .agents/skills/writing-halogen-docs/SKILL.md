@@ -74,7 +74,7 @@ D69 gives a sample one ID across its source, page, preview and Go counterpart. U
 
 Keep every existing `<page>/<n>` ID. The number records the sample's original position among **all** fences on the page, including commands and output. Never renumber it when content moves within a page. If a sample changes pages, coordinate its page prefix, both Shops, includes and scene references.
 
-Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. Keep a list element's trailing comma inside its region. A region may show a whole file, a function or a chain. Leave setup used only by the example outside it.
+Put `//#region <id>` and `//#endregion <id>` on separate lines around exactly what the reader writes. Keep a list element's trailing comma inside its region. A region may show a whole file, a function or a chain. Leave setup used only by the example outside it, but give a test region every name its test uses, as the [test samples](#rust-sample-homes) do.
 
 Give each Fumadocs directive one line in a paragraph of its own, with blank lines around it.
 
@@ -108,7 +108,9 @@ Keep the reader's private items private. The single `#[allow(dead_code)]` on `do
 
 Keep discovered variants in the test target so they stay out of the running app. These include `#[listener]`, `#[singleton]`, `#[bind]`, `#[command]`, `#[job]`, `#[schedule::tasks]`, `#[seeder]`, `#[config::section]`, `#[laravel::auth::page]`, events, notifications, workflows and features. Definitions that belong to Shop itself stay in their actual modules.
 
-Use `#[laravel::test]` for application tests. Shop's `src/testing.rs` calls `refresh_database()` and `seed_once(crate::seeders::database)`. Exercise the actual resource. Start an Edit submission with all its required values, as `edit_of` does in `tests/docs/forms/key_value.rs`. When the page's own declaration differs from Shop's, register it on a panel outside the region and name that function in `#[laravel::test(app = with_status_column)]`. The function returns `app::testing::create_with(panel)`, the seeded shop serving that panel. The seed fills every list, so a test that counts rows searches for the records it creates. A pure assertion can use `#[test]`.
+Use `#[laravel::test]` for application tests. Shop's `src/testing.rs` calls `refresh_database()` and `seed_once(crate::seeders::database)`. Exercise the actual resource. Start an Edit submission with all its required values, as `edit_of` does in `tests/docs/forms/key_value.rs`. When the page's own declaration differs from Shop's, the test names a function that serves a panel registering it, `#[laravel::test(app = with_status_column)]`, which returns `app::testing::create_with(panel)`, the seeded shop serving that panel. The region opens on the module's imports and holds that function, with a doc comment telling the reader that a test of their app's own panel leaves out `app = ..`, so the reader sees every name the test uses. The seed fills every list, so a test that counts rows searches for the records it creates. A pure assertion can use `#[test]`.
+
+Shop's library builds no tests, so a region with a test is a file of `tests/`. A sample that embeds files, such as a renderer crate's bundle, embeds a fixture under `tests/fixtures/`, as `tests/docs/extending/renderer_integration.rs` embeds `tests/fixtures/svelte/dist`.
 
 ### Compiler errors and upgrades
 
@@ -318,7 +320,7 @@ Run Cargo in `rust/`. Start with `cargo test -p halogen-shop --test docs_pages`.
 
 - Each folder lists its pages and subfolders. The outline matches Rust's bands, section order, folder titles and page sets, including Shared's pages. Keep table rows unique and in sidebar order.
 - Each page has a body and valid front matter with only the keys above. Related pages and prerequisites resolve. Go matches Rust's slugs, titles, types, filtered sidebars and ordered H2 and H3 anchors. The missing list and Rust-only marks account for every gap.
-- All sets reject inline Rust and Go fences. Shared rejects includes. A Rust include names a region under its page in the specified Shop file. Every Rust region is included by its page. Go includes resolve in Go Shop and every Go region has a Rust sample ID.
+- All sets reject inline Rust and Go fences. Shared rejects includes. A Rust include names a region under its page in the specified Shop file. Every Rust region is included by its page, and no region under `src/` holds a test. Go includes resolve in Go Shop and every Go region has a Rust sample ID.
 - Frozen samples match their page kind and phase rules. Rejected cases have diagnostics and quoted errors match. Each preview has nonempty alt text, an eligible source and a scene. The rejected words apply across all sets.
 - Relative links and Markdown anchors resolve in the docs and the repository, crate, demo and Shop READMEs. Crate-relative links stay inside their crate. Repository `blob/main` links resolve in the checkout, including Markdown fragments. The Forge's coverage map links placed features to their pages.
 

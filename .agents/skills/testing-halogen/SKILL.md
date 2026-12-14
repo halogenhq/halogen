@@ -23,7 +23,7 @@ Both editions read `contract/v1` and the data under `conformance/`. That directo
 |---|---|---|
 | Pure logic | Rust `#[cfg(test)]` modules, including `tests.rs` in directory modules, and adjacent Go `_test.go` files | `cargo test -p <crate> --lib <name>` and `go test ./<package>` |
 | Rejected programs | Both crates' `tests/ui/` trybuild fixtures and Go's joined panel boot errors | `cargo test -p halogen -p halogen-macros --test ui` and `go test ./...` |
-| Generated Rust | Token tests for emitters in `rust/halogen-macros/src/resource/` | `cargo test -p halogen-macros --lib resource::` |
+| Macro errors | Unit tests in `rust/halogen-macros/src/` that expand a declaration and check the error it reports, never the emitted token text | `cargo test -p halogen-macros --lib` |
 | Panel fixtures | `rust/halogen/tests/` and its shared `support/` | `cargo test -p halogen --test <file-stem>` |
 | Renderer integration | Fixture and embedded renderers, custom page actions, dashboards and the Go root view | `cargo test -p halogen --test renderer --test custom_page_actions --test dashboards`, `cargo test -p halogen-react --test conforms`, `go test . ./react` |
 | Contract and round trips | Schema, corpus, scene props and presence cases in all three suites | `npm test --workspace @halogenhq/conformance`, `cargo test -p halogen-schema --test contract`, `go test ./schema` |
@@ -31,9 +31,9 @@ Both editions read `contract/v1` and the data under `conformance/`. That directo
 | Builder parity | Declarations against corpus files, plus frozen checksums and query rules | `cargo test -p halogen --test parity`, `go test ./halogentest/parity`, `cargo test -p halogen-schema` |
 | Corpus and custom elements | `runCorpus` for every supported version and `runElements` for the element fixtures | `npm test --workspace @halogenhq/react -- corpus` |
 | HTTP cases | Forge cases and Shop smoke cases in `conformance/http/` | `cargo test -p halogen-demo --test conformance`, `cargo test -p halogen-shop --test smoke`, `go test ./tests/conformance` in Go Forge and `go test ./tests/smoke` in Go Shop |
-| Documentation structure | `rust/halogen/tests/docs.rs` checks the three sets of pages, their navigation, attachments and coverage links | `cargo test -p halogen --test docs` |
-| Sample compilation | Shop's `src/docs/` and Go Shop's `docs/` packages | `cargo test -p halogen-shop --doc`, optionally filtered by `forms::TextInput`, and `go vet ./...` followed by `go test ./docs/...` in Go Shop |
-| Preview scenes | Shop extraction, committed JSON, the React frame and Go's comparison with the same scene IDs | `cargo test -p halogen-shop --test docs_previews`, `npm test --workspace @halogenhq/react -- previews`, `go test ./tests/scenes` in Go Shop |
+| Documentation structure | `rust/examples/shop/tests/docs_pages.rs` checks the three sets of pages, their navigation, front matter, includes and regions, frozen samples, links and anchors | `cargo test -p halogen-shop --test docs_pages` |
+| Samples | Shop's `src/docs/` compiles with its library, `tests/docs/` runs the test samples on the seeded shop and `tests/compile_fail/` holds the rejected ones, beside Go Shop's `docs/` packages | `cargo test -p halogen-shop --test docs --test compile_fail`, and `go vet ./...` followed by `go test ./docs/...` in Go Shop |
+| Preview scenes | Shop's scene mapping, committed JSON, the React frame and Go's comparison with the same scene IDs | `cargo test -p halogen-shop --test docs_previews`, `npm test --workspace @halogenhq/react -- previews`, `go test ./tests/scenes` in Go Shop |
 | Domain behavior | Each Forge's `tests/<area>` with an explicit `DATABASE_URL` for the engine under test | `cargo test -p halogen-demo` or add `--test posts`, and `go test ./...` or `go test ./tests/posts` in Go Forge |
 | Frontend | Vitest in Node for core and jsdom for the renderer, plus each workspace's TypeScript checks and page-map proofs | `npm test` and `npm run types:check` |
 | Static checks | Framework boundaries, unused dependencies, generated props, formatting, lint and Go analysis | `npm run check`, `cargo machete`, `go vet ./...`, `go tool -modfile=tools/go.mod golangci-lint run ./...` and `go tool -modfile=tools/go.mod govulncheck ./...` |
@@ -118,7 +118,7 @@ The tests workflow compares each copy with its source, including both contract c
 
 - `rust` tests the minimum, latest release and `0.x` branch of laravel-rust. `databases` runs Forge feature tests on PostgreSQL 15 and 19, MySQL 8.4 and 9.7, MariaDB 10.11 and 12.3, and SQLite. With `--no-fail-fast` other binaries finish after one fails. Read the final list of failed targets.
 - `go` needs no Node. For the minimum in `go/go.mod`, latest tag and `0.x` branch of Laravel for Go it selects the same dependency across modules. It runs vet, golangci-lint, govulncheck and tests on Halogen, then vet and tests on Shop, The Forge and Redirects with SQLite and tests with separate PostgreSQL 18 databases. `go-databases` covers the other PostgreSQL releases and the MySQL and MariaDB matrix above on each framework leg.
-- `plugin-template` and `go-plugin-template` generate plugins with a migration and an element from the corresponding Shop console. They test outside the host on SQLite. Check Rust package contents and Go formatting and vet too.
+- `plugin-template` and `go-plugin-template` generate plugins with a migration and an element from the corresponding Shop console. They test outside the host on SQLite. The Rust crate is checked with Shop's `rustfmt.toml`, whose settings the generator formatted it with. Check Rust package contents and Go formatting and vet too.
 - `e2e` runs both Forges on PostgreSQL 18, MySQL 8.4, MariaDB 11.8 and SQLite. The arm64 runners install Chromium's headless shell. The matching Linux image supplies both browsers for screenshots and WebKit for layout checks. Each engine uses the same baselines. Failed legs upload `e2e-traces-<n>` with the zero-based matrix index.
 - `assets` runs `npm audit`, builds before `npm run check`, then runs `npm run types:check`, `npm test` and size-limit. The copy comparisons belong to `tests`.
 
@@ -203,17 +203,15 @@ Keep renderer-specific behavior in renderer Vitest tests. The neutral crates, Go
 
 ## Shop samples and docs previews
 
-Load `writing-halogen-docs` and its Shop reference for page structure, domain data and sample conventions. Rust Shop's `app` library attaches `docs/rust/` pages through `rust/examples/shop/src/docs/`. Its `readmes.rs` attaches `README.md` and `rust/halogen/README.md`. The Forge supplies domain tests. Shared pages have no Rust or Go samples, Shop attachments or previews.
+Load `writing-halogen-docs` and its Shop reference for page structure, domain data and sample conventions. A Rust sample is a region of a Shop file between `//#region <id>` and `//#endregion <id>`, which its page includes with `::include[<file>#<id>]`: a variant of the reader's app in `src/docs/<section>/<page>.rs`, a test or a discovered declaration in `tests/docs/<section>/<page>.rs` and a rejected program in `tests/compile_fail/`. Shop's library builds no tests, so a test sample is a file of `tests/`. `src/lib.rs` includes `README.md` and `rust/halogen/README.md`, whose fences `cargo test -p halogen-shop --doc` runs. The Forge supplies domain tests. Shared pages have no Rust or Go samples or previews.
 
-Use `rust,standalone_crate` with hidden `# use app::*;` and a hidden main for item-only samples. Use `rust,no_run,test_harness` with `app` imports for tests. A plain `#[model]` supplies the columns builders need. Back `rust,ignore` for unbuilt APIs with an unfinished roadmap phase. Historic upgrade guides follow the docs skill's separate rule.
+`rust/examples/shop/tests/docs_pages.rs` reads the pages with pulldown-cmark and their front matter with serde-saphyr, without a database. It checks front matter, navigation, the outline, links and anchors, rejected words, the frozen samples and both Shops' includes and regions. No page holds a `rust` or `go` fence. Each Rust page needs a Go counterpart with the same ordered H2 and H3 anchors, a permitted Rust-only mark or a phased entry in `docs/go/known-missing.json`. Every Rust region is included by its page, and no region under `src/` holds a test. Every Go region takes the ID of a Rust region that its page includes.
 
-`rust/halogen/tests/docs.rs` checks front matter, nonempty content, prose including titles, descriptions and preview text, navigation, links, anchors, fences, coverage links, attachments and scenes. The outline and sidebars must match the pages. Each Rust page needs a Go counterpart with the same ordered H2 and H3 anchors, a permitted Rust-only mark or a phased entry in `docs/go/known-missing.json`. Go includes must resolve to Shop regions. Shared pages exclude server code. Shop doctests compile samples. Append `-- --list` to the doctest command to check collection by line.
-
-Put `{preview="<alt>"}` after the language and Rust attributes. Only `title` and `preview` may share the braces, once each. Avoid double quotes and backslashes inside values, including escapes, which can silently lose a doctest. Previews require nonempty alt text, a compiled standalone sample and a committed scene. Keep them off `compile_fail` blocks and out of front matter.
+An include's `meta` takes `title` and `preview`, once each. A `preview` holds nonempty alt text, names a region of a library sample under `src/` and needs a committed scene. Keep previews off rejected samples. Avoid double quotes and backslashes inside the values.
 
 ### Go Shop's samples and scenes
 
-Go Shop's samples live in packages under `go/examples/shop/docs/<section>/<page>/`, including `admin` and `tests`. Mark each region with `//#region <section>/<page>/<n>` and `//#endregion` using the corresponding Rust fence's ID. Run `go vet ./...` and `go test ./...` in Go Shop to compile samples, exercise tests and run smoke cases.
+Go Shop's samples live in packages under `go/examples/shop/docs/<section>/<page>/`, including `admin` and `tests`. Mark each region with `//#region <id>` and `//#endregion <id>`, under the ID of the Rust region it translates. Run `go vet ./...` and `go test ./...` in Go Shop to compile samples, exercise tests and run smoke cases.
 
 `tests/scenes/scenes_test.go` compares Go declarations with the shared JSON in `rust/examples/shop/previews/`.
 
@@ -227,21 +225,21 @@ Go Shop's samples live in packages under `go/examples/shop/docs/<section>/<page>
 
 `TestEachRegionWithARustSceneHasOne` detects a region with a Rust scene and no mapping. Record an unsupported difference with its phase. Preserve the sample's intent.
 
-### Extraction and scene generation
+### Scene generation
 
-`rust/examples/shop/build.rs` parses the Rust pages with pulldown-cmark. It numbers every fence from 1, so `forms/text-input/3` names the third fence even when earlier fences lack previews. Moving a fence can require moving Go regions and regenerating scenes. Extraction restores rustdoc's hidden lines (`# `, a lone `#` and escaped `##`). The build uses syn to write modules under `OUT_DIR`. `rust/examples/shop/tests/docs_previews.rs` includes them and calls each builder.
+`rust/examples/shop/tests/docs_previews.rs` maps each previewed region to the builder that the region shows in `scenes()`, and `previewed()` reads the regions that the Rust pages include with a `preview`. The two sets must be equal, so a new preview needs its entry, such as `form_scene(forms::text_input::usage::form(Form::new()))` for `forms/text-input/1`.
 
-| Section | Sample and record selection |
+| Section | Scene and record selection |
 |---|---|
-| Forms and layouts | A resource form, free form builder or component expression in main. Edit shows the first sample after `format_states`. A local `Input` starts on an empty Create form. |
-| Tables | Any resource, free table builder or column expression. Show all sample records unless illustrating an empty state. |
-| Infolists | A resource infolist, free builder or entry expression. Show the first record with repeatable View states. |
-| Actions | Open the first `Action<R>` or `ResourceAction<R>` modal or confirmation through the runner. Use the last sample record, an open order for order actions, or the list header for resource actions. |
-| Widgets | A free function returns database-free stats, stat arrays, a stats overview or chart content, including supported `Result` wrappers. |
-| Resources | Use the resource's infolist, header builders and page to select View, Edit, Create or Index. View uses the first record and Edit the last. |
-| Notifications | Extract the first notification builder before `send`, `send_to_database` or `broadcast`. Serialize the toast without delivery. Literals and supported string, integer and boolean parameters work. Computed locals, records, users and `self` have no supplied value. |
+| Forms and layouts | `form_scene` over the sample's form. Edit shows the first record after `format_states`. An input with no records starts on an empty Create form. |
+| Tables | `list_scene` over a resource. Show all sample records unless illustrating an empty state. |
+| Infolists | `infolist_scene` over a resource. Show the first record with repeatable View states. |
+| Actions | `action_scene` opens the first action's modal or confirmation through the runner. Use the last sample record, an open order for order actions, or the list header for resource actions. |
+| Widgets | `widget_scene` over database-free stats, stat arrays, a stats overview or chart content, including supported `Result` wrappers. |
+| Resources | `resource_page_scene` with the resource's header builders and an explicit View, Edit, Create or Index. View uses the first record and Edit the last. |
+| Notifications | `notification_scene` serializes the toast that a builder makes, without delivering it. |
 
-A free builder's return type identifies the model. Expressions use the first `Model::column` path. Free table and infolist builders and column and entry expressions get a generated resource with the Shop policy so relations resolve.
+`preview!` wraps a free table or infolist builder in a resource with the model's Shop policy, so relation names resolve. A relationship column or entry binds only inside a resource's `table` or `infolist`, so such a sample is a method of a resource.
 
 `Sample` supplies seed-derived records, loaded options and relationship labels by path. Include nested values such as `items.product_id` and `page.product.product_id`. Repeatable entries wrap items as `{ "values": …, "urls": {} }`. For lists, `list_state` applies sort levels, grouping, filters and requested tab badges. `chosen_query` can illustrate a user sort or group. Use stable key tiebreaks, explicit date groups, query-filter and tab predicates. The frame needs the resulting groups and counts in props because it makes no database queries or server visits.
 
@@ -440,7 +438,7 @@ Stop only your own processes. Never modify or serve `~/Workspaces/laravel-rust`,
 
 Match checks to behavior. Cover pure logic, compile-time bounds, shared HTTP answers, permitted and denied requests, invalid input and unplaced package rules at their respective layers. Check isolation, ownership and smoke coverage for owned resources. Document shared opt-outs. Verify fake assertions and write origin for async work and typed helpers for pages. Keep parity declarations and both known-missing lists accurate.
 
-Run the three contract suites for wire changes. Review generated sources, snapshots, scenes and intended visuals with their inputs. Check affected renderers and semantic browser scenarios on the engines a change touches. Rewrite affected pages and maps whole. For docs, run structural checks and affected Shop doctests. Go pages need Go Shop vet, tests and scene checks. Preview changes also need a reviewed generation, a clean `docs_previews` rerun and the renderer's previews test. Keep prose-only work to the relevant documentation checks.
+Run the three contract suites for wire changes. Review generated sources, snapshots, scenes and intended visuals with their inputs. Check affected renderers and semantic browser scenarios on the engines a change touches. Rewrite affected pages and maps whole. For docs, run `docs_pages` and the Shop targets that hold the affected samples. Go pages need Go Shop vet, tests and scene checks. Preview changes also need a reviewed generation, a clean `docs_previews` rerun and the renderer's previews test. Keep prose-only work to the relevant documentation checks.
 
 For full verification, prepare the embedded outputs and run the following from each toolchain's root.
 
