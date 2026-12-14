@@ -127,7 +127,7 @@
     },
     "size-limit": [
         {
-            "name": "The shell (132.57 to 135.3 kB after waves V to Y, splitting host pages and P72's fixes)",
+            "name": "The shell (132.57 to 135.88 kB after waves V to Y, splitting host pages, P72's fixes and P73 Q1's write tracking)",
             "path": [
                 "dist/panel/app.js",
                 "dist/panel/assets/app-????????.js",
@@ -135,7 +135,7 @@
                 "dist/panel/assets/icon-runtime-*.js"
             ],
             "gzip": true,
-            "limit": "135.6 kB"
+            "limit": "136.1 kB"
         },
         {
             "name": "The posts list's page and table (34.19 to 35.74 kB with wave X and Y table features and P72's fixes)",
