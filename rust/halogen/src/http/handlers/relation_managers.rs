@@ -316,7 +316,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         true => Vec::new(),
         false => manager.header_actions_for(user).await?,
     };
-    let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
+    let query = TableQuery::parse(query_string).apply_defaults(&schema.table, query_string);
     let IndexRecords {
         mut records,
         can,

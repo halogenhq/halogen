@@ -485,7 +485,7 @@ async fn a_plugins_header_action_shows_on_each_resource_whose_policy_allows_it(a
     drafts
         .equals("headerActions.0.name", "import-notes")
         .equals("headerActions.0.label", "Import notes")
-        .equals("headerActions.0.isResourceAction", true)
+        .equals("headerActions.0.resourceAction", true)
         .equals("resource.table.columns.1.name", "length")
         .equals("records.data.0.length", 5);
     assert!(drafts.prop("actionStates.import-notes").is_some());

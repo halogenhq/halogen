@@ -480,7 +480,7 @@ struct Display {
 /// that takes it.
 ///
 /// ```ignore
-/// FileUpload::new(Post::cover).image().disk("public").directory("covers").max_size_kb(2048)
+/// FileUpload::new(Post::cover).image().disk("public").directory("covers").max_size(2048)
 /// FileUpload::new(Post::attachments).accepted_file_types(["application/pdf"]).reorderable()
 /// ```
 pub struct FileUpload<M, V> {
@@ -604,14 +604,14 @@ impl<M, V> FileUpload<M, V> {
     }
 
     /// Takes files of at least `kilobytes` kilobytes of 1,024 bytes.
-    pub fn min_size_kb(mut self, kilobytes: u32) -> Self {
+    pub fn min_size(mut self, kilobytes: u32) -> Self {
         self.upload_mut().rules.min_size = Some(kilobytes);
         self
     }
 
     /// Takes files of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
     /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
-    pub fn max_size_kb(mut self, kilobytes: u32) -> Self {
+    pub fn max_size(mut self, kilobytes: u32) -> Self {
         self.upload_mut().rules.max_size = Some(kilobytes);
         self
     }
@@ -1548,7 +1548,7 @@ mod tests {
             FileUpload::new(Post::TITLE)
                 .image()
                 .accepted_file_types(["image/png", "image/webp"])
-                .max_size_kb(2048)
+                .max_size(2048)
                 .disk("public")
                 .directory("/covers/"),
         );

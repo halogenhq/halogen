@@ -134,6 +134,12 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "one-time code needs at least one digit")]
+    fn a_code_must_have_at_least_one_digit() {
+        let _ = OneTimeCodeInput::new(Post::TITLE).length(0);
+    }
+
+    #[test]
     fn a_new_length_replaces_the_digits_rule() {
         let code = OneTimeCodeInput::new(Post::TITLE).length(4);
         assert_eq!(code.field.rules().len(), 1);

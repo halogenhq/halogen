@@ -280,7 +280,7 @@ async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Applic
         .equals(&format!("{change_author}.schema.0.relationship.titleAttribute"), "name")
         .equals(&format!("{open_original}.name"), "open-original")
         .equals(&format!("{open_original}.icon"), "external-link")
-        .equals(&format!("{open_original}.shouldOpenUrlInNewTab"), true)
+        .equals(&format!("{open_original}.openUrlInNewTab"), true)
         .missing(&format!("{open_original}.url"));
     Ok(())
 }

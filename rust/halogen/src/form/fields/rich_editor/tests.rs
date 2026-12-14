@@ -46,7 +46,7 @@ fn an_editor_describes_its_toolbar_and_attachments() {
             .toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Link], &[RichEditorTool::Undo]])
             .without_toolbar_buttons(&[RichEditorTool::Undo])
             .file_attachments_accepted_file_types(["image/png"])
-            .file_attachments_max_size_kb(512),
+            .file_attachments_max_size(512),
     );
     assert_eq!(content["json"], json!(true));
     assert_eq!(content["toolbarButtons"], json!([["bold", "link"]]));

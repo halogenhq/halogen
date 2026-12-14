@@ -68,7 +68,7 @@ impl<M, N: HasQuery> Repeater<M, N> {
             hooks: ChildHooks::default(),
         });
         // Without an order column, the order of the items isn't kept.
-        repeater.reorderable = false;
+        repeater.without_reordering = true;
         repeater.with_items()
     }
 
@@ -83,7 +83,7 @@ impl<M, N: HasQuery> Repeater<M, N> {
         if let Some(relation) = &mut self.relation {
             relation.order_column = Some(column.name());
         }
-        self.reorderable = true;
+        self.without_reordering = false;
         self.with_items()
     }
 
@@ -857,7 +857,7 @@ mod tests {
             (&schema["component"], &schema["name"], &schema["default"]),
             (&json!("Repeater"), &json!("comments"), &json!([]))
         );
-        assert_eq!(schema["reorderable"], json!(false));
+        assert_eq!(schema["withoutReordering"], json!(true));
         assert_eq!(schema["children"][0]["name"], json!("votes"));
 
         let form = Form::<Post>::new().components((repeater,));
@@ -873,7 +873,7 @@ mod tests {
     #[test]
     fn an_order_column_lets_the_user_reorder_the_items() {
         let repeater = comments().order_column(Comment::VOTES).without_deleting();
-        assert!(schema(&repeater).get("reorderable").is_none());
+        assert!(schema(&repeater).get("withoutReordering").is_none());
         let form = Form::<Post>::new().components((repeater.without_max_items_for_processing(),));
         let has_many = form.has_many("comments").unwrap();
         assert_eq!(has_many.order_column(), Some("votes"));

@@ -412,7 +412,7 @@ pub struct FiltersGrid {
 impl FiltersGrid {
     /// A grid of `columns` of equal width: a number, of which the container shows as many as keep 14rem each, or
     /// [`Responsive`](crate::schema::Responsive) of them, as in
-    /// `FiltersGrid::new(Responsive::new(1).at(ContainerSize::Sm, 2).at(ContainerSize::Lg, 4))`.
+    /// `FiltersGrid::new(Responsive::new(1).from(ContainerSize::Sm, 2).from(ContainerSize::Lg, 4))`.
     pub fn new(columns: impl Into<crate::schema::Columns>) -> Self {
         Self {
             columns: columns.into().into_responsive(),

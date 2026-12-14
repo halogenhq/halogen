@@ -42,6 +42,11 @@ pub(crate) fn resource_labels(declaration: &Declaration) -> syn::Result<TokenStr
     };
     let model_label = model_name.to_string();
     let base = quote!(::halogen::macro_support::Labels::new(#model_label));
+    let base = if manager.is_some() {
+        quote!(table.relation_labels(#base))
+    } else {
+        base
+    };
     Ok(match &args.configuration {
         Some(_) => {
             let declared = labels(base, names, None);

@@ -575,7 +575,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let mut actions = resource.record_actions.states(user, model).await?;
             if resource.record_actions.requires_version() {
                 if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.with_version(&mut actions, version);
+                    resource.record_actions.set_version(&mut actions, version);
                 }
             }
             states.insert(key.clone(), actions);
@@ -592,7 +592,7 @@ pub(super) fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream
             let mut action_states = actions.states(user, model).await?;
             if actions.requires_version() {
                 if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    actions.with_version(&mut action_states, version);
+                    actions.set_version(&mut action_states, version);
                 }
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {

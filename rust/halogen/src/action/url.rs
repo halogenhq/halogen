@@ -318,7 +318,7 @@ impl<R: ModelResource> ResourceUrlAction<R> {
 
     pub(super) fn into_parts(self) -> ResourceUrlParts<R::User> {
         let mut schema = url_schema(&self.name, &self.trigger, self.open_url_in_new_tab);
-        schema.is_resource_action = true;
+        schema.resource_action = true;
         ResourceUrlParts {
             schema,
             label: self.trigger.label,
@@ -339,7 +339,7 @@ fn source(kind: &str, trigger: &Trigger) -> String {
 fn url_schema(name: &str, trigger: &Trigger, open_url_in_new_tab: bool) -> schema::Action {
     let mut action = schema::Action {
         name: name.to_owned(),
-        should_open_url_in_new_tab: open_url_in_new_tab,
+        open_url_in_new_tab: open_url_in_new_tab,
         ..schema::Action::default()
     };
     let label = trigger.label.as_ref().map(Label::text);
@@ -397,7 +397,7 @@ mod tests {
                 "icon": "external-link",
                 "view": "iconButton",
                 "requiresConfirmation": false,
-                "shouldOpenUrlInNewTab": true,
+                "openUrlInNewTab": true,
             })
         );
     }

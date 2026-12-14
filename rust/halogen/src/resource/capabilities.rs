@@ -339,7 +339,7 @@ pub trait ResourceSchema<U>: Send + Sync {
     /// read.
     fn form_fields(&self) -> Vec<&Field>;
 
-    /// The form's actions, on its fields and in its rows of [`Actions`](crate::form::Actions),
+    /// The form's actions, on its fields and in its rows of [`FormActions`](crate::form::FormActions),
     /// which its pages show and run (see [`FormAction`](crate::action::FormAction)).
     fn form_actions(&self) -> Vec<&FormActionEntry>;
 

@@ -356,7 +356,7 @@ impl<R: ModelResource> Actions<R> {
 
     /// Adds `version`, the record's version as the page shows it, to the `states` of the actions
     /// that require it, which [`states`](Self::states) gave, so that their runs send it back.
-    pub fn with_version(&self, states: &mut BTreeMap<String, schema::RecordActionState>, version: &Value) {
+    pub fn set_version(&self, states: &mut BTreeMap<String, schema::RecordActionState>, version: &Value) {
         for action in self.actions().filter(|action| action.requires_version) {
             if let Some(state) = states.get_mut(action.name()) {
                 state.version = Some(version.clone());

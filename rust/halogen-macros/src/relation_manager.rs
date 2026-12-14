@@ -95,7 +95,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
     let mut input: Option<Path> = None;
     let (mut without_projection, mut without_version_check) = (false, false);
     let (mut icon, mut database_transactions) = (None, None);
-    let mut labels: [(&str, Option<Expr>); 3] = [("label", None), ("model_label", None), ("plural_model_label", None)];
+    let mut title: Option<Expr> = None;
     let mut record_title_attribute: Option<Expr> = None;
     let parser = syn::meta::parser(|meta: ParseNestedMeta| {
         let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -157,17 +157,15 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
                 return Ok(());
             }
         }
-        for (name, slot) in &mut labels {
-            if meta.path.is_ident(name) {
-                if slot.is_some() {
-                    return Err(meta.error("duplicate argument"));
-                }
-                *slot = Some(meta.value()?.parse()?);
-                return Ok(());
+        if meta.path.is_ident("title") {
+            if title.is_some() {
+                return Err(meta.error("duplicate argument"));
             }
+            title = Some(meta.value()?.parse()?);
+            return Ok(());
         }
         Err(meta.error(
-            "unknown argument; expected `relationship`, `user`, `label`, `icon`, `model_label`, `plural_model_label`, \
+            "unknown argument; expected `relationship`, `user`, `title`, `icon`, \
              `record_title_attribute`, `foreign_key`, `without_projection`, `database_transactions`, `version`, \
              `without_version_check` or `input`",
         ))
@@ -236,8 +234,6 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
             "`join_row_form` fills the join rows that `AttachAction` writes: add it to `header_actions`",
         ));
     }
-    let [label, model_label, plural_model_label] = labels.map(|(_, value)| value);
-    crate::args::check_labels(&model_label, &plural_model_label, None)?;
     let record_title_attribute = record_title_attribute
         .map(|column| crate::args::title_column(column, &model))
         .transpose()?;
@@ -270,9 +266,9 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         policy: None,
         user,
         slug: None,
-        model_label,
-        plural_model_label,
-        navigation_label: Some(label.unwrap_or_else(|| {
+        model_label: None,
+        plural_model_label: None,
+        navigation_label: Some(title.unwrap_or_else(|| {
             let headline = LitStr::new(&names::headline(&relation.unraw().to_string()), relation.span());
             syn::parse_quote!(#headline)
         })),
@@ -895,7 +891,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
                 &self.problems
             }
 
-            fn label(&self) -> ::std::string::String {
+            fn title(&self) -> ::std::string::String {
                 self.labels.navigation_label.text()
             }
 
@@ -1323,7 +1319,7 @@ pub(crate) fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Re
             }
             if resource.record_actions.requires_version() {
                 if let ::core::option::Option::Some(version) = &current_version(resource, model)? {
-                    resource.record_actions.with_version(&mut actions, version);
+                    resource.record_actions.set_version(&mut actions, version);
                 }
             }
             states.insert(key.clone(), actions);

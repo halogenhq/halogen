@@ -143,7 +143,7 @@ impl StaffResource {
                         .disk("public")
                         .directory("avatars")
                         .visibility(FileVisibility::Public)
-                        .max_size_kb(1024)
+                        .max_size(1024)
                         .hidden_on(Operation::Create),
                     // Only the profile tells when the email was verified.
                     TextEntry::new(User::email_verified_at)

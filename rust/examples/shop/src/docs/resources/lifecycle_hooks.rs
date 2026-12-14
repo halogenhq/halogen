@@ -129,7 +129,7 @@ pub mod change_forms_values_theyre {
         if data.get(Order::status) == Some(OrderStatus::Shipped)
             && data.get(Order::shipped_at) == Some(None)
         {
-            data.set(Order::shipped_at, Some(Timestamp::now()));
+            data.insert(Order::shipped_at, Some(Timestamp::now()));
         }
     }
     //#endregion resources/lifecycle-hooks/3
@@ -156,7 +156,7 @@ pub mod change_form_shows {
             let left =
                 matches!(order.status, OrderStatus::Shipped | OrderStatus::Delivered);
             if left && order.shipped_at.is_none() {
-                data.set(Order::shipped_at, Some(order.placed_at));
+                data.insert(Order::shipped_at, Some(order.placed_at));
             }
             Ok(())
         }

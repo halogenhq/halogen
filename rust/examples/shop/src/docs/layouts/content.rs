@@ -125,7 +125,8 @@ pub mod footer_actions {
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((Callout::new("Gift order").footer_actions(
-            Actions::new().add_client(ClientAction::copy("Copy number", Order::number)),
+            FormActions::new()
+                .add_client(ClientAction::copy("Copy number", Order::number)),
         ),))
     }
     //#endregion layouts/content/7
@@ -140,7 +141,8 @@ pub mod control_actions {
 
     pub fn form(form: Form<Order>) -> Form<Order> {
         form.components((Callout::new("Gift order").control_actions(
-            Actions::new().add_client(ClientAction::copy("Copy number", Order::number)),
+            FormActions::new()
+                .add_client(ClientAction::copy("Copy number", Order::number)),
         ),))
     }
     //#endregion layouts/content/8

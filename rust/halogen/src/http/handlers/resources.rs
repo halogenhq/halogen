@@ -75,7 +75,7 @@ pub(super) async fn list<U: PanelUser>(
         return Ok(default_view.into_response());
     }
     let query_string = request.uri().query().unwrap_or_default();
-    let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
+    let query = applied(TableQuery::parse(query_string), &schema.table).apply_defaults(&schema.table, query_string);
     let row = row_key(query_string)
         .filter(|_| schema.table.infinite_scroll && request.header("x-inertia-partial-data").is_some());
     let query = match &row {
@@ -132,7 +132,7 @@ pub(super) async fn list<U: PanelUser>(
         )?,
         false => Vec::new(),
     };
-    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
+    let after_page = loaded_after_page(schema.table.lazy_loaded);
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| {
@@ -211,7 +211,7 @@ async fn guest_list<U: PanelUser>(
         (guest_schema(&*resource).await?, FieldAccess::default()),
     )?;
     let query_string = request.uri().query().unwrap_or_default();
-    let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
+    let query = applied(TableQuery::parse(query_string), &schema.table).apply_defaults(&schema.table, query_string);
     let counted: Vec<String> = schema
         .table
         .tabs
@@ -228,7 +228,7 @@ async fn guest_list<U: PanelUser>(
     };
     let page = (&resource, None, &query, None);
     // A guest's list is the same table as a member's, and loads its records after its page as theirs does.
-    let after_page = loaded_after_page(schema.table.is_lazy_loaded);
+    let after_page = loaded_after_page(schema.table.lazy_loaded);
     let props = props! {
         resource => schema_prop,
         filters => inertia::null(),

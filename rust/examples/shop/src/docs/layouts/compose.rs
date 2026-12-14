@@ -122,8 +122,8 @@ pub mod container_sizes {
         form.components((Grid::new()
             .columns(
                 Responsive::new(1)
-                    .at(ContainerSize::Sm, 2)
-                    .at(ContainerSize::Xl, 4),
+                    .from(ContainerSize::Sm, 2)
+                    .from(ContainerSize::Xl, 4),
             )
             .schema((
                 TextInput::new(Customer::name).required(),
