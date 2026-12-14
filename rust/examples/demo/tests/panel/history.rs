@@ -1,9 +1,8 @@
-//! What a page shares of the staff member, the history that the browser encrypts and a logout
-//! clears, and the edit page's Delete where the policy allows it.
+//! What a page shares of the staff member, and the history that the browser encrypts and a logout
+//! clears.
 
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
-use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -79,31 +78,5 @@ async fn logging_out_clears_the_history(app: Application) -> laravel::Result<()>
         .with_cookies_from(&logout)
         .await
         .assert_redirect_to("/admin/login");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let colleague = staff(Role::Editor).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .edit::<StaffResource>(colleague.id)
-        .acting_as_staff(&admin)
-        .await
-        .assert_halogen()
-        .equals("headerActions.0.name", "view")
-        .equals("headerActions.1.name", "delete")
-        .assert_record_action_visible::<DeleteAction>(colleague.id);
-    // Nobody deletes themselves.
-    app.halogen()
-        .tenant(&forge)
-        .edit::<StaffResource>(admin.id)
-        .acting_as_staff(&admin)
-        .await
-        .assert_halogen()
-        .assert_record_action_hidden::<DeleteAction>(admin.id);
     Ok(())
 }

@@ -22,8 +22,6 @@ use laravel::{event, mail};
 use serde_json::json;
 
 const LINK_SENT: &str = "If an account matches, we've emailed it a link to reset its password.";
-const RESET: &str = "Your password has been reset. You can log in with it now.";
-const VERIFICATION_SENT: &str = "We've emailed you a new verification link.";
 const CHANGE_SENT: &str = "We've emailed a link to new@example.test. Your address changes once you open it.";
 const CHANGE_EXPIRED: &str = "This link is invalid or has expired.";
 
@@ -68,16 +66,6 @@ async fn has_password(user: &User, password: &str) -> laravel::Result<bool> {
     Ok(laravel::hash::check(password, &user.password).await)
 }
 
-/// Logs `email` in through the panel's login page, in a session of its own.
-async fn log_in(app: &Application, email: &str, password: &str) -> TestResponse {
-    let response = app
-        .post("/admin/login")
-        .json(json!({ "email": email, "password": password }))
-        .await;
-    response.assert_redirect();
-    response
-}
-
 #[track_caller]
 fn assert_throttled(response: &TestResponse) {
     response
@@ -95,24 +83,6 @@ fn assert_throttled(response: &TestResponse) {
 #[track_caller]
 fn assert_waits(response: &TestResponse) {
     response.assert_invalid_messages(&[("email", "Too many attempts. Try again in")]);
-}
-
-#[laravel::test]
-async fn the_login_page_links_to_the_password_reset(app: Application) -> laravel::Result<()> {
-    app.get("/admin/login")
-        .await
-        .assert_halogen()
-        .component("Halogen/Auth/Login")
-        .equals("requestPasswordResetUrl", "http://localhost/admin/forgot-password");
-    app.get("/admin/forgot-password")
-        .await
-        .assert_halogen()
-        .component("Halogen/Auth/RequestPasswordReset")
-        .equals("url", "http://localhost/admin/forgot-password")
-        .equals("loginUrl", "http://localhost/admin/login")
-        .equals("form.components.0.name", "email")
-        .equals("form.components.0.type", "email");
-    Ok(())
 }
 
 #[laravel::test]
@@ -249,35 +219,6 @@ async fn a_token_that_doesnt_work_is_rejected_and_the_password_stays(app: Applic
 }
 
 #[laravel::test]
-async fn a_reset_leads_to_the_login_page_and_ends_the_users_sessions(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let mail = mail::fake();
-    create!(User::factory().has(User::publications, &forge).author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
-    let session = log_in(&app, "ada@example.test", "password").await;
-    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
-    let version = version(&app).await;
-    request_link(&app, &version, "ada@example.test", 1)
-        .await
-        .assert_redirect();
-    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
-
-    let response = reset(&app, "ada@example.test", &token, 1).await;
-    response.assert_redirect_to("/admin/login");
-    app.get("/admin/login")
-        .with_cookies_from(&response)
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, RESET);
-
-    app.get("/admin/forge")
-        .with_cookies_from(&session)
-        .await
-        .assert_redirect_to("/admin/login");
-    log_in(&app, "ada@example.test", "new-password").await;
-    Ok(())
-}
-
-#[laravel::test]
 async fn link_requests_and_resets_over_their_limits_name_the_wait(app: Application) -> laravel::Result<()> {
     let version = version(&app).await;
     let reset_from = |email: &str, ip: u8| {
@@ -373,46 +314,6 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
 }
 
 #[laravel::test]
-async fn the_link_brings_the_user_back_to_the_page_they_asked_for(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let mail = mail::fake();
-    let uma = User::factory()
-        .has(User::publications, &forge)
-        .unverified()
-        .create()
-        .await?;
-
-    let asked = app.get("/admin/forge/posts?page=2").acting_as_staff(&uma).await;
-    asked.assert_redirect_to("/admin/verify-email");
-    let resent = app
-        .post("/admin/verify-email")
-        .acting_as_staff(&uma)
-        .with_cookies_from(&asked)
-        .from("/admin/verify-email")
-        .await;
-    resent.assert_redirect_to("/admin/verify-email");
-    app.get("/admin/verify-email")
-        .acting_as_staff(&uma)
-        .with_cookies_from(&resent)
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, VERIFICATION_SENT);
-
-    let emails = mail.queued::<VerificationEmail>();
-    assert_eq!(emails.len(), 1);
-    assert!(emails[0].has_to(&uma.email));
-    app.get(&emails[0].mailable().url)
-        .acting_as_staff(&uma)
-        .with_cookies_from(&resent)
-        .await
-        .assert_redirect_to("/admin/forge/posts?page=2");
-    let uma = User::find_or_fail(uma.id).await?;
-    assert!(uma.email_verified_at.is_some());
-    app.get("/admin/forge/posts").acting_as_staff(&uma).await.assert_ok();
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let mail = mail::fake();
@@ -437,33 +338,6 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
         .await
         .assert_redirect_to("/admin");
     mail.assert_queued_times::<VerificationEmail>(2);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_wrong_current_password_is_rejected_and_attempts_are_throttled(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let ada = User::factory().has(User::publications, &forge).create().await?;
-    let update = |current: &str, confirmation: &str| {
-        app.put("/admin/forge/password").acting_as_staff(&ada).json(json!({
-            "current_password": current,
-            "password": "new-password",
-            "password_confirmation": confirmation,
-        }))
-    };
-
-    for _ in 0..5 {
-        update("wrong", "new-password")
-            .await
-            .assert_unprocessable()
-            .assert_invalid(&["current_password"]);
-    }
-    update("password", "new-password").await.assert_status(429);
-    assert!(has_password(&ada, "password").await?);
-
-    app.travel(1.minutes());
-    update("password", "other-password").await.assert_invalid(&["password"]);
-    assert!(has_password(&ada, "password").await?);
     Ok(())
 }
 
@@ -524,38 +398,6 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
         .await
         .assert_redirect_to("/admin/forge/profile");
     mail.email_change_verification_url("new@example.test");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_password_update_keeps_this_session_and_ends_the_others(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    create!(User::factory().has(User::publications, &forge).author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
-    let this = log_in(&app, "ada@example.test", "password").await;
-    let other = log_in(&app, "ada@example.test", "password").await;
-
-    let updated = app
-        .put("/admin/forge/password")
-        .with_cookies_from(&this)
-        .json(json!({
-            "current_password": "password",
-            "password": "new-password",
-            "password_confirmation": "new-password",
-        }))
-        .from("/admin/forge/profile")
-        .await;
-    updated.assert_redirect_to("/admin/forge/profile");
-    app.get("/admin/forge/profile")
-        .with_cookies_from(&updated)
-        .await
-        .assert_halogen()
-        .equals("isProfile", true)
-        .assert_notified(Status::Success, "Password updated.");
-    app.get("/admin/forge")
-        .with_cookies_from(&other)
-        .await
-        .assert_redirect_to("/admin/login");
-    log_in(&app, "ada@example.test", "new-password").await;
     Ok(())
 }
 

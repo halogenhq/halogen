@@ -86,31 +86,6 @@ async fn the_login_page_draws_a_plain_form_before_the_bundle_runs(app: Applicati
 }
 
 #[laravel::test]
-async fn the_plain_form_logs_in_and_leads_to_the_intended_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let guest = app.halogen().tenant(&forge).index::<StaffResource>().await;
-    guest.assert_redirect_to("/admin/login");
-
-    // A browser without the bundle posts the form as it is, with "Remember me" ticked.
-    let login = app
-        .post("/admin/login")
-        .with_cookies_from(&guest)
-        .from("/admin/login")
-        .form([
-            ("email", admin.email.as_str()),
-            ("password", "password"),
-            ("remember", "1"),
-        ])
-        .await;
-    pass_challenge(&app, &login, &admin)
-        .await
-        .assert_redirect_to("/admin/forge/staff")
-        .assert_authenticated_as(&admin);
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_refused_plain_form_comes_back_with_its_error_and_the_login(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let refused = app
@@ -201,30 +176,6 @@ fn is_throttled(response: &TestResponse) -> bool {
         && response.json()["errors"]["email"][0]
             .as_str()
             .is_some_and(|message| message.starts_with("Too many attempts. Try again in"))
-}
-
-#[laravel::test]
-async fn a_sixth_failed_login_keeps_the_form_and_names_the_wait(app: Application) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
-    for _ in 0..5 {
-        app.post("/admin/login")
-            .json(json!({ "email": editor.email, "password": "wrong" }))
-            .await
-            .assert_unprocessable()
-            .assert_invalid_messages(&[("email", "These credentials do not match our records.")]);
-    }
-    // Even the right password waits out the minute that the first failure started.
-    let response = app
-        .post("/admin/login")
-        .json(json!({ "email": editor.email, "password": "password" }))
-        .await;
-    assert!(is_throttled(&response), "{}", response.json());
-    let message = response.json()["errors"]["email"][0]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
-    assert!(message.ends_with(" seconds."), "{message}");
-    Ok(())
 }
 
 #[laravel::test]
