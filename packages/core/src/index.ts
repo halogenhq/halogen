@@ -140,6 +140,7 @@ export {
     toastPlacement,
     subscribeToDatabaseNotificationsOpen,
 } from './toast';
+export { CSS_HOOKS, HOOK_STATE, CHART_LABELS_HOOK, type CssHook } from './css-hooks';
 export { UNDO_ACTION, undoUrl, forgetUndo } from './undo';
 export { MAX_WIDTHS, fieldWidth } from './width';
 export {

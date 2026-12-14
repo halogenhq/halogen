@@ -3,7 +3,6 @@ package halogen
 import (
 	"context"
 	"fmt"
-	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -19,6 +18,7 @@ import (
 	"halogenhq.dev/halogen/internal/bind"
 	"halogenhq.dev/halogen/internal/files"
 	"halogenhq.dev/halogen/internal/names"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
@@ -458,26 +458,19 @@ func (c *RegisteredPage[U]) show(p *Panel[U], r *web.Request) *web.Response {
 		width = schema.NewNullable(c.width)
 	}
 
-	props := schema.HostPageProps{
-		Title:           c.title(r),
-		MaxContentWidth: width,
-		HeaderActions:   header,
-		ActionStates:    states,
-	}
-	lazy := inertia.Props{"props": inertia.Lazy(func(ctx context.Context) (any, error) {
+	page := pages.NewHostPage(c.component)
+	page.Title, page.MaxContentWidth, page.HeaderActions, page.ActionStates = c.title(r), width, header, states
+	page.Props = inertia.Lazy(func(ctx context.Context) (any, error) {
 		return c.props(r.WithContext(ctx), user)
-	})}
+	})
 	if c.in != nil {
-		items, badges, err := p.clusterProps(r, c.in, c.slug)
-		if err != nil {
+		if page.SubNavigation, page.SubNavigationBadges, err = p.clusterProps(r, c.in, c.slug); err != nil {
 			return web.Fail(err)
 		}
-		props.SubNavigation = items
-		props.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(r, p.base(r)), {Title: props.Title}}
-		maps.Copy(lazy, badges)
+		page.Breadcrumbs = []schema.Breadcrumb{c.in.crumb(r, p.base(r)), {Title: page.Title}}
 	}
 
-	return render(c.component, props, lazy)
+	return inertia.RenderPage(page)
 }
 
 // headerActionStates returns what each of a page's header actions, bound,

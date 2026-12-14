@@ -3,18 +3,22 @@ import {
     errorId,
     HALOGEN_CHANGE,
     HALOGEN_LAYOUT,
+    layoutSlot,
     type HalogenColumnElement,
     type HalogenEntryElement,
     type HalogenFieldElement,
+    type HalogenFilterElement,
     type HalogenHookElement,
     type HalogenLayoutDetail,
+    type HalogenLayoutElement,
     type HalogenPageElement,
     type HalogenWidgetElement,
 } from '@halogenhq/core';
 import { defineHalogenElement } from '@halogenhq/core/registry';
 import { fireEvent, waitFor } from '@testing-library/dom';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { find, stage, type Query } from './harness';
+import type { Query } from './case.gen';
+import { find, stage } from './harness';
 
 /** The props that the panel sets on an element of a kind, as properties, but those of every element. */
 type Props<E> = Partial<Omit<E, keyof HTMLElement>>;
@@ -42,6 +46,25 @@ export type FieldCase = Base & {
 };
 
 /**
+ * A filter's control. The suite hosts it as the panel does: beside the filter's label of `label`, whose id the element
+ * gets as its `labelId`. `input`, when it is given, is typed into the control that the label names, and the element
+ * must then dispatch `halogen-change` with `detail` as its detail, the filter's next value.
+ */
+export type FilterCase = Base & {
+    kind: 'filter';
+    label: string;
+    props: Props<HalogenFilterElement>;
+    input?: { value: string; detail: unknown };
+};
+
+/**
+ * A layout. The suite hosts it as the panel does: with a slot's name for each of `children`, as its `slotNames`, and
+ * each child, a paragraph of its text, in the element's light DOM under that slot, which the element places with a
+ * `<slot>` of that name in its shadow root.
+ */
+export type LayoutCase = Base & { kind: 'layout'; props: Props<HalogenLayoutElement>; children: string[] };
+
+/**
  * A custom page. `layout`, when it is given, is the detail of the `halogen-layout` event that the element must
  * dispatch once it connects.
  */
@@ -57,7 +80,7 @@ export type DisplayCase = Base &
     );
 
 /** A case of a plugin's custom element: its kind, the props it gets and what it must then show and do. */
-export type PluginElementCase = FieldCase | PageCase | DisplayCase;
+export type PluginElementCase = FieldCase | FilterCase | LayoutCase | PageCase | DisplayCase;
 
 export type PluginElementsOptions = {
     /**
@@ -72,11 +95,12 @@ export type PluginElementsOptions = {
 type Hosted = { element: HTMLElement; changes: unknown[]; layouts: unknown[] };
 
 const CONTROL_ID = 'plugin-field';
+const LABEL_ID = 'plugin-filter-label';
 
 /**
  * Hosts `testCase`'s element in `container` as the element contract says a renderer does: its props set as properties
  * before it connects, a field's `controlId` and `describedBy` among them, under the field's label and beside its helper
- * text and error, in its light DOM.
+ * text and error, a filter's `labelId` beside its label, and a layout's `slotNames` over its children, in its light DOM.
  */
 async function host(testCase: PluginElementCase, container: HTMLElement, hosted: Partial<Hosted>) {
     const tag = await defineHalogenElement(testCase.component);
@@ -108,6 +132,22 @@ async function host(testCase: PluginElementCase, container: HTMLElement, hosted:
             error.textContent = testCase.props.error;
             container.append(error);
         }
+    } else if (testCase.kind === 'filter') {
+        const label = Object.assign(document.createElement('span'), { id: LABEL_ID });
+        label.textContent = testCase.label;
+        container.append(label);
+        props.labelId = LABEL_ID;
+        Object.assign(element, props);
+        container.append(element);
+    } else if (testCase.kind === 'layout') {
+        props.slotNames = testCase.children.map((_, index) => layoutSlot(index));
+        Object.assign(element, props);
+        for (const [index, text] of testCase.children.entries()) {
+            const child = Object.assign(document.createElement('p'), { slot: layoutSlot(index) });
+            child.textContent = text;
+            element.append(child);
+        }
+        container.append(element);
     } else {
         Object.assign(element, props);
         container.append(element);
@@ -120,11 +160,12 @@ async function host(testCase: PluginElementCase, container: HTMLElement, hosted:
  * Registers a Vitest test for each of a plugin's `cases`, over the custom elements that its module registers, hosted
  * the way the element contract (`@halogenhq/core`'s `elements.ts`) says every renderer hosts them, so that a plugin
  * checks its elements without a renderer. Each test fails when the module doesn't define the registered tag, when the
- * element renders into a shadow root rather than its light DOM, when a field's label doesn't name a control inside the
- * element or the control doesn't carry `describedBy` as its `aria-describedby`, when typing into it dispatches no
- * bubbling `halogen-change` with the expected detail, when a page dispatches another `halogen-layout` detail, when the
- * element doesn't show what the case expects, when anything logs an error, and when axe finds a WCAG 2.2 A or AA
- * violation.
+ * element but a layout renders into a shadow root rather than its light DOM, when a field's or a filter's label doesn't
+ * name a control inside the element, when a field's control doesn't carry `describedBy` as its `aria-describedby`, when
+ * typing into a field's or a filter's control dispatches no bubbling `halogen-change` with the expected detail, when a
+ * layout leaves a child out of the slot that its `slotNames` names, when a page dispatches another `halogen-layout`
+ * detail, when the element doesn't show what the case expects, when anything logs an error, and when axe finds a WCAG
+ * 2.2 A or AA violation.
  */
 export function runPluginElements({ load, cases }: PluginElementsOptions): void {
     beforeAll(load);
@@ -135,19 +176,30 @@ export function runPluginElements({ load, cases }: PluginElementsOptions): void 
         it.each(cases.map((testCase) => [testCase.name, testCase] as const))('%s', async (_, testCase) => {
             await scene.show(testCase);
             const { element, changes, layouts } = hosted as Hosted;
-            expect(element.shadowRoot, 'the element renders into its light DOM').toBeNull();
-            if (testCase.kind === 'field') {
+            if (testCase.kind !== 'layout') {
+                expect(element.shadowRoot, 'the element renders into its light DOM').toBeNull();
+            }
+            if (testCase.kind === 'field' || testCase.kind === 'filter') {
                 const [control] = await find({ label: testCase.label });
-                expect(element.contains(control), "the field's label names a control inside the element").toBe(true);
-                const describedBy = control.getAttribute('aria-describedby')?.split(' ') ?? [];
-                if (testCase.helperText) expect(describedBy).toContain(descriptionId(CONTROL_ID));
-                if (testCase.props.error) expect(describedBy).toContain(errorId(CONTROL_ID));
+                expect(element.contains(control), 'the label names a control inside the element').toBe(true);
+                if (testCase.kind === 'field') {
+                    const describedBy = control.getAttribute('aria-describedby')?.split(' ') ?? [];
+                    if (testCase.helperText) expect(describedBy).toContain(descriptionId(CONTROL_ID));
+                    if (testCase.props.error) expect(describedBy).toContain(errorId(CONTROL_ID));
+                }
                 if (testCase.input) {
                     fireEvent.input(control, { target: { value: testCase.input.value } });
                     await waitFor(() =>
                         expect(changes, 'a bubbling halogen-change').toContainEqual(testCase.input!.detail),
                     );
                 }
+            }
+            if (testCase.kind === 'layout') {
+                const children = [...element.children].filter((child) => child.hasAttribute('slot'));
+                expect(
+                    children.map((child) => child.assignedSlot?.name),
+                    'each child in its slot',
+                ).toEqual(testCase.children.map((_, index) => layoutSlot(index)));
             }
             if (testCase.kind === 'page' && testCase.layout) {
                 await waitFor(() => expect(layouts, 'the halogen-layout detail').toContainEqual(testCase.layout));

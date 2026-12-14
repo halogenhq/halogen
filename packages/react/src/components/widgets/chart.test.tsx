@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import type { Chart } from '@halogenhq/core';
-import { CHART_LABELS_HOOK } from '@halogenhq/core/chart';
+import { CHART_LABELS_HOOK, type Chart } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

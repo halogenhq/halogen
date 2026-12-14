@@ -338,7 +338,7 @@ type recordFrame struct {
 	title       string
 	breadcrumbs []schema.Breadcrumb
 	items       []schema.SubNavigationItem
-	badges      inertia.Props
+	badges      *inertia.Prop
 }
 
 // recordFrameKey keeps a record page's frame on its request's context.
@@ -410,8 +410,7 @@ func (pg *resourcePages[U]) recordFrame(r *web.Request, record any, key, active,
 		crumbs = append(crumbs, schema.Breadcrumb{Title: recordTitle, URL: new(base + "/" + path)})
 	}
 	crumbs = append(crumbs, schema.Breadcrumb{Title: title})
-	badges := inertia.Props{}
-	items, err := pg.recordNavigation(r, record, key, active, badges)
+	items, badges, err := pg.recordNavigation(r, record, key, active)
 	if err != nil {
 		return recordFrame{}, err
 	}

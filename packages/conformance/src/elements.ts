@@ -1,4 +1,4 @@
-import type { RenderHook, RenderHookComponent, Resource } from '@halogenhq/core';
+import { layoutSlot, type RenderHook, type RenderHookComponent, type Resource } from '@halogenhq/core';
 import { registerHalogenElement } from '@halogenhq/core/registry';
 import { http, router, type HttpRequestConfig } from '@inertiajs/core';
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
@@ -403,10 +403,10 @@ export function runElements({ mount }: ElementsOptions): void {
             await scene.show(layout);
             const [headline] = await find({ role: 'textbox', name: 'Headline' });
             expect(headline.closest(tags.layout), 'the field is a child of the layout element').not.toBeNull();
-            expect(headline.closest('[slot]')?.getAttribute('slot')).toBe('child-0');
+            expect(headline.closest('[slot]')?.getAttribute('slot')).toBe(layoutSlot(0));
             expect((headline as HTMLInputElement).value).toBe('Rust in production');
             const [reading] = await find({ role: 'spinbutton', name: 'Reading time' });
-            expect(reading.closest('[slot]')?.getAttribute('slot')).toBe('child-1');
+            expect(reading.closest('[slot]')?.getAttribute('slot')).toBe(layoutSlot(1));
             await scene.audit();
         });
 

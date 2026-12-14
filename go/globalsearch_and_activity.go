@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/pages"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -184,25 +185,25 @@ func withActors(location string, actors []auth.Authenticatable) string {
 	return location
 }
 
-func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, props schema.ResourcesViewProps, lazy inertia.Props) *web.Response {
+func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, page pages.ResourcesView, keyed inertia.Props) *web.Response {
 	log := pg.panel.activity
 	res, ok := pg.resource.(ResourceActivityLog)
 	if log.log == nil || !ok || !res.HasActivityLog() {
-		return render(pageView, props, lazy)
+		return pages.Render(page, keyed)
 	}
 	allowed, err := isAllowed(res.AuthorizeActivity(r, record))
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !allowed {
-		return render(pageView, props, lazy)
+		return pages.Render(page, keyed)
 	}
 	key, err := res.RecordKey(record)
 	if err != nil {
 		return web.Fail(err)
 	}
-	props.HasActivity = new(true)
-	lazy["activity"] = log.log.Timeline(r, pg.panel.activityPanel(), res, fmt.Sprint(key))
+	page.HasActivity = new(true)
+	page.Activity = log.log.Timeline(r, pg.panel.activityPanel(), res, fmt.Sprint(key))
 	if log.page != nil {
 		can, err := isAllowed(auth.Authorize(r, log.page))
 		if err != nil {
@@ -213,10 +214,10 @@ func (pg *resourcePages[U]) viewWithActivity(r *web.Request, record any, props s
 			if err != nil {
 				return web.Fail(err)
 			}
-			props.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(ActivityResourceSlug(res.Labels().Slug)) + "&search=" + url.QueryEscape(fmt.Sprint(key)))
+			page.ActivityURL = schema.NewNullable(location + "?filter[resource][]=" + url.QueryEscape(ActivityResourceSlug(res.Labels().Slug)) + "&search=" + url.QueryEscape(fmt.Sprint(key)))
 		}
 	}
-	return render(pageView, props, lazy)
+	return pages.Render(page, keyed)
 }
 
 // ActivityResourceSlug returns a nested resource's registered slug from

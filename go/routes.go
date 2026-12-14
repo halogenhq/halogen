@@ -70,7 +70,7 @@ func (p *Panel[U]) routes(route *routing.Router) {
 		p.MountAccounts(route, route.Middleware(web.MiddlewareFunc(p.guest)), signedIn, member, accounts.AccountRoutes[U]{
 			Path: p.path, Login: p.loginPath(), RegistrationSlug: p.registrationSlug(), LoginField: p.loginField, Intended: p.intendedKey(),
 			Access: p.access, MFA: p.mfa, LoginLimit: *cmp.Or(p.loginRateLimit, &loginLimit),
-			Trans: p.trans, Throttled: p.throttled, Render: render, PasswordField: p.newPasswordSchema,
+			Trans: p.trans, Throttled: p.throttled, PasswordField: p.newPasswordSchema,
 			AfterPassword: p.afterPassword, Verification: p.account.emailVerification, Verify: p.askVerificationLink, RedirectIntended: p.redirectIntended,
 			LoginFailed: func(r *web.Request, login string) { dispatch(r, LoginFailed{Panel: p.path, Login: login, IP: r.IP()}) },
 			Lockout:     func(r *web.Request, login string) { dispatch(r, Lockout{Panel: p.path, Login: login, IP: r.IP()}) },
