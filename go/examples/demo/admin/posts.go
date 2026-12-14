@@ -290,8 +290,8 @@ func Posts() *halogen.Resource[models.Post, models.User] {
 				table.NewQueryFilter("reading_time").Label("Reading time").
 					Schema(func(i *ReadingTime) *form.Form {
 						return form.New(
-							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min"),
-							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min"),
+							form.NewTextInput(&i.Min).Label("From").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
+							form.NewTextInput(&i.Max).Label("To").Integer().MinValue(1).Suffix("min").ColumnSpan(1),
 						).ResponsiveColumns(schema.NewResponsive(2))
 					}).
 					QueryWithFunc(readingTime).

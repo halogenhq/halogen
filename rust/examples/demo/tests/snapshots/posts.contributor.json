@@ -970,6 +970,9 @@
               "name": "min",
               "label": "From",
               "required": false,
+              "columnSpan": {
+                "default": 1
+              },
               "type": "number",
               "nullable": true,
               "inputMode": "numeric",
@@ -981,6 +984,9 @@
               "name": "max",
               "label": "To",
               "required": false,
+              "columnSpan": {
+                "default": 1
+              },
               "type": "number",
               "nullable": true,
               "inputMode": "numeric",
