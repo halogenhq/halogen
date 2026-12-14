@@ -4,6 +4,9 @@ inputs:
   cache:
     description: The name of the build's cache, which jobs that build the same thing share; empty for none.
     default: ''
+  save:
+    description: false for a job that builds part of what its cache's owner builds, and only restores it.
+    default: 'true'
   workspaces:
     description: rust-cache's workspaces.
     default: rust -> target
@@ -19,4 +22,4 @@ runs:
       with:
         workspaces: ${{ inputs.workspaces }}
         shared-key: ${{ inputs.cache }}
-        save-if: ${{ github.ref == 'refs/heads/main' }}
+        save-if: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}
