@@ -53,7 +53,7 @@ RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema \
 
 The contract suite validates and round-trips the corpus and presence cases. Parity compares builder output with frozen examples. The Forge answers the HTTP cases and Shop runs the smoke cases.
 
-Review compiler diagnostics on CI's pinned toolchain with the committed lock file. CI exercises the minimum compiler and Laravel for Rust's minimum release, latest compatible release and development branch.
+`rust/rust-toolchain.toml` pins the toolchain that rustup installs for these commands. Review compiler diagnostics on it with the committed lock file, which holds Laravel for Rust's minimum release. Each pull request also checks the published crates on the minimum compiler, and a nightly run tests Laravel for Rust's latest compatible release and development branch.
 
 ## Run the frontend checks
 
@@ -61,7 +61,7 @@ Return to the repository root and use the pinned Node toolchain. Build before ru
 
 ```shell
 npm ci
-npm run build
+npm run copies
 npm run check
 npm run types:check
 npm test
@@ -71,24 +71,23 @@ The checks cover framework independence, unused code, generated types, formattin
 
 ## Leave the build output to CI
 
-Test with local copies of the bundle, catalog and The Forge's assets when their sources change. CI builds and commits those copies after merge.
+Test with local copies of the bundle, catalog and The Forge's assets when their sources change. `npm run copies` builds the workspaces and writes them, and CI builds and commits them after merge.
 
-| Command at the repository root | Local result |
+| Source | Local copy |
 |---|---|
-| `npm run build` | Workspace libraries and the bundle in `packages/react/dist/panel` |
-| `rm -rf rust/halogen-react/dist && cp -R packages/react/dist/panel rust/halogen-react/dist` | Bundle embedded by the renderer crate |
-| `cp packages/core/lang/en.json rust/halogen/resources/lang/en.json` | Catalog embedded by the server crate |
-| `npm --prefix rust/examples/demo run build:theme` | The Forge's stylesheet in `public/build/halogen/theme.css` |
-| `npm --prefix rust/examples/demo run build:halogen` | The Forge's asset module in `public/build` |
+| `packages/react/dist/panel` | The bundle in `rust/halogen-react/dist` and `go/react/dist` |
+| `packages/core/lang/en.json` | The catalog in `rust/halogen/resources/lang/en.json` and `go/lang/en.json` |
+| `rust/halogen-react/stubs` | The generators' stubs in `go/react/stubs` |
+| The Forge's `resources/lang/halogen` | The Go Forge's catalogs |
+| The Forge's theme and components | Its stylesheet and asset module in `rust/examples/demo/public/build` |
 
-Check the paths for unrelated edits before discarding local build output.
+Check the paths for unrelated edits, then put the committed copies back before you commit.
 
 ```shell
-git restore --source=HEAD --staged --worktree -- rust/halogen-react/dist rust/halogen/resources/lang/en.json rust/examples/demo/public/build
-git clean -fdq -- rust/halogen-react/dist rust/examples/demo/public/build
+npm run copies:restore
 ```
 
-For a contract change, include matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` in the same change. CI compares both with `contract/v1`.
+For a contract change, include matching copies in `rust/halogen-schema/contract/v1` and `go/schema/contract/v1` in the same change. `npm run copies:check` compares both with `contract/v1`, as CI does.
 
 ## Review generated files
 
@@ -99,7 +98,7 @@ Keep generated types, reviewed role snapshots and preview scenes with their sour
 | `npm run contract:types --workspace @halogenhq/core` | `packages/core/src/contract.gen.ts` |
 | `npm run props:types` | The Forge's and Shop's component `.schema.d.ts` files |
 | `assert_schema_snapshot` | Role-specific JSON in the application's `tests/snapshots` |
-| `npx playwright test --project=react visual --update-snapshots` in `conformance/browser` | Screenshot baselines for an intended visual change |
+| The `update snapshots` label on the pull request | Screenshot baselines for an intended visual change, which CI retakes and commits to the branch |
 
 Preserve released corpus files and checksums. Add a separate case, its checksum and its parity declaration. Derive expected values from the contract and the documented rules.
 
@@ -142,7 +141,7 @@ lychee --config lychee.toml --offline 'docs/**/*.md' README.md
 - `docs` runs the test samples against seeded Shop.
 - `docs_previews` calls the samples' builders and writes `previews/<region>.json`. A stale scene fails the check.
 - `compile_fail` runs the rejected programs and compares their diagnostics with the adjacent `.stderr` files. The override above rewrites expectations. Review them and rerun without the override.
-- Lychee checks links in CI's `docs` job. Its daily run also checks web links.
+- CI's `docs` job checks links offline, and the nightly run checks web links too.
 
 ## Follow the conventions
 
@@ -150,9 +149,13 @@ Use one name for each concept across editions and the wire. Rust setters take a 
 
 Format Rust at 120 columns. Shop uses 90 columns in `rust/examples/shop/rustfmt.toml` so its samples fit the page. Use camel case for schema props and snake case for query parameters. Keep record attributes in the spelling of their columns. Remove superseded code, tests and dependencies together.
 
+## Open the pull request
+
+Submit a focused change with the checks it needs. CI runs the checks of the areas the change touches, and its `ci` check reports them all; the pull request merges once it passes. The `e2e` label runs the browser suite against both Forges, and the `update snapshots` label retakes the screenshot baselines for an intended visual change.
+
 ## Release workflow
 
-Keep one product version across packages. Submit a focused change with the checks it needs. After CI, the release workflow publishes packages in dependency order. See the [contribution guide](../../shared/contributing.md) and [support policy](../../shared/support-policy.md) for release responsibilities.
+Keep one product version across packages. The release branch passes CI with the full matrix, then the release workflow publishes packages in dependency order. See the [contribution guide](../../shared/contributing.md) and [support policy](../../shared/support-policy.md) for release responsibilities.
 
 ## See also
 
