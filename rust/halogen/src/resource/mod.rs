@@ -3,9 +3,11 @@
 
 mod additions;
 mod capabilities;
+pub(crate) mod conditions;
 mod configuration;
 pub(crate) mod exposed;
 mod exposure;
+pub(crate) mod finders;
 pub(crate) mod list;
 mod record;
 

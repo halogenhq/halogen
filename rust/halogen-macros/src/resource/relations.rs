@@ -362,7 +362,7 @@ pub(super) fn relations(
                                 ::core::stringify!(#resource),
                             )));
                         };
-                        return ::core::result::Result::Ok((&&Filtered(#model::#column)).literal(value));
+                        return ::core::result::Result::Ok((&&::halogen::macro_support::Filtered(#model::#column)).literal(value));
                     }
                 ));
                 checks.push(quote! {

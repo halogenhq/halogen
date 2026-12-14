@@ -20,6 +20,8 @@ pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
+pub use crate::resource::conditions::{FilterColumns, Filtered, TypedLiteral, UntypedLiteral, condition, untyped};
+pub use crate::resource::finders::{finds_every_key, key_value, reaches_nothing, route_key};
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
