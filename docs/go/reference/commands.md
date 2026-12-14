@@ -303,7 +303,7 @@ laravel halogen:prune
 
 ## Maintenance at the load balancer [#halogendown]
 
-Laravel for Go has no maintenance mode, and Halogen's Go edition has no command that holds the panels in one. Its [upgrade guide](https://laravel.com/go/docs/0.x/upgrade) leaves a deploy's downtime to the load balancer or the hosting platform: hold traffic there while the migrations run, as [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
+Laravel for Go has no maintenance mode, and Halogen's Go edition has no command that holds the panels in one. Its [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md#maintenance-mode-has-been-removed) leaves a deploy's downtime to the load balancer or the hosting platform: hold traffic there while the migrations run, as [Hold the panels in maintenance](../deployment/deployment.md#hold-the-panels-in-maintenance) places it in a release.
 
 ## Traffic back after the release [#halogenup]
 

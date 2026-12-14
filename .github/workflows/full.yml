@@ -27,7 +27,8 @@ jobs:
       - run: npm audit
 
   # Each vendor's oldest and newest supported release (P45): PostgreSQL 15 and 19, MySQL's LTS releases 8.4 and 9.7,
-  # MariaDB's 10.11 and 12.3, and SQLite.
+  # MariaDB's 10.11 and 12.3, and SQLite. The Forge and Shop build with the engine's driver feature alone, which serves
+  # MySQL and MariaDB both and reads the engine from DATABASE_URL's scheme.
   rust-engines:
     name: rust on ${{ matrix.name }}
     needs: copies
@@ -40,30 +41,37 @@ jobs:
       matrix: &engines
         include:
           - name: PostgreSQL 15
+            feature: postgres
             postgres: postgres:15
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: PostgreSQL 19
+            feature: postgres
             postgres: postgres:19
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: MySQL 8.4
+            feature: mysql
             mysql: mysql:8.4
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
           - name: MySQL 9.7
+            feature: mysql
             mysql: mysql:9.7
             health: mysqladmin ping -h 127.0.0.1 -ppassword
             url: mysql://root:password@127.0.0.1:3306/halogen
           - name: MariaDB 10.11
+            feature: mysql
             mysql: mariadb:10.11
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
           - name: MariaDB 12.3
+            feature: mysql
             mysql: mariadb:12.3
             health: healthcheck.sh --connect --innodb_initialized
             url: mariadb://root:password@127.0.0.1:3306/halogen
           # U31: a parallel test can reclaim a SQLite file before the previous one rolls back. Laravel for Go gives
           # each test a database in memory.
           - name: SQLite
+            feature: sqlite
             url: sqlite:///tmp/halogen.sqlite?mode=rwc
             go-url: 'sqlite::memory:'
             threads: 1
@@ -91,6 +99,8 @@ jobs:
           --health-cmd "${{ matrix.health }}" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: ${{ matrix.url }}
+      FEATURE: ${{ matrix.feature }}
+      THREADS: ${{ matrix.threads }}
     defaults:
       run:
         working-directory: rust
@@ -104,29 +114,24 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: tests
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - id: nextest
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      # One package's tests at a time: the three together outgrow a hosted runner.
-      - run: cargo nextest run -p halogen-demo --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
-        env:
-          THREADS: ${{ matrix.threads }}
-      # Shop, then each of its docs crates in a run of its own, as ci.yml runs them. The previews read no database, which
-      # ci.yml covers.
-      - run: |
-          status=0
-          for manifest in examples/shop/Cargo.toml examples/shop/docs/*/Cargo.toml; do
-            [ "$manifest" = examples/shop/docs/previews/Cargo.toml ] && continue
-            cargo nextest run --manifest-path "$manifest" --cargo-profile ci --locked --no-fail-fast --no-tests pass \
-              ${THREADS:+--test-threads "$THREADS"} || status=1
-          done
-          exit "$status"
-        env:
-          THREADS: ${{ matrix.threads }}
-      - run: cargo nextest run -p halogen-redirects --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
-        env:
-          THREADS: ${{ matrix.threads }}
+      # One package's tests at a time, since the three together outgrow a hosted runner, and each whatever the others
+      # answer. Shop's docs crates take PostgreSQL's and SQLite's drivers alone, so they run in ci.yml only.
+      - if: ${{ !cancelled() && steps.nextest.outcome == 'success' }}
+        run: >-
+          cargo nextest run -p halogen-demo --no-default-features --features "$FEATURE" --cargo-profile ci --locked
+          --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
+      - if: ${{ !cancelled() && steps.nextest.outcome == 'success' }}
+        run: >-
+          cargo nextest run -p halogen-shop --no-default-features --features "$FEATURE" --cargo-profile ci --locked
+          --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
+      # The plugin's tests carry every driver themselves, since an application gives the plugin its own.
+      - if: ${{ !cancelled() && steps.nextest.outcome == 'success' }}
+        run: cargo nextest run -p halogen-redirects --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
 
   go-engines:
     name: go on ${{ matrix.name }}
@@ -148,13 +153,18 @@ jobs:
       - uses: ./.github/actions/use-copies
         with:
           name: full-copies
-      - uses: ./.github/actions/setup-go
+      - id: go
+        uses: ./.github/actions/setup-go
       # ci.yml's go-test runs Go Shop's whole suite on SQLite and PostgreSQL, so each engine here takes its smoke cases.
-      - run: go test ./tests/smoke
+      # Each module runs whatever the others answer.
+      - if: ${{ !cancelled() && steps.go.outcome == 'success' }}
+        run: go test ./tests/smoke
         working-directory: go/examples/shop
-      - run: go test ./...
+      - if: ${{ !cancelled() && steps.go.outcome == 'success' }}
+        run: go test ./...
         working-directory: go/examples/demo
-      - run: go test ./...
+      - if: ${{ !cancelled() && steps.go.outcome == 'success' }}
+        run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
 
   # laravel-rust's latest release when it is newer than the lock file's, which every other job tests, and its 0.x

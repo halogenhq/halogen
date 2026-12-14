@@ -32,6 +32,27 @@ func TestATimeFallsOnItsStepsWithinItsBounds(t *testing.T) {
 	}
 }
 
+func TestATimeColumnStartsTheFormAsHoursMinutesAndSecondsOnEveryEngine(t *testing.T) {
+	input := mustBindIssue(t, func(i *issue) *form.Form {
+		return form.New(form.NewTimePicker(&i.SendAt))
+	}).Inputs[0]
+	for stored, want := range map[string]string{
+		// PostgreSQL and SQLite, then MySQL and MariaDB, whose time(6) keeps
+		// the fractional seconds.
+		`"18:30:00"`:        `"18:30:00"`,
+		`"18:30:00.000000"`: `"18:30:00"`,
+		`null`:              `null`,
+	} {
+		shown, err := input.Format(jsontext.Value(stored))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(shown) != want {
+			t.Errorf("the picker shows %s as %s, not %s", stored, shown, want)
+		}
+	}
+}
+
 func TestAPickerRefusesAStepOutOfItsUnit(t *testing.T) {
 	_, err := bindIssue(t, func(i *issue) *form.Form {
 		return form.New(form.NewDateTimePicker(&i.LaunchAt).MinutesStep(60))
