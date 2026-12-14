@@ -70,6 +70,25 @@ type ActivityEntry struct {
 	ResourceLabel *string `json:"resourceLabel,omitzero"`
 }
 
+// ActivityIndexProps is the props of the panel's activity log, `Halogen/Activity/Index`: its entries
+// in a table, newest first, which filters them by actor, resource, event and date, searches them by
+// record key, and expands each to its changes.
+type ActivityIndexProps struct {
+	SharedProps
+
+	// Can is what the user may do to each entry, which is nothing.
+	Can RecordAbilities `json:"can"`
+	// Query is the table's search, sort, filters and page.
+	Query TableQuery `json:"query"`
+	// RecordURLs is where each entry's row leads: its record's View page, or nowhere.
+	RecordURLs RecordURLs `json:"recordUrls"`
+	// Records is the page of entries that the query asks for, each an `ActivityEntry` under `entry`
+	// beside the columns' values.
+	Records Records `json:"records"`
+	// Resource is the log's table, as a resource whose slug is the page's path segment, `activity`.
+	Resource Resource `json:"resource"`
+}
+
 // ActivityKind is what an entry of the activity log records.
 type ActivityKind string
 
@@ -283,6 +302,24 @@ type AuthSetUpRequiredMultiFactorAuthenticationProps struct {
 	MultiFactorAuthentication MultiFactorAuthenticationState `json:"multiFactorAuthentication"`
 }
 
+// ConsentResource is a resource that the consent page offers to narrow the scopes to.
+type ConsentResource struct {
+	// Label is the resource's plural label, such as `Posts`.
+	Label string `json:"label"`
+	// Slug is the resource's slug, which a narrowed scope names, as `posts` in `read:posts`.
+	Slug string `json:"slug"`
+}
+
+// ConsentScope is a scope that a client asks for, as the consent page lists it.
+type ConsentScope struct {
+	// IsGranted is whether the user granted it to the client before, so that it stays granted.
+	IsGranted bool `json:"isGranted"`
+	// Label is what the scope lets the client do, in the user's language.
+	Label string `json:"label"`
+	// Scope is the scope: `read`, `write`, `delete` or `actions`.
+	Scope string `json:"scope"`
+}
+
 // DashboardProps is the props of a dashboard's page, `Halogen/Dashboard`: the panel's home page
 // without a dashboard sends the shared ones alone.
 type DashboardProps struct {
@@ -392,6 +429,14 @@ type EmailAuthenticationState struct {
 	IsEnabled bool `json:"isEnabled"`
 }
 
+// ErrorProps is the props of the page of a visit that failed, `Halogen/Error`.
+type ErrorProps struct {
+	SharedProps
+
+	// Error is the failure.
+	Error PageError `json:"error"`
+}
+
 // HostPageProps is the props of a host's custom page, which keeps the component name it registers:
 // the shared props, its title, its content's width, the header actions that the user may see, the
 // breadcrumbs and sub-navigation of the cluster that it joins, and its own `props`, which its
@@ -487,6 +532,59 @@ type NewAccessTokenOptions struct {
 	// Scopes is the scopes that some resource the user reaches allows, from the least privileged:
 	// `read` alone for a user who only reads.
 	Scopes []string `json:"scopes"`
+}
+
+// OAuthAuthorizeProps is the props of the consent page, `Halogen/OAuth/Authorize`, where a
+// logged-in user lets an MCP client act as them: it names the client and where it sends the user
+// back, lists the scopes it asks for, which the user may untick, and the resources that the user may
+// narrow them to, before Allow or Deny.
+type OAuthAuthorizeProps struct {
+	SharedProps
+
+	// Client is the client that asks.
+	Client OAuthClientInfo `json:"client"`
+	// IsStepUp is whether the user let the client in before, so that the page asks only for what the
+	// client adds: a step-up.
+	IsStepUp bool `json:"isStepUp"`
+	// RedirectURI is where the client sends the user back, exactly as it registered it.
+	RedirectURI string `json:"redirectUri"`
+	// Request is the pending authorization request that the answer is for, which the server takes
+	// once.
+	Request string `json:"request"`
+	// Resources is the resources that the user may narrow the scopes to, by their slugs, all of them
+	// unless the user picks some.
+	Resources []ConsentResource `json:"resources"`
+	// Scopes is the scopes that the client asks for, in their order from the least to the most
+	// privileged.
+	Scopes []ConsentScope `json:"scopes"`
+	// SelectedResources is the resources that the request narrowed its scopes to already, which the
+	// page starts with, or none for every resource.
+	SelectedResources []string `json:"selectedResources"`
+	// URL is where the answer posts, as `{ request, allow, scopes, resources }`.
+	URL string `json:"url"`
+}
+
+// OAuthClientInfo is the client that asks for a user's consent, from its metadata document or its
+// registration.
+type OAuthClientInfo struct {
+	// ClientURI is the client's home page, when its metadata names one.
+	ClientURI *string `json:"clientUri,omitzero"`
+	// Host is the host of the client's ID, or of its redirect URI for a registered client, such as
+	// `claude.ai`, which the user checks the name against.
+	Host string `json:"host"`
+	// LogoURI is the client's logo, when its metadata names one.
+	LogoURI *string `json:"logoUri,omitzero"`
+	// Name is the client's name, such as `Claude`.
+	Name string `json:"name"`
+}
+
+// PageError is why a visit failed, as the error page tells it.
+type PageError struct {
+	// Message is the error's message, which a `403` and a `410` show, since the policy or the panel
+	// writes it for the user.
+	Message string `json:"message"`
+	// Status is the response's status, such as `404`.
+	Status int `json:"status"`
 }
 
 // PagesShowProps is the props of a schema page, `Halogen/Pages/Show`.
@@ -593,6 +691,32 @@ type RelationManagerTable struct {
 	Resource Resource `json:"resource"`
 	// Summaries is the summaries of the columns that summarize their values, when any does.
 	Summaries *TableSummaries `json:"summaries,omitzero"`
+}
+
+// ResourcesCreateProps is the props of a resource's create page, `Halogen/Resources/Create`.
+type ResourcesCreateProps struct {
+	SharedProps
+
+	// ActionStates is what each of the header's actions is for the user, by name.
+	ActionStates map[string]RecordActionState `json:"actionStates"`
+	// FormActions is what each of the form's actions that run on the server is for the user, by name.
+	FormActions map[string]RecordActionState `json:"formActions"`
+	// HeaderActions is the header's actions, which run on no record.
+	HeaderActions []ActionItem `json:"headerActions"`
+	// Heading is what the page shows above its content in place of its title, heading, subheading and
+	// last breadcrumb, as the resource sets them.
+	Heading *PageHeading `json:"heading,omitzero"`
+	// OptionLabels is the labels of the records that the form's relationship selects start with for
+	// the user.
+	OptionLabels OptionLabels `json:"optionLabels"`
+	// Resource is the resource, as the user may see it. A once prop: a visit from a page that has the
+	// same schema leaves it out.
+	Resource *Resource `json:"resource,omitzero"`
+	// SubNavigation is the sub-navigation of the cluster that the resource joins.
+	SubNavigation []SubNavigationItem `json:"subNavigation,omitzero"`
+	// SubNavigationBadges is the badges of the cluster's sub-navigation, by item URL, which the page
+	// loads after it shows: none when no member of the cluster has a badge.
+	SubNavigationBadges map[string]NavigationBadge `json:"subNavigationBadges,omitzero"`
 }
 
 // ResourcesEditProps is the props of a record's edit page, `Halogen/Resources/Edit`.

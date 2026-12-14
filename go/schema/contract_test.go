@@ -5,9 +5,11 @@
 package schema_test
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -280,6 +282,99 @@ func TestEveryPresenceCaseKeepsAbsentNullAndAValueApart(t *testing.T) {
 				failures = append(failures, fmt.Sprintf("%s: %v", name, err))
 			}
 		}
+	}
+	if len(failures) > 0 {
+		t.Fatal(strings.Join(failures, "\n"))
+	}
+}
+
+// pageProps is the Go type of each page's props that the contract defines, by its definition.
+var pageProps = map[string]reflect.Type{
+	"ActivityIndexProps":                              reflect.TypeFor[schema.ActivityIndexProps](),
+	"AuthConfirmPasswordProps":                        reflect.TypeFor[schema.AuthConfirmPasswordProps](),
+	"AuthEmailVerificationPromptProps":                reflect.TypeFor[schema.AuthEmailVerificationPromptProps](),
+	"AuthLoginProps":                                  reflect.TypeFor[schema.AuthLoginProps](),
+	"AuthMultiFactorChallengeProps":                   reflect.TypeFor[schema.AuthMultiFactorChallengeProps](),
+	"AuthRegisterProps":                               reflect.TypeFor[schema.AuthRegisterProps](),
+	"AuthRequestPasswordResetProps":                   reflect.TypeFor[schema.AuthRequestPasswordResetProps](),
+	"AuthResetPasswordProps":                          reflect.TypeFor[schema.AuthResetPasswordProps](),
+	"AuthSetUpRequiredMultiFactorAuthenticationProps": reflect.TypeFor[schema.AuthSetUpRequiredMultiFactorAuthenticationProps](),
+	"DashboardProps":                                  reflect.TypeFor[schema.DashboardProps](),
+	"ErrorProps":                                      reflect.TypeFor[schema.ErrorProps](),
+	"HostPageProps":                                   reflect.TypeFor[schema.HostPageProps](),
+	"OauthAuthorizeProps":                             reflect.TypeFor[schema.OAuthAuthorizeProps](),
+	"PagesShowProps":                                  reflect.TypeFor[schema.PagesShowProps](),
+	"ResourcesCreateProps":                            reflect.TypeFor[schema.ResourcesCreateProps](),
+	"ResourcesEditProps":                              reflect.TypeFor[schema.ResourcesEditProps](),
+	"ResourcesIndexProps":                             reflect.TypeFor[schema.ResourcesIndexProps](),
+	"ResourcesRelatedProps":                           reflect.TypeFor[schema.ResourcesRelatedProps](),
+	"ResourcesViewProps":                              reflect.TypeFor[schema.ResourcesViewProps](),
+}
+
+// definition is what the tests read of a contract's definition: its properties, and those of each
+// schema that it is all of.
+type definition struct {
+	Properties map[string]jsontext.Value `json:"properties"`
+	AllOf      []definition              `json:"allOf"`
+}
+
+// definitions returns the definitions of the contract's file name, by their names.
+func definitions(t *testing.T, name string) map[string]definition {
+	t.Helper()
+	data, err := fs.ReadFile(schema.Contract(), name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Defs map[string]definition `json:"$defs"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+
+	return file.Defs
+}
+
+// jsonNames returns the names that encoding/json/v2 gives the fields of the struct t, in order,
+// without those of an embedded struct or of an embedded fallback.
+func jsonNames(t reflect.Type) []string {
+	var names []string
+	for field := range t.Fields() {
+		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if field.Anonymous || options == "embed" || name == "-" {
+			continue
+		}
+		names = append(names, cmp.Or(name, field.Name))
+	}
+	slices.Sort(names)
+
+	return names
+}
+
+func TestEveryPagesPropsHasAGoTypeWithTheSharedPropsAndItsOwn(t *testing.T) {
+	var failures []string
+	pages := definitions(t, "pages.schema.json")
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
+		if !strings.HasSuffix(name, "Props") {
+			continue
+		}
+		props, ok := pageProps[name]
+		if !ok {
+			failures = append(failures, name+" has no Go type")
+			continue
+		}
+		if shared := props.Field(0); !shared.Anonymous || shared.Type != reflect.TypeFor[schema.SharedProps]() {
+			failures = append(failures, fmt.Sprintf("%s doesn't embed the shared props", props))
+		}
+		if all := pages[name].AllOf; len(all) != 2 {
+			failures = append(failures, name+" isn't all of the shared props and its own")
+		} else if own := slices.Sorted(maps.Keys(all[1].Properties)); !slices.Equal(jsonNames(props), own) {
+			failures = append(failures, fmt.Sprintf("%s has the props %v, not %v", props, jsonNames(props), own))
+		}
+	}
+	shared := slices.Sorted(maps.Keys(definitions(t, "shared.schema.json")["SharedProps"].Properties))
+	if names := jsonNames(reflect.TypeFor[schema.SharedProps]()); !slices.Equal(names, shared) {
+		failures = append(failures, fmt.Sprintf("SharedProps has the props %v, not %v", names, shared))
 	}
 	if len(failures) > 0 {
 		t.Fatal(strings.Join(failures, "\n"))
