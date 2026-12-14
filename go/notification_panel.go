@@ -81,7 +81,7 @@ type panelNotifications struct {
 // DatabaseNotificationsPollingInterval sets another interval.
 func (p *Panel[U]) DatabaseNotifications(store DatabaseNotificationStore) *Panel[U] {
 	p.checks.sets("DatabaseNotifications")
-	p.notifications.store = store
+	p.notifications.store = optional(store)
 
 	return p
 }

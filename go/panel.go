@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"reflect"
 	"strings"
 	"time"
 
@@ -603,4 +604,15 @@ func (p *Panel[U]) UserMenuItems(items ...*navigation.MenuItem[U]) *Panel[U] {
 	p.shell.menu = append(p.shell.menu, items)
 
 	return p
+}
+
+// optional returns store, or no store for a nil pointer, such as an unset
+// *savedviews.Views, which an interface holds as a store that isn't nil.
+func optional[S any](store S) S {
+	if value := reflect.ValueOf(store); value.Kind() == reflect.Pointer && value.IsNil() {
+		var none S
+		return none
+	}
+
+	return store
 }

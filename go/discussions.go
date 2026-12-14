@@ -108,7 +108,7 @@ type panelDiscussions[U auth.Authenticatable] struct {
 // record through, and the queue checks again as it delivers it that they
 // may still read it.
 func (p *Panel[U]) Discussions(store DiscussionStore[U]) *Panel[U] {
-	p.discussions.store = store
+	p.discussions.store = optional(store)
 
 	return p
 }

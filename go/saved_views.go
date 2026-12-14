@@ -56,7 +56,7 @@ type SavedViewStore interface {
 // owner changes it. Each tenant keeps its own views.
 func (p *Panel[U]) SavedViews(store SavedViewStore) *Panel[U] {
 	p.checks.sets("SavedViews")
-	p.savedViews = store
+	p.savedViews = optional(store)
 
 	return p
 }

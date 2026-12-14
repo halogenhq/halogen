@@ -14,8 +14,10 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
+	"halogenhq.dev/halogen/databasenotifications"
 	"halogenhq.dev/halogen/doctor"
 	"halogenhq.dev/halogen/halogentest"
+	"halogenhq.dev/halogen/savedviews"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -64,6 +66,15 @@ func TestTheDoctorWritesToTheFilesDiskAndFindsAPublicOne(t *testing.T) {
 	public := checkup(t, halogen.NewPanel("admin", everyone()).FilesDisk("local").AllowPublicFilesDisk(), func(*config.LocalDisk) {})
 	if !slices.Equal(public, []string{"AllowPublicFilesDisk lets anyone with a link download the uploads, exports and failed import rows."}) {
 		t.Errorf("a panel that allows a public files disk is found with %q", public)
+	}
+}
+
+func TestANilNotificationOrSavedViewStoreLeavesItsFeatureOff(t *testing.T) {
+	var notifications *databasenotifications.Notifications
+	var views *savedviews.Views
+	panel := halogen.NewPanel("admin", everyone()).FilesDisk("local").DatabaseNotifications(notifications).SavedViews(views)
+	if findings := checkup(t, panel, func(*config.LocalDisk) {}); len(findings) != 0 {
+		t.Errorf("a panel with nil stores is found with %q", findings)
 	}
 }
 

@@ -83,7 +83,7 @@ type panelCollaboration struct {
 // CollaborationDraftRetention says otherwise.
 func (p *Panel[U]) CollaborationDrafts(drafts CollaborationDraftStore) *Panel[U] {
 	p.checks.sets("CollaborationDrafts")
-	p.collaboration.drafts = drafts
+	p.collaboration.drafts = optional(drafts)
 
 	return p
 }

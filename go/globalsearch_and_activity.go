@@ -87,7 +87,7 @@ type panelActivity[U auth.Authenticatable] struct {
 // ActivityLog records the panel's writes and shows their timelines on View pages.
 func (p *Panel[U]) ActivityLog(log ActivityLog[U]) *Panel[U] {
 	p.checks.sets("ActivityLog")
-	p.activity.log = log
+	p.activity.log = optional(log)
 	return p
 }
 
