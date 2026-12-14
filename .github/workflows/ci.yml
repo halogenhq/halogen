@@ -28,8 +28,10 @@ jobs:
     outputs:
       frontend: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.frontend.outputs.frontend == 'true' }}
       rust: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.rust == 'true' }}
+      cargo: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.cargo == 'true' }}
       crates: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.crates == 'true' }}
       go: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.go == 'true' }}
+      gomod: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.gomod == 'true' }}
       docs: ${{ github.event_name != 'pull_request' || steps.areas.outputs.workflow == 'true' || steps.areas.outputs.docs == 'true' }}
     steps:
       # The frontend's checks read the whole tree (the neutrality gate, Knip, the docs' and skills' words), and the
@@ -54,6 +56,7 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/workflows/e2e.yml'
               - '.github/actions/**'
+            # What Rust's tests read, the copies of the frontend among them; `cargo`, what its lints read.
             rust:
               - 'rust/**'
               - 'contract/**'
@@ -61,6 +64,8 @@ jobs:
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
+            cargo:
+              - 'rust/**'
             crates:
               - 'rust/Cargo.toml'
               - 'rust/Cargo.lock'
@@ -71,6 +76,8 @@ jobs:
               - 'rust/halogen-react/**'
               - 'rust/examples/shop/**'
               - 'rust/examples/demo/plugins/**'
+            gomod:
+              - 'go/**'
             go:
               - 'go/**'
               - 'contract/**'
@@ -113,7 +120,7 @@ jobs:
 
   rust-lint:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.cargo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -253,7 +260,7 @@ jobs:
   # The oldest toolchain that the published crates' `rust-version` promises.
   msrv:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.cargo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -277,7 +284,7 @@ jobs:
   go-lint:
     name: go-lint (${{ matrix.module }})
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.gomod == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
