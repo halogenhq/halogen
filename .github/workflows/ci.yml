@@ -153,73 +153,35 @@ jobs:
 
   # The workspace's test binaries, built once into a nextest archive that `rust-test` runs, with the tests that need
   # the build directory itself: trybuild's cases, on the pinned toolchain, and the doctests.
-  rust-build:
+  # Each leg builds the tests of its own packages: one build of the whole workspace's tests outgrows a hosted runner.
+  rust-test:
+    name: rust-test (${{ matrix.name }})
     needs: [changes, frontend]
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
       contents: read
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: halogen
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen
-    defaults:
-      run:
-        working-directory: rust
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/use-copies
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: tests
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-nextest@0.9.152
-          fallback: none
-      - run: cargo nextest archive --workspace --cargo-profile ci --locked --archive-file "$RUNNER_TEMP/tests.tar.zst"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rust-tests
-          path: ${{ runner.temp }}/tests.tar.zst
-          if-no-files-found: error
-          retention-days: 1
-      - run: cargo nextest run --workspace --cargo-profile ci --locked --no-fail-fast -E 'binary(=ui) | binary(=compile_fail)'
-      - run: cargo test --workspace --doc --profile ci --locked
-
-  rust-test:
-    name: rust-test (${{ matrix.name }})
-    needs: [changes, rust-build]
-    if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: the crates and Shop on PostgreSQL
-            filter: not (package(halogen-demo) | binary(=ui) | binary(=compile_fail))
+          - name: the crates
+            packages: -p halogen -p halogen-macros -p halogen-schema -p halogen-react
+            doc: true
+            postgres: postgres:18
+            url: postgres://postgres:password@127.0.0.1:5432/halogen
+          - name: Shop and its docs samples
+            packages: -p halogen-shop
             postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           - name: The Forge on PostgreSQL
-            filter: package(halogen-demo)
+            packages: -p halogen-demo
             postgres: postgres:18
             url: postgres://postgres:password@127.0.0.1:5432/halogen
           # U31: a parallel test can reclaim a SQLite file before the previous one rolls back.
           - name: The Forge on SQLite
-            filter: package(halogen-demo)
+            packages: -p halogen-demo
             url: sqlite:///tmp/halogen.sqlite?mode=rwc
             threads: 1
     services:
@@ -234,6 +196,8 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: ${{ matrix.url }}
+      PACKAGES: ${{ matrix.packages }}
+      THREADS: ${{ matrix.threads }}
     defaults:
       run:
         working-directory: rust
@@ -244,20 +208,16 @@ jobs:
       - uses: ./.github/actions/use-copies
       # The generators' tests format what they write with rustfmt.
       - uses: ./.github/actions/setup-rust
+        with:
+          cache: tests
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: rust-tests
-          path: ${{ runner.temp }}
-      - run: >-
-          cargo nextest run --archive-file "$RUNNER_TEMP/tests.tar.zst" --workspace-remap . --no-fail-fast
-          -E "$FILTER" ${THREADS:+--test-threads "$THREADS"}
-        env:
-          FILTER: ${{ matrix.filter }}
-          THREADS: ${{ matrix.threads }}
+      # trybuild's compile-fail cases run here too, on the toolchain that rust-toolchain.toml pins.
+      - run: cargo nextest run $PACKAGES --cargo-profile ci --locked --no-fail-fast ${THREADS:+--test-threads "$THREADS"}
+      - if: matrix.doc
+        run: cargo test $PACKAGES --doc --profile ci --locked
 
   # The oldest toolchain that the published crates' `rust-version` promises.
   msrv:
@@ -336,23 +296,28 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: ${{ matrix.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/use-copies
       - uses: ./.github/actions/setup-go
+      # The module's own tests register no driver and open no database.
       - if: matrix.name == 'SQLite'
         run: go test ./...
         working-directory: go
       - run: go test ./...
         working-directory: go/examples/shop
+        env:
+          DATABASE_URL: ${{ matrix.url }}
       - run: go test ./...
         working-directory: go/examples/demo
+        env:
+          DATABASE_URL: ${{ matrix.url }}
       - run: go test ./...
         working-directory: go/examples/demo/plugins/redirects
+        env:
+          DATABASE_URL: ${{ matrix.url }}
 
   # The links of the docs and the READMEs, offline (full.yml checks the web's), and the pages' structure, includes and
   # anchors, which lychee can't read from the site's custom heading IDs.
@@ -404,9 +369,6 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: plugin-template
-          workspaces: |
-            rust -> target
-            plugin-template -> target
       - working-directory: rust/examples/shop
         run: |
           cp .env.example .env
@@ -500,7 +462,6 @@ jobs:
       - changes
       - frontend
       - rust-lint
-      - rust-build
       - rust-test
       - msrv
       - go-lint
@@ -518,6 +479,6 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           allowed-skips: >-
-            frontend, rust-lint, rust-build, rust-test, msrv, go-lint, go-test, docs, plugin-template,
+            frontend, rust-lint, rust-test, msrv, go-lint, go-test, docs, plugin-template,
             go-plugin-template, redirects, e2e, full
           jobs: ${{ toJSON(needs) }}
