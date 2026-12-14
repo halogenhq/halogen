@@ -23,6 +23,7 @@ members = [
     "examples/shop/docs/pages",
     "examples/shop/docs/panels",
     "examples/shop/docs/plugins",
+    "examples/shop/docs/previews",
     "examples/shop/docs/realtime",
     "examples/shop/docs/reference",
     "examples/shop/docs/resources",

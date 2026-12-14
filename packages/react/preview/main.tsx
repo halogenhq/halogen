@@ -9,7 +9,7 @@ import { scenePage, SceneView } from './scene';
 
 /*
  * The docs' preview frame: it draws the scene that a docs sample emits (`rust/examples/shop/previews/<section>/<page>/<n>.json`
- * for the page's `n`th code block, which `rust/examples/shop/tests/docs_previews.rs` writes), named by the frame's
+ * for the page's `n`th code block, which `rust/examples/shop/docs/previews` writes), named by the frame's
  * `?scene=forms/text-input/3`, in the panel's stylesheet and fonts, light or dark as `?appearance=` says. Beside the
  * scene, the file holds the options that its selects load from their `fields/{field}/options` endpoint, which the
  * frame's HTTP client answers. Every preview of a page loads the same frame, so the browser fetches its scripts and

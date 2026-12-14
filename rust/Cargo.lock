@@ -2232,6 +2232,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-shop-docs-previews"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-shop",
+ "halogen-shop-docs-actions",
+ "halogen-shop-docs-forms",
+ "halogen-shop-docs-forms-fields",
+ "halogen-shop-docs-forms-rich-fields",
+ "halogen-shop-docs-infolists",
+ "halogen-shop-docs-layouts",
+ "halogen-shop-docs-notifications",
+ "halogen-shop-docs-resources",
+ "halogen-shop-docs-resources-data",
+ "halogen-shop-docs-resources-structure",
+ "halogen-shop-docs-tables",
+ "halogen-shop-docs-tables-columns",
+ "halogen-shop-docs-tables-filters",
+ "halogen-shop-docs-widgets",
+ "laravel-rust",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "halogen-shop-docs-realtime"
 version = "0.0.0"
 dependencies = [
