@@ -10,11 +10,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Prepare a Go edition change with its domain example, tests and documentation. Read the repository's `AGENTS.md` and the `writing-halogen-go-packages` skill before editing. The [shared contribution guide](../../shared/contributing.md) covers the project's workflow.
+A change to the Go edition lands with its place in the domain example, its tests and its documentation. Before you edit, read the repository's `AGENTS.md` and the `writing-halogen-go-packages` skill. The project's workflow is in the [shared contribution guide](../../shared/contributing.md).
 
 ## Find the code you need
 
-Go runs in `go/`, and in each example app's directory, which is a module of its own; npm runs at the repository's root. The neutral contract and conformance data live beside both toolchains. Framework-specific frontend code belongs in the renderer; shared logic belongs in core.
+Go runs in `go/` and in each example app's directory, a module of its own, and npm runs at the repository's root. The neutral contract and the conformance data sit beside both toolchains. Code that names a UI framework belongs to the renderer, and the logic every renderer shares belongs to core.
 
 | Path | Responsibility |
 |---|---|
@@ -24,14 +24,14 @@ Go runs in `go/`, and in each example app's directory, which is a module of its 
 | `conformance/parity` | Builder parity: the corpus files that each language's builders reproduce, and the cases a language doesn't build yet |
 | `conformance/http` | HTTP cases that each language's Forge answers the same, and Shop's smoke cases in `smoke/` |
 | `conformance/browser` | The browser suite: Playwright scenarios, accessibility and screenshot checks against a running Forge |
-| `go` | The module `halogenhq.dev/halogen`: package `halogen`, the generic glue of the panel, its stack, routes, login and tenants, the resource, its capability interfaces, the places and runs of its actions, toasts and events, the interfaces of the optional stores, and the panel's root view in `views/` |
+| `go` | The module `halogenhq.dev/halogen`. Its root package, `halogen`, holds the generic glue: the panel with its stack, routes, login and tenants, the resource and its capability interfaces, where actions are placed and how they run, toasts, events, the interfaces of the optional stores, and the panel's root view in `views/` |
 | `go/form`, `go/table`, `go/entries` | The builders of a resource's form, table and infolist |
-| `go/action`, `go/widgets` | The actions, as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the dashboard's and the resource pages' widgets. Like the builders, they never import the root package |
-| `go/internal` | The engines that the panel and its builders share, a package each: the naming rule and the reserved segments (`names`), the probe that resolves a builder's field to its column (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel (`testhook`) |
-| `go/schema` | The contract's types and its enums, such as `schema.OperationEdit`, tested against the copy of the contract that it embeds |
+| `go/action`, `go/widgets` | The actions as types, with the built-in View, Edit and Delete, groups and URL and client actions, and the widgets of dashboards and resource pages. Like the builders, they never import the root package |
+| `go/internal` | The engines that the panel and its builders share, one package each, among them the naming rule and reserved segments (`names`), the probe that resolves a builder's field to its column (`bind`), the Content-Security-Policy (`csp`), the colors' shades (`palette`), the renderer's bundle and the asset modules (`bundle`, `assets`), the root view's first paint (`layout`), uploads (`upload`), the discussions' deliveries and the collaborative drafts (`discussion`, `drafts`), and what `halogentest` reads of a panel (`testhook`) |
+| `go/schema` | The contract's types and enums, such as `schema.OperationEdit`, tested against the copy of the contract that the package embeds |
 | `go/react` | The React renderer's package, `react.New()`, and its copy of the bundle in `dist/`, which CI builds and commits |
 | `go/lang` | The `en` catalog, CI's copy of core's |
-| `go/console` | `halogen:install`, `make:halogen-resource`, `make:halogen-action` and `make:halogen-user`, with their stubs |
+| `go/console` | `halogen:install`, `halogen:doctor`, `halogen:stubs`, `halogen:prune` and the `make:halogen-*` generators, with their stubs |
 | `go/halogentest` | The test kit: the contract's checks, the HTTP case runner, the action calls and their assertions, the write and security events' assertions, and builder parity in `parity/` |
 | `go/examples/demo` | The Forge in Go: its domain and seed, and the HTTP cases' runner with its `known-missing.json` |
 | `go/examples/shop` | Go Shop: the documentation's samples as regions of its files, its factories, the smoke cases' runner and the scene test |
@@ -44,7 +44,9 @@ Go runs in `go/`, and in each example app's directory, which is a module of its 
 
 ## Run the Go checks [#run-the-rust-checks]
 
-Use the Go toolchain that `go.mod`'s `go 1.27` selects, whose `gofmt` reads generic methods. The module embeds the renderer's bundle and the catalog, so `go/react/dist` and `go/lang/en.json` must hold their copies before anything compiles: the build workflow commits them after each merge to `main`, and [Leave the build output to CI](#leave-the-build-output-to-ci) makes them afresh from your checkout. Run the module's checks in `go/`, then the example apps' tests, which use SQLite in memory unless `DATABASE_URL` names a PostgreSQL database:
+Use the toolchain that `go.mod`'s `go 1.27` selects, whose `gofmt` reads generic methods. The module embeds the renderer's bundle and the catalog, so nothing compiles until `go/react/dist` and `go/lang/en.json` hold their copies. The build workflow commits them after each merge to `main`, and [Leave the build output to CI](#leave-the-build-output-to-ci) makes them from your checkout.
+
+Run the module's checks in `go/`, then each example app's. The apps' tests use SQLite in memory unless `DATABASE_URL` names a PostgreSQL database.
 
 ```shell
 cd go
@@ -61,11 +63,13 @@ go vet ./...
 go test ./...
 ```
 
-`go test ./...` in `go/` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares the declarations with frozen data. The Forge runs the HTTP cases, and its `known-missing.json` lists the cases it doesn't pass yet, with the phase that passes them; its runner runs those too and fails on a listed case that passes, so the list stays true. Shop runs the smoke cases and passes every one. A local `go.work` that uses the module and an app is fine and never committed. CI runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum that `go.mod` requires, its latest tag and its `0.x` branch.
+In `go/`, `go test ./...` runs the contract's suite in `schema`, which validates and round-trips the corpus and the presence cases, and builder parity in `halogentest/parity`, which compares each declaration with its frozen data. The Forge runs the HTTP cases. Its `known-missing.json` lists the cases it doesn't pass yet, each with the phase that passes it, and the runner runs those as well and fails on a listed case that passes, which keeps the list true. Shop runs the smoke cases and passes every one.
+
+A local `go.work` that uses the module and an app is fine, as long as it stays uncommitted. CI runs the module and both apps on SQLite and PostgreSQL against Laravel for Go's minimum, which `go.mod` requires, its latest tag and its `0.x` branch.
 
 ## Run the frontend checks
 
-Install the pinned Node toolchain and root lock file. Build before static checks that inspect the bundle. Checks cover neutrality, unused code, generated component props, formatting, catalogs and selector rules. Vitest runs core logic and renderer conformance.
+Install the pinned Node toolchain from the root lock file, and build before the static checks that read the bundle. The checks cover neutrality, unused code, generated component props, formatting, catalogs and selector rules, and Vitest runs core's logic and the renderer's conformance.
 
 ```shell
 npm ci
@@ -77,7 +81,7 @@ npm test
 
 ## Leave the build output to CI
 
-Build locally when testing frontend changes. CI copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, and `packages/core/lang/en.json` into `go/lang`. Restore those copies before committing; the build workflow commits them after merge.
+Build locally to test a frontend change. CI copies `packages/react/dist/panel` into `go/react/dist` as real files, since a Go module's zip drops symbolic links, and `packages/core/lang/en.json` into `go/lang`. The build workflow commits both after the merge, so restore them before you commit.
 
 | Command | Output |
 |---|---|
@@ -90,11 +94,11 @@ git restore --source=HEAD --staged --worktree -- go/react/dist go/lang/en.json
 git clean -fdq -- go/react/dist go/lang/en.json
 ```
 
-A contract edit is different: commit its copy under `go/schema/contract/v1` in the same change, with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. CI rejects differences.
+The contract works the other way: a change to it commits its copy under `go/schema/contract/v1` in the same change, made with `rm -rf go/schema/contract/v1 && cp -R contract/v1 go/schema/contract/v1`. CI fails on any difference.
 
 ## Review generated files
 
-Commit generated types with their sources. The frozen corpus is expected data: add separate cases with checksums and builder-parity declarations rather than rewriting released values. A Go declaration of a parity case goes in `go/halogentest/parity`, and the case leaves Go's entry in `conformance/parity/known-missing.json` in the same change.
+Generated types go in the same commit as their sources. The frozen corpus is expected data, so a new behaviour adds cases of its own, with their checksums and builder-parity declarations, and leaves released values as they are. A parity case's Go declaration goes in `go/halogentest/parity`, and Go's entry for that case leaves `conformance/parity/known-missing.json` in the same change.
 
 | Command or test | Output to review |
 |---|---|
@@ -103,13 +107,13 @@ Commit generated types with their sources. The frozen corpus is expected data: a
 
 ## Exercise the feature in The Forge
 
-Place behavior where the magazine's domain needs it, in the Go Forge as in the Rust one. Shared backend behavior becomes an HTTP case acting as a seeded `Role`, which the Go Forge's runner answers once it leaves its `known-missing.json`; Go-specific behavior becomes a feature test in the Go Forge. Pure logic gets local unit tests. Async behavior needs a test-kit assertion on its framework fake, such as `halogentest.AssertWriteEvent` on Laravel for Go's `eventtest` fake.
+A behaviour goes where the magazine's domain needs it, in the Go Forge as in the Rust one. Behaviour that both backends share becomes an HTTP case acting as a seeded `Role`, which the Go Forge's runner answers once the case leaves its `known-missing.json`. Behaviour that only Go shows becomes a feature test of the Go Forge, and pure logic gets unit tests beside it. An async behaviour comes with a test-kit assertion over its framework fake, such as `halogentest.AssertWriteEvent` over Laravel for Go's `eventtest` fake.
 
-Serve only checkout-owned processes on free ports from 8001 upward. Never use the maintainer's database or server. Keep expected conformance values grounded in the contract.
+Serve only processes of your own checkout, on free ports from 8001 up, and never the maintainer's database or server. Expected conformance values come from the contract.
 
 ## Write the docs
 
-Read the writing skill, outline and Shop inventory. Rewrite affected pages whole and keep each Go page's H2 and H3 headings its Rust page's. A Go sample is code of Go Shop between `//#region <id>` and `//#endregion <id>` markers, under the ID of the Rust sample it translates, which the page includes with `::include[<path>#<id>]`. Use language-neutral headings and share protocol and frontend facts in `docs/shared`.
+Start from the writing skill, the outline and Shop's inventory. A change rewrites each page it affects whole, and a Go page keeps its Rust page's H2 and H3 headings. A Go sample is code of Go Shop between `//#region <id>` and `//#endregion <id>` markers, under the ID of the Rust sample it translates, and the page includes it with `::include[<path>#<id>]`. Headings stay language-neutral, and facts of the protocol and the frontend go in `docs/shared`.
 
 | Sample | Go form |
 |---|---|
@@ -118,22 +122,24 @@ Read the writing skill, outline and Shop inventory. Rewrite affected pages whole
 | Code the compiler rejects | The compiler's output in a `text` fence, with the code named in the prose |
 | An API that Go doesn't have | No Go page: the page stays in `docs/go/known-missing.json` with the phase that writes it |
 
-The docs test reads every Go page and every region of Go Shop beside the Rust edition's. It is a test of Rust Shop, so run it in `rust/`:
+The docs test reads every Go page and every region of Go Shop beside the Rust edition's. It is a test of Rust Shop, so it runs in `rust/`:
 
 ```shell
 (cd go/examples/shop && go vet ./... && go test ./...)
 (cd rust && cargo test -p halogen-shop --test docs_pages)
 ```
 
-A sample's ID is the name of its Rust region, which stays as the Rust page moves or adds samples, so Go Shop's regions keep theirs.
+A sample's ID is the name of its Rust region, which keeps its name when the Rust page moves or adds samples, so Go Shop's regions keep theirs too.
 
 ## Follow the conventions
 
-Use one concept name across languages and the wire. Constructors are `NewX` in their area's package and return `*X`; builders chain through pointer receivers and take a pointer to the probe's field. Setters distinguish fixed values, operations, expressions, callbacks, abilities and sizes as `X`, `XOn`, `XWhen`, `XFunc`, `XFor` and `XFrom`, with `WithoutX` for an opt-out, and none takes a `bool`. A builder records its problems for `Register`, which joins them, and never panics. Format with `gofmt`, write a doc comment that starts with its name on every exported name, and keep `go vet` and golangci-lint clean. Schema props are camelCase, record attributes keep column names and queries use snake_case. Delete unused code and dependencies with the change that supersedes them.
+One concept has one name in every language and on the wire. A constructor is `NewX` in its area's package and returns `*X`, and a builder chains through pointer receivers and takes a pointer to a field of the probe. Setters tell apart a fixed value, an operation, an expression, a callback, an ability and a size as `X`, `XOn`, `XWhen`, `XFunc`, `XFor` and `XFrom`, with `WithoutX` for an opt-out, and none takes a `bool`. A builder records its problems for `Register`, which joins them, and never panics.
+
+Format with `gofmt`, start the doc comment of every exported name with that name, and keep `go vet` and golangci-lint clean. Schema props are camelCase, record attributes keep their column names and query strings are snake_case. A change deletes the code and dependencies it supersedes.
 
 ## Release workflow
 
-Keep one product version across packages and let the release workflow publish dependency-ordered artifacts after CI. From the release that completes Go parity, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go's tags for a module in a subdirectory are named. Contributors prepare a focused branch and reviewable change; project-wide workflow and release policy live in the [shared contribution guide](../../shared/contributing.md) and [support policy](../../shared/support-policy.md).
+Every package carries one product version, and the release workflow publishes the artifacts in dependency order once CI passes. From the release that completes Go parity, each release `vX.Y.Z` also tags the Go module `go/vX.Y.Z`, as Go names the tags of a module in a subdirectory. A contribution is a focused branch with a change that reads well in review. The project's workflow and release policy are in the [shared contribution guide](../../shared/contributing.md) and the [support policy](../../shared/support-policy.md).
 
 ## See also
 

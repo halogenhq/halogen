@@ -11,11 +11,11 @@ prerequisites:
   - concepts/schema-and-renderers
 ---
 
-Start with the declaration you want to change. A resource's access rule belongs to the root package, a price input to `form` and a sortable price column to `table`. The [schema and renderer](../concepts/schema-and-renderers.md) explain how the declarations reach the browser.
+Find the package by the declaration you want to change: a resource's access rule is in the root package, a price input in `form` and a sortable price column in `table`. [The schema and the renderer](../concepts/schema-and-renderers.md) explain how a declaration reaches the browser.
 
 ## The Go module [#the-crates]
 
-The module path is `halogenhq.dev/halogen`. Its root package is `halogen`. Import subpackages by appending their names to that path. The application selects one module version for the builders, schema types and renderer package.
+The module is `halogenhq.dev/halogen`, and its root package is `halogen`. Each other package's import path is the module path followed by its name. One module version gives the application its builders, schema types and renderer package together.
 
 | Package | Responsibility |
 |---|---|
@@ -26,7 +26,7 @@ The module path is `halogenhq.dev/halogen`. Its root package is `halogen`. Impor
 
 ## Server modules [#modules-of-halogen]
 
-The paths below start at the module root. Use the public packages for application code.
+Each path below is relative to the module. Application code imports these public packages, and never the module's `internal` ones.
 
 | Package | What to look up |
 |---|---|
@@ -52,7 +52,7 @@ The paths below start at the module root. Use the public packages for applicatio
 
 ## The root package [#the-crate-root]
 
-Use `halogen.NewPanel` to build a Laravel package. It registers its own routes and checks its resources and pages together. The following groups are all in `halogenhq.dev/halogen`.
+`halogen.NewPanel` builds a Laravel package, which registers the panel's own routes and checks its resources and pages together as it registers. Every entry point below is in `halogenhq.dev/halogen`.
 
 | Area | Entry points |
 |---|---|
@@ -65,19 +65,19 @@ Use `halogen.NewPanel` to build a Laravel package. It registers its own routes a
 | Stores of optional features | `DiscussionStore`, `CollaborationDraftStore`, `DatabaseNotificationStore`, `SavedViewStore` |
 | Extensions | `Plugin`, `NewRenderHook`, `NewAssetModule`, `NewEmbeddedAssetModule`, `ContentSecurityPolicy` |
 
-A table source lists rows. A record store implements the interfaces for the operations it offers. For example, `StoreUpdater` receives the key, version, validated form data and user. It returns a `Stored` result so the caller can distinguish a save from a stale edit.
+A table source lists rows, and a record store implements one interface per operation it offers. `StoreUpdater`, for one, receives the key, the version, the validated form data and the user, and returns a `Stored` that tells a save from a stale edit.
 
-Each store of an optional feature is an interface of the root package that the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application can pass its own implementation instead. An application's own `DiscussionStore` registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, so that the queue can deliver the messages' notifications. A nil store, such as a `*savedviews.Views` left unset, leaves its feature off.
+The store of each optional feature is an interface of the root package, which the panel's setter takes: `Discussions`, `CollaborationDrafts`, `DatabaseNotifications` and `SavedViews`. The package of the same name implements it over a database table, as `savedviews.New("saved_views")` does, and an application may pass its own implementation. A `DiscussionStore` of the application's own registers `discussions.NewChannel()` once, in its package or in `laravel.Options.NotificationChannels`, which lets the queue deliver the messages' notifications. A nil store, such as a `*savedviews.Views` that was never set, leaves its feature off.
 
 ## Declarations and builders [#the-macros]
 
-Pass a model and user type to `halogen.NewResource[models.Product, models.User]()`. In the form callback, `form.NewTextInput(&p.Name)` takes a pointer into the product supplied by the builder. The compiler checks the field type. Registration resolves the pointer to a column and reports invalid declarations together.
+`halogen.NewResource[models.Product, models.User]()` takes the model's type and the user's. In the form's callback, `form.NewTextInput(&p.Name)` takes a pointer to a field of the product that the builder hands it, so the compiler checks the field's type. At registration the panel resolves each pointer to its column and reports every invalid declaration together.
 
-A page uses a data struct, an action implements the methods its constructor requires, and a catalog declares its keys with `i18n.NewCatalog`. Register storage implementations on the panel that uses them. See [optional capabilities](optional-features.md) for the application registrations.
+A page declares its data as a struct, an action implements the methods its constructor asks for, and a catalog declares its keys with `i18n.NewCatalog`. A storage implementation is registered on the panel that uses it; [optional capabilities](optional-features.md) lists what the application registers.
 
 ## Reading the installed API [#reading-docsrs]
 
-Run `go doc` in your application module to see the signatures selected by its dependencies. Start with a package, then name a type or a method.
+`go doc`, run in your application's module, shows the signatures of the versions its dependencies select. Name a package first, then a type or a method in it.
 
 ```shell
 go doc halogenhq.dev/halogen
