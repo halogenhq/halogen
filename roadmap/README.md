@@ -50,23 +50,23 @@ The phase specifications draw on these sources.
 
 ## Releases
 
-Every release carries one version for the npm packages and the crates, and from the release that completes Go parity for the Go module, tagged `go/vX.Y.Z` beside `vX.Y.Z`. Craft releases them (D8): the release workflow's `prepare` stage cuts `release/X.Y.Z` from `main` once `CHANGELOG.md`'s section for the version is written, and its `publish` stage, once that branch's CI is green, publishes the npm packages and the crates, tags the commit, writes the GitHub release and merges the branch into `main`.
+The crates and npm packages share one version. Starting with the release that completes Go parity, the Go module gets the same version under a second tag, `go/vX.Y.Z`, on the same commit as `vX.Y.Z` ([D8](decisions.md#d8-releases-and-the-gate)).
 
 | Release | What it is | Status |
 |---|---|---|
-| 0.1.0 | The first preview: the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
+| 0.1.0 | The first preview with the crates and npm packages on laravel-rust `^0.2` (PR #57, tag `v0.1.0`) | published 2026-12-08 |
 | 0.2.0 | The preview on laravel-rust `^0.3`, with everything merged since 0.1.0 (`CHANGELOG.md`'s `[0.2.0]`, PR #93, tag `v0.2.0`) | published 2026-12-10 |
-| 0.3.0 | The first release through the release workflow, with P67, P68 and P69: the capability traits, the setter grammar's renames and the contract (`upgrade/0-3.md`) | next |
+| 0.3.0 | The first release through the release workflow, with the capability traits, setter renames and wire contract from P67, P68 and P69 | next |
 | 1.0 | Verified v1 crates and npm packages, including the renderers, both stable MCP servers and the Go module if P70 is complete. Only P56's provider layer can ship experimental (D60, D68). | after wave Z and the [gate](phases/p21-launch.md) |
 
-**0.3** is cut once wave U3 (P69) has merged and the tasks below are done:
+For **0.3.0**, the maintainer dispatches the [release workflow](../.github/workflows/release.yml) twice from `main`. Once the preparation pull request merges, `prepare` checks the changelog and cuts `release/0.3.0`. Once CI passes on that branch, `publish` publishes the crates and npm packages, tags the commit, writes the GitHub release and merges the branch into `main`.
 
 | Task | Where | Status |
 |---|---|---|
-| The release tool chosen on evidence, with its configuration and workflow | P69 T69.11, D8 | done |
-| The organization's GitHub App, Halogen Bot, installed on this repository with permission to push to `main` and `release/**`, its client ID in the repository variable `HALOGEN_BOT_CLIENT_ID` and its key in the secret `HALOGEN_BOT_PRIVATE_KEY`, and a `release` environment that only the maintainer may approve | the repository's settings | todo |
-| Trusted publishing for `@halogenhq/core` and `@halogenhq/react` on npm, and for the four crates on crates.io, each naming `release.yml` and the `release` environment | npm and crates.io, by the maintainer | todo |
-| `CHANGELOG.md`'s Unreleased becomes `[0.3.0]`, and `upgrade/0-3.md` covers every breaking change | the release's preparation pull request | todo |
+| Choose and configure Craft and the release workflow | P69 T69.11, D8 | done |
+| Install Halogen Bot with permission to push to `main` and `release/**`. Store its client ID in the variable `HALOGEN_BOT_CLIENT_ID` and its key in the secret `HALOGEN_BOT_PRIVATE_KEY`. Restrict the `release` environment to `main` and approval by the maintainer alone. | Repository settings | done 2026-12-11 |
+| Configure trusted publishing for `release.yml` and the `release` environment for `@halogenhq/core` and `@halogenhq/react` on npm and `halogen`, `halogen-schema`, `halogen-macros` and `halogen-react` on crates.io | Maintainer on npm and crates.io | done 2026-12-14 |
+| Prepare the [0.3.0 changelog](../CHANGELOG.md) and cover the breaking changes in [Upgrade to 0.3](../docs/rust/upgrade/0-3.md) | Release preparation pull request | done |
 
 **0.2** was cut from `main` once wave S had merged, because 0.1.0 requires laravel-rust `^0.2` and doesn't build in an application on 0.3, which the skeleton uses since 2026-12-08. It needed:
 

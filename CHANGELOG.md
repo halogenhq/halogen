@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 [Upgrade to 0.3](docs/rust/upgrade/0-3.md).
 
 ### Added
@@ -14,6 +16,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ResourceConfiguration` files a registration in a cluster or a navigation group with its icon and sort, and `PageOptions::cluster` files a page in a cluster, so a plugin's resource and page join the application's clusters; `TestPanel::in_cluster` reaches them.
 - A resource's `page_heading` may take a `RecordLessPage`, which words the list and the create page alone and loads no record on the edit and View pages.
 - `make:halogen-plugin --crate --migration` writes a plugin's migration, `build.rs` and its registration, with CI on SQLite, PostgreSQL, MySQL and MariaDB.
+- `Panel::resources_with` lets a plugin extend the panel's resources. `Panel::abilities` lists their abilities and `authorize_with` lets the panel answer for them.
+- Plugins can supply filters, layouts, widgets, global search providers and second factors. The user menu offers a language switcher.
+- Live fields run inside repeater items and builder blocks, on schema pages with a submit and in relation manager forms. Pending changes follow an item when it moves.
+- Relation managers validate Attach and Associate with Precognition, show join-row columns and scope imports and exports to the owner.
+- A resource can have several registrations with their own slugs and labels. Its links follow the registration the request reached.
+- Nested resources serve their lists, records, actions, imports and exports under the parent record.
+- Record and schema pages serve their own option and upload routes.
+- Relationship selects page through options and report the total. `create_option_form_with` sets the form that creates an option and `search_results_with` supplies server-side search results.
+- Has-many repeaters can nest, with file uploads and typed hooks for the child records.
+- `TextColumn::summarize` shows sums, averages, counts and ranges for a page, all matching records or each group, including in relation managers.
+- `Table::reorderable` lets users move rows by dragging or with the keyboard. `Table::lazy_loaded` defers the list's first load.
+- Editable columns take `disabled_with`. Record and bulk actions can show optimistic changes to rows.
+- The login form works without JavaScript. `Panel::timebox` sets the time budget for the password check and reset-link request.
+- `Panel::session_lock` and `session_lock_wait` set how long a request holds a session lock and how long another request waits for it.
+- `halogen:down` takes `--secret`, `--retry` and `--refresh`. `halogen:up` brings the panel back online.
+- `halogen:install --imports` writes the workflow and imported-row migrations. The generators read column lengths and unique indexes with `--generate`.
 - `contract/v1` defines schema, page and shared props, records, paginators, flash, errors, queries, uploads, broadcasts, catalogs and icons in JSON Schema 2020-12.
 - `conformance/contract` tests absent, null and value states through validation and round-trips in every language.
 - `halogen_schema::contract` embeds the wire contract.
@@ -54,6 +72,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Panel::without_ui()` boots a panel that serves only its API or MCP server.
 - Write events carry `halogen::events::Origin`, and the activity log reads "via Claude" or "via the API".
 - `TestPanel::mcp` and `TestPanel::api` call the MCP server and the API in tests.
+- `ResourcePage` adds `record()` and `try_map()` and implements `Clone`, `Copy`, `Debug` and `PartialEq` for any record type. Equality compares the page variants alone.
 
 ### Changed
 
@@ -62,6 +81,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A custom page's `authorize` is listed by `Panel::abilities` as `ReportsPage::authorize`, and `authorize_with` hooks answer for it.
 - A cluster's and a record's sub-navigation badges reload as their records change in a panel that broadcasts, as the navigation's badges do.
 - A member of a cluster that takes a navigation group fails the boot, since the cluster's item holds the group.
+- A simple resource rejects `create_header_actions` and `edit_header_actions` at compile time. A field with `distinct()` outside a repeater or builder fails the boot.
+- The panel reserves `confirm-password` for password confirmation and `api` for the HTTP API.
+- Stats, trends and partitions keep decimal averages exact. Counts and aggregates over related records leave out trashed records.
 - The Redirects plugin's `post_id` is a `foreign_id`, which the application's migration constrains, and its listener that forgot a deleted post's links is gone.
 - `halogen_schema::names` derives resource labels, action IDs, widget names, page and cluster slugs and titles, and schema-page table labels.
 - `halogen_schema::names` replaces framework `Str` helpers and type paths; `HttpLog` and `HTTPLog` both produce `http-log`, preserving IDs without capital runs.
@@ -70,7 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `#[derive(halogen::widgets::Widget)]` implements `WidgetName`; manually implemented `Row` types declare `NAME`.
 - Duplicate action or bulk-action IDs panic at registration, naming both types and requesting distinct declarations.
 - `halogen::ai::oauth` renames `OAuthClient`, `OAuthToken`, `OAuthError`, `OAuthStore` and `OAuthCredential` to `OauthClient`, `OauthToken`, `OauthError`, `OauthStore` and `OauthCredential`.
-- `OAuthClientRow`, `OAuthTokenRow`, `UserOAuthStore`, `halogen::ai::OAuth` and `Credential::OAuth` become `OauthClientRow`, `OauthTokenRow`, `UserOauthStore`, `Oauth` and `Credential::Oauth`.
+- `OAuthClientRow`, `OAuthTokenRow`, `halogen::ai::OAuth` and `Credential::OAuth` become `OauthClientRow`, `OauthTokenRow`, `Oauth` and `Credential::Oauth`.
 - Schema and core types use `OauthAuthorizeProps` and `OauthClientInfo`; the page variant becomes `PageComponent::OauthAuthorize`.
 - `halogen:install` generates `OauthClient`, `OauthConsent`, `OauthAuthorizationCode`, `OauthToken` and `OauthIdentity`, matching `oauth_store`; tables, JSON keys and `Halogen/OAuth/Authorize` stay unchanged.
 - Import routes become `POST {panel}/{resource}/imports` and `GET {panel}/{resource}/imports/example`, beside `imports/{import}/failures`.
@@ -106,13 +128,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ImportAction::check` returns `CheckImportError`, implementing `Display` and `Error`, instead of `String`.
 - `halogen::macro_support` is hidden from API docs; `BulkRun::handles_all` and `with_versions` become `is_all_records` and `versions`.
 - Every public type implements `Debug`; `halogen` and `halogen_schema` enable `missing_debug_implementations` warnings.
-- Core generates `contract.gen.ts` from JSON Schema with `json2ts`, replacing ts-rs output; `contract:types` regenerates it and `npm run check` detects drift.
-- Core import paths stay unchanged; `Paginator`, `SimplePaginator` and `CursorPaginator` become concrete over `ResourceRecord`, and `JsonValue` becomes `unknown`.
+- `contract/v1` defines the built-in component, column and filter names once each and shares `TextFormat` between `TextColumn` and `TextEntry`. The contract text changes leave the wire and the corpus checksums intact.
+- Core generates `contract.gen.ts` from JSON Schema with json-schema-to-typescript, replacing ts-rs output.
+- `Paginator`, `SimplePaginator` and `CursorPaginator` become concrete over `ResourceRecord`, and `JsonValue` becomes `unknown`.
 - `Responsive<T>` becomes `ResponsiveCount`, `ResponsiveColumnSpan` and `ResponsiveOrder`; `CustomPageProps<P>` includes shared props.
 - `Panel.navigation`, resource-page `resource` and simple-paginator `path`, `first_page_url` and `current_page_url` become optional; `Panel.tenant` and `Panel.homeUrl` accept null.
 - Custom field, column, entry, widget, hook and page props use `<name>.schema.json`; `json2ts` generates `.schema.d.ts`, replacing `.gen` imports with `.schema`.
 - `CustomWidget`, `HookComponent`, `CustomPage` and `PageHandler` remove TypeScript bounds from props, input and output.
-- `RECORDS_CHANGED` and `RecordsChanged` move to core; collaboration's `UPDATED` and `AWARENESS` become `COLLABORATION_UPDATED` and `CARET_AWARENESS`.
+- `RECORDS_CHANGED` and `RecordsChanged` move to core. Import `COLLABORATION_UPDATED` there for collaboration's `UPDATED` and leave caret events to `CollaborationProvider`.
+- `@halogenhq/core` replaces `AnyComponent` with `Component` and moves `dateRange` from `./filters` to `./date-filter`.
+- Core ships the declarations of `./discussions` and `./collaboration` as `dist/discussions.d.ts` and `dist/collaboration.d.ts`.
+- A renderer declares its pages' directory in `Renderer::PAGES` so the panel can preload the first page's chunks.
+- Applications declare Inertia's `InertiaConfig` in `global.d.ts`. Renderers call `trackRequests()` and `followPage()` before `createInertiaApp` and in test setup.
 - Nullable schema fields, page props, `Panel::home_url`, `Panel::tenant` and `OptionForm::record` use `Option<Option<T>>` to preserve absence separately from null.
 - Core and the renderer use UI SDK 0.1.0-beta.25, matching punctuation shortcuts with Alt or Shift by key.
 - Boot accepts Alt with comma, period or slash and Shift with comma or period; `KeyBinding` emits `alt+shift+/` even where Option types `¿`.
@@ -120,6 +147,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ResourceWrites`, `ResourceExports`, `ResourceImports`, `ResourceGlobalSearch`, `ResourceTenancy`, `ResourceActivityLog` and `ResourceDiscussions` become optional capabilities; direct method calls import the capability trait.
 - `ResourceIdentity` exposes model-agnostic names and model identity; `ResourceSchema::declared` replaces `schema`, and `ResourceGlobalSearch::search` replaces `global_search(user, search)`.
 - `Resource::global_search`, `activity_log` and `discussions` return optional capabilities instead of `is_globally_searchable`, `has_activity_log` and `has_discussions`; stores without writes register none.
+- `ModelResource::page_url` replaces `index_url` and `record_url`, and `halogen::store::page_url` replaces `current_url` and `record_url`. Store resources implement `ResourceIdentity::record_key`.
+- `ResourcePage` replaces `HeadingPage` in `page_heading` and the `macro_support::RecordPage` enum in URLs and `ResourceAuthorization::owner`. A request for the owner of a list or create page returns `404`.
+- Resource capabilities, `Exposure::represent` and `ai::can` take records through `ErasedRecord`, which also replaces `relation_manager::Owner`. A type mismatch returns `500` and names the resource and both types.
+- Page titles and navigation labels take catalog keys through `Label`. A schema or record page's computed `title` becomes `heading`.
+- `Plugin::boot` takes `&AnyPanel<U>`. A plugin registers its configuration and services once across panels through `config` and `services`.
+- `Panel::navigation_groups` appends groups in registration order and keeps the first setting for each group.
+- `ExportFormat` becomes a trait. Pass `Csv`, `Xlsx` or a tuple of formats to `ExportAction::formats`.
+- A custom `TextList` implementation declares whether its column accepts null with `const NULLABLE: bool`.
 - `widgets::Aggregates::aggregate(query, aggregate, within)` runs queries directly, taking optional query and `Within` arguments instead of `query()` and `within()`.
 - Queued exports plan record keys in a job, avoiding request timeouts on million-record MariaDB lists before dispatching the writing batch.
 - Export plans recheck panel access, tenant and export policy, stop at `PLAN_TIMEOUT` after 30 minutes, notify failures and delete frozen keys.
@@ -153,9 +188,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ActionDefinition::rate_limit_with` is replaced by `rate_limit(Limit)`; `Table::searches_with` is replaced by `search_mode`.
 - `halogen::columns!` is removed; framework models receive blanket `ModelColumn`, `HasRelation`, `HasUniqueRule`, `HasExistsRule`, `HasQuery`, `HasKey`, `StoredRecords` and `Aggregates` implementations.
 - `make:halogen-resource` stops generating `columns!` declarations; applications remove their existing invocations.
+- `halogen::table` stops exporting `limited_total` and `reversed_window`.
+- `Export::into_queued` becomes private and `Resource::forget_imported_rows` leaves the public API. `halogen:prune` cleans up import receipts.
+- Core exports helpers by name. The [upgrade guide](docs/rust/upgrade/0-3.md#removed-exports) lists the exports removed from `@halogenhq/core` and `@halogenhq/core/table`.
 
 ### Fixed
 
+- `TagsInput::new` accepts `null` for a nullable list column.
+- Inline dashboard filters share a row under the title at the control height. The layout takes them as `headerFilters`, leaving the page's `filters` intact.
+- A relation manager's header actions share the toolbar where they fit and take a row of their own on a narrow list.
+- A list's pager keeps its buttons muted beside the page links.
+- Solid buttons use the primary fill, joined icon buttons keep a neutral outline and a field hint's action reads as a link.
+- Time segments fit two digits and a segmented time input starts at a stepped input's width. Both ends of a date range use the field's fill.
+- Pressed toggle buttons keep their outline in forced colours and drop the extra ring. The colour picker shows its gradients.
+- WebKit lays out a fieldset's legend as a heading.
+- The collapsed sidebar shows the tenant's initials and gives each badge dot its count's text colour.
+- The top bar drops the divider when there are no breadcrumbs. On phones the search button matches the avatar's size and keeps its touch target.
+- A dialog's close button sits on the heading's line.
+- In-panel links in the sidebar and user menu keep the current page loaded during navigation, even with absolute URLs. Activity shows as current on its page.
+- Relation managers and relation pages return `404` when the parent falls outside the resource's scope.
+- A cell edit in an infinite list reloads only its row. Fields derived from a draft follow the draft's values.
+- The Forge labels the tenant menu **Current publication**, shows a numeric post count for staff and places the reading time filter's bounds side by side.
 - Comboboxes and command lists announce their results, loading and removed chips in the panel's language.
 - The Columns manager applies its draft once Apply has closed it, so a slow device doesn't keep it on the page.
 - A client-side table builds once, with its features, and keeps a selection made on its first paint.
@@ -567,6 +620,7 @@ First public release.
 - Flash uses ordered `toasts` instead of `toast`; notification assertions match any item.
 - Login props replace `canResetPassword` with `requestPasswordResetUrl`.
 
-[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/halogenhq/halogen/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/halogenhq/halogen/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/halogenhq/halogen/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/halogenhq/halogen/releases/tag/v0.1.0
