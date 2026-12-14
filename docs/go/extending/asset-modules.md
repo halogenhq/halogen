@@ -1,6 +1,6 @@
 ---
 title: Register and serve asset modules
-description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, content versions, stylesheets on Halogen's utilities and boot checks.
+description: Register components with ES modules, their targets and which of a plugin's modules load, manifests, Vite builds and versions, stylesheets on Halogen's utilities and boot checks.
 type: reference
 related:
   - extending/custom-components
@@ -32,7 +32,9 @@ Register an application's entries on the panel:
 
 ::include[../../../go/examples/shop/docs/extending/asset-modules/admin/panel.go#extending/asset-modules/1]{meta='title="admin/panel.go"'}
 
-A public entry's path starts with `/` and has no query or fragment, and the panel's start checks that the file exists. Deploy the chunks it imports with it: the panel versions the module by the files that it imports by relative paths, and the browser fails when it requests a file that isn't there.
+A public entry's path starts with `/` and has no query or fragment. The React entry is the output of [the module's Vite build](#building-a-module), `public/build/halogen-extensions/extensions.js`, with its chunks and the Vite `manifest.json` beside it. The custom element entry is a plain ES module with no build and no manifest.
+
+The panel's start checks that each entry exists, and reads the manifest beside a built one. Deploy the whole build directory: a chunk that the manifest lists and the server lacks fails when the browser requests it.
 
 ## Embedded files [#embedded]
 
@@ -40,7 +42,7 @@ A Go module embeds its module's files with `//go:embed`:
 
 ::include[../../../go/examples/shop/docs/extending/asset-modules/embedded/module.go#extending/asset-modules/2]{meta='title="admin/plugins/stock_alerts.go"'}
 
-The panel serves the bundle under `/vendor/stock-alerts/`, as a Laravel for Go package's assets, and relative imports resolve beside it. The namespace is a plain name of its own, which neither is `halogen` nor starts with `halogen-`, the renderers' namespaces. The entry and each listed stylesheet must be in the embedded files.
+The panel serves the bundle under `/vendor/stock-alerts/`, as a Laravel for Go package's assets, and relative imports resolve beside it. The namespace is a plain name of its own, which neither is `halogen` nor starts with `halogen-`, the renderers' namespaces. The entry and each listed stylesheet must be in the embedded files. A module that Vite builds keeps its `manifest.json` beside the entry, which a `//go:embed` pattern takes along like any file whose name doesn't start with a dot.
 
 ## Component manifest [#components]
 
@@ -77,7 +79,7 @@ Compile it with the Tailwind CLI into the embedded directory, and list it in the
 npx @tailwindcss/cli -i admin/plugins/stock_alerts/css/stock-alerts.css -o admin/plugins/stock_alerts/dist/stock-alerts.css --minify
 ```
 
-The output holds only the utilities that the plugin's files name. They sit in the `components` cascade layer, which the panel's stylesheet declares below `utilities`, so a utility of the panel or of your theme wins over a plugin's, whatever order the page links them in. The plugin's frontend lists `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` among its development dependencies; the Go module embeds the compiled file, so the application builds nothing.
+The output holds only the utilities that the plugin's files name. They sit in the `components` cascade layer, which the panel's stylesheet declares below `utilities`, so a utility of the panel or of your theme wins over a plugin's, whatever order the page links them in. The plugin's frontend lists `tailwindcss`, `@tailwindcss/cli` and `@halogenhq/core` among its development dependencies; the Go module embeds the compiled file, so the application builds nothing. When Vite builds the plugin's module into the same directory, compile the stylesheet after it: the build empties its directory, and the stylesheet's `@source` reads the files it writes.
 
 ## Targets
 
@@ -105,25 +107,41 @@ halogen: the admin panel's asset module /halogen/elements.js and asset module /b
 
 Keep the names in step when you rename a declaration or a loader. An application's module never stands in for a component that a plugin's modules miss.
 
+A Vite manifest beside an entry must hold that entry. A manifest of another build in the same directory, such as an application's own, fails the panel's start:
+
+```text
+halogen: the admin panel: the asset module /build/halogen-extensions/extensions.js has a manifest.json beside it with no entry whose file is extensions.js: build it with the renderer's extensions.vite.config, which writes the module's own manifest beside it
+```
+
+An embedded module's manifest is checked as `AssetModules` runs, so `Panel.Check` and `halogentest.AssertPanelBoots` report it too.
+
 ## Loading and versions
 
-The panel loads a module, and each file that it imports by a relative path and those import in turn, at its content hash, and folds the hashes into its Inertia version, so a deploy that changes any of them reloads the pages that browsers have open. The import map versions each shared file on its own. Only the modules that the panel loads join its version and its page.
+A module with a Vite manifest beside it loads at a version that hashes its entry and that manifest. Its chunks are named by their content's hash, and a change to a chunk renames it and every chunk that imports it, so the manifest and the version change with any of them. The page preloads the chunks that the entry imports statically, and the chunks that it loads with `import()` load on first use.
 
-The panel reads the files as it starts. A changed asset version makes Inertia reload the page on the next visit. The renderer loads the modules' registrations before it resolves the page.
+| Module | Entry | Chunks |
+|---|---|---|
+| Public, built | `/build/halogen-extensions/extensions.js?id=<version>` | Their plain URLs, `/build/halogen-extensions/<name>-<hash>.js` |
+| Embedded, built | Its vendor URL at the version | The import map maps each to its vendor URL at its own hash, which Laravel for Go serves as immutable |
+| Without a manifest | Its URL at its own content hash | Their plain URLs, unversioned |
+
+A module without a manifest is one file to the panel. The hand-written Stock Alerts entry loads `stock-alerts-notice.js` with `import()`, at the notice's plain URL, which the vendor route revalidates by its ETag. A change to the notice alone leaves the module's version, and the pages that browsers have open, as they are, while the next load fetches the new file. Build a module with Vite to version every file it loads.
+
+Only the modules that the panel loads join its version, which joins the Inertia asset version, and its page. The panel reads the files as it starts. A changed asset version makes Inertia reload the page on the next visit. The renderer loads the modules' registrations before it resolves the page.
 
 ## Building a module
 
-Build a renderer's components with the library build that the generators add to `package.json`:
+Build a renderer's components with the library build that the generators add to `package.json`, from the renderer's `extensions.vite.config` template:
 
 ```shell
 npm run build:halogen
 ```
 
-Plain JavaScript custom elements are served as they are. Keep the import map's shared specifiers external and deploy the whole output. Shared's contract owns the registry's functions, loading errors and runtime dependencies.
+The build writes `public/build/halogen-extensions/`, a directory of its own that it empties first, with `extensions.js`, the hashed chunks and `manifest.json`. The directory keeps the module's manifest apart from the one an application's own Vite build writes at the root of `public/build`. Plain JavaScript custom elements are served as they are. Keep the import map's shared specifiers external and deploy the whole output. Shared's contract owns the registry's functions, loading errors and runtime dependencies.
 
 ## Testing
 
-`halogentest.AssertPanelBoots` checks the configured panel's targets, the modules it loads, manifests and schema versions; `halogentest.AssertPluginConforms` runs the same checks for a plugin on the panel that the test builds, so run it with each renderer the plugin has a module for. Start the application to check the public files. Validate a component's props against its JSON Schema with `halogentest.AssertCustomProps`, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
+`halogentest.AssertPanelBoots` checks the configured panel's targets, the modules it loads, manifests and schema versions; `halogentest.AssertPluginConforms` runs the same checks for a plugin on the panel that the test builds, so run it with each renderer the plugin has a module for. Start the application to check the public files and their Vite manifests. Validate a component's props against its JSON Schema with `halogentest.AssertCustomProps`, and run the browser's loaders through the frontend's conformance suite. A manifest alone doesn't prove what the component does.
 
 ## See also
 

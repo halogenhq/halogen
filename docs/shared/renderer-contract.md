@@ -1,6 +1,6 @@
 ---
 title: "Renderer requirements"
-description: Required renderer assets, shared runtime entries, page resolution, component hosting and conformance guarantees.
+description: Required renderer assets, the schema version file, shared runtime entries, page resolution, component hosting and conformance guarantees.
 type: reference
 related:
   - shared/pages
@@ -21,6 +21,7 @@ The server serves a renderer under `/vendor/halogen-{id}/`. The build uses that 
 | `app.css` | Default panel stylesheet |
 | `fonts.css` | Fonts linked beside the panel stylesheet or its replacement theme |
 | `manifest.json` | Vite manifest with the shared runtime modules marked as entries and each built-in page's module as an entry |
+| `version.json` | The schema version that the bundle renders, such as `{"schema": 1}` |
 | `runtime/halogen-core.js` | Shared core runtime |
 | `runtime/halogen-core-registry.js` | Shared application registry |
 | `runtime/inertia-core.js` | Shared Inertia router and HTTP client |
@@ -28,6 +29,35 @@ The server serves a renderer under `/vendor/halogen-{id}/`. The build uses that 
 The renderer also supplies entries for its framework's runtime. Chunks and fonts ship alongside the fixed entries. Content-versioned vendor URLs support immutable caching. The main script, main stylesheet and fonts stylesheet contribute to Inertia's asset version.
 
 The [edition renderer guide](../rust/extending/renderer-integration.md) covers the server declaration, embedded assets and packaging checks. Those checks compare the schema version, required files, manifest entries, page entries and generator templates.
+
+## Schema version
+
+`version.json` holds one object with one integer, the `VERSION` of the `@halogenhq/core` that built the bundle:
+
+```json
+{"schema": 1}
+```
+
+The build writes the file, so the number can't drift from the core that the bundle runs. The React renderer's Vite config emits it from core's `VERSION` with a plugin's `emitFile`:
+
+```ts
+import { VERSION } from '../core/src/version';
+
+function schemaVersion(): Plugin {
+    return {
+        name: 'halogen:schema-version',
+        generateBundle() {
+            this.emitFile({
+                type: 'asset',
+                fileName: 'version.json',
+                source: `${JSON.stringify({ schema: VERSION })}\n`,
+            });
+        },
+    };
+}
+```
+
+The server reads the file from the embedded bundle when the panel boots. A bundle without it, with a file that isn't `{"schema": N}`, or with another number than the server's own schema version fails the boot, naming the renderer and both versions. Update the server and the renderer together, so both read the same version.
 
 ## Root document
 
@@ -41,9 +71,11 @@ Preserve the request nonce for scripts and styles created in the browser. Core e
 
 Every renderer shares `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core` through the runtime entries above. An application module leaves these specifiers external.
 
-The React renderer also shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core`. Each has a manifest entry and preserves its public exports. The entries and feature chunks use the same implementation modules so there is one registry, router and framework instance.
+The React renderer also shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core`. Each has a manifest entry and preserves its public exports. The entries and feature chunks use the same implementation modules, so there is one registry, router and framework instance.
 
 Direct `@ui-sdk/*` imports aren't in that map. Application React controls compose the renderer's exported primitives.
+
+The same map carries the chunks of the plugins' embedded asset modules at their content hashes, as the [asset module contract](asset-module-contract.md#loading-and-versions) describes.
 
 ## Pages
 
@@ -84,14 +116,26 @@ An unknown component displays a notice in place. A failed custom page displays a
 
 ## Generator templates
 
-Provide templates named `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. The framework-specific file extension belongs to the renderer. The Vite template externalizes the import map's specifiers; the theme template imports the renderer's stylesheet.
+Provide templates named `component.field`, `component.column`, `component.entry`, `page.custom`, `extensions.vite.config` and `theme.css`. Each fills `{{ key }}` placeholders, and the framework-specific file extension belongs to the renderer.
+
+| Template | Fills | Writes |
+|---|---|---|
+| `component.field`, `component.column`, `component.entry` | `name`, `kebab` | A host's component, typed by the props and value types beside it |
+| `page.custom` | `name`, `kebab` | A host's custom page |
+| `extensions.vite.config` | `entry`, `out_dir`, `file_name`, `external`, `build_script`, `watch_script` | The asset module's Vite config, with the import map's specifiers external and the manifest beside the module |
+| `theme.css` | `stylesheet`, `build` | A theme that imports the renderer's stylesheet |
+
+The Vite template builds in library mode into a directory of its own, emptied on each build, with `build.manifest: 'manifest.json'` and Vite's default chunk names, which hold each chunk's content hash. The [asset module contract](asset-module-contract.md#loading-and-versions) explains how the server reads that manifest.
+
+The templates have one source, the renderer's frontend package: the React renderer keeps them in `packages/react/stubs`, where its tests fill each one as the generators do and type-check the result with TypeScript's compiler. Each edition's server package carries a copy of that directory, and its tests fail when the copy differs from the source.
 
 ## Conformance
 
-Package suites check the frozen corpus and custom-element fixtures. The browser suite checks complete workflows, widths and themes against The Forge. Server packaging checks verify required assets, page entries and templates; they don't inspect the published npm package, so also verify its exported stylesheet when packing it.
+Package suites check the frozen corpus and custom-element fixtures. The browser suite checks complete workflows, widths and themes against The Forge. Server packaging checks verify required assets, the schema version, page entries and templates; they don't inspect the published npm package, so also verify its exported stylesheet when packing it.
 
 ## See also
 
+- How-to: [Write a renderer](write-a-renderer.md)
 - How-to: [Build custom components](custom-components.md)
 - Reference: [Core JavaScript exports](javascript-core.md)
 - Testing: [Frontend conformance](frontend-conformance.md)

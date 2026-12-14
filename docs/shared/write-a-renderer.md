@@ -47,11 +47,19 @@ Set the frozen [CSS hooks](css-hooks.md) on the parts they name, with the values
 
 ## Build the shared runtime
 
-Produce `app.js`, `app.css`, `fonts.css`, `manifest.json`, core's three runtime entries and your framework's shared entries. Use the bundler's documented multi-entry configuration and keep each entry's exports. Entries and feature chunks share their implementation modules.
+Produce `app.js`, `app.css`, `fonts.css`, `manifest.json`, `version.json`, core's three runtime entries and your framework's shared entries. Use the bundler's documented multi-entry configuration and keep each entry's exports. Entries and feature chunks share their implementation modules.
+
+Write `version.json` from the `VERSION` that `@halogenhq/core` exports, in the build itself, such as a plugin that emits the file with the bundler's `emitFile`, so that the bundle always declares the schema version of the core it runs. The [schema version](renderer-contract.md#schema-version) section shows the React renderer's plugin.
 
 Paths are served under `/vendor/halogen-{id}/`. An application's module resolves the runtime through the import map. Keep code splitting through dynamic imports, so that a chart, an editor or an extension doesn't make the shell load every feature.
 
-Import core's preset, tokens and fonts. Keep the request's CSP nonce on styles and scripts created at run time. Export the theme's stylesheet from the npm package, and provide the generator templates in the backend package.
+Import core's preset, tokens and fonts. Keep the request's CSP nonce on styles and scripts created at run time. Export the theme's stylesheet from the npm package.
+
+## Provide the generator templates
+
+Keep the six [generator templates](renderer-contract.md#generator-templates) in a `stubs` directory of the renderer's frontend package, the one source that each backend package copies. Fill each template in the package's tests as the generators fill it, and type-check the result with the framework's compiler, so that a template that doesn't compile fails in the renderer's own tests rather than in a host's build. The React renderer's `src/stubs.test.ts` writes its component and page templates beside a props type, and its Vite template with the import map's specifiers, and checks them with TypeScript's compiler API.
+
+The Vite template builds the host's asset module in library mode into a directory of its own, with `build.manifest: 'manifest.json'` and the default chunk names, as the [asset module contract](asset-module-contract.md#vite-builds) describes.
 
 ## Supply the conformance adapter
 
@@ -70,12 +78,12 @@ Use your renderer's own icon dependency key. `mount(scene, container)` renders t
 
 ## Verify the complete panel
 
-Pass the corpus and element suites, the backend's packaging checks and The Forge's browser scenarios for your renderer. Keep its screenshots under its own project. Check loading, authorization denial, validation, stale saves, keyboard operation and both themes, beyond static schema rendering.
+Pass the corpus and element suites, the template checks, the backend's packaging checks and The Forge's browser scenarios for your renderer. Keep its screenshots under its own project. Check loading, authorization denial, validation, stale saves, keyboard operation and both themes, beyond static schema rendering.
 
 ## See also
 
 - Reference: [Element hosting](element-contract.md)
 - Reference: [CSS hooks](css-hooks.md)
-- Reference: [Core exports](javascript-core.md)
+- Reference: [Core JavaScript exports](javascript-core.md)
 - Reference: [Design tokens](design-tokens.md)
 - Testing: [Frontend conformance](frontend-conformance.md)
