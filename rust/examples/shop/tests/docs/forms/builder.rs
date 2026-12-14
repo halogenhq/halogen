@@ -1,24 +1,25 @@
 //! The test samples of docs/rust/forms/builder.md.
 
 mod testing {
+    //#region forms/builder/6
     use app::docs::forms::builder::usage::CategoryResource;
+    use app::models::{BannerBlock, Category, PageBlock, TextBlock, User};
     use app::policies::AdminPolicy;
     use halogen::Panel;
+    use halogen::testing::prelude::*;
     use halogen_react::React;
+    use laravel::db::Json;
+    use laravel::testing::prelude::*;
 
     /// The shop's panel with the page's categories, whose page is a builder of blocks.
+    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
+    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
     fn with_page_builder() -> Application {
         let panel = Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .resource::<CategoryResource>();
         app::testing::create_with(panel)
     }
-
-    //#region forms/builder/6
-    use app::models::{BannerBlock, Category, PageBlock, TextBlock, User};
-    use halogen::testing::prelude::*;
-    use laravel::db::Json;
-    use laravel::testing::prelude::*;
 
     #[laravel::test(app = with_page_builder)]
     async fn a_banner_needs_a_heading(app: Application) -> laravel::Result<()> {

@@ -1,14 +1,19 @@
 //! The test samples of docs/rust/forms/markdown-editor.md.
 
 mod testing {
+    //#region forms/markdown-editor/8
     use app::admin::resources::CustomerResource;
     use app::docs::forms::markdown_editor::usage::OrderResource;
-    use app::models::DatabaseNotification;
+    use app::models::{DatabaseNotification, Order, User};
     use app::policies::AdminPolicy;
     use halogen::Panel;
+    use halogen::testing::prelude::*;
     use halogen_react::React;
+    use laravel::testing::prelude::*;
 
     /// The shop's panel with the page's orders, whose notes are Markdown.
+    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
+    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
     fn with_markdown_notes() -> Application {
         let panel = Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
@@ -17,11 +22,6 @@ mod testing {
             .resource::<CustomerResource>();
         app::testing::create_with(panel)
     }
-
-    //#region forms/markdown-editor/8
-    use app::models::{Order, User};
-    use halogen::testing::prelude::*;
-    use laravel::testing::prelude::*;
 
     #[laravel::test(app = with_markdown_notes)]
     async fn notes_stay_short(app: Application) -> laravel::Result<()> {

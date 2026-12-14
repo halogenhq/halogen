@@ -1,23 +1,24 @@
 //! The test samples of docs/rust/forms/select.md.
 
 mod testing {
+    //#region forms/select/25
     use app::docs::forms::select::usage::CustomerResource;
+    use app::models::{Customer, User};
     use app::policies::AdminPolicy;
     use halogen::Panel;
+    use halogen::testing::prelude::*;
     use halogen_react::React;
+    use laravel::testing::prelude::*;
 
     /// The shop's panel with the page's customers, whose country is one of five.
+    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
+    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
     fn with_country_select() -> Application {
         let panel = Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .resource::<CustomerResource>();
         app::testing::create_with(panel)
     }
-
-    //#region forms/select/25
-    use app::models::{Customer, User};
-    use halogen::testing::prelude::*;
-    use laravel::testing::prelude::*;
 
     #[laravel::test(app = with_country_select)]
     async fn an_unshipped_country_is_refused(app: Application) -> laravel::Result<()> {

@@ -1,24 +1,24 @@
 //! The test samples of docs/rust/tables/select-column.md.
 
 mod testing {
+    //#region tables/select-column/10
     use app::docs::tables::select_column::usage::OrderResource;
+    use app::models::{Order, OrderStatus, User};
     use app::policies::AdminPolicy;
-    use halogen::Panel;
+    use halogen::testing::prelude::*;
+    use halogen::{Panel, Status};
     use halogen_react::React;
+    use laravel::testing::prelude::*;
 
     /// The shop's panel with the page's orders, whose status is a select.
+    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
+    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
     fn with_status_column() -> Application {
         let panel = Panel::new(AdminPolicy::view_panel)
             .renderer::<React>()
             .resource::<OrderResource>();
         app::testing::create_with(panel)
     }
-
-    //#region tables/select-column/10
-    use app::models::{Order, OrderStatus, User};
-    use halogen::Status;
-    use halogen::testing::prelude::*;
-    use laravel::testing::prelude::*;
 
     #[laravel::test(app = with_status_column)]
     async fn the_staff_move_an_order_to_processing(

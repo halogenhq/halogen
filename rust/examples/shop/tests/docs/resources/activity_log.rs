@@ -47,20 +47,20 @@ mod prune_verify_history {
 }
 
 mod prune_verify_history_2 {
-    use app::models::ActivityEntry;
-
-    /// The shop's panel with an activity log.
-    fn with_activity_log() -> Application {
-        app::testing::create_with(app::admin::panel().activity_log::<ActivityEntry>())
-    }
-
     //#region resources/activity-log/9
     use app::admin::resources::OrderResource;
-    use app::models::{Order, User};
+    use app::models::{ActivityEntry, Order, User};
     use halogen::events::Origin;
     use halogen::testing::prelude::*;
     use laravel::model::create;
     use laravel::testing::prelude::*;
+
+    /// The shop's panel with an activity log.
+    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
+    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
+    fn with_activity_log() -> Application {
+        app::testing::create_with(app::admin::panel().activity_log::<ActivityEntry>())
+    }
 
     /// The order's Edit form as it opens, with the fields that its save requires.
     fn edit_of(order: &Order) -> FormData<Order> {

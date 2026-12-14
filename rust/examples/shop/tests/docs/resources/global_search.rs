@@ -1,31 +1,28 @@
 //! The test samples of docs/rust/resources/global-search.md.
 
 mod test_inclusion_exclusion {
-    use app::docs::resources::global_search::{
-        choose_searchable_columns, match_related_values,
-    };
-    use app::policies::AdminPolicy;
-    use halogen::Panel;
-    use halogen_react::React;
-
-    /// The shop's panel with the page's customers and orders, which the global search
-    /// finds.
-    fn with_global_search() -> Application {
-        let panel = Panel::new(AdminPolicy::view_panel)
-            .renderer::<React>()
-            .resource::<choose_searchable_columns::CustomerResource>()
-            .resource::<match_related_values::OrderResource>();
-        app::testing::create_with(panel)
-    }
-
     //#region resources/global-search/13
     use app::docs::resources::global_search::choose_searchable_columns::CustomerResource;
     use app::docs::resources::global_search::match_related_values::OrderResource;
     use app::models::{Customer, Order, User};
-    use halogen::ResourcePage;
+    use app::policies::AdminPolicy;
     use halogen::testing::prelude::*;
+    use halogen::{Panel, ResourcePage};
+    use halogen_react::React;
     use laravel::model::create;
     use laravel::testing::prelude::*;
+
+    /// The shop's panel with the page's customers and orders, which the global search
+    /// finds.
+    /// Shop's `create_with` serves this panel in place of the shop's own. A test of the
+    /// app's own panel leaves out `app = ..`, and `#[laravel::test]` serves its app.
+    fn with_global_search() -> Application {
+        let panel = Panel::new(AdminPolicy::view_panel)
+            .renderer::<React>()
+            .resource::<CustomerResource>()
+            .resource::<OrderResource>();
+        app::testing::create_with(panel)
+    }
 
     #[laravel::test(app = with_global_search)]
     async fn the_team_finds_an_order_by_its_customer(
