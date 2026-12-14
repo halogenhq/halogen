@@ -8,11 +8,11 @@ related:
   - shared/accessibility
 ---
 
-Use the panel's tokens to match its colors, type, spacing and control sizes. Override a variable in your theme to change every primitive and pattern that reads it.
+The panel's tokens hold its colors, type, spacing and control sizes. Use them to match the panel, and override a variable in your theme to change every primitive and pattern that reads it.
 
 ## Stylesheet entries
 
-An application theme imports the renderer's stylesheet. For a renderer, import Tailwind first, followed by `preset.css` and `tokens.css`. Link `fonts.css` to load the fonts.
+An application theme imports the renderer's stylesheet. A renderer imports Tailwind first, then `preset.css` and `tokens.css`. Link `fonts.css` to load the fonts.
 
 | Entry | Provides |
 |---|---|
@@ -22,7 +22,7 @@ An application theme imports the renderer's stylesheet. For a renderer, import T
 
 ## Colors
 
-The tables give the default theme's values. Use `--border` for a decorative hairline and `--input` for the stronger boundary of a control.
+The table gives the default theme's values. `--border` is a decorative hairline, and `--input` is the stronger boundary of a control.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -82,11 +82,11 @@ The tables give the default theme's values. Use `--border` for a decorative hair
 | `--chart-4` | `#c34189` | `#e670ac` |
 | `--chart-5` | `#7c808a` | `#828690` |
 
-Light surfaces use shadows to show depth. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.28:1 in dark mode and 1.27:1 in light mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes. The dark theme reduces the primary color's chroma to soften large fills.
+Light surfaces show depth with shadows. In dark mode the card is lighter than the page at 1.1:1, and the popover is lighter than the card. A hairline against a card measures 1.27:1 in light mode and 1.28:1 in dark mode. The sidebar takes the inset tone, and its current item and the item under the pointer stand at least 1.15:1 off it in both modes. The dark theme lowers the primary color's chroma to soften large fills.
 
-Each semantic color has five roles. Use the solid for a filled control, `-foreground` for its label and `-hover` when the pointer is over it. Use `-text` on a surface or a `-subtle` tint. The warning solid takes dark text.
+Each semantic color has five roles. The solid fills a control, `-foreground` is its label and `-hover` is its fill under the pointer. `-text` sits on a surface or on the `-subtle` tint. The warning solid takes dark text.
 
-Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both modes. The prefix keeps the theme's names available. The schema calls the color `custom:teal`. The `custom-color-teal` class binds its tokens to the renderer's `--tone` variables. Chart series use `--custom-teal`.
+Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`, `--custom-teal-hover`, `--custom-teal-subtle` and `--custom-teal-text` in both modes, and the prefix keeps the theme's own names free. The schema calls the color `custom:teal`. The `custom-color-teal` class binds its tokens to the renderer's `--tone` variables, and chart series use `--custom-teal`.
 
 ## Layout and spacing
 
@@ -107,9 +107,9 @@ Registering `teal` on the panel sets `--custom-teal`, `--custom-teal-foreground`
 | `--sidebar-width-open`, `--sidebar-width-rail` | `16rem`, `3rem` | Sidebar states |
 | `--radius` | `0.375rem` | Base corner radius |
 
-The field widths are upper bounds. A narrow column can shrink an input. A separate date input takes its width from the schema's `inputWidth`, exposed as `--input-width`. The date can reserve space for its icon. A segmented time input sizes to its segments.
+The field widths are upper bounds, so a narrow column can shrink an input. A separate date input takes its width from the schema's `inputWidth`, exposed as `--input-width`, and can reserve room for its icon. A segmented time input sizes to its segments.
 
-Scroll padding keeps focus clear of the topbar and section links through `--sticky-offset` and clear of the action bar through `--sticky-offset-bottom`.
+Scroll padding keeps focus clear of the top bar and the section links through `--sticky-offset`, and clear of the action bar through `--sticky-offset-bottom`.
 
 A form in a dialog follows its container. The schema's container sizes run from `xs` at 20rem to `7xl` at 80rem. The viewport breakpoints `sm`, `md`, `lg`, `xl` and `2xl` start at 40, 48, 64, 80 and 96rem.
 
@@ -124,9 +124,9 @@ A form in a dialog follows its container. The schema's container sizes run from 
 | `--nav-item-h` | `2rem` | `1.75rem` | `h-nav-item` |
 | `--section-padding`, `--field-gap-y` | `1.5rem` | `1rem` | `p-section`, `gap-y-field` |
 
-Comfortable controls match the registry's default, small and large heights of 32, 28 and 36px. Compact controls take 4px less. Setting density on a table restates its variables, so a comfortable table can sit inside a compact panel.
+Comfortable controls match the registry's default, small and large heights of 32, 28 and 36px, and compact controls are 4px shorter. Density set on a table restates its variables, so a comfortable table can sit inside a compact panel.
 
-On a coarse pointer, each control height, `--hit` and the navigation item height become `2.75rem` (44px). Rows take `3.25rem`. The `hit-area` utility enlarges the target of a small control while keeping its visible size.
+On a coarse pointer each control height, `--hit` and the navigation item height become `2.75rem` (44px), and rows take `3.25rem`. The `hit-area` utility gives a small control that target while it keeps its visible size.
 
 ## Type roles
 
@@ -139,21 +139,21 @@ On a coarse pointer, each control height, `--hit` and the navigation item height
 | `text-page-title` | 24 / 32px | 600 |
 | `text-stat` | 30 / 36px | 600 |
 
-Use `text-count` for a count on a trigger's corner, including unread notifications and action badges. On phones the page header sets the title to 20 / 28px. Choose a family with `--font-sans`, `--font-mono` or `--font-serif`. Use tabular figures for numbers that readers compare.
+`text-count` is a trigger's count, after its label or on an icon button's corner, as unread notifications and action badges show. On phones the page header sets the title to 20 / 28px. `--font-sans`, `--font-mono` and `--font-serif` choose the families. Numbers that readers compare take tabular figures.
 
-When merging classes, register all six roles in the `font-size` group as the React renderer does. A default merge can interpret `text-small` as a color and drop it when a text color follows.
+A class merge must register all six roles in the `font-size` group, as the React renderer does. A default merge reads `text-small` as a color and drops it when a text color follows.
 
 ## Motion and depth
 
-The duration tokens `--duration-fast`, `--duration-base` and `--duration-slow` are 100, 160 and 220ms. Reduced motion caps base and slow at 100ms and removes slide, zoom and spin effects. Use `transition-(--control-transition)` for the color, border color and ring changes of a control.
+The duration tokens `--duration-fast`, `--duration-base` and `--duration-slow` are 100, 160 and 220ms. Reduced motion caps base and slow at 100ms and removes slide, zoom and spin effects. `transition-(--control-transition)` covers a control's color, border color and ring changes.
 
-The theme supplies shadows through `--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg`. Use `shadow-scrim` to dim the space around a box with `--overlay`, as the image editor does around its crop.
+The theme supplies shadows through `--elevation-xs`, `--elevation-sm`, `--elevation-md` and `--elevation-lg`. `shadow-scrim` dims the space around a box with `--overlay`, as the image editor does around its crop.
 
-The raised, sticky, shell, overlay and toast layers have values of 1, 10, 20, 40 and 50. Menus and dialogs use the browser's top layer.
+The raised, sticky, shell, overlay and toast layers are 1, 10, 20, 40 and 50. Menus and dialogs use the browser's top layer.
 
 ## Styling primitives
 
-Combine the exported primitives and patterns in your React content. Use `bg-card`, `text-foreground` and `text-muted-foreground` for surfaces and type, `p-page` for the page inset and `h-control` for a control's height. Check text, boundaries, focus rings and chart marks in both appearances after overriding a token.
+Build your React content from the exported primitives and patterns: `bg-card`, `text-foreground` and `text-muted-foreground` for surfaces and type, `p-page` for the page inset and `h-control` for a control's height. After overriding a token, check text, boundaries, focus rings and chart marks in both appearances.
 
 ## See also
 
