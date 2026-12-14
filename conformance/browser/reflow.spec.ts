@@ -741,6 +741,9 @@ test.describe("the panel's details hold (P72)", () => {
             expect(other(related, variant.control), `a related page's header controls are ${variant.control} px`).toEqual(
                 [],
             );
+            // Its manager's actions leave the search its room, beside it or, on a phone, on a row of their own above it.
+            const search = (await main.getByRole('textbox', { name: 'Search', exact: true }).boundingBox())!;
+            expect(search.width, "the manager's search is 10rem wide or more").toBeGreaterThanOrEqual(160);
             await page.context().close();
         });
 
@@ -846,7 +849,13 @@ test.describe("the panel's details hold (P72)", () => {
                         .first()
                         .click();
                     await page.waitForURL(/\/staff\/\d+\/edit/);
-                    await page.getByRole('region', { name: 'Related records' }).scrollIntoViewIfNeeded();
+                    const managers = page.getByRole('region', { name: 'Related records' });
+                    await managers.scrollIntoViewIfNeeded();
+                    // A manager's actions fold into More only once its toolbar's row is full.
+                    await expect(
+                        managers.getByRole('button', { name: 'Export', exact: true }),
+                        "the posts' Export shows on a row with room for it",
+                    ).toBeVisible();
                 }
                 await page.waitForLoadState('networkidle');
                 const lists = [];
