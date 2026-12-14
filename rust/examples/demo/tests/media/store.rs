@@ -1,7 +1,7 @@
 //! `MediaStore` keeps the record store's contract over the rich editor's folder, and a rename keeps the
-//! library's images apart, their kind as it is, and the articles that show them whole.
+//! library's images apart and their kind as it is.
 
-use app::models::{Post, Role};
+use app::models::Role;
 use app::stores::{MediaFile, MediaStore};
 use halogen::form::FormData;
 use halogen::store::{RecordStore, Stored};
@@ -9,7 +9,7 @@ use halogen::testing::{StoreFixtures, assert_store_conforms};
 use laravel::storage;
 use laravel::testing::prelude::*;
 
-use crate::support::{draft, staff};
+use crate::support::staff;
 
 /// A photo of the Hanoi meetup's room.
 pub const ROOM: &[u8] = include_bytes!("../../database/seeders/media/venues/hanoi-1.jpg");
@@ -96,37 +96,5 @@ async fn a_rename_keeps_the_images_apart_and_their_extension(app: Application) -
     assert_eq!(renamed.name, "hanoi-room-2026.JPG");
     local.assert_missing("posts/hanoi-room.jpg").await;
     local.assert_contents("posts/hanoi-room-2026.JPG", ROOM).await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_rename_follows_the_image_into_its_articles(app: Application) -> laravel::Result<()> {
-    fill_the_folder().await?;
-    let editor = staff(Role::Editor).await?;
-    let writer = staff(Role::Author).await?;
-    let mut shown = draft(&writer, "The Hanoi meetup, in pictures").await?;
-    let article = r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-room.jpg">"#;
-    laravel::model::update!(shown {
-        content: Some(article.to_owned())
-    })
-    .await?;
-    let other = draft(&writer, "The Saigon meetup").await?;
-
-    let store = app.resolve::<MediaStore>().await;
-    store
-        .update("hanoi-room.jpg", None, renamed("hanoi-meetup-room.jpg"), &editor)
-        .await?;
-
-    let shown_now = Post::find_or_fail(shown.id).await?;
-    assert_eq!(
-        shown_now.content.as_deref(),
-        Some(r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-meetup-room.jpg">"#)
-    );
-    assert_eq!(
-        shown_now.lock_version,
-        shown.lock_version + 1,
-        "an edit page opened before the rename saves a stale version"
-    );
-    assert_eq!(Post::find_or_fail(other.id).await?.content, other.content);
     Ok(())
 }

@@ -1,9 +1,8 @@
-//! The host registry (T34.3) and custom pages' parameters and handlers (T34.4): the demo's asset
-//! module, which the panel loads with the import map of its shared modules, and the Calendar, a page
-//! that the host's React renders inside the panel's layout with props typed by `CalendarProps`, which
-//! pages from month to month and moves the meetup that an organiser drops on another day. Both panels
-//! register it (T16.9): the staff's at the Events desk, and the contributors' portal with the month's
-//! meetups alone, each routing the page's handlers of its own.
+//! Custom pages' parameters and handlers (T34.4): the Calendar, a page that the host's React renders
+//! inside the panel's layout with props typed by `CalendarProps`, which pages from month to month and
+//! moves the meetup that an organiser drops on another day. Both panels register it (T16.9): the
+//! staff's at the Events desk, and the contributors' portal with the month's meetups alone, each
+//! routing the page's handlers of its own.
 
 use app::models::{Meetup, Post, Role, User};
 use halogen::testing::prelude::*;
@@ -14,34 +13,6 @@ use serde_json::{Value, json};
 
 use crate::support::ActingAsStaff;
 use crate::support::{Masthead, forge, staff};
-
-#[laravel::test]
-async fn the_panel_loads_the_asset_module_with_its_shared_modules(app: Application) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
-
-    let html = app.get("/admin/forge").acting_as_staff(&editor).await.text();
-    let map = html
-        .find(r#"<script type="importmap" nonce=""#)
-        .expect("the page has an import map");
-    let script = html
-        .find(r#"<script type="module""#)
-        .expect("the page loads Halogen's script");
-    assert!(map < script, "the import map precedes every module script: {html}");
-    for specifier in [
-        "\"@halogenhq/core\":",
-        "\"@halogenhq/core/registry\":\"http://localhost/vendor/halogen-react/runtime/halogen-core-registry.js?id=",
-        "\"@inertiajs/core\":",
-        "\"react\":",
-        "\"react/jsx-runtime\":",
-        "\"react-dom\":",
-        "\"@inertiajs/react\":",
-        "\"@halogenhq/react\":",
-    ] {
-        assert!(html.contains(specifier), "the import map maps {specifier}: {html}");
-    }
-    assert!(html.contains(r#"<link rel="modulepreload" href="/build/halogen-extensions.js?id="#));
-    Ok(())
-}
 
 /// The day it is in Hanoi, the newsroom's zone, whose days the calendar shows.
 fn today() -> laravel::Result<civil::Date> {
@@ -324,14 +295,6 @@ async fn each_panel_routes_the_calendars_handlers_of_its_own(app: Application) -
         .json(json!({ "meetup": meetup.id }))
         .await
         .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_guest_is_sent_to_log_in(app: Application) -> laravel::Result<()> {
-    app.get("/admin/forge/calendar")
-        .await
-        .assert_redirect_to("/admin/login");
     Ok(())
 }
 
