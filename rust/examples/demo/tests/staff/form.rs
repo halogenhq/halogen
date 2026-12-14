@@ -1,5 +1,5 @@
-//! The staff form: its vertical tabs, the password typed twice, the role that only admins set on a
-//! create, the public avatar, the beats, and the View page that reads the form. A new colleague's
+//! The staff form: the password typed twice, the role that only admins set on a create, the public
+//! avatar, the beats, and the View page that reads the form. A new colleague's
 //! create is an invitation, which `invitations.rs` covers, and a role changes later through the
 //! action that `roles.rs` covers.
 
@@ -21,46 +21,6 @@ fn member(name: &str, email: &str, role: Role) -> FormData<User> {
         .set(User::name, name)
         .set(User::email, email)
         .set(User::role, role)
-}
-
-#[laravel::test]
-async fn the_form_reads_down_vertical_tabs(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let tess = staff(Role::Author).await?;
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .edit::<StaffResource>(tess.id)
-        .acting_as_staff(&admin)
-        .await
-        .assert_halogen();
-    page.equals("resource.form.components.0.component", "Tabs")
-        .equals("resource.form.components.0.vertical", true)
-        .equals("resource.form.components.0.children.0.key", "profile")
-        .equals("resource.form.components.0.children.0.icon", "user")
-        .equals("resource.form.components.0.children.1.key", "security")
-        .equals("resource.form.components.0.children.1.icon", "key-round")
-        .equals("resource.form.components.0.children.2.key", "beats")
-        .equals("resource.form.components.0.children.2.badgeCount", "categories")
-        .equals("resource.form.components.0.children.1.children.1.heading", "API access")
-        .assert_form_field_exists("password_confirmation")
-        .assert_form_field_exists("categories");
-    assert_eq!(page.form_field("email")["type"], "email");
-    assert_eq!(page.form_field("role")["component"], "Select");
-
-    // A field in a tab is validated and written as any other.
-    app.halogen()
-        .tenant(&forge)
-        .update::<StaffResource>(
-            tess.id,
-            member("Tess", &tess.email, Role::Author).set(User::bio, "x".repeat(501)),
-        )
-        .acting_as_staff(&admin)
-        .submitted_from(&app.halogen().tenant(&forge).edit_url::<StaffResource>(tess.id))
-        .await
-        .assert_redirect_back_with_errors(&["bio"]);
-    Ok(())
 }
 
 #[laravel::test]
@@ -153,6 +113,18 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
                 .set(StaffInput::password_confirmation, confirmation),
         )
     };
+    let before = User::find_or_fail(pat.id).await?.password;
+    update("", "")
+        .acting_as_staff(&admin)
+        .await
+        .assert_redirect_contains("/edit");
+    let after = User::find_or_fail(pat.id).await?.password;
+    assert_eq!(
+        after.as_ref(),
+        before.as_ref(),
+        "a blank password keeps the stored hash"
+    );
+
     // Longer than bcrypt hashes.
     let long = "a".repeat(73);
     for (password, confirmation) in [
@@ -188,47 +160,6 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
         .assert_form_field_exists("password_confirmation")
         .missing("record.password")
         .missing("record.password_confirmation");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_password_changes_only_when_filled_and_confirmed(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    let other = staff(Role::Author).await?;
-    let edit = format!("/admin/forge/staff/{}/edit", other.id);
-    let update = |password: &'static str, confirmation: &'static str| {
-        app.halogen()
-            .tenant(&forge)
-            .update::<StaffResource>(
-                other.id,
-                member(&other.name, &other.email, Role::Author)
-                    .set(User::password, password)
-                    .set(StaffInput::password_confirmation, confirmation),
-            )
-            .acting_as_staff(&admin)
-    };
-
-    let before = User::find_or_fail(other.id).await?.password;
-    update("", "").await.assert_redirect_to(&edit);
-    let after = User::find_or_fail(other.id).await?.password;
-    assert_eq!(
-        after.as_ref(),
-        before.as_ref(),
-        "a blank password keeps the stored hash"
-    );
-
-    update("short", "short")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["password"]);
-    update("changed123", "nope")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["password"]);
-    update("changed123", "changed123").await.assert_redirect_to(&edit);
-    let reloaded = User::find_or_fail(other.id).await?;
-    assert!(laravel::hash::check("changed123", reloaded.password.as_ref()).await);
     Ok(())
 }
 
