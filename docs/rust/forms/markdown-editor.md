@@ -1,6 +1,6 @@
 ---
 title: MarkdownEditor
-description: MarkdownEditor stores editable Markdown text and supplies toolbar commands for its syntax.
+description: Edit Markdown with a toolbar and image uploads.
 type: reference
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: MarkdownEditor
 ---
 
-`MarkdownEditor` lets users write Markdown directly or insert its syntax with toolbar buttons.
+Use `MarkdownEditor` for a text column whose contents include Markdown. Users can type the syntax or insert it with the toolbar.
 
 ## Usage
 
@@ -52,7 +52,7 @@ error[E0277]: a text field can't edit a column of type `laravel::numeric::Decima
 | [Attachment disk](#file_attachments_disk) | `file_attachments_disk` | a disk's name | Choose the image disk. |
 | [Attachment directory](#file_attachments_directory) | `file_attachments_directory` | `&str` | Set the attachment directory. |
 | [Attachment types](#file_attachments_accepted_file_types) | `file_attachments_accepted_file_types` | MIME types | Restrict accepted image types. |
-| [Attachment size](#file_attachments_max_size_kb) | `file_attachments_max_size_kb` | `u32` | Limit each attachment. |
+| [Attachment size](#file_attachments_max_size) | `file_attachments_max_size` | `u32` | Limit each attachment. |
 | [Initial value](#default) | `default` | `impl Into<String>` | Start with fixed Markdown. |
 | [Initial value from the user](#default_with) | `default_with` | `Fn(&User) -> V`, with a compatible return type | Generate starting text per user. |
 
@@ -122,11 +122,11 @@ External image URLs stay in the Markdown. Without the tool, image syntax remains
 
 [`file_attachments_accepted_file_types` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_accepted_file_types)
 
-### Attachment size [#file_attachments_max_size_kb]
+### Attachment size [#file_attachments_max_size]
 
-`file_attachments_max_size_kb` defaults to 12,288 units of 1,024 bytes per image. The server's request limit also applies.
+Set `file_attachments_max_size` in units of 1,024 bytes. Each image has its own limit, which defaults to 12,288 units (12 MiB). The upload must also fit the server’s request limit.
 
-[`file_attachments_max_size_kb` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_max_size_kb)
+[`file_attachments_max_size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.MarkdownEditor.html#method.file_attachments_max_size)
 
 ## Defaults
 

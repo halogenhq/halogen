@@ -1,6 +1,6 @@
 ---
 title: Lay out a table on every screen
-description: Configure mobile cards, card grids, responsive columns, grouped headers, user layouts and read-only tables.
+description: Arrange table rows as cards, groups or responsive columns.
 type: how-to
 related:
   - tables/column-basics
@@ -13,7 +13,7 @@ prerequisites:
 filament: stackedOnMobile
 ---
 
-Choose which order details fit on a phone and which product details deserve a card on every screen. Start with the columns in your [resource table](index.md).
+Start with the columns in your [resource table](index.md). Choose the details a phone card should show, then decide whether to use a card layout on wider screens too.
 
 ## Show records as cards on a phone
 
@@ -31,7 +31,7 @@ Hidden columns stay off cards. To keep scrolling rows on phones, call `Table::wi
 
 ## Lay records out as cards
 
-For a product grid at every width, use `Table::columns_layout`. This resource stacks up to three images, then puts the name above the category in a `Stack`. A `Split` places the price alongside that stack from `ContainerSize::Xs`. The SKU starts inside a collapsed `Panel`.
+Use `Table::columns_layout` for cards at every width. Each product card shows up to three images and a `Stack` with the product name above its category. From `ContainerSize::Xs`, a `Split` places the price beside the stack. Open the `CollapsiblePanel` to see the SKU.
 
 ::include[../../../rust/examples/shop/src/docs/tables/layout.rs#tables/layout/2]{meta='title="src/admin/resources/products.rs"'}
 

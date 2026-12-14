@@ -1,6 +1,6 @@
 ---
 title: Form actions
-description: Change unsaved values through authorized server actions or typed browser actions placed beside fields and among form components.
+description: Use form actions to change values before saving.
 type: reference
 related:
   - forms/live-fields
@@ -12,7 +12,7 @@ prerequisites:
 filament: Action
 ---
 
-A form action changes unsaved values on demand. Use `FormAction` for a server lookup and `ClientAction` for work the browser can do with the values it holds.
+Place an action beside a field or group actions in a row with `FormActions`. Use `FormAction` for a server lookup. A `ClientAction` can work with values the browser already has.
 
 ## Usage
 
@@ -34,8 +34,8 @@ Import `UseCustomerCountry` from `crate::admin::actions`. Add this shipping inpu
 |---|---|---|---|
 | [Hint position](#positions) | `hint_action` | `FormAction` type | Show a button beside the hint. |
 | [Input position](#positions) | `prefix_action`, `suffix_action` | `FormAction` type | Put the button inside a text input. |
-| [Action row](#actions) | `Actions::new().add` | `FormAction` type | Start a row of server actions. |
-| [Browser controls](#client-actions) | `Actions::add_client` | `ClientAction<M>` | Run a local operation. |
+| [Action row](#actions) | `FormActions::new().add` | `FormAction` type | Start a row of server actions. |
+| [Browser controls](#client-actions) | `FormActions::add_client` | `ClientAction<M>` | Run a local operation. |
 | [Placement](#actions) | `column_span`, `column_start`, `column_order` | Fixed or responsive values | Position the row in the grid. |
 
 See [Field basics](field-basics.md) for the containing field and [Action definitions](../actions/reference.md) for trigger options.
@@ -74,13 +74,13 @@ Place a button by any field's hint or at either end of a text input. Sections ta
 
 ## Action rows [#actions]
 
-`Actions::new` starts a full-width row. Add this row beside the order number, customer and shipping country fields. `add` takes the server action type. `add_client` adds a button to copy the number.
+Place `FormActions::new()` in the order form beside the fields for the number, customer and shipping country. The row spans the form. Give `add` a server action type and `add_client` a browser action to copy the order number.
 
 ::include[../../../rust/examples/shop/src/docs/forms/form_actions.rs#forms/form-actions/3]
 
 Use a fixed or responsive column span, start or order to place the row.
 
-[`Actions` API](https://docs.rs/halogen/latest/halogen/form/struct.Actions.html)
+[`FormActions` API](https://docs.rs/halogen/latest/halogen/form/struct.FormActions.html)
 
 ## Client actions
 

@@ -1,6 +1,6 @@
 ---
 title: Validate input
-description: Validate input before persistence and attach server errors to the fields users need to correct.
+description: Check submitted values and return errors beside their fields.
 type: how-to
 related:
   - forms/form-state
@@ -12,7 +12,7 @@ prerequisites:
 filament: Validation
 ---
 
-Validate input before persistence and attach server errors to the fields users need to correct.
+Set validation rules on each input that contributes to the write. Check submitted values against the model, related records and the current user before saving.
 
 Before you start, declare the resource's [fields](field-basics.md). [TextInput](text-input.md) lists the text and number setters with their arguments.
 
@@ -42,7 +42,9 @@ Choose text constraints from [TextInput](text-input.md)'s setters: length, patte
 
 ## Check a value against another table
 
-`ExistsIn[models.Category]("id")` requires a matching record, and the panel refuses at boot a column that the model doesn't have. `ExistsInFunc` restricts that lookup with a function of the related model's query. For a user-selectable relation, prefer a `Select` with `Relationship`, which offers and accepts only the records within the scope of the related model's resource in the panel.
+Use `ExistsIn(func(c *models.Category) *int64 { return &c.ID })` to require a matching category. Halogen resolves the pointer on the category probe at boot. `ExistsInWhere` takes the same column function and a second function that narrows the query.
+
+For a relationship that users choose, use `Select` with `Relationship`. The related resource’s scope determines which records the field offers and accepts.
 
 ## Compare with other fields
 
