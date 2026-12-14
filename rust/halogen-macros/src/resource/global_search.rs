@@ -300,7 +300,7 @@ pub(super) fn global_search(
                 return ::core::result::Result::Ok(each_term.into_iter().fold(builder, |builder, condition| builder.filter(condition)));
             };
             let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
-                full_text_match(table, &index, &terms)?.into_iter().collect();
+                ::halogen::macro_support::full_text_match(table, &index, &terms)?.into_iter().collect();
             if !others.is_empty() || !related.is_empty() {
                 branches.push(::laravel::db::all(each_term));
             }

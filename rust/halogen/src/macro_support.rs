@@ -20,9 +20,16 @@ pub use crate::http::handlers::resources::replicated;
 pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueInRule, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::model_database::{connection, is_null, quote_column, settle, text_matches, transaction};
 pub use crate::page::nested_problems;
-pub use crate::resource::conditions::{FilterColumns, Filtered, TypedLiteral, UntypedLiteral, condition, untyped};
-pub use crate::resource::finders::{finds_every_key, key_value, reaches_nothing, record_object, route_key};
+pub use crate::resource::conditions::{
+    FilterColumns, Filtered, TypedLiteral, UntypedLiteral, column, condition, qualified, untyped,
+};
+pub use crate::resource::finders::{
+    find_record, finds_every_key, first_record, key_value, offered_page, reaches_nothing, record_json, record_object,
+    required_columns, route_key, route_keys, select_options,
+};
 pub use crate::resource::list::{ListOrder, cursor_page, numbered_page, simple_page};
+pub use crate::resource::query::{full_text_match, full_text_search};
+pub use crate::resource::trash::{DeletedAt, trashed_scope, untrashed};
 pub use crate::resource::writes::{SaveTransactions, database_transactions};
 pub use crate::resource::{
     Abilities, BoxFuture, ExposedActions, ExposedSchema, FormRecord, FoundRecord, IndexRecords, Labels, Narrowing,
@@ -391,4 +398,16 @@ impl<I: crate::action::Input> FilterArgument for I {
 /// The argument of a `#[filter(name)]` method for `value`, typed by the method's signature.
 pub fn filter_argument<A: FilterArgument>(value: &crate::table::FilterValue) -> Option<A> {
     A::from_filter_value(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_create_option_form_of_another_model_names_the_form_it_was_read_as() {
+        let form: Box<dyn Any + Send + Sync> = Box::new(());
+        let error = form_of::<String>(&*form).unwrap_err();
+        assert!(error.to_string().contains("Form<alloc::string::String>"), "{error}");
+    }
 }

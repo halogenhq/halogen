@@ -9,7 +9,9 @@ pub(crate) mod exposed;
 mod exposure;
 pub(crate) mod finders;
 pub(crate) mod list;
+pub(crate) mod query;
 mod record;
+pub(crate) mod trash;
 pub(crate) mod writes;
 
 use std::any::{Any, TypeId, type_name};
