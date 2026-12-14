@@ -1806,16 +1806,16 @@ mod tests {
         "resources/js/extensions.ts": {
             "file": "extensions.js", "name": "extensions", "src": "resources/js/extensions.ts", "isEntry": true,
             "imports": ["_shared-B1x2.js"],
-            "dynamicImports": ["resources/js/halogen/calendar.tsx", "resources/js/halogen/map.tsx"]
+            "dynamicImports": ["resources/js/halogen/calendar.ts", "resources/js/halogen/map.ts"]
         },
         "_shared-B1x2.js": { "file": "shared-B1x2.js", "name": "shared" },
         "_tiles-C3y4.js": { "file": "tiles-C3y4.js", "name": "tiles", "imports": ["_shared-B1x2.js"] },
-        "resources/js/halogen/calendar.tsx": {
-            "file": "calendar-D5z6.js", "name": "calendar", "src": "resources/js/halogen/calendar.tsx",
+        "resources/js/halogen/calendar.ts": {
+            "file": "calendar-D5z6.js", "name": "calendar", "src": "resources/js/halogen/calendar.ts",
             "isDynamicEntry": true, "imports": ["_shared-B1x2.js"]
         },
-        "resources/js/halogen/map.tsx": {
-            "file": "map-E7w8.js", "name": "map", "src": "resources/js/halogen/map.tsx",
+        "resources/js/halogen/map.ts": {
+            "file": "map-E7w8.js", "name": "map", "src": "resources/js/halogen/map.ts",
             "isDynamicEntry": true, "imports": ["_shared-B1x2.js"], "dynamicImports": ["_tiles-C3y4.js"]
         }
     }"#;
