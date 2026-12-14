@@ -573,11 +573,22 @@ impl Time for Option<civil::Time> {
     label = "this column isn't a list of text",
     note = "`TagsInput::new` takes a `Json<Vec<String>>` or `Vec<String>` column, or an `Option` of one; on a text column, `TagsInput::separated(column, \",\")` joins the tags"
 )]
-pub trait TextList {}
+pub trait TextList {
+    /// Whether the column takes `null`.
+    const NULLABLE: bool;
+}
 
-impl TextList for Json<Vec<String>> {}
-impl TextList for Vec<String> {}
-impl<T: TextList> TextList for Option<T> {}
+impl TextList for Json<Vec<String>> {
+    const NULLABLE: bool = false;
+}
+
+impl TextList for Vec<String> {
+    const NULLABLE: bool = false;
+}
+
+impl<T: TextList> TextList for Option<T> {
+    const NULLABLE: bool = true;
+}
 
 /// A column type that holds text by key in a JSON object, which `KeyValue` edits a row per key of.
 #[diagnostic::on_unimplemented(
@@ -981,6 +992,7 @@ pub(crate) mod fixtures {
         pub const CREATED_AT: Column<Timestamp> = Column("created_at", PhantomData);
         pub const EXPIRES_ON: Column<Option<civil::Date>> = Column("expires_on", PhantomData);
         pub const TAGS: Column<Json<Vec<String>>> = Column("tags", PhantomData);
+        pub const LABELS: Column<Option<Json<Vec<String>>>> = Column("labels", PhantomData);
         pub const STARTS_AT: Column<civil::Time> = Column("starts_at", PhantomData);
         pub const ENDS_AT: Column<Option<civil::Time>> = Column("ends_at", PhantomData);
         pub const DETAILS: Column<Json<BTreeMap<String, String>>> = Column("details", PhantomData);
