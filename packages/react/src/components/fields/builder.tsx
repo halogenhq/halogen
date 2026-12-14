@@ -1,4 +1,5 @@
 import {
+    isObject,
     errorId,
     initialValues,
     MAX_WIDTHS,
@@ -125,12 +126,12 @@ export function BuilderField(props: Props) {
                 const path = `${component.name}.${index}`;
                 const block = blocks.find(({ name }) => name === item.type);
                 const heading = headingOf(index);
-                const data = isItem(item.data) ? item.data : {};
+                const data = isObject(item.data) ? item.data : {};
                 const invalid = Object.keys(store.errors).some((name) => name === path || name.startsWith(`${path}.`));
                 // A block that fails validation shows its form, where its errors are.
                 const previewing = !!component.blockPreviews && !editing.has(key) && !invalid;
                 const siblings = items.flatMap((other, at) =>
-                    at !== index && other.type === item.type && isItem(other.data) ? [other.data] : [],
+                    at !== index && other.type === item.type && isObject(other.data) ? [other.data] : [],
                 );
                 const blockStore =
                     block &&
@@ -371,8 +372,4 @@ export function blockGroups(blocks: BuilderBlock[]): { heading?: string; blocks:
         group.blocks.push(block);
     }
     return groups.filter((group) => group.blocks.length > 0);
-}
-
-function isItem(value: unknown): value is Item {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

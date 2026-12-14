@@ -1,4 +1,12 @@
-import { afterWrites, chartColor, formatNumber, type Chart, type ChartDataset, type Curve } from '@halogenhq/core';
+import {
+    trim,
+    afterWrites,
+    chartColor,
+    formatNumber,
+    type Chart,
+    type ChartDataset,
+    type Curve,
+} from '@halogenhq/core';
 import { CHART_LABELS_HOOK, formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { router } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
@@ -73,9 +81,11 @@ export function ChartWidget({ data, name, prop, heading }: Props) {
                             className={disclosureToggle}
                             aria-expanded={open}
                             onClick={() => setOpen(!open)}
-                            aria-label={t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', {
-                                heading: heading ?? '',
-                            }).trim()}
+                            aria-label={trim(
+                                t(open ? 'widgets.chart.collapse' : 'widgets.chart.expand', {
+                                    heading: heading ?? '',
+                                }),
+                            )}
                         >
                             <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : undefined} />
                         </Button>
@@ -131,7 +141,7 @@ function Filter({ data, name, prop, heading }: Props) {
     return (
         <Select items={items} value={picked ?? filter.value} onValueChange={pick}>
             <SelectTrigger
-                aria-label={t('widgets.chart.filter', { heading: heading ?? '' }).trim()}
+                aria-label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
                 size="sm"
                 className={cn('w-auto min-w-36', fieldSurface)}
             >

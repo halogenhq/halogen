@@ -1,4 +1,4 @@
-import { errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
+import { isBlankText, isObject, sameJson, errorId, type FieldProps, type KeyValue } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
@@ -123,11 +123,11 @@ function replace(rows: Row[], index: number, row: Row) {
 
 /** The pairs of the rows that have a key. */
 function toObject(rows: Row[]): Record<string, string> {
-    return Object.fromEntries(rows.filter((row) => row.key.trim() !== '').map((row) => [row.key, row.value]));
+    return Object.fromEntries(rows.filter((row) => !isBlankText(row.key)).map((row) => [row.key, row.value]));
 }
 
 function toRows(value: FormDataConvertible): Row[] {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return [];
+    if (!isObject(value)) return [];
     return Object.entries(value).map(([key, text]) => ({
         id: (lastRow += 1),
         key,
@@ -142,15 +142,15 @@ function toRows(value: FormDataConvertible): Row[] {
  */
 function useRows(value: FormDataConvertible) {
     const [rows, setRows] = useState(() => toRows(value));
-    const [shown, setShown] = useState(() => JSON.stringify(toObject(rows)));
-    const current = JSON.stringify(value ?? {});
-    if (shown !== current) {
+    const [shown, setShown] = useState<FormDataConvertible>(() => toObject(rows));
+    const current = value ?? {};
+    if (!sameJson(shown, current)) {
         setShown(current);
         setRows(toRows(value));
     }
     const update = (next: Row[]) => {
         setRows(next);
-        setShown(JSON.stringify(toObject(next)));
+        setShown(toObject(next));
     };
     return [rows, update] as const;
 }

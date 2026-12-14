@@ -131,7 +131,8 @@ describe('table pagination', () => {
 
     it('reads a typed page among the pages', () => {
         expect(typedPage(' 7 ', 9)).toBe(7);
-        for (const text of ['0', '10', '2.5', 'two', '']) expect(typedPage(text, 9)).toBeNull();
+        expect(typedPage('\u00857\u0085', 9)).toBe(7);
+        for (const text of ['0', '10', '2.5', 'two', '', '\ufeff7']) expect(typedPage(text, 9)).toBeNull();
     });
 
     // B7: a client-side table's search that kept no row showed the empty state beside "Showing 1 to 7".

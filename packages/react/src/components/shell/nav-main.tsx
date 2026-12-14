@@ -5,6 +5,8 @@ import {
     linkCacheTags,
     matches,
     mostUrgentBadge,
+    readJson,
+    writeJson,
     type NavigationBadge,
     type NavigationGroup,
     type NavigationItem,
@@ -117,18 +119,12 @@ export function useNavLinks() {
 // The browser keeps the open groups by label across visits and reloads (D22).
 function useGroupState(path: string): [(group: NavigationGroup) => boolean, (label: string, open: boolean) => void] {
     const key = `halogen:${path}:navigation-groups`;
-    const [stored, setStored] = useState<Record<string, boolean>>(() => {
-        try {
-            return JSON.parse(window.localStorage.getItem(key) ?? '{}') as Record<string, boolean>;
-        } catch {
-            return {};
-        }
-    });
+    const [stored, setStored] = useState<Record<string, boolean>>(() => readJson(key) ?? {});
     const isOpen = (group: NavigationGroup) => stored[group.label ?? ''] ?? !group.collapsed;
     const setOpen = (label: string, open: boolean) =>
         setStored((current) => {
             const next = { ...current, [label]: open };
-            window.localStorage.setItem(key, JSON.stringify(next));
+            writeJson(key, next);
             return next;
         });
     return [isOpen, setOpen];

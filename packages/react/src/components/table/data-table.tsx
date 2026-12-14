@@ -13,7 +13,7 @@ import {
     recordUrl,
     resourceCacheTag,
     userStorageKey,
-    writeLayout,
+    writeJson,
     type ActionItem,
     type ContainerSize,
     type BulkActionNames,
@@ -427,7 +427,7 @@ function ListTable({
     const layoutKey = userStorageKey('layout', { auth, panel }, `${base}${embedded ? `:${embedded.namespace}` : ''}`);
     const density = resource.table.density ?? undefined;
     const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
-    useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
+    useEffect(() => writeJson(layoutKey, layout), [layoutKey, layout]);
     // The columns the viewer shows, in their order, of which the one that names each row holds its link.
     const shownColumns = orderedColumns(
         layout,

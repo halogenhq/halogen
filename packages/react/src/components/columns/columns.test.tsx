@@ -310,6 +310,9 @@ describe('TextInputColumnCell', () => {
         fireEvent.change(input, { target: { value: '7.5' } });
         fireEvent.keyDown(input, { key: 'Enter' });
         expect(write).toHaveBeenLastCalledWith(7.5, expect.any(Function));
+        fireEvent.change(input, { target: { value: '9007199254740993' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(write).toHaveBeenLastCalledWith('9007199254740993', expect.any(Function));
         fireEvent.change(input, { target: { value: '' } });
         fireEvent.blur(input);
         expect(write).toHaveBeenLastCalledWith(null, expect.any(Function));

@@ -1,4 +1,4 @@
-import { readStorage, writeStorage, type EntryAction, type FormAction, type Section } from '@halogenhq/core';
+import { readJson, writeJson, type EntryAction, type FormAction, type Section } from '@halogenhq/core';
 import { ChevronDownIcon } from 'lucide-react';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -48,7 +48,7 @@ export function SectionLayout({
     const { heading, description, collapsible, collapsed, aside } = component;
     const remembered = useRememberedKey(component.persistCollapsed ? `section:${sectionId(heading)}` : null);
     const [open, setOpen] = useState(() => {
-        const stored = remembered && readStorage(remembered);
+        const stored = remembered && readJson(remembered, 'text');
         return (stored ? stored === 'open' : !collapsed) || invalid;
     });
     const [wasInvalid, setWasInvalid] = useState(invalid);
@@ -62,7 +62,7 @@ export function SectionLayout({
 
     const toggle = (next: boolean) => {
         setOpen(next);
-        if (remembered) writeStorage(remembered, next ? 'open' : 'collapsed');
+        if (remembered) writeJson(remembered, next ? 'open' : 'collapsed', 'text');
     };
 
     useEffect(() => {

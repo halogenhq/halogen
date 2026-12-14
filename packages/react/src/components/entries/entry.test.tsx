@@ -349,15 +349,19 @@ describe('a field on a View page without an infolist', () => {
         expect(screen.queryByText('Pick one')).toBeNull();
     });
 
-    it('shows a text field’s value as read-only text', () => {
+    it.each([
+        ['Hi', 'Hi'],
+        ['\u0085', '\u2014'],
+        ['\ufeff', '\ufeff'],
+    ])('shows %j as read-only text', (value, shown) => {
         render(
             <FieldValue
                 component={{ component: 'TextInput', name: 'title', label: 'Title', required: true }}
-                value="Hi"
+                value={value}
             />,
         );
         const text = screen.getByRole('textbox', { name: 'Title' });
-        expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual(['Hi', 'true']);
+        expect([text.textContent, text.getAttribute('aria-readonly')]).toEqual([shown, 'true']);
         // The label sits as far above its value as an entry's does above its own (UX-079).
         expect(text.parentElement?.className).toContain('gap-2');
     });

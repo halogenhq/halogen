@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import {
+    isBlankText,
     errorId,
     proseClass,
     type FieldProps,
@@ -271,7 +272,7 @@ export function MarkdownEditorField(props: Props) {
 function Preview({ markdown }: { markdown: string }) {
     const t = useTranslator();
     const html = useMemo(() => withImageSources(renderMarkdown(markdown), previews), [markdown]);
-    if (markdown.trim() === '') {
+    if (isBlankText(markdown)) {
         return <p className="text-sm text-muted-foreground">{t('forms.fields.editor.nothing_to_preview')}</p>;
     }
     return <div className={proseClass} dangerouslySetInnerHTML={{ __html: html }} />;

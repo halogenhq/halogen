@@ -34,8 +34,9 @@ export { isColor, colorClass, chartColor } from './color-map';
 export {
     userStorageKey,
     storageOwnerKey,
-    readStorage,
-    writeStorage,
+    SINGLE_KEYS,
+    readJson,
+    writeJson,
     removeStorage,
     forgetUserStorage,
 } from './user-storage';
@@ -44,8 +45,10 @@ export { isSafeUrl } from './url';
 export { openDatabaseNotifications } from './toast';
 
 // What a renderer runs.
+export { isObject, sameJson } from './json';
 export {
     isBuiltin,
+    isBuiltinColumn,
     type LayoutComponent,
     type EntryComponent,
     type ContentComponent,
@@ -63,6 +66,7 @@ export {
     isPresented,
 } from './components';
 export { resourceCacheTag, recordCacheTag, linkCacheTags } from './cache-tags';
+export { isBlankText, trim, trimEnd } from './whitespace';
 export { slug } from './derive';
 export { describeError, errorDescription, refusalToast, refusedWriteToasts } from './errors';
 export { type FieldState, fieldState } from './expr';
@@ -114,7 +118,7 @@ export {
 } from './navigation';
 export { proseClass } from './prose';
 export { recordKey, recordUrl, breadcrumbItems, recordTitle, CELL_STATES, cellState } from './record';
-export { draftKey, restoreDraft, rememberDraft } from './remember';
+export { formDraftKey, restoreDraft, rememberDraft } from './remember';
 export { foldSearch } from './search-fold';
 export { watchSlowVisits } from './slow-visits';
 export {
@@ -122,7 +126,6 @@ export {
     MAX_COLUMN_WIDTH,
     defaultLayout,
     readLayout,
-    writeLayout,
     orderedColumns,
     withVisibility,
     withWidth,

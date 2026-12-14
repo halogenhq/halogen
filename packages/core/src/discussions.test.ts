@@ -2,7 +2,7 @@ import { http } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiscussionMessage } from './contract.gen';
 import {
-    draftKey,
+    discussionDraftKey,
     fetchLoaded,
     lastSeenKey,
     mentionedKeys,
@@ -97,7 +97,7 @@ describe('the message that the user saw last', () => {
     });
 
     it("keys the draft by the discussion's URL", () => {
-        expect(draftKey('/admin/posts/1/discussion')).toBe('halogen:discussion:/admin/posts/1/discussion');
+        expect(discussionDraftKey('/admin/posts/1/discussion')).toBe('halogen:discussion:/admin/posts/1/discussion');
     });
 });
 
