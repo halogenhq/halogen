@@ -49,6 +49,14 @@ func TestARendererBundleDeclaresItsSchemaVersion(t *testing.T) {
 	}
 }
 
+func TestARendererBundleWithoutAssetsFails(t *testing.T) {
+	built := halogentest.NewFixtureRenderer().Bundle()
+	built.Assets = nil
+	if err := built.Check(); err == nil || err.Error() != "the renderer fixture's bundle has no assets: build it, and embed the directory that holds it" {
+		t.Errorf("the check fails with %v", err)
+	}
+}
+
 func TestARendererBundleWithoutTheEntryInItsManifestFails(t *testing.T) {
 	built := fixtureBundle(func(assets fstest.MapFS) {
 		assets["manifest.json"] = &fstest.MapFile{Data: []byte(`{"src/fonts.css": {"file": "fonts.css", "isEntry": true}}`)}

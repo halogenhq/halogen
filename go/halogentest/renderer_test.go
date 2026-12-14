@@ -28,6 +28,18 @@ func (r misplaced) Bundle() halogen.RendererBundle {
 	return built
 }
 
+// unbuilt is the fixture renderer with no assets.
+type unbuilt struct {
+	*FixtureRenderer
+}
+
+func (r unbuilt) Bundle() halogen.RendererBundle {
+	built := r.FixtureRenderer.Bundle()
+	built.Assets = nil
+
+	return built
+}
+
 func TestTheKitChecksMoreThanTheBoot(t *testing.T) {
 	if problems := rendererProblems(NewFixtureRenderer()); len(problems) > 0 {
 		t.Fatalf("the fixture doesn't conform: %v", problems)
@@ -45,5 +57,9 @@ func TestTheKitChecksMoreThanTheBoot(t *testing.T) {
 		if !slices.Contains(problems, want) {
 			t.Errorf("the kit's problems %v don't have %q", problems, want)
 		}
+	}
+	problems = rendererProblems(unbuilt{NewFixtureRenderer()})
+	if want := "the renderer fixture's bundle has no assets: build it, and embed the directory that holds it"; !slices.Contains(problems, want) {
+		t.Errorf("the kit's problems %v don't have %q", problems, want)
 	}
 }

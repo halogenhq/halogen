@@ -43,8 +43,10 @@ func rendererProblems(renderer halogen.Renderer) []string {
 		problems = append(problems, fmt.Sprintf("its ID() is %q, but its bundle's ID is %q", target.ID(), built.ID))
 	}
 	var manifest bundle.Manifest
-	if content, err := fs.ReadFile(built.Assets, "manifest.json"); err != nil || json.Unmarshal(content, &manifest) != nil {
-		manifest = nil
+	if built.Assets != nil {
+		if content, err := fs.ReadFile(built.Assets, "manifest.json"); err != nil || json.Unmarshal(content, &manifest) != nil {
+			manifest = nil
+		}
 	}
 	var entries []string
 	for _, chunk := range manifest {

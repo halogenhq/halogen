@@ -85,14 +85,17 @@ var StubNames = []string{
 }
 
 // Check returns what keeps the bundle from serving a panel, joined, or nil:
-// an ID that isn't a plain name, a version.json of another schema version or
-// that doesn't say, a file of the contract or a shared module's entry that
-// the bundle lacks, and a manifest with no entry of app.js. Register refuses
-// a panel whose renderer's bundle fails it, and
+// an ID that isn't a plain name, no assets, a version.json of another schema
+// version or that doesn't say, a file of the contract or a shared module's
+// entry that the bundle lacks, and a manifest with no entry of app.js.
+// Register refuses a panel whose renderer's bundle fails it, and
 // halogentest.AssertRendererConforms runs it with stricter checks of its own.
 func (b RendererBundle) Check() error {
 	if !bundle.IsPlainName(b.ID) {
 		return fmt.Errorf("the renderer's ID %q isn't a plain name, such as fixture, which its vendor namespace needs", b.ID)
+	}
+	if b.Assets == nil {
+		return fmt.Errorf("the renderer %s's bundle has no assets: build it, and embed the directory that holds it", b.ID)
 	}
 	var problems []error
 	if content, err := fs.ReadFile(b.Assets, bundle.VersionFile); err == nil {
