@@ -189,8 +189,8 @@ function layout(page: Page) {
         }
 
         // A tab that its list squeezes below its label's width lets the label run over the next tab. The label is the
-        // tab's elements and text but those for screen readers alone, whose box of a pixel shows none of the text that
-        // a range still measures past it, as WebKit's does for a badge's tooltip.
+        // tab's elements and text but those for screen readers alone, such as a badge's tooltip, whose box of a pixel
+        // shows none of the text that a range still measures past it.
         for (const tab of document.querySelectorAll('[role="tab"]')) {
             if (!shown(tab)) continue;
             const parts = [...tab.querySelectorAll('*')]
@@ -878,6 +878,8 @@ test.describe("the panel's details hold (P72)", () => {
             await page.waitForLoadState('networkidle');
             const dates = page.getByRole('group', { name: 'Dates, words and comments', exact: true });
             await dates.scrollIntoViewIfNeeded();
+            // The section is lazy: its entries load once it shows.
+            await dates.getByRole('group', { name: 'Comments', exact: true }).waitFor();
             expect(
                 await dates.evaluate((section) =>
                     [...section.querySelectorAll('*')]
