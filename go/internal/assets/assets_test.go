@@ -55,13 +55,14 @@ func TestAModulesVersionFollowsItsFileAndItsManifest(t *testing.T) {
 		return read.Version
 	}
 	renamed := `{"resources/js/extensions.ts": { "file": "extensions.js", "isEntry": true, "dynamicImports": ["resources/js/halogen/calendar.ts"] }, "resources/js/halogen/calendar.ts": { "file": "calendar-F9v0.js", "isDynamicEntry": true }}`
-	if version(manifest, "export {};") != version(manifest, "export {};") {
+	first := version(manifest, "export {};")
+	if again := version(manifest, "export {};"); again != first {
 		t.Error("the version of the same files changes")
 	}
-	if version(manifest, "export {};") == version(manifest, "export { a };") {
+	if first == version(manifest, "export { a };") {
 		t.Error("a change to the module keeps its version")
 	}
-	if version(manifest, "export {};") == version(renamed, "export {};") {
+	if first == version(renamed, "export {};") {
 		t.Error("a chunk's change, which renames it in the manifest, keeps the module's version")
 	}
 }
