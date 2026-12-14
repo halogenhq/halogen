@@ -1,4 +1,4 @@
-package pages
+package staff
 
 import (
 	"encoding/json/v2"

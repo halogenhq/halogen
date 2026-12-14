@@ -1,8 +1,8 @@
 // Package events tests the events desk of The Forge in Go: a meetup's guest
 // speakers, a JSON list that a repeater writes, each item validated with its
-// own form's rules, GitHub accounts distinct across the items, headshots that
-// upload inside their item, and the cap on the items that a save processes;
-// the speakers' decks; the venues, and the venue select's option forms.
+// own form's rules, GitHub accounts distinct across the items, and headshots
+// that upload inside their item; the speakers' decks; the venues, and the
+// venue select's option forms.
 package events
 
 import (

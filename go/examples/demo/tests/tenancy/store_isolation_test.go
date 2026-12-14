@@ -1,4 +1,4 @@
-package stores
+package tenancy
 
 import (
 	"context"
@@ -6,9 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
-	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"halogenhq.dev/halogen"
@@ -147,13 +145,6 @@ func pitchDesk(store pitchStore) (*halogen.Panel[models.User], *halogen.Resource
 		Resources(pitches)
 
 	return panel, pitches
-}
-
-// withPanel returns an option that adds panel to The Forge.
-func withPanel(panel *halogen.Panel[models.User]) laraveltest.Option {
-	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = append(options.Packages, panel)
-	})
 }
 
 func TestAPitchOfTheAnvilStaysOutOfTheForgesReach(t *testing.T) {

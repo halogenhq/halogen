@@ -1,7 +1,4 @@
-// Package taxonomy tests the sections and tags of The Forge in Go: the
-// sections' names, which only the top-level ones keep to themselves, their
-// tree, and their accents.
-package taxonomy
+package comments
 
 import (
 	"testing"

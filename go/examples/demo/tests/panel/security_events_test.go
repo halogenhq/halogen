@@ -1,7 +1,4 @@
-// Package security holds the tests of The Forge's security trail: the
-// events that the panel dispatches for a denied request, an export's
-// download and an import's start, which an audit log's listeners receive.
-package security
+package panel
 
 import (
 	"fmt"

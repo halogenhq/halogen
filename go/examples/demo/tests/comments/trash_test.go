@@ -1,3 +1,6 @@
+// Package comments tests moderation, the sections and tags, and the photo
+// desk's Media library of The Forge in Go, and holds fixture resources of
+// builders that the magazine places nowhere.
 package comments
 
 import (

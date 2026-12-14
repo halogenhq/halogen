@@ -1,10 +1,7 @@
-package domains
+package tenancy
 
 import (
 	"testing"
-
-	laravel "go.laravel.com"
-	"go.laravel.com/laraveltest"
 
 	"halogenhq.dev/halogen"
 	"halogenhq.dev/halogen/form"
@@ -23,11 +20,8 @@ import (
 // publisher serves both of its panels from one host, so the reference app
 // places no panel domain.
 
-// masthead is the fixture panel's page under each title.
-type masthead struct{}
-
-// pressDesk returns the fixture panel.
-func pressDesk() *halogen.Panel[models.User] {
+// hostedPressDesk returns the fixture panel.
+func hostedPressDesk() *halogen.Panel[models.User] {
 	return halogen.NewPanel("press", policies.ViewPanel()).Renderer(react.New()).
 		Path("/desk").
 		Domain("press.example.test").
@@ -37,15 +31,8 @@ func pressDesk() *halogen.Panel[models.User] {
 			Form(func(*masthead) *form.Form { return form.New() }))
 }
 
-// withPanel returns an option that adds panel to The Forge.
-func withPanel(panel *halogen.Panel[models.User]) laraveltest.Option {
-	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
-		options.Packages = append(options.Packages, panel)
-	})
-}
-
 func TestAPanelOnAHostOfItsOwnAnswersThereAndItsTitlesOnTheirs(t *testing.T) {
-	client := tests.New(t, withPanel(pressDesk()))
+	client := tests.New(t, withPanel(hostedPressDesk()))
 	guest := client.Client.NewBrowser().WithoutRedirects()
 
 	guest.Get("http://press.example.test/desk/login").AssertOK().AssertProp("panel.path", "/desk")

@@ -1,8 +1,4 @@
-// Package portal tests the contributors' portal at /write: its way in
-// through the magazine's login page, a writer's drafts under the title they
-// write for, its languages and its words, and the draft that goes to the
-// editors from its edit page.
-package portal
+package tenancy
 
 import (
 	"context"

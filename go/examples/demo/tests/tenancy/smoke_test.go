@@ -1,7 +1,4 @@
-// Package smoke walks each resource of The Forge in Go through its list,
-// pages and writes, as the staff who run it, and refuses it to the staff
-// whom its policy keeps out of it.
-package smoke
+package tenancy
 
 import (
 	"context"
@@ -17,17 +14,6 @@ import (
 	"demo/models"
 	"demo/tests"
 )
-
-// staff returns the seeded staff member who first took role.
-func staff(t *testing.T, client *laraveltest.Client, role models.Role) *models.User {
-	t.Helper()
-	user, err := model.Query[models.User]().WhereEq("role", role).OrderBy("id").First(client.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return &user
-}
 
 // forge returns The Forge, the title whose panel the staff open first.
 func forge(t *testing.T, client *laraveltest.Client) models.Publication {

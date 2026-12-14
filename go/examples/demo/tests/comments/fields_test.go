@@ -1,7 +1,4 @@
-// Package fields tests builders over The Forge's tables and seed that its
-// panels place in a later wave, or that the magazine has no place for, on
-// fixture resources of a panel of their own.
-package fields
+package comments
 
 import (
 	"context"
