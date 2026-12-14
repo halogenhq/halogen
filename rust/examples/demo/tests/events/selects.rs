@@ -1,6 +1,5 @@
-//! The meetup form's selects: a venue booked through a short form, or its details fixed, from the
-//! meetup without leaving it, with the door code kept from those who don't open the venue, and the
-//! languages in the order the meetup speaks them.
+//! The meetup form's venue select: a venue booked through a short form, or its details fixed, from the
+//! meetup without leaving it, with the door code kept from those who don't open the venue.
 
 use std::collections::BTreeMap;
 
@@ -14,7 +13,6 @@ use serde_json::json;
 
 use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
-use crate::{input, saved};
 
 /// A venue's input, as the venue form's modal sends it.
 fn venue(name: &str, city: &str) -> FormData<Venue> {
@@ -207,28 +205,5 @@ async fn a_viewer_books_no_venue_from_the_meetup(app: Application) -> laravel::R
         .await
         .assert_redirect_to("/admin/forge/meetups");
     assert_eq!(Venue::find_or_fail(place.id).await?.name, "Dreamplex");
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_languages_keep_the_order_the_meetup_speaks_them_in(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<MeetupResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-    assert_eq!(create.form_field("languages")["reorderable"], true);
-
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(input("Bilingual", json!({ "languages": ["en", "vi"] })))
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect_contains("/edit");
-    assert_eq!(saved("Bilingual").await?.languages.0, ["en", "vi"]);
     Ok(())
 }

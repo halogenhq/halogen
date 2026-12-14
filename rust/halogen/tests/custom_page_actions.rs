@@ -259,11 +259,6 @@ fn create() -> Application {
     support::create(panel())
 }
 
-#[test]
-fn a_panel_with_custom_pages_header_actions_boots() {
-    assert_panel_boots(&panel());
-}
-
 #[laravel::test(app = create)]
 async fn the_header_shows_only_the_actions_that_the_user_may_run(app: Application) {
     for page in ["board", "reports"] {

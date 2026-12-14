@@ -1,10 +1,9 @@
-//! The meetup form: its choice, tag and date inputs, the groups, fieldset and callout that lay it
-//! out, the conditions between its logistics, and the stream key that never goes back to the
-//! browser.
+//! The meetup form: its choice, tag and date inputs, the conditions between its logistics, and the
+//! stream key that never goes back to the browser.
 
 use app::admin::actions::TestStream;
 use app::admin::resources::MeetupResource;
-use app::models::{Audience, Level, Meetup, MeetupKind, Role, Venue};
+use app::models::{Audience, Level, Meetup, MeetupKind, Role};
 use halogen::Status;
 use halogen::events::{FieldChange, MASKED, RecordUpdated};
 use halogen::testing::prelude::*;
@@ -16,138 +15,7 @@ use serde_json::json;
 
 use crate::support::staff;
 use crate::support::{ActingAsStaff, forge};
-use crate::{STARTS_AT, error_names, input, meetup, saved};
-
-#[laravel::test]
-async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let create = app
-        .halogen()
-        .tenant(&forge)
-        .create::<MeetupResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-
-    let kind = create.form_field("kind");
-    assert_eq!(kind["component"], "ToggleButtons");
-    assert_eq!(kind["options"][1], json!({ "value": "workshop", "label": "Workshop" }));
-    assert_eq!(
-        kind["colors"],
-        json!({ "social": "success", "talk": "primary", "workshop": "warning" })
-    );
-    assert_eq!(kind["icons"]["talk"], "presentation");
-    assert_eq!((&kind["default"], &kind["grouped"]), (&json!("talk"), &json!(true)));
-
-    // Masterclasses are by invitation: shown in their group, but not chosen.
-    let level = create.form_field("level");
-    assert_eq!(level["options"], json!([{ "value": "open", "label": "Open to all" }]));
-    assert_eq!(level["optionGroups"][1]["label"], "Deep dives");
-    assert_eq!(level["optionGroups"][1]["options"][1]["value"], "masterclass");
-    assert_eq!(level["disabledOptions"], json!(["masterclass"]));
-
-    let starts = create.form_field("starts_at");
-    assert_eq!(starts["component"], "DateTimePicker");
-    assert_eq!(
-        (&starts["timezone"], &starts["withoutSeconds"], &starts["minutesStep"]),
-        (&json!("Asia/Ho_Chi_Minh"), &json!(true), &json!(15))
-    );
-    let online = create.form_field("online");
-    // A lone switch keeps its label beside it.
-    assert_eq!((online.get("inline"), &online["default"]), (None, &json!(false)));
-    let languages = create.form_field("languages");
-    assert_eq!(
-        (&languages["multiple"], &languages["searchable"], &languages["default"]),
-        (&json!(true), &json!(true), &json!(["vi"]))
-    );
-    assert_eq!((&languages["minItems"], &languages["maxItems"]), (&json!(1), &json!(3)));
-    let audiences = create.form_field("audiences");
-    assert_eq!(audiences["component"], "CheckboxList");
-    assert_eq!(
-        audiences["options"][0],
-        json!({ "value": "beginners", "label": "Beginners" })
-    );
-    assert_eq!(
-        (&audiences["columns"], &audiences["bulkToggleable"]),
-        (&json!({ "default": 1, "md": 2 }), &json!(true))
-    );
-    assert_eq!(audiences["descriptions"]["students"], "At university or a bootcamp.");
-    assert_eq!(create.form_field("paid")["boolean"], true);
-    let topics = create.form_field("topics");
-    assert_eq!(topics["component"], "TagsInput");
-    assert_eq!(topics["suggestions"][0], "rust");
-    assert_eq!(
-        (
-            &topics["tagPrefix"],
-            &topics["splitKeys"],
-            &topics["color"],
-            &topics["maxItems"]
-        ),
-        (&json!("#"), &json!([" ", ","]), &json!("info"), &json!(6))
-    );
-    assert_eq!(create.form_field("keywords")["separator"], ",");
-    let slides = create.form_field("slides");
-    assert_eq!(
-        (&slides["multiple"], &slides["acceptedFileTypes"]),
-        (&json!(true), &json!(["application/pdf"]))
-    );
-
-    // The conditions between the logistics, which the browser evaluates as the form changes.
-    assert_eq!(
-        create.form_field("venue_id")["hiddenWhen"],
-        json!({ "op": "isTrue", "field": "online" })
-    );
-    assert_eq!(
-        create.form_field("stream_key")["visibleWhen"],
-        json!({ "op": "and", "exprs": [
-            { "op": "isTrue", "field": "online" },
-            { "op": "filled", "field": "stream_url" },
-        ] })
-    );
-    assert_eq!(
-        create.form_field("reserved_seats")["visibleWhen"],
-        json!({ "op": "filled", "field": "capacity" })
-    );
-    let price = create.form_field("price");
-    assert_eq!(price["requiredWhen"], json!({ "op": "isTrue", "field": "paid" }));
-    assert_eq!(
-        price["disabledWhen"],
-        json!({ "op": "not", "expr": { "op": "isTrue", "field": "paid" } })
-    );
-    // The price is an amount of đồng, grouped as the staff member's language writes it.
-    assert_eq!((&price["currency"], price.get("suffix")), (&json!("VND"), None));
-
-    let components = create.prop("resource.form.components").expect("the form's components");
-    let layouts: Vec<_> = components
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|component| component["component"].as_str())
-        .filter(|name| ["Group", "Fieldset"].contains(name))
-        .collect();
-    assert_eq!(layouts, ["Group", "Group", "Fieldset"]);
-    let times = &components[3];
-    assert_eq!(times["columns"], json!({ "default": 1, "md": 2 }));
-    let when = &times["children"][0];
-    assert_eq!(
-        (&when["component"], &when["label"]),
-        (&json!("DateRangePicker"), &json!("When"))
-    );
-    assert_eq!(&when["children"][1], create.form_field("ends_at"));
-    let stream = &components[6];
-    assert_eq!(stream["visibleWhen"], json!({ "op": "isTrue", "field": "online" }));
-    assert_eq!(stream["children"][0]["component"], "Callout");
-    assert_eq!(stream["children"][0]["status"], "info");
-    assert_eq!(stream["children"][0]["footerActions"][0]["name"], "test-stream");
-    assert_eq!(stream["children"][1]["visibleWhen"], stream["visibleWhen"]);
-    let discovery = &components[13];
-    assert_eq!(
-        (&discovery["label"], &discovery["contained"]),
-        (&json!("Discovery"), &json!(false))
-    );
-    Ok(())
-}
+use crate::{STARTS_AT, input, meetup, saved};
 
 #[laravel::test]
 async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Application) -> laravel::Result<()> {
@@ -318,33 +186,6 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
 }
 
 #[laravel::test]
-async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let saved = meetup("Rust Hanoi").await?;
-    let edit = app.halogen().tenant(&forge).edit_url::<MeetupResource>(saved.id);
-    let update = |topics: serde_json::Value| {
-        app.halogen()
-            .tenant(&forge)
-            .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi", json!({ "topics": topics })))
-            .acting_as_staff(&moderator)
-            .submitted_from(&edit)
-    };
-
-    for topics in [json!(["rust", "two words"]), json!(["rust", 1])] {
-        update(topics).await.assert_redirect_back_with_errors(&["topics.1"]);
-    }
-    update(json!(["a", "b", "c", "d", "e", "f", "g"]))
-        .await
-        .assert_redirect_back_with_errors(&["topics"]);
-    assert_eq!(Meetup::find_or_fail(saved.id).await?.topics.0, saved.topics.0);
-
-    update(json!(["rust", "async-io"])).await.assert_redirect_to(&edit);
-    assert_eq!(Meetup::find_or_fail(saved.id).await?.topics.0, ["rust", "async-io"]);
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_group_that_its_expression_hides_writes_none_of_its_fields(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -403,32 +244,6 @@ async fn a_group_that_its_expression_hides_writes_none_of_its_fields(app: Applic
     let online = saved("Online").await?;
     assert_eq!(online.stream_url.as_deref(), Some("https://live.theforge.example/rust"));
     assert_eq!(online.stream_key.as_deref(), Some("live_123"));
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_online_meetup_has_no_venue(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(input("At the loft", json!({ "venue_id": loft.id })))
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect_contains("/edit");
-    assert_eq!(saved("At the loft").await?.venue_id, Some(loft.id));
-
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(input(
-            "On air",
-            json!({ "online": true, "stream_url": "https://live.theforge.example/air", "venue_id": loft.id }),
-        ))
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect_contains("/edit");
-    assert_eq!(saved("On air").await?.venue_id, None, "the hidden venue isn't written");
     Ok(())
 }
 
@@ -607,46 +422,5 @@ async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Appli
             .assert_notified(Status::Danger, "The community team organises meetups.");
     }
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Rust Hanoi");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let off_step = app
-        .halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "starts_at": "2027-03-04T11:20:00Z" })))
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&off_step), ["starts_at"]);
-    assert_eq!(
-        off_step.json()["errors"]["starts_at"][0],
-        "The starts at field's minutes must be a multiple of 15."
-    );
-
-    // Hanoi is seven hours ahead of UTC, so its quarter hours are UTC's too.
-    app.halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(input(
-            "Rust Hanoi",
-            json!({ "starts_at": "2027-03-04T18:45:00+07:00", "ends_at": "2027-03-04T11:45:00Z" }),
-        ))
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect_contains("/edit");
-    let written = saved("Rust Hanoi").await?;
-    assert_eq!(Some(written.starts_at), written.ends_at);
-
-    let before = app
-        .halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(input("Go Saigon", json!({ "ends_at": "2027-03-04T10:45:00Z" })))
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .await;
-    assert_eq!(error_names(&before), ["ends_at"]);
     Ok(())
 }

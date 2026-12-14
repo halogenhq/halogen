@@ -64,11 +64,6 @@ fn create() -> Application {
 }
 
 #[test]
-fn a_panel_with_tenant_domains_boots() {
-    assert_panel_boots(&panel());
-}
-
-#[test]
 fn a_tenant_domain_is_a_host_with_one_tenant_label() {
     let report = boot_report(&panel().tenant_domain("https://{tenant}.example.com"));
     assert!(

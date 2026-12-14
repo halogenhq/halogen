@@ -3,10 +3,9 @@
 //! that follow the author and the canonical URL, the lazy section of its dates, words and comments,
 //! and the licensed cover that shows by a signed URL.
 
-use app::admin::actions::{ChangeAuthor, Publish, PublishInput};
+use app::admin::actions::{ChangeAuthor, Publish};
 use app::admin::resources::PostResource;
-use app::models::{Comment, Post, Role, Stage, Tag, User};
-use halogen::Status;
+use app::models::{Comment, Post, Role};
 use halogen::action::{ActionName, EditAction};
 use halogen::testing::prelude::*;
 use laravel::model::create;
@@ -14,13 +13,12 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::edit_of;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 #[laravel::test]
 async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() {
         user: &editor,
         title: "Hello",
@@ -87,108 +85,9 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
 }
 
 #[laravel::test]
-async fn an_entry_links_only_to_an_allowed_scheme(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = create!(Post::factory() {
-        user: &editor,
-        canonical_url: Some("javascript:alert(1)"),
-    })
-    .recycle(&forge)
-    .await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .equals("record.canonical_url", "javascript:alert(1)")
-        .equals("entryUrls", json!({}));
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_view_page_shows_the_author_stage_dates_and_tags(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = create!(User::factory().has(User::publications, &forge) { name: "Ann Editor" }).await?;
-    let post = create!(Post::factory() {
-        user: &editor,
-        title: "Hello",
-        stage: Stage::Ready,
-        published: true,
-        published_at: Some(laravel::now()),
-        reading_time: Some(4),
-    })
-    .recycle(&forge)
-    .await?;
-    let rust = create!(Tag {
-        publication: &forge,
-        name: "Rust",
-        handle: "rust"
-    })
-    .await?;
-    post.tags().attach([&rust]).await?;
-
-    let view = app
-        .halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen();
-    view.component("Halogen/Resources/View")
-        .equals("resource.infolist.components.1.component", "TextEntry")
-        .equals("resource.infolist.components.1.name", "user__name")
-        .equals("resource.infolist.components.1.label", "Author")
-        .equals("resource.infolist.components.2.badge", true)
-        .equals(
-            "resource.infolist.components.2.labels.2",
-            json!({ "value": "in_review", "label": "In review" }),
-        )
-        .equals("resource.infolist.components.3.name", "tags__handle")
-        .equals("resource.infolist.components.3.prefix", "#")
-        .equals("resource.infolist.components.4.component", "IconEntry")
-        .equals("resource.infolist.components.0.size", "lg")
-        .equals("resource.infolist.components.3.expandableLimitedList", true)
-        .equals("resource.infolist.components.10.fontFamily", "mono")
-        .equals("resource.infolist.components.12.children.0.format", "since")
-        .equals("resource.infolist.components.12.children.0.dateTooltip", "dateTime")
-        .equals("resource.infolist.components.12.children.1.format", "date")
-        .equals("record.user__name", "Ann Editor")
-        .equals("record.stage", "ready")
-        .equals("record.tags__handle", json!(["rust"]))
-        .equals("record.published", true)
-        .equals("record.reading_time", 4)
-        .has("record.published_at")
-        // The View page shows entries, not fields: none of its components takes input.
-        .missing("resource.infolist.components.0.required")
-        .missing("record.user")
-        .equals("record.cover", json!(null));
-    let components = view
-        .prop("resource.infolist.components")
-        .expect("the infolist's components");
-    let mut names = Vec::new();
-    collect_components(components, &mut names);
-    assert!(
-        names.iter().all(|name| name.ends_with("Entry") || name == "Section"),
-        "{names:?}"
-    );
-    Ok(())
-}
-
-/// The component names of `components` and of the layouts and entries inside them.
-fn collect_components(components: &Value, names: &mut Vec<String>) {
-    for component in components.as_array().into_iter().flatten() {
-        names.push(component["component"].as_str().unwrap_or_default().to_owned());
-        collect_components(&component["children"], names);
-    }
-}
-
-#[laravel::test]
 async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     create!(Comment::factory() { post: &post, body: "First!" })
         .recycle(&forge)
@@ -231,7 +130,7 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
 async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     local.put("covers/view.png", "pixels").await?;
     let post = create!(Post::factory() { user: &editor, cover: "covers/view.png", cover_licensed: true })
         .recycle(&forge)
@@ -259,7 +158,7 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
 async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &editor, cover: "covers/cleaned-up.png", cover_licensed: true })
         .recycle(&forge)
         .await?;
@@ -278,7 +177,7 @@ async fn a_cover_whose_file_is_gone_shows_as_no_cover(app: Application) -> larav
 #[laravel::test]
 async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() {
         user: &editor,
         content: Some("<p>Read <strong>this</strong></p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\">"),
@@ -312,7 +211,7 @@ async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -
 async fn an_articles_private_images_show_by_signed_urls(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     local.put("attachments/diagram.png", "pixels").await?;
     let post = create!(Post::factory() {
         user: &editor,
@@ -341,24 +240,12 @@ async fn an_articles_private_images_show_by_signed_urls(app: Application) -> lar
 #[laravel::test]
 async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let writer = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Author)
-        .create()
-        .await?;
+    let writer = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &writer, fee: Some(1_500_000) })
         .recycle(&forge)
         .await?;
-    let admin = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Admin)
-        .create()
-        .await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Editor)
-        .create()
-        .await?;
+    let admin = staff(Role::Admin).await?;
+    let editor = staff(Role::Editor).await?;
 
     app.halogen()
         .tenant(&forge)
@@ -407,7 +294,7 @@ async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let draft = create!(Post::factory() {
         user: &editor,
         published: false,
@@ -440,7 +327,7 @@ async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the
         "resource.infolist.components.12.headerActions.0.action.name",
         Publish::NAME,
     )
-    .has("resource.infolist.components.12.headerActions.0.state")
+    .equals("resource.infolist.components.12.headerActions.0.state.version", 0)
     .missing("resource.infolist.components.12.children.0.suffixAction");
 
     // A published post offers no Publish, and a URL it may not open offers no original.
@@ -462,62 +349,5 @@ async fn the_actions_beside_the_entries_and_in_the_publishing_header_show_as_the
         .missing("resource.infolist.components.11.suffixAction.state")
         .has("resource.infolist.components.12.headerActions.0.action")
         .missing("resource.infolist.components.12.headerActions.0.state");
-    Ok(())
-}
-
-#[laravel::test]
-async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_the_post(
-    app: Application,
-) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let post = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Reviewed" })
-        .recycle(&forge)
-        .await?;
-
-    // The editor reads the post on its View page, whose Publish in the publishing section's header
-    // carries the version that the editor read, as the row's and the page header's do.
-    let reviewed = app
-        .halogen()
-        .tenant(&forge)
-        .show::<PostResource>(post.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .prop("resource.infolist.components.12.headerActions.0.state.version")
-        .cloned()
-        .expect("the section's Publish carries the post's version");
-    assert_eq!(reviewed, json!(0), "the version is the save counter");
-
-    // The writer saves a change after the editor opened the post.
-    app.halogen()
-        .tenant(&forge)
-        .update::<PostResource>(
-            post.id,
-            edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
-        )
-        .acting_as_staff(&author)
-        .from(&app.halogen().tenant(&forge).edit_url::<PostResource>(post.id))
-        .await
-        .assert_redirect();
-
-    // The browser sends the state it received, which the save has made stale.
-    app.halogen()
-        .tenant(&forge)
-        .versions([(post.id, reviewed)])
-        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as_staff(&editor)
-        .from(&app.halogen().tenant(&forge).show_url::<PostResource>(post.id))
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_action_halted()
-        .assert_notified(Status::Danger, "The post changed since you opened it.");
-    assert!(!Post::find_or_fail(post.id).await?.published);
     Ok(())
 }

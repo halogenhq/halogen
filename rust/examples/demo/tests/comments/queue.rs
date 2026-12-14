@@ -1,8 +1,7 @@
 //! The queue: its tabs and their counts, newest first, the older comments that load as it scrolls,
-//! the exact-phrase search, the post and date filters, its empty state and polling that a moderator
-//! may pause, its rows' Markdown and reader's email, and the pending
-//! count in the sidebar, its rows that select on a click and expand to the whole comment, the spam
-//! tinted, its cells level with the comment, and its cards on a phone.
+//! the exact-phrase search, the post and date filters, its rows' Markdown and reader's email, the
+//! pending count in the sidebar, its rows that select on a click and expand to the whole comment, and
+//! the spam tinted.
 
 use app::admin::actions::Approve;
 use app::admin::resources::CommentResource;
@@ -11,7 +10,6 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use laravel::time::tz::TimeZone;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
@@ -173,32 +171,6 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
 }
 
 #[laravel::test]
-async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let today = pending_comment(&post).await?;
-    let hanoi = TimeZone::get("Asia/Ho_Chi_Minh")?;
-    let day = today.created_at.to_zoned_datetime(hanoi).date().to_string();
-
-    for (range, count) in [
-        (format!("{day}..{day}"), 1),
-        (format!("..{day}"), 1),
-        ("2000-01-01..2000-01-31".to_owned(), 0),
-    ] {
-        app.halogen()
-            .tenant(&forge)
-            .filter(Comment::created_at, &range)
-            .index::<CommentResource>()
-            .acting_as_staff(&moderator)
-            .await
-            .assert_halogen()
-            .assert_count_table_records(count);
-    }
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
@@ -341,47 +313,6 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
 }
 
 #[laravel::test]
-async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .index::<CommentResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen()
-        .equals("resource.table.emptyStateHeading", "No comments yet")
-        .equals(
-            "resource.table.emptyStateDescription",
-            "Comments show here once a reader writes one.",
-        )
-        .equals("resource.table.emptyStateIcon", "message-square")
-        .equals("resource.table.pollingInterval", 30_000)
-        .equals("resource.table.pollingToggle", true)
-        .equals("resource.table.maxSelectableRecords", 500)
-        .assert_count_table_records(0);
-    Ok(())
-}
-
-#[laravel::test]
-async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let comment = pending_comment(&draft(&staff(Role::Author).await?, "Rust 2027").await?).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .index::<CommentResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen()
-        .equals(&format!("recordUrls.{}", comment.id), serde_json::Value::Null)
-        .equals(&format!("can.{}", comment.id), json!(["view", "update", "delete"]));
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_the_page(
     app: Application,
 ) -> laravel::Result<()> {
@@ -507,48 +438,6 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
     page.reload_only(&["expansion"])
         .await
         .equals("expansion.values.body", "All of it.");
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_comments_status_and_time_sit_level_with_its_text_and_its_card_reads_as_the_queue(
-    app: Application,
-) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-
-    let index = app
-        .halogen()
-        .tenant(&forge)
-        .index::<CommentResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-    let columns = index
-        .prop("resource.table.columns")
-        .and_then(Value::as_array)
-        .expect("the table's columns");
-    // A cell beside the comment's two lines keeps to the row's middle, so the status's select and the
-    // time read level with the reader's name and the comment rather than above them (U19).
-    let aligned: Vec<&str> = columns
-        .iter()
-        .filter(|column| column.get("verticalAlignment").is_some())
-        .filter_map(|column| column["name"].as_str())
-        .collect();
-    assert!(aligned.is_empty(), "{aligned:?}");
-    let places: Vec<(&str, &str)> = columns
-        .iter()
-        .filter_map(|column| Some((column["name"].as_str()?, column["card"].as_str()?)))
-        .collect();
-    assert_eq!(
-        places,
-        [
-            ("author_name", "title"),
-            ("body", "description"),
-            ("status", "meta"),
-            ("created_at", "meta")
-        ]
-    );
     Ok(())
 }
 

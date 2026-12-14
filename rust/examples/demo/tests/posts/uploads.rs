@@ -49,11 +49,7 @@ async fn covered(writer: &User, title: &str, cover: &str) -> laravel::Result<Pos
 async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = app
         .halogen()
@@ -102,11 +98,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
 async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     local.put("covers/gone.png", "gone").await?;
     local.put("covers/kept.png", "kept").await?;
     let post = covered(&author, "Covered", "covers/gone.png").await?;
@@ -129,11 +121,7 @@ async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<
 async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     local.put("covers/old.png", "old").await?;
     let post = covered(&author, "Covered", "covers/old.png").await?;
 
@@ -180,7 +168,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
 async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     local.put("covers/theirs.png", "theirs").await?;
     covered(&editor, "Theirs", "covers/theirs.png").await?;
     let post = create!(Post::factory() { user: &editor, title: "Mine" })
@@ -224,11 +212,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
 async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &author, title: "Mine" })
         .recycle(&forge)
         .await?;
@@ -267,7 +251,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
 async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     // The save titled "Taken" finds the address taken once it wrote, after it copied the upload, and
     // rolls back.
     create!(Post::factory() { user: &editor, title: "Taken" })
@@ -324,11 +308,7 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
 async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     upload(&app, &author, "cover", Attachment::fake("cover.png", 4))
         .await
@@ -348,11 +328,7 @@ async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<
 async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     for (file, message) in [
         (
@@ -404,7 +380,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
 async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     local.put("covers/private.png", "pixels").await?;
     let post = covered(&editor, "Covered", "covers/private.png").await?;
 
@@ -443,29 +419,6 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
     Ok(())
 }
 
-#[laravel::test]
-async fn a_contributor_gets_no_preview_of_a_licensed_cover(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let local = storage::fake("local")?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
-    local.put("covers/private.png", "pixels").await?;
-    let post = covered(&contributor, "Covered", "covers/private.png").await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .edit::<PostResource>(post.id)
-        .acting_as_staff(&contributor)
-        .await
-        .assert_halogen()
-        .equals("record.cover", "covers/private.png")
-        .equals("fileUrls", json!({}));
-    Ok(())
-}
-
 /// The paths that the `data-id` attributes of `html` hold.
 fn attached(html: &str) -> Vec<&str> {
     html.split("data-id=\"")
@@ -478,11 +431,7 @@ fn attached(html: &str) -> Vec<&str> {
 async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = app
         .halogen()

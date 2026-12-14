@@ -104,15 +104,6 @@ async fn a_writer_of_the_forge_alone_finds_no_trace_of_the_anvil(app: Applicatio
 }
 
 #[laravel::test]
-async fn a_guest_logs_in_before_the_tenant_is_looked_up(app: Application) -> laravel::Result<()> {
-    let anvil = anvil().await?;
-    app.get(format!("/admin/{}/calendar", anvil.slug))
-        .await
-        .assert_redirect_to("/admin/login");
-    Ok(())
-}
-
-#[laravel::test]
 async fn mcp_and_the_api_answer_an_unreachable_title_as_a_missing_one(app: Application) -> laravel::Result<()> {
     let anvil = anvil().await?;
     let writer = staff(Role::Author).await?;

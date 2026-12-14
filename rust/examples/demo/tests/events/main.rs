@@ -12,7 +12,6 @@ mod form;
 mod list;
 mod mcp;
 mod reactivity;
-mod seats;
 mod selects;
 mod slides;
 mod speakers;

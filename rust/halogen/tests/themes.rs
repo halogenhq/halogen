@@ -3,7 +3,6 @@
 //! last, takes the theme's density unless it sets one, and fails to boot on a theme that loads what it can't serve.
 
 use halogen::csp::Directive;
-use halogen::testing::assert_panel_boots;
 use halogen::testing::prelude::*;
 use halogen::{Colors, Density, Panel, Theme, any_user};
 use laravel::embed::Embedded;
@@ -58,11 +57,6 @@ fn create() -> Application {
 
 fn comfortable() -> Application {
     support::create(panel().density(Density::Comfortable))
-}
-
-#[test]
-fn a_panel_with_a_theme_preset_boots() {
-    assert_panel_boots(&panel());
 }
 
 #[laravel::test(app = create)]

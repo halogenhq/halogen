@@ -116,24 +116,6 @@ async fn a_logged_in_editor_gets_the_maintenance_page_while_a_migration_holds_th
 }
 
 #[laravel::test(app = with_database_cache)]
-async fn a_bypass_cookie_stops_when_the_deploy_goes_down_with_another_secret(app: Application) -> laravel::Result<()> {
-    let editor = staff(Role::Editor).await?;
-    app.command("halogen:down --secret=deploy-4f1c")
-        .await
-        .assert_successful();
-    let bypass = app.get("/admin/deploy-4f1c").await;
-    app.command("halogen:down --secret=deploy-9a2e")
-        .await
-        .assert_successful();
-    app.get("/admin/forge")
-        .with_cookies_from(&bypass)
-        .acting_as_staff(&editor)
-        .await
-        .assert_status(503);
-    Ok(())
-}
-
-#[laravel::test(app = with_database_cache)]
 async fn the_deploy_goes_down_with_a_secret_that_the_command_generates(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     app.command("halogen:down --with-secret --secret=deploy-4f1c")

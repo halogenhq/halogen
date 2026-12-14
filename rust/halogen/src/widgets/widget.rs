@@ -977,3 +977,32 @@ pub(crate) async fn resource_props<U: PanelUser>(
         .with("headerWidgets", header)
         .with("footerWidgets", footer))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::FixtureUser;
+    use crate::widgets::{Stat, StatsOverviewWidget};
+
+    struct Uptime;
+
+    impl WidgetName for Uptime {
+        const NAME: &'static str = "uptime";
+    }
+
+    impl Widget for Uptime {
+        type User = FixtureUser;
+        type Filters = ();
+        type Content = StatsOverviewWidget;
+
+        async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+            Ok(StatsOverviewWidget::new([Stat::new("Uptime", "99.9%")]))
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "`without::<W>()` leaves out a widget of the panel's home dashboard")]
+    fn a_resources_widgets_leave_out_none_of_the_panels() {
+        let _ = Widgets::<FixtureUser>::new().without::<Uptime>().into_vec();
+    }
+}

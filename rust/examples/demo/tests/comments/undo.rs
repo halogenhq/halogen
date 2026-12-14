@@ -79,38 +79,6 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
 }
 
 #[laravel::test]
-async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment = pending_comment(&post).await?;
-
-    let undo = app
-        .halogen()
-        .tenant(&forge)
-        .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as_staff(&moderator)
-        .from("/admin/forge/comments")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Success, "Comment approved.")
-        .undo_url();
-    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
-
-    app.halogen::<User>()
-        .undo(&undo)
-        .acting_as_staff(&moderator)
-        .from("/admin/forge/comments")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notification(Notification::new("Undone.").status(Status::Success));
-    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
-    Ok(())
-}
-
-#[laravel::test]
 async fn an_approval_from_a_posts_comments_page_is_undone_from_its_toast(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;

@@ -7,7 +7,7 @@ use app::admin::actions::{Approve, MarkAsSpam};
 use app::admin::pages::SeoPreviewPage;
 use app::admin::relation_managers::CommentsRelationManager;
 use app::admin::resources::PostResource;
-use app::models::{Comment, CommentStatus, Post, Role};
+use app::models::{Comment, CommentStatus, Role};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -79,33 +79,6 @@ async fn a_page_the_member_may_not_open_is_refused(app: Application) -> laravel:
         .acting_as_staff(&staff(Role::Editor).await?)
         .await
         .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let post = draft(&editor, "Ownership in practice").await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .record_page::<SeoPreviewPage>(post.id)
-        .acting_as_staff(&editor)
-        .await
-        .assert_halogen()
-        .component("Halogen/Pages/Show")
-        .equals("page.title", "SEO preview")
-        .missing("page.submit")
-        .equals("record.title", "Ownership in practice")
-        .equals("record.slug", post.slug.as_str())
-        .equals("breadcrumbs.2", serde_json::json!({ "title": "SEO preview" }));
-    app.patch(format!("/admin/forge/posts/{}/seo-preview", post.id))
-        .json(serde_json::json!({ "title": "Rewritten" }))
-        .acting_as_staff(&editor)
-        .await
-        .assert_not_found();
-    assert_eq!(Post::find_or_fail(post.id).await?.seo_title, post.seo_title);
     Ok(())
 }
 

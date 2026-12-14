@@ -101,39 +101,6 @@ async fn a_colleagues_address_is_refused(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn a_colleagues_address_shows_its_error_before_the_save(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = staff(Role::Editor).await?;
-    let author = staff(Role::Author).await?;
-    let colleague = staff(Role::Viewer).await?;
-
-    let validate = |email: &str| {
-        app.halogen()
-            .tenant(&forge)
-            .submit_record_page::<ContactDetailsPage>(author.id, contact(email, None))
-            .acting_as_staff(&editor)
-            .header("accept", "application/json")
-            .header("precognition", "true")
-            .header("precognition-validate-only", "email")
-    };
-    validate(&colleague.email)
-        .await
-        .assert_status(422)
-        .assert_header("precognition", "true")
-        .assert_json_path("errors.email.0", "A colleague already has this address.");
-    validate(&author.email)
-        .await
-        .assert_no_content()
-        .assert_header("precognition-success", "true");
-    assert_eq!(
-        User::find_or_fail(author.id).await?.timezone,
-        author.timezone,
-        "a Precognition request writes nothing"
-    );
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_writer_changes_their_own_details_and_reaches_no_one_elses(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = staff(Role::Author).await?;

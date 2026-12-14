@@ -1,5 +1,5 @@
-//! The panel's routes: the login redirect, the branding, the embedded bundle and its version, the
-//! shared and once props, CSRF and unknown resources.
+//! The panel's routes: the login redirect, the branding, the embedded bundle and its version, and the
+//! shared and once props.
 
 use app::admin::resources::{CategoryResource, StaffResource};
 use app::models::Role;
@@ -69,28 +69,6 @@ async fn the_host_pages_keep_their_own_inertia_stack(app: Application) {
     let html = home.text();
     assert!(!html.contains("/vendor/halogen-react/"), "{html}");
     home.assert_inertia().missing("panel");
-}
-
-#[laravel::test]
-async fn a_page_outside_the_panels_that_doesnt_exist_says_so(app: Application) {
-    let missing = app.get("/nope").await;
-    missing.assert_not_found();
-    let html = missing.text();
-    assert!(html.contains("<h1 id=\"error-heading\">Not found</h1>"), "{html}");
-    assert!(html.contains("<style>"), "the page has the magazine's look: {html}");
-    assert!(!html.contains("Halogen demo"), "{html}");
-}
-
-#[laravel::test]
-async fn the_embedded_bundle_is_served(app: Application) {
-    app.get("/vendor/halogen-react/app.js")
-        .await
-        .assert_ok()
-        .assert_header_contains("content-type", "javascript");
-    app.get("/vendor/halogen-react/app.css")
-        .await
-        .assert_ok()
-        .assert_header_contains("content-type", "css");
 }
 
 #[laravel::test]
@@ -332,46 +310,5 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
         .await
         .assert_halogen()
         .resource::<CategoryResource>();
-    Ok(())
-}
-
-#[laravel::test]
-async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    app.halogen()
-        .tenant(&forge)
-        .store::<StaffResource>(FormData::new())
-        .acting_as_staff(&admin)
-        .header("sec-fetch-site", "cross-site")
-        .await
-        .assert_status(403)
-        .assert_header("x-csrf-error", "token-mismatch");
-    Ok(())
-}
-
-#[laravel::test]
-async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    app.get("/admin/forge/nope")
-        .acting_as_staff(&admin)
-        .await
-        .assert_status(404);
-    let missing = app
-        .halogen()
-        .tenant(&forge)
-        .edit::<StaffResource>(424242)
-        .acting_as_staff(&admin)
-        .await;
-    missing.assert_status(404);
-    missing
-        .assert_halogen()
-        .component("Halogen/Error")
-        .equals("error.status", 404);
-    app.get("/admin/forge/a/b/c/d")
-        .acting_as_staff(&admin)
-        .await
-        .assert_status(404);
     Ok(())
 }

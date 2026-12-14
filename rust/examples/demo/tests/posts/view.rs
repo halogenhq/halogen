@@ -2,9 +2,9 @@
 //! the author through the staff list, which moderators may not open, and the tags and comments
 //! through theirs. The fixture below is a resource whose own query loads the author.
 
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::resources::{PostResource, StaffResource};
-use app::models::{Comment, Post, PostPolicy, Tag, User};
+use app::models::{Comment, Post, PostPolicy, Role, Tag, User};
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Section, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -18,11 +18,7 @@ use laravel::testing::prelude::*;
 async fn a_moderator_sees_the_tags_and_comments_of_a_post_but_not_its_author(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let author = create!(User::factory().has(User::publications, &forge).author() { name: "Ann Author" }).await?;
-    let moderator = User::factory()
-        .has(User::publications, &forge)
-        .moderator()
-        .create()
-        .await?;
+    let moderator = staff(Role::Moderator).await?;
     let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -104,12 +100,8 @@ async fn an_author_that_the_query_loads_stays_hidden_from_a_moderator(_app: Appl
         email: "ann@example.com"
     })
     .await?;
-    let moderator = User::factory()
-        .has(User::publications, &forge)
-        .moderator()
-        .create()
-        .await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let (posts, staff) = (EagerPostResource::new(), StaffResource::new());
     let related: [(&str, &dyn Resource<User>); 1] = [("user", &staff)];

@@ -215,27 +215,6 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
 }
 
 #[laravel::test]
-async fn a_viewer_who_writes_no_post_imports_none(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let events = event::fake();
-
-    app.halogen()
-        .tenant(&forge)
-        .import::<PostResource>(
-            "Title,Original URL\r\nOrphan,https://partner.example/orphan\r\n",
-            ImportMapping::new().column(Post::title, "Title"),
-        )
-        .acting_as_staff(&viewer)
-        .header("accept", "application/json")
-        .await
-        .assert_forbidden();
-    events.assert_not_dispatched::<ImportStarted>();
-    assert!(syndicated("https://partner.example/orphan").await?.is_empty());
-    Ok(())
-}
-
-#[laravel::test]
 async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;

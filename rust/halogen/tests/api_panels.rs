@@ -1,7 +1,7 @@
 //! The panel's HTTP API and a panel without UI (P59 T59.1, T59.5), on a resource whose records no
-//! test reads and an in-memory table of personal access tokens: what the panel serves without pages, its challenge to a
-//! script without a credential, its problems, its limits, the boot's refusals, and its OpenAPI
-//! document, validated as OpenAPI 3.1.
+//! test reads and an in-memory table of personal access tokens: what the panel serves without pages,
+//! its problems, its limits, the boot's refusals, and its OpenAPI document, validated as OpenAPI 3.1.
+//! The challenge to a script without a credential is the HTTP case `api/unauthenticated.json`.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -241,12 +241,6 @@ fn beside_pages_app() -> Application {
 }
 
 #[test]
-fn a_panel_without_ui_boots_with_its_api_alone() {
-    assert_panel_boots(&api_only());
-    assert_panel_boots(&beside_pages());
-}
-
-#[test]
 fn a_panel_without_ui_boots_with_its_mcp_server_alone() {
     assert_panel_boots(
         &Panel::new(any_user::<User>)
@@ -328,53 +322,6 @@ async fn a_panel_without_ui_routes_no_page_login_or_asset(app: Application) {
     }
     app.get("/admin/login").await.assert_status(404);
     app.get("/admin").await.assert_status(404);
-}
-
-#[laravel::test(app = api_only_app)]
-async fn a_script_without_a_credential_gets_a_challenge_never_the_login_page(app: Application) {
-    for method in [laravel::http::Method::GET, laravel::http::Method::POST] {
-        let response = app
-            .request(method, "/admin/api/books")
-            .header("accept", "text/html")
-            .await;
-        response.assert_problem_status(401).assert_header(
-            "www-authenticate",
-            "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/api\", \
-                 scope=\"read\"",
-        );
-        assert_eq!(
-            response.json(),
-            json!({
-                "title": "Unauthorized",
-                "status": 401,
-                "detail": "Send a personal access token in an `Authorization: Bearer` header.",
-            })
-        );
-    }
-    app.get("/admin/api/books")
-        .token("halogen_not-a-token")
-        .await
-        .assert_problem_status(401)
-        .assert_header_contains("www-authenticate", "error=\"invalid_token\"");
-}
-
-#[laravel::test(app = beside_pages_app)]
-async fn an_api_beside_the_pages_challenges_a_guest_rather_than_redirecting(app: Application) {
-    app.get("/admin/api/x")
-        .header("accept", "text/html")
-        .await
-        .assert_problem_status(401);
-    app.get("/admin/books").await.assert_redirect_to("/admin/login");
-}
-
-#[laravel::test(app = api_only_app)]
-async fn the_protected_resource_s_metadata_names_the_api_and_no_authorization_server(app: Application) {
-    let metadata = app.get("/.well-known/oauth-protected-resource/admin/api").await;
-    metadata.assert_ok();
-    let metadata = metadata.json();
-    assert_eq!(metadata["resource"], "http://localhost/admin/api");
-    assert_eq!(metadata["authorization_servers"], json!([]));
-    assert_eq!(metadata["bearer_methods_supported"], json!(["header"]));
 }
 
 #[laravel::test(app = api_only_app)]

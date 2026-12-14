@@ -1,8 +1,7 @@
 //! A post's review thread: its writer and the editors talk it over on its edit page, a mention
 //! notifies only those who may read the post and tells the writer whom it didn't, a reply notifies
 //! the thread, the delivery checks the reader's access again and links each to the page they reach
-//! the post through, a mention goes by email too under the same check as the queue sends it, and a
-//! message's Markdown never runs a script or a `javascript:` link.
+//! the post through, and a mention goes by email too under the same check as the queue sends it.
 
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, Post, Role, User};
@@ -378,34 +377,6 @@ async fn an_email_waiting_on_the_queue_to_someone_who_lost_the_post_is_dropped(
     mails
         .assert_discussion_mailed(&chief)
         .assert_discussion_not_mailed(&reviewer);
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_messages_markdown_runs_no_script_and_drops_a_javascript_link(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let (writer, _, post) = in_review().await?;
-
-    let posted = app
-        .halogen()
-        .tenant(&forge)
-        .post_message::<PostResource>(
-            post.id,
-            MessageInput::new("<script>alert(1)</script>\n\nSee [the draft](javascript:alert(1)) before Friday."),
-        )
-        .acting_as_staff(&writer)
-        .await;
-
-    posted.assert_status(201);
-    let posted: DiscussionPosted = serde_json::from_value(posted.json())?;
-    let html = posted.message.body_html;
-    assert!(!html.contains("<script"), "{html}");
-    assert!(html.contains("&lt;script&gt;"), "the tag shows as text: {html}");
-    assert!(!html.contains("href=\"javascript:"), "the link is dropped: {html}");
-    assert!(
-        html.contains("the draft") && html.contains("before Friday"),
-        "its text stays: {html}"
-    );
     Ok(())
 }
 

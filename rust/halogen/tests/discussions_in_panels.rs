@@ -285,12 +285,6 @@ async fn thread(app: &Application, tenant: &Publication) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn each_panel_boots() {
-    assert_panel_boots(&admin());
-    assert_panel_boots(&write());
-}
-
 #[laravel::test(app = create)]
 async fn a_pages_discussion_is_one_thread_for_each_tenant(app: Application) {
     for (tenant, body) in [

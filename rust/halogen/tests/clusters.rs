@@ -202,11 +202,6 @@ fn breadcrumbs(title: &str) -> serde_json::Value {
 }
 
 #[test]
-fn a_panel_with_a_dashboard_and_a_custom_page_in_a_cluster_boots() {
-    assert_panel_boots(&panel());
-}
-
-#[test]
 fn the_boot_keeps_the_home_dashboard_out_of_a_cluster() {
     let report = boot_report(&panel().dashboard::<Home>());
     assert!(

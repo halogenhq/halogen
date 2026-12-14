@@ -4,7 +4,7 @@
 //! sorts, filters or sums, an admin's included.
 
 use app::admin::resources::PostResource;
-use app::models::{Category, Post, Role, User};
+use app::models::{Category, Post, Role};
 use halogen::ai::Scope;
 use halogen::testing::prelude::*;
 use laravel::http::Method;
@@ -36,7 +36,7 @@ async fn the_weekly_digest_lists_the_published_posts_by_section_without_their_fe
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let admin = staff(Role::Admin).await?;
     let (news, reviews) = (section("News").await?, section("Reviews").await?);
     published("Rust 1.92 lands", &news, 2_000_000).await?;
     published("A week with Zed", &reviews, 3_000_000).await?;
@@ -76,7 +76,7 @@ async fn the_weekly_digest_lists_the_published_posts_by_section_without_their_fe
 #[laravel::test]
 async fn a_script_can_t_sort_filter_or_group_posts_by_their_fees(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let admin = User::factory().has(User::publications, &forge).admin().create().await?;
+    let admin = staff(Role::Admin).await?;
     let api = app.halogen().tenant(&forge).api(&admin);
 
     for query in ["sort=fee", "filter%5Bfee%5D=100", "group=fee", "read=archive"] {

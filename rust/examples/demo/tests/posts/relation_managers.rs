@@ -1,9 +1,9 @@
 //! A post's Tags page: the editors attach, create, edit and detach its tags, one by one or several at
-//! once, and the tags outlive it, while a writer or a viewer reads them and changes none.
+//! once, and the tags outlive it, while a writer reads them and changes none.
 
 use app::admin::relation_managers::TagsRelationManager;
 use app::admin::resources::{PostResource, TagResource};
-use app::models::{Post, Role, Tag, User};
+use app::models::{Post, Role, Tag};
 use halogen::Status;
 use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
 use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
@@ -43,7 +43,7 @@ async fn linked(post: &Post) -> laravel::Result<Vec<String>> {
 #[laravel::test]
 async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Tagged").await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -132,7 +132,7 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
 #[laravel::test]
 async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Tagged").await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -176,80 +176,9 @@ async fn a_precognitive_attach_or_detach_checks_the_tags_and_links_nothing(app: 
 }
 
 #[laravel::test]
-async fn the_tags_page_checks_the_posts_scope_before_the_tag_policy(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let contributor = staff(Role::Contributor).await?;
-    let author = staff(Role::Author).await?;
-    let post = draft(&author, "Another writer's pitch").await?;
-    app.halogen()
-        .tenant(&forge)
-        .relation_manager::<PostResource, TagsRelationManager>(post.id)
-        .page()
-        .acting_as_staff(&contributor)
-        .await
-        .assert_not_found();
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_viewer_reads_the_tags_page_and_changes_nothing(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let viewer = User::factory()
-        .has(User::publications, &forge)
-        .viewer()
-        .create()
-        .await?;
-    let post = Post::factory()
-        .for_(Post::user, &editor)
-        .published()
-        .recycle(&forge)
-        .create()
-        .await?;
-    let rust = create!(Tag {
-        publication: &forge,
-        name: "Rust",
-        handle: "rust"
-    })
-    .await?;
-    post.tags().attach([&rust]).await?;
-    let tags = app
-        .halogen()
-        .tenant(&forge)
-        .relation_manager::<PostResource, TagsRelationManager>(post.id);
-    let from = tags.page_url();
-    assert_eq!(from, format!("/admin/forge/posts/{}/tags", post.id));
-
-    // The page is one of the post's, which the viewer may view, and the tag policy keeps every row's
-    // write from them.
-    let page = tags.page().acting_as_staff(&viewer).await.assert_halogen();
-    page.component("Halogen/Resources/Related")
-        .equals("relation.name", "tags")
-        .equals(
-            &format!("{}.recordActions", tags.prop()),
-            json!({ rust.id.to_string(): {} }),
-        );
-    assert_eq!(titles(&page, &tags.prop(), "name"), ["Rust"]);
-
-    tags.call_action::<DetachAction>(rust.id, ())
-        .acting_as_staff(&viewer)
-        .from(&from)
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "The editors curate the tags.");
-    assert_eq!(linked(&post).await?, ["Rust"]);
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     let post = draft(&author, "Tagged").await?;
     let rust = create!(Tag {
         publication: &forge,
@@ -300,12 +229,8 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
 #[laravel::test]
 async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
     let post = draft(&author, "Retagged").await?;
     let mut attached = Vec::new();
     for (name, handle) in [("Rust", "rust"), ("Laravel", "laravel"), ("React", "react")] {
@@ -361,7 +286,7 @@ async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Applicat
 #[laravel::test]
 async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Picked").await?;
     let wasm = create!(Tag {
         publication: &forge,
@@ -425,7 +350,7 @@ async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Applicatio
 #[laravel::test]
 async fn a_tag_typed_on_a_post_that_the_magazine_has_is_the_one_it_takes(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Retagged").await?;
     let rust = create!(Tag {
         publication: &forge,

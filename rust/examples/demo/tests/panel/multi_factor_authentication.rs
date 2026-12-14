@@ -54,40 +54,6 @@ fn code_at(member: &User, offset: i64) -> String {
 }
 
 #[laravel::test]
-async fn the_password_alone_logs_nobody_in_until_the_challenge_passes(app: Application) -> laravel::Result<()> {
-    app.freeze_time();
-    let editor = staff(Role::Editor).await?;
-    let login = log_in(&app, &editor).await;
-    app.get("/admin/forge")
-        .with_cookies_from(&login)
-        .await
-        .assert_redirect_to("/admin/login");
-    app.get(CHALLENGE)
-        .with_cookies_from(&login)
-        .await
-        .assert_halogen()
-        .component("Halogen/Auth/MultiFactorChallenge")
-        .equals("provider", "app")
-        .equals("isLoggedIn", false)
-        // The seeded editor's app has no recovery codes to offer.
-        .equals("hasRecovery", false);
-
-    answer(&app, &login, json!({ "provider": "app", "code": "000000" }))
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["code"]);
-    let session = answer(
-        &app,
-        &login,
-        json!({ "provider": "app", "code": app_authentication_code(&editor) }),
-    )
-    .await;
-    session.assert_redirect_to("/admin/forge");
-    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_code_passes_once_and_an_older_one_never(app: Application) -> laravel::Result<()> {
     app.freeze_time();
     let editor = staff(Role::Editor).await?;

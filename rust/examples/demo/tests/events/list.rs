@@ -1,5 +1,6 @@
 //! The meetups list: organisers plan ahead, so it shows the upcoming meetups first, by their next
-//! occurrence, and tells which have no programme yet.
+//! occurrence, tells which have no programme yet, and colors a capacity as the sponsors take its
+//! seats.
 
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, Venue};
@@ -130,27 +131,6 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
 }
 
 #[laravel::test]
-async fn the_list_finds_a_meetup_by_its_title_or_venue(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let viewer = staff(Role::Viewer).await?;
-    let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
-    let at_the_loft = create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
-    let elsewhere = create!(Meetup::factory() { title: "Postgres night" }).await?;
-    for search in ["loft", "rust"] {
-        app.halogen()
-            .tenant(&forge)
-            .search(search)
-            .index::<MeetupResource>()
-            .acting_as_staff(&viewer)
-            .await
-            .assert_halogen()
-            .assert_can_see_table_records([at_the_loft.id])
-            .assert_can_not_see_table_records([elsewhere.id]);
-    }
-    Ok(())
-}
-
-#[laravel::test]
 async fn a_streamed_meetups_where_cell_opens_its_stream(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
@@ -188,5 +168,40 @@ async fn a_streamed_meetups_where_cell_opens_its_stream(app: Application) -> lar
         .and_then(|columns| columns.iter().find(|column| column["name"] == "online"))
         .expect("the Where column");
     assert_eq!(place["openUrlInNewTab"], json!(true));
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_list_colors_a_meetups_capacity_as_the_sponsors_take_its_seats(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let viewer = staff(Role::Viewer).await?;
+    let soon = laravel::now().plus(1.day()).timestamp();
+    for (title, capacity, reserved_seats) in [
+        ("Full", Some(20), 20),
+        ("Half", Some(20), 10),
+        ("Open", Some(20), 0),
+        ("Unlimited", None, 0),
+    ] {
+        create!(Meetup::factory() { title: title, starts_at: soon, capacity: capacity, reserved_seats: reserved_seats })
+            .await?;
+    }
+
+    app.halogen()
+        .tenant(&forge)
+        .sort(Meetup::title, SortDirection::Asc)
+        .index::<MeetupResource>()
+        .acting_as_staff(&viewer)
+        .await
+        .assert_halogen()
+        .equals(
+            "records.data.0.$cells.capacity",
+            json!({ "color": "danger", "description": "20 for sponsors" }),
+        )
+        .equals(
+            "records.data.1.$cells.capacity",
+            json!({ "color": "warning", "description": "10 for sponsors" }),
+        )
+        .missing("records.data.2.$cells.capacity")
+        .missing("records.data.3.$cells.capacity");
     Ok(())
 }

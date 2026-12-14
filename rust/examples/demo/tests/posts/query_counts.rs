@@ -59,11 +59,7 @@ impl Log {
 /// An editor, their published post, and the posts list as they see it.
 async fn list(app: &Application) -> laravel::Result<(User, Post, AssertableHalogenPage)> {
     let forge = forge().await?;
-    let editor = User::factory()
-        .has(User::publications, &forge)
-        .editor()
-        .create()
-        .await?;
+    let editor = staff(Role::Editor).await?;
     let post = create!(Post::factory().published() { user: &editor })
         .recycle(&forge)
         .await?;

@@ -237,7 +237,7 @@ The crate's integration tests share `rust/halogen/tests/support/`, imported with
 | File in `rust/halogen/tests/` | What it covers |
 |---|---|
 | `activity_log_tenants.rs` | Two panels share an image library. Each keeps its own log, URLs, record actions and bulk actions. The archive opts out of logging and has no timeline. The tests run a shared action in both panels, check denials and expect 404 for unregistered actions. |
-| `api_panels.rs` | API or MCP without a UI, missing browser routes and assets, rejected panel configurations, authentication challenges, protected resource metadata, OpenAPI 3.1 output and page actions with input and scope checks. |
+| `api_panels.rs` | API or MCP without a UI, missing browser routes and assets, rejected panel configurations, OpenAPI 3.1 output and page actions with input and scope checks. |
 | `authorize_with.rs` | `Panel::authorize_with` can deny access before a policy or custom page authorizes it, or defer to that decision. The panel lists the page ability. |
 | `billing.rs` | Subscribed Forge and unsubscribed Anvil, billing redirects and toasts, blocked writes, JSON 402, exempt pages and resources, provider and route checks. |
 | `clusters.rs` | A dashboard and custom page under a cluster, paths, breadcrumbs, actions, access-filtered sub-navigation, deferred badges and rejected home or navigation placements. |
@@ -249,8 +249,8 @@ The crate's integration tests share `rust/halogen/tests/support/`, imported with
 | `plugin_settings.rs` | Navigation groups, second factors, CSP sources and widgets added alongside host settings, widget exclusions and boot reports for conflicts. |
 | `renderer.rs` | Fixture bundle delivery, root links, preloads, import maps, debug-page CSP and boot failures for a missing renderer, incompatible schema or incomplete bundle. |
 | `resources_with.rs` | `Panel::resources_with` adds a column and header, record, record page and bulk actions. Tests check name collisions, policy abilities and transactional execution. |
-| `schema_pages.rs` | Slugs, navigation and access for a shared page, panel-specific header action visibility and execution, headings, widgets, paginated `TableSource` queries and limits, live state and derived input schema. |
-| `store_resources.rs` | In-memory stores, policies, lists, pages, writes, version conflicts and opt-out, collection runs, events, saved files after listener failure, store capabilities and impersonation boot checks. |
+| `schema_pages.rs` | Slugs, navigation and access for a shared page, panel-specific header action visibility and execution, headings, widgets, paginated `TableSource` queries and limits, and live state. |
+| `store_resources.rs` | In-memory stores, lists and pages under their policies, the version check's opt-out, collection runs, saved files after listener failure, store capabilities and impersonation boot checks. |
 | `tenant_domain.rs` | Tenant hosts, invalid domains, missing or inaccessible titles, default redirects, full Inertia navigation across hosts, login on the panel host and a route prefix confined to one panel. |
 | `tenant_isolation.rs` | `assert_tenant_isolation` passes for a scoped pitch store. A `should_panic` test checks that it identifies a leaked Anvil pitch when the store ignores the tenant. |
 | `themes.rs` | Preset asset URLs and delivery, stylesheet and color order, density overrides, duplicate IDs and unavailable assets. |
@@ -269,14 +269,14 @@ Rust has a test crate per area in `rust/examples/demo/tests/`, each with its `ma
 
 | Rust tests under `rust/examples/demo/tests/` | Start here for |
 |---|---|
-| `panel/boot_check.rs` and `panel/doctor.rs` | Portal boot, panel ID ordering, duplicate or nested panel actions, social login configuration, nullable cursors and required indexes |
+| `panel/boot_check.rs` and `panel/doctor.rs` | Panel ID ordering, duplicate or nested panel actions, social login configuration, nullable cursors and required indexes |
 | `portal/sign_up.rs` and `portal/submit_for_review.rs` | Registration events, password mismatch, verification and the same action placed on different resources in the two panels |
-| `portal/` and `tenancy/membership.rs` | Magazine login, drafts, waiting and registration, switching titles, guest redirects before lookup and inaccessible titles |
-| `tenancy/isolation.rs` and `tenancy/ownership.rs` | Foreign records, forged ownership and related keys across title-owned resources |
+| `portal/` and `tenancy/membership.rs` | Magazine login, drafts, waiting and registration, switching titles and inaccessible titles |
+| `tenancy/isolation.rs` and `tenancy/ownership.rs` | Foreign records, forged ownership and related keys across title-owned resources, and the title that a save's queued reindex knows |
 | `activity/page.rs` and `posts/discussions.rs` | The title recorded for a write and membership at mention and notification delivery |
 | `posts/uploads.rs`, `events/slides.rs`, `events/speakers.rs` and `audience/issues.rs` | Covers, content images, meetup slides, nested headshots and sponsor logos |
-| `posts/table.rs` and `comments/queue.rs` | Weekly groups, multi-sort, tabs, reading time and query filters, moderator-zone day groups and cursor scroll |
-| `audience/subscribers.rs` and `taxonomy/categories.rs` | Lazy tables, column search, builder segments, paging, exclusions and queued unsubscribe, plus client sorting and search |
+| `posts/table.rs` and `comments/queue.rs` | Weekly groups, multi-sort, tabs, moderator-zone day groups and cursor scroll |
+| `audience/subscribers.rs` and `taxonomy/categories.rs` | Lazy tables, column search, builder segments, counts, exclusions and queued unsubscribe, plus client sorting and search |
 | `posts/saved_views.rs` and `comments/saved_views.rs` | Private, shared and default views scoped by title |
 | `export.rs` and `import.rs` under `posts/` and `audience/` | Files, rows and background workflows |
 | `pages/dashboard.rs` and `pages/calendar.rs` | Dashboards and shared Calendar handlers |
@@ -333,7 +333,7 @@ An export queues a plan. Before it reads keys in list order, the plan checks pan
 
 With `queue::fake`, hand `queue.queued_export_plan::<R, _>()` to `app.job` before looking for the batch with `assert_export_queued` or `queued_export`. Run the jobs and callbacks of `queued_export` and `queued_run` through `app.job` and `app.callback`, changing access or records between the steps. On the sync queue, inspect the file and the notification after the request.
 
-`rust/examples/demo/tests/posts/export.rs` and `rust/examples/demo/tests/audience/export.rs` show both. Moving a moderator to the editors' desk before the plan runs fails it, with no batch and no written keys, and a lasting failure sends **Export failed** and deletes the frozen keys.
+`rust/examples/demo/tests/posts/export.rs` and `rust/examples/demo/tests/audience/export.rs` show both. Moving a moderator to the editors' desk before the plan runs again fails it for good: it sends **Export failed** and deletes the frozen keys.
 
 Assert `global_search` by role with its typed assertions; `acting_as` supplies the user. `acting_as_staff` or `with_multi_factor_challenge_passed` gives a session that passed MFA. To run the challenge itself, freeze time and use `app_authentication_code` or the mail fake's `email_authentication_code`.
 

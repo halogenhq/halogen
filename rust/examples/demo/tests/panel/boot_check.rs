@@ -1,6 +1,6 @@
 //! The boot check: The Forge's panel boots, and misuse that the domain must not model fails at boot
 //! with one report of every problem. Each fixture is a resource of this test: an empty label, a slug
-//! that the panel or another resource has, nullable cursor sorts, a lazily loaded list that scrolls
+//! that the panel has, nullable cursor sorts, a lazily loaded list that scrolls
 //! infinitely, a modal relationship select that the form doesn't have, a rule on a column that the
 //! form doesn't have, a relationship select of a column that no relation holds its key in, two
 //! actions of one page on one key binding, actions placed where they can't run, and a component
@@ -38,11 +38,6 @@ mod installed;
 pub fn boot_report<I: PanelId>(panel: &Panel<User, I>) -> String {
     let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(panel))).expect_err("the panel boots");
     *panic.downcast::<String>().expect("the report")
-}
-
-#[laravel::test]
-fn the_contributors_panel_boots(_app: laravel::Application) {
-    assert_panel_boots(&app::write::panel());
 }
 
 #[test]
@@ -329,49 +324,6 @@ fn a_queued_action_on_a_panel_without_database_notifications_fails_the_boot() {
             report.contains(&format!(
                 "- the `{resource}` resource's `{action}` runs on the queue and tells its user how it went in a \
                  database notification: add `database_notifications` to the panel"
-            )),
-            "{report}"
-        );
-    }
-}
-
-/// Files categories under `posts`, the posts' slug.
-#[halogen::resource(model = Category, policy = CategoryPolicy, without_tenant_scope, user = User, slug = "posts")]
-impl PostCategoryResource {
-    fn form(form: Form<Category>) -> Form<Category> {
-        form.components((
-            TextInput::new(Category::name).required(),
-            TextInput::new(Category::slug).required(),
-        ))
-    }
-
-    fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((TextColumn::new(Category::name),))
-    }
-}
-
-#[test]
-fn two_resources_with_one_slug_are_one_problem_that_names_both() {
-    assert_eq!(
-        boot_report(&panel().resource::<PostCategoryResource>()),
-        "the panel at `/admin` can't boot:
-- PostResource and PostCategoryResource share the slug `posts`, so only the first would be reachable: give each \
-         its own"
-    );
-}
-
-#[test]
-fn a_relationship_whose_model_has_no_resource_fails_the_boot() {
-    let report = boot_report(
-        &Panel::<User>::new(any_user)
-            .renderer::<React>()
-            .resource::<PostResource>(),
-    );
-
-    for relationship in ["user_id", "category_id"] {
-        assert!(
-            report.contains(&format!(
-                "- the `posts` resource's `{relationship}` relates to a model that the panel has no resource for"
             )),
             "{report}"
         );

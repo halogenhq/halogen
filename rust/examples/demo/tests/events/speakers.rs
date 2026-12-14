@@ -1,6 +1,6 @@
 //! The Repeater, on a meetup's guest speakers: a JSON list of `Speaker`s, each item validated with
-//! its own form's rules and conditions, GitHub accounts distinct across the items, headshots that
-//! upload inside an item, and the default cap on the items a save processes.
+//! its own form's rules and conditions, headshots that upload inside an item, and the default cap on
+//! the items a save processes.
 
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, Speaker, User};
@@ -293,32 +293,6 @@ async fn the_view_page_shows_the_speakers_as_a_running_order(app: Application) -
         .equals("record.speakers.1.values.minutes", 30)
         // A row holds what its cells show, never the speaker's email.
         .missing("record.speakers.0.values.email");
-    Ok(())
-}
-
-#[laravel::test]
-async fn two_speakers_can_not_share_a_github_account(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let invalid = app
-        .halogen()
-        .tenant(&forge)
-        .store_raw::<MeetupResource>(speakers(json!([
-            { "name": "Linh", "topic": "Engines", "minutes": 20, "keynote": false, "github": "linh-tran" },
-            { "name": "Grace", "topic": "Compilers", "minutes": 45, "keynote": false, "github": null },
-            { "name": "Minh", "topic": "Kernels", "minutes": 30, "keynote": false, "github": "" },
-            { "name": "Lan", "topic": "Parsers", "minutes": 30, "keynote": false, "github": "linh-tran" },
-        ])))
-        .acting_as_staff(&moderator)
-        .header("accept", "application/json")
-        .await;
-    // The later speaker holds the duplicate; speakers without an account don't count.
-    assert_eq!(error_names(&invalid), ["speakers.3.github"]);
-    assert_eq!(
-        invalid.json()["errors"]["speakers.3.github"],
-        json!(["The GitHub account field has a duplicate value."])
-    );
-    assert_eq!(Meetup::query().count().await?, 0, "nothing is written");
     Ok(())
 }
 

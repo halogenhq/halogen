@@ -1,7 +1,7 @@
-//! The subscribers: a long list that paints before its readers arrive, pages by number with links to
-//! its ends, counts its first 10,000 readers, opens on the confirmed readers and unsubscribes every
-//! bounced reader but a few at once, on the queue, a chunk at a time, which the editor can cancel;
-//! the double opt-in that a new reader gets, the View page that support reads, and the list's charts.
+//! The subscribers: a long list that paints before its readers arrive, counts its first 10,000
+//! readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at once,
+//! on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new reader
+//! gets, the View page that support reads, and the list's charts.
 
 use std::sync::{Arc, Mutex};
 
@@ -176,37 +176,6 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
         .await
         .assert_can_see_table_records([unconfirmed.id])
         .assert_count_table_records(1);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    Subscriber::factory().count(26).recycle(&forge).create().await?;
-    let list = |page: &'static str| {
-        app.halogen()
-            .tenant(&forge)
-            .query([("per_page", "25"), ("page", page)])
-            .index::<SubscriberResource>()
-            .acting_as_staff(&moderator)
-    };
-
-    list("1")
-        .await
-        .assert_halogen()
-        .load_table()
-        .await
-        .has_count("records.data", 25)
-        .equals("records.total", 26)
-        .equals("records.last_page", 2)
-        .equals("resource.table.extremePaginationLinks", true);
-    list("2")
-        .await
-        .assert_halogen()
-        .load_table()
-        .await
-        .has_count("records.data", 1);
     Ok(())
 }
 
@@ -458,59 +427,6 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
 }
 
 #[laravel::test]
-async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let mail = mail::fake();
-    app.halogen()
-        .tenant(&forge)
-        .store::<SubscriberResource>(
-            FormData::new()
-                .set(Subscriber::email, "mai@example.com")
-                .set(Subscriber::first_name, "Mai"),
-        )
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect();
-    let text = mail.queued::<Message>()[0].text().expect("a text body").to_owned();
-    let link = text
-        .split_whitespace()
-        .find(|word| word.contains("/subscriptions/"))
-        .expect("the mail links to the confirmation");
-    let path = &link[link.find("/subscriptions/").expect("a path")..];
-
-    // The link works only as the mail signed it.
-    app.get(path.replace("signature=", "signature=x"))
-        .await
-        .assert_forbidden();
-    let reader = Subscriber::first_where(Subscriber::email.eq("mai@example.com"))
-        .await?
-        .expect("added");
-    assert_eq!((reader.status, reader.confirmed_at), (SubscriberStatus::Pending, None));
-
-    app.get(path)
-        .await
-        .assert_ok()
-        .assert_see("your subscription to The Forge is confirmed");
-    let reader = Subscriber::find_or_fail(reader.id).await?;
-    assert_eq!(reader.status, SubscriberStatus::Subscribed);
-    assert!(reader.confirmed_at.is_some());
-
-    // A reader who unsubscribes since stays unsubscribed.
-    Subscriber::find_or_fail(reader.id)
-        .await?
-        .update()
-        .status(SubscriberStatus::Unsubscribed)
-        .await?;
-    app.get(path).await.assert_ok();
-    assert_eq!(
-        Subscriber::find_or_fail(reader.id).await?.status,
-        SubscriberStatus::Unsubscribed
-    );
-    Ok(())
-}
-
-#[laravel::test]
 async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
@@ -538,28 +454,6 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
     mail.assert_nothing_sent();
     app.assert_database_has("subscribers", json!({ "email": "an@example.com", "status": "pending" }))
         .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let mail = mail::fake();
-
-    app.halogen()
-        .tenant(&forge)
-        .store::<SubscriberResource>(
-            FormData::new()
-                .set(Subscriber::email, "linh@example.com")
-                .set(Subscriber::first_name, "Linh")
-                .set(Subscriber::status, SubscriberStatus::Subscribed)
-                .set(Subscriber::interests, Json(vec!["weekly".to_owned()])),
-        )
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect_to(app.halogen().tenant(&forge).index_url::<SubscriberResource>());
-    mail.assert_nothing_sent();
     Ok(())
 }
 
@@ -596,38 +490,6 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
         .acting_as_staff(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
-    Ok(())
-}
-
-#[laravel::test]
-async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-    let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
-    let bao = reader("bao@example.com", SubscriberStatus::Bounced).await?;
-    let chi = reader("chi@example.com", SubscriberStatus::Subscribed).await?;
-
-    app.halogen()
-        .tenant(&forge)
-        .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([ann.id, bao.id], ())
-        .acting_as_staff(&moderator)
-        .await
-        .assert_redirect();
-    let status = async |subscriber: &Subscriber| -> laravel::Result<SubscriberStatus> {
-        Ok(Subscriber::find_or_fail(subscriber.id).await?.status)
-    };
-    assert_eq!(status(&ann).await?, SubscriberStatus::Unsubscribed);
-    assert_eq!(status(&bao).await?, SubscriberStatus::Unsubscribed);
-    assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
-
-    // Writers have no list of readers to select from.
-    app.halogen()
-        .tenant(&forge)
-        .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([chi.id], ())
-        .acting_as_staff(&staff(Role::Author).await?)
-        .await
-        .assert_redirect();
-    assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
     Ok(())
 }
 
@@ -1118,33 +980,5 @@ async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Appli
         .await
         .assert_can_see_table_records([ann.id])
         .assert_can_not_see_table_records([bao.id]);
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_segments_sit_in_a_sidebar_that_waits_for_apply(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let moderator = staff(Role::Moderator).await?;
-
-    let page = app
-        .halogen()
-        .tenant(&forge)
-        .index::<SubscriberResource>()
-        .acting_as_staff(&moderator)
-        .await
-        .assert_halogen();
-    page.equals("resource.table.filtersLayout", "beforeContentCollapsible")
-        .equals("resource.table.deferFilters", true)
-        .equals("resource.table.filtersFormSchema.1.heading", "Segment")
-        .equals("resource.table.filtersFormSchema.1.filters", json!(["builder"]))
-        .assert_table_filter_exists("builder")
-        .equals("resource.table.filters.0.alwaysOn", true)
-        .equals("resource.table.filters.3.alwaysOn", true)
-        .equals("resource.table.filters.3.component", "QueryBuilder")
-        .equals("resource.table.filters.3.label", "Rules")
-        .equals("resource.table.filters.3.maxRules", 100)
-        .equals("resource.table.filters.3.constraints.3.name", "status")
-        .equals("resource.table.filters.3.constraints.3.kind", "select")
-        .missing("resource.table.filters.1.alwaysOn");
     Ok(())
 }

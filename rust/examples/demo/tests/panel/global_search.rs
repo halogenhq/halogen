@@ -17,11 +17,7 @@ use crate::support::{ActingAsStaff, Masthead, Queries, forge, names, staff};
 async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let ann = User::factory()
-        .has(User::publications, &forge)
-        .role(Role::Author)
-        .create()
-        .await?;
+    let ann = staff(Role::Author).await?;
     let news = create!(Category::factory() { name: "News" }).recycle(&forge).await?;
     let post = create!(Post::factory() {
         user: &ann,

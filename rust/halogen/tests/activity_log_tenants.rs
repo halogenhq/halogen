@@ -350,12 +350,6 @@ async fn hold(app: &Application, names: &[&str]) {
         .collect();
 }
 
-#[test]
-fn each_panel_boots() {
-    assert_panel_boots(&admin());
-    assert_panel_boots(&write());
-}
-
 #[laravel::test(app = create)]
 async fn a_test_reads_the_log_of_the_panel_that_its_requests_go_to(app: Application) {
     hold(&app, &["shared.jpg", "portal.jpg"]).await;

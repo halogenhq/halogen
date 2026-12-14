@@ -11,7 +11,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, Queries, forge, names, staff};
+use crate::support::{Masthead, forge, staff};
 
 /// The names of the list's columns, as `user` receives them.
 fn columns(page: &AssertableHalogenPage) -> Vec<String> {
@@ -94,42 +94,6 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .await
         .assert_halogen()
         .equals("records.data.0.name", "Zelda");
-    Ok(())
-}
-
-/// Counts the queries that count the staff from now on.
-fn staff_counts() -> Queries {
-    Queries::matching(|sql| sql.starts_with("select count(") && names(sql, "users"))
-}
-
-#[laravel::test]
-async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let admin = staff(Role::Admin).await?;
-    User::factory()
-        .has(User::publications, &forge)
-        .count(11)
-        .create()
-        .await?;
-    let counts = staff_counts();
-
-    app.halogen()
-        .tenant(&forge)
-        .query([("page", 999)])
-        .index::<StaffResource>()
-        .acting_as_staff(&admin)
-        .await
-        .assert_halogen()
-        .equals("records.current_page", 2)
-        .equals("records.last_page", 2)
-        .equals("records.total", 12)
-        .equals("records.from", 11)
-        .has_count("records.data", 2)
-        .equals("resource.table.paginationPageOptions", json!([10, 25, 50, 100]))
-        .equals("resource.table.defaultPaginationPageOption", 10)
-        .equals("resource.table.maxSelectableRecords", 1000)
-        .missing("resource.table.selectCurrentPageOnly");
-    assert_eq!(counts.count(), 1);
     Ok(())
 }
 

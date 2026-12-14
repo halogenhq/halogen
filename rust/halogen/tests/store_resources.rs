@@ -1,21 +1,22 @@
-//! A resource over a record store, which the reference app's Media library stands on: its list, its
-//! pages and its writes under its policy, the columns that a policy shows, the version check against
-//! the store's own versions or its opt-out, a collection's run on the records as the list showed them,
-//! the write events, the files that a save keeps once the store holds it, and the boot's refusal of a
-//! page or an action that its store can't serve, or of an `ImpersonateAction` in a panel without
-//! impersonation, which it finds by its type rather than by its name. The stores live in memory
-//! here, so that the panel's guarantees are tested apart from a disk or a directory.
+//! A resource over a record store, which the reference app's Media library stands on: its list and
+//! pages under its policy, the columns that a policy shows, the version check's opt-out, a
+//! collection's run on the records as the list showed them, the files that a save keeps once the store
+//! holds it, and the boot's refusal of a page or an action that its store can't serve, or of an
+//! `ImpersonateAction` in a panel without impersonation, which it finds by its type rather than by its
+//! name. The stores live in memory here, so that the panel's guarantees are tested apart from a disk
+//! or a directory. The Media library's tests in The Forge cover its writes, their version check and
+//! their events.
 
 use std::sync::Mutex;
 
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction, ImpersonateAction};
 use halogen::auth::HasImpersonation;
-use halogen::events::{RecordDeleted, RecordUpdated};
+use halogen::events::RecordUpdated;
 use halogen::form::{FileUpload, Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, Status, any_user, schema};
+use halogen::{Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Row, any_user, schema};
 use laravel::auth::Access;
 use laravel::event::{self, Event};
 use laravel::http::client::Attachment;
@@ -65,13 +66,6 @@ async fn hold(app: &Application, names: &[&str]) {
             original: None,
         })
         .collect();
-}
-
-/// The names of the images that the application's library holds.
-async fn names(app: &Application) -> Vec<String> {
-    let library = app.resolve::<Library>().await;
-    let images = library.images.lock().unwrap();
-    images.iter().map(|image| image.name.clone()).collect()
 }
 
 impl TableSource<User> for Library {
@@ -490,11 +484,6 @@ fn create() -> Application {
 }
 
 #[test]
-fn a_store_backed_resource_boots() {
-    assert_panel_boots(&panel());
-}
-
-#[test]
 fn an_edit_page_over_a_store_that_doesnt_update_fails_the_boot_naming_both() {
     let panel = Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -569,80 +558,6 @@ async fn a_page_that_the_store_cant_serve_isnt_there(app: Application) {
         .acting_as(&EDITOR)
         .await
         .assert_not_found();
-}
-
-#[laravel::test(app = create)]
-async fn an_editor_renames_an_image_through_the_store(app: Application) {
-    hold(&app, &["cover.jpg"]).await;
-    let events = event::fake();
-    app.halogen()
-        .edit::<ImageResource>("cover.jpg")
-        .acting_as(&EDITOR)
-        .await
-        .assert_ok()
-        .assert_halogen()
-        .component("Halogen/Resources/Edit")
-        .equals("record.name", "cover.jpg")
-        .equals("record.version", "1");
-    app.halogen()
-        .update_raw::<ImageResource>("cover.jpg", json!({ "name": "hero.jpg", "version": "1" }))
-        .acting_as(&EDITOR)
-        .await
-        .assert_redirect();
-    assert_eq!(names(&app).await, ["hero.jpg"]);
-    assert_write_event::<RecordUpdated>(&events, |event| {
-        event.resource == "media"
-            && event.key == "hero.jpg"
-            && event.change("name").is_some_and(|change| change.old == "cover.jpg")
-    });
-}
-
-#[laravel::test(app = create)]
-async fn a_save_over_a_newer_version_writes_nothing(app: Application) {
-    hold(&app, &["cover.jpg"]).await;
-    app.resolve::<Library>().await.images.lock().unwrap()[0].revision = 2;
-    app.halogen()
-        .update_raw::<ImageResource>("cover.jpg", json!({ "name": "hero.jpg", "version": "1" }))
-        .acting_as(&EDITOR)
-        .await;
-    assert_eq!(names(&app).await, ["cover.jpg"]);
-}
-
-#[laravel::test(app = create)]
-async fn a_writer_can_neither_rename_nor_delete(app: Application) {
-    hold(&app, &["cover.jpg"]).await;
-    app.halogen()
-        .edit::<ImageResource>("cover.jpg")
-        .acting_as(&WRITER)
-        .await
-        .assert_forbidden();
-    app.halogen()
-        .update::<ImageResource>("cover.jpg", FormData::new().set(Image::name, "hero.jpg".to_owned()))
-        .acting_as(&WRITER)
-        .from("/admin/media")
-        .follow_redirects()
-        .await
-        .assert_halogen()
-        .assert_notified(Status::Danger, "This action is unauthorized.");
-    app.halogen()
-        .call_action::<ImageResource, DeleteAction>("cover.jpg", ())
-        .acting_as(&WRITER)
-        .await
-        .assert_forbidden();
-    assert_eq!(names(&app).await, ["cover.jpg"]);
-}
-
-#[laravel::test(app = create)]
-async fn an_editor_deletes_an_image_through_the_store(app: Application) {
-    hold(&app, &["cover.jpg", "hanoi.png"]).await;
-    let events = event::fake();
-    app.halogen()
-        .call_action::<ImageResource, DeleteAction>("cover.jpg", ())
-        .acting_as(&EDITOR)
-        .await
-        .assert_redirect();
-    assert_eq!(names(&app).await, ["hanoi.png"]);
-    assert_write_event::<RecordDeleted>(&events, |event| event.resource == "media" && event.key == "cover.jpg");
 }
 
 #[laravel::test(app = create)]

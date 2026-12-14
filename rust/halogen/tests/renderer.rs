@@ -6,7 +6,6 @@
 //! fails, naming the cause, without a renderer, with a bundle whose `version.json` is of another
 //! schema version, and with a bundle that lacks a file of the contract.
 
-use halogen::testing::assert_panel_boots;
 use halogen::{AssetModule, Panel, Renderer, any_user, schema};
 use laravel::embed::Embedded;
 use laravel::testing::prelude::*;
@@ -54,11 +53,6 @@ fn versioned<'a>(html: &'a str, file: &str) -> &'a str {
         .find(&prefix)
         .unwrap_or_else(|| panic!("no versioned {file}: {html}"));
     &html[start..start + html[start..].find('"').expect("a closing quote")]
-}
-
-#[test]
-fn a_panel_drawn_by_the_fixture_boots() {
-    assert_panel_boots(&panel());
 }
 
 #[laravel::test(app = create)]

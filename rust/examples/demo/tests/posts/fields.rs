@@ -2,7 +2,7 @@
 
 use app::admin::actions::PublishNow;
 use app::admin::resources::PostResource;
-use app::models::{Post, Stage, User, Visibility};
+use app::models::{Post, Role, Stage, User, Visibility};
 use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::edit_of;
 use crate::support::new_post;
-use crate::support::{ActingAsStaff, forge};
+use crate::support::{ActingAsStaff, forge, staff};
 
 async fn create_page(app: &Application, user: &User) -> AssertableHalogenPage {
     let forge = forge().await.expect("The Forge");
@@ -42,11 +42,7 @@ fn layouts(page: &AssertableHalogenPage) -> Vec<Value> {
 #[laravel::test]
 async fn the_title_is_required_and_at_most_255_characters(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let title = page.form_field("title");
@@ -106,11 +102,7 @@ async fn the_title_is_required_and_at_most_255_characters(app: Application) -> l
 #[laravel::test]
 async fn the_excerpt_is_a_nullable_textarea_that_a_ready_post_needs(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let excerpt = page.form_field("excerpt");
@@ -170,11 +162,7 @@ async fn the_excerpt_is_a_nullable_textarea_that_a_ready_post_needs(app: Applica
 #[laravel::test]
 async fn a_post_whose_stored_stage_is_ready_keeps_needing_its_excerpt(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
     let post = create!(Post::factory() { user: &author, title: "Ready", stage: Stage::Ready, excerpt: None::<String> })
         .recycle(&forge)
         .await?;
@@ -214,11 +202,7 @@ async fn a_post_whose_stored_stage_is_ready_keeps_needing_its_excerpt(app: Appli
 #[laravel::test]
 async fn the_stage_is_one_of_the_workflows(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let stage = page.form_field("stage");
@@ -295,7 +279,7 @@ async fn the_stage_is_one_of_the_workflows(app: Application) -> laravel::Result<
 #[laravel::test]
 async fn the_published_toggle_writes_booleans_and_refuses_anything_else(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
 
     let page = create_page(&app, &editor).await;
     let published = page.form_field("published");
@@ -354,7 +338,7 @@ async fn the_published_toggle_writes_booleans_and_refuses_anything_else(app: App
 #[laravel::test]
 async fn the_publication_time_is_an_instant_after_the_founding(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
 
     let page = create_page(&app, &editor).await;
     let picker = page.form_field("published_at");
@@ -427,11 +411,7 @@ async fn the_publication_time_is_an_instant_after_the_founding(app: Application)
 #[laravel::test]
 async fn the_expiry_is_a_calendar_date(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let expires = page.form_field("expires_on");
@@ -478,11 +458,7 @@ async fn the_expiry_is_a_calendar_date(app: Application) -> laravel::Result<()> 
 #[laravel::test]
 async fn the_reading_time_is_a_number_of_minutes_within_bounds(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let reading_time = page.form_field("reading_time");
@@ -548,7 +524,7 @@ async fn the_reading_time_is_a_number_of_minutes_within_bounds(app: Application)
 #[laravel::test]
 async fn editors_feature_a_post_with_a_checkbox(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let editor = staff(Role::Editor).await?;
 
     let page = create_page(&app, &editor).await;
     let featured = page.form_field("featured");
@@ -616,11 +592,7 @@ async fn editors_feature_a_post_with_a_checkbox(app: Application) -> laravel::Re
 #[laravel::test]
 async fn the_visibility_is_one_of_three_described_choices(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let visibility = page.form_field("visibility");
@@ -694,11 +666,7 @@ async fn the_visibility_is_one_of_three_described_choices(app: Application) -> l
 #[laravel::test]
 async fn comments_are_switched_on_or_off_with_a_boolean_radio(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let comments = page.form_field("comments_enabled");
@@ -745,11 +713,7 @@ async fn comments_are_switched_on_or_off_with_a_boolean_radio(app: Application) 
 #[laravel::test]
 async fn a_cover_is_uploaded_only_with_its_rights(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let licensed = page.form_field("cover_licensed");
@@ -799,11 +763,7 @@ async fn the_seo_title_follows_the_title_and_the_canonical_url_is_set_on_import(
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     assert_eq!(
@@ -882,11 +842,7 @@ async fn the_seo_title_follows_the_title_and_the_canonical_url_is_set_on_import(
 #[laravel::test]
 async fn entries_show_the_record_on_the_edit_page_and_write_nothing(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     page.assert_infolist_entry_hidden("created_at")
@@ -918,124 +874,10 @@ async fn entries_show_the_record_on_the_edit_page_and_write_nothing(app: Applica
 }
 
 #[laravel::test]
-async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Application) -> laravel::Result<()> {
-    let forge = forge().await?;
-    let editor = User::factory().has(User::publications, &forge).create().await?;
-
-    let page = create_page(&app, &editor).await;
-    let layouts = layouts(&page);
-    let layout = |component: &str, heading: Option<&str>| {
-        layouts
-            .iter()
-            .find(|layout| {
-                layout["component"] == component && heading.is_none_or(|heading| layout["heading"] == heading)
-            })
-            .unwrap_or_else(|| panic!("the post form has no {component}"))
-    };
-
-    // The content takes the room that the row leaves, beside an aside of the publishing settings.
-    let row = layout("Flex", None);
-    assert_eq!(row["from"], "3xl");
-    assert_eq!(row["children"][0]["heading"], "Content");
-    assert_eq!(row["children"][1]["grow"], false);
-    assert_eq!(
-        page.prop("resource.form.tableOfContents"),
-        Some(&json!(true)),
-        "the form lists its sections"
-    );
-    let children = |layout: &Value| -> Vec<String> {
-        layout["children"]
-            .as_array()
-            .expect("a layout's children")
-            .iter()
-            .map(|child| child["name"].as_str().expect("a field").to_owned())
-            .collect()
-    };
-    let section = layout("Section", Some("Publishing"));
-    assert_eq!(section["heading"], "Publishing");
-    assert_eq!(section["description"], "When and to whom readers see the post.");
-    assert_eq!(section["collapsible"], true);
-    assert!(section.get("collapsed").is_none() && section.get("name").is_none());
-    assert_eq!(
-        children(section),
-        [
-            "published",
-            "published_at",
-            "expires_on",
-            "visibility",
-            "comments_enabled",
-            "featured"
-        ]
-    );
-    let grid = layout("Grid", None);
-    assert_eq!(grid["columns"], json!({ "default": 1, "md": 2 }));
-    assert!(grid.get("columnSpan").is_none());
-    assert_eq!(children(grid), ["stage", "tags"]);
-
-    // The fields inside layouts are validated and written like the form's own.
-    let at: Timestamp = "2026-12-02T10:30:00Z".parse().expect("a valid timestamp");
-    app.halogen()
-        .tenant(&forge)
-        .store::<PostResource>(
-            new_post(&editor, "Laid out")
-                .set(Post::stage, Stage::InReview)
-                .set(Post::published, true)
-                .set(Post::published_at, at),
-        )
-        .acting_as_staff(&editor)
-        .await
-        .assert_redirect_contains("/edit");
-    let post = Post::first_where(Post::title.eq("Laid out")).await?.expect("created");
-    assert_eq!(
-        (post.stage, post.published, post.published_at),
-        (Stage::InReview, true, Some(at))
-    );
-
-    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
-    let invalid = [
-        (json!({ "title": "Laid out", "stage": "archived" }), "stage"),
-        (json!({ "title": "Laid out", "published": "on" }), "published"),
-        (
-            json!({ "title": "Laid out", "published": true, "published_at": "soon" }),
-            "published_at",
-        ),
-    ];
-    for (input, name) in invalid {
-        let rejected = app
-            .halogen()
-            .tenant(&forge)
-            .update_raw::<PostResource>(post.id, input)
-            .acting_as_staff(&editor)
-            .submitted_from(&edit)
-            .await;
-        rejected.assert_redirect_back_with_errors(&[name]);
-        app.halogen()
-            .tenant(&forge)
-            .edit::<PostResource>(post.id)
-            .acting_as_staff(&editor)
-            .with_cookies_from(&rejected)
-            .await
-            .assert_halogen()
-            .has(&format!("errors.{name}"));
-    }
-    let post = Post::find_or_fail(post.id).await?;
-    assert_eq!((post.stage, post.published), (Stage::InReview, true));
-    Ok(())
-}
-
-#[laravel::test]
 async fn publish_now_in_the_publishing_header_dates_the_post_for_its_save(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
-    let contributor = User::factory()
-        .has(User::publications, &forge)
-        .contributor()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
+    let contributor = staff(Role::Contributor).await?;
 
     let page = create_page(&app, &author).await;
     let publishing = layouts(&page)
@@ -1072,11 +914,7 @@ async fn an_articles_tables_sections_and_highlights_keep_only_what_the_editor_wr
     app: Application,
 ) -> laravel::Result<()> {
     let forge = forge().await?;
-    let author = User::factory()
-        .has(User::publications, &forge)
-        .author()
-        .create()
-        .await?;
+    let author = staff(Role::Author).await?;
 
     let page = create_page(&app, &author).await;
     let content = page.form_field("content");
