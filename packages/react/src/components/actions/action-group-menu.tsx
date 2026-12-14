@@ -26,26 +26,20 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     group: ActionGroup;
-    /** What each action is on the record, by name. The menu doesn't show an action without one. */
     states: Record<string, RecordActionState>;
-    /** The name of the action that is running, if any. */
     running?: string;
-    /** Runs an action, or opens its modal, which returns the focus to the trigger that ran it. */
+    // A modal that the action opens returns the focus to `trigger`.
     onRun: (action: Action, trigger: HTMLElement | null) => void;
-    /** Whether the actions run on the selected records: the menu is then a "Bulk actions" button. */
     bulk?: boolean;
-    /** Whether the menu's trigger is joined to others in a button group. */
     joined?: boolean;
     // A place that is a line of text, as a record's card, keeps the triggers that high.
     inline?: boolean;
 };
 
-/** Every action of `items`, in their groups and the groups' sections or not, in order. */
 export function actionsOf(items: ActionItem[]): Action[] {
     return items.flatMap((item) => ('group' in item ? actionsOf(item.group) : [item]));
 }
 
-/** The width of a menu that sets one, from the panel's container widths. */
 const WIDTHS: Record<Width, string> = {
     sm: 'w-sm!',
     md: 'w-md!',
@@ -60,7 +54,6 @@ const WIDTHS: Record<Width, string> = {
     full: 'w-(--available-width)!',
 };
 
-/** A placement's side of the trigger and alignment on it, as the menu's content takes them. */
 function position(placement: DropdownPlacement | null | undefined) {
     const [side, align = 'center'] = (placement ?? 'bottom-end').split('-') as [
         'top' | 'bottom' | 'left' | 'right',
@@ -69,21 +62,13 @@ function position(placement: DropdownPlacement | null | undefined) {
     return { side, align };
 }
 
-/**
- * A group's actions in a dropdown menu, or with `buttonGroup` in a row of joined buttons. The menu's trigger is an icon
- * button named "Open actions", or for bulk actions a "Bulk actions" button, unless the group sets its label, icon or
- * view. A group in the group is a section of the menu, set apart by a divider and headed by its label, as the built-in
- * Delete is set apart from the actions before it. A group with nothing to offer isn't shown.
- */
 export function ActionGroupMenu(props: Props) {
     if (!actionsOf(props.group.group).some((action) => props.states[action.name])) return null;
     return props.group.buttonGroup ? <ActionButtonGroup {...props} /> : <Menu {...props} />;
 }
 
-/**
- * A group's actions as one row of joined buttons, each section a menu of its own at the row's end. Their tooltips and
- * menus render beside the row, so that the row's corners stay its first and last buttons'.
- */
+// Each section is a menu of its own at the row's end. The tooltips and menus render beside the row, so that its corners
+// stay its first and last buttons'.
 function ActionButtonGroup({ group, states, running, onRun, bulk, inline }: Props) {
     const [container, setContainer] = useState<HTMLElement | null>(null);
     return (
@@ -125,7 +110,7 @@ function ActionButtonGroup({ group, states, running, onRun, bulk, inline }: Prop
     );
 }
 
-/** A section's key among its group's items, from the actions it holds, which keep their names wherever it moves. */
+// From the actions it holds, which keep their names wherever the section moves.
 function sectionKey(section: ActionGroup) {
     return actionsOf(section.group)
         .map((action) => action.name)
@@ -177,7 +162,6 @@ function Menu({ group, states, running, onRun, bulk, joined, inline }: Props) {
 
 type ItemsProps = Omit<Props, 'group' | 'onRun'> & { items: ActionItem[]; onRun: (action: Action) => void };
 
-/** A menu's items: each action that the record shows, and each section with one, set apart from what comes before. */
 export function MenuItems({ items, states, running, onRun, bulk }: ItemsProps) {
     const shown = items.filter((item) =>
         'group' in item ? actionsOf(item.group).some((action) => states[action.name]) : states[item.name],

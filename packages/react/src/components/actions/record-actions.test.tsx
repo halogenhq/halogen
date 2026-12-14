@@ -81,7 +81,6 @@ function renderActions(
     render(<Row />);
 }
 
-/** Opens the menu of `trigger`, as a pointer does. */
 async function openMenu(trigger: HTMLElement) {
     await act(async () => {
         fireEvent.click(trigger);
@@ -665,7 +664,6 @@ describe('RecordActions', () => {
     });
 });
 
-/** A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries. */
 function windowBelow(width: string) {
     vi.spyOn(window, 'matchMedia').mockImplementation(
         (query) =>
@@ -678,7 +676,6 @@ function windowBelow(width: string) {
     );
 }
 
-/** The classes of the trigger of `action` in `view`. */
 function triggerClasses(action: Action, view: ActionView) {
     render(<ActionTrigger action={action} state={{}} view={view} running={false} onRun={() => {}} />);
     const trigger = screen.getByRole('button', { name: action.label ?? '' });
@@ -1099,10 +1096,6 @@ describe('ActionGroupMenu', () => {
 });
 
 describe("the actions' menus and modals as WAI-ARIA's patterns", () => {
-    /**
-     * Opens the action named `label` from the record's actions and runs UI SDK's check of `pattern` on what it opened:
-     * roles, names, states, the references between the parts, and the keys, Escape's return of the focus included.
-     */
     async function check(label: string, role: 'menu' | 'dialog' | 'alertdialog') {
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: label }));
@@ -1163,7 +1156,6 @@ describe('Authorization notification', () => {
 });
 
 describe('Deep links', () => {
-    /** Renders the list's runner at `address`, with the record actions `actions`. */
     function renderAt(address: string, actions: ActionItem[]) {
         window.history.replaceState({}, '', address);
         function List() {
@@ -1173,7 +1165,7 @@ describe('Deep links', () => {
         render(<List />);
     }
 
-    /** Gives the page the list's address and component, until the returned function puts the shared page back. */
+    // Until the returned function puts the shared page back.
     function mockPage() {
         const page = vi.mocked(usePage).getMockImplementation()!;
         vi.mocked(usePage).mockImplementation(() => ({

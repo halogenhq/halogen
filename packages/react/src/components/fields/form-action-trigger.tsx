@@ -18,15 +18,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
-/** Where a form action shows: beside a field's hint, inside its input's box, or in a row of its own. */
 type Place = 'hint' | 'affix' | 'row';
 
-/**
- * The trigger of a form action: a link beside a hint, a small button inside an input's box, and a button in a row,
- * unless the action says how it shows. While an action runs on the server, its trigger spins and the others wait. An
- * action that `requiresConfirmation` asks first, and one that the policy denies with `authorizationNotification` shows
- * the denial as a toast instead of running.
- */
+// While an action runs on the server, its trigger spins and the others wait.
 export function FormActionTrigger({
     action,
     state,
@@ -78,10 +72,7 @@ export function FormActionTrigger({
     );
 }
 
-/**
- * An action's button inside an input's box: its icon alone, named by its label, unless the action shows as a button
- * or a link, or has no icon. A disabled one stays focusable, so that its tooltip can tell why.
- */
+// A disabled one stays focusable, so that its tooltip can tell why.
 function AffixTrigger({
     action,
     state,
@@ -120,11 +111,7 @@ function AffixTrigger({
     );
 }
 
-/**
- * Asks to confirm an action before it runs, as a record action's confirmation does: the heading names the action, the
- * description asks whether to go on unless the action words its own, the button says what it does, and the focus
- * starts on the button, or on the heading for a danger action.
- */
+// As a record action's confirmation, the focus starts on the button, or on the heading for a danger action.
 function ConfirmationDialog({
     action,
     open,

@@ -15,7 +15,7 @@ import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 import * as toasts from '@/lib/toast';
 
-/** A request that the test answers when it chooses. */
+// A request that the test answers when it chooses.
 type Pending = {
     url: string;
     body: { action: string; key?: string; state: Record<string, unknown> };
@@ -106,10 +106,7 @@ function components(): AnyComponent[] {
     ] as AnyComponent[];
 }
 
-/**
- * Renders an edit form whose actions run under `/admin/users/form-actions` once their triggers' chunk has loaded, and
- * keeps the latest store.
- */
+// Waits for the triggers' chunk, and keeps the latest store.
 async function renderForm(states: Record<string, RecordActionState>, operation: Operation = 'edit') {
     const store: { current?: FormStore } = {};
     const actions: ActionsEndpoint = { url: '/admin/users/form-actions', action: 'update', key: '7', states };
