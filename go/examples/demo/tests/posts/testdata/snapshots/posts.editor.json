@@ -966,84 +966,83 @@
     "exporter": {
       "columns": [
         {
-          "selected": true,
           "label": "ID",
-          "name": "id"
+          "name": "id",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Title",
-          "name": "title"
+          "name": "title",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Slug",
-          "name": "slug"
+          "name": "slug",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Stage",
-          "name": "stage"
+          "name": "stage",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Author",
-          "name": "user__name"
+          "name": "user__name",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Category",
-          "name": "category_id"
+          "name": "category_id",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Published",
-          "name": "published"
+          "name": "published",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Published at",
-          "name": "published_at"
+          "name": "published_at",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Expires on",
-          "name": "expires_on"
+          "name": "expires_on",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Featured",
-          "name": "featured"
+          "name": "featured",
+          "selected": true
         },
         {
-          "selected": false,
           "label": "Reading time",
           "name": "reading_time"
         },
         {
-          "selected": true,
           "label": "Comments",
-          "name": "comments_count"
+          "name": "comments_count",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Comments open",
-          "name": "comments_enabled"
+          "name": "comments_enabled",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Created",
-          "name": "created_at"
+          "name": "created_at",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Original URL",
-          "name": "canonical_url"
+          "name": "canonical_url",
+          "selected": true
         },
         {
-          "selected": true,
           "label": "Tags",
-          "name": "tags__name"
+          "name": "tags__name",
+          "selected": true
         }
       ],
       "formats": [
@@ -1205,15 +1204,15 @@
       "columns": [
         {
           "example": "Async traits land",
-          "requiredMapping": true,
           "label": "Title",
-          "name": "title"
+          "name": "title",
+          "requiredMapping": true
         },
         {
           "example": "https://partner.example/async-traits",
-          "requiredMapping": true,
           "label": "Original URL",
-          "name": "canonical_url"
+          "name": "canonical_url",
+          "requiredMapping": true
         },
         {
           "example": "What changes for libraries",
@@ -1246,13 +1245,13 @@
         "color": "success",
         "extraFooterActions": [
           {
-            "recordModal": true,
             "label": "Schedule instead",
             "modalHeading": "Schedule the post",
             "modalIcon": "calendar-clock",
             "modalSubmitActionLabel": "Schedule",
             "modalWidth": "2xl",
             "name": "schedule-post",
+            "recordModal": true,
             "requiresConfirmation": false,
             "schema": [
               {
@@ -1267,12 +1266,12 @@
             ]
           }
         ],
-        "recordModal": true,
         "icon": "send",
         "keyBindings": "alt+shift+p",
         "label": "Publish",
         "modalWidth": "2xl",
         "name": "publish",
+        "recordModal": true,
         "requiresConfirmation": true,
         "requiresVersion": true,
         "schema": [
@@ -1290,11 +1289,11 @@
       },
       {
         "color": "warning",
-        "recordModal": true,
         "icon": "scan-eye",
         "label": "Submit for review",
         "modalWidth": "md",
         "name": "submit-for-review",
+        "recordModal": true,
         "requiresConfirmation": true
       },
       {
@@ -1307,7 +1306,6 @@
                 "requiresConfirmation": false
               },
               {
-                "recordModal": true,
                 "icon": "user-pen",
                 "label": "Change author",
                 "modalDescription": "The new author can edit, publish and delete it.",
@@ -1316,6 +1314,7 @@
                 "modalSubmitActionLabel": "Change author",
                 "modalWidth": "md",
                 "name": "change-author",
+                "recordModal": true,
                 "requiresConfirmation": false,
                 "schema": [
                   {
@@ -1346,8 +1345,8 @@
             "icon": "external-link",
             "label": "Open original",
             "name": "open-original",
-            "requiresConfirmation": false,
-            "openUrlInNewTab": true
+            "openUrlInNewTab": true,
+            "requiresConfirmation": false
           },
           {
             "icon": "pencil",
@@ -1391,10 +1390,10 @@
     ],
     "toolbarActions": [
       {
-        "resourceAction": true,
         "label": "Xuất",
         "name": "export",
-        "requiresConfirmation": false
+        "requiresConfirmation": false,
+        "resourceAction": true
       },
       {
         "deselectRecordsAfterCompletion": true,

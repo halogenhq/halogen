@@ -1,4 +1,7 @@
-package samples
+// Package collaborative runs the panels of the Go edition's page "Write rich
+// text together" apart from the other samples, since the drafts table it
+// migrates needs a test database of its own.
+package collaborative
 
 import (
 	"strings"

@@ -30,7 +30,7 @@ Build an `Infolist<Product>` with two entries. `ProductStatus` supplies the icon
 ::include[../../../rust/examples/shop/tests/compile_fail/infolists/icon_entry/usage_2.rs#infolists/icon-entry/2]{lang="rust,compile_fail" meta='title="src/admin/resources/products.rs"'}
 
 ```text
-error[E0277]: a boolean component can't show a column of type `app::models::ProductStatus`
+error[E0277]: a boolean component can't show a column of type `ProductStatus`
 ```
 
 </details>
